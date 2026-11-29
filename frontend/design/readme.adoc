@@ -161,7 +161,7 @@ include::sso.mmd[]
 At each login, the user is found by the issuer and subject (`sub`) of the ID token, which OpenID Connect guarantees unique and stable, unlike emails. They are stored in the `user_identities` table. At the first login with a provider:
 
 * If a user of VygOJ has the email of the token as username or email, the identity is linked to that user, who may log in with the password or with the provider from then on.
-* Otherwise, if the provider creates accounts, a user is created with the email as username, the name of the token as full name, no password, and the role of the professor rule. These users only log in with the provider, and their preferences do not show the password fields.
+* Otherwise, if the provider creates accounts, a user is created with the email as username, the name of the token as full name (in title case if the provider sends it entirely in uppercase or lowercase, e.g. `ALVARO DE LA OSSA` becomes `Alvaro De La Ossa`; names in mixed case are kept), no password, and the role of the professor rule. These users only log in with the provider, and their preferences do not show the password fields.
 * Otherwise, the login is rejected, and the user is asked to contact their professor.
 
 The username of users created by a provider is their email, so usernames have up to 128 characters.

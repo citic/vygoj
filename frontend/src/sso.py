@@ -312,12 +312,19 @@ class SsoController:
         return email
 
 def full_name(claims: dict, email: str) -> str:
-    """ Return the full name of the given claims, or the email if they have none """
+    """ Return the full name of the given claims, or the email if they have none. Names written
+    entirely in uppercase or lowercase are converted to title case """
     name = claims.get('name')
     if not isinstance(name, str) or not name.strip():
         parts = [claims.get('given_name'), claims.get('family_name')]
         name = ' '.join(part for part in parts if isinstance(part, str))
-    return name.strip()[:128] or email
+    name = name.strip()[:128]
+    # Some providers send names in uppercase (ALVARO DE LA OSSA). Names in mixed case are kept,
+    # since they were probably written by hand. title() also capitalizes after hyphens and
+    # apostrophes (María-José O'Neil)
+    if name.isupper() or name.islower():
+        name = name.title()
+    return name or email
 
 # Administration ----------------------------------------------------------------------------------
 
