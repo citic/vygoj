@@ -302,8 +302,10 @@ The frontend logs the activity of the users (`src/activity_log.py`) to know how 
 ----
 log/
   events-2026-11.tsv    # one row per event of November 2026 (UTC); the first row names the columns
-  code/<hash>/solution.cpp  # files of each run, in a folder named by the code field of its data
+  code/<hash>.json      # files of each run, named by the code field of its data
 ----
+
+The code of a run is one file, whatever the number of files of its solution: a compact JSON object `{"solution.c": "...", "tree.h": "..."}` with the files in the order of the tabs of the editor, the main one first, the same object that the problem page sends (<<solution_files>>). It is written in a temporary file and linked to its name, so a file is never half written, and two workers that save the same code at once keep the first one (`TsvLog.save_code()` in `common/vyg/tsv_log.py`). The submissions archive checks each file as the judge checks a submission (`vyg.solution_files_error()`) before it writes its files in the folder of the submission.
 
 Each month has its own file, so no file grows forever. Rows have a few fixed columns, and a `data` column with the fields of each kind of event as a JSON object, so new kinds of materials add fields, not columns. Cells that do not apply to an event are empty:
 

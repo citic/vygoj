@@ -125,9 +125,9 @@ class GitRepo:
 
     def file_names(self, commit: str, folder: str) -> list:
         """ Return the names of the files in the folder of the commit (or the last commit of a
-        branch), without their folder """
+        branch), without their folder. -- ends the options, so a folder is never one """
         return [os.path.basename(path) for path in
-            self.git('ls-tree', '--name-only', commit, f'{folder}/').splitlines()]
+            self.git('ls-tree', '--name-only', commit, '--', f'{folder}/').splitlines()]
 
     def archive(self, refs_prefix: str) -> bytes:
         """ Return a zip archive with the files of the last commits of the branches whose refs
