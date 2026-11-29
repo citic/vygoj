@@ -311,8 +311,11 @@ class Execution:
 
     def _validate(self):
         """ Check types and sizes of the untrusted data used to run the solution """
+        # A language that is not a text (e.g. a list) cannot be looked up in a dictionary
+        if not isinstance(self.language, str):
+            raise InvalidSubmission('Invalid language')
         if self.language not in LANGUAGE_DEFAULTS:
-            raise InvalidSubmission(f'Not supported language by backend: {self.language}')
+            raise InvalidSubmission(f'Not supported language by backend: {self.language[:64]}')
         error = vyg.solution_files_error(self.solution.files, self.language)
         if error:
             raise InvalidSubmission(error)
