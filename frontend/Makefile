@@ -11,14 +11,14 @@ THREADS=16# Number of threads per gunicorn worker
 # Each dependency accepts the updates of its current major version (e.g. ~=3.0 is >=3.0,<4), which
 # fix bugs and security issues; a new major version may break the code, so it is updated by hand.
 # Packages in version 0.x may break in any minor version, so their minor version is fixed too
-DEPS+=authlib~=1.0 flask-babel~=4.0 flask-squeeze~=5.0 flask-sqlalchemy~=3.0 flask-talisman~=1.0 \
-    flask-wtf~=1.0 markdown~=3.0 nh3~=0.3.0 psycopg~=3.0 psycopg-binary~=3.0 pyyaml~=6.0 \
-    requests~=2.0
+DEPS+=authlib~=1.0 flask-babel~=4.0 flask-migrate~=4.0 flask-squeeze~=5.0 flask-sqlalchemy~=3.0 \
+    flask-talisman~=1.0 flask-wtf~=1.0 markdown~=3.0 nh3~=0.3.0 psycopg~=3.0 psycopg-binary~=3.0 \
+    pyyaml~=6.0 requests~=2.0
 
-# Create and update the tables of the database, and add the new users of the TSV file set in
-# config.py, if it exists, before running the web app. It runs once, before gunicorn starts its
-# workers, which would otherwise create the same tables at the same time and fail
-run release server service: users
+# Create and update the tables of the database before running the web app or creating an
+# administrator. It runs once, before gunicorn starts its workers, which would otherwise change the
+# same tables at the same time and fail
+run release server service admin: database
 
 # The servers show the interface in the languages of translations/, compiled from their .po files
 run release server service: translations
@@ -26,7 +26,7 @@ run release server service: translations
 # Folder with a subfolder for each language of the interface, e.g. translations/es/LC_MESSAGES
 TRANSLATIONS=translations
 
-.PHONY: admin config lint-static translations update-translations users
+.PHONY: admin config database lint-static migration translations update-translations
 
 # Add the missing secrets to config/config.py with random values (common/make_config.py), so the
 # servers start with the minimal security. It never changes the settings that the file has
@@ -34,8 +34,17 @@ install: config
 config:
 	$(PY) $(SHARED)/make_config.py frontend
 
-users: install
-	$(ACT) && cd $(SRC) && python manage.py import
+# Apply the migrations of migrations/ that the database lacks, in order. A new database gets every
+# table; one up to date is not changed
+database: install
+	$(ACT) && cd $(SRC) && flask --app main db upgrade
+
+# Write the migration of the changes of the models to the database (db.Model classes), for
+# developers: make migration MSG="add the email of users". Review it before committing it with the
+# models (see Database in design/readme.adoc)
+migration: install
+	@test -n "$(MSG)" || { echo 'Usage: make migration MSG="what the migration changes"'; exit 2; }
+	$(ACT) && cd $(SRC) && flask --app main db migrate -m "$(MSG)"
 
 # Create an administrator, or reset the password of a user and make it administrator. Optional
 # username: make admin ADMIN=name (not USER, which make takes from the environment)

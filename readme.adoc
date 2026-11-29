@@ -447,13 +447,13 @@ SITE_URL = 'https://vygoj.citic.ucr.ac.cr'
 TRUSTED_PROXIES = 1
 ----
 
-The file has the password of the database, so only its owner may read it (`make install` creates it that way). Check that the frontend computer reaches the others: the backends answer their status, and `make users` creates the tables in the database:
+The file has the password of the database, so only its owner may read it (`make install` creates it that way). Check that the frontend computer reaches the others: the backends answer their status, and `make database` creates the tables in the database:
 
 [source,sh]
 ----
 curl http://10.0.0.4:9090/status
 curl http://10.0.0.5:9090/status
-cd ~/vygoj/frontend && make users
+cd ~/vygoj/frontend && make database
 ----
 
 Then, with an administrator user, let the firewall accept the Internet only in the ports of the reverse proxy:

@@ -4,6 +4,7 @@ import re
 import flask
 import requests
 from flask_babel import Babel, get_locale, gettext
+from flask_migrate import Migrate
 from flask_squeeze import Squeeze
 from flask_wtf.csrf import CSRFError, CSRFProtect
 from flask_talisman import Talisman
@@ -196,10 +197,12 @@ app.config.setdefault('MAX_CONTENT_LENGTH', 2**20)
 app.config.setdefault('WTF_CSRF_TIME_LIMIT', None)
 csrf = CSRFProtect(app)
 # The database object maps Python objects to DB's tuples (ORM, object-relational mapping). The
-# tables are created and updated by manage.py (make users), which make runs once before starting
-# the servers: the gunicorn workers import this module at the same time, and creating the same
-# tables in parallel fails in all of them but one, so the server would not start
+# tables are created and updated by the migrations of the migrations/ folder, which make database
+# applies once before starting the servers: the gunicorn workers import this module at the same
+# time, and changing the same tables in parallel fails in all of them but one. PostgreSQL alters
+# tables in place, so migrations do not need the batch mode of SQLite (copy and move each table)
 db.init_app(app)
+Migrate(app, db, directory=os.path.join(app_path, 'migrations'), render_as_batch=False)
 
 @app.before_request
 def check_session():

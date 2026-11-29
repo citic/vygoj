@@ -67,8 +67,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   users (`status` column of `users`) cannot log in, and
   `refresh_session()` in `users.py` logs out suspended and deleted users at their next request.
   Tables with data of users declare their foreign key with `ondelete='CASCADE'`, so deleting a
-  user deletes it (`manage.py` updates the keys of older databases), and the folder of the user
-  in `DATA_FOLDER` is deleted after the commit, with the clones of their professor repos.
+  user deletes it, and the folder of the user in `DATA_FOLDER` is deleted after the commit, with
+  the clones of their professor repos.
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge
@@ -118,15 +118,18 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   and time, with the statement, initial code, and test cases of the problem taken from the course
   repo in the commit of each run (`git archive`, `ProblemFiles`). `LogController` serves them to administrators (`/admin/log`, `/admin/submissions`).
 - `src/db.py`: SQLAlchemy instance (PostgreSQL, URI in `SQLALCHEMY_DATABASE_URI` of
-  `config/config.py`).
+  `config/config.py`), with the `NAMING_CONVENTION` of the constraints and indexes that the models
+  do not name (the names PostgreSQL gives them).
+- `migrations/`: the migrations of the database (Alembic through Flask-Migrate, registered in
+  `main.py`): `versions/` has a script per change of the schema, applied in order by
+  `make database`; `env.py` runs them in one transaction with an advisory lock (see "Migrations"
+  in `design/readme.adoc`).
 - `src/manage.py`: command line to manage the frontend in the server. `admin [username]` creates
   an administrator, or resets the password of a user and makes it administrator (`make admin`);
   the first administrator is created here, and then administrators give and take the role of
-  others in the web (never their own). `import` creates the missing tables (`db.create_all()`) and
-  updates the users table and the courses tables of older databases; `make`, `make release`,
-  `make server`, and `make service` run it before starting, because gunicorn workers creating
-  tables at the same time fail. `main.py` never changes the schema. Administrators import users
-  from CSV or TSV files in `/admin/users` (`admin.py`).
+  others in the web (never their own). It never changes the schema: `make database` does it
+  before `make admin` and the servers start. Administrators import users from CSV or TSV files in
+  `/admin/users` (`admin.py`).
   `log output.zip` and `submissions output.zip` write the archives of the activity log.
   `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`. Their logic is in
   `users.py`, `activity_log.py`, and `repo_jobs.py`, so the web application can reuse it.
@@ -152,6 +155,9 @@ make dev       # npm i (ESLint/Stylelint tooling for static/)
 make lint      # Pylint (see root CLAUDE.md), then ESLint and Stylelint on static/ (make lint-static,
                # see static/CLAUDE.md). make -k lint runs the latter even if Pylint fails
 make admin     # create an administrator or reset its password (make admin ADMIN=name)
+make database  # apply the pending migrations to the database (make, release, server, service,
+               # and admin run it first)
+make migration MSG="add the nickname of users"   # write the migration of the changed models
 ```
 
 Verify changes by running `make` and exercising the affected pages in a browser. Pages that run
@@ -163,6 +169,13 @@ code also need the backend and the engine image (see the root `CLAUDE.md`).
   `# Courses ------...` padded to 100 columns.
 - Controllers are classes with `@staticmethod` handlers called from routes in `main.py`. Keep
   routes thin and put logic in the controllers.
+- Every change of a `db.Model` (tables, columns, types, constraints, indexes) comes with its
+  migration in the same change: run `make database`, then `make migration MSG="..."`, and review
+  the generated script before keeping it: renames look like a drop and an add (use
+  `op.alter_column(..., new_column_name=...)` or `op.rename_table()`), new `NOT NULL` columns need
+  a `server_default` or a data step, and data changes are written by hand. Test it with
+  `make database` and `flask db downgrade` (in `src/`). Never edit a migration that is in `main`:
+  write a new one. Keep the scripts within 100 columns.
 
 ## Security
 

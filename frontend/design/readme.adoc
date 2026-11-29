@@ -24,7 +24,23 @@ Users, their progress and runs, single sign-on, professor repos, the courses fou
 include::database.mmd[]
 ....
 
-Tables with data of users declare their foreign key to `users` with `ON DELETE CASCADE`, so the database deletes that data with the user. `src/manage.py import` creates the tables that do not exist (`db.create_all()`), and updates the ones of older versions: it adds the `status` column to older users tables, turns the `role` of each user into a list of `roles`, makes their existing foreign keys delete in cascade, widens the username for single sign-on, and makes passwords optional. Before creating the tables, it renames the `course_offers` table of older databases to `repo_courses`, without its `offered_at` column and its hidden courses, and drops the old `enrollments` table: courses are offered in sections now, so professors offer them again. After creating the tables, it adds the `weeks` and `institution` columns to older `course_sections` tables, and makes the unique numbers of the sections include it. `make`, `make release`, `make server`, and `make service` run it before starting, in a single process, because gunicorn workers creating tables at the same time fail; `main.py` never changes the schema.
+Tables with data of users declare their foreign key to `users` with `ON DELETE CASCADE`, so the database deletes that data with the user.
+
+[[migrations]]
+=== Migrations
+
+The schema of the database follows the models (the `db.Model` classes) through migrations: Python scripts in `migrations/versions/`, applied in order by Alembic through Flask-Migrate. Each one has an `upgrade()` that changes the schema of the previous one, and a `downgrade()` that undoes it. The database keeps the last one applied in the `alembic_version` table. The first migration creates every table, and the others change them.
+
+`make database` (`flask db upgrade`) applies the migrations that the database lacks. A new database gets every table, and one up to date does not change. `make`, `make release`, `make server`, `make service`, and `make admin` run it before starting, so an update of VygOJ updates the database when the frontend restarts. It runs in a single process, before gunicorn starts its workers, which would change the same tables at the same time; `main.py` never changes the schema. `migrations/env.py` runs all the pending migrations in one transaction, which PostgreSQL allows for schema changes too, so a migration that fails leaves the database as it was, and the frontend does not start. The transaction takes an advisory lock of PostgreSQL first, so two servers started at the same time apply the migrations once: the second one waits, and then finds the database updated. A database created before the migrations, without `alembic_version`, is not updated: the first migration fails because its tables exist, so it is dropped and created again (`dropdb vygoj && createdb vygoj`, then `make admin`).
+
+Developers change a model, and then write its migration with `make migration MSG="add the nickname of users"` (`flask db migrate`), which compares the models with the database of `config.py`, updated with `make database` first, and writes the changes in a new file of `migrations/versions/`. The migration is reviewed and committed with the change of the models, because the comparison does not know the intent of the change:
+
+* A renamed table or column looks like one dropped and another added, which would lose its data: replace them with `op.rename_table()` or `op.alter_column(..., new_column_name=...)`.
+* A new column that does not accept nulls needs a `server_default` for the existing rows, or a data step (`op.execute()`) that fills it before making it `NOT NULL`.
+* Changes of the data itself, such as splitting a column in two, are written by hand with `op.execute()`.
+* Changes of the default values of the database (`server_default`) and of check constraints are not detected.
+
+`make database` and `flask db downgrade` (run in `src/`) test the migration both ways on a development database before committing it. `flask db upgrade --sql` writes the SQL of the migrations instead of running it, to review it. Constraints and indexes that the models do not name get the names that PostgreSQL gives them (e.g. `users_username_key`), set by the `NAMING_CONVENTION` of `src/db.py`, so migrations can drop or change them by name in any database.
 
 
 [[development]]
@@ -148,7 +164,7 @@ At each login, the user is found by the issuer and subject (`sub`) of the ID tok
 * Otherwise, if the provider creates accounts, a user is created with the email as username, the name of the token as full name, no password, and the role of the professor rule. These users only log in with the provider, and their preferences do not show the password fields.
 * Otherwise, the login is rejected, and the user is asked to contact their professor.
 
-The username of users created by a provider is their email, so usernames have up to 128 characters. `make users` (`manage.py import`) widens the column of older databases and makes passwords optional; `make`, `make release`, `make server`, and `make service` run it before starting.
+The username of users created by a provider is their email, so usernames have up to 128 characters.
 
 
 [[student_repos]]

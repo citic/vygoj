@@ -1,7 +1,6 @@
 """ Manage the frontend from the command line of the server:
 
     python manage.py admin [username]                    # make admin
-    python manage.py import                              # make users
     python manage.py log output.zip                      # the activity log and its analysis tables
     python manage.py submissions output.zip              # the code of the runs, by submission
     python manage.py repo-job kind username [repo_id]    # a background job of a repo of a user
@@ -9,12 +8,12 @@
 admin creates an administrator, or resets the password of a user and makes it administrator. It
 runs in the server, so the first administrator, and one who lost their password, never depend on
 the web application, where administrators give and take the role of the others, and import
-users from files. import creates the tables of the database and updates the ones of older versions
-(users, courses); make runs it before starting the servers. log and submissions write the archives
-that administrators download from the web application. repo-job runs a job on the student repo of
-a user (solutions, history, or push), or on one of their professor repos, given by its id (pull);
-the web application starts it in the background (see repo_jobs.py). Their logic lives in users.py,
-activity_log.py, and repo_jobs.py, so the web application may reuse it """
+users from files. The tables of the database are not made here: make database applies the
+migrations of the migrations/ folder before admin and the servers start. log and submissions
+write the archives that administrators download from the web application. repo-job runs a job on
+the student repo of a user (solutions, history, or push), or on one of their professor repos,
+given by its id (pull); the web application starts it in the background (see repo_jobs.py). Their
+logic lives in users.py, activity_log.py, and repo_jobs.py, so the web application may reuse it """
 import getpass
 import sys
 
@@ -23,13 +22,12 @@ from werkzeug.security import generate_password_hash
 from db import db
 from activity_log import write_archive, log_event
 from courses.course_controller import CourseController
-from courses.course_section import MAX_INSTITUTION_LENGTH, UNIQUE_NUMBER
 from main import app
 from repos.repo_jobs import RepoJob
 from users import (MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_LENGTH,
     LoginAttempt, User, sorted_roles)
 
-USAGE = ('Usage: python manage.py admin [username] | import | log output.zip'
+USAGE = ('Usage: python manage.py admin [username] | log output.zip'
     ' | submissions output.zip | repo-job kind username [repo_id]')
 
 # Administrators ----------------------------------------------------------------------------------
@@ -56,8 +54,6 @@ def ask_password() -> str:
 
 def manage_admin(username: str = None) -> int:
     """ Ask the data of the administrator and store it. Return the exit status """
-    # The administrator may be the first command run on a new database
-    update_database()
     username = (username.strip() if username is not None
         else ask_text('Username: ', MAX_USERNAME_LENGTH))
     if not 0 < len(username) <= MAX_USERNAME_LENGTH:
@@ -84,127 +80,6 @@ def manage_admin(username: str = None) -> int:
     log_event(event, { 'source': 'make admin' }, user=username, role=' '.join(user.roles))
     print(f'Administrator {username} is ready, log in at /user')
     return 0
-
-# Import ------------------------------------------------------------------------------------------
-
-def import_users() -> int:
-    """ Create and update the tables of the database. Return the exit status """
-    update_database()
-    # Nobody can log in without users. The first administrator is created in the server
-    if not db.session.scalar(db.select(User.id).limit(1)):
-        print('manage: there are no users yet. Create the administrator with: make admin')
-    return 0
-
-def update_database():
-    """ Create the tables that do not exist yet (users, their progress, single sign-on...) and
-    update the users table of older databases. It runs in a single process, before the servers
-    start, because the gunicorn workers would create the same tables at the same time """
-    update_courses_tables()
-    db.create_all()
-    update_sections_table()
-    update_users_table()
-    cascade_user_deletes()
-
-def update_users_table():
-    """ Add the columns that older users tables lack (existing rows get their default value),
-    turn the role of each user into a list of roles, widen the usernames, and make passwords
-    optional, for the users of single sign-on """
-    columns = {column['name'] for column in db.inspect(db.engine).get_columns('users')}
-    # The color scheme column was first named interface_mode, rename it to keep its values
-    if 'interface_mode' in columns and 'color_scheme' not in columns:
-        db.session.execute(db.text(
-            "ALTER TABLE users RENAME COLUMN interface_mode TO color_scheme"))
-    # Users had a single role, each one keeps it as their list of roles
-    if 'role' in columns and 'roles' not in columns:
-        db.session.execute(db.text("ALTER TABLE users ALTER COLUMN role DROP DEFAULT,"
-            " ALTER COLUMN role TYPE VARCHAR(16)[] USING ARRAY[role]"))
-        db.session.execute(db.text("ALTER TABLE users RENAME COLUMN role TO roles"))
-    db.session.execute(db.text("ALTER TABLE users"
-        " ADD COLUMN IF NOT EXISTS roles VARCHAR(16)[] NOT NULL DEFAULT '{student}',"
-        " ADD COLUMN IF NOT EXISTS color_scheme VARCHAR(8) NOT NULL DEFAULT 'default',"
-        " ADD COLUMN IF NOT EXISTS font VARCHAR(16) NOT NULL DEFAULT 'anaheim',"
-        " ADD COLUMN IF NOT EXISTS language VARCHAR(8) NOT NULL DEFAULT 'default',"
-        " ADD COLUMN IF NOT EXISTS status VARCHAR(16) NOT NULL DEFAULT 'active',"
-        f" ALTER COLUMN username TYPE VARCHAR({MAX_USERNAME_LENGTH}),"
-        " ALTER COLUMN roles SET DEFAULT '{student}',"
-        " ALTER COLUMN password DROP NOT NULL"))
-    db.session.commit()
-
-def update_courses_tables():
-    """ Turn the course_offers table of older databases into repo_courses, which keeps the courses
-    found in the repos, and drop their offers and enrollments: courses are offered in sections now
-    (courses/course_section.py), so professors offer them again. db.create_all() makes the new
-    tables after it. Names come from the database, never from users """
-    inspector = db.inspect(db.engine)
-    tables = inspector.get_table_names()
-    if ('enrollments' in tables and 'offer_id' in
-            {column['name'] for column in inspector.get_columns('enrollments')}):
-        db.session.execute(db.text('DROP TABLE enrollments'))
-        print('manage: the enrollments in offered courses were dropped, courses have sections now')
-    if 'course_offers' in tables and 'repo_courses' not in tables:
-        # Constraints keep the name of the old table, taken before it is renamed
-        constraints = [inspector.get_pk_constraint('course_offers')['name'],
-            *(key['name'] for key in inspector.get_unique_constraints('course_offers')),
-            *(key['name'] for key in inspector.get_foreign_keys('course_offers'))]
-        db.session.execute(db.text('ALTER TABLE course_offers RENAME TO repo_courses'))
-        db.session.execute(db.text('ALTER TABLE repo_courses DROP COLUMN IF EXISTS offered_at'))
-        for name in constraints:
-            if name and name.startswith('course_offers_'):
-                new_name = 'repo_courses_' + name.removeprefix('course_offers_')
-                db.session.execute(db.text(
-                    f'ALTER TABLE repo_courses RENAME CONSTRAINT "{name}" TO "{new_name}"'))
-        db.session.execute(db.text(
-            'ALTER SEQUENCE IF EXISTS course_offers_id_seq RENAME TO repo_courses_id_seq'))
-        # Hidden courses were offered ones that their repos do not have anymore. Without offers,
-        # they have no sections, so they go as the prepared courses that a pull does not find
-        db.session.execute(db.text('DELETE FROM repo_courses WHERE hidden'))
-        print('manage: course_offers is now repo_courses; offer the courses again in sections')
-    db.session.commit()
-
-def update_sections_table():
-    """ Add the weeks and institution columns to older sections tables, and make the unique numbers
-    of the sections take the institution into account. Names come from the models and the
-    database, never from users """
-    inspector = db.inspect(db.engine)
-    columns = {column['name'] for column in inspector.get_columns('course_sections')}
-    if 'weeks' not in columns:
-        db.session.execute(db.text('ALTER TABLE course_sections ADD COLUMN weeks INTEGER'))
-    if 'institution' not in columns:
-        db.session.execute(db.text('ALTER TABLE course_sections ADD COLUMN institution'
-            f" VARCHAR({MAX_INSTITUTION_LENGTH}) NOT NULL DEFAULT ''"))
-    constraints = inspector.get_unique_constraints('course_sections')
-    if all(constraint['name'] != UNIQUE_NUMBER for constraint in constraints):
-        for constraint in constraints:
-            if 'number' in constraint['column_names']:
-                db.session.execute(db.text(
-                    f'ALTER TABLE course_sections DROP CONSTRAINT "{constraint["name"]}"'))
-        db.session.execute(db.text(f'ALTER TABLE course_sections ADD CONSTRAINT "{UNIQUE_NUMBER}"'
-            ' UNIQUE (course_id, year, term, institution, campus, number)'))
-        print('manage: the numbers of the sections are unique per institution too')
-    db.session.commit()
-
-def cascade_user_deletes():
-    """ Make the foreign keys to the users table that the models declare with ON DELETE CASCADE
-    (progress, runs...) delete in cascade in older databases too, whose tables were created
-    without it, so deleting a user deletes all their data. db.create_all() does not change the
-    tables that exist. Names come from the models and the database, never from users """
-    inspector = db.inspect(db.engine)
-    for table in db.metadata.sorted_tables:
-        cascades = {key.parent.name for key in table.foreign_keys
-            if key.column.table.name == 'users' and key.ondelete == 'CASCADE'}
-        for key in inspector.get_foreign_keys(table.name):
-            columns = key['constrained_columns']
-            column = columns[0] if len(columns) == 1 else None
-            if (key['referred_table'] != 'users' or column not in cascades
-                    or key['options'].get('ondelete', '').upper() == 'CASCADE'):
-                continue
-            # Dropped and added in one statement, so the table is never without the constraint
-            db.session.execute(db.text(f'ALTER TABLE "{table.name}"'
-                f' DROP CONSTRAINT "{key["name"]}",'
-                f' ADD CONSTRAINT "{key["name"]}" FOREIGN KEY ("{column}")'
-                ' REFERENCES users (id) ON DELETE CASCADE'))
-            print(f'manage: {table.name}.{column} now deletes in cascade with its user')
-    db.session.commit()
 
 # Activity log -----------------------------------------------------------------------------------
 
@@ -239,7 +114,6 @@ def run_repo_job(kind: str = None, username: str = None, repo_id: str = None) ->
 # MAX_ARGUMENTS
 COMMANDS = {
     'admin': manage_admin,
-    'import': import_users,
     'log': lambda output=None: export_archive('log', output),
     'submissions': lambda output=None: export_archive('submissions', output),
     'repo-job': run_repo_job,

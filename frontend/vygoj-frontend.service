@@ -5,7 +5,7 @@
 
 [Unit]
 Description=VygOJ frontend
-# The frontend creates and updates its tables before starting (make service runs make users)
+# The frontend creates and updates its tables before starting (make service runs make database)
 After=network-online.target postgresql.service
 Wants=network-online.target
 

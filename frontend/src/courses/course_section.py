@@ -58,8 +58,6 @@ MIN_NUMBER, MAX_NUMBER = 1, 999
 MAX_INSTITUTION_LENGTH = 128
 MAX_CAMPUS_LENGTH = 64
 MAX_COST = 10 ** 10 - 1
-# Name of the constraint of the unique numbers of the sections, which manage.py updates
-UNIQUE_NUMBER = 'course_sections_number_key'
 # Sections that a course may have, so a professor cannot fill the database nor the disk with
 # snapshots of commits (repos/professor_repo.py)
 MAX_SECTIONS_PER_COURSE = 100
@@ -69,7 +67,7 @@ class CourseSection(db.Model):
     __tablename__ = 'course_sections'
     # Two sections of a course in the same term, institution, and campus never share their number
     __table_args__ = (db.UniqueConstraint('course_id', 'year', 'term', 'institution', 'campus',
-        'number', name=UNIQUE_NUMBER),)
+        'number', name='course_sections_number_key'),)
     id = db.Column(db.Integer, primary_key=True)
     # Deleting the course (its repo or its user) deletes its sections
     course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'),
