@@ -16,7 +16,7 @@ import vyg
 from activity_log import log_event, log_run, repo_commit, save_code
 from courses.course_controller import CourseController
 from repos.git_repo import GitError
-from repos.student_repo import MAX_TESTS, TEST_FIELDS, StudentRepo, check_tests
+from repos.student_repo import MAX_TESTS, NAME_PATTERN, TEST_FIELDS, StudentRepo, check_tests
 from limits import CONSTRAINED_FIELDS, Limits
 from problems.problem_loader import ProblemLoader
 from runs import Run, RunRejected
@@ -46,6 +46,8 @@ WARNING_TEXTS = {
     'invalid_field': lazy_gettext('%(file)s: ignored the field %(field)s, which must be '
         '%(kind)s'),
     'invalid_file': lazy_gettext('%(file)s is not valid, so it was ignored: %(error)s'),
+    'invalid_name': lazy_gettext('The name %(name)s must have up to 64 letters without accents, '
+        'digits, _, +, or -, so nobody can run the problem'),
     'invalid_test': lazy_gettext('%(file)s: ignored the test case %(test)s of tests, which must '
         'be an object'),
     'invalid_test_field': lazy_gettext('%(file)s: ignored the field %(field)s of the test case '
@@ -239,7 +241,8 @@ class ProblemController:
             return ProblemController.error_response('language not enabled', 400)
         if message.action == 'lang_server':
             return lang_server_key(message.language)
-        error = vyg.solution_files_error(message.files, message.language)
+        error = (vyg.solution_files_error(message.files, message.language)
+            or run_error(problem, message))
         if error:
             return ProblemController.error_response(error, 400)
         return ProblemController.judge_solution(problem, message)
@@ -307,21 +310,6 @@ class ProblemController:
         user_id = Run.find_user_id(flask.session['user'].get('email'))
         if user_id is None:
             return ProblemController.error_response('Log in to run code', 401)
-        # The backend rejects longer arguments, so the user is told why
-        if len(message.args) > MAX_ARGS_LENGTH:
-            return ProblemController.error_response(
-                gettext('The arguments are too long: at most %(length)d characters',
-                    length=MAX_ARGS_LENGTH), 400)
-        # The test cases of the user are checked here, so they are told the limits. A run has up
-        # to MAX_TESTS test cases, with the ones of the problem
-        if message.tests is not None:
-            message.tests = check_tests(message.tests, user_tests_room(problem))
-            if message.tests is None:
-                return ProblemController.error_response(
-                    gettext('Your test cases do not fit: at most %(count)d in this problem, with '
-                        'up to %(args)d characters of arguments and %(text)d of input or '
-                        'expected output each', count=user_tests_room(problem),
-                        args=TEST_FIELDS['args'], text=TEST_FIELDS['stdin']), 400)
         course_name = problem.get_course().name
         problem_dict = ProblemController.backend_problem(problem, message)
         code_hash = Run.hash_code(problem_dict, message.language, message.files)
@@ -426,6 +414,9 @@ class ProblemController:
         if not user:
             flask.abort(401)
         problem = ProblemController.fetch_problem(course_name, problem_name)
+        # Problems with names that are not valid have no solutions in the repo (run_error())
+        if not NAME_PATTERN.fullmatch(problem.name):
+            flask.abort(404)
         language = flask.request.args.get('language', '')
         if language not in problem.languages:
             flask.abort(400)
@@ -505,6 +496,27 @@ class ProblemController:
         """ Choose a random URI from the configuration BACKENDS array. main.py checks that it is
         not empty """
         return random.choice(app.config['BACKENDS'])
+
+def run_error(problem: vyg.Problem, message: vyg.Message) -> str | None:
+    """ Answer why the problem cannot run the message, for the user, or None if it can. The
+    test cases of the message are replaced by the checked ones """
+    # Runs, grades, and student repos keep problems by name. Its professor sees a warning
+    if not NAME_PATTERN.fullmatch(problem.name):
+        return gettext('This problem cannot be run because its name is not valid')
+    # The backend rejects longer arguments, so the user is told why
+    if len(message.args) > MAX_ARGS_LENGTH:
+        return gettext('The arguments are too long: at most %(length)d characters',
+            length=MAX_ARGS_LENGTH)
+    # The test cases of the user are checked here, so they are told the limits. A run has up
+    # to MAX_TESTS test cases, with the ones of the problem
+    if message.tests is not None:
+        message.tests = check_tests(message.tests, user_tests_room(problem))
+        if message.tests is None:
+            return gettext('Your test cases do not fit: at most %(count)d in this problem, '
+                'with up to %(args)d characters of arguments and %(text)d of input or '
+                'expected output each', count=user_tests_room(problem),
+                args=TEST_FIELDS['args'], text=TEST_FIELDS['stdin'])
+    return None
 
 def user_tests_room(problem: vyg.Problem) -> int:
     """ Return how many test cases the user may add to the ones of the problem in a run, up to

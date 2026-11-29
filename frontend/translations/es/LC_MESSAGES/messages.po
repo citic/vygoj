@@ -1353,6 +1353,14 @@ msgstr ""
 "Se sugiere el máximo de la duración; cámbielo si su institución usa otro,"
 " p. ej. semestres de 16 semanas."
 
+#, python-format
+msgid ""
+"The name %(name)s must have up to 64 letters without accents, digits, _, "
+"+, or -, so nobody can run the problem"
+msgstr ""
+"El nombre %(name)s debe tener hasta 64 letras sin tildes, dígitos, _, + o"
+" -, por eso nadie puede ejecutar el problema"
+
 msgid "The new password is too short"
 msgstr "La nueva contraseña es demasiado corta"
 
@@ -1432,6 +1440,9 @@ msgstr "No hay proveedores de SSO. Los usuarios ingresan con su contraseña."
 #, python-format
 msgid "There is a file named %(file)s already"
 msgstr "Ya hay un archivo llamado %(file)s"
+
+msgid "This problem cannot be run because its name is not valid"
+msgstr "Este problema no se puede ejecutar porque su nombre no es válido"
 
 msgid "Too many failed attempts. Try again later."
 msgstr "Demasiados intentos fallidos. Intente más tarde."
