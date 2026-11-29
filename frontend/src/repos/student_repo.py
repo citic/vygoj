@@ -5,7 +5,11 @@ Each user has a bare repo, without working tree, in DATA_FOLDER/user/<username>/
 (student_repo by default). The solution of a problem has this logical path, which does not exist
 on disk:
 
-    <course>/<term_group>/<problem>/src/solution.c
+    <course>/<term_group>/<problem>/src/solution.c, tree.h, tree.c...
+
+The src folder holds the files of the solution in each language, told apart by their extensions
+(solution_extensions()). The student names the main file, the first one in the Files line of the
+message of each commit.
 
 The test cases that the user writes for a problem are in the configuration file of the problem,
 as in course repos: <course>/<term_group>/<problem>/vygoj.json, {"tests": [...]}
@@ -23,7 +27,7 @@ import re
 from flask import current_app as app
 
 import vyg
-from repos.git_repo import GitError, GitRepo, check_ssh_url, user_folder
+from repos.git_repo import COMMIT_PATTERN, GitError, GitRepo, check_ssh_url, user_folder
 
 # Offering of the courses (e.g. 2026b05 is group 05 of the second term of 2026). Courses have
 # sections in the database now (courses/course_section.py)
@@ -39,6 +43,9 @@ SECTION_UNSAFE = re.compile(r'[^\w.+-]+')
 SECTION_LENGTH = 64
 # Action of the commits made by runs, after the path of the problem in their messages
 RUN_ACTION = 'run'
+# Line of the messages of the commits of runs with the names of their files in the order of the
+# tabs of the editor, which git does not keep: trees sort the files by name
+FILES_LINE = 'Files: '
 # File with the test cases that the user wrote for a problem, and action of the commits that
 # change them
 TESTS_FILENAME = 'vygoj.json'
@@ -68,14 +75,20 @@ class StudentRepo(GitRepo):
         """ Find the folder of the repo from the username of the user """
         super().__init__(os.path.join(user_folder(username), app.config['STUDENT_REPO_NAME']))
 
-    def save(self, problem: vyg.Problem, filename: str, code: str) -> bool:
-        """ Commit the code of a run as the file of the solution of the problem, at the end of its
-        branch, unless the solution did not change. Return whether a commit was made """
+    def save(self, problem: vyg.Problem, language: str, files: dict) -> bool:
+        """ Commit the files of a run ({name: code}) as the solution of the problem in the
+        language, at the end of its branch, unless the solution did not change. The files of the
+        language that the solution no longer has are removed. Return whether a commit was made """
         self.create()
         course = problem.get_course().name
-        return self.commit_file(problem_branch(course, problem.name),
-            solution_path(course, problem.name, filename), code,
-            commit_message(problem, RUN_ACTION))
+        branch = problem_branch(course, problem.name)
+        folder = solution_folder(course, problem.name)
+        old_names = (self.solution_files(branch, folder, language) if self.last_commit(branch)
+            else [])
+        return self.commit_files(branch,
+            { solution_path(folder, name): code for name, code in files.items() },
+            [solution_path(folder, name) for name in old_names if name not in files],
+            f'{commit_message(problem, RUN_ACTION)}\n\n{FILES_LINE}{" ".join(files)}')
 
     def save_tests(self, problem: vyg.Problem, tests: list) -> bool:
         """ Commit the test cases that the user wrote for the problem, checked by check_tests(),
@@ -85,9 +98,9 @@ class StudentRepo(GitRepo):
         if not tests and not self.read_tests(course, problem.name):
             return False
         self.create()
-        return self.commit_file(problem_branch(course, problem.name),
-            tests_path(course, problem.name), json.dumps({ 'tests': tests }, indent=2) + '\n',
-            commit_message(problem, TESTS_ACTION))
+        return self.commit_files(problem_branch(course, problem.name),
+            { tests_path(course, problem.name): json.dumps({ 'tests': tests }, indent=2) + '\n' },
+            [], commit_message(problem, TESTS_ACTION))
 
     def read_tests(self, course: str, problem: str) -> list:
         """ Return the test cases that the user wrote for the problem, from the last commit of its
@@ -103,11 +116,13 @@ class StudentRepo(GitRepo):
         tests = check_tests(data.get('tests') if isinstance(data, dict) else None)
         return tests or []
 
-    def versions(self, course: str, problem: str, filename: str) -> list:
-        """ Return the versions of the file of the solution of the problem, from the oldest to the
-        newest, as [commit, time] pairs, with the time in seconds since the epoch """
+    def versions(self, course: str, problem: str, language: str) -> list:
+        """ Return the versions of the solution of the problem in the language, the commits that
+        changed its files, from the oldest to the newest, as [commit, time] pairs, with the time
+        in seconds since the epoch """
+        folder = solution_folder(course, problem)
         return self.file_versions(problem_branch(course, problem),
-            solution_path(course, problem, filename))
+            [f'{folder}/*.{extension}' for extension in solution_extensions(language)])
 
     def last_problem(self, course: str) -> str | None:
         """ Return the name of the problem of the course whose solution got a version last, or
@@ -117,9 +132,25 @@ class StudentRepo(GitRepo):
         return self.git('for-each-ref', '--sort=-committerdate', '--count=1',
             '--format=%(refname:lstrip=-1)', f'{PROBLEMS_REFS}{course}/{TERM_GROUP}/') or None
 
-    def read(self, commit: str, course: str, problem: str, filename: str) -> str:
-        """ Return the code of the file of the solution of the problem in the commit """
-        return self.read_file(commit, solution_path(course, problem, filename))
+    def read(self, commit: str, course: str, problem: str, language: str) -> dict:
+        """ Return the files of the solution of the problem in the language in the commit, as
+        {name: code}, in the order of the tabs of its run (the main file first) """
+        folder = solution_folder(course, problem)
+        if not COMMIT_PATTERN.fullmatch(commit):
+            raise ValueError('invalid commit')
+        message = self.git('log', '-1', '--format=%B', commit).splitlines()
+        order = next((line.removeprefix(FILES_LINE).split() for line in message
+            if line.startswith(FILES_LINE)), [])
+        names = sorted(self.solution_files(commit, folder, language),
+            key=lambda name: order.index(name) if name in order else len(order))
+        return { name: self.read_file(commit, solution_path(folder, name)) for name in names }
+
+    def solution_files(self, commit: str, folder: str, language: str) -> list:
+        """ Return the names of the files of the solution in the language in the folder of the
+        commit (or the last commit of a branch), sorted by name """
+        extensions = solution_extensions(language)
+        return sorted(name for name in self.file_names(commit, folder)
+            if name.rpartition('.')[2] in extensions)
 
     def archive_solutions(self) -> bytes:
         """ Return a zip archive with the last version of the solution of every problem, in its
@@ -185,12 +216,16 @@ def problem_branch(course: str, problem: str) -> str:
     check_names(course, problem)
     return f'{PROBLEMS_REFS}{course}/{TERM_GROUP}/{problem}'
 
-def solution_path(course: str, problem: str, filename: str) -> str:
-    """ Return the logical path of the file of the solution of the problem """
+def solution_folder(course: str, problem: str) -> str:
+    """ Return the logical path of the folder with the files of the solution of the problem """
     check_names(course, problem)
+    return f'{course}/{TERM_GROUP}/{problem}/src'
+
+def solution_path(folder: str, filename: str) -> str:
+    """ Return the logical path of a file of the solution in its folder """
     if not FILENAME_PATTERN.fullmatch(filename):
         raise ValueError('invalid file name')
-    return f'{course}/{TERM_GROUP}/{problem}/src/{filename}'
+    return f'{folder}/{filename}'
 
 def tests_path(course: str, problem: str) -> str:
     """ Return the logical path of the file with the test cases that the user wrote for the
@@ -237,9 +272,7 @@ def check_names(*names: str):
         if not NAME_PATTERN.fullmatch(name):
             raise ValueError(f'invalid name: {name!r}')
 
-def solution_filename(language: str) -> str:
-    """ Return the name of the file of a solution in the language, as the backend and the default
-    code of static/initial name it: Java needs the public class Solution in Solution.java """
-    if language == 'Java':
-        return 'Solution.java'
-    return f'solution.{vyg.EXTENSION_LANGUAGES[language]}'
+def solution_extensions(language: str) -> set:
+    """ Return the extensions of the files of a solution in the language: the one of its main
+    file (e.g. c) and the ones of the files that the student adds (e.g. c and h) """
+    return {vyg.EXTENSION_LANGUAGES[language], *vyg.SOLUTION_EXTENSIONS[language]}

@@ -9,13 +9,17 @@
 // may add or remove buttons of the tab list, and then calls update()
 class TabControl extends HTMLElement {
   connectedCallback() {
+    // A window of files moves in the page (problem.js) and keeps its listeners
+    if (this.panel) {
+      return;
+    }
     // The panel that shows the selected tab, HTMLElement
     this.panel = this.querySelector(':scope > [role="tabpanel"]');
     this.update();
     // The list takes the clicks and keys of its tabs, also of the ones added later
     const list = this.querySelector(':scope > [role="tablist"]');
-    list?.addEventListener('click', (event) => {
-      const index = this.tabs.indexOf(event.target.closest('button'));
+    list?.addEventListener('click', ({ target }) => {
+      const index = this.tabs.indexOf(target.closest('[role="tab"]'));
       if (index >= 0) {
         this.select(index);
       }
@@ -23,7 +27,8 @@ class TabControl extends HTMLElement {
     list?.addEventListener('keydown', (event) => this.move(event));
   }
 
-  // Finds the buttons of the tab list again, and makes them tabs of the panel
+  // Finds the buttons of the tab list again, also after the page added or removed some (e.g. the
+  // files of a solution or the test cases of the user), and makes them tabs of the panel
   update() {
     // The buttons of the tab list, HTMLButtonElement[]
     this.tabs = [...this.querySelectorAll(':scope > [role="tablist"] > button')];
