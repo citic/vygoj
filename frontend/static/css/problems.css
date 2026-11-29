@@ -186,53 +186,114 @@ editor-toolbar {
     color: var(--toolbar-icon);
   }
 
+  /* The button of the menu of languages shows the chosen language and an arrow, as high as the
+     icon buttons */
+  & .language_menu > button {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 26px;
+    min-width: 0;
+    padding: 0 2px 0 0.5rem;
+    box-shadow: none;
+    background: none;
+    color: var(--toolbar-icon);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+
+    & .material-symbols-outlined {
+      font-size: 18px;
+    }
+  }
+
   /* Replaces the shade that form.css gives to buttons on hover */
   & button:hover:not([disabled]) {
     background: var(--toolbar-border);
   }
 
-  /* The slider of the versions goes at the right end. The name of its position is as wide as the
-     longest one, so the slider does not move while dragging it */
-  & .versions {
+  /* The slider of the versions and the menu of languages go at the right end, the language last,
+     also when the slider is hidden or missing (users without a session) */
+  & > .version_slider,
+  & > .language_menu {
+    margin-left: auto;
+  }
+
+  & > .version_slider:not([hidden]) + .language_menu {
+    margin-left: 0;
+  }
+
+  /* The slider of the versions is a control of the toolbar, as high as its buttons. The name of
+     its position is as wide as the longest one, so the slider does not move while dragging it */
+  & .version_slider {
     display: grid;
     grid-template-columns: minmax(4rem, 8rem) 9.5rem;
     align-items: center;
-    gap: 0.75rem;
-    margin-left: auto;
-    padding-inline: 0.25rem;
+    gap: 0.5rem;
+    height: 26px;
+    padding-inline: 0.5rem;
+    border-radius: 6px;
     color: var(--toolbar-icon);
     font-size: 0.8125rem;
+    font-weight: normal;
     font-style: normal;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+
+    &:hover {
+      background: var(--toolbar-border);
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--toolbar-icon);
+    }
 
     &[hidden] {
       display: none;
     }
   }
 
-  /* Without the border, shadow, and padding that form.css gives to inputs, which made it wider
-     than its column */
+  /* A thin track with a small round thumb, instead of the native slider, which is taller than the
+     buttons. The input is the track in WebKit; Firefox draws its own track */
   & input[type="range"] {
+    appearance: none;
     width: 100%;
+    height: 4px;
     margin: 0;
     padding: 0;
     border: none;
+    border-radius: 2px;
     box-shadow: none;
-    accent-color: var(--label-color);
+    outline: none; /* The label shows the focus */
+    background: color-mix(in srgb, var(--toolbar-icon) 40%, transparent);
+    cursor: pointer;
+
+    &::-moz-range-track {
+      background: none;
+    }
+
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--label-color);
+    }
+
+    &::-moz-range-thumb {
+      width: 12px;
+      height: 12px;
+      border: none;
+      border-radius: 50%;
+      background: var(--label-color);
+    }
   }
 }
 
-/* Layout menu: its options show while the mouse is over it or it has the focus (keyboard, touch) */
-.layout_menu {
+/* Menu of the toolbar (layout, language): a button whose options show while it is open, as radio
+   buttons of a form. editor-toolbar.js opens and closes it */
+.toolbar_menu {
   display: flex; /* Its button is a flex item like the other buttons, so it is not lifted by the line height */
   position: relative;
-
-  /* Its icon is drawn smaller than the others: a bigger font with less padding keeps the button size */
-  & button.material-symbols-outlined {
-    padding: 3.5px;
-    font-size: 19px;
-  }
 
   & form {
     display: none;
@@ -247,12 +308,17 @@ editor-toolbar {
     white-space: nowrap;
   }
 
-  &:hover form,
-  &:focus-within form {
+  /* The menu of languages is at the right end of the toolbar, so its options open toward the left */
+  &.language_menu form {
+    right: 0;
+    left: auto;
+  }
+
+  &:has(> [aria-expanded="true"]) form {
     display: block;
   }
 
-  /* Each option: its icon next to its text, without the bold of the other labels */
+  /* Each option: its icon, if any, next to its text, without the bold of the other labels */
   & label {
     display: flex;
     align-items: center;
@@ -285,6 +351,13 @@ editor-toolbar {
     font-size: 18px;
     color: var(--toolbar-icon);
   }
+}
+
+/* Layout menu: its icon is drawn smaller than the others: a bigger font with less padding keeps
+   the button size */
+.layout_menu button.material-symbols-outlined {
+  padding: 3.5px;
+  font-size: 19px;
 }
 
 /* Test cases: a title that folds them, and a tab control with a tab for each one */
@@ -353,8 +426,8 @@ tab-control {
 }
 
 /* Files of the solution: tabs with the icon of their language, their name, and a cross that closes
-   them, except the main file. The + button follows them, and the list of languages goes at the
-   right end. The tabs sit on the top border of the toolbar, so the panel has no border */
+   them, except the main file. The + button follows them. The tabs sit on the top border of the
+   toolbar, so the panel has no border */
 .solution > tab-control {
   & [role="tab"] {
     display: flex;
@@ -731,10 +804,15 @@ tab-control {
      fill the rest of the screen */
   & > .solution > tab-control:fullscreen {
     display: grid;
-    grid-template: auto minmax(0, 1fr) / minmax(0, auto) auto 1fr;
+    grid-template: auto minmax(0, 1fr) / minmax(0, auto) 1fr;
     align-items: end;
     padding: 0.5rem 1rem 1rem;
     background: Canvas;
+
+    /* It keeps its width in the free space after the tabs */
+    & > #add_file {
+      justify-self: start;
+    }
 
     & > [role="tabpanel"] {
       display: flex;

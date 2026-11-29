@@ -34,18 +34,13 @@
           <summary><h2>{{ _('Your solution') }}</h2></summary>
           {#- The files of the solution are the tabs of a box with the toolbar and the code editor,
               as in the editors of IDEs. problem.js makes a tab for each file, and the + button
-              adds one. The list of languages goes at the right end of the row of the tabs #}
+              adds one #}
           <tab-control>
             <div class="tabs" role="tablist" aria-label="{{ _('Files of your solution') }}"></div>
             <button type="button" id="add_file" class="material-symbols-outlined" title="{{ _('New file') }}" aria-label="{{ _('New file') }}">add</button>
-            <select id="language" aria-label="{{ _('Programming language') }}">
-{%- for language in it.problem.languages %}
-              <option>{{ language }}</option>
-{%- endfor %}
-            </select>
             <div id="code_panel" class="editor" role="tabpanel">
               <editor-toolbar for="code_editor">
-                <div class="layout_menu">
+                <div class="toolbar_menu layout_menu">
                   <button type="button" class="material-symbols-outlined" title="{{ _('Layout') }}" aria-label="{{ _('Layout') }}">space_dashboard</button>
                   <form id="layouts">
                     <label><input type="radio" name="layout" value="top" checked><span class="material-symbols-outlined" aria-hidden="true">splitscreen_top</span> {{ _('Statement on top') }}</label>
@@ -56,11 +51,21 @@
 {%- if it.user %}
                 {#- The versions of the solution that the runs of the user saved, from the oldest to
                     the code in the editor. problem.js shows it when there are versions #}
-                <label class="versions" hidden>
+                <label class="version_slider" title="{{ _('Version of your solution') }}" hidden>
                   <input type="range" id="version" min="0" max="0" value="0" aria-label="{{ _('Version of your solution') }}">
                   <output for="version" id="version_name"></output>
                 </label>
 {%- endif %}
+                {#- The menu of languages goes at the right end of the toolbar, as the layout menu:
+                    its button shows the chosen language, which problem.js writes #}
+                <div class="toolbar_menu language_menu">
+                  <button type="button" title="{{ _('Programming language') }}" aria-label="{{ _('Programming language') }}" aria-describedby="language_name"><span id="language_name"></span><span class="material-symbols-outlined" aria-hidden="true">expand_more</span></button>
+                  <form id="languages" aria-label="{{ _('Programming language') }}">
+{%- for language in it.problem.languages %}
+                    <label><input type="radio" name="language" value="{{ language }}"{% if loop.first %} checked{% endif %}>{{ language }}</label>
+{%- endfor %}
+                  </form>
+                </div>
               </editor-toolbar>
               {#- A tab dragged out of a row of tabs shows its file in a window, over the page or at
                   a side of the code editor, with the tabs of all the files and a cross that closes

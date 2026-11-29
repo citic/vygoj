@@ -278,21 +278,26 @@ class ProblemManager {
   setupCodeEditor() {
     const codeEditor = document.getElementById('code_editor');
     const { editor } = codeEditor;
-    // The language chosen in the list of the toolbar is remembered for each problem, and the
+    // The language chosen in the menu of the toolbar is remembered for each problem, and the
     // highlighting follows it. A problem without a language of its own starts with the last one
     // the user chose in any problem, if it offers it. Languages that the problem does not offer
-    // (or invalid ones in localStorage) leave the value empty, and the next choice is tried
-    const languageList = document.getElementById('language');
-    languageList.value = loadConfig('language');
-    if (languageList.selectedIndex < 0) {
-      languageList.value = window.localStorage.getItem('language');
+    // (or invalid ones in localStorage) are skipped, and the first one of the problem is the last
+    // choice. Its button shows the chosen language
+    const languageMenu = document.getElementById('languages');
+    const radios = [...languageMenu.querySelectorAll('input[name="language"]')];
+    const chosen = [loadConfig('language'), window.localStorage.getItem('language')]
+      .map((language) => radios.find((radio) => radio.value === language)).find(Boolean);
+    if (chosen) {
+      chosen.checked = true;
     }
-    if (languageList.selectedIndex < 0) {
-      languageList.selectedIndex = 0;
-    }
+    const showLanguage = () => {
+      document.getElementById('language_name').textContent = ProblemManager.language();
+    };
+    showLanguage();
     // Only a choice of the user becomes the last language, not the one a problem starts with
-    languageList.addEventListener('change', () => {
-      window.localStorage.setItem('language', languageList.value);
+    languageMenu.addEventListener('change', () => {
+      window.localStorage.setItem('language', ProblemManager.language());
+      showLanguage();
     });
     this.editors.push(editor);
     // The editor is as tall as its code (--fitted-height, between the min-height and max-height of
@@ -304,13 +309,13 @@ class ProblemManager {
     // Events arrive late, so an event whose files are not the stored ones anymore is old, and it
     // is ignored. The files keep the Undo history of this tab (see showFiles())
     window.addEventListener('storage', (event) => {
-      if (event.key !== `files:${languageList.value}:${window.location.pathname}`) {
+      if (event.key !== `files:${ProblemManager.language()}:${window.location.pathname}`) {
         return;
       }
       // A name that the student is writing ends first, as when its field loses the focus. If it
       // makes a file, the files of this tab are newer, and they go to the other tab instead
       this.finishFileName?.('blur');
-      const files = parseFiles(event.newValue, languageList.value);
+      const files = parseFiles(event.newValue, ProblemManager.language());
       if (files && event.newValue === window.localStorage.getItem(event.key)
         && event.newValue !== JSON.stringify(this.getFiles())) {
         this.showStoredCode(() => this.showFiles(files));
@@ -327,9 +332,9 @@ class ProblemManager {
     this.setupFileTabs();
   }
 
-  // The language chosen in the list of the row of the files
+  // The language chosen in the menu of the toolbar, empty if the problem has none
   static language() {
-    return document.getElementById('language').value;
+    return document.querySelector('#languages input:checked')?.value ?? '';
   }
 
   // The tabs of the files of the solution. Selecting a tab shows its file in the editor, the +
@@ -1195,7 +1200,7 @@ class ProblemManager {
   loadUserCode() {
     console.assert(this.problem);
     this.loadFiles();
-    document.getElementById('language').addEventListener('change', () => this.loadFiles());
+    document.getElementById('languages').addEventListener('change', () => this.loadFiles());
 
     // Before Clear or Revert, keep a copy of the file, so Undo can bring it back after reloading.
     // Only if the code changed: the other listeners of the click ask the user, who may cancel
@@ -1265,7 +1270,7 @@ class ProblemManager {
       return;
     }
     slider.addEventListener('input', () => this.showVersion(Number(slider.value)));
-    document.getElementById('language').addEventListener('change', () => this.loadVersions());
+    document.getElementById('languages').addEventListener('change', () => this.loadVersions());
     // Without code of their own in this browser, the user gets the last version that they ran
     this.loadVersions(!loadConfig(`files:${ProblemManager.language()}`));
   }
@@ -1277,7 +1282,7 @@ class ProblemManager {
     if (!slider) {
       return;
     }
-    const language = document.getElementById('language').value;
+    const language = ProblemManager.language();
     let versions = [];
     try {
       const url = `${window.location.pathname}/versions?language=${encodeURIComponent(language)}`;
@@ -1288,19 +1293,19 @@ class ProblemManager {
       console.error(error);
     }
     // The user may have chosen another language while waiting
-    if (language !== document.getElementById('language').value) {
+    if (language !== ProblemManager.language()) {
       return;
     }
     this.versions = Array.isArray(versions) ? versions : [];
     this.currentFiles = null;
     slider.max = String(this.versions.length);
     slider.value = slider.max;
-    slider.closest('.versions').hidden = this.versions.length === 0;
+    slider.closest('.version_slider').hidden = this.versions.length === 0;
     this.updateVersionName();
     if (showLast && this.versions.length > 0) {
       const files = await this.fetchVersion(language, this.versions[this.versions.length - 1][0]);
       // Typing saves the files in this browser, so they win over the version
-      if (files !== null && language === document.getElementById('language').value
+      if (files !== null && language === ProblemManager.language()
         && !loadConfig(`files:${language}`)) {
         this.showStoredCode(() => this.showFiles(files));
       }
@@ -1402,8 +1407,7 @@ class ProblemManager {
   }
 
   async runSolution() {
-    // The language chosen in the list of the toolbar
-    const language = document.getElementById('language').value;
+    const language = ProblemManager.language();
     // The judge rejects larger solutions, so the student is told here, in their language
     const files = this.getFiles();
     const size = new TextEncoder().encode(Object.values(files).join('')).length;

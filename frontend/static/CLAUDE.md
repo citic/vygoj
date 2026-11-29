@@ -69,18 +69,18 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - Formulas in problem statements (Asciidoctor `stem`) are typeset by MathJax from the jsDelivr
   CDN, configured in `js/problem/mathjax-config.js`.
 - The `<editor-toolbar for="code_editor">` element in `js/components/editor-toolbar.js` adds the
-  editor buttons (cut, copy, paste, undo, redo, clear, revert, fullscreen). `problem.html` places
-  the layout menu and the slider of the versions inside it. Icons come from the Material Symbols
-  font.
+  editor buttons (cut, copy, paste, undo, redo, clear, revert, fullscreen), and opens and closes
+  its menus (`toolbar_menu`: a button and a form of radio buttons). `problem.html` places the
+  layout menu, the slider of the versions, and the menu of languages inside it. Icons come from
+  the Material Symbols font.
 - The `<tab-control>` element in `js/components/tab-control.js` is a row of tabs (the buttons of
   its `role="tablist"` child) and the panel of the selected one (its `role="tabpanel"` child),
   which the page fills on its `change` event; after adding or removing buttons of the tab list,
   the page calls its `update()`, which finds the tabs again. `problem.html` shows the test cases
   as its tabs, and `problem.js` adds the ones of the user after them. `problem.html` also shows
-  the files of the solution above the code editor, with the list of languages in the row of the
-  tabs, and the windows of the tabs dragged out of it, tab controls with the tabs of all the
-  files, floating or in splits with the code editor (see "Files of a solution" in
-  `design/readme.adoc`). The icons of the files are in `img/files/`.
+  the files of the solution above the code editor, and the windows of the tabs dragged out of it,
+  tab controls with the tabs of all the files, floating or in splits with the code editor (see
+  "Files of a solution" in `design/readme.adoc`). The icons of the files are in `img/files/`.
 
 ## Commands
 
@@ -149,7 +149,7 @@ errors and the layout at phone and desktop widths.
 - Reuse the custom properties declared in `:root` of `site.css` (`--success`, `--error`...)
   instead of hard-coding colors; add new ones there.
 - Semantic HTML with native CSS nesting, without a naming methodology such as BEM:
-  - Each component has one class in snake_case (`flash_messages`, `layout_menu`) or is a custom
+  - Each component has one class in snake_case (`flash_messages`, `toolbar_menu`) or is a custom
     element (`editor-toolbar`). Its rules are nested in one block of its CSS file, with a comment
     that says what the component is.
   - Its parts are selected by element and structure in nested rules (`& > header`, `& li`). Use
