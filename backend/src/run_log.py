@@ -1,10 +1,11 @@
 """ Log of the submissions that the backend receives, with their verdicts and the resources that
 their test cases used. It is a vyg.TsvLog, as the activity log of the frontend: a TSV file per month
 in data/log/ (next to the logs of gunicorn) with fixed columns and the other fields of each event
-as JSON in the data column, and the files of each submission in data/log/code/<hash>/:
+as JSON in the data column, and the files of each submission in data/log/code/<hash>.json, a JSON
+object {name: code} in the order of the tabs of the editor:
 
     data/log/runs-2026-11.tsv
-    data/log/code/<hash>/solution.cpp
+    data/log/code/<hash>.json
 
 The frontend sends a context with each submission: the id of the run in its activity log (the id
 column here, which joins both logs), the user, their roles and address, the course, the material,

@@ -30,7 +30,8 @@ WORKDIR = '/home/student'
 MIN_DURATION = 1e-9 # seconds
 MAX_DURATION = 30 # seconds
 MAX_TOTAL_DURATION = 120 # seconds
-# Limits used when the problem does not send them
+# Limits used when the problem does not send them. Compact JSON omits zeros, and vyg.Problem reads
+# a missing limit as 0, so a limit of 0 is a missing one
 DEFAULT_DURATION = 2 # seconds
 DEFAULT_TOTAL_DURATION = 30 # seconds
 # Time limits for compiling, linting, and reading statistics in the container
@@ -310,8 +311,11 @@ class Execution:
 
     def _validate(self):
         """ Check types and sizes of the untrusted data used to run the solution """
+        # A language that is not a text (e.g. a list) cannot be looked up in a dictionary
+        if not isinstance(self.language, str):
+            raise InvalidSubmission('Invalid language')
         if self.language not in LANGUAGE_DEFAULTS:
-            raise InvalidSubmission(f'Not supported language by backend: {self.language}')
+            raise InvalidSubmission(f'Not supported language by backend: {self.language[:64]}')
         error = vyg.solution_files_error(self.solution.files, self.language)
         if error:
             raise InvalidSubmission(error)
@@ -423,7 +427,7 @@ class Execution:
 
     def _total_limit(self) -> float:
         """ Return the seconds for the whole submission """
-        return bounded_number(self.problem.maxTotalDuration, DEFAULT_TOTAL_DURATION,
+        return bounded_number(self.problem.maxTotalDuration or None, DEFAULT_TOTAL_DURATION,
                 MIN_DURATION, MAX_TOTAL_DURATION)
 
     def _time_left(self, limit:float) -> float:
@@ -626,16 +630,23 @@ class Execution:
         # each file that includes <iostream>, within the time of the whole submission
         timeout = self._time_left(self.flags.compile_timeout * len(sources))
         # Run the compilation command, if it fails, report to frontend
+        start = time.monotonic()
         stdout, stderr, exit_code = self._run_in_container(cmd, timeout)
+        elapsed = time.monotonic() - start
         output = stdout + stderr
         if self.flags.status_lines:
             output = self.flags.status_lines.sub('', output)
         self.result.compileOutput = truncate_output(output, self.output_limit)
         # Several files of a solution take longer to compile, and a compiler that ran out of time
-        # writes nothing, so the student is told why
-        if exit_code in (TIMEOUT_EXIT_CODE, KILLED_EXIT_CODE):
+        # or memory writes nothing, so the student is told why. A SIGKILL before the time limit
+        # is not of `timeout`, but of the kernel, e.g. out of memory, as in _timed_out()
+        if (exit_code == TIMEOUT_EXIT_CODE
+                or (exit_code == KILLED_EXIT_CODE and elapsed >= timeout)):
             raise FailedSolution(self.result, vyg.Status.COMPILER_ERROR,
                 f'Compilation took more than {timeout:.3g} seconds')
+        if exit_code == KILLED_EXIT_CODE:
+            raise FailedSolution(self.result, vyg.Status.COMPILER_ERROR,
+                'The compiler was stopped, e.g. out of memory')
         if exit_code != 0 or not self._compiled_file_exists():
             # Student code produced compiling errors. They are in compileOutput, the client shows
             # it after the message
@@ -738,7 +749,7 @@ class Execution:
 
     def _wall_time_limit(self, test_case:vyg.TestCase) -> float:
         """ Return the seconds that the solution may run the test case """
-        return bounded_number(test_case.maxDuration or self.problem.maxDuration,
+        return bounded_number(test_case.maxDuration or self.problem.maxDuration or None,
                 DEFAULT_DURATION, MIN_DURATION, MAX_DURATION)
 
     def _bound_outputs(self, test_case:vyg.TestCase, test_result:vyg.TestCaseResult):

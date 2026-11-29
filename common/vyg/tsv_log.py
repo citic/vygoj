@@ -5,7 +5,6 @@ import json
 import logging
 import os
 import secrets
-import shutil
 import tempfile
 
 logger = logging.getLogger(__name__)
@@ -23,10 +22,10 @@ CODE_FOLDER = 'code'
 
 class TsvLog:
     """ A log of events in a folder: a TSV file per month (<prefix>-2026-11.tsv, UTC) whose first
-    row names the columns, and a subfolder with the files of each code in a folder named by their
-    hash. Rows have fixed columns, and a data column with the other fields of each event as JSON,
-    so new kinds of events add fields, not columns. Cells never contain tabs or new lines, so each
-    event is one row.
+    row names the columns, and a subfolder with a JSON file of the files of each code, named by
+    their hash. Rows have fixed columns, and a data column with the other fields of each event as
+    JSON, so new kinds of events add fields, not columns. Cells never contain tabs or new lines, so
+    each event is one row.
     Several processes (e.g. gunicorn workers) may write the same log: each row is appended in a
     single system call, and the file of a new month is created with its columns atomically. Files
     are readable only by the user of the server, because they have personal data """
@@ -55,38 +54,35 @@ class TsvLog:
                 self.folder)
 
     def save_code(self, code_hash: str, files: dict):
-        """ Save the files of a solution ({name: code}, names checked by solution_files_error())
-        in the folder named by their hash in the code folder, unless it was saved before (the same
-        submission). The hash must be hexadecimal, made by the server. A failure to write is
-        logged, it never stops the run """
+        """ Save the files of a solution ({name: code}, in the order of the tabs of the editor) as
+        a compact JSON object in the file named by their hash in the code folder, unless it was
+        saved before (the same submission). A single file keeps the files of a solution together
+        and the number of files of the log as small as one per submission. The hash must be
+        hexadecimal, made by the server. A failure to write is logged, it never stops the run """
         path = self.code_path(code_hash)
-        if os.path.isdir(path):
-            return
-        temporary = None
         try:
-            os.makedirs(os.path.dirname(path), exist_ok=True)
-            # The files go to a temporary folder (mode 700) that takes the name of the hash at the
-            # end, so a failed write never leaves a partial code. Two users may send the same code
-            # at the same time: the rename of the second one fails, and the first one is kept
-            temporary = tempfile.mkdtemp(dir=os.path.dirname(path), prefix='.')
-            for name, code in files.items():
-                descriptor = os.open(os.path.join(temporary, name),
-                    os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-                with os.fdopen(descriptor, 'w', encoding='utf-8') as file:
-                    file.write(code)
-            os.rename(temporary, path)
-            temporary = None
+            self._create_file(path, json.dumps(files, ensure_ascii=False, separators=(',', ':')))
         except OSError:
-            if not os.path.isdir(path):
-                logger.exception('could not save the code %s in the log %s', code_hash, self.folder)
-        finally:
-            if temporary:
-                shutil.rmtree(temporary, ignore_errors=True)
+            logger.exception('could not save the code %s in the log %s', code_hash, self.folder)
+
+    def read_code(self, code_hash: str, max_bytes: int) -> dict | None:
+        """ Return the files of the solution saved with the hash ({name: code}, in their order), or
+        None if there is no such file, it is a symbolic link, it has more than max_bytes, or it is
+        not a JSON object. The caller checks the names and the code """
+        path = self.code_path(code_hash)
+        try:
+            if os.path.islink(path) or os.path.getsize(path) > max_bytes:
+                return None
+            with open(path, encoding='utf-8') as file:
+                files = json.load(file)
+        except (OSError, ValueError):
+            return None
+        return files if isinstance(files, dict) else None
 
     def code_path(self, code_hash: str) -> str:
-        """ Return the folder with the files of the code of the given hash. The hash is
-        hexadecimal, made by the server, so it is a safe file name """
-        return os.path.join(self.folder, CODE_FOLDER, code_hash)
+        """ Return the file with the files of the code of the given hash. The hash is hexadecimal,
+        made by the server, so it is a safe file name """
+        return os.path.join(self.folder, CODE_FOLDER, f'{code_hash}.json')
 
     def _month_path(self) -> str:
         """ Return the file of the current month, created with the row of columns if it does not
@@ -98,16 +94,18 @@ class TsvLog:
             self._create_file(path, '\t'.join(self.columns) + '\n')
         return path
 
-    def _create_file(self, path: str, header: str):
-        """ Create the file with the header, unless it exists. Several processes may create it at
-        the same time, so the header is written in a temporary file (made by mkstemp, readable
-        only by its user) and linked to the path, which fails if another process linked it first.
-        The file never has two headers or rows before it """
-        os.makedirs(self.folder, exist_ok=True)
-        descriptor, temporary_path = tempfile.mkstemp(dir=self.folder, prefix=f'.{self.prefix}-')
+    def _create_file(self, path: str, text: str):
+        """ Create the file with the text (e.g. the header of a month), unless it exists. Several
+        processes may create it at the same time, so the text is written in a temporary file (made
+        by mkstemp, readable only by its user) and linked to the path, which fails if another
+        process linked it first. The file never has two headers or rows before it, nor half a text
+        """
+        folder = os.path.dirname(path)
+        os.makedirs(folder, exist_ok=True)
+        descriptor, temporary_path = tempfile.mkstemp(dir=folder, prefix=f'.{self.prefix}-')
         try:
             with os.fdopen(descriptor, 'w', encoding='utf-8') as file:
-                file.write(header)
+                file.write(text)
             os.link(temporary_path, path)
         except FileExistsError:
             pass

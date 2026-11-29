@@ -6,7 +6,8 @@ materials add fields, not columns. The code of each run is saved apart, in a fil
 hash. Log folder (LOG_FOLDER in DATA_FOLDER):
 
     events-2026-11.tsv               # events of November 2026 (UTC), first row has the columns
-    code/<hash>.cpp                  # code of the runs, named by the code field of their data
+    code/<hash>.json                 # files of each run as {name: code}, named by the code field
+                                     # of its data
 
 Administrators download two zip archives made on demand from the log (LogController), also written
 by the command line of the server (manage.py log|submissions). The log archive has the files of
@@ -142,6 +143,9 @@ SUBMISSION_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'lang
 SUBMISSION_EVENTS = ('run', 'run_failed')
 # Codes are SHA-256 hashes in hexadecimal. Others are not used to build file paths
 CODE_PATTERN = re.compile('[0-9a-f]{64}')
+# Most bytes of the JSON file of a code in the log. JSON escapes take up to 6 bytes for a byte of
+# code (e.g. \u0001), and the names and quotes add some more
+MAX_CODE_FILE_BYTES = 6 * vyg.MAX_SOLUTION_BYTES + 64 * vyg.MAX_SOLUTION_FILES
 # Commits of git: SHA-1, or SHA-256 in repos that use it. Others are not passed to git
 COMMIT_PATTERN = re.compile('[0-9a-f]{40}|[0-9a-f]{64}')
 # Files of a problem folder that the submissions archive takes from the course repo: the statements
@@ -288,12 +292,17 @@ def write_submissions_archive(zip_file: zipfile.ZipFile, folder: str, load_cours
 def write_submission(zip_file: zipfile.ZipFile, folder: str, submission: str, data: dict):
     """ Write the files of the submission (its run data) and the verdict of each test case in its
     folder of the archive """
-    code_folder = event_log(folder).code_path(data['code'])
-    if os.path.isdir(code_folder) and not os.path.islink(code_folder):
-        for name in sorted(os.listdir(code_folder)):
-            code_file = os.path.join(code_folder, name)
-            if os.path.isfile(code_file) and not os.path.islink(code_file):
-                zip_file.write(code_file, f'{submission}/{name}')
+    files = event_log(folder).read_code(data['code'], MAX_CODE_FILE_BYTES)
+    language = data.get('language')
+    # The file of the code is checked as the judge checks a submission, so a name never leaves the
+    # folder of the submission in the archive
+    error = (vyg.solution_files_error(files, language) if isinstance(language, str)
+        else 'invalid language')
+    if files is not None and not error:
+        for name, code in files.items():
+            zip_file.writestr(f'{submission}/{name}', code)
+    elif files is not None:
+        app.logger.warning('invalid code %s in the log: %s', data['code'], error)
     tests = [{ 'test': number, 'status': test.get('status'), 'wall_time': test.get('wallTime') }
         for number, test in enumerate(run_tests(data), 1)]
     if tests:

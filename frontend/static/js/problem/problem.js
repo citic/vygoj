@@ -92,14 +92,19 @@ function saveConfig(key, value) {
 
 // Returns the files of a solution in the language ({ name: code }) in JSON, or null if the text is
 // not a solution: up to MAX_SOLUTION_FILES files, the main file first, with the extensions of the
-// language. localStorage and the server are untrusted, and their values may be invalid or old
-function parseFiles(text, language) {
+// language. Some files of a solution (mainFirst false, e.g. the copies before Clear or Revert)
+// may lack the main file, and any of them may have its extension. localStorage and the server are
+// untrusted, and their values may be invalid or old
+function parseFiles(text, language, mainFirst = true) {
   try {
     const files = JSON.parse(text);
     const entries = files && typeof files === 'object' ? Object.entries(files) : [];
+    const extensions = (index) => (mainFirst
+      ? fileExtensions(language, index === 0)
+      : [...fileExtensions(language, true), ...fileExtensions(language, false)]);
     const valid = entries.length > 0 && entries.length <= MAX_SOLUTION_FILES
       && entries.every(([name, code], index) => typeof code === 'string'
-        && fileExtensions(language, index === 0).includes(name.match(SOLUTION_FILE_PATTERN)?.[1]));
+        && extensions(index).includes(name.match(SOLUTION_FILE_PATTERN)?.[1]));
     return valid ? files : null;
   } catch {
     return null;
@@ -1205,7 +1210,7 @@ class ProblemManager {
           }
           const key = `backup:${language}`;
           // Only the backups of the files of the solution are kept, so they do not grow forever
-          const backups = Object.entries(parseFiles(loadConfig(key), language) ?? {})
+          const backups = Object.entries(parseFiles(loadConfig(key), language, false) ?? {})
             .filter(([name]) => this.files.has(name));
           saveConfig(key, JSON.stringify({ ...Object.fromEntries(backups), [file]: code }));
         });
@@ -1238,7 +1243,7 @@ class ProblemManager {
     this.languageClient?.close();
     const stored = parseFiles(loadConfig(`files:${language}`), language);
     const files = stored ?? { [MAIN_FILES[language]]: this.initialCodeFor(language) };
-    const backups = parseFiles(loadConfig(`backup:${language}`), language) ?? {};
+    const backups = parseFiles(loadConfig(`backup:${language}`), language, false) ?? {};
     this.viewStates.clear();
     // The backups are not the current code, so they must not be saved as such
     this.showStoredCode(() => this.showFiles(files, backups));
