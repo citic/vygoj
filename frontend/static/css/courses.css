@@ -55,7 +55,7 @@
   }
 
   & .description {
-    color: gray;
+    color: var(--muted-text);
   }
 
   /* Statistics of the course, such as its students, only on wide screens */
@@ -144,6 +144,23 @@
     color: white;
     font-weight: 600;
     text-align: center;
+    background-image: linear-gradient(var(--button-shade), var(--button-shade));
+  }
+
+  /* Darker under the pointer and pressed, as the other buttons (form.css). Its link covers the
+     card, so the pointer anywhere on the card darkens it. A filter would make the button the
+     containing block of the link, which would shrink to the button and leave the pointer: the
+     hover would toggle on and off without end */
+  & .enter:hover {
+    --button-shade: var(--button-hover-shade);
+
+    text-decoration: none;
+  }
+
+  & .enter:active {
+    --button-shade: var(--button-active-shade);
+
+    box-shadow: none;
   }
 
   & .enter::after {
@@ -487,7 +504,7 @@
 
   /* A zip ready to download delivers a result, so its button takes the action color */
   & button[data-state="download"] {
-    background: var(--action-bg);
+    background-color: var(--action-bg);
   }
 
   & > .repo_line {
@@ -602,13 +619,12 @@
 }
 
 /* Banner of a course behind its card in the lists and behind its summary in the course page. It
-   covers them, cropped to their size, under a layer of the surface color. A halo of that color
-   around the letters keeps them readable over any banner, in the light and dark schemes */
+   covers them, cropped to their size, under a layer of the surface color that keeps the text
+   readable over any banner, in the light and dark schemes */
 :is(.course_item, .course .summary):has(> .banner:not([hidden])) {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  text-shadow: 0 0 0.15em var(--surface), 0 0 0.3em var(--surface), 0 0 0.5em var(--surface);
 
   /* No grid area, so it covers the padding too */
   & > .banner {
@@ -626,7 +642,7 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background-color: color-mix(in srgb, var(--surface) 60%, transparent);
+    background-color: color-mix(in srgb, var(--surface) 80%, transparent);
   }
 }
 

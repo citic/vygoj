@@ -9,6 +9,7 @@ files of the tests folder: 'default' for all of them, and the number of a test c
 e.g. {"default": {"points": 1}, "004": {"points": 3, "hidden": true}} """
 
 import re
+import sys
 
 import vyg
 from config_file import ConfigFile
@@ -33,10 +34,21 @@ def _integer(value):
     return value
 
 def _number(value):
-    """ Return the value if it is an integer or a real number. Raise ValueError otherwise """
-    if isinstance(value, float):
-        return value
-    return _integer(value)
+    """ Return the value if it is a finite integer or real number. Raise ValueError otherwise """
+    # JSON of Python and YAML accept NaN and the infinities, and integers too large for a float.
+    # Comparing with the largest float rejects them all
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not abs(value) <= sys.float_info.max):
+        raise ValueError(value)
+    return value
+
+def _points(value):
+    """ Return the value if it is a number of points of a test case, from -MAX_POINTS to
+    MAX_POINTS. Raise ValueError otherwise """
+    # NaN fails every comparison, so it is rejected too
+    if not -vyg.MAX_POINTS <= _number(value) <= vyg.MAX_POINTS:
+        raise ValueError(value)
+    return value
 
 def _texts(value):
     """ Return the value if it is a list of strings. Raise ValueError otherwise """
@@ -55,11 +67,13 @@ def _words(value):
     return value if isinstance(value, str) else ' '.join(_texts(value))
 
 def _codes(value):
-    """ Return the value if it is an object of strings, e.g. the initial code of each language.
-    Raise ValueError otherwise """
+    """ Return the value if it is an object of strings, e.g. the initial code of each language,
+    with the keys that are extensions or names of languages in any case as their names, as
+    _languages() does. Raise ValueError otherwise """
     if not isinstance(value, dict) or not all(isinstance(item, str) for item in value.values()):
         raise ValueError(value)
-    return value
+    return { vyg.LANGUAGE_NAMES.get(str(key).lower(), str(key)): code
+        for key, code in value.items() }
 
 def _threads(value):
     """ Return the value if it is an integer or 'stdin' (the number is in the standard input).
@@ -106,7 +120,7 @@ TEST_FIELDS = {
     'stdin': ('text', _text),
     'stdout': ('text', _text),
     'stderr': ('text', _text),
-    'points': ('number', _number),
+    'points': ('points', _points),
     'hidden': ('flag', _flag),
     'minThreads': ('integer', _integer),
     'maxThreads': ('integer', _integer),
@@ -151,10 +165,18 @@ class ProblemConfig(ConfigFile):
                 checked = self.check(PROBLEM_FIELDS[field], value, field=field)
                 # The problem loader combines the languages with the ones of the course
                 if field == 'languages' and checked is not None:
-                    self.languages = checked
+                    self.languages = self.known_languages(checked)
                 elif checked is not None:
                     fields[field] = checked
         return fields
+
+    def known_languages(self, names: list) -> list:
+        """ Return the names that are languages of VygOJ, with a warning for the others, e.g. a
+        typo, which would break the problem page """
+        unknown = [name for name in names if name not in vyg.EXTENSION_LANGUAGES]
+        if unknown:
+            self.warn('unknown_languages', languages=', '.join(unknown))
+        return [name for name in names if name in vyg.EXTENSION_LANGUAGES]
 
     def check(self, kind: tuple, value, **params):
         """ Return the value checked by the function of its kind (name, function), or None with a

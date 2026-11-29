@@ -186,9 +186,8 @@ editor-toolbar {
     color: var(--toolbar-icon);
   }
 
-  /* Replaces the bold and shadow that form.css gives to buttons on hover */
+  /* Replaces the shade that form.css gives to buttons on hover */
   & button:hover:not([disabled]) {
-    filter: none;
     background: var(--toolbar-border);
   }
 
@@ -339,10 +338,8 @@ tab-control {
     font-size: 0.8125rem;
   }
 
-  /* Replaces the bold and shadow that form.css gives to buttons on hover */
+  /* The border marks the tab on hover; its background has no shade of form.css */
   & > [role="tablist"] > button:hover {
-    font-weight: normal;
-    filter: none;
     border-color: var(--label-color);
   }
 
@@ -422,8 +419,18 @@ tab-control {
   }
 }
 
-/* After a run, each test case has the color of its result, also the selected one */
+/* After a run, each test case has the color of its result, also the selected one. The ones that
+   the user wrote have a dashed border and a tint of the site, apart from the ones of the problem */
 .test_cases [role="tab"] {
+  &.mine {
+    border: 1px dashed var(--label-color);
+    background: color-mix(in srgb, var(--label-color) 15%, var(--surface-alt));
+  }
+
+  &:not(.mine) + .mine {
+    margin-left: 0.5rem;
+  }
+
   &[data-status="passed"] {
     border-color: var(--success);
     background: color-mix(in srgb, var(--success) 30%, var(--surface));
@@ -471,8 +478,6 @@ tab-control {
   }
 
   & .button:hover {
-    font-weight: normal;
-    filter: none;
     border-color: var(--label-color);
     color: var(--label-color);
   }

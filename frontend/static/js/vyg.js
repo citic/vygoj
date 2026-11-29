@@ -60,7 +60,7 @@ export const MAX_SOLUTION_BYTES = 256 * 1024;
 export const SOLUTION_FILE_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.([a-z]{1,8})$/;
 
 export class Message {
-  constructor(action, error = '', language = '', files = {}, stdin = '', args = '') {
+  constructor(action, error = '', language = '', files = {}, stdin = '', args = '', tests = null) {
     // Action to perform: 'run', 'fetch_problem', 'lang_server'
     this.action = action;
     // Error message if any
@@ -73,6 +73,9 @@ export class Message {
     // problems without test cases
     this.stdin = stdin;
     this.args = args;
+    // Test cases that the user wrote, as [{ args, stdin, stdout }, ...], run after the ones of
+    // the problem. Null if the message does not have them, which keeps the stored ones
+    this.tests = tests;
   }
 }
 
@@ -110,8 +113,9 @@ export class TestCase {
     // in problems without test cases. It is run, but its outputs are not compared and it gives
     // no points
     this.custom = json?.custom || false;
-    // Minimum number of threads that user solution must create in order to consider it right
-    this.minThreads = json?.minThreads || 1;
+    // Minimum number of threads that user solution must create in order to consider it right.
+    // 0 means the one of the problem, e.g. 'stdin'
+    this.minThreads = json?.minThreads || 0;
     // Maximum number of threads that user solution may create to consider it correct
     this.maxThreads = json?.maxThreads || MAX_THREADS;
     // Range of wall time in seconds that the solution may spend in this test case. 0 means the

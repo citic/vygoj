@@ -74,12 +74,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   font.
 - The `<tab-control>` element in `js/components/tab-control.js` is a row of tabs (the buttons of
   its `role="tablist"` child) and the panel of the selected one (its `role="tabpanel"` child),
-  which the page fills on its `change` event; `update()` finds the tabs again after the page
-  changes them. `problem.html` shows the test cases as its tabs, and the files of the solution
-  above the code editor, with the list of languages in the row of the tabs, and the windows of the
-  tabs dragged out of it, tab controls with the tabs of all the files, floating or in splits with
-  the code editor (see "Files of a solution" in `design/readme.adoc`). The icons of the files
-  are in `img/files/`.
+  which the page fills on its `change` event; after adding or removing buttons of the tab list,
+  the page calls its `update()`, which finds the tabs again. `problem.html` shows the test cases
+  as its tabs, and `problem.js` adds the ones of the user after them. `problem.html` also shows
+  the files of the solution above the code editor, with the list of languages in the row of the
+  tabs, and the windows of the tabs dragged out of it, tab controls with the tabs of all the
+  files, floating or in splits with the code editor (see "Files of a solution" in
+  `design/readme.adoc`). The icons of the files are in `img/files/`.
 
 ## Commands
 

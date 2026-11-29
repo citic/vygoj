@@ -347,8 +347,8 @@ The list of users can be filtered by any words, e.g. a name, and by column, e.g.
 | Action | Effect
 
 | Edit (pencil) | Change the full name, email, roles, and status of the user
-| Suspend (pause) | The user cannot log in, and is logged out at once. Their data is kept, and _Activate_ lets them log in again
-| Delete (red X) | Removes the user and all their data: progress, repositories, courses, and enrollments. Their activity stays in the log. It cannot be undone: only backups recover them
+| Suspend (closed lock) | The user cannot log in, and is logged out at once. Their data is kept, and _Activate_ lets them log in again
+| Delete (trash can) | Removes the user and all their data: progress, repositories, courses, and enrollments. Their activity stays in the log. It cannot be undone: only backups recover them
 |===
 
 Administrators cannot remove their own administrator role nor suspend themselves, so there is always an administrator.
@@ -486,6 +486,8 @@ A solution may have several files, as the tabs above the code editor of the prob
 
 Every user has a student repository, a git repository in VygOJ with the history of their solutions. Each run of a solution saves a new version of its files, unless they did not change. The code editor of the problem page has a slider with the versions of the solution, to see or recover an older one.
 
+Students may also write test cases of their own, e.g. a case that the professor did not include. In a problem with test cases, the _+_ button above the tabs adds one, with its arguments, input, and an optional expected output, and _−_ deletes the selected one; a run has up to 100 test cases, the ones of the professor included. Each run saves them in the student repository, with the solution, and runs them after the ones of the professor: their tabs have a dashed border, and they give no points nor count in the passed test cases. Their output is compared only if they have an expected output.
+
 In the _Repositories_ section of the home page, students download a zip with their last solutions, or a zip with the whole history, and may push their repository to a Git host of their own (_Origin_ and _Push_), after giving write access to the SSH key that the section shows. Zips take some time to be ready, and are kept for 24 hours.
 
 
@@ -497,4 +499,4 @@ To protect the users and the judge, the frontend limits:
 * *Failed logins*: after 5 failed logins of a user, or 30 of any users from the same address, in 15 minutes, the frontend rejects the logins of that address until 15 minutes pass. Usernames are never locked, so nobody can lock the account of a classmate.
 * *Runs of solutions*: only logged users run code, one run at a time, at least 5 seconds apart, and at most 120 runs per hour. Running the same code again answers the same result without running it.
 
-Users choose the language of the interface, the color scheme, and the font in their preferences. VygOJ is in English and Spanish.
+Users choose the language of the interface, the color scheme, and the font in their preferences, where they also change their full name and their password (typing the current one, and the new one, of at least 8 characters, or 12 for administrators, twice), which logs them out in their other sessions, e.g. in a computer where they forgot to log out. Users who log in with single sign-on change their password in their provider. VygOJ is in English and Spanish.

@@ -71,6 +71,10 @@ msgid "%(file)s: ignored the field %(field)s, which the course sets"
 msgstr "%(file)s: se ignoró el campo %(field)s, que lo define el curso"
 
 #, python-format
+msgid "%(file)s: ignored the languages %(languages)s, which VygOJ does not have"
+msgstr "%(file)s: se ignoraron los lenguajes %(languages)s, que VygOJ no tiene"
+
+#, python-format
 msgid ""
 "%(file)s: ignored the test case %(test)s of tests, which has no input "
 "file in the tests folder"
@@ -125,6 +129,9 @@ msgstr "%(passed)s casos de prueba aprobados (%(points)s puntos)"
 #, python-format
 msgid "%(provider)s did not send your email. Ask the administrator."
 msgstr "%(provider)s no envió su correo. Consulte al administrador."
+
+msgid "(hidden test case)"
+msgstr "(caso de prueba oculto)"
 
 #, python-format
 msgid ", %(count)s secondary threads"
@@ -195,6 +202,12 @@ msgstr "Agregar"
 msgid "Add SSO provider"
 msgstr "Agregar proveedor de SSO"
 
+msgid "Add a test case"
+msgstr "Agregar un caso de prueba"
+
+msgid "Add a test case of mine. The next run saves it"
+msgstr "Agregar un caso de prueba mío. La próxima ejecución lo guarda"
+
 msgid "Add repository"
 msgstr "Agregar repositorio"
 
@@ -257,6 +270,10 @@ msgstr "Argumentos, uno por línea"
 
 msgid "Assistant"
 msgstr "Asistente"
+
+#, python-format
+msgid "At least %(length)d characters"
+msgstr "Al menos %(length)d caracteres"
 
 msgid "Author"
 msgstr "Autor"
@@ -454,6 +471,9 @@ msgstr "Eliminar a %(username)s"
 msgid "Delete account"
 msgstr "Eliminar cuenta"
 
+msgid "Delete my selected test case. The next run saves it"
+msgstr "Borrar mi caso de prueba seleccionado. La próxima ejecución lo guarda"
+
 #, python-format
 msgid ""
 "Delete the provider %(provider)s? Its users will not be able to log in "
@@ -461,6 +481,9 @@ msgid ""
 msgstr ""
 "¿Eliminar el proveedor %(provider)s? Sus usuarios no podrán ingresar con "
 "él."
+
+msgid "Delete the test case"
+msgstr "Borrar el caso de prueba"
 
 #, python-format
 msgid ""
@@ -759,6 +782,13 @@ msgstr "Mis cursos preparados"
 msgid "My taught sections"
 msgstr "Mis grupos impartidos"
 
+#, python-format
+msgid "My test case %(number)s"
+msgstr "Mi caso de prueba %(number)s"
+
+msgid "My test cases"
+msgstr "Mis casos de prueba"
+
 msgid "Name"
 msgstr "Nombre"
 
@@ -774,6 +804,9 @@ msgstr "Nuevo archivo"
 #, python-format
 msgid "New name of %(file)s"
 msgstr "Nuevo nombre de %(file)s"
+
+msgid "New password"
+msgstr "Nueva contraseña"
 
 msgid "Next"
 msgstr "Siguiente"
@@ -1313,6 +1346,9 @@ msgstr ""
 "Se sugiere el máximo de la duración; cámbielo si su institución usa otro,"
 " p. ej. semestres de 16 semanas."
 
+msgid "The new password is too short"
+msgstr "La nueva contraseña es demasiado corta"
+
 #, python-format
 msgid ""
 "The origin must be the SSH URL of a repo in %(hosts)s, e.g. "
@@ -1412,6 +1448,9 @@ msgstr "Tutoría (seguimiento individual)"
 
 msgid "Two months"
 msgstr "Bimestral"
+
+msgid "Type your full name"
+msgstr "Escriba su nombre completo"
 
 msgid "Undo"
 msgstr "Deshacer"
@@ -1560,6 +1599,9 @@ msgstr ""
 msgid "Write the weeks of the section."
 msgstr "Escriba las semanas del grupo."
 
+msgid "Wrong password"
+msgstr "Contraseña incorrecta"
+
 msgid "Year"
 msgstr "Año"
 
@@ -1611,6 +1653,9 @@ msgstr "Su error"
 msgid "Your output"
 msgstr "Su salida"
 
+msgid "Your password changed. Log in with the new one."
+msgstr "Su contraseña cambió. Ingrese con la nueva."
+
 msgid ""
 "Your session expired or the request was not valid. Reload the page and "
 "try again."
@@ -1621,6 +1666,16 @@ msgstr ""
 msgid "Your solution"
 msgstr "Su solución"
 
+#, python-format
+msgid ""
+"Your test cases do not fit: at most %(count)d in this problem, with up to"
+" %(args)d characters of arguments and %(text)d of input or expected "
+"output each"
+msgstr ""
+"Sus casos de prueba no caben: como máximo %(count)d en este problema, con"
+" hasta %(args)d caracteres de argumentos y %(text)d de entrada o salida "
+"esperada cada uno"
+
 msgid "a list of test cases or an object of settings"
 msgstr "una lista de casos de prueba o un objeto de ajustes"
 
@@ -1629,6 +1684,9 @@ msgstr "una lista de textos"
 
 msgid "a number"
 msgstr "un número"
+
+msgid "a number from -1000000 to 1000000"
+msgstr "un número de -1000000 a 1000000"
 
 msgid "a text"
 msgstr "un texto"

@@ -6,6 +6,7 @@ import math
 import os
 import re
 import shlex
+import sys
 import tarfile
 import threading
 import time
@@ -223,7 +224,10 @@ class FailedSolution(Exception):
 
 def bounded_number(value, default:float, low:float, high:float) -> float:
     """ Return value clamped to [low, high], or default if value is not a finite number """
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    # Comparing with the largest float also rejects NaN, infinities, and integers too large for a
+    # float, e.g. 10**400, for which math.isfinite() raises OverflowError
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not abs(value) <= sys.float_info.max):
         return default
     return min(max(value, low), high)
 
@@ -269,7 +273,7 @@ class Execution:
             # The solution submitted by user, sent by VygOJ frontend as a message
             self.solution = vyg.Message(solution_json)
         except (ValueError, TypeError, AttributeError) as error:
-            # Invalid JSON types in the fields, e.g. a language that is not a text
+            # Invalid JSON types in the fields, e.g. test cases that are not a list
             raise InvalidSubmission('Malformed problem or solution') from error
         # The programming language used by user to write the code solution
         # Language is sent by client, but if omitted, we suppose 'C'
@@ -341,8 +345,10 @@ class Execution:
             raise InvalidSubmission('Test case arguments are too long')
         # Raises InvalidSubmission if the arguments cannot be split, e.g: unbalanced quotes
         Execution._build_args(test)
-        if bounded_number(test.points, None, -math.inf, math.inf) is None:
-            raise InvalidSubmission('Test case points must be a number')
+        if bounded_number(test.points, None, -math.inf, math.inf) is None or (
+                abs(test.points) > vyg.MAX_POINTS):
+            raise InvalidSubmission(f'Test case points must be a number from -{vyg.MAX_POINTS} to '
+                f'{vyg.MAX_POINTS}')
         if not isinstance(test.custom, bool):
             raise InvalidSubmission('Invalid test case')
 
@@ -357,17 +363,23 @@ class Execution:
             self._check_language()
             # Do not run code directly on the OS, isolate student code into a Docker container
             self._create_container()
-            # Copy the student solution and test cases to the container
-            self._copy_files()
+            # Copy the files of the student solution to the container. The input of each test case
+            # is copied just before it runs, so the solution cannot read the inputs of the
+            # following ones
+            self._copy_files(self.solution.files)
             # If the solution is in a language that should be compiled, compile it
             self._compile()
+            # The linter runs before the test cases, which could leave files that it reads, e.g.
+            # a hidden one to tell what it read in the messages of the linter
+            linted = self._lint()
             # Run all test cases. TODO(jhc): test in parallel to finish sooner
-            for index0, test_case in enumerate(self.problem.tests):
-                self._check_deadline(len(self.problem.tests) - index0)
-                self._run_test_case(index0, test_case)
-            # Run after test case proofs, e.g: linting
-            self._check_deadline(0)
-            self._after_run_proofs()
+            order = self._test_order()
+            for position, index0 in enumerate(order):
+                self._check_deadline(len(order) - position)
+                self._run_test_case(index0, self.problem.tests[index0])
+            # A solution that the linter rejected fails, whatever its test cases did
+            if not linted:
+                self.result.status = vyg.Status.COMPILER_ERROR
             # TODO(jhc): self.build_message() for the entire execution result
         except FailedSolution:
             # Student's code does not solve the problem, report to frontend
@@ -388,8 +400,26 @@ class Execution:
         finally:
             # Kill and remove the container even on errors, so they do not pile up on the host
             self._remove_container()
+        self._sort_results()
         # Execution finished, encode the result to JSON and send it to frontend
         return vyg.to_json(self.result)
+
+    def _test_order(self) -> list:
+        """ Return the indexes of the test cases in the order they run: hidden test cases run after
+            the visible ones, so nothing that a hidden one read, e.g. its input saved in a file,
+            reaches the outputs that the student sees """
+        return sorted(range(len(self.problem.tests)),
+                key=lambda index0: bool(self.problem.tests[index0].hidden))
+
+    def _sort_results(self):
+        """ Put the results of the test cases, appended in the order they ran, in the order of the
+            test cases, which the frontend expects. If some test case ran, the ones that did not,
+            because the total time was over, are pending """
+        results = dict(zip(self._test_order(), self.result.results))
+        if results:
+            self.result.results = [results.get(index0,
+                    vyg.TestCaseResult({ 'status': vyg.Status.PENDING, 'message': 'Not run' }))
+                    for index0 in range(len(self.problem.tests))]
 
     def _total_limit(self) -> float:
         """ Return the seconds for the whole submission """
@@ -509,17 +539,15 @@ class Execution:
                 logger.exception('Could not remove container %s', self.container.id)
             self.container = None
 
-    def _copy_files(self):
-        """ Copy the student solution and test cases to the container """
+    def _copy_files(self, files:dict):
+        """ Copy the files, a dict {name: text} with names already checked, to the folder of the
+            student in the container """
         # Docker copies files to a container from a tar file. It is built in memory with fixed file
         # names, owned by the student, so no chown is needed in the container
         mem_tar = io.BytesIO()
         with tarfile.open(fileobj=mem_tar, mode='w') as tar_file:
-            for name, code in self.solution.files.items():
-                Execution._add_to_tar(tar_file, name, code)
-            # Copy input files of all test cases
-            for index0, test in enumerate(self.problem.tests):
-                Execution._add_to_tar(tar_file, Execution._input_file(index0), test.stdin)
+            for name, text in files.items():
+                Execution._add_to_tar(tar_file, name, text)
         # Extract the tar file in the container
         self.container.put_archive(path=WORKDIR, data=mem_tar.getvalue())
 
@@ -646,6 +674,7 @@ class Execution:
         # Get the test case to run
         assert 0 <= index0 < len(self.problem.tests)
         input_file = Execution._input_file(index0)
+        self._copy_files({ input_file: test_case.stdin })
         expected_output = test_case.stdout
         expected_error = test_case.stderr
         wall_time_limit = self._wall_time_limit(test_case)
@@ -695,6 +724,9 @@ class Execution:
         # Store the result in the array to be returned to the client, without outputs that are too
         # large or hidden
         self._bound_outputs(test_case, test_result)
+        # If this test case lasted longer than the longest known, even if it failed. Hidden test
+        # cases have no times anymore
+        self.result.maxWallTime = max(self.result.maxWallTime, test_result.wallTime)
         self.result.results.append(test_result)
         self.result.totalPoints += test_case.points
         # If the test was passed
@@ -714,6 +746,13 @@ class Execution:
             their program write. Truncate the outputs of a visible test case to output_limit """
         if test_case.hidden:
             test_result.stdout = test_result.stderr = ''
+            # The solution chooses its exit code, its threads, its memory, and its times, so they
+            # could tell what it read too. Only whether the exit code was 0 is kept; the status
+            # tells a timeout
+            test_result.exitCode = 1 if test_result.exitCode else 0
+            test_result.threadCount = test_result.memory = 0
+            test_result.wallTime = test_result.cpuTime = 0.0
+            test_result.message = re.sub(r'-?\d+', 'N', test_result.message)
         else:
             test_result.stdout = truncate_output(test_result.stdout, self.output_limit)
             test_result.stderr = truncate_output(test_result.stderr, self.output_limit)
@@ -760,8 +799,6 @@ class Execution:
                 + Execution._parse_stat(SYSTEM_TIME_PATTERN, time_output), 3)
         # /usr/bin/time reports kibibytes, the frontend expects bytes
         test_result.memory = int(Execution._parse_stat(MEMORY_PATTERN, time_output)) * 1024
-        # If this test case lasted longer than the longest known, even if it failed
-        self.result.maxWallTime = max(self.result.maxWallTime, test_result.wallTime)
 
     @staticmethod
     def _parse_stat(pattern:re.Pattern, time_output:str) -> float:
@@ -827,7 +864,13 @@ class Execution:
         min_threads = test.minThreads or self.problem.minThreads
         if min_threads == 'stdin':
             words = test.stdin.split(maxsplit=1)
-            min_threads = int(words[0]) if words and words[0].isdecimal() else None
+            # Only digits 0-9, without the leading zeros, which int() counts in its limit too
+            number = (words[0].lstrip('0') or '0' if words and words[0].isascii()
+                    and words[0].isdecimal() else '')
+            # A number with more digits than MAX_THREADS asks for more threads than allowed, and
+            # int() raises ValueError for thousands of digits
+            min_threads = (vyg.MAX_THREADS if len(number) > len(str(vyg.MAX_THREADS))
+                    else int(number) if number else None)
         min_threads = bounded_number(min_threads, 1, 0, vyg.MAX_THREADS)
         max_threads = bounded_number(test.maxThreads or self.problem.maxThreads,
                 vyg.MAX_THREADS, 0, vyg.MAX_THREADS)
@@ -842,8 +885,9 @@ class Execution:
             test_result.message = (
                     f'Invalid amount of secondary threads ({test_result.threadCount})')
 
-    def _after_run_proofs(self):
-        """ Run after test case proofs, e.g: linting """
+    def _lint(self) -> bool:
+        """ Run the linter if the problem asks for it, e.g: cpplint.py. Return False if it found
+            errors in the code """
         # Languages without a linting filter have no linter yet
         if 'lint' in self.tools and self.flags.linting_options:
             # Run the linter, e.g: cpplint.py
@@ -856,3 +900,5 @@ class Execution:
                 self.result.status = vyg.Status.COMPILER_ERROR
                 self.result.message = vyg.append(self.result.message,
                         'Linter found errors in the code')
+                return False
+        return True
