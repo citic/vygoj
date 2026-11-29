@@ -30,7 +30,8 @@ WORKDIR = '/home/student'
 MIN_DURATION = 1e-9 # seconds
 MAX_DURATION = 30 # seconds
 MAX_TOTAL_DURATION = 120 # seconds
-# Limits used when the problem does not send them
+# Limits used when the problem does not send them. Compact JSON omits zeros, and vyg.Problem reads
+# a missing limit as 0, so a limit of 0 is a missing one
 DEFAULT_DURATION = 2 # seconds
 DEFAULT_TOTAL_DURATION = 30 # seconds
 # Time limits for compiling, linting, and reading statistics in the container
@@ -423,7 +424,7 @@ class Execution:
 
     def _total_limit(self) -> float:
         """ Return the seconds for the whole submission """
-        return bounded_number(self.problem.maxTotalDuration, DEFAULT_TOTAL_DURATION,
+        return bounded_number(self.problem.maxTotalDuration or None, DEFAULT_TOTAL_DURATION,
                 MIN_DURATION, MAX_TOTAL_DURATION)
 
     def _time_left(self, limit:float) -> float:
@@ -745,7 +746,7 @@ class Execution:
 
     def _wall_time_limit(self, test_case:vyg.TestCase) -> float:
         """ Return the seconds that the solution may run the test case """
-        return bounded_number(test_case.maxDuration or self.problem.maxDuration,
+        return bounded_number(test_case.maxDuration or self.problem.maxDuration or None,
                 DEFAULT_DURATION, MIN_DURATION, MAX_DURATION)
 
     def _bound_outputs(self, test_case:vyg.TestCase, test_result:vyg.TestCaseResult):
