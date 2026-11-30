@@ -29,7 +29,7 @@ include::execution.mmd[]
 [[languages]]
 == Programming languages
 
-The backend runs solutions in C, C++, Java, Python, and Alecci (`LANGUAGE_DEFAULTS` in `src/execution.py`). Each language has a default name for the main file of a solution, its compiler command and compile time limit, and the command that runs the solution. A solution may name its main file, with the extension of the language, and the backend uses its stem in the place of the default one in the output of the compiler and the command that runs it (e.g. `python3 tree.py`, `java -ea -cp . Tree`, or `-o tree` and `./tree`). Python is interpreted, so its "compiler" only checks the syntax, and students get their syntax errors as compiler errors before any test case runs:
+The backend runs solutions in C, C++, Java, Python, and Alecci (`LANGUAGE_DEFAULTS` in `src/execution.py`). Each language has a default name for the main file of a solution, its compiler command and compile time limit, and the command that runs the solution. A solution may name its main file, with the extension of the language, and the backend uses its stem in the place of the default one in the output of the compiler and the command that runs it (e.g. `python3 -W ignore::SyntaxWarning tree.py`, `java -ea -cp . Tree`, or `-o tree` and `./tree`). Python is interpreted, so its "compiler" only checks the syntax, and students get their syntax errors as compiler errors before any test case runs. Python compiles the main file again when it runs it, so the warnings of its compiler (e.g. `SyntaxWarning: invalid escape sequence`), which the compiler output already shows, are ignored when it runs: on the standard error they would make every test case a runtime error. Other warnings of the running program are written on the standard error:
 
 [cols="1,2,3,1,2"]
 |===
@@ -38,7 +38,7 @@ The backend runs solutions in C, C++, Java, Python, and Alecci (`LANGUAGE_DEFAUL
 | C | `solution.c` | `gcc -g -Wall -Wextra -std=gnu17 -pthread` | 2 s | `./solution`
 | C++ | `solution.cpp` | `g++ -g -Wall -Wextra -std=gnu++20 -pthread` | 2 s | `./solution`
 | Java | `Solution.java` | `javac -g -encoding UTF-8 -Xlint:all -d .` (the default JDK of Debian trixie) | 10 s | `java -ea -cp . Solution`
-| Python | `solution.py` | `python3 -I -m py_compile` (Python 3 of Debian trixie; `-I` keeps the files of the solution out of `sys.path`, so a file named `py_compile.py` cannot replace the check) | 2 s | `python3 solution.py`
+| Python | `solution.py` | `python3 -I -m py_compile` (Python 3 of Debian trixie; `-I` keeps the files of the solution out of `sys.path`, so a file named `py_compile.py` cannot replace the check) | 2 s | `python3 -W ignore::SyntaxWarning solution.py`
 | Alecci | `solution.ale` | `alecci --no-tsan` (https://pypi.org/project/alecci/[alecci] 1.x, which links with clang) | 5 s | `./solution`
 |===
 

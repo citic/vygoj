@@ -228,6 +228,23 @@ def test_thread_count_is_not_checked_in_java(judge):
     result = judge(code, 'Java', tests=[{'stdout': 'ok'}], minThreads=3)
     assert (result.status, result.results[0].threadCount) == (vyg.Status.PASSED, 0)
 
+def test_python_warnings_at_run_time(judge):
+    """ Python solutions run without the warnings of the compiler, which the compiler output shows
+    once, but the warnings of the running program are written on the standard error, which the
+    test case does not expect """
+    code = python_program('''
+        import warnings
+
+        print(5 is 5)
+        warnings.warn('careful')
+        ''')
+    result = judge(code, 'Python', tests=[{'stdout': 'True'}])
+    test = result.results[0]
+    assert 'SyntaxWarning' in result.compileOutput
+    assert (result.status, test.message) == (vyg.Status.RUNTIME_ERROR,
+        'Unexpected standard error output')
+    assert 'UserWarning: careful' in test.stderr and 'SyntaxWarning' not in test.stderr
+
 def test_custom_test_cases_are_not_compared(judge):
     """ The outputs of a test case written by the user are shown, not compared, and its standard
     error is not a failure """

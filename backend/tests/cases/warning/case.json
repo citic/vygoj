@@ -4,8 +4,5 @@
   "expect": {
     "status": "passed", "compileOutput": "(?i)warning",
     "tests": [{ "status": "passed", "stdout": "^ok$" }]
-  },
-  "xfail": {
-    "Python": "Python writes the SyntaxWarning again when the solution runs, so its standard error makes it a runtime error"
   }
 }

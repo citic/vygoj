@@ -173,12 +173,15 @@ LANGUAGE_DEFAULTS = {
         'javac -g -encoding UTF-8 -Xlint:all -d .', '', JAVA_COMPILE_TIMEOUT, 'Solution.class',
         'java -ea -cp . Solution', '', native=False, count_threads=False),
     # py_compile reports syntax errors before running the test cases. -I keeps the files of the
-    # solution out of sys.path, so a file named py_compile.py cannot replace the check. The
-    # threads of Python are threads of the operating system, so gdb counts them on the interpreter
+    # solution out of sys.path, so a file named py_compile.py cannot replace the check. Python
+    # compiles the main file again when it runs it, so the warnings of the compiler (e.g. an invalid
+    # escape sequence), which py_compile already reported, are ignored: on the standard error they
+    # would make a runtime error. The threads of Python are threads of the operating system, so gdb
+    # counts them on the interpreter
     # TODO(jhc): lint Python solutions, e.g. with pylint or pycodestyle
     'Python': LanguageDefault('solution.py',
-        'python3 -I -m py_compile', '', COMPILE_TIMEOUT, '', 'python3 solution.py', '',
-        native=False),
+        'python3 -I -m py_compile', '', COMPILE_TIMEOUT, '',
+        'python3 -W ignore::SyntaxWarning solution.py', '', native=False),
     # alecci translates the solution to LLVM IR and links it with clang into a native executable
     'Alecci': LanguageDefault('solution.ale',
         'alecci', '-o solution', ALECCI_COMPILE_TIMEOUT, 'solution', './solution', '',
