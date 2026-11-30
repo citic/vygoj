@@ -1250,6 +1250,8 @@ class ProblemManager {
     const files = stored ?? { [MAIN_FILES[language]]: this.initialCodeFor(language) };
     const backups = parseFiles(loadConfig(`backup:${language}`), language, false) ?? {};
     this.viewStates.clear();
+    // The current files that the slider keeps while it shows a version are of the old language
+    this.currentFiles = null;
     // The backups are not the current code, so they must not be saved as such
     this.showStoredCode(() => this.showFiles(files, backups));
     this.languageClient = null;
@@ -1298,11 +1300,10 @@ class ProblemManager {
       return;
     }
     this.versions = Array.isArray(versions) ? versions : [];
-    this.currentFiles = null;
     slider.max = String(this.versions.length);
-    slider.value = slider.max;
     slider.closest('.version_slider').hidden = this.versions.length === 0;
-    this.updateVersionName();
+    // The user may have moved the slider to a version while waiting
+    this.showCurrentFiles();
     if (showLast && this.versions.length > 0) {
       const files = await this.fetchVersion(language, this.versions[this.versions.length - 1][0]);
       // Typing saves the files in this browser, so they win over the version. A file name that
@@ -1358,6 +1359,16 @@ class ProblemManager {
       editor.restoreViewState(view);
     }
     this.updateVersionName();
+  }
+
+  // Move the slider to its end, and show the current files again if it showed a version. A
+  // version still on its way is not shown then, because the slider is not on it anymore
+  showCurrentFiles() {
+    const slider = document.getElementById('version');
+    if (slider) {
+      slider.value = slider.max;
+      this.showVersion(this.versions.length);
+    }
   }
 
   // Name the position of the slider: the number and time of a version, e.g. "2 of 5, 11/13, 04:24
@@ -1438,13 +1449,12 @@ class ProblemManager {
         // Not sent until they are loaded, so the server keeps the stored ones
         tests: this.userTests ?? undefined,
       }, ProblemManager.getRunTimeout()));
+      // The slider may have moved to a version during the run, and it goes to its end, so the
+      // current files come back. They come back first, so the diagnostics of the run are placed
+      // on their lines: replacing the code would remove them
+      this.showCurrentFiles();
       // The result has been received, update the test cases
       this.updateResult();
-      // The slider may have moved to a version during the run, and it goes to its end, so the
-      // current files come back
-      if (this.currentFiles !== null) {
-        this.showVersion(this.versions.length);
-      }
       // The run saved a version if the code was new
       this.loadVersions();
     } catch (error) {
