@@ -119,6 +119,12 @@ INVALID = [
     ('stdin too large', lambda body: body['problem']['tests'][0].update(
         stdin='x' * (execution.MAX_TEST_INPUT_BYTES + 1)),
         f'Test case input exceeds {execution.MAX_TEST_INPUT_BYTES} bytes'),
+    ('stdout too large', lambda body: body['problem']['tests'][0].update(
+        stdout='x' * (execution.MAX_OUTPUT_BYTES + 1)),
+        f'Test case output exceeds {execution.MAX_OUTPUT_BYTES} bytes'),
+    ('stderr too large in UTF-8', lambda body: body['problem']['tests'][0].update(
+        stderr='ñ' * (execution.MAX_OUTPUT_BYTES // 2 + 1)),
+        f'Test case output exceeds {execution.MAX_OUTPUT_BYTES} bytes'),
     ('args too long', lambda body: body['problem']['tests'][0].update(
         args='x' * (execution.MAX_ARGS_LENGTH + 1)), 'Test case arguments are too long'),
     ('args unbalanced', lambda body: body['problem']['tests'][0].update(args='"a b'),
@@ -182,6 +188,8 @@ def valid_execution(language:str = 'C', files:dict = None, **test) -> execution.
     ('C', files_of(vyg.MAX_SOLUTION_FILES), {}),
     ('C', None, {'stdin': 'x' * execution.MAX_TEST_INPUT_BYTES}),
     ('C', None, {'args': 'x' * execution.MAX_ARGS_LENGTH}),
+    ('C', None, {'stdout': 'x' * execution.MAX_OUTPUT_BYTES + '\n'}),
+    ('C', None, {'stderr': '\n ' + 'ñ' * (execution.MAX_OUTPUT_BYTES // 2) + ' \n'}),
     ('C', None, {'points': vyg.MAX_POINTS}),
     ('C', None, {'points': -vyg.MAX_POINTS}),
     ('C', {'tree-1_A.c': '', 'tree.h': '', 'list.c': ''}, {}),
@@ -190,8 +198,8 @@ def valid_execution(language:str = 'C', files:dict = None, **test) -> execution.
     ('Python', {'main.py': '', 'py_compile.py': ''}, {}),
     ('Alecci', {'tree.ale': ''}, {}),
 ], ids=['code at limit', 'UTF-8 code at limit', 'files at limit', 'stdin at limit',
-    'args at limit', 'most points', 'least points', 'C files', 'C++ files', 'Java files',
-    'Python files', 'Alecci file'])
+    'args at limit', 'stdout at limit', 'stderr at limit', 'most points', 'least points',
+    'C files', 'C++ files', 'Java files', 'Python files', 'Alecci file'])
 def test_run_accepts_submissions_at_the_limits(language:str, files:dict, test:dict):
     """ A submission that reaches a limit, or names its files, is accepted """
     valid_execution(language, files, **test)

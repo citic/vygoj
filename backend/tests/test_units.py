@@ -40,12 +40,29 @@ def test_bounded_number(value, expected):
     assert execution.bounded_number(value, 7, 0, 10) == expected
 
 def test_append_bounded(monkeypatch):
-    """ The buffer of an output keeps its first MAX_OUTPUT_BYTES and discards the rest """
+    """ The buffer of an output keeps its first MAX_OUTPUT_BYTES, and from the rest only its first
+    byte that is not white space """
     monkeypatch.setattr(execution, 'MAX_OUTPUT_BYTES', 10)
     buffer = bytearray()
-    for chunk in (b'12345678', None, b'abcdef', b'xyz'):
+    for chunk in (b'12345678', None, b'ab', b' \n', b'\t xyz', b'more'):
         execution.append_bounded(buffer, chunk)
-    assert buffer == b'12345678ab'
+    assert buffer == b'12345678abx'
+
+@pytest.mark.parametrize('chunks, expected', [
+    ([b'1234567890'], b'1234567890'),
+    ([b'1234567890 \n', b'\n'], b'1234567890'),
+    ([b'12345678901'], b'12345678901'),
+    ([b'1234567890', b'', b'  y'], b'1234567890y'),
+])
+def test_append_bounded_beyond_the_limit(monkeypatch, chunks:list, expected:bytes):
+    """ Beyond MAX_OUTPUT_BYTES, the buffer keeps only the first byte that is not white space, so
+    an output that goes on is longer than any expected output, and white space at its end is
+    ignored """
+    monkeypatch.setattr(execution, 'MAX_OUTPUT_BYTES', 10)
+    buffer = bytearray()
+    for chunk in chunks:
+        execution.append_bounded(buffer, chunk)
+    assert buffer == expected
 
 @pytest.mark.parametrize('text, limit, expected', [
     ('abc', 3, 'abc'), ('abcd', 3, 'abc'), ('', 0, ''), ('a', 0, ''), ('ñandú', 2, 'ñ'),
@@ -59,7 +76,7 @@ def test_truncate_output(text:str, limit:int, expected:str):
 
 def test_decode_output():
     """ Programs may write invalid UTF-8, which is replaced, and surrounding spaces are removed """
-    assert execution.decode_output(bytearray(b'\n\xff ok \xc3\n')) == '� ok �'
+    assert execution.decode_output(bytearray(b'\n\xff ok \xc3\n')) == '\ufffd ok \ufffd'
 
 @pytest.mark.parametrize('args, expected', [
     ('', []), ('a b', ['a', 'b']), ('"a b" c', ['a b', 'c']), ("'a \"b' c", ['a "b', 'c']),

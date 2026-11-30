@@ -585,7 +585,7 @@ The administrator sets the limits of the runs in `config.py` (see the link:../re
 | `maxOutputSize` | Bytes of the standard output and error of each visible test case, and of the compiler output, shown to students, followed by `(truncated)` (`*_OUTPUT_SIZE`) | 0 to 10 KiB | 10 KiB
 |===
 
-Outputs are compared complete, and hidden test cases send no output, so students cannot see what their inputs made the program write.
+Outputs are compared complete (the backend rejects a test case whose expected output is larger than 1 MiB), and hidden test cases send no output, so students cannot see what their inputs made the program write.
 
 The browser never waits forever, and it always gets an answer before giving up. The frontend waits for the backend the `maxTotalDuration` of the submission plus 30 seconds (`BACKEND_GRACE` in `src/limits.py`), and the backend answers before. The problem page gets in `data-run-timeout` how long the browser waits for a run: the longest wait for a backend plus 10 seconds (105 seconds with the example limits). Other requests are aborted after 30 seconds. `site.js` checks the connection with the judge (`/status`) every minute, and every 10 seconds while it is lost. While the browser is offline, the status check fails, or a run cannot reach the judge, the problem page shows an error and disables the Run button; it enables it again when the connection is restored.
 

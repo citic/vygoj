@@ -60,9 +60,12 @@ DOCKER_TIMEOUT = MAX_DURATION + THREAD_PROOF_EXTRA + KILL_GRACE + HANG_GRACE + 1
 MAX_TESTS = 100
 MAX_TEST_INPUT_BYTES = 4 * 1024 * 1024
 MAX_ARGS_LENGTH = 4096
-# Bytes kept from the stdout and from the stderr of each command, the rest is discarded. It also
-# bounds the maxOutputSize of the problem: the bytes of the stdout and stderr of each visible test
-# case, and of the compiler output, sent to the frontend. Outputs are compared before truncating
+# Bytes kept from the stdout and from the stderr of each command, to compare and show them. Beyond
+# them, an output keeps only its first byte that is not white space (see append_bounded()). It is
+# also the largest expected stdout and stderr of a test case, without the white space around them,
+# which is not compared, so outputs are compared complete. And it bounds the maxOutputSize of the
+# problem: the bytes of the stdout and stderr of each visible test case, and of the compiler output,
+# sent to the frontend. Outputs are compared before truncating them to maxOutputSize
 MAX_OUTPUT_BYTES = 1024 * 1024
 # Appended to a truncated output, so students know that their program wrote more
 TRUNCATED_MARK = '\n(truncated)'
@@ -233,9 +236,21 @@ def bounded_number(value, default:float, low:float, high:float) -> float:
     return min(max(value, low), high)
 
 def append_bounded(buffer:bytearray, chunk:bytes):
-    """ Append chunk to buffer without exceeding MAX_OUTPUT_BYTES """
-    if chunk and len(buffer) < MAX_OUTPUT_BYTES:
-        buffer += chunk[:MAX_OUTPUT_BYTES - len(buffer)]
+    """ Append chunk to buffer, which keeps MAX_OUTPUT_BYTES. The rest is discarded, but its first
+        byte that is not white space is kept: an output that goes on beyond the limit is longer than
+        any expected output, which has MAX_OUTPUT_BYTES at most, so it never equals one, and the
+        white space at its end is ignored, as the comparison of outputs does """
+    if not chunk:
+        return
+    room = MAX_OUTPUT_BYTES - len(buffer)
+    if room > 0:
+        buffer += chunk[:room]
+        chunk = chunk[room:]
+    # Once the byte beyond the limit is kept, the buffer is longer than the limit
+    if len(buffer) == MAX_OUTPUT_BYTES:
+        rest = chunk.lstrip()
+        if rest:
+            buffer.append(rest[0])
 
 def truncate_output(text:str, limit:int) -> str:
     """ Return the text cut to limit bytes of UTF-8 followed by TRUNCATED_MARK, or the text if it
@@ -345,6 +360,11 @@ class Execution:
                 raise InvalidSubmission('Invalid test case')
         if len(test.stdin.encode('utf-8')) > MAX_TEST_INPUT_BYTES:
             raise InvalidSubmission(f'Test case input exceeds {MAX_TEST_INPUT_BYTES} bytes')
+        # The backend keeps MAX_OUTPUT_BYTES of each output, so a longer expected output could never
+        # match. The white space around outputs is not compared
+        if any(len(text.strip().encode('utf-8')) > MAX_OUTPUT_BYTES
+                for text in (test.stdout, test.stderr)):
+            raise InvalidSubmission(f'Test case output exceeds {MAX_OUTPUT_BYTES} bytes')
         if len(test.args) > MAX_ARGS_LENGTH:
             raise InvalidSubmission('Test case arguments are too long')
         # Raises InvalidSubmission if the arguments cannot be split, e.g: unbalanced quotes

@@ -65,25 +65,27 @@ def test_invalid_utf8_output(judge):
     code = ('#include <stdio.h>\n\nint main(void) {\n  fputs("ok\\xff\\xc3", stdout);\n'
         '  return 0;\n}\n')
     result = judge(code, tests=[{'stdout': 'ok'}])
-    assert (result.status, result.results[0].stdout) == (vyg.Status.WRONG, 'ok��')
+    assert (result.status, result.results[0].stdout) == (vyg.Status.WRONG, 'ok\ufffd\ufffd')
 
 # Prints n times the letter a and then the text of its second argument
 PRINT_AS = ('#include <stdio.h>\n#include <stdlib.h>\n\nint main(int argc, char* argv[]) {\n'
     '  for (long index = atol(argv[1]); index > 0; --index) {\n    putchar(\'a\');\n  }\n'
     '  fputs(argc > 2 ? argv[2] : "", stdout);\n  return 0;\n}\n')
 
-@pytest.mark.xfail(reason='Outputs are compared after cutting them to MAX_OUTPUT_BYTES, so an '
-    'expected output longer than that never matches (#174)')
-def test_expected_output_longer_than_kept(judge):
-    """ A solution that writes an expected output longer than MAX_OUTPUT_BYTES passes """
-    size = execution.MAX_OUTPUT_BYTES + 1
-    result = judge(PRINT_AS, tests=[{'args': str(size), 'stdout': 'a' * size}])
+def test_largest_expected_output(judge):
+    """ An expected output of MAX_OUTPUT_BYTES is compared complete. The new line that the solution
+    writes after it, beyond the bytes that the backend keeps, is ignored, as any white space at the
+    end of an output """
+    size = execution.MAX_OUTPUT_BYTES
+    result = judge(PRINT_AS, tests=[{'args': f"{size} '\n'", 'stdout': 'a' * size + '\n'}])
     assert result.status == vyg.Status.PASSED
 
-@pytest.mark.xfail(reason='Outputs are compared after cutting them to MAX_OUTPUT_BYTES, so what '
-    'a solution writes after the expected output is not compared (#174)')
-def test_output_longer_than_kept(judge):
-    """ A solution that writes the expected output of MAX_OUTPUT_BYTES and then more is wrong """
+@pytest.mark.parametrize('rest', ['wrong', "' \n x'"])
+def test_output_longer_than_kept(judge, rest:str):
+    """ A solution that writes the expected output of MAX_OUTPUT_BYTES and then more is wrong,
+    though the backend keeps only MAX_OUTPUT_BYTES, and its output is shown truncated """
     size = execution.MAX_OUTPUT_BYTES
-    result = judge(PRINT_AS, tests=[{'args': f'{size} wrong', 'stdout': 'a' * size}])
-    assert result.status == vyg.Status.WRONG
+    result = judge(PRINT_AS, tests=[{'args': f'{size} {rest}', 'stdout': 'a' * size}],
+        maxOutputSize=size)
+    assert (result.status, result.results[0].message) == (vyg.Status.WRONG, 'Wrong stdout')
+    assert result.results[0].stdout == 'a' * size + execution.TRUNCATED_MARK
