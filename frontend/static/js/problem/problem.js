@@ -1276,7 +1276,8 @@ class ProblemManager {
   }
 
   // Fetch the versions of the solution in the chosen language, and put the slider at its end. If
-  // showLast, the editor shows the last version, unless the user typed code while it was fetched
+  // showLast, the editor shows the last version, unless the user typed code or a file name while
+  // it was fetched
   async loadVersions(showLast = false) {
     const slider = document.getElementById('version');
     if (!slider) {
@@ -1304,9 +1305,10 @@ class ProblemManager {
     this.updateVersionName();
     if (showLast && this.versions.length > 0) {
       const files = await this.fetchVersion(language, this.versions[this.versions.length - 1][0]);
-      // Typing saves the files in this browser, so they win over the version
+      // Typing saves the files in this browser, so they win over the version. A file name that
+      // the user is writing wins too: showing the version would remove its field with the tabs
       if (files !== null && language === ProblemManager.language()
-        && !loadConfig(`files:${language}`)) {
+        && !loadConfig(`files:${language}`) && !this.finishFileName) {
         this.showStoredCode(() => this.showFiles(files));
       }
     }
