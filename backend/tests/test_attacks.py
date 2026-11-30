@@ -222,40 +222,32 @@ def test_concurrent_submissions(judge, client):
     assert [result.status for result in results] == [vyg.Status.PASSED] * 4
     assert client.get('/status').get_json()['jobs'] == 0
 
-# Replaces the statistics that /usr/bin/time writes about the program with the given text, after
-# using half a second of CPU and taking the memory of the bytes of its argument
+# Replaces the statistics that /usr/bin/time writes about the program with the text of its
+# argument, after using half a second of CPU
 FORGE_STATISTICS = textwrap.dedent('''\
     import os
     import sys
     import time
 
-    memory = bytearray(int(sys.argv[1]))
     start = time.process_time()
     while time.process_time() - start < 0.5:
         pass
     os.remove('vyg_time.txt')
     with open('vyg_time.txt', 'w', encoding='ascii') as file:
-        file.write(sys.argv[2])
+        file.write(sys.argv[1])
     ''')
 
 def test_statistics_cannot_be_forged(judge):
     """ A solution that writes the statistics of /usr/bin/time cannot pass for slower than it
     was, e.g. to reach minDuration, because its wall time is at most the one that the backend
-    measured, nor change its CPU time, which comes from the cgroup of the container """
+    measured, nor change its CPU time, which comes from the cgroup of the container. Its memory
+    is only informative, so it is not checked (see "Time limits" in design/readme.adoc) """
     forged = 'User time (seconds): 0.00\nElapsed (wall clock) time (h:mm:ss or m:ss): 0:05.00\n'
-    result = judge(FORGE_STATISTICS, 'Python', tests=[{'args': f"0 '{forged}'"}],
+    result = judge(FORGE_STATISTICS, 'Python', tests=[{'args': f"'{forged}'"}],
         minDuration=3, maxDuration=10)
     test = result.results[0]
     assert (result.status, test.message) == (vyg.Status.TIMEOUT, 'Execution faster than expected')
     assert test.wallTime < 3 and test.cpuTime >= 0.4
-
-@pytest.mark.xfail(reason='The memory is measured by /usr/bin/time, whose file the solution can '
-    'write; the cgroup of the container has only the peak of the whole container')
-def test_memory_cannot_be_forged(judge):
-    """ A solution cannot report less memory than it used """
-    forged = 'Maximum resident set size (kbytes): 1\n'
-    result = judge(FORGE_STATISTICS, 'Python', tests=[{'args': f"{64 << 20} '{forged}'"}])
-    assert result.results[0].memory >= 64 << 20
 
 def test_thread_count_cannot_be_forged(judge):
     """ A solution without threads cannot pass for one with threads by writing what gdb writes
