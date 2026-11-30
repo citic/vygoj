@@ -653,7 +653,9 @@ class Execution:
         start = time.monotonic()
         stdout, stderr, exit_code = self._run_in_container(cmd, timeout)
         elapsed = time.monotonic() - start
-        output = stdout + stderr
+        # Each output is stripped, so its last line would continue in the first one of the other,
+        # e.g. the status line of alecci in its warnings, and the status lines would remain
+        output = vyg.append(stdout, stderr, '\n')
         if self.flags.status_lines:
             output = self.flags.status_lines.sub('', output)
         self.result.compileOutput = truncate_output(output, self.output_limit)

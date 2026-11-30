@@ -304,8 +304,6 @@ def test_internal_error(judge, monkeypatch):
         'Internal error while running the solution')
     assert 'secret' not in vyg.to_json(result)
 
-@pytest.mark.xfail(reason='The backend joins the standard output and error of the compiler '
-    'without a new line, so the status line of alecci is not removed when it warns')
 def test_alecci_status_lines_are_removed(judge):
     """ The status lines of alecci are removed from its output, also when it writes warnings """
     code = python_program('''

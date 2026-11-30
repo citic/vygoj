@@ -255,6 +255,22 @@ def test_compile_failures(outputs:list, time_left:float, message:str):
     assert job.result.status == vyg.Status.COMPILER_ERROR
     assert job.result.message.startswith(message)
 
+@pytest.mark.parametrize('language, stdout, stderr, output', [
+    ('C', '', 'solution.c:1: warning: x', 'solution.c:1: warning: x'),
+    ('C', 'first', 'second', 'first\nsecond'),
+    ('Alecci', 'Compilation successful! Executable created: solution',
+        'solution.ale: deadlock warning: x', 'solution.ale: deadlock warning: x'),
+    ('Alecci', 'Compiling with thread sanitizer support\n'
+        'Compilation successful! Executable created: solution', '', ''),
+], ids=['standard error', 'both outputs', 'alecci warning', 'alecci status'])
+def test_compiler_output(language:str, stdout:str, stderr:str, output:str):
+    """ The compiler output has the lines of its standard output and then the ones of its standard
+    error, without the status lines of alecci (TODO: remove them when alecci has a quiet mode) """
+    job = new_execution(language, maxOutputSize=1000)
+    fake_commands(job, (stdout, stderr, 0), ('', '', 0))
+    job._compile()
+    assert job.result.compileOutput == output
+
 @pytest.mark.parametrize('stdin, min_threads, count, status', [
     ('4\n', 'stdin', 4, vyg.Status.PASSED),
     ('4\n', 'stdin', 3, vyg.Status.RUNTIME_ERROR),
