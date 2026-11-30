@@ -17,7 +17,8 @@ import vyg
 from activity_log import append_code, log_event, log_run, role_letters
 from courses.course_controller import CourseController
 from repos.git_repo import GitError
-from repos.student_repo import MAX_TESTS, NAME_PATTERN, TEST_FIELDS, StudentRepo, check_tests
+from repos.student_repo import (MAX_TESTS, NAME_PATTERN, TEST_FIELDS, StudentRepo, check_tests,
+    solution_folder)
 from limits import CONSTRAINED_FIELDS, Limits
 from problems.problem_id import run_identity
 from problems.problem_loader import ProblemLoader
@@ -239,7 +240,7 @@ class ProblemController:
             arrived: datetime.datetime):
         """ Answer the valid message of the client, which arrived at the given moment: send the
         problem, a key for the language server, or judge the solution """
-        problem = ProblemController.fetch_problem(course_name, problem_name)
+        problem, section_code = fetch_problem_version(course_name, problem_name)
         if message.action == 'fetch_problem':
             return ProblemController.to_client_json(problem)
         # Only the languages enabled for the problem may be sent to the judge
@@ -251,7 +252,7 @@ class ProblemController:
             or run_error(problem, message))
         if error:
             return ProblemController.error_response(error, 400)
-        return ProblemController.judge_solution(problem, message, arrived)
+        return ProblemController.judge_solution(problem, message, arrived, section_code)
 
     @staticmethod
     def parse_message():
@@ -298,22 +299,18 @@ class ProblemController:
             json.dumps(client_dict, default=vyg.to_dict, separators=(',', ':')))
 
     @staticmethod
-    def fetch_problem(course_name: str, problem_name: str):
-        """ Return a JSON version of the problem """
-        course = CourseController.find_course(course_name)
-        if not course:
-            flask.abort(404)
-        problem = course.find_symbol(problem_name)
-        if not problem or not isinstance(problem, vyg.Problem):
-            flask.abort(404)
-        ProblemLoader.load_folder(problem)
-        return problem
+    def fetch_problem(course_name: str, problem_name: str) -> vyg.Problem:
+        """ Return the problem in the version of its course that the logged user sees, with its
+        files loaded, or abort with 404 """
+        return fetch_problem_version(course_name, problem_name)[0]
 
     @staticmethod
-    def judge_solution(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime):
+    def judge_solution(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime,
+            section_code: str):
         """ Called when user input a source code solution and press Run button, which arrived at
-        the given moment, the time of its events in the log. Runs are limited per user (see
-        runs.py), so a user or a robot cannot overload the backends """
+        the given moment, the time of its events in the log. Its solution goes to the branch of
+        the section of the given code in the student repo of the user. Runs are limited per user
+        (see runs.py), so a user or a robot cannot overload the backends """
         user_id = Run.find_user_id(flask.session['user'].get('email'))
         if user_id is None:
             return ProblemController.error_response(gettext('Log in to run code'), 401)
@@ -340,7 +337,7 @@ class ProblemController:
                     **log_cells)
             return ProblemController.error_response(str(rejection), 429,
                 { 'Retry-After': str(rejection.retry_after) })
-        run_data.update(keep_run(problem, message, arrived))
+        run_data.update(keep_run(problem, message, arrived, section_code))
         # The id of the run event joins it with the log of the backend, which gets it in the
         # context of the submission
         run_id = vyg.TsvLog.new_id()
@@ -349,16 +346,8 @@ class ProblemController:
             # Run the test cases and wait for the array of results. The JSON of the backend is
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
-            backend_json = ProblemController.run_solution(problem_dict, message,
-                ProblemController.run_context(run_id, log_cells, run_data))
-            if problem.tests:
-                Progress.store(course_name, problem.name,
-                    ProblemController.grade(backend_json, len(problem.tests)))
-            else:
-                # Runs with the input of the user (problems without test cases) are not graded,
-                # but grade() also checks that the backend answered a result
-                ProblemController.grade(backend_json, 0)
-            result_json = backend_json
+            result_json = store_grade(problem, ProblemController.run_solution(problem_dict,
+                message, ProblemController.run_context(run_id, log_cells, run_data)))
             return ProblemController.json_response(result_json)
         finally:
             # Also when the run failed (without result), so the user can run again
@@ -367,25 +356,28 @@ class ProblemController:
                 id=run_id, **log_cells)
 
     @staticmethod
-    def save_solution(username: str, problem: vyg.Problem, message: vyg.Message):
-        """ Commit the files and the test cases of the user of the run to their student repo, the
-        history of their solutions. A failure is logged, and the run goes on without it """
+    def save_solution(username: str, problem: vyg.Problem, message: vyg.Message,
+            section_code: str) -> str | None:
+        """ Commit the files and the test cases of the user of the run to the branch of the problem
+        in the section of the given code in their student repo, the history of their solutions,
+        and return its last commit (new or not), or None if git failed. A failure is logged, and
+        the run goes on without it """
         try:
-            repo = StudentRepo(username)
-            repo.save(problem, message.language, message.files)
-            if message.tests is not None:
-                repo.save_tests(problem, message.tests)
+            return StudentRepo(username).save_run(problem, section_code, message)
         except (GitError, OSError, ValueError):
             app.logger.exception('could not save the solution of %s/%s',
                 problem.get_course().name, problem.name)
+            return None
 
     @staticmethod
     def get_versions(course_name: str, problem_name: str):
         """ Answer the versions of the solution of the logged user to the problem, in the language
         of the query, from the oldest to the newest, as [[commit, time], ...] """
-        repo, problem, language = ProblemController.solution_of_user(course_name, problem_name)
+        repo, problem, language, section_code = ProblemController.solution_of_user(course_name,
+            problem_name)
         try:
-            versions = repo.versions(problem.get_course().name, problem.name, language)
+            versions = repo.versions(problem.get_course().name, section_code, problem.name,
+                language)
         except (GitError, OSError, ValueError):
             app.logger.exception('could not list the versions of %s/%s', course_name, problem_name)
             versions = []
@@ -397,9 +389,11 @@ class ProblemController:
         """ Answer the files of a version of the solution of the logged user to the problem, in the
         language of the query, as a JSON object {name: code}, the main file first. Other users
         never reach it: it is read from the repo of the logged user only """
-        repo, problem, language = ProblemController.solution_of_user(course_name, problem_name)
+        repo, problem, language, section_code = ProblemController.solution_of_user(course_name,
+            problem_name)
         try:
-            files = repo.read(commit, problem.get_course().name, problem.name, language)
+            files = repo.read(commit, solution_folder(problem.get_course().name, section_code,
+                problem.name), language)
         except (GitError, OSError, ValueError):
             flask.abort(404)
         if not files:
@@ -412,19 +406,20 @@ class ProblemController:
 
     @staticmethod
     def solution_of_user(course_name: str, problem_name: str):
-        """ Return the repo of the logged user, the problem, and the language of the query, or
-        abort if there is no user, problem, or enabled language """
+        """ Return the repo of the logged user, the problem, the language of the query, and the
+        code of the section of the solutions of the user, or abort if there is no user, problem, or
+        enabled language """
         user = flask.session.get('user')
         if not user:
             flask.abort(401)
-        problem = ProblemController.fetch_problem(course_name, problem_name)
+        problem, section_code = fetch_problem_version(course_name, problem_name)
         # Problems with names that are not valid have no solutions in the repo (run_error())
         if not NAME_PATTERN.fullmatch(problem.name):
             flask.abort(404)
         language = flask.request.args.get('language', '')
         if language not in problem.languages:
             flask.abort(400)
-        return StudentRepo(user['email']), problem, language
+        return StudentRepo(user['email']), problem, language, section_code
 
     @staticmethod
     def grade(result_json: str, tests: int) -> int:
@@ -504,16 +499,47 @@ class ProblemController:
         not empty """
         return random.choice(app.config['BACKENDS'])
 
-def keep_run(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime) -> dict:
+def fetch_problem_version(course_name: str, problem_name: str) -> tuple:
+    """ Return the problem in the version of its course that the logged user sees, with its files
+    loaded, and the code of the section of the solutions of the user in their student repo (see
+    CourseController.find_course_version()), or abort with 404 """
+    course, section_code = CourseController.find_course_version(course_name)
+    if not course:
+        flask.abort(404)
+    problem = course.find_symbol(problem_name)
+    if not problem or not isinstance(problem, vyg.Problem):
+        flask.abort(404)
+    ProblemLoader.load_folder(problem)
+    return problem, section_code
+
+def store_grade(problem: vyg.Problem, backend_json: str) -> str:
+    """ Return the ExecutionResult in JSON that the backend answered for a run of the problem,
+    after storing the grade of the logged user (Progress). Runs with the input of the user
+    (problems without test cases) are not graded, but grade() also checks that the backend
+    answered a result. Raise ValueError if it is not a JSON object """
+    if problem.tests:
+        Progress.store(problem.get_course().name, problem.name,
+            ProblemController.grade(backend_json, len(problem.tests)))
+    else:
+        ProblemController.grade(backend_json, 0)
+    return backend_json
+
+def keep_run(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime,
+        section_code: str) -> dict:
     """ Keep a run that the limits accepted, which arrived at the given moment: commit its code
-    to the student repo of the user, and append it to the code file of the log. Return the
-    fields of its log data: the identity of the problem (see problems/problem_id.py), and the
-    src of its code (missing if it could not be appended, the run goes on). Only accepted runs
+    and test cases to the branch of the section of the given code in the student repo of the
+    user, and append its code to the code file of the log. Return the fields of its log data: the
+    identity of the problem (see problems/problem_id.py), the section code, the commit of the
+    student repo with that solution (student_commit, missing if git failed), and the src of its
+    code (missing if it could not be appended). The run goes on without them. Only accepted runs
     do it, which are limited per user, so a robot cannot fill the disk or start git processes
     with rejected or repeated runs. A repeated run has the code of the run that it repeats """
-    ProblemController.save_solution(flask.session['user'].get('email'), problem, message)
     # The folder and the commits of the problem recover the files that judged the run
-    data = run_identity(problem)
+    data = { **run_identity(problem), 'section_code': section_code }
+    student_commit = ProblemController.save_solution(flask.session['user'].get('email'), problem,
+        message, section_code)
+    if student_commit:
+        data['student_commit'] = student_commit
     src = append_code(message.files, arrived)
     if src:
         data['src'] = src
@@ -552,9 +578,10 @@ def user_tests(course_name: str, problem_name: str):
     user = flask.session.get('user')
     if not user:
         flask.abort(401)
-    problem = ProblemController.fetch_problem(course_name, problem_name)
+    problem, section_code = fetch_problem_version(course_name, problem_name)
     try:
-        tests = StudentRepo(user['email']).read_tests(problem.get_course().name, problem.name)
+        tests = StudentRepo(user['email']).read_tests(problem.get_course().name, section_code,
+            problem.name)
     except (GitError, OSError, ValueError):
         app.logger.exception('could not read the test cases of %s/%s', course_name, problem_name)
         tests = []

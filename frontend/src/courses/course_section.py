@@ -1,7 +1,9 @@
 """ Sections (groups) of courses: the offers of the courses of professor repos, with their students.
 When a professor offers a prepared course (courses/repo_course.py), they fill the form of a new
-section: its duration, weeks, year, term, dates, institution, campus, number, modality of study,
-methods of enrollment, and cost. The section shows the commit of the course when it was offered,
+section: its duration, weeks, year, term, dates, institution, campus and its code, number, modality
+of study, methods of enrollment, and cost. The year, term, campus code, and number make the code of
+the section (section_code(), e.g. 2026b11002), which names the folders of the solutions of its
+students in their student repos. The section shows the commit of the course when it was offered,
 while the professor goes on changing the main branch of the repo, until they update it. Students
 enroll in a section, not in a course, and in only one section of each course, so /course/<name>
 shows them the commit of their section. Offered sections with self-enrollment are in the Available
@@ -50,9 +52,24 @@ MODALITIES = {
     'self_paced': (lazy_gettext('Self-paced'),
         lazy_gettext('Self-paced (at their own pace, without mediation)')),
 }
-# Range of the years and numbers of the sections
+# Range of the years and numbers of the sections. A section may have no year (NO_YEAR), e.g. an
+# indefinite one
 MIN_YEAR, MAX_YEAR = 2000, 2100
+NO_YEAR = 0
 MIN_NUMBER, MAX_NUMBER = 1, 999
+# Range of the codes of the campuses, e.g. 11 for Sede Rodrigo Facio. 0 is a section without code
+MIN_CAMPUS_CODE, MAX_CAMPUS_CODE = 0, 99
+# Code of a section: its year (0000 without year), the letter of its term (x without term), the code
+# of its campus (00 without code), and its number, e.g. 2026b11002 is section 002 of the second term
+# of 2026 in campus 11. It names the folders of the solutions of the students of the section in
+# their student repos, so it never changes while the section has students (SECTION_CODE_FIELDS).
+# repos/student_repo.py checks it (SECTION_CODE_PATTERN) before it becomes a ref or a path
+TERM_LETTERS = { 'I': 'a', 'II': 'b', 'III': 'c' }
+NO_TERM_LETTER = 'x'
+SECTION_CODE_FIELDS = ('year', 'term', 'campus_code', 'number')
+# Code of the solutions of the users who run the problems of a course without being enrolled in it:
+# its professor and administrators. Sections are numbered from 001, so no section has it
+NO_SECTION_CODE = '0000x00000'
 # Longest institution and campus names, and largest cost (the column has 12 digits, 2 of them
 # decimals)
 MAX_INSTITUTION_LENGTH = 128
@@ -65,9 +82,10 @@ MAX_SECTIONS_PER_COURSE = 100
 class CourseSection(db.Model):
     """ A section (group) of a course, where students enroll """
     __tablename__ = 'course_sections'
-    # Two sections of a course in the same term, institution, and campus never share their number
-    __table_args__ = (db.UniqueConstraint('course_id', 'year', 'term', 'institution', 'campus',
-        'number', name='course_sections_number_key'),)
+    # Two sections of a course never share their code: the same number in the same year, term,
+    # and campus code
+    __table_args__ = (db.UniqueConstraint('course_id', *SECTION_CODE_FIELDS,
+        name='course_sections_number_key'),)
     id = db.Column(db.Integer, primary_key=True)
     # Deleting the course (its repo or its user) deletes its sections
     course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'),
@@ -75,6 +93,7 @@ class CourseSection(db.Model):
     # A key of DURATIONS, and its weeks, None if indefinite
     duration = db.Column(db.String(16), nullable=False)
     weeks = db.Column(db.Integer)
+    # NO_YEAR (0) for a section without year
     year = db.Column(db.Integer, nullable=False)
     # One of TERMS, or empty
     term = db.Column(db.String(3), nullable=False, default='')
@@ -85,6 +104,9 @@ class CourseSection(db.Model):
     # Institution that offers the section and its campus (recinto), or empty
     institution = db.Column(db.String(MAX_INSTITUTION_LENGTH), nullable=False, default='')
     campus = db.Column(db.String(MAX_CAMPUS_LENGTH), nullable=False, default='')
+    # Code of the campus in the institution, part of the code of the section, 0 without code. Not
+    # null, because unique constraints take nulls as different values
+    campus_code = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     # Number of the section in the term, shown with 3 digits, e.g. 001
     number = db.Column(db.Integer, nullable=False)
     # A key of MODALITIES
@@ -112,7 +134,8 @@ class CourseSection(db.Model):
     def order() -> tuple:
         """ Return the order of the sections in the lists: by course, and the newest terms first """
         return (RepoCourse.name, CourseSection.year.desc(), CourseSection.term.desc(),
-            CourseSection.institution, CourseSection.campus, CourseSection.number)
+            CourseSection.institution, CourseSection.campus, CourseSection.campus_code,
+            CourseSection.number)
 
     @staticmethod
     def taught_by(user_id: int) -> list:
@@ -223,8 +246,9 @@ class CourseSection(db.Model):
         return f'{self.number:03d}'
 
     def period(self) -> str:
-        """ Return the year and term of the section, e.g. 2026-I, or the year without term """
-        return f'{self.year}-{self.term}' if self.term else str(self.year)
+        """ Return the year and term of the section, e.g. 2026-I, 2026 without term, I without
+        year, or an empty text without both """
+        return '-'.join(part for part in (str(self.year) if self.year else '', self.term) if part)
 
     def values(self) -> dict:
         """ Return the fields of the section that the professor fills, for the activity log, with
@@ -236,19 +260,23 @@ class CourseSection(db.Model):
         values['password'] = self.password is not None
         return values
 
+def section_code(section: CourseSection) -> str:
+    """ Return the code of the section, e.g. 2026b11002 (see TERM_LETTERS) """
+    return (f'{section.year:04d}{TERM_LETTERS.get(section.term, NO_TERM_LETTER)}'
+        f'{section.campus_code:02d}{section.number:03d}')
+
 def taken_numbers(section: CourseSection, numbers: list) -> list:
     """ Return the numbers of the given ones that other sections of the course of the section have
-    in its year, term, institution, and campus """
+    in its year, term, and campus code, which would give them the same code """
     return db.session.scalars(db.select(CourseSection.number).where(
         CourseSection.course_id == section.course_id, CourseSection.year == section.year,
-        CourseSection.term == section.term, CourseSection.institution == section.institution,
-        CourseSection.campus == section.campus, CourseSection.number.in_(numbers))
-        .order_by(CourseSection.number)).all()
+        CourseSection.term == section.term, CourseSection.campus_code == section.campus_code,
+        CourseSection.number.in_(numbers)).order_by(CourseSection.number)).all()
 
 # Fields of a section that its form fills, in the order of the form
 SECTION_FIELDS = ('duration', 'weeks', 'year', 'term', 'start_date', 'end_date', 'archive_date',
-    'institution', 'campus', 'number', 'modality', 'self_enroll', 'manual_enroll', 'cost',
-    'currency')
+    'institution', 'campus', 'campus_code', 'number', 'modality', 'self_enroll', 'manual_enroll',
+    'cost', 'currency')
 
 class Enrollment(db.Model):
     """ A student enrolled in a section. A user enrolls in only one section of each course, so the

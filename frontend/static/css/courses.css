@@ -535,7 +535,9 @@
 /* Form of a section (section.html): the version of the course that it shows, and the hints and
    errors below the fields */
 .section_form {
-  & .version {
+  & .version,
+  & .section_code,
+  & .locked_note {
     color: var(--muted-text);
   }
 

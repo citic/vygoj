@@ -20,20 +20,24 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `course_controller.py`: `CourseController` lists the courses of the home page (prepared,
     taught sections, enrolled, available), lets only the professor, students, and administrators
     enter a course (`find_course()`) in the version that each one sees (the professor the main
-    branch, students the commit of their section), and caches each version by name, folder, and
-    commit, with its commit and repo in the `commit` and `repo` of the `vyg.Course`.
+    branch, students the commit of their section), with the code of the section of their
+    solutions (`find_course_version()`: the one of their section, or `NO_SECTION_CODE`), and
+    caches each version by name, folder, and commit, with its commit and repo in the `commit` and
+    `repo` of the `vyg.Course`.
   - `repo_course.py`: courses are in version control, and the database has the courses found in
     the repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
     hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
     turn the configuration file of a clone into rows after each clone or pull (see "Professor
     repositories and courses" in `design/readme.adoc`).
   - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
-    duration, weeks, year, term, dates, institution, campus, number, modality, enrollment methods
-    and password hash, cost, and the commit that it shows) and `Enrollment` (`enrollments`: one
-    section per course and user).
+    duration, weeks, optional year, term, dates, institution, campus and its code, number,
+    modality, enrollment methods and password hash, cost, and the commit that it shows),
+    `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
+    solutions of its students, and `Enrollment` (`enrollments`: one section per course and user).
   - `section_controller.py`: `SectionForm` and `SectionController`, the form where professors
     offer a course in new sections (several numbers at once) and edit one
-    (`templates/section.html`, with `static/js/section/section.js`), the update of a section to
+    (`templates/section.html`, with `static/js/section/section.js`; the fields of the code of a
+    section with students are read only), the update of a section to
     the last pull, and the enrollment in open sections (from their start date, password limited
     as logins).
   - `course_config.py`: `CourseConfig(ConfigFile)`, the file of the root of a repo with its
@@ -82,13 +86,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     user.
   - `student_repo.py`: `StudentRepo(GitRepo)`, the bare git repo with the solutions that each
     user submits as a student, in `DATA_FOLDER/user/<username>/student_repo`
-    (`STUDENT_REPO_NAME`), created at login, with a branch per problem and a commit per run with
-    new code (`ProblemController.save_solution()`), the test cases that the user writes for each
+    (`STUDENT_REPO_NAME`), created at login, with a branch per problem and section code
+    (`problems/<course>/<section code>/<problem>`) and a commit per run with new code or test
+    cases (`save_run()`, which returns the `student_commit` of the log), the test cases that the
+    user writes for each
     problem (`vygoj.json` of its folder), the versions of the slider of the editor, the
     last problem of a course (the course page scrolls to it), the `main` branch that merges the
     problems for copies and pushes, and the origin of the user. It
     runs git through `subprocess` with plumbing commands and a timeout, and validates names of
-    courses, problems, files, and commits before they become refs or paths (see "Student repos"
+    courses, problems, files, section codes, and commits before they become refs or paths (see
+    "Student repos"
     in `design/readme.adoc`).
   - `professor_repo.py`: `ProfessorRepo` (`professor_repos` table: URL and folder of each repo of
     a professor) and `CourseRepo(GitRepo)`, its clone in `DATA_FOLDER/user/<username>/<repo>`

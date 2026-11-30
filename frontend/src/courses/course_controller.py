@@ -5,7 +5,7 @@ import threading
 import flask
 from flask import current_app as app
 import vyg
-from courses.course_section import CourseSection, Enrollment
+from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, section_code
 from courses.repo_course import RepoCourse, parse_courses
 from repos.git_repo import GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
@@ -104,23 +104,33 @@ class CourseController:
         exist. The professor of the course sees the main branch of its repo, its students the
         commit of their section, administrators the main branch, and users who may enroll the
         card of its last open section. A hidden course is seen in the commit of a section """
+        return CourseController.find_course_version(name, to_enter)[0]
+
+    @staticmethod
+    def find_course_version(name: str, to_enter: bool = True) -> tuple:
+        """ Return the course of the given name in the version that the logged user sees, as
+        find_course(), and the code of the section of their solutions to its problems in their
+        student repo: the code of their section if they see the course as its student, or else
+        NO_SECTION_CODE (its professor, administrators, and managers of a hidden course, who run
+        its problems without being enrolled). Return (None, None) if they may not see it """
         repo_course = RepoCourse.find(name)
         user_id = User.logged_id()
         if not repo_course or not user_id or not flask.session.get('user'):
-            return None
+            return None, None
         owner = repo_course.owned_by(user_id)
         if owner and not repo_course.hidden:
-            return CourseController.load_course(repo_course)
+            return CourseController.load_course(repo_course), NO_SECTION_CODE
         section = CourseSection.of_student(repo_course.id, user_id)
         if section:
-            return CourseController.load_course(repo_course, section)
+            return CourseController.load_course(repo_course, section), section_code(section)
         manager = owner or has_role('admin')
         if manager and not repo_course.hidden:
-            return CourseController.load_course(repo_course)
+            return CourseController.load_course(repo_course), NO_SECTION_CODE
         if manager or not to_enter:
             section = CourseSection.newest(repo_course.id, open_only=not manager)
-            return section and CourseController.load_course(repo_course, section)
-        return None
+            course = section and CourseController.load_course(repo_course, section)
+            return course, NO_SECTION_CODE
+        return None, None
 
     @staticmethod
     def is_owner(name: str) -> bool:
@@ -250,9 +260,9 @@ class CourseController:
         return previous, following
 
     @staticmethod
-    def get_course(course_id):
+    def get_course(course_name: str):
         ''' User clicked a course '''
-        course = CourseController.find_course(course_id)
+        course, code = CourseController.find_course_version(course_name)
         # TODO(jhc): Disable after experiments
         course = CourseController.customize_for(course, flask.session.get('user'))
         if not course: # TODO(i): and user logged in
@@ -269,20 +279,21 @@ class CourseController:
             ],
             'progress': Progress.load(course.name),
             # The problem where the user ran new code last, where the course page scrolls to
-            'last_problem': CourseController.last_problem(course.name),
+            'last_problem': CourseController.last_problem(course.name, code),
         }
         # print(json.dumps(it, indent=2))
         return flask.render_template('course.html', it=it)
 
     @staticmethod
-    def last_problem(course_name: str) -> str | None:
-        ''' Return the problem of the course whose solution the logged user changed last, from
-        their student repo, or None. A failure is logged, and the course page does not scroll '''
+    def last_problem(course_name: str, code: str) -> str | None:
+        ''' Return the problem of the course whose solution the logged user changed last in the
+        section of the given code, from their student repo, or None. A failure is logged, and the
+        course page does not scroll '''
         user = flask.session.get('user')
         if not user:
             return None
         try:
-            return StudentRepo(user.get('email')).last_problem(course_name)
+            return StudentRepo(user.get('email')).last_problem(course_name, code)
         except (GitError, OSError, ValueError):
             app.logger.exception('could not find the last problem of %s', course_name)
             return None

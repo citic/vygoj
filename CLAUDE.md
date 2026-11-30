@@ -136,6 +136,11 @@ of `design/readme.adoc`).
 - Command-line scripts have a single exit point: functions return or raise exceptions, never call
   `sys.exit()`; `main()` returns the exit status (0 on success) and only the entry point calls
   `sys.exit(main())`, so the shell and make know whether the script failed.
+- Names that end in `_id` (and the `id` columns) are the integer keys of the rows of the database:
+  the primary key `id` of a table and the foreign keys and parameters that point to it
+  (`user_id`, `section_id`). Other identifiers take other names, e.g. `section_code` for the code
+  of a section (`2026b11002`), the `name` of courses and problems, or `username`. Names of
+  external protocols and APIs keep theirs (the `client_id` of OpenID Connect).
 - Mark pending work with `TODO(<user>): ...`.
 - Match the style of the surrounding code; review a few neighboring files before writing new code.
 

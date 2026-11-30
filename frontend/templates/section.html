@@ -9,8 +9,15 @@
         {#- The version of the course that the students of the section see: the commit of the last
             pull for a new section, or the one where the section was offered or updated #}
         <p class="version">{{ _('Version of the course') }}: <code title="{{ it.section.commit if it.section else it.course.commit }}">{{ (it.section.commit if it.section else it.course.commit)[:7] }}</code></p>
+{%- if it.section %}
+        {#- The code of the section names the folders of the solutions of its students #}
+        <p class="section_code">{{ _('Code of the section') }}: <code>{{ it.section_code }}</code></p>
+{%- endif %}
+{%- if it.form.locked %}
+        <p class="locked_note">{{ _('The section has students, so its year, term, campus code, and number cannot change: they make its code, which names the folders of their solutions.') }}</p>
+{%- endif %}
         {#- section.js enables the button of the form when its required fields are filled, writes
-            the weeks of each duration (data-weeks), pads the section numbers with zeros,
+            the weeks of each duration (data-weeks), pads the section numbers and the campus code with zeros,
             estimates the end and archive dates from the start date and the weeks, remembers the values of the form for the next new section (data-new
             fills a new one), and asks before Cancel leaves a changed form #}
         <form method="post" id="section_form" class="fieldset_columns" data-weeks='{{ it.weeks|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
@@ -21,7 +28,7 @@
             {{ macros.form_field(it.form.duration) }}
             {#- section.js writes the weeks of the chosen duration, and disables them if indefinite #}
             {{ macros.form_field(it.form.weeks, _('The longest of the duration is suggested; change it if your institution has others, e.g. semesters of 16 weeks.'), min=1, max=60) }}
-            {{ macros.form_field(it.form.year) }}
+            {{ macros.form_field(it.form.year, _('Optional, e.g. for an indefinite section.')) }}
             {{ macros.form_field(it.form.term) }}
             {{ macros.form_field(it.form.start_date, _('Optional. From this date, students may enroll in the section. The end and archive dates are estimated from it and the duration.')) }}
             {#- Shown when the professor changed the end or archive dates, and then the start date or
@@ -34,6 +41,7 @@
             <legend>{{ _('Section') }}</legend>
             {{ macros.form_field(it.form.institution, _('Optional.')) }}
             {{ macros.form_field(it.form.campus, _('Optional.')) }}
+            {{ macros.form_field(it.form.campus_code, _('Optional. From 00 to 99, e.g. 11 for Sede Rodrigo Facio. With the year, term, and number, it makes the code of the section, which names the folders of the solutions of its students.')) }}
             {{ macros.form_field(it.form.number, _('From 001 to 999.') if it.section else _('From 001 to 999. Write several numbers separated by spaces to offer several sections at once, e.g. 003 005 006.')) }}
             {{ macros.form_field(it.form.modality) }}
           </fieldset>

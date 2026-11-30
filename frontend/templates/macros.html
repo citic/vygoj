@@ -31,9 +31,10 @@
             </article>
 {%- endmacro %}
 
-{#- Number, year, and term of a section, e.g. 001 (2026-I), and its institution and campus if any #}
+{#- Number, year, and term of a section, e.g. 001 (2026-I), only the number without year nor term,
+    and its institution and campus if any #}
 {%- macro section_name(section) -%}
-{{ _('Section %(code)s (%(period)s)', code=section.code(), period=section.period()) }}{% if section.place() %}, {{ section.place() }}{% endif %}
+{{ _('Section %(code)s (%(period)s)', code=section.code(), period=section.period()) if section.period() else _('Section %(code)s', code=section.code()) }}{% if section.place() %}, {{ section.place() }}{% endif %}
 {%- endmacro %}
 
 {#- Sections of a course below its card in the lists of the home page, which fold: a row per

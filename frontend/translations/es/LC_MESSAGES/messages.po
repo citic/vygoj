@@ -304,6 +304,9 @@ msgstr "Ejemplo CSV"
 msgid "Campus"
 msgstr "Recinto"
 
+msgid "Campus code"
+msgstr "Código del recinto"
+
 msgid "Cancel"
 msgstr "Cancelar"
 
@@ -353,6 +356,9 @@ msgstr "Cerrar"
 
 msgid "Code"
 msgstr "Código"
+
+msgid "Code of the section"
+msgstr "Código del grupo"
 
 msgid "Color scheme"
 msgstr "Esquema de colores"
@@ -869,6 +875,9 @@ msgstr "Ofrecer"
 msgid "Offer %(name)s in a new section"
 msgstr "Ofrecer %(name)s en un grupo nuevo"
 
+msgid "Optional, e.g. for an indefinite section."
+msgstr "Opcional, p. ej. para un grupo indefinido."
+
 msgid "Optional."
 msgstr "Opcional."
 
@@ -887,6 +896,15 @@ msgstr ""
 "Opcional. Fecha de fin de lecciones, a partir de la cual ya no habrá más "
 "lecciones, pero sí se podrán resolver ejercicios y tareas finales. Sin "
 "fecha de finalización, el grupo está disponible permanentemente."
+
+msgid ""
+"Optional. From 00 to 99, e.g. 11 for Sede Rodrigo Facio. With the year, "
+"term, and number, it makes the code of the section, which names the "
+"folders of the solutions of its students."
+msgstr ""
+"Opcional. De 00 a 99, p. ej. 11 para la Sede Rodrigo Facio. Con el año, "
+"el ciclo y el número forma el código del grupo, que nombra las carpetas "
+"de las soluciones de sus estudiantes."
 
 msgid ""
 "Optional. From this date, students may enroll in the section. The end and"
@@ -1105,6 +1123,10 @@ msgid "Section"
 msgstr "Grupo"
 
 #, python-format
+msgid "Section %(code)s"
+msgstr "Grupo %(code)s"
+
+#, python-format
 msgid "Section %(code)s (%(period)s)"
 msgstr "Grupo %(code)s (%(period)s)"
 
@@ -1313,23 +1335,23 @@ msgstr "El curso %(name)s tiene demasiados grupos."
 #, python-format
 msgid ""
 "The course has another section with the number %(numbers)s in the same "
-"term, institution, and campus."
+"year, term, and campus code."
 msgid_plural ""
 "The course has other sections with the numbers %(numbers)s in the same "
-"term, institution, and campus."
+"year, term, and campus code."
 msgstr[0] ""
-"El curso tiene otro grupo con el número %(numbers)s en el mismo ciclo, "
-"institución y recinto."
+"El curso tiene otro grupo con el número %(numbers)s en el mismo año, "
+"ciclo y código de recinto."
 msgstr[1] ""
-"El curso tiene otros grupos con los números %(numbers)s en el mismo "
-"ciclo, institución y recinto."
+"El curso tiene otros grupos con los números %(numbers)s en el mismo año, "
+"ciclo y código de recinto."
 
 msgid ""
-"The course has another section with this number in the same term, "
-"institution, and campus."
+"The course has another section with this number in the same year, term, "
+"and campus code."
 msgstr ""
-"El curso tiene otro grupo con este número en el mismo ciclo, institución "
-"y recinto."
+"El curso tiene otro grupo con este número en el mismo año, ciclo y código"
+" de recinto."
 
 msgid "The end date must not be before the start date."
 msgstr "La fecha de finalización no puede ser anterior a la de inicio."
@@ -1406,6 +1428,15 @@ msgstr "El recurso solicitado no se encontró en este sitio."
 
 msgid "The search failed. Try again later."
 msgstr "La búsqueda falló. Intente más tarde."
+
+msgid ""
+"The section has students, so its year, term, campus code, and number "
+"cannot change: they make its code, which names the folders of their "
+"solutions."
+msgstr ""
+"El grupo tiene estudiantes, así que su año, ciclo, código de recinto y "
+"número no pueden cambiar: forman su código, que nombra las carpetas de "
+"sus soluciones."
 
 msgid "The section shows the last version of the course"
 msgstr "El grupo muestra la última versión del curso"
@@ -1590,6 +1621,9 @@ msgstr "Ajuste de línea"
 
 msgid "Write a claim name, or names separated by dots"
 msgstr "Escriba el nombre de un claim, o nombres separados por puntos"
+
+msgid "Write a code of up to 2 digits, e.g. 11."
+msgstr "Escriba un código de hasta 2 dígitos, p. ej. 11."
 
 msgid "Write a valid email, or leave it empty"
 msgstr "Escriba un correo válido, o déjelo vacío"
@@ -2085,4 +2119,30 @@ msgstr "su repositorio de estudiante es demasiado grande"
 
 #~ msgid "clone"
 #~ msgstr ""
+
+#~ msgid ""
+#~ "The course has another section with "
+#~ "the number %(numbers)s in the same "
+#~ "term, institution, and campus."
+#~ msgid_plural ""
+#~ "The course has other sections with "
+#~ "the numbers %(numbers)s in the same "
+#~ "term, institution, and campus."
+#~ msgstr[0] ""
+#~ "El curso tiene otro grupo con el"
+#~ " número %(numbers)s en el mismo "
+#~ "ciclo, institución y recinto."
+#~ msgstr[1] ""
+#~ "El curso tiene otros grupos con "
+#~ "los números %(numbers)s en el mismo "
+#~ "ciclo, institución y recinto."
+
+#~ msgid ""
+#~ "The course has another section with "
+#~ "this number in the same term, "
+#~ "institution, and campus."
+#~ msgstr ""
+#~ "El curso tiene otro grupo con este"
+#~ " número en el mismo ciclo, "
+#~ "institución y recinto."
 

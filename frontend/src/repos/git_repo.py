@@ -77,9 +77,10 @@ class GitRepo:
             os.makedirs(self.path, exist_ok=True)
             self.git('init', '--quiet', '--bare')
 
-    def commit_files(self, branch: str, files: dict, removed: list, message: str) -> bool:
+    def commit_files(self, branch: str, files: dict, removed: list, message: str) -> str:
         """ Commit the files ({path: content}) and remove the removed paths, at the end of the
-        branch, unless nothing changed. Return whether a commit was made """
+        branch, unless nothing changed. Return the last commit of the branch: the new one, or the
+        one that already had those files """
         old_commit = self.last_commit(branch)
         # The tree of the last commit with the new files. The index is temporary, because workers
         # of gunicorn may commit at the same time
@@ -97,13 +98,13 @@ class GitRepo:
                     env=index)
             tree = self.git('write-tree', env=index)
         if old_commit and tree == self.git('rev-parse', f'{old_commit}^{{tree}}'):
-            return False
+            return old_commit
         parent = ('-p', old_commit) if old_commit else ()
         commit = self.git('commit-tree', tree, *parent, '-m', message)
         # Moves the branch only if it is still in the old commit, so a worker never overwrites the
         # commit of another one
         self.git('update-ref', branch, commit, old_commit or NO_COMMIT)
-        return True
+        return commit
 
     def file_versions(self, branch: str, paths: list) -> list:
         """ Return the versions of the files of the given paths (which may have wildcards, e.g.

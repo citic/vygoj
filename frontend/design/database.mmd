@@ -87,14 +87,15 @@ erDiagram
         int course_id FK
         string duration
         int weeks "empty if indefinite"
-        int year
+        int year "0 if none"
         string term "I, II, III, or empty"
         date start_date
         date end_date
         date archive_date
         string institution
         string campus
-        int number "001 to 999"
+        int campus_code "0 to 99, 0 if none"
+        int number "001 to 999, unique with year, term, and campus_code"
         string modality
         bool self_enroll
         string password "hash, empty for none"

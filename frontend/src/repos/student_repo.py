@@ -5,20 +5,23 @@ Each user has a bare repo, without working tree, in DATA_FOLDER/user/<username>/
 (student_repo by default). The solution of a problem has this logical path, which does not exist
 on disk:
 
-    <course>/<term_group>/<problem>/src/solution.c, tree.h, tree.c...
+    <course>/<section code>/<problem>/src/solution.c, tree.h, tree.c...
 
-The src folder holds the files of the solution in each language, told apart by their extensions
-(solution_extensions()). The student names the main file, the first one in the Files line of the
-message of each commit.
+The section code is the one of the section where the user is enrolled in the course (e.g.
+2026b11002, see section_code() in courses/course_section.py), or 0000x00000 for the users who run
+its problems without being enrolled, such as its professor. The src folder holds the files of the
+solution in each language, told apart by their extensions (solution_extensions()). The student
+names the main file, the first one in the Files line of the message of each commit.
 
 The test cases that the user writes for a problem are in the configuration file of the problem,
-as in course repos: <course>/<term_group>/<problem>/vygoj.json, {"tests": [...]}
+as in course repos: <course>/<section code>/<problem>/vygoj.json, {"tests": [...]}
 
-Each problem has a branch problems/<course>/<term_group>/<problem> with the linear history of its
-solution, a commit per run with new code. The trees of its commits hold the full logical path, so
-the branches of the problems are merged without conflicts into the main branch, which is made
-when the repo is copied or pushed: its files are the last version of every solution, so it is the
-working tree of the copies. The user may push the repo to a remote of their own (origin) """
+Each problem has a branch problems/<course>/<section code>/<problem> with the linear history of its
+solution, a commit per run with new code or test cases. The trees of its commits hold the full
+logical path, so the branches of the problems are merged without conflicts into the main branch,
+which is made when the repo is copied or pushed: its files are the last version of every
+solution, so it is the working tree of the copies. The user may push the repo to a remote of their
+own (origin) """
 
 import json
 import os
@@ -29,10 +32,9 @@ from flask import current_app as app
 import vyg
 from repos.git_repo import COMMIT_PATTERN, GitError, GitRepo, check_ssh_url, user_folder
 
-# Offering of the courses (e.g. 2026b05 is group 05 of the second term of 2026). Courses have
-# sections in the database now (courses/course_section.py)
-# TODO(jhc): use the year, term, and number of the section of the student (issue #95)
-TERM_GROUP = '2026b01'
+# Codes of sections (section_code() of courses/course_section.py): year, letter of the term, campus
+# code, and number. They are parts of refs and paths of git, checked before they become them
+SECTION_CODE_PATTERN = re.compile(r'[0-9]{4}[abcx][0-9]{5}')
 # Names of courses and problems (folders of the course repos, e.g. collatz_3n+1) and files of
 # solutions. They are parts of refs and paths of git, so they cannot have dots, slashes, or spaces
 NAME_PATTERN = re.compile(r'[A-Za-z0-9_+-]{1,64}')
@@ -46,10 +48,8 @@ RUN_ACTION = 'run'
 # Line of the messages of the commits of runs with the names of their files in the order of the
 # tabs of the editor, which git does not keep: trees sort the files by name
 FILES_LINE = 'Files: '
-# File with the test cases that the user wrote for a problem, and action of the commits that
-# change them
+# File with the test cases that the user wrote for a problem
 TESTS_FILENAME = 'vygoj.json'
-TESTS_ACTION = 'tests'
 # Test cases of a run, the ones of the problem and the ones that the user wrote, as the backend
 # accepts (MAX_TESTS of backend/src/execution.py), and the length of each field of the test cases of
 # the user. The backend accepts 4096 characters of arguments (MAX_ARGS_LENGTH of
@@ -75,39 +75,35 @@ class StudentRepo(GitRepo):
         """ Find the folder of the repo from the username of the user """
         super().__init__(os.path.join(user_folder(username), app.config['STUDENT_REPO_NAME']))
 
-    def save(self, problem: vyg.Problem, language: str, files: dict) -> bool:
-        """ Commit the files of a run ({name: code}) as the solution of the problem in the
-        language, at the end of its branch, unless the solution did not change. The files of the
-        language that the solution no longer has are removed. Return whether a commit was made """
+    def save_run(self, problem: vyg.Problem, section_code: str, run: vyg.Message) -> str:
+        """ Commit the files of a run (its language and files, {name: code}) as the solution of
+        the problem in the section of the given code, and the test cases that the user wrote
+        (checked by check_tests(), None if the run did not send them), at the end of the branch of
+        the problem, in one commit, unless they did not change. The files of the language that the
+        solution no longer has are removed, and problems without test cases of the user get no
+        file. Return the last commit of the branch: the new one, or the one with that solution """
         self.create()
         course = problem.get_course().name
-        branch = problem_branch(course, problem.name)
-        folder = solution_folder(course, problem.name)
-        old_names = (self.solution_files(branch, folder, language) if self.last_commit(branch)
-            else [])
-        return self.commit_files(branch,
-            { solution_path(folder, name): code for name, code in files.items() },
-            [solution_path(folder, name) for name in old_names if name not in files],
-            f'{commit_message(problem, RUN_ACTION)}\n\n{FILES_LINE}{" ".join(files)}')
+        branch = problem_branch(course, section_code, problem.name)
+        folder = solution_folder(course, section_code, problem.name)
+        old_names = (self.solution_files(branch, folder, run.language)
+            if self.last_commit(branch) else [])
+        files = { solution_path(folder, name): code for name, code in run.files.items() }
+        if run.tests is not None and (run.tests
+                or self.read_tests(course, section_code, problem.name)):
+            files[tests_path(course, section_code, problem.name)] = json.dumps(
+                { 'tests': run.tests }, indent=2) + '\n'
+        return self.commit_files(branch, files,
+            [solution_path(folder, name) for name in old_names if name not in run.files],
+            f'{commit_message(problem, section_code)}\n\n{FILES_LINE}{" ".join(run.files)}')
 
-    def save_tests(self, problem: vyg.Problem, tests: list) -> bool:
-        """ Commit the test cases that the user wrote for the problem, checked by check_tests(),
-        at the end of its branch, unless they did not change. Return whether a commit was made """
-        course = problem.get_course().name
-        # Problems without test cases of the user get no file
-        if not tests and not self.read_tests(course, problem.name):
-            return False
-        self.create()
-        return self.commit_files(problem_branch(course, problem.name),
-            { tests_path(course, problem.name): json.dumps({ 'tests': tests }, indent=2) + '\n' },
-            [], commit_message(problem, TESTS_ACTION))
-
-    def read_tests(self, course: str, problem: str) -> list:
-        """ Return the test cases that the user wrote for the problem, from the last commit of its
-        branch, or an empty list if it has none """
-        commit = self.last_commit(problem_branch(course, problem))
+    def read_tests(self, course: str, section_code: str, problem: str) -> list:
+        """ Return the test cases that the user wrote for the problem in the section of the given
+        code, from the last commit of its branch, or an empty list if it has none """
+        commit = self.last_commit(problem_branch(course, section_code, problem))
+        path = tests_path(course, section_code, problem)
         try:
-            data = json.loads(self.read_file(commit, tests_path(course, problem))) if commit else {}
+            data = json.loads(self.read_file(commit, path)) if commit else {}
         except GitError:
             # The branch has solutions but no test cases yet
             return []
@@ -116,26 +112,27 @@ class StudentRepo(GitRepo):
         tests = check_tests(data.get('tests') if isinstance(data, dict) else None)
         return tests or []
 
-    def versions(self, course: str, problem: str, language: str) -> list:
-        """ Return the versions of the solution of the problem in the language, the commits that
-        changed its files, from the oldest to the newest, as [commit, time] pairs, with the time
-        in seconds since the epoch """
-        folder = solution_folder(course, problem)
-        return self.file_versions(problem_branch(course, problem),
+    def versions(self, course: str, section_code: str, problem: str, language: str) -> list:
+        """ Return the versions of the solution of the problem in the section of the given code in
+        the language, the commits that changed its files, from the oldest to the newest, as
+        [commit, time] pairs, with the time in seconds since the epoch """
+        folder = solution_folder(course, section_code, problem)
+        return self.file_versions(problem_branch(course, section_code, problem),
             [f'{folder}/*.{extension}' for extension in solution_extensions(language)])
 
-    def last_problem(self, course: str) -> str | None:
-        """ Return the name of the problem of the course whose solution got a version last, or
-        None if the user has no solutions in the course """
+    def last_problem(self, course: str, section_code: str) -> str | None:
+        """ Return the name of the problem of the course in the section of the given code whose
+        solution got a version last, or None if the user has no solutions there """
         check_names(course)
+        check_section_code(section_code)
         # The last part of the ref of the branch is the name of the problem
         return self.git('for-each-ref', '--sort=-committerdate', '--count=1',
-            '--format=%(refname:lstrip=-1)', f'{PROBLEMS_REFS}{course}/{TERM_GROUP}/') or None
+            '--format=%(refname:lstrip=-1)', f'{PROBLEMS_REFS}{course}/{section_code}/') or None
 
-    def read(self, commit: str, course: str, problem: str, language: str) -> dict:
-        """ Return the files of the solution of the problem in the language in the commit, as
-        {name: code}, in the order of the tabs of its run (the main file first) """
-        folder = solution_folder(course, problem)
+    def read(self, commit: str, folder: str, language: str) -> dict:
+        """ Return the files of the solution in the language in the folder of the commit (see
+        solution_folder()), as {name: code}, in the order of the tabs of its run (the main file
+        first) """
         if not COMMIT_PATTERN.fullmatch(commit):
             raise ValueError('invalid commit')
         message = self.git('log', '-1', '--format=%B', commit).splitlines()
@@ -211,15 +208,22 @@ class StudentRepo(GitRepo):
             raise ValueError('empty repo')
         return self.push('origin', list(PUSH_REFSPECS), ssh_command, timeout)
 
-def problem_branch(course: str, problem: str) -> str:
-    """ Return the ref of the branch with the history of the solution of the problem """
-    check_names(course, problem)
-    return f'{PROBLEMS_REFS}{course}/{TERM_GROUP}/{problem}'
+def problem_branch(course: str, section_code: str, problem: str) -> str:
+    """ Return the ref of the branch with the history of the solution of the problem in the section
+    of the given code """
+    return f'{PROBLEMS_REFS}{problem_folder(course, section_code, problem)}'
 
-def solution_folder(course: str, problem: str) -> str:
-    """ Return the logical path of the folder with the files of the solution of the problem """
+def problem_folder(course: str, section_code: str, problem: str) -> str:
+    """ Return the logical path of the folder of the problem in the section of the given code, e.g.
+    CI0113/2026b11002/median, after checking its parts """
     check_names(course, problem)
-    return f'{course}/{TERM_GROUP}/{problem}/src'
+    check_section_code(section_code)
+    return f'{course}/{section_code}/{problem}'
+
+def solution_folder(course: str, section_code: str, problem: str) -> str:
+    """ Return the logical path of the folder with the files of the solution of the problem in the
+    section of the given code """
+    return f'{problem_folder(course, section_code, problem)}/src'
 
 def solution_path(folder: str, filename: str) -> str:
     """ Return the logical path of a file of the solution in its folder """
@@ -227,11 +231,10 @@ def solution_path(folder: str, filename: str) -> str:
         raise ValueError('invalid file name')
     return f'{folder}/{filename}'
 
-def tests_path(course: str, problem: str) -> str:
+def tests_path(course: str, section_code: str, problem: str) -> str:
     """ Return the logical path of the file with the test cases that the user wrote for the
-    problem """
-    check_names(course, problem)
-    return f'{course}/{TERM_GROUP}/{problem}/{TESTS_FILENAME}'
+    problem in the section of the given code """
+    return f'{problem_folder(course, section_code, problem)}/{TESTS_FILENAME}'
 
 def check_tests(tests, count: int = MAX_TESTS) -> list | None:
     """ Return the test cases that a user wrote, with only the fields of TEST_FIELDS, or None if
@@ -250,11 +253,10 @@ def check_tests(tests, count: int = MAX_TESTS) -> list | None:
         checked.append(fields)
     return checked
 
-def commit_message(problem: vyg.Problem, action: str) -> str:
-    """ Return the message of a commit with the action on the solution of the problem: the path of
-    the problem in the course, with its sections and subsections, and the action (RUN_ACTION or
-    TESTS_ACTION), e.g.
-    CI0112/2026b01/1.1_intro_io/practice/sum_int: run """
+def commit_message(problem: vyg.Problem, section_code: str) -> str:
+    """ Return the message of the commit of a run of the problem in the section of the given code:
+    the path of the problem in the course, with the section code and the names of its sections
+    and subsections, and RUN_ACTION, e.g. CI0112/2026b11002/1.1_intro_io/practice/sum_int: run """
     course = problem.get_course()
     sections = []
     parent = problem.get_parent()
@@ -262,8 +264,8 @@ def commit_message(problem: vyg.Problem, action: str) -> str:
         if parent.name:
             sections.append(SECTION_UNSAFE.sub('_', parent.name)[:SECTION_LENGTH])
         parent = parent.get_parent()
-    path = '/'.join([course.name, TERM_GROUP, *reversed(sections), problem.name])
-    return f'{path}: {action}'
+    path = '/'.join([course.name, section_code, *reversed(sections), problem.name])
+    return f'{path}: {RUN_ACTION}'
 
 def check_names(*names: str):
     """ Raise ValueError if a name of a course or problem is not valid. Course repos validate them
@@ -271,6 +273,12 @@ def check_names(*names: str):
     for name in names:
         if not NAME_PATTERN.fullmatch(name):
             raise ValueError(f'invalid name: {name!r}')
+
+def check_section_code(section_code: str):
+    """ Raise ValueError if the code of a section is not valid. The server makes the codes: this
+    check keeps the refs and paths of the repo safe if a code went wrong """
+    if not isinstance(section_code, str) or not SECTION_CODE_PATTERN.fullmatch(section_code):
+        raise ValueError(f'invalid section code: {section_code!r}')
 
 def solution_extensions(language: str) -> set:
     """ Return the extensions of the files of a solution in the language: the one of its main

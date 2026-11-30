@@ -145,16 +145,16 @@ def log_folder() -> str:
 # Columns of the tables of the analysis folder. Runs and tests are joined by the id of the run
 EVENT_COLUMNS = tuple(column for column in COLUMNS if column != 'data')
 RUN_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'language', 'files', 'size',
-    'problem_folder', 'course_commit', 'problem_commit', 'status', 'passed', 'tests', 'wall_time',
-    'reason')
+    'problem_folder', 'course_commit', 'problem_commit', 'section_code', 'student_commit', 'status',
+    'passed', 'tests', 'wall_time', 'reason')
 TEST_COLUMNS = ('run', 'test', 'status', 'wall_time')
 MATERIAL_COLUMNS = ('course', 'material', 'type', 'parent', 'depth', 'title')
 # Columns of the index of the submissions archive: folder has the submission, and problem the folder
 # with the files of its problem in the course commit of its run (empty if they could not be
 # recovered)
 SUBMISSION_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'language', 'files',
-    'size', 'problem_folder', 'course_commit', 'problem_commit', 'status', 'passed', 'tests',
-    'folder', 'problem')
+    'size', 'problem_folder', 'course_commit', 'problem_commit', 'section_code', 'student_commit',
+    'status', 'passed', 'tests', 'folder', 'problem')
 
 # Run events whose code was appended to the code file, so they are submissions. Repeated runs answer
 # the result of the same code, and rejected runs did not run

@@ -1,7 +1,7 @@
 // Form of a section of a course (section.html): enables its button when the required fields are
-// filled, suggests the weeks of each duration, pads the section numbers with zeros (003 005 006),
-// estimates the end and archive dates, remembers its values for the next new section, and
-// asks before Cancel leaves it changed. The server checks every field again
+// filled, suggests the weeks of each duration, pads the section numbers (003 005 006) and the
+// campus code (05) with zeros, estimates the end and archive dates, remembers its values for the
+// next new section, and asks before Cancel leaves it changed. The server checks every field again
 
 // Key of localStorage with the values of the last section saved in this browser
 const STORAGE_KEY = 'section:values';
@@ -45,6 +45,9 @@ class SectionFormManager {
 
   number;
 
+  // Field of the campus code, HTMLInputElement
+  campusCode;
+
   // Button that estimates the end and archive dates, HTMLButtonElement
   estimateButton;
 
@@ -78,6 +81,7 @@ class SectionFormManager {
     this.duration = form.elements.duration;
     this.weeksField = form.elements.weeks;
     this.number = form.elements.number;
+    this.campusCode = form.elements.campus_code;
     this.estimateButton = form.querySelector('.estimate');
     this.saveButton = form.querySelector('input[type="submit"]');
     this.methods = [form.elements.self_enroll, form.elements.manual_enroll];
@@ -148,6 +152,7 @@ class SectionFormManager {
       field.addEventListener('change', () => this.periodChanged());
     });
     this.number.addEventListener('change', () => this.padNumbers());
+    this.campusCode.addEventListener('change', () => this.padCampusCode());
     [this.end, this.archive].forEach((field) => {
       field.addEventListener('input', () => {
         this.customDates = true;
@@ -188,6 +193,16 @@ class SectionFormManager {
     const parts = this.number.value.trim().split(/\s+/).filter((part) => part !== '');
     if (parts.every((part) => /^[0-9]{1,3}$/.test(part))) {
       this.number.value = parts.map((part) => part.padStart(3, '0')).join(' ');
+      this.updateSaveButton();
+    }
+  }
+
+  // Write the campus code with 2 digits (5 → 05). An empty field is the code 00, and a text that
+  // is not a number is left as it is, so the field shows it invalid
+  padCampusCode() {
+    const code = this.campusCode.value.trim();
+    if (/^[0-9]$/.test(code)) {
+      this.campusCode.value = code.padStart(2, '0');
       this.updateSaveButton();
     }
   }

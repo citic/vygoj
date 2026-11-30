@@ -15,7 +15,8 @@ from wtforms import validators
 from activity_log import log_event
 from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH, MAX_COST,
     MAX_INSTITUTION_LENGTH, MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER,
-    MIN_WEEKS, MIN_YEAR, MODALITIES, SECTION_FIELDS, TERMS, CourseSection, taken_numbers)
+    MIN_WEEKS, MIN_YEAR, MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS,
+    CourseSection, section_code, taken_numbers)
 from courses.repo_course import RepoCourse
 from db import db
 from repos.git_repo import GitError
@@ -28,6 +29,8 @@ NUMBERS_PATTERN = r'\s*[0-9]{1,3}( +[0-9]{1,3})*\s*'
 MAX_NUMBERS = 20
 # Number of the section in the form of a section that exists
 NUMBER_PATTERN = r'\s*[0-9]{1,3}\s*'
+# Code of the campus: up to 2 digits (MIN_CAMPUS_CODE to MAX_CAMPUS_CODE), or empty for 00
+CAMPUS_CODE_PATTERN = r'\s*[0-9]{0,2}\s*'
 
 class SectionNumbersField(wtforms.StringField):
     """ The numbers of the sections in a text field, with 3 digits, e.g. 001: a number field would
@@ -47,21 +50,39 @@ class SectionNumbersField(wtforms.StringField):
             return [self.data]
         return [int(text) for text in (self.data or '').split()]
 
+class CampusCodeField(wtforms.StringField):
+    """ The code of the campus of a section in a text field, with 2 digits, e.g. 01: a number field
+    would drop the zero at the left. An empty field is the code 0 """
+
+    def _value(self) -> str:
+        """ The text of the field: as the user wrote it, or the code of a section that exists with
+        2 digits """
+        if self.raw_data:
+            return self.raw_data[0]
+        return f'{self.data:02d}' if isinstance(self.data, int) else self.data or ''
+
+    def code(self) -> int:
+        """ Return the code of the field as an integer, 0 if it is empty """
+        if isinstance(self.data, int):
+            return self.data
+        return int((self.data or '').strip() or 0)
+
 def number_codes(numbers: list) -> str:
     """ Return the numbers of sections with 3 digits, separated by spaces, e.g. 003 005 """
     return ' '.join(f'{number:03d}' for number in numbers)
 
 class SectionForm(flask_wtf.FlaskForm):
     """ The data of a section that its professor fills when they offer a course or edit the
-    section. Sizes and ranges are the ones of the columns. The password is never shown: it is
-    stored as a hash, and an empty field keeps the stored one """
+    section. Sizes and ranges are the ones of the columns. The year and the campus code are
+    optional (0 without them). The password is never shown: it is stored as a hash, and an empty
+    field keeps the stored one """
     duration = wtforms.SelectField(lazy_gettext('Duration'),
         validators=[validators.InputRequired()], default='semester',
         choices=list(DURATIONS.items()))
     weeks = wtforms.IntegerField(lazy_gettext('Weeks'),
         validators=[validators.Optional(), validators.NumberRange(MIN_WEEKS, MAX_WEEKS)])
     year = wtforms.IntegerField(lazy_gettext('Year'),
-        validators=[validators.InputRequired(), validators.NumberRange(MIN_YEAR, MAX_YEAR)])
+        validators=[validators.Optional(), validators.NumberRange(MIN_YEAR, MAX_YEAR)])
     term = wtforms.SelectField(lazy_gettext('Term'),
         choices=[('', lazy_gettext('No term')), *((term, term) for term in TERMS)])
     start_date = wtforms.DateField(lazy_gettext('Start date'), validators=[validators.Optional()])
@@ -75,6 +96,12 @@ class SectionForm(flask_wtf.FlaskForm):
     campus = wtforms.StringField(lazy_gettext('Campus'),
         validators=[validators.Length(max=MAX_CAMPUS_LENGTH)],
         render_kw={'placeholder': 'Sede Rodrigo Facio'})
+    # Optional() first: a request without the field must not reach the Regexp with an integer
+    campus_code = CampusCodeField(lazy_gettext('Campus code'),
+        validators=[validators.Optional(), validators.Regexp(f'^{CAMPUS_CODE_PATTERN}$',
+            message=lazy_gettext('Write a code of up to 2 digits, e.g. 11.'))],
+        render_kw={'inputmode': 'numeric', 'pattern': CAMPUS_CODE_PATTERN, 'maxlength': 2,
+            'placeholder': '11'})
     number = SectionNumbersField(lazy_gettext('Section numbers'), default='001',
         validators=[validators.InputRequired(), validators.Regexp(f'^{NUMBERS_PATTERN}$',
             message=lazy_gettext('Write numbers of up to 3 digits separated by spaces, e.g. 003'
@@ -99,20 +126,36 @@ class SectionForm(flask_wtf.FlaskForm):
         super().__init__(*args, **kwargs)
         # The currencies are a setting of the server, read in the request
         self.currency.choices = [(code, code) for code in app.config['SECTION_CURRENCIES']]
-        # True in the form of a section that exists, which has one number
+        # True in the form of a section that exists, which has one number, and if that section has
+        # students, so the fields of its code cannot change
         self.single = False
+        self.locked = False
         if not self.is_submitted():
             if self.year.data is None:
                 self.year.data = datetime.date.today().year
             if self.weeks.data is None:
                 self.weeks.data = DURATION_WEEKS.get(self.duration.data)
 
-    def edit_one(self):
-        """ Make the form edit a section that exists, with one number """
+    def edit_one(self, locked: bool):
+        """ Make the form edit a section that exists, with one number. If it is locked (the
+        section has students), the fields of the code of the section are read only: they are not
+        validated, and store_in() keeps the values of the section, also if a request sends
+        others """
         self.single = True
+        self.locked = locked
         self.number.label.text = gettext('Section number')
         self.number.render_kw = { **self.number.render_kw, 'pattern': NUMBER_PATTERN,
             'maxlength': 3 }
+        if locked:
+            for name in SECTION_CODE_FIELDS:
+                field = getattr(self, name)
+                field.validators = []
+                # A select has no read only state, so the term is disabled (not sent)
+                state = 'disabled' if isinstance(field, wtforms.SelectField) else 'readonly'
+                field.render_kw = { **(field.render_kw or {}), state: True }
+        # A section without year shows an empty field
+        if self.year.data == NO_YEAR and (locked or not self.is_submitted()):
+            self.year.data = None
 
     def validate(self, extra_validators=None) -> bool:
         """ Check the fields, and the rules between them: the weeks of a section that is not
@@ -154,11 +197,13 @@ class SectionForm(flask_wtf.FlaskForm):
 
     def store_in(self, section: CourseSection, number: int):
         """ Copy the valid fields to the section, with the given number, and its password if the
-        professor typed one or removed it """
-        for name in SECTION_FIELDS:
-            if name != 'number':
-                setattr(section, name, getattr(self, name).data)
-        section.number = number
+        professor typed one or removed it. A locked form keeps the code of the section """
+        values = { name: getattr(self, name).data for name in SECTION_FIELDS }
+        values.update(year=self.year.data or NO_YEAR, campus_code=self.campus_code.code(),
+            number=number)
+        for name, value in values.items():
+            if not (self.locked and name in SECTION_CODE_FIELDS):
+                setattr(section, name, value)
         if section.duration == 'indefinite':
             section.weeks = None
         # A request without these fields (not sent by browsers) leaves them empty
@@ -195,13 +240,14 @@ class SectionController:
             taken = taken_numbers(sections[0], numbers)
             if taken:
                 form.number.errors.append(ngettext('The course has another section with the'
-                    ' number %(numbers)s in the same term, institution, and campus.',
+                    ' number %(numbers)s in the same year, term, and campus code.',
                     'The course has other sections with the numbers %(numbers)s in the same'
-                    ' term, institution, and campus.', len(taken), numbers=number_codes(taken)))
+                    ' year, term, and campus code.', len(taken), numbers=number_codes(taken)))
             elif (SectionController.prepare(repo_course, repo_course.commit)
                     and SectionController.save(form, sections)):
                 for section in sections:
-                    log_event('section_create', { 'section': section.id, **section.values(),
+                    log_event('section_create', { 'section': section.id,
+                        'section_code': section_code(section), **section.values(),
                         'commit': section.commit }, course=name)
                 flask.flash(ngettext('Course %(name)s offered in section %(codes)s.',
                     'Course %(name)s offered in sections %(codes)s.', len(numbers), name=name,
@@ -214,7 +260,7 @@ class SectionController:
         """ Show the form of a section of the logged professor, and save it """
         section = SectionController.own_section(section_id)
         form = SectionForm(obj=section)
-        form.edit_one()
+        form.edit_one(bool(CourseSection.student_counts([section])))
         if form.validate_on_submit():
             old_values = section.values()
             form.store_in(section, form.number.numbers()[0])
@@ -336,8 +382,8 @@ class SectionController:
     @staticmethod
     def save(form: SectionForm, new_sections: list = ()) -> bool:
         """ Store the new sections, or the changes of a section, all or none. Return False, with
-        the error in the form, if the course has another section with the same year, term,
-        institution, campus, and number (e.g. a professor saved it meanwhile) """
+        the error in the form, if the course has another section with the same code: the same
+        year, term, campus code, and number (e.g. a professor saved it meanwhile) """
         db.session.add_all(new_sections)
         try:
             db.session.commit()
@@ -345,8 +391,8 @@ class SectionController:
         except IntegrityError:
             db.session.rollback()
             form.number.errors.append(gettext(
-                'The course has another section with this number in the same term, institution,'
-                ' and campus.'))
+                'The course has another section with this number in the same year, term, and'
+                ' campus code.'))
             return False
 
     @staticmethod
@@ -363,6 +409,7 @@ class SectionController:
             'form': form,
             'course': repo_course,
             'section': section,
+            'section_code': section_code(section) if section else None,
             # Weeks of each duration, so section.js estimates the end and archive dates
             'weeks': DURATION_WEEKS,
             'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
