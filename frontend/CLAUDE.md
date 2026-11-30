@@ -109,9 +109,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/runs.py`: `Run` model (`runs` table) that limits the code runs of each user: one at a
   time, 5 seconds between them, 120 per hour, and the same submission answered with the stored
   result of the last run.
-- `src/activity_log.py`: activity log: `log_event(event, data, **cells)` appends a row to a
-  monthly TSV in `DATA_FOLDER/log/` with fixed columns (`COLUMNS`) and the fields of each event as
-  JSON in `data`, and `save_code()` saves the files of a run by their hash. Events are in `EVENTS`;
+- `src/activity_log.py`: activity log: `log_event(event, data, when, **cells)` appends a row to a
+  monthly TSV in `DATA_FOLDER/log/` (`log-YYYYMM-events.tsv`) with fixed columns (`COLUMNS`, roles
+  as letters, `ROLE_LETTERS`) and the fields of each event as JSON in `data`, and `append_code()`
+  appends the files of a new run to the code file of the month (`log-YYYYMM-code.txt`, under
+  `flock`), whose offsets go in the `src` field of the `run_new` event. Events are in `EVENTS`;
   document new events and data fields in `design/readme.adoc`. New kinds of materials add data
   fields, not columns. It also makes the zip archives of the log on demand: the log with tables for
   statistical software (`TABLES`), and the submissions in a folder per user, course, material,

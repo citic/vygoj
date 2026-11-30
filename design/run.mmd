@@ -14,7 +14,7 @@ sequenceDiagram
     alt same code as the last run
         Database-->>Frontend: stored result
     else new code
-        Frontend->>Frontend: save the code, commit it to the student repo
+        Frontend->>Frontend: commit the code to the student repo, append it to the log
         Frontend->>Backend: POST /run {problem, solution, context}<br>to a random backend of BACKENDS
         Backend->>Engine: create a container without network
         loop compile, then each test case
@@ -24,7 +24,7 @@ sequenceDiagram
         Backend->>Engine: remove the container
         Backend-->>Frontend: ExecutionResult (compact JSON)
         Frontend->>Database: store the result and the grade
-        Frontend->>Frontend: log the run event
+        Frontend->>Frontend: log the run_new event
     end
     Frontend-->>Browser: ExecutionResult
     Browser-->>Student: verdict of each test case

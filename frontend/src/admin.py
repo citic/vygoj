@@ -183,7 +183,7 @@ class UserAdminController:
             roles = [values.pop('role', 'student')]
             db.session.add(User(**{ 'fullname': username, **values, 'roles': roles,
                 'password': password and generate_password_hash(password) }))
-            new_users.append((username, ' '.join(roles)))
+            new_users.append((username, roles))
             report.append((rows.line_num, username, 'imported', ''))
         db.session.commit()
         # Logged after the commit, so the log has only the users that the database has

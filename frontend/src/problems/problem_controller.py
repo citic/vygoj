@@ -1,4 +1,5 @@
 """ Problem management module """
+import datetime
 import hashlib
 import json
 import os
@@ -13,7 +14,7 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import safe_join
 
 import vyg
-from activity_log import log_event, log_run, repo_commit, save_code
+from activity_log import append_code, log_event, log_run, repo_commit, role_letters
 from courses.course_controller import CourseController
 from repos.git_repo import GitError
 from repos.student_repo import MAX_TESTS, NAME_PATTERN, TEST_FIELDS, StudentRepo, check_tests
@@ -206,6 +207,9 @@ class ProblemController:
     def post_problem(course_name: str, problem_name: str):
         """ Client JavaScript asked for an action: fetch a problem, run user solution,
         save user code, ... All communication is made with JSON objects """
+        # The log of a run has the time when it arrived, before the problem is loaded, which may
+        # take a moment (e.g. a snapshot of a course repo), so it is in the files of that month
+        arrived = vyg.TsvLog.now()
         message = ProblemController.parse_message()
         if message is None:
             return ProblemController.error_response(gettext('invalid message'), 400)
@@ -214,7 +218,7 @@ class ProblemController:
         if message.action == 'run' and not flask.session.get('user'):
             return ProblemController.error_response(gettext('Log in to run code'), 401)
         try:
-            return ProblemController.do_action(course_name, problem_name, message)
+            return ProblemController.do_action(course_name, problem_name, message, arrived)
         except HTTPException:
             # E.g. 404 when the problem does not exist, Flask answers it
             raise
@@ -230,9 +234,10 @@ class ProblemController:
             return ProblemController.error_response(gettext('internal error, try again later'), 500)
 
     @staticmethod
-    def do_action(course_name: str, problem_name: str, message: vyg.Message):
-        """ Answer the valid message of the client: send the problem, a key for the language
-        server, or judge the solution """
+    def do_action(course_name: str, problem_name: str, message: vyg.Message,
+            arrived: datetime.datetime):
+        """ Answer the valid message of the client, which arrived at the given moment: send the
+        problem, a key for the language server, or judge the solution """
         problem = ProblemController.fetch_problem(course_name, problem_name)
         if message.action == 'fetch_problem':
             return ProblemController.to_client_json(problem)
@@ -245,7 +250,7 @@ class ProblemController:
             or run_error(problem, message))
         if error:
             return ProblemController.error_response(error, 400)
-        return ProblemController.judge_solution(problem, message)
+        return ProblemController.judge_solution(problem, message, arrived)
 
     @staticmethod
     def parse_message():
@@ -304,51 +309,47 @@ class ProblemController:
         return problem
 
     @staticmethod
-    def judge_solution(problem: vyg.Problem, message: vyg.Message):
-        """ Called when user input a source code solution and press Run button. Runs are limited
-        per user (see runs.py), so a user or a robot cannot overload the backends """
+    def judge_solution(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime):
+        """ Called when user input a source code solution and press Run button, which arrived at
+        the given moment, the time of its events in the log. Runs are limited per user (see
+        runs.py), so a user or a robot cannot overload the backends """
         user_id = Run.find_user_id(flask.session['user'].get('email'))
         if user_id is None:
             return ProblemController.error_response(gettext('Log in to run code'), 401)
         course_name = problem.get_course().name
         problem_dict = ProblemController.backend_problem(problem, message)
         code_hash = Run.hash_code(problem_dict, message.language, message.files)
-        # Cells and data of the activity log of this run. The code hash names the file of its code
+        # Cells and data of the activity log of this run
         log_cells = { 'course': course_name, 'material': problem.name, 'type': problem.type }
-        run_data = { 'language': message.language, 'code': code_hash }
+        run_data = { 'language': message.language }
         # The same code as the last run of this problem gives the same result: answer it without
         # running it, e.g. when the student reloads the page and presses Run again. The hash
         # includes the problem sent to the backend, so the result is not reused if the professor
         # changed its test cases or the administrator changed the limits
         repeated = Run.find_repeated(user_id, course_name, problem.name, code_hash)
         if repeated:
-            log_run('run_repeated', run_data, repeated, **log_cells)
+            log_run('run_repeated', run_data, repeated, arrived, **log_cells)
             return ProblemController.json_response(repeated)
         try:
             run = Run.start(user_id, course_name, problem.name, code_hash)
         except RunRejected as rejection:
             # The log keeps the reasons in English, whatever the language of the user
             with force_locale('en'):
-                log_event('run_rejected', { **run_data, 'reason': str(rejection) }, **log_cells)
+                log_event('run_rejected', { **run_data, 'reason': str(rejection) }, arrived,
+                    **log_cells)
             return ProblemController.error_response(str(rejection), 429,
                 { 'Retry-After': str(rejection.retry_after) })
-        # Only the code of accepted runs is saved, which are limited per user, so a robot cannot
-        # fill the disk with rejected or repeated runs. A repeated run has the file of its first run
-        save_code(code_hash, message.files)
-        ProblemController.save_solution(flask.session['user'].get('email'), problem, message)
-        # The commit of the course repo recovers the statement and test cases that judged the run.
-        # Only accepted runs ask git for it, which are limited per user
-        run_data['commit'] = repo_commit(problem.get_course().get_path())
+        run_data.update(keep_run(problem, message, arrived))
         # The id of the run event joins it with the log of the backend, which gets it in the
         # context of the submission
         run_id = vyg.TsvLog.new_id()
-        context = ProblemController.run_context(run_id, log_cells, run_data['commit'])
         result_json = None
         try:
             # Run the test cases and wait for the array of results. The JSON of the backend is
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
-            backend_json = ProblemController.run_solution(problem_dict, message, context)
+            backend_json = ProblemController.run_solution(problem_dict, message,
+                ProblemController.run_context(run_id, log_cells, run_data['commit']))
             if problem.tests:
                 Progress.store(course_name, problem.name,
                     ProblemController.grade(backend_json, len(problem.tests)))
@@ -361,8 +362,8 @@ class ProblemController:
         finally:
             # Also when the run failed (without result), so the user can run again
             run.finish(result_json)
-            log_run('run' if result_json else 'run_failed', run_data, result_json, id=run_id,
-                **log_cells)
+            log_run('run_new' if result_json else 'run_failed', run_data, result_json, arrived,
+                id=run_id, **log_cells)
 
     @staticmethod
     def save_solution(username: str, problem: vyg.Problem, message: vyg.Message):
@@ -465,10 +466,11 @@ class ProblemController:
     @staticmethod
     def run_context(run_id: str, log_cells: dict, commit) -> dict:
         """ Return the context of a run for the log of the backend: the id of the run event in the
-        log of the frontend, the logged user, their role and address, the material, and the commit
-        of its course repo. The backend does not use it to judge """
+        log of the frontend, the logged user, the letters of their roles, their address, the
+        material, and the commit of its course repo. The backend does not use it to judge """
         user = flask.session['user']
-        return { 'run': run_id, 'user': user.get('email'), 'role': ' '.join(user.get('roles', ())),
+        return { 'run': run_id, 'user': user.get('email'),
+            'role': role_letters(user.get('roles', ())),
             'address': flask.request.remote_addr, **log_cells, 'commit': commit }
 
     @staticmethod
@@ -498,6 +500,21 @@ class ProblemController:
         """ Choose a random URI from the configuration BACKENDS array. main.py checks that it is
         not empty """
         return random.choice(app.config['BACKENDS'])
+
+def keep_run(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime) -> dict:
+    """ Keep a run that the limits accepted, which arrived at the given moment: commit its code
+    to the student repo of the user, and append it to the code file of the log. Return the
+    fields of its log data: the commit of the course repo, and the src of its code (missing if
+    it could not be appended, the run goes on). Only accepted runs do it, which are limited per
+    user, so a robot cannot fill the disk or start git processes with rejected or repeated
+    runs. A repeated run has the code of the run that it repeats """
+    ProblemController.save_solution(flask.session['user'].get('email'), problem, message)
+    # The commit of the course repo recovers the statement and test cases that judged the run
+    data = { 'commit': repo_commit(problem.get_course().get_path()) }
+    src = append_code(message.files, arrived)
+    if src:
+        data['src'] = src
+    return data
 
 def run_error(problem: vyg.Problem, message: vyg.Message) -> str | None:
     """ Answer why the problem cannot run the message, for the user, or None if it can. The

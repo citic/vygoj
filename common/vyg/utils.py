@@ -1,6 +1,8 @@
-""" Helper functions for texts and serialization """
+""" Helper functions for texts, serialization, and locks of files """
+import fcntl
 import json
 import re
+import time
 
 from vyg.constants import (EXTENSION_LANGUAGES, MAX_SOLUTION_BYTES, MAX_SOLUTION_FILES,
     SOLUTION_EXTENSIONS, Status)
@@ -24,6 +26,21 @@ def append(text, suffix, sep = ' '):
     if not text or not suffix:
         return text or suffix
     return f'{text}{sep}{suffix}'
+
+def take_lock(file, wait: float, interval: float) -> bool:
+    """ Take the exclusive lock (flock) of the open file, a file object or a descriptor, trying
+    every interval seconds for up to wait seconds. Return whether it was taken. A lock of flock
+    belongs to the open file, so it also excludes the threads of a process that opened the file
+    on their own. The system releases it when the file is closed or the process ends """
+    deadline = time.monotonic() + wait
+    while True:
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return True
+        except BlockingIOError:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(interval)
 
 def solution_files_error(files, language: str) -> str:
     """ Return why the files of a solution, {name: code} as they come in JSON, are not valid for

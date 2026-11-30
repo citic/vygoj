@@ -1,18 +1,18 @@
 """ Log of the submissions that the backend receives, with their verdicts and the resources that
-their test cases used. It is a vyg.TsvLog, as the activity log of the frontend: a TSV file per month
-in data/log/ (next to the logs of gunicorn) with fixed columns and the other fields of each event
-as JSON in the data column, and the files of each submission in data/log/code/<hash>.json, a JSON
-object {name: code} in the order of the tabs of the editor:
+their test cases used. It is a vyg.TsvLog, as the activity log of the frontend: two files per month
+(UTC) in data/log/ (next to the logs of gunicorn), a TSV file with fixed columns and the other
+fields of each event as JSON in the data column, and a code file where the files of each judged
+submission are appended, in the order of the tabs of the editor (the src field of its data tells
+where they are):
 
-    data/log/runs-2026-11.tsv
-    data/log/code/<hash>.json
+    data/log/log-202611-runs.tsv
+    data/log/log-202611-code.txt
 
 The frontend sends a context with each submission: the id of the run in its activity log (the id
 column here, which joins both logs), the user, their roles and address, the course, the material,
 and the commit of the course repo. The backend does not use the context to judge. See "Run log" in
 design/readme.adoc """
-import hashlib
-import json
+import datetime
 import os
 
 import flask
@@ -25,13 +25,16 @@ LOG_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 
 # Columns of the log files, in order. Empty cells are values that do not apply or that the frontend
 # did not send:
-#   time: date and time in UTC, ISO 8601 with milliseconds, e.g. 2026-11-08T14:03:12.345+00:00
+#   time: date and time in UTC, ISO 8601 with a space and milliseconds, e.g. 2026-11-08
+#   14:03:12.345, when the submission arrived, though it is written when it ends
 #   id: the id of the run in the activity log of the frontend (context run), or a random one
 #   frontend: network address of the frontend that sent the submission
 #   event: run (it was judged) or run_invalid (rejected with HTTP 400, data has the reason)
-#   user, role, address, course, material, type: of the context sent by the frontend
-#   data: JSON object with the language, the code hash, the seconds the submission took, the status
-#   and passed test cases, the resources of each test case, and the other fields of the context
+#   user, role, address, course, material, type: of the context sent by the frontend (role has the
+#   letters of the roles of the user, e.g. PR)
+#   data: JSON object with the language, where its files are in the code file (src), the seconds
+#   the submission took, the status and passed test cases, the resources of each test case, and the
+#   other fields of the context
 COLUMNS = ('time', 'id', 'frontend', 'event', 'user', 'role', 'address', 'course', 'material',
     'type', 'data')
 # Fields of the context that have their own column. Others go to the context field of data
@@ -64,9 +67,9 @@ def parse_context(value):
             return None
     return value
 
-def log_submission(event: str, context: dict, data: dict):
-    """ Log a submission event with its context and data. A failure to write is logged, it never
-    stops the request """
+def log_submission(event: str, context: dict, data: dict, when: datetime.datetime):
+    """ Log a submission event that arrived at the moment when, with its context and data. A
+    failure to write is logged, it never stops the request """
     cells = { column: context.get(column) for column in CONTEXT_COLUMNS }
     others = { name: value for name, value in context.items()
         if name not in CONTEXT_COLUMNS and name != 'run' }
@@ -74,14 +77,12 @@ def log_submission(event: str, context: dict, data: dict):
         data = { **data, 'context': others }
     run_id = context.get('run')
     run_log().write({ **cells, 'id': run_id if isinstance(run_id, str) else None,
-        'frontend': flask.request.remote_addr, 'event': event, 'data': data })
+        'frontend': flask.request.remote_addr, 'event': event, 'data': data }, when)
 
-def log_run(context: dict, language: str, files: dict, result_json: str, duration: float):
-    """ Log a judged submission: save its files ({name: code}) by their hash, and log its result
-    in JSON and the seconds it took """
-    # The files keep their order, the main one first
-    text = json.dumps([language, files], separators=(',', ':'))
-    code_hash = hashlib.sha256(text.encode('utf-8')).hexdigest()
-    run_log().save_code(code_hash, files)
-    log_submission('run', context, { 'language': language, 'code': code_hash,
-        'duration': round(duration, 3), **vyg.summarize_result(result_json, TEST_FIELDS) })
+def log_run(context: dict, files: dict, data: dict, result_json: str, when: datetime.datetime):
+    """ Log a judged submission that arrived at the moment when: append its files ({name: code},
+    the main one first) to the code file of the month, and log its data (language and duration),
+    where its files are (src, missing if they could not be appended), and its result in JSON """
+    src = run_log().append_code(files, when)
+    log_submission('run', context, { **data, **({ 'src': src } if src else {}),
+        **vyg.summarize_result(result_json, TEST_FIELDS) }, when)

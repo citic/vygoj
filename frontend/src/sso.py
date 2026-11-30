@@ -293,7 +293,7 @@ class SsoController:
                 provider=provider.name), 'concurrent login') from error
         if created:
             log_event('user_create', { 'source': 'sso', 'provider': provider.alias },
-                user=db_user.username, role=' '.join(db_user.roles))
+                user=db_user.username, role=db_user.roles)
         return db_user
 
     @staticmethod

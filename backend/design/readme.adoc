@@ -108,21 +108,23 @@ The backend logs every submission it receives in `/run`, with its verdict (`src/
 
 ----
 data/log/
-  runs-2026-11.tsv      # one row per submission of November 2026 (UTC); the first row names the columns
-  code/<hash>.json      # files of each judged submission, named by the SHA-256 of its language and files
+  log-202611-runs.tsv   # one row per submission of November 2026 (UTC); the first row has the columns
+  log-202611-code.txt   # files of the judged submissions of November 2026, one after the other
 ----
 
-The frontend sends a `context` object with each submission, besides the `problem` and the `solution`: the id of the run in its activity log, the user, their roles (separated by spaces) and address, the course, the material and its type, and the commit of the course repo. The backend does not use it to judge, it only logs it; a submission without context is judged and logged with empty cells. A context that is not an object of up to 32 fields with names of up to 64 characters, and values that are texts of up to 256 characters, numbers, booleans, or null, is rejected with HTTP 400.
+The files of each judged submission are appended to the code file of the month, in the order of the tabs of the editor, while holding its lock, and the `src` field of its data tells where each one is (its name, the offset of its first byte, and its number of bytes), as in the frontend. A submission is in the files of the month when it arrived, though it is written when it ends.
+
+The frontend sends a `context` object with each submission, besides the `problem` and the `solution`: the id of the run in its activity log, the user, the letters of their roles (e.g. `PR`, see the link:../../frontend/design/readme.adoc#activity_log[frontend design]) and their address, the course, the material and its type, and the commit of the course repo. The backend does not use it to judge, it only logs it; a submission without context is judged and logged with empty cells. A context that is not an object of up to 32 fields with names of up to 64 characters, and values that are texts of up to 256 characters, numbers, booleans, or null, is rejected with HTTP 400.
 
 [cols="1,4",options="header"]
 |===
 | Column | Meaning
-| `time` | Date and time in UTC, ISO 8601 with milliseconds, e.g. `2026-11-08T14:03:12.345+00:00`
+| `time` | Date and time in UTC when the submission arrived, ISO 8601 with a space and milliseconds, without the time zone, e.g. `2026-11-08 14:03:12.345`
 | `id` | The `run` of the context: the `id` of the run event in the activity log of the frontend, which joins both logs. A random id if the frontend did not send it
 | `frontend` | Network address of the frontend that sent the submission
 | `event` | `run` if the submission was judged, or `run_invalid` if it was rejected with HTTP 400
 | `user`, `role`, `address`, `course`, `material`, `type` | Fields of the context
-| `data` | JSON object. For `run`: `language`; `code`, the hash of its files (the name of their file); `duration`, seconds the submission took; `status` and `passed` (test cases) of the result; and `tests`, with the `status`, `wallTime`, `cpuTime`, `memory` (bytes), `threadCount`, and `exitCode` of each test case, omitted when they are 0. For `run_invalid`: `reason`. Other fields of the context (e.g. `commit`) go in `context`
+| `data` | JSON object. For `run`: `language`; `duration`, seconds the submission took; `src`, where its files are in the code file (missing if they could not be appended); `status` and `passed` (test cases) of the result; and `tests`, with the `status`, `wallTime`, `cpuTime`, `memory` (bytes), `threadCount`, and `exitCode` of each test case, omitted when they are 0. For `run_invalid`: `reason`. Other fields of the context (e.g. `commit`) go in `context`
 |===
 
 The log keeps no test cases or outputs. Cells never contain tabs or new lines, texts are truncated to 256 characters, and the files are readable only by the user that runs the backend. Several gunicorn workers write the same log safely (see `vyg.TsvLog` in `common/vyg/tsv_log.py`, shared with the frontend).

@@ -77,7 +77,7 @@ def manage_admin(username: str = None) -> int:
     # A forgotten password may have blocked the logins of the administrator
     db.session.execute(db.delete(LoginAttempt).filter(LoginAttempt.username == username))
     db.session.commit()
-    log_event(event, { 'source': 'make admin' }, user=username, role=' '.join(user.roles))
+    log_event(event, { 'source': 'make admin' }, user=username, role=user.roles)
     print(f'Administrator {username} is ready, log in at /user')
     return 0
 

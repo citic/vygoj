@@ -393,7 +393,7 @@ At their first login with a provider, users with that email in VygOJ are linked 
 [[activity_log]]
 === Activity log
 
-The frontend logs the activity of the users to know how the judge is used, follow the progress of students, recover their submissions, and do research: logins, visits to pages, runs of solutions, and the changes that administrators and professors make. It never logs passwords. It keeps the log in the `log/` folder of `DATA_FOLDER`, a file per month that spreadsheets and statistical software read as a table.
+The frontend logs the activity of the users to know how the judge is used, follow the progress of students, recover their submissions, and do research: logins, visits to pages, runs of solutions, and the changes that administrators and professors make. It never logs passwords. It keeps the log in the `log/` folder of `DATA_FOLDER`, with two files per month: the events (e.g. `log-202611-events.tsv`), a table that spreadsheets and statistical software read, with the date and time of each event in UTC (e.g. `2026-11-29 14:30:00.250`), and the code of the runs of that month (`log-202611-code.txt`). Keep that folder on a local disk of the server, not on a network file system such as NFS, because the frontend locks the code file while it adds code.
 
 Administrators download two zip files from the _Administration_ panel of the home page:
 

@@ -12,8 +12,8 @@ flowchart TD
     lock --> limits{"a run unfinished, one less than<br>5 s ago, or 120 in the last hour?"}
     limits -- yes --> e429["HTTP 429 + Retry-After<br>log run_rejected"]
     limits -- no --> start["store the new run"]
-    start --> save["save the code by its hash<br>commit it to the student repo"]
+    start --> save["commit the code to the student repo<br>append it to the code file of the log"]
     save --> backend["POST /run to a random backend"]
     backend --> answer{"valid result?"}
-    answer -- yes --> grade["store the result and the grade<br>log run"]
+    answer -- yes --> grade["store the result and the grade<br>log run_new"]
     answer -- no --> failed["error message<br>log run_failed"]

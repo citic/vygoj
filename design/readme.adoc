@@ -68,10 +68,10 @@ VygOJ is in development, and the owner updates every frontend and backend togeth
 [[logs]]
 == Logs
 
-Both logs are monthly TSV files with fixed columns and a `data` column with the fields of each kind of event as a JSON object, so new kinds of events add fields, not columns, and statistical software reads them as tables. `vyg.TsvLog` writes them: each gunicorn worker appends a row in one system call, so the rows of several workers do not mix, cells never contain tabs or new lines, and cells that a spreadsheet would read as a formula get a leading apostrophe.
+Both logs have two files per month (UTC): a TSV file with fixed columns and a `data` column with the fields of each kind of event as a JSON object, so new kinds of events add fields, not columns, and statistical software reads them as tables; and a code file (`log-<YYYYMM>-code.txt`) with the files of the solutions of the runs, one after the other, which the `src` field of each run finds by offset and size. `vyg.TsvLog` writes them: each gunicorn worker appends a row in one system call, so the rows of several workers do not mix, appends code while holding the lock of the code file (`flock`, so the log must be on a local file system), cells never contain tabs or new lines, and cells that a spreadsheet would read as a formula get a leading apostrophe. Times are in UTC, e.g. `2026-11-29 14:30:00.250`.
 
-* The activity log of the frontend (`DATA_FOLDER/log/events-<month>.tsv`) has the events of the users (see the link:../frontend/design/readme.adoc#activity_log[frontend design]).
-* The run log of the backend (`backend/data/log/runs-<month>.tsv`) has each submission with the resources that its test cases used (see the link:../backend/design/readme.adoc#run_log[backend design]).
+* The activity log of the frontend (`DATA_FOLDER/log/log-<YYYYMM>-events.tsv`) has the events of the users (see the link:../frontend/design/readme.adoc#activity_log[frontend design]).
+* The run log of the backend (`backend/data/log/log-<YYYYMM>-runs.tsv`) has each submission with the resources that its test cases used (see the link:../backend/design/readme.adoc#run_log[backend design]).
 
 
 [[development]]

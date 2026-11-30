@@ -317,20 +317,30 @@ The frontend logs the activity of the users (`src/activity_log.py`) to know how 
 
 ----
 log/
-  events-2026-11.tsv    # one row per event of November 2026 (UTC); the first row names the columns
-  code/<hash>.json      # files of each run, named by the code field of its data
+  log-202611-events.tsv   # one row per event of November 2026 (UTC); the first row has the columns
+  log-202611-code.txt     # files of the solutions of the runs of November 2026, one after the other
 ----
 
-The code of a run is one file, whatever the number of files of its solution: a compact JSON object `{"solution.c": "...", "tree.h": "..."}` with the files in the order of the tabs of the editor, the main one first, the same object that the problem page sends (<<solution_files>>). It is written in a temporary file and linked to its name, so a file is never half written, and two workers that save the same code at once keep the first one (`TsvLog.save_code()` in `common/vyg/tsv_log.py`). The submissions archive checks each file as the judge checks a submission (`vyg.solution_files_error()`) before it writes its files in the folder of the submission.
+Each month has two files, whatever the number of runs, so the folder keeps few files over the years, and no file grows forever. The files of the solution of each new run are appended in UTF-8 to the code file of the month, in the order of the tabs of the editor, the main one first (<<solution_files>>), and the `src` field of the data of the run tells where each one is: its name, the offset of its first byte in the file, and its number of bytes, e.g. `[{"name":"solution.c","start":27168190,"size":723},{"name":"tree.h","start":27168913,"size":110}]`. The gunicorn workers and their threads append them while holding the lock of the code file (`flock`, waiting up to 2 seconds), so the files of two runs never mix, and the event is written after its code, so readers need no lock: a logged `src` always points to complete files. If the code cannot be appended (the lock is busy, or the disk is full, whose half-written bytes are removed), the error goes to the log of the server, and the run goes on and is logged without `src` (`TsvLog.append_code()` in `common/vyg/tsv_log.py`). `flock` and append mode are not reliable over NFS, so `DATA_FOLDER/log` must be on a local file system. The code of a run is read with the month of its `time` cell, e.g. in Python:
 
-Each month has its own file, so no file grows forever. Rows have a few fixed columns, and a `data` column with the fields of each kind of event as a JSON object, so new kinds of materials add fields, not columns. Cells that do not apply to an event are empty:
+[source,python]
+----
+with open(f'log/log-{time[:4]}{time[5:7]}-code.txt', 'rb') as file:
+    for part in data['src']:
+        file.seek(part['start'])
+        code = file.read(part['size']).decode('utf-8')
+----
+
+The submissions archive reads them so (`TsvLog.read_code()`), after checking that `src` is valid and inside the file, and checks the files as the judge checks a submission (`vyg.solution_files_error()`) before it writes them in the folder of the submission.
+
+An event is in the files of the month of its `time`. A run has the time when it arrived at the frontend, though it is written when the backend answers: a run that arrived at 23:59:59.9 of November 30 (UTC) is in the files of November, also if its result comes in December, so the rows of a month are not always in the order of their times, and the files of a month may still grow at the beginning of the next one. Rows have a few fixed columns, and a `data` column with the fields of each kind of event as a JSON object, so new kinds of materials add fields, not columns. Cells that do not apply to an event are empty:
 
 [cols="1,4",options="header"]
 |===
 | Column | Meaning
-| `time` | Date and time in UTC, ISO 8601 with milliseconds, e.g. `2026-11-08T14:03:12.345+00:00`
+| `time` | Date and time in UTC, ISO 8601 with a space and milliseconds, without the time zone, which is always UTC, e.g. `2026-11-08 14:03:12.345`. Spreadsheets read it as a date and time. For a run, when it arrived
 | `id` | Random identifier of the event, that joins the tables of the log archive. The `id` of a run is also in the run log of the backend, which joins both logs
-| `user`, `role` | Logged user and their roles, separated by spaces (e.g. `student admin`). For `login_failed` and `login_blocked`, the typed username (empty for single sign-on)
+| `user`, `role` | Logged user and the letters of their roles, from the lowest to the highest: `S` student, `A` assistant, `P` professor, `D` director, and `R` administrator, e.g. `PR` for a professor who is also administrator, or `-` for a user without roles (`ROLE_LETTERS` in `src/activity_log.py`). Empty for anonymous visitors. For `login_failed` and `login_blocked`, the typed username (empty for single sign-on), without roles
 | `address` | Network address of the client (see `TRUSTED_PROXIES` in the link:../readme.adoc#reverse_proxy[reverse proxy])
 | `event` | One of the events of the next table
 | `path` | Page of the request, e.g. `/problem/CI0112/hello`. Empty for the command line
@@ -348,10 +358,10 @@ Each month has its own file, so no file grows forever. Rows have a few fixed col
 | `user_create`, `user_admin` | The import of the users page, `manage.py`, or a single sign-on login adds a user, or `manage.py` makes an existing user administrator | `source`: `import`, `make admin`, or `sso` with its `provider`
 | `user_update` | An administrator changed the data or roles of a user (<<users_admin>>) | `username`; `changes`: the value before and after of each changed field (`fullname`, `email`, `roles`), e.g. `{"roles": [["student"], ["student", "professor"]]}`
 | `user_suspend`, `user_activate`, `user_delete` | An administrator suspended, activated, or deleted a user | `username`
-| `run` | The judge ran a submission | `language`; `code`: SHA-256 hash of the submission (`Run.hash_code()`, see <<run_limits>>); `commit`: of the course repo; `status` and `passed` (test cases) of the result; `tests`: the `status` and `wallTime` of each test case
-| `run_repeated` | The same submission was answered with the result of the last run, without running it (<<run_limits>>) | As `run`, without `commit`
-| `run_rejected` | A limit of runs rejected the submission | `language`, `code`, and `reason`: the message shown to the user, in English
-| `run_failed` | The judge did not answer a valid result, e.g. no backend was available | `language`, `code`, `commit`
+| `run_new` | The judge ran a new submission | `language`; `commit`: of the course repo; `src`: where its files are in the code file of the month (missing if they could not be appended); `status` and `passed` (test cases) of the result; `tests`: the `status` and `wallTime` of each test case
+| `run_repeated` | The same submission was answered with the result of the last run, without running it (<<run_limits>>). Its code is the one of that run | As `run_new`, without `commit` and `src`
+| `run_rejected` | A limit of runs rejected the submission | `language` and `reason`: the message shown to the user, in English
+| `run_failed` | The judge did not answer a valid result, e.g. no backend was available | `language`, `commit`, `src`
 | `log_download` | An administrator downloaded an archive of the log | `archive`: `log` or `submissions`
 | `sso_provider` | An administrator added, changed, or deleted a single sign-on provider | `action`: `add`, `update`, or `delete`; `provider`: its alias; `status`
 | `repo_job` | A user started a job of their student repo (<<repositories>>), or a clone or pull of a professor repo (<<professor_repos>>) | `kind`: `solutions`, `history`, `push`, or `pull`; `repo`: the id of the professor repo of a `pull`
@@ -364,7 +374,7 @@ Each month has its own file, so no file grows forever. Rows have a few fixed col
 | `course_enroll_failed` | An enrollment had a wrong password, or the limit of attempts blocked it | `section`; `blocked`: true if the limit blocked it
 |===
 
-The log does not store problem statements, test cases, or program outputs, so it stays small: the `commit` of a run recovers the statement and test cases that judged it from the course repo (`git checkout`). Each code file is saved once, by the first run of that submission, and only accepted runs save code or ask git for the commit, so a robot cannot fill the disk or start processes with rejected or repeated runs (runs are limited per user). Passwords are never logged.
+The log does not store problem statements, test cases, or program outputs, so it stays small: the `commit` of a run recovers the statement and test cases that judged it from the course repo (`git checkout`). Only accepted runs append code or ask git for the commit, so a robot cannot fill the disk or start processes with rejected or repeated runs (runs are limited per user). Passwords are never logged.
 
 [[log_archives]]
 === Exporting the log
@@ -373,10 +383,10 @@ Administrators download two zip files from the Administration panel in the home 
 
 * *Activity log* (`/admin/log`): the files of the log in `log/`, and tables to analyze it in `analysis/`. Their columns never change when new kinds of events or materials appear, they get new tables instead:
 ** `events.tsv`: every event, without its data.
-** `runs.tsv`: a row per run event (`id`, `time`, `user`, `course`, `material`, `event`, `language`, `code`, `commit`, `status`, `passed`, `tests`, `wall_time`, and `reason`). `tests` is the count of test cases, and `wall_time` the seconds they took, added up.
+** `runs.tsv`: a row per run event (`id`, `time`, `user`, `course`, `material`, `event`, `language`, `files`, `size`, `commit`, `status`, `passed`, `tests`, `wall_time`, and `reason`). `files` is the count of the files of its code and `size` their bytes (empty without `src`), `tests` is the count of test cases, and `wall_time` the seconds they took, added up.
 ** `tests.tsv`: a row per test case of each run (`run`, `test` number from 1, `status`, `wall_time`). `run` is the `id` of the run.
 ** `materials.tsv`: every material of the courses as they are now in their repos (`course`, `material`, `type`, `parent`, `depth` from the course, and `title`), to group events by section.
-* *Submissions* (`/admin/submissions`): what each user sent to each problem, with the problem as it was in the `commit` of the course repo of the run, to run the submissions again in the context where they were solved, as the extraction command of the old log did (tag `log_v0` of git). It has a folder per run that judged or failed, with its code and the verdict of each test case. Submission folders sort in time order, so the last one is the latest. Names of users and materials keep only letters, digits, and `.@-_`:
+* *Submissions* (`/admin/submissions`): what each user sent to each problem, with the problem as it was in the `commit` of the course repo of the run, to run the submissions again in the context where they were solved, as the extraction command of the old log did (tag `log_v0` of git). It has a folder per run that judged or failed (`run_new` and `run_failed` events with `src`), with its code and the verdict of each test case. Submission folders sort in time order, so the last one is the latest. Names of users and materials keep only letters, digits, and `.@-_`:
 +
 ----
 submissions.tsv                                 # index: a row per submission, with its folder and
@@ -400,7 +410,7 @@ cd src
 ../.venv/bin/python manage.py submissions vygoj-submissions.zip
 ----
 
-Cells never contain tabs or new lines: control characters sent by clients become spaces (JSON escapes them in `data`), and texts longer than 256 characters are truncated. Cells that start with `=`, `+`, `-`, or `@` get a leading apostrophe, so spreadsheets do not run a username typed in the login as a formula; the archives remove it when they parse the log. The gunicorn workers append each event in one system call, so their rows do not mix, and the file of a new month is created with its row of columns atomically. The files are readable only by the user that runs the frontend, because they have personal data. The HTTP requests are logged by gunicorn in `data/access.log` (`make server`), or in the journal of systemd (`make service`).
+Cells never contain tabs or new lines: control characters sent by clients become spaces (JSON escapes them in `data`), and texts longer than 256 characters are truncated. Cells that start with `=`, `+`, `-`, or `@` (but a lone `-`) get a leading apostrophe, so spreadsheets do not run a username typed in the login as a formula; the archives remove it when they parse the log. The gunicorn workers append each event in one system call, so their rows do not mix, and the file of a new month is created with its row of columns atomically. The log archive copies the code files after the events files, so every `src` of the archive is inside its copy of the code file, also when runs append code while it is made. The files are readable only by the user that runs the frontend, because they have personal data. The HTTP requests are logged by gunicorn in `data/access.log` (`make server`), or in the journal of systemd (`make service`).
 
 
 [[security]]
@@ -558,9 +568,9 @@ Only logged users may run code (see <<input_limits>>). Their runs are stored in 
 ** the previous run started less than 5 seconds ago (`MIN_RUN_INTERVAL`).
 ** the user started 120 runs in the last hour (`MAX_RUNS_PER_WINDOW`). A student who runs the code every 30 seconds stays below it.
 
-The checks and the new run are stored while the row of the user is locked (`SELECT ... FOR UPDATE`), so two requests sent at the same time cannot both pass. Only the result of the last run of each problem is kept, if it is smaller than 1 MiB, and runs older than one day are deleted. Runs are logged as `run`, `run_repeated`, `run_rejected`, or `run_failed` (<<activity_log>>).
+The checks and the new run are stored while the row of the user is locked (`SELECT ... FOR UPDATE`), so two requests sent at the same time cannot both pass. Only the result of the last run of each problem is kept, if it is smaller than 1 MiB, and runs older than one day are deleted. Runs are logged as `run_new`, `run_repeated`, `run_rejected`, or `run_failed`, with the time when they arrived (<<activity_log>>).
 
-The frontend sends the backend a compact JSON object (`run_solution()` in `src/problems/problem_controller.py`) with three parts: the solution; the fields of the problem that judge it (`BACKEND_FIELDS`: the test cases, the languages, the limits, and other fields that change verdicts), not the statement or the initial code; and a context for the run log of the backend (`run_context()`: the `id` of the run event in the activity log, the user, their roles and address, the material, and the commit of the course repo; see the link:../../backend/design/readme.adoc#run_log[backend design]). It answers the browser the JSON of the backend as it came, parsed only to store the grade. Texts travel as JSON strings, so code and output in any language arrive intact.
+The frontend sends the backend a compact JSON object (`run_solution()` in `src/problems/problem_controller.py`) with three parts: the solution; the fields of the problem that judge it (`BACKEND_FIELDS`: the test cases, the languages, the limits, and other fields that change verdicts), not the statement or the initial code; and a context for the run log of the backend (`run_context()`: the `id` of the run event in the activity log, the user, the letters of their roles, their address, the material, and the commit of the course repo; see the link:../../backend/design/readme.adoc#run_log[backend design]). It answers the browser the JSON of the backend as it came, parsed only to store the grade. Texts travel as JSON strings, so code and output in any language arrive intact.
 
 The administrator sets the limits of the runs in `config.py` (see the link:../readme.adoc#limits[readme]) (their defaults and explanation are in `config/defaults.py`). Each limit has an absolute range (`ABS_MIN_*`, `ABS_MAX_*`) and a default (`DEF_*`), which may be a number or a dictionary with a number for each language. Professors may choose a value in `vygoj.json`, for the problem or for a test case; values out of the range are clamped, and a missing value or 0 means the default. `src/limits.py` computes the effective values and sends them in the problem. The frontend does not start with invalid limits.
 

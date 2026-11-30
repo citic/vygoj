@@ -13,7 +13,7 @@ from wtforms import validators
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from db import db
-from activity_log import log_event
+from activity_log import ROLE_LETTERS, log_event
 from repos.git_repo import GitError
 from repos.student_repo import StudentRepo
 
@@ -96,6 +96,10 @@ ROLES = {
     'director': lazy_gettext('Director'),
     'admin': lazy_gettext('Administrator'),
 }
+# The activity log writes each role as a letter, so a new role needs one there too. A RuntimeError,
+# not an assert, which python -O would remove
+if list(ROLE_LETTERS) != list(ROLES):
+    raise RuntimeError('activity_log.ROLE_LETTERS must have the roles of ROLES in their order')
 
 def sorted_roles(roles) -> list:
     """ Return the known roles among the given ones, from the lowest to the highest (ROLES) """
@@ -517,8 +521,7 @@ class UserForm(flask_wtf.FlaskForm):
         LoginAttempt.clear(name, address)
         # Checked after the password, so only the owner of the account learns that it is suspended
         if db_user.status != 'active':
-            log_event('login_failed', { 'reason': 'suspended' }, user=name,
-                role=' '.join(db_user.roles))
+            log_event('login_failed', { 'reason': 'suspended' }, user=name, role=db_user.roles)
             flask.flash(suspended_message(), 'error')
             return flask.redirect(flask.url_for('user', next=next_url))
         return start_session(db_user, next_url)

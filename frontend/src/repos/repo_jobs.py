@@ -29,6 +29,7 @@ import zipfile
 
 from flask import current_app as app
 
+import vyg
 from courses.repo_course import parse_courses, sync_courses
 from repos.git_repo import JOBS_FOLDER, USERS_FOLDER, GitError, user_folder
 from repos.professor_repo import CloneError, ProfessorRepo
@@ -46,8 +47,10 @@ NICENESS = 19
 STARTUP_GRACE = 30
 # Seconds between two starts of a job of a user, so they cannot keep the server busy with jobs
 JOB_INTERVAL = 60
-# Seconds that a process waits for its lock, which a request may hold for a moment to check it
+# Seconds that a process waits for its lock, which a request may hold for a moment to check it,
+# and seconds between its tries
 LOCK_WAIT = 2
+LOCK_INTERVAL = 0.1
 # Script that runs the jobs, in the folder of the sources (src)
 MANAGE_SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
     'manage.py')
@@ -188,7 +191,7 @@ class RepoJob:
         """ Do the job, with the lowest priority and a time limit, and write its result in its
         state. Return the exit status: 0 if it was done """
         with open(self.files['lock'], 'a', encoding='utf-8') as lock:
-            if not take_lock(lock):
+            if not vyg.take_lock(lock, LOCK_WAIT, LOCK_INTERVAL):
                 # Another process runs this job, and writes its state
                 return 1
             os.nice(NICENESS)
@@ -343,19 +346,6 @@ def is_running(files: dict, state: dict) -> bool:
         return True
     except OSError:
         return False
-
-def take_lock(lock) -> bool:
-    """ Take the exclusive lock of the open file, waiting up to LOCK_WAIT seconds for a request
-    that checks it. Return whether it was taken. The system releases it when the process ends """
-    deadline = time.monotonic() + LOCK_WAIT
-    while True:
-        try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            return True
-        except BlockingIOError:
-            if time.monotonic() >= deadline:
-                return False
-            time.sleep(0.1)
 
 def jobs_pattern(extension: str) -> str:
     """ Return the glob pattern of the files of the jobs of every user with the extension """

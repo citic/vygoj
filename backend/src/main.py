@@ -1,9 +1,11 @@
 """ Start backend execution """
+import datetime
 import json
 import logging
 import os
 import time
 import flask
+import vyg
 
 import execution
 from run_log import log_run, log_submission, parse_context
@@ -55,32 +57,37 @@ def status():
 def run_solution():
     """ Compile and run a solution against the test cases of a problem. Return the
     ExecutionResult as JSON. The optional context of the submission (who sent it, see run_log.py)
-    is only logged. Every submission is logged, also the rejected ones """
+    is only logged. Every submission is logged, also the rejected ones, with the time it arrived,
+    which chooses the month of its files in the log """
+    arrived = vyg.TsvLog.now()
     if flask.request.mimetype != 'application/json':
         flask.abort(415, 'Error: content-type must be application/json\n')
     submission = parse_submission(flask.request.get_data(cache=False))
     if not submission:
-        reject_submission({}, 'expected a JSON object with problem and solution objects')
+        reject_submission({}, 'expected a JSON object with problem and solution objects', arrived)
     context = parse_context(submission.get('context'))
     if context is None:
-        reject_submission({}, 'context must be an object of up to 32 short texts or numbers')
+        reject_submission({}, 'context must be an object of up to 32 short texts or numbers',
+            arrived)
     try:
         job = execution.Execution(submission['problem'], submission['solution'])
     except execution.InvalidSubmission as error:
         # The message of InvalidSubmission is written by the backend and does not reveal details
-        reject_submission(context, str(error))
+        reject_submission(context, str(error), arrived)
     Backend.job_count += 1
     start = time.monotonic()
     try:
         result = job.execute()
     finally:
         Backend.job_count -= 1
-    log_run(context, job.language, job.solution.files, result, time.monotonic() - start)
+    log_run(context, job.solution.files, { 'language': job.language,
+        'duration': round(time.monotonic() - start, 3) }, result, arrived)
     return flask.Response(result, mimetype='application/json')
 
-def reject_submission(context:dict, reason:str):
-    """ Log the invalid submission with the reason, and answer it with HTTP 400 """
-    log_submission('run_invalid', context, { 'reason': reason })
+def reject_submission(context:dict, reason:str, arrived:datetime.datetime):
+    """ Log the invalid submission that arrived at the given moment with the reason, and answer it
+    with HTTP 400 """
+    log_submission('run_invalid', context, { 'reason': reason }, arrived)
     flask.abort(400, f'Error: {reason}\n')
 
 def parse_submission(body:bytes):

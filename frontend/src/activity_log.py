@@ -2,12 +2,12 @@
 
 Each event (a login, a page visit, a run...) is a row of a TSV file per month with a few fixed
 columns, and a data column with the fields of each kind of event as a JSON object, so new kinds of
-materials add fields, not columns. The code of each run is saved apart, in a file named by its
-hash. Log folder (LOG_FOLDER in DATA_FOLDER):
+materials add fields, not columns. The files of the solution of each new run are appended to a code
+file per month, and the src field of its data tells where they are. Log folder (LOG_FOLDER in
+DATA_FOLDER), with two files per month (UTC), whatever the number of runs:
 
-    events-2026-11.tsv               # events of November 2026 (UTC), first row has the columns
-    code/<hash>.json                 # files of each run as {name: code}, named by the code field
-                                     # of its data
+    log-202611-events.tsv            # events of November 2026, first row has the columns
+    log-202611-code.txt              # files of the solutions of the runs of November 2026
 
 Administrators download two zip archives made on demand from the log (LogController), also written
 by the command line of the server (manage.py log|submissions). The log archive has the files of
@@ -15,7 +15,7 @@ the log (log/) and these tables (analysis/), which statistical software reads an
 id and course/material columns:
 
     analysis/events.tsv     # every event, without its data
-    analysis/runs.tsv       # a row per run: language, code, commit of the course, verdicts...
+    analysis/runs.tsv       # a row per run: language, files of the code, commit, verdicts...
     analysis/tests.tsv      # a row per test case of each run: its status and wall time
     analysis/materials.tsv  # the materials of the courses, with their parent, from the course repos
 
@@ -50,10 +50,11 @@ from problems.problem_loader import MAX_FILE_SIZE, ProblemLoader
 LOG_FOLDER = 'log'
 
 # Columns of the events files, in order. Empty cells are values that do not apply to the event:
-#   time: date and time in UTC, ISO 8601 with milliseconds, e.g. 2026-11-08T14:03:12.345+00:00
+#   time: date and time in UTC, ISO 8601 with a space and milliseconds, e.g. 2026-11-08
+#   14:03:12.345. Runs have the time when they arrived, though they are written when they end
 #   id: random identifier of the event, to join the tables of the log archive
-#   user, role: logged user and their roles separated by spaces, or the typed username of a failed
-#   login
+#   user, role: logged user and the letters of their roles (ROLE_LETTERS, e.g. PR), or the typed
+#   username of a failed login
 #   address: network address of the client (see TRUSTED_PROXIES in config.py)
 #   event: what happened, see EVENTS
 #   path: page of the request, e.g. /problem/CI0112/hello
@@ -66,11 +67,17 @@ COLUMNS = ('time', 'id', 'user', 'role', 'address', 'event', 'path', 'course', '
 # Events logged, as documented in design/readme.adoc. log_event() rejects others, so the values of
 # the event column are always known by the analysis scripts
 EVENTS = ('visit', 'login', 'login_failed', 'login_blocked', 'logout', 'preferences',
-    'user_create', 'user_admin', 'run', 'run_repeated', 'run_rejected', 'run_failed',
+    'user_create', 'user_admin', 'run_new', 'run_repeated', 'run_rejected', 'run_failed',
     'log_download', 'sso_provider', 'user_update', 'user_suspend', 'user_activate', 'user_delete',
     'repo_job', 'repo_origin', 'professor_repo', 'section_create', 'section_edit',
     'section_update', 'course_enroll', 'course_enroll_failed')
 
+# Letters of the roles of users in the role column, from the lowest to the highest as users.ROLES,
+# which checks that both have the same roles. users.py imports this module, so it cannot be the
+# other way. A user without roles is written as NO_ROLES
+ROLE_LETTERS = { 'student': 'S', 'assistant': 'A', 'professor': 'P', 'director': 'D',
+    'admin': 'R' }
+NO_ROLES = '-'
 # Fields of each test case of a run that the log keeps
 TEST_FIELDS = ('status', 'wallTime')
 # Seconds to wait for git to tell the commit of a course repo, and to write the files of a problem
@@ -80,13 +87,17 @@ GIT_ARCHIVE_TIMEOUT = 60
 
 # Logging ------------------------------------------------------------------------------------------
 
-def log_event(event: str, data: dict = None, **cells):
-    """ Log an event with the given data and cells, named as COLUMNS. The time, id, and the user,
-    address, and path of the current request (if any) are filled unless given. A failure to write
-    is logged in the error log, it never stops the request """
-    if event not in EVENTS or not set(cells) <= set(COLUMNS):
+def log_event(event: str, data: dict = None, when: datetime.datetime = None, **cells):
+    """ Log an event with the given data and cells, named as COLUMNS, at the moment when (now by
+    default), which chooses its time cell and month file. The id, and the user, roles, address, and
+    path of the current request (if any) are filled unless given. The role cell is given as a list
+    of roles, or None for a user who is not known. A failure to write is logged in the error log,
+    it never stops the request """
+    if event not in EVENTS or not set(cells) <= set(COLUMNS) - {'time'}:
         raise ValueError(f'invalid event {event} or columns {list(cells)}')
-    event_log().write({ **request_cells(), **cells, 'event': event, 'data': data })
+    if 'role' in cells:
+        cells['role'] = role_letters(cells['role']) if cells['role'] is not None else None
+    event_log().write({ **request_cells(), **cells, 'event': event, 'data': data }, when)
 
 def event_log(folder: str = None) -> vyg.TsvLog:
     """ Return the activity log in the given folder, by default the one of DATA_FOLDER """
@@ -100,20 +111,29 @@ def request_cells() -> dict:
     user = flask.session.get('user') or {}
     return {
         'user': user.get('email'),
-        'role': ' '.join(user.get('roles', ())),
+        'role': role_letters(user.get('roles', ())) if user else None,
         'address': flask.request.remote_addr,
         'path': flask.request.path,
     }
 
-def log_run(event: str, run_data: dict, result_json: str = None, **cells):
-    """ Log a run event with its data (language, code...) and the verdicts of its ExecutionResult
-    in JSON, if any """
-    log_event(event, { **run_data, **vyg.summarize_result(result_json, TEST_FIELDS) }, **cells)
+def role_letters(roles) -> str:
+    """ Return the letters of the roles (a list of names) from the lowest to the highest, e.g. PR
+    for a professor who is also an administrator, or NO_ROLES if they have none. Unknown roles are
+    left out """
+    return ''.join(letter for role, letter in ROLE_LETTERS.items() if role in roles) or NO_ROLES
 
-def save_code(code_hash: str, files: dict):
-    """ Save the files of a run ({name: code}) in the folder named by their hash in the code
-    folder of the log, unless they were saved before (the same submission) """
-    event_log().save_code(code_hash, files)
+def log_run(event: str, run_data: dict, result_json: str = None, when: datetime.datetime = None,
+        **cells):
+    """ Log a run event that arrived at the moment when, with its data (language, src...) and the
+    verdicts of its ExecutionResult in JSON, if any """
+    log_event(event, { **run_data, **vyg.summarize_result(result_json, TEST_FIELDS) }, when,
+        **cells)
+
+def append_code(files: dict, when: datetime.datetime) -> list | None:
+    """ Append the files of a run ({name: code}) to the code file of the month of when, the arrival
+    of the run, and return where they are, the src field of the data of the run event, or None if
+    they could not be appended (see vyg.TsvLog.append_code()) """
+    return event_log().append_code(files, when)
 
 def repo_commit(folder: str):
     """ Return the commit of the git repo that has the folder (e.g. a course), or None if it is not
@@ -129,23 +149,18 @@ def log_folder() -> str:
 
 # Columns of the tables of the analysis folder. Runs and tests are joined by the id of the run
 EVENT_COLUMNS = tuple(column for column in COLUMNS if column != 'data')
-RUN_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'language', 'code', 'commit',
-    'status', 'passed', 'tests', 'wall_time', 'reason')
+RUN_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'language', 'files', 'size',
+    'commit', 'status', 'passed', 'tests', 'wall_time', 'reason')
 TEST_COLUMNS = ('run', 'test', 'status', 'wall_time')
 MATERIAL_COLUMNS = ('course', 'material', 'type', 'parent', 'depth', 'title')
 # Columns of the index of the submissions archive: folder has the submission, and problem the folder
 # with the files of its problem in the commit of its run (empty if they could not be recovered)
-SUBMISSION_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'language', 'code',
-    'commit', 'status', 'passed', 'tests', 'folder', 'problem')
+SUBMISSION_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'language', 'files',
+    'size', 'commit', 'status', 'passed', 'tests', 'folder', 'problem')
 
-# Run events whose code was saved, so they are submissions. Repeated runs answer the result of the
-# same code, and rejected runs did not run
-SUBMISSION_EVENTS = ('run', 'run_failed')
-# Codes are SHA-256 hashes in hexadecimal. Others are not used to build file paths
-CODE_PATTERN = re.compile('[0-9a-f]{64}')
-# Most bytes of the JSON file of a code in the log. JSON escapes take up to 6 bytes for a byte of
-# code (e.g. \u0001), and the names and quotes add some more
-MAX_CODE_FILE_BYTES = 6 * vyg.MAX_SOLUTION_BYTES + 64 * vyg.MAX_SOLUTION_FILES
+# Run events whose code was appended to the code file, so they are submissions. Repeated runs answer
+# the result of the same code, and rejected runs did not run
+SUBMISSION_EVENTS = ('run_new', 'run_failed')
 # Commits of git: SHA-1, or SHA-256 in repos that use it. Others are not passed to git
 COMMIT_PATTERN = re.compile('[0-9a-f]{40}|[0-9a-f]{64}')
 # Files of a problem folder that the submissions archive takes from the course repo: the statements
@@ -179,18 +194,28 @@ def event_rows(folder: str):
     yield from read_events(folder)
 
 def run_rows(folder: str):
-    """ Yield the rows of runs.tsv: the fields of the data of each run event, and the count and
-    total wall time of its test cases """
+    """ Yield the rows of runs.tsv: the fields of the data of each run event, the count and size of
+    the files of its code, and the count and total wall time of its test cases """
     for event in read_events(folder):
         if not event['event'].startswith('run'):
             continue
         data = event['data']
         tests = run_tests(data) if 'tests' in data else None
-        row = { **data, **{ column: event[column] for column in EVENT_COLUMNS } }
+        row = { **data, **code_columns(data),
+            **{ column: event[column] for column in EVENT_COLUMNS } }
         row['tests'] = len(tests) if tests is not None else None
         row['wall_time'] = round(sum(test['wallTime'] for test in tests
             if is_number(test.get('wallTime'))), 3) if tests else None
         yield row
+
+def code_columns(data: dict) -> dict:
+    """ Return the files and size columns of a run: the count of the files of its solution and
+    their bytes in UTF-8, from the src field of its data, or empty cells if it has no valid src
+    (e.g. a repeated run). The list of src is never a cell: it would be written as Python """
+    src = data.get('src')
+    if not vyg.TsvLog.is_valid_src(src):
+        return { 'files': None, 'size': None }
+    return { 'files': len(src), 'size': sum(entry['size'] for entry in src) }
 
 def test_rows(folder: str):
     """ Yield the rows of tests.tsv: each test case of each run, numbered from 1 """
@@ -232,7 +257,11 @@ TABLES = {
 def write_log_archive(zip_file: zipfile.ZipFile, folder: str, load_courses):
     """ Write the files of the log folder in log/, and the analysis tables in analysis/. The
     materials table has the courses that load_courses() returns """
-    for path in log_files(folder):
+    # The code of a run is appended before its event is written, so copying the code files after
+    # the events files keeps every src of the archive inside its copy of the code file, also when
+    # runs append code meanwhile (sorted() keeps the order of the files of each group)
+    for path in sorted(log_files(folder),
+            key=lambda path: vyg.TsvLog.is_code_file(os.path.basename(path))):
         zip_file.write(path, os.path.join(LOG_FOLDER, os.path.relpath(path, folder)))
     # A zip archive writes one file at a time, so each table reads the log again
     for name, (columns, rows) in TABLES.items():
@@ -275,34 +304,35 @@ def write_submissions_archive(zip_file: zipfile.ZipFile, folder: str, load_cours
         index = []
         for event in read_events(folder):
             data = event['data']
-            code = data.get('code')
-            if (event['event'] not in SUBMISSION_EVENTS or not isinstance(code, str)
-                    or not CODE_PATTERN.fullmatch(code)):
+            if (event['event'] not in SUBMISSION_EVENTS
+                    or not vyg.TsvLog.is_valid_src(data.get('src'))):
                 continue
             submission = submission_folder(event, used_folders)
             if not submission:
                 continue
-            write_submission(zip_file, folder, submission, data)
+            write_submission(zip_file, folder, submission, event)
             problem_folder = problems.write_for(zip_file, submission,
                 (event['course'], event['material'], data.get('commit')))
-            index.append({ **data, **event, 'folder': submission, 'problem': problem_folder,
+            index.append({ **data, **code_columns(data), **event, 'folder': submission,
+                'problem': problem_folder,
                 'tests': len(run_tests(data)) if 'tests' in data else None })
         write_table(zip_file, 'submissions.tsv', SUBMISSION_COLUMNS, index)
 
-def write_submission(zip_file: zipfile.ZipFile, folder: str, submission: str, data: dict):
-    """ Write the files of the submission (its run data) and the verdict of each test case in its
-    folder of the archive """
-    files = event_log(folder).read_code(data['code'], MAX_CODE_FILE_BYTES)
+def write_submission(zip_file: zipfile.ZipFile, folder: str, submission: str, event: dict):
+    """ Write the files of the submission (its run event), read from the code file of its month,
+    and the verdict of each test case in its folder of the archive """
+    data = event['data']
+    files = event_log(folder).read_code(event['time'], data['src'])
     language = data.get('language')
-    # The file of the code is checked as the judge checks a submission, so a name never leaves the
-    # folder of the submission in the archive
+    # The code is checked as the judge checks a submission, so a name never leaves the folder of
+    # the submission in the archive
     error = (vyg.solution_files_error(files, language) if isinstance(language, str)
         else 'invalid language')
     if files is not None and not error:
         for name, code in files.items():
             zip_file.writestr(f'{submission}/{name}', code)
     elif files is not None:
-        app.logger.warning('invalid code %s in the log: %s', data['code'], error)
+        app.logger.warning('invalid code of the event %s in the log: %s', event['id'], error)
     tests = [{ 'test': number, 'status': test.get('status'), 'wall_time': test.get('wallTime') }
         for number, test in enumerate(run_tests(data), 1)]
     if tests:
