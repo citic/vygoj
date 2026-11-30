@@ -1,6 +1,9 @@
 """ Submissions that reach the limits of the backend, made in memory when the tests run: the largest
-code, input, and number of test cases, and outputs larger than the backend keeps. The limits of the
-request itself are checked in test_requests.py """
+code, input, and number of test cases, outputs larger than the backend keeps, and the connections
+with Docker. The limits of the request itself are checked in test_requests.py """
+import gc
+import os
+
 import pytest
 import vyg
 
@@ -35,6 +38,28 @@ def test_most_test_cases(judge):
     result = judge(code, tests=tests, maxTotalDuration=execution.MAX_TOTAL_DURATION)
     assert (result.status, result.passedTestCount, result.points) == (vyg.Status.PASSED,
         execution.MAX_TESTS, execution.MAX_TESTS)
+
+def open_descriptors() -> int:
+    """ Return the count of files and sockets open by this process """
+    return len(os.listdir('/dev/fd'))
+
+def test_connections_with_docker_are_closed(judge):
+    """ Each command run in the container closes its connection with Docker when it ends, without
+    waiting for the garbage collector, so a submission of many test cases does not exhaust the
+    files that a worker may open. The Docker client keeps a few connections open to reuse them,
+    so a first submission fills its pool before counting """
+    code = '#include <stdio.h>\n\nint main(void) {\n  puts("ok");\n}\n'
+    judge(code, tests=[{'stdout': 'ok'}] * 3)
+    gc.collect()
+    gc.disable()
+    try:
+        before = open_descriptors()
+        result = judge(code, tests=[{'stdout': 'ok'}] * 30)
+        after = open_descriptors()
+    finally:
+        gc.enable()
+    assert result.status == vyg.Status.PASSED
+    assert after - before < 5
 
 # Writes the given MiB of x to its standard output, or forever if none is given
 FLOOD = '''#include <stdio.h>

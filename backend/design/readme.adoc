@@ -216,6 +216,6 @@ The scenarios are `sum` (a correct solution), `wrong`, `compile_error`, `warning
 
 Large data, such as the input of 4 MiB or the code of 256 KiB, is generated when the tests run, never stored in files.
 
-A known weakness that is not fixed yet has a test marked as expected to fail (`xfail`, or the `xfail` field of `case.json`), with its reason. `pytest.ini` makes the suite fail when one of those tests passes, so the mark is removed when the weakness is fixed. pytest lists them in its summary (`XFAIL`).
+A known weakness that is not fixed yet has a test marked as expected to fail (`xfail`, or the `xfail` field of `case.json`), with its reason. `pytest.ini` makes the suite fail when one of those tests passes, so the mark is removed when the weakness is fixed. pytest lists them in its summary (`XFAIL`). It also fails a test where Python ignores an exception (`PytestUnraisableExceptionWarning`), e.g. while the garbage collector frees a connection with Docker that was not closed, instead of only warning about it.
 
 Add tests with each change: a scenario of `tests/cases/` for a behavior of every language, a test with `judge` for one that needs a container, and a test without it for validation and logic.

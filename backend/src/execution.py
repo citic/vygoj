@@ -261,6 +261,15 @@ def truncate_output(text:str, limit:int) -> str:
     # A character cut in the middle of its bytes is dropped
     return data[:limit].decode('utf-8', errors='ignore') + TRUNCATED_MARK
 
+def close_response(stream:docker.types.CancellableStream):
+    """ Close the HTTP response of a stream of the Docker API, e.g. the output of a command, and its
+        connection with Docker. docker-py leaves it to the caller, and keeps it in a reference cycle
+        with its socket, so the connection would stay open until the garbage collector frees it,
+        which may also log errors when it closes their parts in another order. The close() of the
+        stream fails once Docker has closed the connection, and the response is only reachable
+        through a private attribute """
+    stream._response.close() # pylint: disable=protected-access
+
 def decode_output(buffer:bytearray) -> str:
     """ Decode the output of a program. Student programs may print invalid UTF-8 """
     return buffer.decode('utf-8', errors='replace').strip()
@@ -619,14 +628,18 @@ class Execution:
                 workdir=WORKDIR)['Id']
         stdout, stderr = bytearray(), bytearray()
         hang_guard.start()
+        stream = None
         try:
-            for out_chunk, err_chunk in api.exec_start(exec_id, stream=True, demux=True):
+            stream = api.exec_start(exec_id, stream=True, demux=True)
+            for out_chunk, err_chunk in stream:
                 # Output beyond the limit is read and discarded, so the program is not blocked
                 # writing and ends by itself or by its timeout
                 append_bounded(stdout, out_chunk)
                 append_bounded(stderr, err_chunk)
         finally:
             hang_guard.cancel()
+            if stream is not None:
+                close_response(stream)
         exit_code = api.exec_inspect(exec_id).get('ExitCode')
         return decode_output(stdout), decode_output(stderr), exit_code
 
