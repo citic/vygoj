@@ -15,12 +15,13 @@ the log (log/) and these tables (analysis/), which statistical software reads an
 id and course/material columns:
 
     analysis/events.tsv     # every event, without its data
-    analysis/runs.tsv       # a row per run: language, files of the code, commit, verdicts...
+    analysis/runs.tsv       # a row per run: language, code files, problem and commits, verdicts
     analysis/tests.tsv      # a row per test case of each run: its status and wall time
     analysis/materials.tsv  # the materials of the courses, with their parent, from the course repos
 
-The submissions archive rebuilds what each user sent, with the problem as it was in the commit of
-the course repo of the run, to run the submissions again:
+The submissions archive rebuilds what each user sent, with the problem as it was in the course
+commit of the run, found in its professor repo by the problem_folder of the run (see
+problems/problem_id.py), to run the submissions again:
 
     submissions.tsv                                 # index: a row per submission
     submissions/<user>/<course>/<material>/
@@ -44,7 +45,9 @@ import flask
 from flask import current_app as app
 
 import vyg
-from problems.problem_loader import MAX_FILE_SIZE, ProblemLoader
+from problems.problem_id import problem_location
+from problems.problem_loader import MAX_FILE_SIZE
+from repos.git_repo import GIT_ENV, GIT_OPTIONS
 
 # Folder inside DATA_FOLDER where the activity log is written
 LOG_FOLDER = 'log'
@@ -80,9 +83,7 @@ ROLE_LETTERS = { 'student': 'S', 'assistant': 'A', 'professor': 'P', 'director':
 NO_ROLES = '-'
 # Fields of each test case of a run that the log keeps
 TEST_FIELDS = ('status', 'wallTime')
-# Seconds to wait for git to tell the commit of a course repo, and to write the files of a problem
-# in a commit for the submissions archive
-GIT_TIMEOUT = 5
+# Seconds to wait for git to write the files of a problem in a commit for the submissions archive
 GIT_ARCHIVE_TIMEOUT = 60
 
 # Logging ------------------------------------------------------------------------------------------
@@ -135,12 +136,6 @@ def append_code(files: dict, when: datetime.datetime) -> list | None:
     they could not be appended (see vyg.TsvLog.append_code()) """
     return event_log().append_code(files, when)
 
-def repo_commit(folder: str):
-    """ Return the commit of the git repo that has the folder (e.g. a course), or None if it is not
-    a repo. With the commit, the statement and test cases of a run are recovered from the repo, so
-    the log does not store them """
-    return git_output(folder, 'rev-parse', '--verify', '--quiet', 'HEAD')
-
 # Files --------------------------------------------------------------------------------------------
 
 def log_folder() -> str:
@@ -150,13 +145,16 @@ def log_folder() -> str:
 # Columns of the tables of the analysis folder. Runs and tests are joined by the id of the run
 EVENT_COLUMNS = tuple(column for column in COLUMNS if column != 'data')
 RUN_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'language', 'files', 'size',
-    'commit', 'status', 'passed', 'tests', 'wall_time', 'reason')
+    'problem_folder', 'course_commit', 'problem_commit', 'status', 'passed', 'tests', 'wall_time',
+    'reason')
 TEST_COLUMNS = ('run', 'test', 'status', 'wall_time')
 MATERIAL_COLUMNS = ('course', 'material', 'type', 'parent', 'depth', 'title')
 # Columns of the index of the submissions archive: folder has the submission, and problem the folder
-# with the files of its problem in the commit of its run (empty if they could not be recovered)
+# with the files of its problem in the course commit of its run (empty if they could not be
+# recovered)
 SUBMISSION_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'language', 'files',
-    'size', 'commit', 'status', 'passed', 'tests', 'folder', 'problem')
+    'size', 'problem_folder', 'course_commit', 'problem_commit', 'status', 'passed', 'tests',
+    'folder', 'problem')
 
 # Run events whose code was appended to the code file, so they are submissions. Repeated runs answer
 # the result of the same code, and rejected runs did not run
@@ -292,14 +290,15 @@ def zip_info(name: str) -> zipfile.ZipInfo:
     info.compress_type = zipfile.ZIP_DEFLATED
     return info
 
-def write_submissions_archive(zip_file: zipfile.ZipFile, folder: str, load_courses):
+def write_submissions_archive(zip_file: zipfile.ZipFile, folder: str, _load_courses):
     """ Write a folder for each problem that each user ran, with the statement, initial code, and
-    test cases of the problem as they were in the commit of the course repo of their first run, and
-    a folder for each submission with its code and the verdict of each test case. A submission
-    judged by another commit of the problem has its own copy of those files. submissions.tsv is
-    the index of the submissions """
+    test cases of the problem as they were in the course commit of their first run, and a folder
+    for each submission with its code and the verdict of each test case. A submission judged by
+    another commit of the course has its own copy of those files. submissions.tsv is the index of
+    the submissions. The problems are found in their professor repos by the problem_folder of each
+    run, so the courses are not needed (_load_courses keeps the parameters of ARCHIVES) """
     with tempfile.TemporaryDirectory() as cache_folder:
-        problems = ProblemFiles(load_course_names(load_courses), cache_folder)
+        problems = ProblemFiles(cache_folder)
         used_folders = set()
         index = []
         for event in read_events(folder):
@@ -311,10 +310,10 @@ def write_submissions_archive(zip_file: zipfile.ZipFile, folder: str, load_cours
             if not submission:
                 continue
             write_submission(zip_file, folder, submission, event)
-            problem_folder = problems.write_for(zip_file, submission,
-                (event['course'], event['material'], data.get('commit')))
+            problem_files = problems.write_for(zip_file, submission,
+                (data.get('problem_folder'), data.get('course_commit')))
             index.append({ **data, **code_columns(data), **event, 'folder': submission,
-                'problem': problem_folder,
+                'problem': problem_files,
                 'tests': len(run_tests(data)) if 'tests' in data else None })
         write_table(zip_file, 'submissions.tsv', SUBMISSION_COLUMNS, index)
 
@@ -361,38 +360,29 @@ def safe_name(name: str) -> str:
 
 # Problems -----------------------------------------------------------------------------------------
 
-def load_course_names(load_courses) -> dict:
-    """ Return the courses that load_courses() returns by their name, or none if they cannot be
-    loaded. The problems of the submissions are found in them """
-    try:
-        return { course.name: course for course in load_courses() }
-    except (OSError, ValueError, TypeError):
-        app.logger.exception('could not load the courses for the submissions archive')
-        return {}
-
 class ProblemFiles:
-    """ The files of problems in commits of their course repos, for the submissions archive. Each
-    problem folder is taken once per commit with git archive, in a tar file of a temporary folder,
-    and its statement, initial code, and test cases are copied to the archive as many times as
-    needed """
+    """ The files of problems in commits of their professor repos, for the submissions archive.
+    Each problem folder is taken once per commit with git archive, in a tar file of a temporary
+    folder, and its statement, initial code, and test cases are copied to the archive as many times
+    as needed """
 
-    def __init__(self, courses: dict, cache_folder: str):
-        """ Find the problems in the given courses by name, and keep their tar files in the given
-        temporary folder """
-        self.courses = courses
+    def __init__(self, cache_folder: str):
+        """ Keep the tar files of the problems in the given temporary folder """
         self.cache_folder = cache_folder
-        # (tar path, problem folder in the repo) by (course, material, commit), None if not found
+        # (tar path, problem folder in the repo) by (problem_folder, course_commit), None if they
+        # were not found
         self.tars = {}
         # Commit of the problem files in the folder of each user and problem, None if they failed
         self.folder_commits = {}
 
     def write_for(self, zip_file: zipfile.ZipFile, submission: str, key: tuple):
-        """ Write the files of the problem (course, material, commit) of the submission folder, and
-        return the folder of the archive that has them, or None if they are not available. The
-        folder of the user and problem (the parent of the submission) gets the files of the commit
-        of its first submission, and later submissions judged by another commit get their own """
+        """ Write the files of the problem (problem_folder, course_commit) of the submission
+        folder, and return the folder of the archive that has them, or None if they are not
+        available. The folder of the user and problem (the parent of the submission) gets the files
+        of the commit of its first submission, and later submissions judged by another commit get
+        their own """
         user_folder = os.path.dirname(submission)
-        commit = key[2]
+        commit = key[1]
         if user_folder not in self.folder_commits:
             written = self.write(zip_file, key, user_folder)
             self.folder_commits[user_folder] = commit if written else None
@@ -402,8 +392,9 @@ class ProblemFiles:
         return submission if self.write(zip_file, key, submission) else None
 
     def write(self, zip_file: zipfile.ZipFile, key: tuple, target: str) -> bool:
-        """ Write the statement, initial code, and test cases of the problem (course, material,
-        commit) in the target folder of the archive. Return False if they are not available """
+        """ Write the statement, initial code, and test cases of the problem (problem_folder,
+        course_commit) in the target folder of the archive. Return False if they are not
+        available """
         if key not in self.tars:
             self.tars[key] = self.fetch(*key)
         if not self.tars[key]:
@@ -418,36 +409,30 @@ class ProblemFiles:
                         shutil.copyfileobj(source, destination)
         return True
 
-    def fetch(self, course_name: str, material: str, commit):
-        """ Return the tar file of the problem folder in the commit of its course repo, and the
-        path of the problem folder in the repo, or None if the commit is not valid, or the problem
-        is not in the course now (its folder is found in the course as it is now) or was not in
-        that commit. git archive is stopped after GIT_ARCHIVE_TIMEOUT """
-        course = self.courses.get(course_name)
-        problem = course.find_symbol(material) if course else None
-        if not isinstance(commit, str) or not COMMIT_PATTERN.fullmatch(commit) or not problem:
+    def fetch(self, problem_folder, commit):
+        """ Return the tar file of the problem folder in the commit of its professor repo, and the
+        path of the problem folder in the repo, or None if the folder or the commit are not valid
+        (they come from the log, see problem_location()), or the folder was not in that commit.
+        The problem is found by its folder, so it is recovered also if it was moved or removed
+        after the run. git archive is stopped after GIT_ARCHIVE_TIMEOUT """
+        location = problem_location(problem_folder)
+        if not location or not isinstance(commit, str) or not COMMIT_PATTERN.fullmatch(commit):
             return None
-        # Problems out of their course repo are not taken
-        repo = git_output(course.folder, 'rev-parse', '--show-toplevel')
-        if not repo or not ProblemLoader.is_inside_course(problem, problem.get_path()):
-            return None
-        # Repos may be symbolic links (e.g. vygdata/user/jhc/pexercises), so real paths are compared
-        problem_path = os.path.relpath(os.path.realpath(problem.get_path()),
-            os.path.realpath(repo))
-        if problem_path.startswith('..'):
-            return None
+        clone, problem_path = location
+        problem_path = problem_path or '.'
         tar_path = os.path.join(self.cache_folder, f'{len(self.tars)}.tar')
         try:
             with open(tar_path, 'wb') as tar_file:
-                process = subprocess.run(['git', '-C', repo, 'archive', '--format=tar', commit,
-                    '--', problem_path], stdout=tar_file, stderr=subprocess.PIPE,
-                    timeout=GIT_ARCHIVE_TIMEOUT, check=False)
+                # Folder names of course repos may have the characters of git patterns
+                process = subprocess.run(['git', *GIT_OPTIONS, '-C', clone, '--literal-pathspecs',
+                    'archive', '--format=tar', commit, '--', problem_path], stdout=tar_file,
+                    stderr=subprocess.PIPE, timeout=GIT_ARCHIVE_TIMEOUT, check=False,
+                    env={ **os.environ, **GIT_ENV })
         except (OSError, subprocess.TimeoutExpired):
-            app.logger.exception('could not get %s of %s in commit %s', material, course_name,
-                commit)
+            app.logger.exception('could not get %s in commit %s', problem_folder, commit)
             return None
         if process.returncode != 0:
-            app.logger.warning('problem %s of %s not in commit %s', material, course_name, commit)
+            app.logger.warning('problem %s not in commit %s', problem_folder, commit)
             return None
         return tar_path, problem_path
 
@@ -461,18 +446,6 @@ def is_problem_file(path: str) -> bool:
     if len(parts) == 1:
         return os.path.splitext(path)[1] in STATEMENT_EXTENSIONS
     return parts[0] in PROBLEM_SUBFOLDERS
-
-def git_output(folder: str, *args) -> str:
-    """ Return the output of the git command in the folder, or None if it failed """
-    try:
-        process = subprocess.run(['git', '-C', folder, *args], capture_output=True, text=True,
-            timeout=GIT_TIMEOUT, check=False)
-    except (OSError, subprocess.TimeoutExpired):
-        app.logger.exception('git %s failed in %s', args[0], folder)
-        return None
-    if process.returncode != 0:
-        return None
-    return process.stdout.strip() or None
 
 # Archives that may be exported, with the function that writes them
 ARCHIVES = {

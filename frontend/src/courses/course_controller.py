@@ -1,12 +1,13 @@
 """ Classes for courses, sections, pages, questions, and problems """
 import math
+import os
 import threading
 import flask
 from flask import current_app as app
 import vyg
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse, parse_courses
-from repos.git_repo import GitError
+from repos.git_repo import GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
 from repos.student_repo import StudentRepo
 from users import Progress, User, has_role
@@ -43,7 +44,8 @@ class CourseController:
     @staticmethod
     def load_course(repo_course: RepoCourse, section: CourseSection = None) -> vyg.Course | None:
         """ Return the course in the main branch of its clone, or in the snapshot of the commit of
-        the section, from the cache if it has it. Return None if it cannot be loaded """
+        the section, from the cache if it has it, with the commit and the repo of that version.
+        Return None if it cannot be loaded """
         try:
             if section is None:
                 commit, folder = repo_course.commit, repo_course.repo.clone().path
@@ -64,6 +66,9 @@ class CourseController:
             app.logger.warning('could not read the courses of %s', folder)
             return None
         if course:
+            course.commit = commit
+            course.repo = (f'{os.path.basename(user_folder(repo_course.repo.user.username))}/'
+                f'{repo_course.repo.folder}')
             CourseController.cache(key, course)
         return course
 

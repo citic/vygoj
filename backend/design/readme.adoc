@@ -114,7 +114,7 @@ data/log/
 
 The files of each judged submission are appended to the code file of the month, in the order of the tabs of the editor, while holding its lock, and the `src` field of its data tells where each one is (its name, the offset of its first byte, and its number of bytes), as in the frontend. A submission is in the files of the month when it arrived, though it is written when it ends.
 
-The frontend sends a `context` object with each submission, besides the `problem` and the `solution`: the id of the run in its activity log, the user, the letters of their roles (e.g. `PR`, see the link:../../frontend/design/readme.adoc#activity_log[frontend design]) and their address, the course, the material and its type, and the commit of the course repo. The backend does not use it to judge, it only logs it; a submission without context is judged and logged with empty cells. A context that is not an object of up to 32 fields with names of up to 64 characters, and values that are texts of up to 256 characters, numbers, booleans, or null, is rejected with HTTP 400.
+The frontend sends a `context` object with each submission, besides the `problem` and the `solution`: the id of the run in its activity log, the user, the letters of their roles (e.g. `PR`, see the link:../../frontend/design/readme.adoc#activity_log[frontend design]) and their address, the course, the material and its type, and the commits of the version of the problem (`course_commit` and `problem_commit`). The backend does not use it to judge, it only logs it; a submission without context is judged and logged with empty cells. A context that is not an object of up to 32 fields with names of up to 64 characters, and values that are texts of up to 256 characters, numbers, booleans, or null, is rejected with HTTP 400.
 
 [cols="1,4",options="header"]
 |===
@@ -124,7 +124,7 @@ The frontend sends a `context` object with each submission, besides the `problem
 | `frontend` | Network address of the frontend that sent the submission
 | `event` | `run` if the submission was judged, or `run_invalid` if it was rejected with HTTP 400
 | `user`, `role`, `address`, `course`, `material`, `type` | Fields of the context
-| `data` | JSON object. For `run`: `language`; `duration`, seconds the submission took; `src`, where its files are in the code file (missing if they could not be appended); `status` and `passed` (test cases) of the result; and `tests`, with the `status`, `wallTime`, `cpuTime`, `memory` (bytes), `threadCount`, and `exitCode` of each test case, omitted when they are 0. For `run_invalid`: `reason`. Other fields of the context (e.g. `commit`) go in `context`
+| `data` | JSON object. For `run`: `language`; `duration`, seconds the submission took; `src`, where its files are in the code file (missing if they could not be appended); `status` and `passed` (test cases) of the result; and `tests`, with the `status`, `wallTime`, `cpuTime`, `memory` (bytes), `threadCount`, and `exitCode` of each test case, omitted when they are 0. For `run_invalid`: `reason`. Other fields of the context (e.g. `course_commit`) go in `context`
 |===
 
 The log keeps no test cases or outputs. Cells never contain tabs or new lines, texts are truncated to 256 characters, and the files are readable only by the user that runs the backend. Several gunicorn workers write the same log safely (see `vyg.TsvLog` in `common/vyg/tsv_log.py`, shared with the frontend).

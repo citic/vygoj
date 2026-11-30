@@ -21,7 +21,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     taught sections, enrolled, available), lets only the professor, students, and administrators
     enter a course (`find_course()`) in the version that each one sees (the professor the main
     branch, students the commit of their section), and caches each version by name, folder, and
-    commit.
+    commit, with its commit and repo in the `commit` and `repo` of the `vyg.Course`.
   - `repo_course.py`: courses are in version control, and the database has the courses found in
     the repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
     hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
@@ -42,6 +42,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `problems.problem_loader`...).
   - `problem_controller.py`: `ProblemController`, the problem page: statement, runs of solutions
     in a backend, and the files of problem folders.
+  - `problem_id.py`: the version of a problem that judged a run, for the activity log
+    (`run_identity()`): its folder in its professor repo (`problem_folder`), the commit of the
+    course (`course_commit`), and the last commit that changed the problem (`problem_commit`, git
+    memoized per worker), and `problem_location()`, which checks a `problem_folder` of the log
+    before it becomes a path.
   - `problem_loader.py`: fills a `vyg.Problem` from its folder in a course repo (configuration
     file, statement rendered from HTML, Asciidoc with `asciidoctor`, or Markdown, initial code, and
     test cases).
@@ -117,8 +122,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   document new events and data fields in `design/readme.adoc`. New kinds of materials add data
   fields, not columns. It also makes the zip archives of the log on demand: the log with tables for
   statistical software (`TABLES`), and the submissions in a folder per user, course, material,
-  and time, with the statement, initial code, and test cases of the problem taken from the course
-  repo in the commit of each run (`git archive`, `ProblemFiles`). `LogController` serves them to administrators (`/admin/log`, `/admin/submissions`).
+  and time, with the statement, initial code, and test cases of the problem taken from its
+  professor repo by the `problem_folder` and `course_commit` of each run (`git archive`,
+  `ProblemFiles`). `LogController` serves them to administrators (`/admin/log`, `/admin/submissions`).
 - `src/db.py`: SQLAlchemy instance (PostgreSQL, URI in `SQLALCHEMY_DATABASE_URI` of
   `config/config.py`), with the `NAMING_CONVENTION` of the constraints and indexes that the models
   do not name (the names PostgreSQL gives them).

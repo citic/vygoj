@@ -14,11 +14,12 @@ from werkzeug.exceptions import HTTPException
 from werkzeug.security import safe_join
 
 import vyg
-from activity_log import append_code, log_event, log_run, repo_commit, role_letters
+from activity_log import append_code, log_event, log_run, role_letters
 from courses.course_controller import CourseController
 from repos.git_repo import GitError
 from repos.student_repo import MAX_TESTS, NAME_PATTERN, TEST_FIELDS, StudentRepo, check_tests
 from limits import CONSTRAINED_FIELDS, Limits
+from problems.problem_id import run_identity
 from problems.problem_loader import ProblemLoader
 from runs import Run, RunRejected
 from users import Progress
@@ -349,7 +350,7 @@ class ProblemController:
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
             backend_json = ProblemController.run_solution(problem_dict, message,
-                ProblemController.run_context(run_id, log_cells, run_data['commit']))
+                ProblemController.run_context(run_id, log_cells, run_data))
             if problem.tests:
                 Progress.store(course_name, problem.name,
                     ProblemController.grade(backend_json, len(problem.tests)))
@@ -464,14 +465,16 @@ class ProblemController:
         return problem_dict
 
     @staticmethod
-    def run_context(run_id: str, log_cells: dict, commit) -> dict:
+    def run_context(run_id: str, log_cells: dict, run_data: dict) -> dict:
         """ Return the context of a run for the log of the backend: the id of the run event in the
         log of the frontend, the logged user, the letters of their roles, their address, the
-        material, and the commit of its course repo. The backend does not use it to judge """
+        material, and the commits of its course repo (course_commit and problem_commit) from the
+        data of the run event. The backend does not use it to judge """
         user = flask.session['user']
         return { 'run': run_id, 'user': user.get('email'),
-            'role': role_letters(user.get('roles', ())),
-            'address': flask.request.remote_addr, **log_cells, 'commit': commit }
+            'role': role_letters(user.get('roles', ())), 'address': flask.request.remote_addr,
+            **log_cells, **{ field: run_data[field] for field in ('course_commit', 'problem_commit')
+            if field in run_data } }
 
     @staticmethod
     def run_solution(problem_dict: dict, solution: vyg.Message, context: dict) -> str:
@@ -504,13 +507,13 @@ class ProblemController:
 def keep_run(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime) -> dict:
     """ Keep a run that the limits accepted, which arrived at the given moment: commit its code
     to the student repo of the user, and append it to the code file of the log. Return the
-    fields of its log data: the commit of the course repo, and the src of its code (missing if
-    it could not be appended, the run goes on). Only accepted runs do it, which are limited per
-    user, so a robot cannot fill the disk or start git processes with rejected or repeated
-    runs. A repeated run has the code of the run that it repeats """
+    fields of its log data: the identity of the problem (see problems/problem_id.py), and the
+    src of its code (missing if it could not be appended, the run goes on). Only accepted runs
+    do it, which are limited per user, so a robot cannot fill the disk or start git processes
+    with rejected or repeated runs. A repeated run has the code of the run that it repeats """
     ProblemController.save_solution(flask.session['user'].get('email'), problem, message)
-    # The commit of the course repo recovers the statement and test cases that judged the run
-    data = { 'commit': repo_commit(problem.get_course().get_path()) }
+    # The folder and the commits of the problem recover the files that judged the run
+    data = run_identity(problem)
     src = append_code(message.files, arrived)
     if src:
         data['src'] = src

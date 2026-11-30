@@ -37,6 +37,11 @@ class Course(Resource):
         # Override the folder with the repository folder where courses are stored, e.g:
         # data/user/jhc/pexercises
         self.folder = folder
+        # Version of the course that was loaded, set by the frontend: the commit of its repo, and
+        # the repo as <folder of the user>/<folder of the repo>, e.g. jhc/pexercises. The activity
+        # log identifies the problem of each run with them (frontend/src/problems/problem_id.py)
+        self.commit = ''
+        self.repo = ''
         # Courses may have an allusive image for helping users to identify it. Courses without it
         # show the gavel of VygOJ. vygoj.json is written by hand, so values that are not texts are
         # ignored
