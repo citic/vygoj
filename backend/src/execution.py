@@ -197,6 +197,9 @@ RUN_TOOLS = {
 # Runs "${@:2}" with its stdin read from the file "$1". Arguments are passed as positional
 # parameters, never pasted into the script, so their content cannot inject shell commands
 STDIN_SCRIPT = 'exec "${@:2}" < "$1"'
+# Runs "$@" without its standard output and error, as the solution that gdb runs to count its
+# threads: on the output of gdb, which it would inherit, it could forge lines of new threads
+DISCARD_OUTPUT_SCRIPT = 'exec "$@" > /dev/null 2> /dev/null'
 # Exit status of `timeout` when the command lasted longer than the limit, and when it also had to
 # kill the command with SIGKILL because it ignored SIGTERM (128 + 9)
 TIMEOUT_EXIT_CODE = 124
@@ -901,9 +904,12 @@ class Execution:
         # To get the number of created threads, we use GDB: -q quiet, -batch exits after running
         # the -ex commands. We count output lines that report New Thread events. The solution
         # inherits the stdin of gdb, a fixed file name, not user data. `run < file` would replace
-        # the arguments given with --args, e.g. the script of Python and those of the test case
-        cmd = (['gdb', '-q', '-batch', '-ex=run', '--args'] + self.flags.run_command.split()
-                + self._build_args(test))
+        # the arguments given with --args, e.g. the script of Python and those of the test case.
+        # bash discards the outputs of the solution and runs it in its place (gdb follows the
+        # exec), so only gdb writes on the output; the image keeps gdb execute-only, so the
+        # solution cannot reach that output through /proc either
+        cmd = (['gdb', '-q', '-batch', '-ex=run', '--args', 'bash', '-c', DISCARD_OUTPUT_SCRIPT,
+                'bash'] + self.flags.run_command.split() + self._build_args(test))
         # gdb runs the solution slower than the test case
         proof_limit = self._time_left(self._wall_time_limit(test) + THREAD_PROOF_EXTRA)
         stdout, _, _ = self._run_in_container(cmd, proof_limit, stdin)

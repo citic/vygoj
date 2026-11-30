@@ -32,6 +32,11 @@ RUN python3 -m venv /opt/alecci && \
     # libgmp-dev \
     # mpich \
 
+# gdb counts the threads of solutions on its output. The kernel does not let other processes of a
+# user inspect a program that the user cannot read, so an execute-only gdb keeps solutions from
+# writing on its output through /proc/<pid>/fd, where they would forge lines of new threads
+RUN chmod 0711 /usr/bin/gdb
+
 # Create a non-root user to run students' solutions, without extra groups. The uid is fixed
 # because the backend gives it the ownership of the copied files (STUDENT_UID in execution.py)
 RUN useradd -m -u 1000 -s /bin/bash student

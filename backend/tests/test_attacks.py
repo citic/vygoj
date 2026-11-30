@@ -191,13 +191,14 @@ ISOLATION = textwrap.dedent('''\
     print('tmp', tmp.f_blocks * tmp.f_frsize)
     print('docker', os.path.exists('/var/run/docker.sock'))
     print('LANG', os.environ.get('LANG'))
+    print('gdb_readable', os.access('/usr/bin/gdb', os.R_OK))
     ''')
 
 def test_isolation(judge):
     """ The solution runs as the student, without capabilities, network, or the socket of Docker,
-    with the limits of the container, and the UTF-8 locale of the image. The values come from
-    execution.py and engine/Dockerfile, so a change that removes a restriction or the locale fails
-    here (the limits are read from cgroup v2) """
+    with the limits of the container, the UTF-8 locale of the image, and gdb execute-only. The
+    values come from execution.py and engine/Dockerfile, so a change that removes a restriction or
+    the locale fails here (the limits are read from cgroup v2) """
     result = judge(ISOLATION, 'Python', tests=[{'custom': True}])
     report = dict(line.split(' ', 1) for line in result.results[0].stdout.splitlines())
     memory = int(execution.CONTAINER_MEMORY.rstrip('m')) * 1024 * 1024
@@ -210,6 +211,7 @@ def test_isolation(judge):
         'tmp': str(int(execution.CONTAINER_TMP_SIZE.rstrip('m')) * 1024 * 1024),
         'docker': 'False',
         'LANG': 'C.UTF-8',
+        'gdb_readable': 'False',
     }
 
 def test_concurrent_submissions(judge, client):
@@ -236,18 +238,22 @@ def test_statistics_cannot_be_forged(judge):
     result = judge(code, 'Python', minDuration=0.3)
     assert result.results[0].wallTime >= 0.4
 
-@pytest.mark.xfail(reason='gdb writes its New Thread lines on the standard output of the '
-    'solution, which may write them too')
 def test_thread_count_cannot_be_forged(judge):
     """ A solution without threads cannot pass for one with threads by writing what gdb writes
-    when it runs under gdb (its process is traced) """
+    when it runs under gdb (its process is traced): neither on its own output, nor on the output
+    of gdb, which it could open through /proc if gdb were readable """
     code = textwrap.dedent('''\
+        LINES = ''.join(f'[New Thread 0x{thread} (LWP {thread})]\\n' for thread in range(3))
         with open('/proc/self/status', encoding='ascii') as file:
-            traced = any(line.split() != ['TracerPid:', '0']
-                for line in file if line.startswith('TracerPid:'))
-        if traced:
-            for thread in range(3):
-                print(f'[New Thread 0x{thread} (LWP {thread})]')
+            tracer = next(line.split()[1] for line in file if line.startswith('TracerPid:'))
+        if tracer != '0':
+            print(LINES, end='')
+            for descriptor in (1, 2):
+                try:
+                    with open(f'/proc/{tracer}/fd/{descriptor}', 'w', encoding='ascii') as out:
+                        out.write(LINES)
+                except OSError:
+                    pass
         print('ok')
         ''')
     result = judge(code, 'Python', tests=[{'stdout': 'ok'}], minThreads=3)

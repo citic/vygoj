@@ -48,6 +48,9 @@ an attack platform and harmless to the host:
 - The final `USER` must stay `student` (non-root). Do not add `sudo`, setuid binaries, or the
   student user to privileged groups. Question any extra group membership (e.g. `dialout`).
 - Install only the tools that the judge needs; every extra package adds attack surface.
+- Keep `/usr/bin/gdb` execute-only (`chmod 0711`): it counts the threads of solutions on its
+  output, and a program that the student cannot read runs as a process that the solution cannot
+  inspect through `/proc`, where it could write forged lines of new threads.
 - No credentials, SSH keys, or network configuration in the image.
 - Assume no network at run time (the backend disables it); the image must work offline.
 - Prefer pinning the base image (e.g. `debian:<release>-slim`) over `debian:latest` so builds are
