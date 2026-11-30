@@ -3,8 +3,5 @@
   "problem": {
     "tests": [{ "args": "ñandú", "stdin": "Cañón 🦆 ¿qué?\n", "stdout": "ñandú\nCañón 🦆 ¿qué?\n" }]
   },
-  "expect": { "status": "passed", "tests": [{ "status": "passed", "stdout": "^ñandú\nCañón 🦆 ¿qué\\?$" }] },
-  "xfail": {
-    "Java": "The engine image has no UTF-8 locale, so Java reads and writes ? instead of the characters out of ASCII"
-  }
+  "expect": { "status": "passed", "tests": [{ "status": "passed", "stdout": "^ñandú\nCañón 🦆 ¿qué\\?$" }] }
 }

@@ -10,8 +10,9 @@ afterwards. The parent `backend/CLAUDE.md` also applies here.
 - `Dockerfile`: Debian base with compilers and analysis tools (`build-essential`, `clang`,
   `cpplint`, `checkstyle`, `default-jdk-headless`, `valgrind`, `linux-perf`, `time`,
   `python3`...), the Alecci compiler from PyPI in a venv (`/opt/alecci`, linked as
-  `/usr/local/bin/alecci`), and an unprivileged `student` user whose home `/home/student` is the
-  working directory.
+  `/usr/local/bin/alecci`), an unprivileged `student` user whose home `/home/student` is the
+  working directory, and the UTF-8 locale `C.UTF-8` (`LANG`), which Java needs to read and write
+  characters out of ASCII.
 - `Makefile`: the image rules of `common/docker.mk`, and `run` to try the image. It never installs
   packages of the host: Docker is installed with the package manager of the distribution (see
   "Dependencies" in the root `readme.adoc`), so the rules never need `sudo`.

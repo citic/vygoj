@@ -40,5 +40,9 @@ RUN useradd -m -u 1000 -s /bin/bash student
 USER student
 WORKDIR /home/student
 
+# Use the UTF-8 locale that the C library of Debian includes, so that programs read and write the
+# characters out of ASCII, e.g. Java in its arguments and outputs, which are ? without it
+ENV LANG=C.UTF-8
+
 # Set the default command to run a shell
 CMD ["/bin/bash"]

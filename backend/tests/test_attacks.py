@@ -190,12 +190,14 @@ ISOLATION = textwrap.dedent('''\
     print('core', resource.getrlimit(resource.RLIMIT_CORE)[1])
     print('tmp', tmp.f_blocks * tmp.f_frsize)
     print('docker', os.path.exists('/var/run/docker.sock'))
+    print('LANG', os.environ.get('LANG'))
     ''')
 
 def test_isolation(judge):
     """ The solution runs as the student, without capabilities, network, or the socket of Docker,
-    and with the limits of the container. The values come from execution.py, so a change that
-    removes a restriction fails here (the limits are read from cgroup v2) """
+    with the limits of the container, and the UTF-8 locale of the image. The values come from
+    execution.py and engine/Dockerfile, so a change that removes a restriction or the locale fails
+    here (the limits are read from cgroup v2) """
     result = judge(ISOLATION, 'Python', tests=[{'custom': True}])
     report = dict(line.split(' ', 1) for line in result.results[0].stdout.splitlines())
     memory = int(execution.CONTAINER_MEMORY.rstrip('m')) * 1024 * 1024
@@ -207,6 +209,7 @@ def test_isolation(judge):
         'nofile': str(execution.CONTAINER_OPEN_FILES), 'core': '0',
         'tmp': str(int(execution.CONTAINER_TMP_SIZE.rstrip('m')) * 1024 * 1024),
         'docker': 'False',
+        'LANG': 'C.UTF-8',
     }
 
 def test_concurrent_submissions(judge, client):
