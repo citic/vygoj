@@ -1,0 +1,16 @@
+{
+  "description": "Reads two integers from the standard input and prints their sum",
+  "problem": {
+    "tests": [
+      { "stdin": "2 3\n", "stdout": "5\n", "points": 1 },
+      { "stdin": "-7 10\n", "stdout": "3\n", "points": 2 }
+    ]
+  },
+  "expect": {
+    "status": "passed", "passedTestCount": 2, "points": 3, "totalPoints": 3,
+    "tests": [
+      { "status": "passed", "stdout": "^5$" },
+      { "status": "passed", "stdout": "^3$" }
+    ]
+  }
+}

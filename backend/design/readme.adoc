@@ -133,9 +133,89 @@ The log keeps no test cases or outputs. Cells never contain tabs or new lines, t
 [[development]]
 == Development
 
-Check the Python code of `src/` and of the shared `vyg` package with Pylint. The first run installs Pylint in the virtual environment. The configuration, shared with the frontend, is in `common/pylintrc`:
+Check the Python code of `src/`, of the shared `vyg` package, and of the tests with Pylint. The first run installs Pylint in the virtual environment. The configuration, shared with the frontend, is in `common/pylintrc`:
 
 [source,bash]
 ----
 make lint
 ----
+
+
+[[tests]]
+=== Tests
+
+The tests in `tests/` check the backend from its HTTP endpoints to the containers of the engine, so a change that breaks a verdict, a limit, or a security control fails them. They use https://pytest.org[pytest] (configured in `pytest.ini`), which the first run installs in the virtual environment, as Pylint; servers in production do not need it:
+
+[source,bash]
+----
+make test                    # all the tests: Docker must be running and the engine image built
+make test-quick              # only the tests that need no Docker, in about a second
+make test ARGS='-k Alecci'   # options of pytest, e.g. -k to select tests, -x to stop at the first failure
+----
+
+`make test` in the root folder runs them too. The whole suite takes about a minute, because it runs more than 100 submissions in containers; some of them reach their time limits on purpose.
+
+The tests send requests to the Flask application with its test client, in the same process, without starting a server, so they cover the validation of `/run`, the judge (`Execution`), the real compilers and tools of the engine, and the run log. Fixtures of `tests/conftest.py` prepare each test:
+
+* `judge` runs a solution through `/run`, in a container, and returns its `ExecutionResult`. A test that uses it is marked `docker`; `make test-quick` skips those (`-m 'not docker'`), and without Docker they are skipped. After the test, it fails if containers of the engine remain, so do not run the backend in the same computer while testing.
+* `client`, `post`, and `submission` send other requests, e.g. invalid ones.
+* Every test writes the run log in a temporary folder, never in `data/log`.
+
+`execution.py` connects to Docker when it is imported, and exits without it (<<isolation>>), so `conftest.py` imports it with a fake client of Docker when Docker is not running. The modules of the tests are:
+
+[cols="1,4"]
+|===
+| Module | What it checks
+
+| `test_units.py`
+| Functions and steps of `Execution` without containers: limits of time and output clamped from untrusted values, outputs cut without halves of characters, arguments split without a shell, statistics of `/usr/bin/time`, timeouts, hidden test cases, thread counts, compiler failures, and errors that hide their details. Steps that run commands get a fake `_run_in_container`.
+
+| `test_requests.py`
+| `/status`, and `/run` rejecting with a 4xx status every malformed or too large request (each limit is checked at its value, which is accepted, and above it, which is rejected), and the run log of rejected and judged submissions.
+
+| `test_languages.py`
+| The scenarios of `tests/cases/` in every language that has a solution for them.
+
+| `test_diagnostics.py`
+| Every status and message of the judge: outputs, `mustContain`, `allowIndeterminism`, time limits, the linter, sanitizers and valgrind, thread counts, custom and hidden test cases, points, truncated outputs, and internal errors.
+
+| `test_limits.py`
+| The largest code, input, and number of test cases, and outputs larger than the backend keeps.
+
+| `test_attacks.py`
+| Malicious solutions: compile bombs, fork and memory bombs, filling the disk, processes that outlive their test case, reading the inputs of other test cases, the isolation of the container (user, capabilities, network, limits), concurrent submissions, and forged measures.
+|===
+
+Each folder of `tests/cases/` is a scenario, run in every language that has a solution for it, so a scenario or a language is added without Python code:
+
+----
+tests/cases/
+  sum/                 # a scenario
+    case.json          # the problem and the expected result
+    solution.c         # its solution in each language, with the default name of its main file
+    solution.cpp
+    Solution.java
+    solution.py
+    solution.ale
+  multiple_files/      # solutions of several files, named in case.json
+  ...
+----
+
+The scenarios are `sum` (a correct solution), `wrong`, `compile_error`, `warning`, `exit_code`, `crash`, `stderr` (an unexpected standard error), `timeout`, `args` (arguments that a shell would interpret), `unicode`, `renamed` (a main file with another name), and `multiple_files`. `case.json` has these fields:
+
+[cols="1,4"]
+|===
+| Field | Meaning
+
+| `description` | What the solution does.
+| `problem` | Fields of the problem, e.g. `tests` and `maxDuration`. The language of the solution and the output size that the frontend sends are added.
+| `files` | Optional, for each language, the names of the files of its solution, the main one first. By default the solution of a language is its main file with the default name (e.g. `solution.c`), and the scenario does not apply to the languages without it.
+| `expect` | Fields that the `ExecutionResult` must have, and `tests`, with the fields of the result of each test case, in order. `status` and numbers must be equal; other texts are regular expressions that must be found in the field, e.g. `"^Exit code 3$"`.
+| `xfail` | Optional, for each language, why the scenario fails in it, a known weakness of the backend.
+|===
+
+Large data, such as the input of 4 MiB or the code of 256 KiB, is generated when the tests run, never stored in files.
+
+A known weakness that is not fixed yet has a test marked as expected to fail (`xfail`, or the `xfail` field of `case.json`), with its reason. `pytest.ini` makes the suite fail when one of those tests passes, so the mark is removed when the weakness is fixed. pytest lists them in its summary (`XFAIL`).
+
+Add tests with each change: a scenario of `tests/cases/` for a behavior of every language, a test with `judge` for one that needs a container, and a test without it for validation and logic.

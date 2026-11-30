@@ -1,0 +1,8 @@
+{
+  "description": "Has a syntax error, so no test case runs",
+  "problem": { "tests": [{ "stdout": "ok\n" }] },
+  "expect": {
+    "status": "compilerError", "message": "^Compilation failed$", "compileOutput": "(?i)error",
+    "results": []
+  }
+}

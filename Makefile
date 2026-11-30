@@ -7,7 +7,7 @@
 LAYERS=frontend backend frontend/langserv
 IMAGES=backend/engine frontend/langserv
 
-.PHONY: all debug install config deps image rebuild remove-images update lint clean $(LAYERS)
+.PHONY: all debug install config deps image rebuild remove-images update lint test clean $(LAYERS)
 
 all: debug
 
@@ -57,6 +57,10 @@ update:
 # Check the code of every layer, and report the problems of all of them even if one fails
 lint:
 	status=0; for layer in $(LAYERS); do $(MAKE) -C $$layer lint || status=1; done; exit $$status
+
+# Run the automated tests. Only the backend has them: they need Docker and the image of the engine
+test:
+	$(MAKE) -C backend test
 
 # Remove the virtual environments
 clean:

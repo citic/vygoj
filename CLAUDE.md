@@ -86,7 +86,8 @@ The `Makefile` of the root folder is for development: it runs those rules in the
 (`common/make_config.py`, which adds the missing secrets to the `config/config.py` of the
 frontend and the language server, the same `LANG_SERVER_SECRET` in both), `make image`,
 `make rebuild`, and `make remove-images` handle the Docker images of the engine and the language
-server (rules of `common/docker.mk`), and `make update` pulls the code and rebuilds them. In
+server (rules of `common/docker.mk`), `make test` runs the tests of the backend, and
+`make update` pulls the code and rebuilds them. In
 production each layer runs on its own, with a user of its own, as a systemd service
 (`vygoj-<layer>.service` in its folder, running section of `readme.adoc` and production section
 of `design/readme.adoc`).
@@ -105,11 +106,15 @@ of `design/readme.adoc`).
   `flask~=3.0` is `>=3.0,<4`. Packages in version 0.x may break in any minor version, so fix their
   minor version too: `nh3~=0.3.0` is `>=0.3.0,<0.4`. Do not use `<` or `>` in `DEPS`: the shell
   would read them as redirections.
-- There is no automated test suite. To test end to end: build the images of the engine and the
-  language server (`make image` in the root folder, Docker running), start the three debug servers
-  (`make` in the root folder, or `make` in each layer), and run a problem from its page in the
-  browser.
-  Report which of these steps were actually run.
+- The backend has automated tests (`make test` in `backend/` or in the root folder, with Docker
+  running and the engine image built; `make test-quick` runs the ones that need no Docker). Run
+  them after changing the backend, its engine, or the shared `vyg` package, and add tests for new
+  behavior and fixed errors (see "Tests" in `backend/design/readme.adoc`). The frontend and the
+  language server have no automated tests yet. To test end to end: build the images of the engine
+  and the language server (`make image` in the root folder, Docker running), start the three
+  debug servers (`make` in the root folder, or `make` in each layer), and run a problem from its
+  page in the browser.
+  Report which of these steps were actually run, and the result of the tests.
 
 ## Workflow
 

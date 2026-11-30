@@ -1,0 +1,9 @@
+{
+  "description": "The main file has another name than the default one, so the commands that compile and run it use its stem, e.g. ./sum or java Sum",
+  "files": {
+    "C": ["sum.c"], "C++": ["sum.cpp"], "Java": ["Sum.java"], "Python": ["sum.py"],
+    "Alecci": ["sum.ale"]
+  },
+  "problem": { "tests": [{ "stdin": "2 3\n", "stdout": "5\n" }] },
+  "expect": { "status": "passed", "tests": [{ "status": "passed", "stdout": "^5$" }] }
+}

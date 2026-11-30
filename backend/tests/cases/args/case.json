@@ -1,0 +1,10 @@
+{
+  "description": "Prints its command line arguments, one per line. They are split as a shell would, but never interpreted by a shell, so substitutions, globs, and separators reach the program as they are",
+  "problem": {
+    "tests": [{
+      "args": "one \"two words\" '$(id)' `id` * ; && |",
+      "stdout": "one\ntwo words\n$(id)\n`id`\n*\n;\n&&\n|\n"
+    }]
+  },
+  "expect": { "status": "passed", "tests": [{ "status": "passed" }] }
+}

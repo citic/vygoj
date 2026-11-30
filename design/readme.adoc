@@ -108,6 +108,9 @@ kbd:[Ctrl+C] stops the three servers, and their outputs are mixed in the console
 | `make lint`
 | Check the code of the three layers.
 
+| `make test`
+| Run the automated tests of the backend, which need Docker and the image of the engine (see the link:../backend/design/readme.adoc#tests[backend design]).
+
 | `make version`
 | Not in the root folder: in the folder of a layer, show its version, or release a new one (<<versions>>).
 
@@ -117,7 +120,7 @@ kbd:[Ctrl+C] stops the three servers, and their outputs are mixed in the console
 
 The root `Makefile` has no rules to run the servers in production: there, each one runs with a user of its own (<<production>>). The Python layers include `common/Makefile`, which has the rules `install`, `deps`, `lint`, `server`, `service`, `stop`, and `update` of each layer, and the layers with a Docker image include `common/docker.mk`, which has the rules `image`, `rebuild`, and `remove-image`.
 
-There is no automated test suite. To test end to end, build the images, start the three debug servers, and run a problem from its page in the browser.
+Only the backend has automated tests (`make test`). The frontend and the language server have none yet: to test end to end, build the images, start the three debug servers, and run a problem from its page in the browser.
 
 [[versions]]
 === Versions

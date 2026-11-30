@@ -1,0 +1,11 @@
+{
+  "description": "The solution has several files: the main one calls a function of another source file, declared in a header in C and C++. Alecci takes one file only",
+  "files": {
+    "C": ["solution.c", "adder.c", "adder.h"],
+    "C++": ["solution.cpp", "adder.cpp", "adder.hpp"],
+    "Java": ["Solution.java", "Adder.java"],
+    "Python": ["solution.py", "adder.py"]
+  },
+  "problem": { "tests": [{ "stdin": "2 3\n", "stdout": "5\n" }] },
+  "expect": { "status": "passed", "tests": [{ "status": "passed", "stdout": "^5$" }] }
+}

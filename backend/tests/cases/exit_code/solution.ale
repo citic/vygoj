@@ -1,0 +1,4 @@
+procedure main(argc, argv)
+  print `ok`
+  return 3
+end procedure

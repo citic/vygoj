@@ -1,0 +1,10 @@
+{
+  "description": "Prints its first argument and the first line of its input, both with characters out of ASCII, which travel as JSON strings and as UTF-8 in the container",
+  "problem": {
+    "tests": [{ "args": "ñandú", "stdin": "Cañón 🦆 ¿qué?\n", "stdout": "ñandú\nCañón 🦆 ¿qué?\n" }]
+  },
+  "expect": { "status": "passed", "tests": [{ "status": "passed", "stdout": "^ñandú\nCañón 🦆 ¿qué\\?$" }] },
+  "xfail": {
+    "Java": "The engine image has no UTF-8 locale, so Java reads and writes ? instead of the characters out of ASCII"
+  }
+}

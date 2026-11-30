@@ -1,0 +1,5 @@
+procedure main(argc, argv)
+  shared mutable available := semaphore(1)
+  wait(available)
+  print `ok`
+end procedure

@@ -1,0 +1,8 @@
+procedure main(argc, argv)
+  mutable first as int := 0
+  mutable second as int := 0
+  scan `{first}`
+  scan `{second}`
+  mutable total as int := first + second
+  print `{total}`
+end procedure

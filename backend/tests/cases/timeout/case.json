@@ -1,0 +1,8 @@
+{
+  "description": "Loops forever, so it is stopped at the time limit of the test case",
+  "problem": { "maxDuration": 1, "tests": [{ "stdout": "ok\n" }] },
+  "expect": {
+    "status": "timeout",
+    "tests": [{ "status": "timeout", "message": "^Time limit exceeded$" }]
+  }
+}

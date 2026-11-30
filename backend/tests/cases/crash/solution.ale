@@ -1,0 +1,4 @@
+procedure main(argc, argv)
+  assert argc > 1, "an argument was expected"
+  print `ok`
+end procedure

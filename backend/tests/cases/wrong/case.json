@@ -1,0 +1,8 @@
+{
+  "description": "Prints a wrong sum",
+  "problem": { "tests": [{ "stdin": "2 3\n", "stdout": "5\n", "points": 1 }] },
+  "expect": {
+    "status": "wrong", "passedTestCount": 0, "points": 0, "totalPoints": 1,
+    "tests": [{ "status": "wrong", "message": "^Wrong stdout$", "stdout": "^6$" }]
+  }
+}

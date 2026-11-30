@@ -1,0 +1,8 @@
+{
+  "description": "Prints the expected output, but also writes to the standard error, which the test case does not expect",
+  "problem": { "tests": [{ "stdout": "ok\n" }] },
+  "expect": {
+    "status": "runtimeError",
+    "tests": [{ "status": "runtimeError", "message": "^Unexpected standard error output$", "stderr": "^debug$" }]
+  }
+}

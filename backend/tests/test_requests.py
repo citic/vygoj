@@ -1,0 +1,229 @@
+""" Requests to the endpoints of the backend, and the run log. /run must reject a malformed or too
+large submission with a 4xx status, never with a 500, and log it. These tests need no Docker,
+except the one that logs a judged run. Large inputs are made in memory, not stored in files """
+import json
+
+import pytest
+import vyg
+
+import execution
+import main
+import run_log
+
+def test_status(client):
+    """ /status tells that the backend is online, its version, and its running jobs """
+    response = client.get('/status')
+    assert response.status_code == 200
+    status = response.get_json()
+    assert status['status'] == 'online' and status['jobs'] == 0
+    assert {'version', 'commit'} <= set(status)
+
+def test_run_accepts_only_post(client):
+    """ /run is not available with GET """
+    assert client.get('/run').status_code == 405
+
+def test_run_accepts_only_json(client):
+    """ /run rejects a body that is not declared as JSON """
+    response = client.post('/run', data='{}', content_type='text/plain')
+    assert response.status_code == 415
+
+def test_run_rejects_large_requests(client):
+    """ A body larger than MAX_REQUEST_BYTES is rejected before it is read """
+    body = b'{"x": "' + b'x' * main.MAX_REQUEST_BYTES + b'"}'
+    response = client.post('/run', data=body, content_type='application/json')
+    assert response.status_code == 413
+
+@pytest.mark.parametrize('body', [
+    b'', b'{', b'\xff\xfe{}', b'null', b'[1]', b'"text"', b'{"problem": {}}',
+    b'{"solution": {}}', b'{"problem": [], "solution": {}}', b'{"problem": {}, "solution": "x"}',
+    b'[' * 100_000 + b']' * 100_000,
+], ids=['empty', 'unfinished', 'not UTF-8', 'null', 'array', 'text', 'no solution',
+    'no problem', 'problem array', 'solution text', 'deep nesting'])
+def test_run_rejects_malformed_json(client, body:bytes):
+    """ /run rejects a body that is not a JSON object with problem and solution objects """
+    response = client.post('/run', data=body, content_type='application/json')
+    assert response.status_code == 400
+
+def files_of(count:int, size:int = 0) -> dict:
+    """ Return the files of a C solution: the main one and count - 1 headers, each one of size
+    bytes """
+    names = ['solution.c'] + [f'file{index}.h' for index in range(1, count)]
+    return {name: 'x' * size for name in names}
+
+# Each invalid submission: an id, a function that spoils the body of a valid one, and the reason
+# of the rejection that the backend answers. The body is a submission() of a C solution
+INVALID = [
+    ('language not text', lambda body: body['solution'].update(language=['C']),
+        'Invalid language'),
+    ('language unknown', lambda body: body['solution'].update(language='Cobol'),
+        'Not supported language by backend: Cobol'),
+    ('language injected', lambda body: body['solution'].update(language='C; ls'),
+        'Not supported language by backend: C; ls'),
+    ('language long', lambda body: body['solution'].update(language='C' * 1000),
+        'Not supported language by backend: ' + 'C' * 64),
+    ('files not object', lambda body: body['solution'].update(files=['solution.c']),
+        'Missing source code'),
+    ('files empty', lambda body: body['solution'].update(files={}), 'Missing source code'),
+    ('main of other language', lambda body: body['solution'].update(files={'solution.cpp': ''}),
+        'Invalid file name for C: solution.cpp'),
+    ('file in folder', lambda body: body['solution'].update(files={'../solution.c': ''}),
+        'Invalid file name'),
+    ('file is option', lambda body: body['solution'].update(files={'-o.c': ''}),
+        'Invalid file name'),
+    ('file with space', lambda body: body['solution'].update(files={'a b.c': ''}),
+        'Invalid file name'),
+    ('file hidden', lambda body: body['solution'].update(files={'.solution.c': ''}),
+        'Invalid file name'),
+    ('file uppercase extension', lambda body: body['solution'].update(files={'solution.C': ''}),
+        'Invalid file name'),
+    ('file not ASCII', lambda body: body['solution'].update(files={'solución.c': ''}),
+        'Invalid file name'),
+    ('file long', lambda body: body['solution'].update(files={'x' * 65 + '.c': ''}),
+        'Invalid file name'),
+    ('file of other language', lambda body: body['solution']['files'].update({'tree.cpp': ''}),
+        'Invalid file name for C: tree.cpp'),
+    ('code not text', lambda body: body['solution'].update(files={'solution.c': 5}),
+        'Invalid source code'),
+    ('same names', lambda body: body['solution']['files'].update({'Solution.c': ''}),
+        'Two files have the same name'),
+    ('too many files', lambda body: body['solution'].update(
+        files=files_of(vyg.MAX_SOLUTION_FILES + 1)),
+        f'A solution has at most {vyg.MAX_SOLUTION_FILES} files'),
+    ('code too large', lambda body: body['solution'].update(
+        files={'solution.c': 'x' * (vyg.MAX_SOLUTION_BYTES + 1)}),
+        f'Source code exceeds {vyg.MAX_SOLUTION_BYTES} bytes'),
+    ('code too large in UTF-8', lambda body: body['solution'].update(
+        files={'solution.c': 'ñ' * (vyg.MAX_SOLUTION_BYTES // 2 + 1)}),
+        f'Source code exceeds {vyg.MAX_SOLUTION_BYTES} bytes'),
+    ('files too large together', lambda body: body['solution'].update(
+        files=files_of(4, vyg.MAX_SOLUTION_BYTES // 4 + 1)),
+        f'Source code exceeds {vyg.MAX_SOLUTION_BYTES} bytes'),
+    ('Alecci of two files', lambda body: body['solution'].update(language='Alecci',
+        files={'solution.ale': '', 'other.ale': ''}), 'Invalid file name for Alecci: other.ale'),
+    ('languages not list', lambda body: body['problem'].update(languages=5),
+        'Malformed problem or solution'),
+    ('mustContain not texts', lambda body: body['problem'].update(mustContain=[1]),
+        'Invalid problem mustContain'),
+    ('tools not text', lambda body: body['problem'].update(tools=['asan']),
+        'Invalid problem tools'),
+    ('tests not list', lambda body: body['problem'].update(tests=5),
+        'Malformed problem or solution'),
+    ('test not object', lambda body: body['problem'].update(tests=['stdin']),
+        'Malformed problem or solution'),
+    ('too many tests', lambda body: body['problem'].update(tests=[{}] * (execution.MAX_TESTS + 1)),
+        f'Problem has more than {execution.MAX_TESTS} test cases'),
+    ('stdin not text', lambda body: body['problem']['tests'][0].update(stdin=5),
+        'Invalid test case'),
+    ('stdout null', lambda body: body['problem']['tests'][0].update(stdout=None),
+        'Invalid test case'),
+    ('stdin too large', lambda body: body['problem']['tests'][0].update(
+        stdin='x' * (execution.MAX_TEST_INPUT_BYTES + 1)),
+        f'Test case input exceeds {execution.MAX_TEST_INPUT_BYTES} bytes'),
+    ('args too long', lambda body: body['problem']['tests'][0].update(
+        args='x' * (execution.MAX_ARGS_LENGTH + 1)), 'Test case arguments are too long'),
+    ('args unbalanced', lambda body: body['problem']['tests'][0].update(args='"a b'),
+        'Invalid test case arguments'),
+    ('points not number', lambda body: body['problem']['tests'][0].update(points='10'),
+        'Test case points must be a number'),
+    ('points boolean', lambda body: body['problem']['tests'][0].update(points=True),
+        'Test case points must be a number'),
+    ('points NaN', lambda body: body['problem']['tests'][0].update(points=float('nan')),
+        'Test case points must be a number'),
+    ('points infinite', lambda body: body['problem']['tests'][0].update(points=float('inf')),
+        'Test case points must be a number'),
+    ('points too many', lambda body: body['problem']['tests'][0].update(
+        points=vyg.MAX_POINTS + 1), 'Test case points must be a number'),
+    ('points too negative', lambda body: body['problem']['tests'][0].update(
+        points=-vyg.MAX_POINTS - 1), 'Test case points must be a number'),
+    ('custom not boolean', lambda body: body['problem']['tests'][0].update(custom='yes'),
+        'Invalid test case'),
+    ('context not object', lambda body: body.update(context=['user']), 'context must be'),
+    ('context too many fields', lambda body: body.update(
+        context={f'field{index}': index for index in range(33)}), 'context must be'),
+    ('context long name', lambda body: body.update(context={'x' * 65: 1}), 'context must be'),
+    ('context long text', lambda body: body.update(context={'user': 'x' * 257}),
+        'context must be'),
+    ('context nested', lambda body: body.update(context={'user': {'name': 'x'}}),
+        'context must be'),
+]
+
+@pytest.mark.parametrize('spoil, reason', [(spoil, reason) for _, spoil, reason in INVALID],
+    ids=[name for name, _, _ in INVALID])
+def test_run_rejects_invalid_submissions(post, submission, log_events, spoil, reason:str):
+    """ /run rejects with 400 and the reason a submission that is malformed or exceeds a limit,
+    and logs it as run_invalid. Python writes NaN and Infinity in JSON, as the json module of the
+    backend reads them """
+    body = submission('int main(void) {}')
+    spoil(body)
+    response = post(body)
+    assert response.status_code == 400
+    assert f'Error: {reason}' in response.text
+    events = log_events()
+    assert [event['event'] for event in events] == ['run_invalid']
+    assert events[0]['data']['reason'].startswith(reason)
+
+def test_run_cuts_the_language_in_its_reason(post, submission, log_events):
+    """ The reason of a rejected language has its first 64 characters only """
+    body = submission('int main(void) {}')
+    body['solution']['language'] = 'C' * 1000
+    assert post(body).status_code == 400
+    assert log_events()[0]['data']['reason'] == 'Not supported language by backend: ' + 'C' * 64
+
+def valid_execution(language:str = 'C', files:dict = None, **test) -> execution.Execution:
+    """ Return the Execution of a submission with the files and a test case of the given fields,
+    which raises InvalidSubmission if it is not valid """
+    files = files or {execution.LANGUAGE_DEFAULTS[language].source_file: ''}
+    return execution.Execution({'languages': [language], 'tests': [test]},
+        {'language': language, 'files': files})
+
+@pytest.mark.parametrize('language, files, test', [
+    ('C', {'solution.c': 'x' * vyg.MAX_SOLUTION_BYTES}, {}),
+    ('C', {'solution.c': 'ñ' * (vyg.MAX_SOLUTION_BYTES // 2)}, {}),
+    ('C', files_of(vyg.MAX_SOLUTION_FILES), {}),
+    ('C', None, {'stdin': 'x' * execution.MAX_TEST_INPUT_BYTES}),
+    ('C', None, {'args': 'x' * execution.MAX_ARGS_LENGTH}),
+    ('C', None, {'points': vyg.MAX_POINTS}),
+    ('C', None, {'points': -vyg.MAX_POINTS}),
+    ('C', {'tree-1_A.c': '', 'tree.h': '', 'list.c': ''}, {}),
+    ('C++', {'solution.cpp': '', 'tree.hpp': '', 'tree.cpp': ''}, {}),
+    ('Java', {'Tree.java': '', 'Node.java': ''}, {}),
+    ('Python', {'main.py': '', 'py_compile.py': ''}, {}),
+    ('Alecci', {'tree.ale': ''}, {}),
+], ids=['code at limit', 'UTF-8 code at limit', 'files at limit', 'stdin at limit',
+    'args at limit', 'most points', 'least points', 'C files', 'C++ files', 'Java files',
+    'Python files', 'Alecci file'])
+def test_run_accepts_submissions_at_the_limits(language:str, files:dict, test:dict):
+    """ A submission that reaches a limit, or names its files, is accepted """
+    valid_execution(language, files, **test)
+
+def test_run_accepts_the_most_test_cases():
+    """ A problem may have MAX_TESTS test cases """
+    execution.Execution({'languages': ['C'], 'tests': [{}] * execution.MAX_TESTS},
+        {'language': 'C', 'files': {'solution.c': ''}})
+
+def test_rejected_submission_logs_its_context(post, submission, log_events):
+    """ The context of a rejected submission fills the columns of the log, and its other fields
+    are kept in the data """
+    body = submission({'solution.cob': ''}, language='Cobol', context={'run': 'abc123',
+        'user': 'ana', 'role': 'S', 'course': 'ci0117', 'material': 'sum', 'course_commit': 'f00'})
+    assert post(body).status_code == 400
+    [event] = log_events()
+    assert (event['id'], event['event'], event['user'], event['role'], event['course'],
+        event['material']) == ('abc123', 'run_invalid', 'ana', 'S', 'ci0117', 'sum')
+    assert event['data'] == {'reason': 'Not supported language by backend: Cobol',
+        'context': {'course_commit': 'f00'}}
+
+def test_judged_run_is_logged(judge, log_events):
+    """ A judged submission is logged as run with its verdict and resources, without outputs, and
+    its files are appended to the code file of the month """
+    files = {'solution.c': '#include <stdio.h>\nint main(void) { puts("ok"); }\n',
+        'unused.h': '// Not included\n'}
+    result = judge(files, tests=[{'stdout': 'ok'}, {'stdout': 'no'}], context={'user': 'ana'})
+    assert result.status == vyg.Status.WRONG
+    [event] = log_events()
+    assert (event['event'], event['user']) == ('run', 'ana')
+    data = event['data']
+    assert (data['language'], data['status'], data['passed']) == ('C', 'wrong', 1)
+    assert [test['status'] for test in data['tests']] == ['passed', 'wrong']
+    assert 'stdout' not in json.dumps(data)
+    assert run_log.run_log().read_code(event['time'], data['src']) == files

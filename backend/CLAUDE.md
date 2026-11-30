@@ -19,7 +19,11 @@ JSON. It must assume that every submitted program is malicious.
 - `src/run_log.py`: log of every submission received and its verdict (`data/log/log-*-runs.tsv`, a
   `vyg.TsvLog`), with the context the frontend sends (user, course, material, id of its run).
   Document new columns and data fields in the "Run log" section of `design/readme.adoc`.
-- `tests/`: manual scripts. `tests001.sh` targets an old Judge0 API (port 2358) and is stale.
+- `tests/`: automated tests with pytest (configured in `pytest.ini`), described in "Tests" of
+  `design/readme.adoc`. `conftest.py` has the fixtures: `client` (Flask test client), `judge`
+  (runs a solution through `/run` in a real container), and a temporary run log. `cases/` has a
+  folder per scenario (`case.json` and the solution in each language) that `test_languages.py`
+  runs in every language; the other modules test requests, units, diagnostics, limits, and attacks.
 
 ## Commands
 
@@ -38,12 +42,31 @@ Quick check:
 curl http://localhost:9090/status
 ```
 
+Tests (pytest is installed in `.venv` the first time, never in production):
+
+```sh
+make test                    # all the tests; Docker running and the engine image built
+make test-quick              # only the tests that need no Docker, in a second
+make test ARGS='-k Alecci'   # options for pytest, e.g. select tests (-k) or stop at the first failure (-x)
+```
+
+`make lint` also checks the test modules, but not the solutions of `tests/cases/`, which are data.
+
 ## Rules
 
 - Python style is in the root `CLAUDE.md`. Add type hints on new method parameters
   (`index0:int`), as existing code does.
 - Prefer the `logging` module over `print` for new diagnostics; do not add more debug `print`
   banners.
+- `make test` must pass after every change of the backend, the engine, or `common/vyg`. Add tests
+  for new behavior: a folder in `tests/cases/` for a behavior of every language, a test that uses
+  the `judge` fixture for one that needs a container, and a test without it for validation and
+  logic. Generate large data in the test (`'x' * size`), never store it in files. A known weakness
+  that is not fixed yet gets a test marked `xfail` with its reason (or an `xfail` entry in its
+  `case.json`); when the weakness is fixed, the test passes, pytest fails it, and the mark is
+  removed.
+- Tests must not leave containers (the `judge` fixture checks it), nor write in `data/` (the run log
+  goes to a temporary folder). Do not run the backend server while testing in the same computer.
 
 ## Security
 

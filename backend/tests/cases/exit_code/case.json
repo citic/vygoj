@@ -1,0 +1,8 @@
+{
+  "description": "Prints the expected output, but exits with the status 3",
+  "problem": { "tests": [{ "stdout": "ok\n" }] },
+  "expect": {
+    "status": "runtimeError",
+    "tests": [{ "status": "runtimeError", "message": "^Exit code 3$", "exitCode": 3, "stdout": "^ok$" }]
+  }
+}

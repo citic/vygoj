@@ -1,0 +1,6 @@
+procedure main(argc, argv)
+  mutable count as int := 0
+  while count >= 0 do
+    count := (count + 1) mod 1000
+  end while
+end procedure
