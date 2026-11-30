@@ -12,6 +12,7 @@ import docker
 import pytest
 import vyg
 
+import cpu_meter
 import execution
 from execution import Execution, InvalidSubmission
 import main
@@ -27,8 +28,9 @@ def new_execution(language:str = 'C', tests:list = None, **problem) -> Execution
 def fake_commands(job:Execution, *outputs:tuple) -> unittest.mock.Mock:
     """ Replace the _run_in_container of the job with a fake that answers each command with the
     next (stdout, stderr, exit_code) of outputs, and return the fake to inspect its calls """
-    job._run_in_container = unittest.mock.Mock(side_effect=list(outputs))
-    return job._run_in_container
+    fake = unittest.mock.Mock(side_effect=list(outputs))
+    job._run_in_container = fake
+    return fake
 
 @pytest.mark.parametrize('value, expected', [
     (5, 5), (2.5, 2.5), (-1, 0), (11, 10), (True, 7), ('5', 7), (None, 7), ([5], 7),
@@ -147,24 +149,86 @@ TIME_OUTPUT = '''\tCommand being timed: "timeout -k 1 2.000000000 ./solution"
 \tExit status: 0
 '''
 
+# Statistics of CPU of the cgroup of a container, with the microseconds that it has used
+CPU_STAT = 'usage_usec {usage}\nuser_usec 1000\nsystem_usec 500\nnr_periods 0\n'
+
 @pytest.mark.parametrize('elapsed, seconds', [('0:01.80', 1.8), ('2:03.50', 123.5),
     ('1:02:03', 3723.0)])
 def test_fetch_stats(elapsed:str, seconds:float):
-    """ The wall time, CPU time (user and system), and memory in bytes of a test case are read
-    from the statistics of /usr/bin/time -v """
+    """ The wall time and the memory in bytes of a test case are read from the statistics of
+    /usr/bin/time -v, and its CPU time from the cgroup of the container, since the last read """
     job = new_execution()
-    fake_commands(job, (TIME_OUTPUT.format(elapsed=elapsed), '', 0))
+    job.cpu.usage = 1_000_000
+    fake_commands(job, (CPU_STAT.format(usage=2_750_000), TIME_OUTPUT.format(elapsed=elapsed), 0))
     result = vyg.TestCaseResult({})
-    job._fetch_stats(result)
+    job._fetch_stats(result, 4000.0)
     assert (result.wallTime, result.cpuTime, result.memory) == (seconds, 1.75, 2048 * 1024)
+    assert job.cpu.usage == 2_750_000
+
+def test_fetch_stats_wall_time_is_at_most_the_measured_one():
+    """ A solution may write a longer wall time in the file of /usr/bin/time, but it is never
+    longer than the time that the backend measured for its command """
+    job = new_execution()
+    fake_commands(job, ('', TIME_OUTPUT.format(elapsed='0:05.00'), 0))
+    result = vyg.TestCaseResult({})
+    job._fetch_stats(result, 0.3141)
+    assert result.wallTime == 0.31
+
+@pytest.mark.parametrize('cpu_stat, before, cpu_time, after', [
+    ('', 1_000_000, 0, None),
+    (CPU_STAT.format(usage=3_000_000), None, 0, 3_000_000),
+    ('usage_usec x\n', 1_000_000, 0, None),
+], ids=['no cgroup', 'no baseline', 'malformed'])
+def test_fetch_stats_without_cgroup(cpu_stat:str, before:int, cpu_time:float, after:int):
+    """ Without the statistics of the cgroup before and after a test case, its CPU time is 0 """
+    job = new_execution()
+    job.cpu.usage = before
+    fake_commands(job, (cpu_stat, TIME_OUTPUT.format(elapsed='0:01.00'), 0))
+    result = vyg.TestCaseResult({})
+    job._fetch_stats(result, 2.0)
+    assert (result.cpuTime, job.cpu.usage) == (cpu_time, after)
 
 def test_fetch_stats_without_file():
-    """ A solution may remove the file of statistics, which then are 0 """
+    """ A solution may remove the file of statistics of /usr/bin/time, so its wall time and
+    memory are 0, but its CPU time comes from the cgroup """
     job = new_execution()
-    fake_commands(job, ('', 'cat: vyg_time.txt: No such file or directory', 1))
+    job.cpu.usage = 0
+    fake_commands(job, (CPU_STAT.format(usage=250_000),
+        'cat: vyg_time.txt: No such file or directory', 1))
     result = vyg.TestCaseResult({})
-    job._fetch_stats(result)
-    assert (result.wallTime, result.cpuTime, result.memory) == (0, 0, 0)
+    job._fetch_stats(result, 1.0)
+    assert (result.wallTime, result.cpuTime, result.memory) == (0, 0.25, 0)
+
+@pytest.mark.parametrize('before, after, overhead, seconds', [
+    (1_000_000, 1_500_000, 25_000, 0.475), (1_000_000, 1_010_000, 25_000, 0.0),
+    (None, 1_500_000, 0, 0.0), (1_000_000, None, 0, 0.0),
+], ids=['overhead subtracted', 'less than the overhead', 'no first read', 'no second read'])
+def test_cpu_meter(before:int, after:int, overhead:int, seconds:float):
+    """ The CPU time of a test case is what the container used since the last read, without the
+    CPU of the commands around it, and 0 without the statistics of the cgroup """
+    meter = cpu_meter.CpuMeter()
+    meter.read(CPU_STAT.format(usage=before) if before is not None else '')
+    meter.overhead = overhead
+    assert meter.test_case_seconds(CPU_STAT.format(usage=after) if after is not None else '') == (
+        seconds)
+    assert meter.usage == after
+
+def test_calibrate_cpu():
+    """ The CPU of the commands around a test case is measured running an empty program as one """
+    job = new_execution()
+    commands = fake_commands(job, (CPU_STAT.format(usage=1_000_000), '', 0), ('', '', 0),
+        (CPU_STAT.format(usage=1_025_000), '', 0))
+    job._kill_student_processes = lambda: None
+    job._calibrate_cpu()
+    assert (job.cpu.overhead, job.cpu.usage) == (25_000, 1_025_000)
+    assert commands.call_args_list[1].args[0] == ['true']
+
+def test_calibrate_cpu_without_cgroup():
+    """ Without the statistics of the cgroup, nothing is calibrated, and CPU times are 0 """
+    job = new_execution()
+    commands = fake_commands(job, ('', 'cat: /sys/fs/cgroup/cpu.stat: No such file', 1))
+    job._calibrate_cpu()
+    assert (job.cpu.overhead, job.cpu.usage, commands.call_count) == (0, None, 1)
 
 def test_alecci_status_lines():
     """ The status lines of alecci are removed from its output, and its messages kept """
@@ -289,7 +353,7 @@ def test_thread_count_proof(stdin:str, min_threads, count:int, status:vyg.Status
     MAX_THREADS """
     job = new_execution(tests=[{'stdin': stdin}], minThreads=min_threads)
     gdb_output = ''.join(f'[New Thread 0x{index:x} (LWP {index})]\n' for index in range(count))
-    fake_commands(job, (gdb_output, '', 0))
+    fake_commands(job, (gdb_output, '', 0), (CPU_STAT.format(usage=1), '', 0))
     job._kill_student_processes = lambda: None
     result = vyg.TestCaseResult({})
     job._run_thread_count_proof(0, 'input001.txt', result)
