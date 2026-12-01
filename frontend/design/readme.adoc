@@ -618,6 +618,7 @@ Sessions are signed cookies, which the server cannot revoke. Every request of a 
 === Requests and errors
 
 * Request bodies are limited to 1 MiB (`MAX_CONTENT_LENGTH`, can be overridden in `config.py`).
+* Ids of users, sections, and professor repos in URLs are checked before a query (`is_id()` in `src/db.py`): an id out of the range of the integer columns is not found (404), as any missing row, because the query would fail.
 * Problem actions are validated: only `fetch_problem` and `run`, and only the languages enabled for the problem.
 * Only logged users may run code, and enter courses and problems (<<sections>>). Visitors without session who open a page of a course or a problem (its contents, a problem, or the forms of its sections) go to the login first, which brings them back to it (`require_login()` in `src/users.py`), e.g. a student who opens the link of a problem from another site. Every page is redirected, also of courses that do not exist, so visitors do not learn which ones exist; once logged in, the users who may not see it get 404. The files of courses and problems, the versions and test cases of a user, and the actions of a problem are not pages: visitors get errors (the server answers their `run` requests with HTTP 401, also when a robot or a command sends them).
 * Errors are answered with generic messages such as `{"error": "the judge is not available"}`; their details (backend addresses, host paths) go to the server log only.

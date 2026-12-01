@@ -137,7 +137,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `ProblemFiles`). `LogController` serves them to administrators (`/admin/log`, `/admin/submissions`).
 - `src/db.py`: SQLAlchemy instance (PostgreSQL, URI in `SQLALCHEMY_DATABASE_URI` of
   `config/config.py`), with the `NAMING_CONVENTION` of the constraints and indexes that the models
-  do not name (the names PostgreSQL gives them).
+  do not name (the names PostgreSQL gives them), and `is_id()`, which the `find()` of the models
+  check before a query with an id of a URL: an id out of the range of the column fails the
+  query.
 - `migrations/`: the migrations of the database (Alembic through Flask-Migrate, registered in
   `main.py`): `versions/` has a script per change of the schema, applied in order by
   `make database`; `env.py` runs them in one transaction with an advisory lock (see "Migrations"

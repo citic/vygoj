@@ -16,7 +16,7 @@ from flask_babel import lazy_gettext
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import db
+from db import db, is_id
 from courses.repo_course import RepoCourse, now
 from repos.professor_repo import ProfessorRepo
 
@@ -127,7 +127,10 @@ class CourseSection(db.Model):
 
     @staticmethod
     def find(section_id: int) -> 'CourseSection | None':
-        """ Return the section of the given id, or None """
+        """ Return the section of the given id, or None. Ids out of the range of the column are
+        None, instead of an error of the database (#178) """
+        if not is_id(section_id):
+            return None
         return db.session.get(CourseSection, section_id)
 
     @staticmethod

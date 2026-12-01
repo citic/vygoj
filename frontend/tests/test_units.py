@@ -13,6 +13,7 @@ from config_file import MAX_SIZE, ConfigError, parse
 from courses.course_section import NO_SECTION_CODE, CourseSection, section_code
 from courses.repo_course import parse_courses
 from data_table import Column, fold, join_keys
+from db import is_id
 from limits import Limits
 from problems.problem_config import ProblemConfig
 from problems.problem_controller import (ProblemController, choose_lang_server,
@@ -304,6 +305,14 @@ def test_section_code():
     assert section_code(CourseSection(year=0, term='', campus_code=0, number=1)) == '0000x00001'
     assert NO_SECTION_CODE == '0000x00000'
     assert CourseSection(year=2026, term='I', number=5).period() == '2026-I'
+
+@pytest.mark.parametrize('value, valid', [(1, True), (2**31 - 1, True), (2**31, False),
+    (10**20, False), (0, False), (-1, False), (True, False), ('1', False), (None, False),
+    (1.0, False)])
+def test_ids_of_rows(value, valid):
+    """ Ids out of the range of the integer columns, or that are not integers, are not ids
+    (#178) """
+    assert is_id(value) is valid
 
 # Data tables --------------------------------------------------------------------------------------
 

@@ -156,21 +156,17 @@ def test_sections_of_other_professors(client, make_user, course_repo, log_events
     assert not log_events('section_create')
 
 # Identifiers out of the range of the integer columns of PostgreSQL. Routes take them as <int:...>
-TOO_LARGE_IDS = ['2147483648', '99999999999999999999']
+TOO_LARGE_IDS = ['2147483648', '99999999999999999999', '0']
 
-@pytest.mark.xfail(reason='#178: ids beyond the integer columns answer 500')
 @pytest.mark.parametrize('number', TOO_LARGE_IDS)
 @pytest.mark.parametrize('action', ['', '/update', '/enroll'])
-@pytest.mark.server_errors
 def test_sections_out_of_range(client, professor, number, action):
     """ Sections with identifiers larger than the column are not found, as any missing row """
     client.login(professor)
     method = client.post if action else client.get
     assert method(f'/section/{number}{action}').status_code == 404
 
-@pytest.mark.xfail(reason='#178: ids beyond the integer columns answer 500')
 @pytest.mark.parametrize('number', TOO_LARGE_IDS)
-@pytest.mark.server_errors
 def test_professor_repos_out_of_range(client, professor, number):
     """ Professor repos with identifiers larger than the column are not found """
     client.login(professor)

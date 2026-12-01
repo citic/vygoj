@@ -358,6 +358,13 @@ def test_git_runs_without_hooks_of_the_repo(remote, run_job, data_folder, tmp_pa
     run_job('prof', 'pull', 1)
     assert not marker.exists()
 
+def test_jobs_of_repos_out_of_range(client, professor, run_job):
+    """ A job of manage.py with an id of a repo larger than the column fails as for a repo that
+    does not exist, without an error of the database (#178) """
+    assert client and professor
+    assert run_job('prof', 'pull', 2**40) == 1
+    assert job_state('pull', 'prof', 2**40)['message'] == 'failed'
+
 def test_jobs_of_other_users_folders(client, student, run_job, data_folder):
     """ The kind and username of a job never make a path out of the folder of its user """
     assert client and student and run_job

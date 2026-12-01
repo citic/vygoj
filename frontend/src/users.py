@@ -12,7 +12,7 @@ import wtforms
 from wtforms import validators
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import db
+from db import db, is_id
 from activity_log import ROLE_LETTERS, log_event
 from forms import choices
 from repos.git_repo import GitError
@@ -168,7 +168,7 @@ class User(db.Model):
     def find(user_id: int) -> 'User | None':
         """ Return the user of the given id, or None. Ids out of the range of the column are None,
         instead of an error of the database """
-        if not isinstance(user_id, int) or not 0 < user_id < 2**31:
+        if not is_id(user_id):
             return None
         return db.session.get(User, user_id)
 

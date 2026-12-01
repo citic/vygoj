@@ -29,7 +29,7 @@ from sqlalchemy.exc import IntegrityError
 
 from config_file import ConfigError
 from courses.course_config import CourseConfig
-from db import db
+from db import db, is_id
 from repos.git_repo import (COMMIT_PATTERN, JOBS_FOLDER, MAX_URL_LENGTH, GitError, GitRepo,
     check_ssh_url, user_folder)
 from repos.ssh_key import SSH_FOLDER
@@ -93,7 +93,10 @@ class ProfessorRepo(db.Model):
 
     @staticmethod
     def find(username: str, repo_id: int) -> 'ProfessorRepo | None':
-        """ Return the repo of the given id if it belongs to the user, or None """
+        """ Return the repo of the given id if it belongs to the user, or None. Ids out of the range
+        of the column are None, instead of an error of the database (#178) """
+        if not is_id(repo_id):
+            return None
         return db.session.scalar(db.select(ProfessorRepo).join(ProfessorRepo.user)
             .where(User.username == username, ProfessorRepo.id == repo_id))
 

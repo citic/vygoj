@@ -15,3 +15,12 @@ NAMING_CONVENTION = {
 # The database object maps Python objects to DB's tuples (ORM, object-relational mapping)
 # This is a global object available to all sources. It is initialized in main.py
 db = SQLAlchemy(metadata=MetaData(naming_convention=NAMING_CONVENTION))
+
+# Largest id of the rows, the largest value of the integer columns of PostgreSQL
+MAX_ID = 2**31 - 1
+
+def is_id(value) -> bool:
+    """ True if the value may be the id of a row. Ids come from URLs (<int:...>), which take
+    integers of any size, and a query with one out of the range of the column fails, instead of
+    finding nothing """
+    return isinstance(value, int) and not isinstance(value, bool) and 0 < value <= MAX_ID
