@@ -141,7 +141,7 @@ def test_languages(page: Page, professor, course_repo, backend):
     page.goto('/problem/CI0112/echo')
     editor_code(page)
     page.click('.language_menu > button')
-    page.click('#languages input[value="Python"]')
+    page.click('#languages label:has-text("Python")')
     expect(page.locator('#language_name')).to_have_text('Python')
     assert editor_code(page) == ''
     set_editor_code(page, 'print(input())\n')
@@ -149,18 +149,33 @@ def test_languages(page: Page, professor, course_repo, backend):
     assert backend.submissions[0]['solution']['language'] == 'Python'
     assert list(backend.submissions[0]['solution']['files']) == ['solution.py']
 
-@pytest.mark.xfail(reason='#186: clicking the text of an option of a menu of the editor closes it')
+@pytest.mark.parametrize('way', ['text', 'radio', 'keyboard'])
 @pytest.mark.parametrize('menu, option', [('.language_menu', 'Python'),
     ('.layout_menu', 'Statement on the left')])
-def test_options_of_menus_by_their_text(page: Page, course_repo, menu, option):
-    """ Clicking the text of an option of a menu of the toolbar chooses it, as clicking its radio
-    button does """
+def test_menus_of_the_editor(page: Page, course_repo, menu, option, way):
+    """ An option of a menu of the toolbar is chosen by a click on its text or its radio button
+    (#186), or by the arrows and Enter, and the menu closes """
     log_in(page, course_repo.professor)
     page.goto('/problem/CI0112/echo')
     editor_code(page)
-    page.click(f'{menu} > button')
+    button = page.locator(f'{menu} > button')
+    button.click()
+    expect(button).to_have_attribute('aria-expanded', 'true')
     checked = page.evaluate(f'document.querySelector("{menu} input:checked")?.value')
-    page.click(f'{menu} label:has-text("{option}")')
+    label = page.locator(f'{menu} label:has-text("{option}")')
+    if way == 'text':
+        label.click()
+    elif way == 'radio':
+        label.locator('input').click()
+    else:
+        # The arrows go through the options, from the chosen one, which has the focus
+        for _ in range(len(page.locator(f'{menu} label').all())):
+            focused = 'document.activeElement.closest("label")?.textContent ?? ""'
+            if option in page.evaluate(focused):
+                break
+            page.keyboard.press('ArrowDown')
+        page.keyboard.press('Enter')
+    expect(button).to_have_attribute('aria-expanded', 'false')
     assert page.evaluate(f'document.querySelector("{menu} input:checked")?.value') != checked
 
 def test_test_cases_of_the_student(problem_page: Page, backend):

@@ -68,6 +68,10 @@ class EditorToolbar extends HTMLElement {
       button.ariaExpanded = 'true';
       (form.querySelector(':checked') ?? form.querySelector('input'))?.focus();
     });
+    // Pressing the mouse on an option keeps the focus in the menu too: the text of an option is a
+    // label, which takes no focus, so the focus would leave the menu and close it before the click,
+    // which would not reach the option
+    form.addEventListener('mousedown', (event) => event.preventDefault());
     // Arrows also click the radio buttons that they check, but without a count of clicks (detail)
     form.addEventListener('click', (event) => event.detail > 0 && close(editor()));
     form.addEventListener('keydown', (event) => {
