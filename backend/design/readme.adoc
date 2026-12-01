@@ -48,7 +48,7 @@ Java requires a public class to be in a file of its name, so the main class of a
 
 Alecci is a pseudo-language for teaching concurrent programming. Its compiler translates the solution to LLVM IR and links it with clang into a native executable, so `gdb` counts its threads, and valgrind works on it. The compiler enables ThreadSanitizer by default, but TSan creates a thread of its own, which `gdb` would count, so the backend passes `--no-tsan` unless the problem asks for `tsan`; `asan` becomes `--use-asan`, and `ubsan` and `lint` are ignored. The compiler writes status lines on every compilation (`Compiling with thread sanitizer support`, `Compilation successful! ...`), which the backend removes from the compiler output, and it exits with status 0 even when clang fails, so the backend checks that the executable exists after compiling (for every language that creates a file). The engine installs it from PyPI in a virtual environment (`/opt/alecci`), with its major version fixed (`alecci~=1.8`); rebuild the image to get its fixes.
 
-To support a new language, install its compiler in the image (`engine/Dockerfile`), add it to `LANGUAGE_DEFAULTS`, and add its default code to the frontend (see the link:../../frontend/design/readme.adoc#default_code[frontend design]).
+To support a new language, install its compiler in the image (`engine/Dockerfile`), add it to `LANGUAGE_DEFAULTS`, to `LANGUAGE_EXTENSIONS` and `SOLUTION_EXTENSIONS` of `common/vyg/constants.py`, and its default code and files to the frontend (see the link:../../frontend/design/readme.adoc#default_code[frontend design]). `test_units.py` checks that every language of `LANGUAGE_EXTENSIONS` runs here: a problem without languages offers all of them.
 
 
 [[engine]]

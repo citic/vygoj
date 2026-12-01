@@ -32,6 +32,14 @@ def fake_commands(job:Execution, *outputs:tuple) -> unittest.mock.Mock:
     job._run_in_container = fake
     return fake
 
+def test_every_language_of_vyg_runs():
+    """ Every language of VygOJ (vyg.LANGUAGE_EXTENSIONS), which the frontend offers in the problems
+    without languages, runs in the backend, with the extensions of its files (#182) """
+    assert set(vyg.LANGUAGE_EXTENSIONS.values()) == set(execution.LANGUAGE_DEFAULTS)
+    assert set(vyg.SOLUTION_EXTENSIONS) == set(execution.LANGUAGE_DEFAULTS)
+    for language, default in execution.LANGUAGE_DEFAULTS.items():
+        assert default.source_file.endswith(f'.{vyg.EXTENSION_LANGUAGES[language]}'), language
+
 @pytest.mark.parametrize('value, expected', [
     (5, 5), (2.5, 2.5), (-1, 0), (11, 10), (True, 7), ('5', 7), (None, 7), ([5], 7),
     (math.nan, 7), (math.inf, 7), (-math.inf, 7), (10**400, 7), (-10**400, 7),

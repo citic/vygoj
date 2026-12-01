@@ -20,14 +20,15 @@ MAX_THREADS = 2**15
 # JSON can carry
 MAX_POINTS = 1_000_000
 
-# Map file extensions to supported programming languages
+# Map file extensions to supported programming languages: the ones that the backend runs
+# (LANGUAGE_DEFAULTS of backend/src/execution.py). A problem without languages has all of them, so
+# a language is added here when the backend runs it and the frontend has its default code and files
+# (see "Default code" in frontend/design/readme.adoc); the tests of both check it
 LANGUAGE_EXTENSIONS = {
     'ale': 'Alecci',
     'c': 'C',
     'cpp': 'C++',
     'java': 'Java',
-    'js': 'JavaScript',
-    'kt': 'Kotlin',
     'py': 'Python',
 }
 

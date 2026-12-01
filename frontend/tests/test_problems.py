@@ -323,8 +323,6 @@ def test_backend_error_status(teaching, monkeypatch):
     monkeypatch.setattr('problems.problem_controller.requests.post', post)
     assert run(teaching).status_code == 502
 
-@pytest.mark.xfail(reason='#182: JavaScript and Kotlin are languages that nothing runs')
-@pytest.mark.server_errors
 def test_problems_without_languages(teaching, course_repo, backend):
     """ A problem whose course and folder name no languages has the languages that VygOJ runs,
     and the runs in each of them are saved """

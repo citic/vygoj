@@ -74,10 +74,6 @@ const monacoLanguageFor = {
   'c++': 'cpp',
   cpp: 'cpp',
   java: 'java',
-  javascript: 'javascript',
-  js: 'javascript',
-  kotlin: 'kotlin',
-  kt: 'kotlin',
   python: 'python',
   py: 'python',
 };

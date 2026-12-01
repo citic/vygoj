@@ -20,12 +20,13 @@ FRONTEND_FOLDER = os.path.dirname(conftest.SOURCE_FOLDER)
 VYG_JS = os.path.join(FRONTEND_FOLDER, 'static', 'js', 'vyg.js')
 TRANSLATIONS_FOLDER = os.path.join(FRONTEND_FOLDER, 'translations')
 
-def js_object(name: str) -> dict:
-    """ Return the object literal of a constant of vyg.js, e.g. MAIN_FILES, as a dictionary """
-    with open(VYG_JS, encoding='utf-8') as file:
+def js_object(name: str, path: str = VYG_JS) -> dict:
+    """ Return the object literal of a constant of a script (vyg.js by default), e.g. MAIN_FILES, as
+    a dictionary """
+    with open(path, encoding='utf-8') as file:
         code = file.read()
-    match = re.search(rf'export const {name} = (?:new Enum\()?(\{{.*?\}})', code, re.DOTALL)
-    assert match, f'vyg.js has no {name}'
+    match = re.search(rf'(?:export )?const {name} = (?:new Enum\()?(\{{.*?\}})', code, re.DOTALL)
+    assert match, f'{os.path.basename(path)} has no {name}'
     # The keys of a JavaScript object without quotes become strings of Python
     literal = re.sub(r'^(\s*)([A-Za-z_]\w*):', r"\1'\2':", match[1], flags=re.MULTILINE)
     return ast.literal_eval(literal.replace('[]', '()'))
@@ -61,7 +62,6 @@ def test_main_files_have_the_extension_of_their_language():
         assert name.rpartition('.')[2] == vyg.EXTENSION_LANGUAGES[language]
     assert set(main_files) == set(vyg.SOLUTION_EXTENSIONS)
 
-@pytest.mark.xfail(reason='#182: JavaScript and Kotlin are languages that nothing runs')
 def test_every_language_is_supported():
     """ Every language of VygOJ, which a problem without languages enables, has default code, a
     main file and extensions in the browser, and extensions in the student repo """
@@ -72,6 +72,12 @@ def test_every_language_is_supported():
         assert language in main_files, language
         assert language in vyg.SOLUTION_EXTENSIONS, language
         assert solution_extensions(language), language
+
+def test_languages_of_the_editor():
+    """ The code editor knows every language of VygOJ, by its name or extension in lowercase, as
+    configuration files may write it (#182) """
+    problem_js = os.path.join(FRONTEND_FOLDER, 'static', 'js', 'problem', 'problem.js')
+    assert set(js_object('monacoLanguageFor', problem_js)) == set(vyg.LANGUAGE_NAMES)
 
 # Translations -------------------------------------------------------------------------------------
 

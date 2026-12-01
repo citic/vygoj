@@ -65,7 +65,7 @@ ABS_MAX_RUN_DURATION = 10
 DEF_MIN_RUN_DURATION = 0
 DEF_MAX_RUN_DURATION = {
     'C': 2, 'C++': 2,
-    'Java': 4, 'JavaScript': 4, 'Kotlin': 4,
+    'Java': 4,
     'Alecci': 6, 'Python': 6,
 }
 # Seconds of a whole submission: compiling and running all its test cases one after the other
