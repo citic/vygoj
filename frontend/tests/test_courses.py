@@ -303,17 +303,21 @@ def test_sections_with_students_keep_their_code(teaching, student):
     assert (section.year, section.term, section.campus_code, section.number, section.weeks) == (
         2026, 'II', 11, 1, 12)
 
-@pytest.mark.xfail(reason='#179: invalid locked fields of a section answer 500')
-@pytest.mark.parametrize('fields', [{ 'number': 'abc' }, { 'campus_code': 'ab' }])
-@pytest.mark.server_errors
-def test_locked_fields_that_are_not_numbers(teaching, student, fields):
-    """ A section with students ignores invalid values of its locked fields, as any other
-    value """
+@pytest.mark.parametrize('fields', [{ 'number': 'abc' }, { 'campus_code': 'ab' },
+    { 'number': '1 2' }, { 'number': '' }, { 'year': 'abc' }, { 'year': '1999' },
+    { 'term': 'IV' }, { 'number': 'abc', 'campus_code': 'x', 'year': '-', 'term': 'X' }])
+def test_locked_fields_that_are_not_valid(teaching, student, fields):
+    """ A section with students takes the values of its locked fields from itself, whatever a
+    request sends, also invalid ones, and saves its other fields (#179) """
     offer(teaching)
     section_id = sections()[0].id
     support.enroll(app, student, section_id)
-    response = teaching.post(f'/section/{section_id}', data={ **SECTION, **fields })
-    assert response.status_code in (200, 302)
+    response = teaching.post(f'/section/{section_id}', data={ **SECTION, **fields,
+        'weeks': '14' })
+    assert response.status_code == 302
+    section = sections()[0]
+    assert (section.year, section.term, section.campus_code, section.number, section.weeks) == (
+        2026, 'II', 11, 1, 14)
 
 def test_hidden_courses_cannot_be_offered(teaching, course_repo):
     """ A course that its repo does not have anymore is not offered again """

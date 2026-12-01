@@ -139,9 +139,9 @@ class SectionForm(flask_wtf.FlaskForm):
 
     def edit_one(self, locked: bool):
         """ Make the form edit a section that exists, with one number. If it is locked (the
-        section has students), the fields of the code of the section are read only: they are not
-        validated, and store_in() keeps the values of the section, also if a request sends
-        others """
+        section has students), the fields of the code of the section are read only: they take the
+        values of the section, whatever a request sends, also invalid ones (#179), so they are not
+        validated, and store_in() keeps the values of the section too """
         self.single = True
         self.locked = locked
         self.number.label.text = gettext('Section number')
@@ -150,6 +150,9 @@ class SectionForm(flask_wtf.FlaskForm):
         if locked:
             for name in SECTION_CODE_FIELDS:
                 field = getattr(self, name)
+                # The values of the section (the obj of the form), never the ones of the request
+                # nor their errors: a text that is not a number would fail int() later
+                field.data, field.raw_data, field.process_errors = field.object_data, [], []
                 field.validators = []
                 # A select has no read only state, so the term is disabled (not sent)
                 state = 'disabled' if isinstance(field, wtforms.SelectField) else 'readonly'
