@@ -86,8 +86,9 @@ The `Makefile` of the root folder is for development: it runs those rules in the
 (`common/make_config.py`, which adds the missing secrets to the `config/config.py` of the
 frontend and the language server, the same `LANG_SERVER_SECRET` in both), `make image`,
 `make rebuild`, and `make remove-images` handle the Docker images of the engine and the language
-server (rules of `common/docker.mk`), `make test` runs the tests of the backend, and
-`make update` pulls the code and rebuilds them. In
+server (rules of `common/docker.mk`), `make test` runs the tests of the layers of `TEST_LAYERS`
+(the backend and the frontend; add the language server when it has tests), and `make update`
+pulls the code and rebuilds them. In
 production each layer runs on its own, with a user of its own, as a systemd service
 (`vygoj-<layer>.service` in its folder, running section of `readme.adoc` and production section
 of `design/readme.adoc`).
@@ -109,8 +110,13 @@ of `design/readme.adoc`).
 - The backend has automated tests (`make test` in `backend/` or in the root folder, with Docker
   running and the engine image built; `make test-quick` runs the ones that need no Docker). Run
   them after changing the backend, its engine, or the shared `vyg` package, and add tests for new
-  behavior and fixed errors (see "Tests" in `backend/design/readme.adoc`). The frontend and the
-  language server have no automated tests yet. To test end to end: build the images of the engine
+  behavior and fixed errors (see "Tests" in `backend/design/readme.adoc`).
+- The frontend has automated tests too (`make test` in `frontend/` or in the root folder, with
+  PostgreSQL running; `make test-quick` runs the ones that need no database). They make a
+  temporary database and data folder, and answer the runs with a fake backend. Run them after
+  changing the frontend, its templates, its migrations, or the shared `vyg` package, and add tests
+  for new behavior and fixed errors (see `frontend/tests/readme.adoc`). The language
+  server has no automated tests yet. To test end to end: build the images of the engine
   and the language server (`make image` in the root folder, Docker running), start the three
   debug servers (`make` in the root folder, or `make` in each layer), and run a problem from its
   page in the browser.
@@ -188,6 +194,9 @@ that enables attacks or system crashes.
   does not render them in AsciiDoc yet), or SVG files for the kinds of diagrams that Mermaid does
   not draw, such as UML component diagrams. The diagrams of the root `readme.adoc` are in
   `docs/img/`.
+- The automated tests of a layer may have a third document for developers, `tests/readme.adoc`
+  (the frontend): how to run them, what they need, their fixtures, and how to add tests. Its
+  `design/readme.adoc` points to it.
 - When a change alters documented behavior, update the affected documentation in the same change:
   docstrings and comments of the modified code, the layer's `readme.adoc` and
   `design/readme.adoc`, and the root ones if commands, setup, or architecture change.

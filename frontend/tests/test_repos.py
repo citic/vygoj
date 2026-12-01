@@ -1,0 +1,369 @@
+""" Repositories section of the home page: the SSH key of each user, the origin of their student
+repo, its background jobs (zips and push), and the professor repos with their clones and pulls.
+Jobs run in the process of the test, with a fake process for their start, except one that runs
+manage.py as the server does; pulls clone a local repo instead of one of a Git host. See "Student
+repos", "Repositories section", and "Professor repositories and courses" in design/readme.adoc """
+import datetime
+import io
+import os
+import signal
+import stat
+import time
+import zipfile
+
+import pytest
+
+import conftest
+import support
+from courses.repo_course import RepoCourse
+from db import db
+from repos import professor_repo, repo_jobs
+from repos.professor_repo import ProfessorRepo
+from repos.repo_jobs import RepoJob
+from runs import Run
+
+app = conftest.app
+SOLUTION = { 'solution.c': 'int main() { return 0; }\n' }
+ORIGIN = 'git@github.com:ann/solutions.git'
+
+class FakeProcess:
+    """ A process of a job that ends at once, in place of subprocess.Popen() """
+    started = []
+
+    def __init__(self, args, **_):
+        FakeProcess.started.append(args)
+
+    def poll(self) -> int:
+        """ The process ended """
+        return 0
+
+@pytest.fixture(name='fake_processes')
+def fixture_fake_processes(monkeypatch) -> list:
+    """ Jobs start a fake process, and the test gets the commands they started """
+    FakeProcess.started = []
+    monkeypatch.setattr(repo_jobs.subprocess, 'Popen', FakeProcess)
+    return FakeProcess.started
+
+@pytest.fixture(name='run_job')
+def fixture_run_job(monkeypatch):
+    """ Return a function that runs a job in the process of the test, as manage.py repo-job does,
+    without lowering the priority of the tests """
+    monkeypatch.setattr(os, 'nice', lambda increment: 0)
+    handler = signal.getsignal(signal.SIGALRM)
+    def run_job(username: str, kind: str, repo_id: int = None) -> int:
+        with app.app_context():
+            job = RepoJob(username, kind, repo_id)
+            # The request that starts a job writes its state first
+            job.write_state(state='running', started=int(time.time()))
+            return job.run()
+    yield run_job
+    signal.signal(signal.SIGALRM, handler)
+
+def state(client) -> dict:
+    """ Return the state of the repos of the logged user """
+    response = client.get('/user/repo')
+    assert response.status_code == 200 and response.headers['Cache-Control'] == 'no-store'
+    return response.get_json()
+
+def run_solution(client):
+    """ Run the solution in the problem sum, so the student repo has a version """
+    response = client.post_json('/problem/CI0112/sum', { 'action': 'run', 'language': 'C',
+        'files': SOLUTION })
+    assert response.status_code == 200
+
+@pytest.fixture(name='solved')
+def fixture_solved(client, professor, course_repo, backend):
+    """ The professor, logged in, with a version of a solution in their student repo """
+    assert course_repo and backend
+    client.login(professor)
+    run_solution(client)
+    return client
+
+# State and SSH key --------------------------------------------------------------------------------
+
+def test_state_of_the_repos(client, student, professor, data_folder):
+    """ The section shows the info of the student repo, its jobs, and the public key of the user,
+    made once and readable only by the server; professor repos only for professors """
+    client.login(student)
+    repos = state(client)
+    assert repos['info'] == { 'commits': 0, 'problems': 0, 'lastCommit': None }
+    assert repos['origin'] == '' and repos['professorRepos'] is None
+    assert repos['jobs'] == { 'solutions': { 'state': 'none' }, 'history': { 'state': 'none' },
+        'push': { 'state': 'none' } }
+    assert repos['publicKey'].startswith('ssh-ed25519 ')
+    assert state(client)['publicKey'] == repos['publicKey']
+    private = data_folder / 'user' / 'ann' / 'ssh' / 'id_ed25519'
+    assert stat.S_IMODE(private.stat().st_mode) == 0o600
+    client.login(professor)
+    other = state(client)
+    assert other['professorRepos'] == [] and other['publicKey'] != repos['publicKey']
+
+def test_origin(client, student, log_events):
+    """ The origin is an SSH URL of a Git host, and the log keeps its host, not its path """
+    client.login(student)
+    response = client.post_json('/user/repo/origin', { 'origin': f'  {ORIGIN} ' })
+    assert response.status_code == 200 and response.get_json() == { 'origin': ORIGIN }
+    assert state(client)['origin'] == ORIGIN
+    assert log_events('repo_origin')[0]['data'] == { 'host': 'github.com' }
+    for origin in ('https://github.com/ann/x.git', 'git@evil.com:ann/x.git', '/tmp/repo', 42,
+            None, 'ext::sh -c touch% /tmp/pwned'):
+        response = client.post_json('/user/repo/origin', { 'origin': origin })
+        assert response.status_code == 400 and response.get_json() == {
+            'error': 'invalid_origin' }
+    assert state(client)['origin'] == ORIGIN
+    client.post_json('/user/repo/origin', { 'origin': '' })
+    assert state(client)['origin'] == ''
+
+# Jobs of the student repo -------------------------------------------------------------------------
+
+def test_start_jobs(client, student, fake_processes, log_events):
+    """ A job starts manage.py repo-job in the background, one of each kind at a time """
+    client.login(student)
+    response = client.post('/user/repo/solutions')
+    assert response.status_code == 202 and response.get_json()['state'] == 'running'
+    assert fake_processes[0][-3:] == ['repo-job', 'solutions', 'ann']
+    response = client.post('/user/repo/solutions')
+    assert response.status_code == 409 and response.get_json() == { 'error': 'running' }
+    assert client.post('/user/repo/history').status_code == 202
+    for kind in ('pull', 'hack', '..'):
+        assert client.post(f'/user/repo/{kind}').status_code == 404
+    assert [event['data'] for event in log_events('repo_job')] == [{ 'kind': 'solutions' },
+        { 'kind': 'history' }]
+
+def test_jobs_limits(client, student, fake_processes, monkeypatch):
+    """ A job starts a minute after the last start of its kind at least, and the server runs at
+    most REPO_MAX_JOBS jobs """
+    assert fake_processes is not None
+    client.login(student)
+    with app.app_context():
+        RepoJob('ann', 'push').write_state(state='done', started=int(time.time()),
+            finished=int(time.time()))
+    response = client.post('/user/repo/push')
+    assert response.status_code == 409 and response.get_json() == { 'error': 'too_soon' }
+    monkeypatch.setitem(app.config, 'REPO_MAX_JOBS', 0)
+    response = client.post('/user/repo/solutions')
+    assert response.status_code == 503 and response.get_json() == { 'error': 'busy' }
+
+def zip_names(response) -> list:
+    """ Return the names of the files of the zip of the response """
+    assert response.status_code == 200 and response.mimetype == 'application/zip'
+    with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+        return [name for name in archive.namelist() if not name.endswith('/')]
+
+def test_zip_jobs(solved, run_job):
+    """ The zips of the last solutions and of the history are made and downloaded """
+    assert run_job('prof', 'solutions') == 0 and run_job('prof', 'history') == 0
+    jobs = state(solved)['jobs']
+    assert jobs['solutions']['state'] == 'done' and jobs['solutions']['expires']
+    names = zip_names(solved.get('/user/repo/solutions.zip'))
+    assert names == ['CI0112/0000x00000/sum/src/solution.c']
+    names = zip_names(solved.get('/user/repo/history.zip'))
+    assert 'student_repo/CI0112/0000x00000/sum/src/solution.c' in names
+    assert 'student_repo/.git/HEAD' in names
+    assert not any('FETCH_HEAD' in name or '/logs/' in name for name in names)
+    assert solved.get('/user/repo/other.zip').status_code == 404
+
+def test_zips_of_old_versions_are_deleted(solved, run_job):
+    """ A new version of a solution makes the zip old: it is deleted, and made again """
+    run_job('prof', 'solutions')
+    with app.app_context():
+        db.session.execute(db.update(Run).values(started=Run.started
+            - datetime.timedelta(seconds=10)))
+        db.session.commit()
+    solved.post_json('/problem/CI0112/sum', { 'action': 'run', 'language': 'C',
+        'files': { 'solution.c': 'int main() { return 1; }' } })
+    assert state(solved)['jobs']['solutions'] == { 'state': 'none' }
+    assert solved.get('/user/repo/solutions.zip').status_code == 404
+
+def test_jobs_of_an_empty_repo(client, student, run_job):
+    """ A repo without solutions has nothing to zip nor push """
+    client.login(student)
+    client.get('/user/repo')
+    assert run_job('ann', 'solutions') == 1
+    assert state(client)['jobs']['solutions']['message'] == 'empty'
+    assert client.get('/user/repo/solutions.zip').status_code == 404
+
+def test_push_without_origin(solved, run_job):
+    """ A push needs an origin """
+    assert run_job('prof', 'push') == 1
+    assert state(solved)['jobs']['push']['message'] == 'no_origin'
+
+def test_interrupted_jobs(client, student):
+    """ A job that says it runs, but whose process holds no lock after starting, was
+    interrupted """
+    client.login(student)
+    with app.app_context():
+        RepoJob('ann', 'history').write_state(state='running', started=int(time.time()) - 60)
+    job = state(client)['jobs']['history']
+    assert (job['state'], job['message']) == ('failed', 'interrupted')
+
+def test_job_process(solved, data_folder, monkeypatch):
+    """ A job runs in its own process, manage.py repo-job, as in the server """
+    config = data_folder.parent / 'config.py'
+    conftest.write_config(str(config), { **conftest.SETTINGS, 'DATA_FOLDER': str(data_folder) })
+    monkeypatch.setenv('VYGOJ_CONFIG', str(config))
+    assert solved.post('/user/repo/solutions').status_code == 202
+    for _ in range(300):
+        jobs = state(solved)['jobs']
+        if jobs['solutions']['state'] != 'running':
+            break
+        time.sleep(0.1)
+    assert jobs['solutions']['state'] == 'done', (data_folder / 'user' / 'prof' / 'jobs' /
+        'solutions.log').read_text()
+    assert zip_names(solved.get('/user/repo/solutions.zip')) == [
+        'CI0112/0000x00000/sum/src/solution.c']
+
+# Professor repos ----------------------------------------------------------------------------------
+
+def professor_repos() -> list:
+    """ Return the (url, folder) of the professor repos """
+    with app.app_context():
+        return db.session.execute(db.select(ProfessorRepo.url, ProfessorRepo.folder)
+            .order_by(ProfessorRepo.id)).all()
+
+def test_add_professor_repos(client, professor, fake_processes, log_events, monkeypatch):
+    """ A professor adds repos with SSH URLs of the Git hosts, and their clones start """
+    client.login(professor)
+    response = client.post_json('/user/repo/professor', { 'url': 'git@github.com:prof/c.git' })
+    assert response.status_code == 201 and response.get_json() == { 'id': 1 }
+    assert fake_processes[0][-4:] == ['repo-job', 'pull', 'prof', '1']
+    assert log_events('professor_repo')[0]['data'] == { 'repo_id': 1, 'host': 'github.com' }
+    for url, error in [('https://github.com/prof/c.git', 'invalid_url'),
+            ('git@github.com:prof/c.git', 'duplicate_name'),
+            ('git@gitlab.com:other/c', 'duplicate_name'),
+            ('git@github.com:prof/student_repo.git', 'reserved_name'),
+            ('git@github.com:prof/jobs', 'reserved_name'),
+            ('git@github.com:prof/.hidden', 'invalid_name'), (None, 'invalid_url')]:
+        response = client.post_json('/user/repo/professor', { 'url': url })
+        assert response.status_code == 400 and response.get_json() == { 'error': error }, url
+    monkeypatch.setattr(professor_repo, 'MAX_PROFESSOR_REPOS', 1)
+    response = client.post_json('/user/repo/professor', { 'url': 'git@github.com:prof/d.git' })
+    assert response.get_json() == { 'error': 'too_many' }
+    assert professor_repos() == [('git@github.com:prof/c.git', 'c')]
+
+def test_pull_professor_repos(client, professor, make_user, fake_processes, log_events):
+    """ The button of a repo saves its URL if it changed, keeping its folder, and pulls it; other
+    professors cannot pull it """
+    assert fake_processes is not None
+    client.login(professor)
+    client.post_json('/user/repo/professor', { 'url': 'git@github.com:prof/c.git' })
+    with app.app_context():
+        RepoJob('prof', 'pull', 1).write_state(state='done', started=0, finished=0)
+    response = client.post_json('/user/repo/professor/1', { 'url': 'git@gitlab.com:prof/new' })
+    assert response.status_code == 202
+    assert professor_repos() == [('git@gitlab.com:prof/new', 'c')]
+    assert len(log_events('professor_repo')) == 2
+    assert client.post_json('/user/repo/professor/1', { 'url': 'file:///etc' }) \
+        .status_code == 400
+    assert client.post_json('/user/repo/professor/1', {}).status_code == 400
+    client.login(make_user('other', roles=('professor',)))
+    assert client.post_json('/user/repo/professor/1', { 'url': 'git@gitlab.com:prof/new' }) \
+        .status_code == 404
+
+@pytest.fixture(name='remote')
+def fixture_remote(tmp_path, professor, monkeypatch):
+    """ A local repo with the sample course, as the remote of a professor repo, which pulls may
+    clone in the tests: the file protocol is allowed, instead of SSH only """
+    path = tmp_path / 'remote'
+    path.mkdir()
+    support.write_files(str(path), support.SAMPLE_FILES)
+    support.git(str(path), 'init', '--quiet', '--initial-branch=main')
+    support.git(str(path), 'add', '--all')
+    support.git(str(path), 'commit', '--quiet', '-m', 'Courses')
+    monkeypatch.setattr(professor_repo, 'REMOTE_OPTIONS', ('-c', 'protocol.allow=always',
+        '-c', 'core.symlinks=false', '-c', 'submodule.recurse=false'))
+    with app.app_context():
+        db.session.add(ProfessorRepo(user_id=professor.id, url=str(path), folder='courses'))
+        db.session.commit()
+    return path
+
+def job_state(kind: str = 'pull', username: str = 'prof', repo_id: int = 1) -> dict:
+    """ Return the state of a job """
+    with app.app_context():
+        return RepoJob(username, kind, repo_id).state()
+
+def test_clone_and_pull(remote, run_job, data_folder):
+    """ A pull job clones the repo, finds its courses, and later pulls its changes as they are in
+    the remote. Symbolic links are checked out as plain files """
+    assert run_job('prof', 'pull', 1) == 0
+    assert job_state() | { 'started': 0, 'finished': 0 } == { 'state': 'done', 'started': 0,
+        'finished': 0, 'message': 'cloned', 'courses': 1, 'skipped': [], 'invalid': 0 }
+    clone = data_folder / 'user' / 'prof' / 'courses'
+    assert (clone / 'intro' / 'sum' / 'problem.md').is_file()
+    os.symlink('/etc/passwd', remote / 'passwd')
+    (remote / 'vygoj.json').write_text('{"c": {"type": "course", "name": "CI0113",'
+        ' "contents": []}}')
+    support.git(str(remote), 'add', '--all')
+    support.git(str(remote), 'commit', '--quiet', '-m', 'Other course')
+    (clone / 'local.txt').write_text('a file that is not in the repo')
+    assert run_job('prof', 'pull', 1) == 0
+    assert job_state()['message'] == 'pulled'
+    assert not (clone / 'passwd').is_symlink() and (clone / 'passwd').read_text() == '/etc/passwd'
+    assert not (clone / 'local.txt').exists()
+    with app.app_context():
+        assert [course.name for course in RepoCourse.all_courses()] == ['CI0113']
+
+@pytest.mark.parametrize('change, message', [('size', 'too_big'), ('catalog', 'no_catalog'),
+    ('branch', 'no_main')])
+def test_failed_clones(remote, run_job, monkeypatch, change, message):
+    """ A clone too big is removed, a repo without configuration file has no courses, and a repo
+    without main branch is not cloned """
+    if change == 'size':
+        monkeypatch.setitem(app.config, 'PROFESSOR_REPO_MAX_SIZE', 1000)
+    elif change == 'catalog':
+        support.git(str(remote), 'rm', '--quiet', 'vygoj.json')
+        support.git(str(remote), 'commit', '--quiet', '-m', 'No courses')
+    else:
+        support.git(str(remote), 'branch', '--quiet', '-m', 'main', 'master')
+    assert run_job('prof', 'pull', 1) == 1
+    assert job_state()['message'] == message
+    assert support.count(app, RepoCourse) == 0
+    if change != 'catalog':
+        assert not os.path.exists(os.path.join(app.config['DATA_FOLDER'], 'user', 'prof',
+            'courses'))
+
+def test_pull_too_big_goes_back(remote, run_job, monkeypatch, data_folder):
+    """ A pull that makes the clone too big goes back to the commit before it """
+    run_job('prof', 'pull', 1)
+    clone = data_folder / 'user' / 'prof' / 'courses'
+    before = support.git(str(clone), 'rev-parse', 'HEAD')
+    (remote / 'big.txt').write_bytes(os.urandom(200000))
+    support.git(str(remote), 'add', '--all')
+    support.git(str(remote), 'commit', '--quiet', '-m', 'Big file')
+    size = sum(path.stat().st_size for path in clone.rglob('*') if path.is_file())
+    monkeypatch.setitem(app.config, 'PROFESSOR_REPO_MAX_SIZE', size + 1000)
+    assert run_job('prof', 'pull', 1) == 1
+    assert job_state()['message'] == 'too_big'
+    assert support.git(str(clone), 'rev-parse', 'HEAD') == before
+
+def test_clone_does_not_follow_a_link(remote, run_job, data_folder, tmp_path):
+    """ A folder of a repo that is a symbolic link is never pulled, so a pull never resets other
+    files of the server """
+    elsewhere = tmp_path / 'elsewhere'
+    elsewhere.mkdir()
+    (data_folder / 'user' / 'prof').mkdir(parents=True)
+    os.symlink(elsewhere, data_folder / 'user' / 'prof' / 'courses')
+    assert remote and run_job('prof', 'pull', 1) == 1
+    assert not list(elsewhere.iterdir())
+
+def test_git_runs_without_hooks_of_the_repo(remote, run_job, data_folder, tmp_path):
+    """ Hooks of a clone never run """
+    run_job('prof', 'pull', 1)
+    marker = tmp_path / 'hook_ran'
+    hook = data_folder / 'user' / 'prof' / 'courses' / '.git' / 'hooks' / 'post-checkout'
+    hook.parent.mkdir(exist_ok=True)
+    hook.write_text(f'#!/bin/sh\ntouch {marker}\n')
+    hook.chmod(0o755)
+    support.git(str(remote), 'commit', '--quiet', '--allow-empty', '-m', 'Empty')
+    run_job('prof', 'pull', 1)
+    assert not marker.exists()
+
+def test_jobs_of_other_users_folders(client, student, run_job, data_folder):
+    """ The kind and username of a job never make a path out of the folder of its user """
+    assert client and student and run_job
+    with app.app_context():
+        for kind, repo_id in (('../x', None), ('pull', None), ('solutions', 1), ('pull', -1),
+                ('pull', True)):
+            with pytest.raises(ValueError):
+                RepoJob('ann', kind, repo_id)
+    assert not (data_folder / 'x').exists()

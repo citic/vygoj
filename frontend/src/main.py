@@ -113,10 +113,13 @@ FILE_CSP = {
     'sandbox': '',
 }
 
-# Load the default configuration, and replace it with the settings of this server, if any. Every
-# setting is defined in defaults.py, so the code needs no fallback values
+# Load the default configuration, and replace it with the settings of this server, if any: the file
+# of the VYGOJ_CONFIG environment variable, or else config/config.py. Every setting is defined in
+# defaults.py, so the code needs no fallback values. The tests use a file of their own, with a
+# temporary database and data folder, which the processes started by the frontend (e.g. manage.py
+# repo-job) inherit with the environment
 app.config.from_pyfile(os.path.join(app_path, 'config/defaults.py'))
-config_file = os.path.join(app_path, 'config/config.py')
+config_file = os.environ.get('VYGOJ_CONFIG') or os.path.join(app_path, 'config/config.py')
 app.config.from_pyfile(config_file, silent=True)
 
 # The key that signs session cookies. The session holds the logged user and their role, so anyone

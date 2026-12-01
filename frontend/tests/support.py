@@ -1,0 +1,286 @@
+""" Helpers of the tests of the frontend, used by the fixtures of conftest.py and by the tests: the
+users of the tests, a test client that sends the CSRF token as the pages do, a fake backend that
+answers the runs, and professor repos made in the data folder of a test, with a sample course """
+import dataclasses
+import html
+import json
+import os
+import re
+import secrets
+import subprocess
+
+import flask.testing
+import itsdangerous
+import requests
+
+import vyg
+from courses.course_section import CourseSection, Enrollment
+from courses.repo_course import RepoCourse, parse_courses, sync_courses
+from db import db
+from repos.git_repo import user_folder
+from repos.professor_repo import ProfessorRepo
+from users import password_stamp
+
+# Address of the frontend in the requests of the tests. HTTPS, as in production: Talisman redirects
+# HTTP to HTTPS, and the session cookie is Secure
+BASE_URL = 'https://localhost'
+# Seconds that the git commands of the tests may take
+GIT_TIMEOUT = 30
+
+# Users --------------------------------------------------------------------------------------------
+
+@dataclasses.dataclass
+class TestUser:
+    """ A user that a test added to the database, with its password in plain text """
+    __test__ = False
+    id: int
+    username: str
+    password: str | None
+    roles: list
+    fullname: str
+    password_hash: str | None
+
+    def session(self) -> dict:
+        """ Return the user of the session of this user logged in, as start_session() makes it """
+        return {
+            'email': self.username, 'fullname': self.fullname, 'roles': self.roles,
+            'color_scheme': 'default', 'font': 'anaheim', 'language': 'default',
+            'password_stamp': password_stamp(self.password_hash),
+        }
+
+# Client -------------------------------------------------------------------------------------------
+
+class Client(flask.testing.FlaskClient):
+    """ Test client of the frontend. Requests go to BASE_URL, and POST requests carry the CSRF token
+    of the session and a Referer of the site, as the forms and scripts of the pages send them,
+    unless csrf=False """
+
+    def open(self, *args, csrf: bool = True, **kwargs):
+        """ Send a request, see FlaskClient.open() """
+        if args and isinstance(args[0], str):
+            kwargs.setdefault('base_url', BASE_URL)
+            if csrf and kwargs.get('method') == 'POST':
+                kwargs['headers'] = { 'X-CSRFToken': self.csrf_token(),
+                    'Referer': f'{BASE_URL}/', **(kwargs.get('headers') or {}) }
+        return super().open(*args, **kwargs)
+
+    def csrf_token(self) -> str:
+        """ Return the CSRF token of the session, as Flask-WTF makes it for the pages """
+        with self.session_transaction(base_url=BASE_URL) as session:
+            raw = session.setdefault('csrf_token', secrets.token_hex(20))
+        secret_key = self.application.config['SECRET_KEY']
+        return itsdangerous.URLSafeTimedSerializer(secret_key, salt='wtf-csrf-token').dumps(raw)
+
+    def login(self, user: TestUser):
+        """ Log the user in, as a login with its password does, without the time of its hash """
+        with self.session_transaction(base_url=BASE_URL) as session:
+            session['user'] = user.session()
+
+    def logout(self):
+        """ End the session """
+        with self.session_transaction(base_url=BASE_URL) as session:
+            session.clear()
+
+    def post_json(self, url: str, body, **kwargs):
+        """ Send the body as JSON in a POST request, as the scripts of the pages do """
+        return self.post(url, data=json.dumps(body), content_type='application/json', **kwargs)
+
+    def flashes(self) -> list:
+        """ Return the messages that the next page will show, as (category, message) """
+        with self.session_transaction(base_url=BASE_URL) as session:
+            return list(session.get('_flashes', []))
+
+# Backend ------------------------------------------------------------------------------------------
+
+def passed_result(submission: dict) -> dict:
+    """ Return the ExecutionResult of a backend that passed every test case of the submission """
+    tests = submission['problem']['tests']
+    return { 'status': vyg.Status.PASSED.value, 'passedTestCount': len(tests),
+        'results': [{ 'status': vyg.Status.PASSED.value, 'wallTime': 0.01 } for _ in tests] }
+
+class FakeBackend:
+    """ Answers the runs that the frontend sends to its backends, in place of requests.post(), and
+    keeps what it received. answer is a function that receives the submission and returns the
+    ExecutionResult as a dictionary, or a text (any answer of a broken backend), or raises an
+    exception, e.g. requests.ConnectionError for a backend that is down """
+
+    def __init__(self):
+        self.submissions = []
+        self.requests = []
+        self.answer = passed_result
+
+    def post(self, uri: str, data: bytes = None, headers: dict = None, timeout=None):
+        """ Receive a submission, as requests.post() """
+        submission = json.loads(data.decode('utf-8'))
+        self.submissions.append(submission)
+        self.requests.append({ 'uri': uri, 'headers': headers, 'timeout': timeout })
+        result = self.answer(submission)
+        response = requests.Response()
+        response.status_code = 200
+        response.headers['Content-Type'] = 'application/json'
+        response._content = (result if isinstance(result, str) # pylint: disable=protected-access
+            else json.dumps(result)).encode('utf-8')
+        return response
+
+# Course repos -------------------------------------------------------------------------------------
+
+# Files of the sample course repo: a course CI0112 with a section and three problems. sum has test
+# cases of files, the second one hidden and worth 2 points; echo has none, so students write its
+# input; and picture has a statement with HTML that the sanitizer cleans and an image
+SAMPLE_CATALOG = {
+    'progra1': {
+        'type': 'course', 'name': 'CI0112', 'title': 'Programming I', 'languages': ['c', 'py'],
+        'description': 'Introduction to programming', 'image': 'img/course.svg',
+        'contents': [{
+            'type': 'section', 'folder': 'intro', 'name': 'intro', 'title': 'Introduction',
+            'contents': [
+                { 'type': 'problem', 'folder': 'sum', 'title': 'Sum of two numbers' },
+                { 'type': 'problem', 'folder': 'echo', 'title': 'Echo' },
+                { 'type': 'problem', 'folder': 'picture', 'title': 'Picture' },
+            ],
+        }],
+    },
+}
+SAMPLE_FILES = {
+    'vygoj.json': json.dumps(SAMPLE_CATALOG, indent=2),
+    'img/course.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    'intro/sum/problem.md': '# Sum\n\nWrite the sum of two numbers.\n',
+    'intro/sum/vygoj.json': json.dumps({ 'tests': { '002': { 'hidden': True, 'points': 2 } } }),
+    'intro/sum/tests/input001.txt': '1 2\n',
+    'intro/sum/tests/output001.txt': '3\n',
+    'intro/sum/tests/input002.txt': '20 22\n',
+    'intro/sum/tests/output002.txt': '42\n',
+    'intro/sum/initial/solution.c': '// Sum two numbers\n',
+    'intro/sum/solutions/solution.c': '// The solution of the professor, never served\n',
+    'intro/echo/problem.md': '# Echo\n\nWrite what you read.\n',
+    'intro/picture/problem.html': ('<h1>Picture</h1><p id="intro">See <img src="img/a.png"'
+        ' alt="A picture"> and <a href="#intro">this</a>.</p><script>alert(1)</script>'
+        '<p onclick="alert(2)">Click</p><iframe src="https://example.com"></iframe>'),
+    'intro/picture/img/a.png': '\x89PNG fake image',
+    'intro/picture/tests/input001.txt': '',
+    'intro/picture/tests/output001.txt': 'picture\n',
+}
+SAMPLE_COURSE = 'CI0112'
+
+def git(folder: str, *args) -> str:
+    """ Run a git command of the tests in the folder, without the git config of the developer, and
+    return its output """
+    process = subprocess.run(['git', '-C', folder, *args], capture_output=True, text=True,
+        check=True, timeout=GIT_TIMEOUT, env={ **os.environ, 'GIT_CONFIG_GLOBAL': os.devnull,
+        'GIT_CONFIG_NOSYSTEM': '1', 'GIT_AUTHOR_NAME': 'Professor',
+        'GIT_AUTHOR_EMAIL': 'professor@example.com', 'GIT_COMMITTER_NAME': 'Professor',
+        'GIT_COMMITTER_EMAIL': 'professor@example.com' })
+    return process.stdout.strip()
+
+def write_files(folder: str, files: dict):
+    """ Write the files ({path: text or bytes}) in the folder, making their folders """
+    for path, content in files.items():
+        full_path = os.path.join(folder, path)
+        os.makedirs(os.path.dirname(full_path), exist_ok=True)
+        mode = 'wb' if isinstance(content, bytes) else 'w'
+        with open(full_path, mode, **({} if isinstance(content, bytes)
+                else { 'encoding': 'utf-8' })) as file:
+            file.write(content)
+
+class CourseRepoBuilder:
+    """ A professor repo whose clone is made in the data folder of the test, as a pull job leaves
+    it, without SSH nor a Git host: the repo, its clone with the files, and the prepared courses
+    of its configuration file. Each method uses an app context of its own, so tests call them
+    out of app contexts, as the requests of their clients """
+
+    def __init__(self, app: flask.Flask, professor: TestUser, files: dict,
+            folder: str = 'courses'):
+        """ Add the repo of the professor with the files, commit them, and sync its courses """
+        self.app = app
+        self.professor = professor
+        with app.app_context():
+            repo = ProfessorRepo(user_id=professor.id, folder=folder,
+                url=f'git@github.com:{professor.username}/{folder}.git')
+            db.session.add(repo)
+            db.session.commit()
+            self.repo_id = repo.id
+            self.path = os.path.join(user_folder(professor.username), folder)
+        self.username = professor.username
+        os.makedirs(self.path)
+        git(self.path, 'init', '--quiet', '--initial-branch=main')
+        self.commit(files)
+
+    def commit(self, files: dict, removed: tuple = ()) -> str:
+        """ Commit the files ({path: text}) and remove the removed paths, then sync the courses as
+        a pull does. Return the new commit """
+        write_files(self.path, files)
+        for path in removed:
+            git(self.path, 'rm', '--quiet', '-r', '--', path)
+        git(self.path, 'add', '--all')
+        git(self.path, 'commit', '--quiet', '--allow-empty', '-m', 'Change the courses')
+        self.sync()
+        return self.head()
+
+    def sync(self) -> list:
+        """ Sync the courses of the repo with its configuration file, as a pull job does. Return
+        the names of the skipped courses """
+        with self.app.app_context():
+            repo = db.session.get(ProfessorRepo, self.repo_id)
+            clone = repo.clone()
+            courses, _ = parse_courses(clone.read_catalog(), clone.path)
+            return sync_courses(repo, list(courses), clone.head())
+
+    def head(self) -> str:
+        """ Return the last commit of the clone """
+        return git(self.path, 'rev-parse', 'HEAD')
+
+def add_section(app: flask.Flask, course: str = SAMPLE_COURSE, **fields) -> int:
+    """ Add a section of the prepared course, in the commit of its last pull, with the given
+    fields, as the form of the professor does, and return its id. The snapshot of its commit is
+    made when a student needs it """
+    with app.app_context():
+        repo_course = RepoCourse.find(course)
+        section = CourseSection(course_id=repo_course.id, **{ 'duration': 'semester', 'weeks': 16,
+            'year': 2026, 'term': 'II', 'campus_code': 0, 'number': 1, 'modality': 'regular',
+            'currency': 'USD', 'commit': repo_course.commit, **fields })
+        db.session.add(section)
+        db.session.commit()
+        return section.id
+
+def enroll(app: flask.Flask, user: TestUser, section_id: int):
+    """ Enroll the user in the section, as its enrollment does """
+    with app.app_context():
+        section = db.session.get(CourseSection, section_id)
+        db.session.add(Enrollment(user_id=user.id, course_id=section.course_id,
+            section_id=section_id))
+        db.session.commit()
+
+def count(app: flask.Flask, model) -> int:
+    """ Return the number of rows of the table of the model """
+    with app.app_context():
+        return db.session.scalar(db.select(db.func.count()).select_from(model))
+
+# Pages --------------------------------------------------------------------------------------------
+
+def page_language(response) -> str | None:
+    """ Return the language of the <html> element of the page, written with or without quotes,
+    since flask-squeeze minifies the pages """
+    match = re.search(r'<html[^>]*\slang="?([\w-]+)', response.text)
+    return match[1] if match else None
+
+def cells(response, name: str, tag: str = 'td') -> list:
+    """ Return the texts of the cells (td, or th) of the given class in the tables of the page,
+    e.g. the usernames of the users page """
+    pattern = rf'<{tag} [^>]*class="?{name}"?[^>]*>(.*?)</{tag}>'
+    return [html.unescape(re.sub('<[^>]*>', '', text)).strip()
+        for text in re.findall(pattern, response.text, re.DOTALL)]
+
+# Lists of courses of the home page, in the order of the page
+COURSE_LISTS = ('prepared_courses', 'taught_courses', 'enrolled_courses', 'available_courses')
+
+def course_lists(response) -> dict:
+    """ Return the HTML of each list of courses of the home page, as {id: HTML}, empty for the
+    lists that the page does not have """
+    text = response.text
+    starts = { name: match.start() for name in COURSE_LISTS
+        if (match := re.search(rf'<details id="?{name}"?', text)) }
+    # Each list ends where the next one starts
+    ends = { name: min((start for start in starts.values() if start > starts[name]),
+        default=len(text)) for name in starts }
+    return { name: text[starts[name]:ends[name]] if name in starts else ''
+        for name in COURSE_LISTS }

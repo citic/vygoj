@@ -26,7 +26,12 @@ run release server service: translations
 # Folder with a subfolder for each language of the interface, e.g. translations/es/LC_MESSAGES
 TRANSLATIONS=translations
 
-.PHONY: admin config database lint-static migration translations update-translations
+TEST_DEPS=pytest~=9.0# Development tools, installed only by test, not needed to run the server
+# Lint also checks the tests
+PYLINT_SRC+=$(wildcard tests/*.py)
+
+.PHONY: admin config database lint-static migration test test-quick translations \
+	update-translations
 
 # Add the missing secrets to config/config.py with random values (common/make_config.py), so the
 # servers start with the minimal security. It never changes the settings that the file has
@@ -64,6 +69,26 @@ update-translations: install
 		-o $(TRANSLATIONS)/messages.pot --no-location --sort-output . \
 		&& pybabel update -i $(TRANSLATIONS)/messages.pot \
 		-d $(TRANSLATIONS) --no-fuzzy-matching --ignore-pot-creation-date
+
+# Run the tests of tests/ (configured in pytest.ini). Most of them use a temporary database that
+# they create in the PostgreSQL server of VYGOJ_TEST_DATABASE (this computer by default) and drop
+# at the end, and a temporary data folder: they never touch the database nor the DATA_FOLDER of
+# config/config.py. ARGS passes options to pytest, e.g. make test ARGS='-k login -x'
+test: translations $(VENV)/bin/pytest
+	$(ACT) && python3 -m pytest $(ARGS)
+
+# Run only the tests that need no database, in a few seconds
+test-quick: translations $(VENV)/bin/pytest
+	$(ACT) && python3 -m pytest -m 'not database' $(ARGS)
+
+# Pytest is installed the first time the tests run, so servers in production do not need it
+$(VENV)/bin/pytest: | $(VENV)
+	$(ACT) && pip install $(TEST_DEPS)
+
+# Pylint reads the tests, which import pytest, the modules of src/, and the helpers of tests/, as
+# pytest.ini does
+pylint: export PYTHONPATH=$(SRC):tests
+pylint: $(VENV)/bin/pytest
 
 node_modules:
 	npm i

@@ -151,9 +151,17 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `templates/`: Jinja2 templates. `base.html` is the layout; pages extend it and fill blocks.
   Views pass data to templates in a single `it` object.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and
-  then `config/config.py`: local, git-ignored settings that replace only the defaults that differ.
+  then `config/config.py` (or the file of the `VYGOJ_CONFIG` environment variable, which the tests
+  use): local, git-ignored settings that replace only the defaults that differ.
   Add new settings to `defaults.py` and read them with `app.config['NAME']`, without fallback
   values in the code.
+- `tests/`: automated tests with pytest (configured in `pytest.ini`), described in
+  `tests/readme.adoc`. `conftest.py` has the fixtures: a temporary PostgreSQL database with the
+  migrations (`database`, emptied after each test), a data folder per test, `client` (Flask test
+  client that sends the CSRF token and logs users in), users of each role (`make_user`,
+  `student`, `professor`, `admin`), professor repos made in the data folder (`make_repo`,
+  `course_repo` with the sample course of `support.py`), and `backend`, a fake backend that
+  answers the runs. `support.py` has the helpers that tests share.
 - `langserv/`: the language server, a process of its own with its `Makefile` (port 7070),
   `config/`, and Docker image (`image/`). `src/main.py` accepts the WebSocket of each code editor
   with a key that `lang_server_key()` of `problem_controller.py` signs with `LANG_SERVER_SECRET`,
@@ -173,10 +181,14 @@ make admin     # create an administrator or reset its password (make admin ADMIN
 make database  # apply the pending migrations to the database (make, release, server, service,
                # and admin run it first)
 make migration MSG="add the nickname of users"   # write the migration of the changed models
+make test      # all the tests: PostgreSQL running, and its user may create databases
+make test-quick # only the tests that need no database, in a few seconds
+make test ARGS='-k login -x'   # options of pytest, e.g. select tests (-k), stop at the first failure
 ```
 
-Verify changes by running `make` and exercising the affected pages in a browser. Pages that run
-code also need the backend and the engine image (see the root `CLAUDE.md`).
+Verify changes with `make test`, then by running `make` and exercising the affected pages in a
+browser. Pages that run code also need the backend and the engine image (see the root
+`CLAUDE.md`).
 
 ## Rules
 
@@ -191,6 +203,14 @@ code also need the backend and the engine image (see the root `CLAUDE.md`).
   a `server_default` or a data step, and data changes are written by hand. Test it with
   `make database` and `flask db downgrade` (in `src/`). Never edit a migration that is in `main`:
   write a new one. Keep the scripts within 100 columns.
+- `make test` must pass after every change of the frontend, its templates, its migrations, or
+  `common/vyg`. Add tests for new behavior and fixed errors: requests through the `client`
+  fixture for routes and pages (`test_pages.py` checks the HTML of every page), and tests without
+  database for logic. A known weakness that is not fixed yet gets a test marked `xfail` with the
+  number of its issue; when it is fixed, the test passes, pytest fails it, and the mark is removed.
+- Tests never touch the database nor the `DATA_FOLDER` of `config/config.py`, nor contact backends
+  or language servers: they use their own settings (`VYGOJ_CONFIG`), a temporary database, a data
+  folder per test, and the `backend` fixture.
 
 ## Security
 

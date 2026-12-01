@@ -6,6 +6,9 @@
 # Folders of the layers with a Python web server, and of the Docker images
 LAYERS=frontend backend frontend/langserv
 IMAGES=backend/engine frontend/langserv
+# Layers with automated tests (a test rule), run in this order by make test. The language server
+# joins them when it has tests
+TEST_LAYERS=backend frontend
 
 .PHONY: all debug install config deps image rebuild remove-images update lint test clean $(LAYERS)
 
@@ -58,9 +61,12 @@ update:
 lint:
 	status=0; for layer in $(LAYERS); do $(MAKE) -C $$layer lint || status=1; done; exit $$status
 
-# Run the automated tests. Only the backend has them: they need Docker and the image of the engine
+# Run the automated tests of every layer that has them: the backend (they need Docker and the image
+# of the engine) and the frontend (they need PostgreSQL). Report the failures of all of them even if
+# one fails
 test:
-	$(MAKE) -C backend test
+	status=0; for layer in $(TEST_LAYERS); do $(MAKE) -C $$layer test || status=1; done; \
+		exit $$status
 
 # Remove the virtual environments
 clean:

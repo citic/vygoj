@@ -1,0 +1,462 @@
+""" Functions of the frontend that need no database nor requests: limits of the runs, the sanitizer
+of statements, the configuration files of course repos, URLs, names, and folders of users and
+repos, codes of sections, and the cells of the activity log """
+import json
+import math
+import os
+
+import pytest
+
+import conftest
+import vyg
+from config_file import MAX_SIZE, ConfigError, parse
+from courses.course_section import NO_SECTION_CODE, CourseSection, section_code
+from courses.repo_course import parse_courses
+from data_table import Column, fold, join_keys
+from limits import Limits
+from problems.problem_config import ProblemConfig
+from problems.problem_controller import (ProblemController, choose_lang_server,
+    lang_server_http_url)
+from problems.problem_loader import ProblemLoader
+from problems.problem_version import problem_location
+from repos.git_repo import check_ssh_url, user_folder
+from repos.professor_repo import folder_of
+from repos.student_repo import check_tests, commit_message
+from sanitize import sanitize_html
+from sso import claim, discovery_url, full_name
+from users import (client_translations, font_url, password_stamp, safe_next_url,
+    sorted_roles)
+import activity_log
+
+@pytest.fixture(name='context', autouse=True)
+def fixture_context():
+    """ Every test runs in a request context of the frontend, as the functions in the server """
+    with conftest.app.test_request_context(base_url='https://localhost'):
+        yield
+
+# Users --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('url', ['/', '/problem/CI0112/hello', '/course/CI0112#sum',
+    '/user?next=/', '/%2F%2Fexample.com'])
+def test_safe_next_url_accepts_paths_of_the_site(url):
+    """ Pages of this site are accepted as the page after the login """
+    assert safe_next_url(url) == url
+
+@pytest.mark.parametrize('url', [None, '', 42, 'https://example.com', 'http://example.com/',
+    '//example.com', '///example.com', '/\\example.com', '\\\\example.com', '/\t/example.com',
+    '/\n/example.com', '/\x7f', 'javascript:alert(1)', 'https:example.com', 'example.com',
+    '/' + 'a' * 512])
+def test_safe_next_url_rejects_other_sites(url):
+    """ Other sites, URLs that browsers read as other sites, and long URLs are rejected (open
+    redirect) """
+    assert safe_next_url(url) is None
+
+def test_password_stamp():
+    """ The fingerprint of a password hash changes with the hash, and never has the hash """
+    stamp = password_stamp('scrypt:32768:8:1$salt$hash')
+    assert stamp == password_stamp('scrypt:32768:8:1$salt$hash')
+    assert stamp != password_stamp('scrypt:32768:8:1$salt$other')
+    assert 'hash' not in stamp and len(stamp) == 16
+    assert password_stamp(None) == password_stamp('')
+
+def test_sorted_roles():
+    """ Roles go from the lowest to the highest, without unknown ones """
+    assert sorted_roles({'admin', 'student', 'hacker', 'professor'}) == [
+        'student', 'professor', 'admin']
+
+def test_font_url():
+    """ Fonts of the system need no stylesheet, and unknown fonts get the default one """
+    assert font_url('system') is None
+    assert 'Inter' in font_url('inter')
+    assert font_url('unknown') == font_url('anaheim')
+
+@pytest.mark.parametrize('language', ['en', 'xx', '../es', '..', '', 'es/../es'])
+def test_client_translations_of_unknown_languages_are_empty(language):
+    """ English and unknown languages have no translations, and a language never becomes a path
+    out of the folder of translations """
+    assert client_translations(language) == {}
+
+def test_client_translations_of_spanish():
+    """ Spanish has the translations of the texts of the scripts """
+    translations = client_translations('es')
+    assert translations and all(isinstance(text, str) for text in translations.values())
+
+def test_role_letters():
+    """ The log writes the roles of a user as letters, from the lowest to the highest """
+    assert activity_log.role_letters(['admin', 'professor']) == 'PR'
+    assert activity_log.role_letters(['student', 'assistant', 'professor', 'director', 'admin']) \
+        == 'SAPDR'
+    assert activity_log.role_letters([]) == '-'
+    assert activity_log.role_letters(['hacker']) == '-'
+
+# Limits -------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('value, expected', [(1, True), (1.5, True), (0, True), (-3, True),
+    (True, False), (None, False), ('2', False), (math.nan, False), (math.inf, False),
+    (-math.inf, False), (10**400, False), ([1], False)])
+def test_limits_is_number(value, expected):
+    """ Values of course repos may have any JSON type: only finite numbers are numbers """
+    assert Limits.is_number(value) is expected
+
+def test_limits_bound_clamps_to_the_range():
+    """ Values of professors are clamped to the absolute range, and missing, 0, or not numbers
+    take the default """
+    assert Limits.bound('maxDuration', 3, 2) == 3
+    assert Limits.bound('maxDuration', 1000, 2) == 10
+    assert Limits.bound('maxDuration', -5, 2) == 0
+    assert Limits.bound('maxDuration', 0, 2) == 2
+    assert Limits.bound('maxDuration', None, 2) == 2
+    assert Limits.bound('maxDuration', 'a lot', 2) == 2
+    assert Limits.bound('maxDuration', math.nan, 2) == 2
+    assert Limits.bound('maxOutputSize', 10**9, 1024) == 10 * 1024
+
+def test_limits_defaults_per_language():
+    """ A default of a dictionary has a value for each language, and the others get the absolute
+    bound of their side """
+    assert Limits.default('maxDuration', 'C') == 2
+    assert Limits.default('maxDuration', 'Python') == 6
+    assert Limits.default('maxDuration', 'Brainfuck') == 10
+    assert Limits.default('maxTotalDuration', 'C') == 30
+
+def test_limits_of_a_problem_and_its_test_cases():
+    """ The effective limits of a problem replace the values of the professor, and test cases
+    keep their own times within the range """
+    problem = vyg.Problem({ 'type': 'problem', 'name': 'sum', 'maxDuration': 100,
+        'maxOutputSize': 512.7, 'minDuration': 0 }, None)
+    limits = Limits.effective_problem(problem, 'C')
+    assert limits == { 'maxDuration': 10, 'maxTotalDuration': 30, 'maxOutputSize': 512 }
+    test = vyg.TestCase({ 'stdin': '1', 'maxDuration': 0.5, 'minDuration': -1 })
+    assert Limits.effective_test(test, limits)['maxDuration'] == 0.5
+    assert 'minDuration' not in Limits.effective_test(test, limits)
+    assert Limits.effective_test(vyg.TestCase({}), limits)['maxDuration'] == 10
+
+def test_limits_timeouts():
+    """ The browser waits longer than the frontend, which waits longer than the backend """
+    assert Limits.backend_timeout({ 'maxTotalDuration': 30 }) == (5, 60)
+    assert Limits.client_run_timeout() > Limits.max_backend_wait() > 60
+
+@pytest.mark.parametrize('changes', [
+    { 'ABS_MIN_RUN_DURATION': 5, 'ABS_MAX_RUN_DURATION': 1 },
+    { 'ABS_MIN_OUTPUT_SIZE': -1 },
+    { 'ABS_MAX_TOTAL_DURATION': 0, 'DEF_MAX_TOTAL_DURATION': 0 },
+    { 'DEF_MAX_RUN_DURATION': '2' },
+    { 'DEF_MAX_RUN_DURATION': { 'C': 2, 'Java': None } },
+    { 'ABS_MAX_OUTPUT_SIZE': math.inf },
+])
+def test_limits_check_config_rejects_invalid_limits(changes):
+    """ The server does not start with limits that would fail every run """
+    with pytest.raises(RuntimeError):
+        Limits.check_config({ **conftest.app.config, **changes })
+
+def test_limits_check_config_accepts_the_defaults():
+    """ The limits of config/defaults.py are valid """
+    Limits.check_config(conftest.app.config)
+
+# Sanitizer ----------------------------------------------------------------------------------------
+
+FILES_URL = '/problem/CI0112/sum/files/'
+
+def test_sanitize_removes_scripts_and_handlers():
+    """ Scripts, styles, event handlers, and javascript: URLs of statements are removed """
+    html = sanitize_html('<p onclick="alert(1)" onmouseover="x()">Hi</p><script>alert(2)</script>'
+        '<style>body{display:none}</style><a href="javascript:alert(3)">link</a>'
+        '<img src="data:image/png;base64,AAAA" alt="x"><svg><script>alert(4)</script></svg>'
+        '<form action="https://evil.com"><input name="password"></form>'
+        '<object data="x.swf"></object><embed src="x.swf">', FILES_URL)
+    for text in ('onclick', 'onmouseover', 'alert', 'display:none', 'javascript:', 'data:',
+            '<svg', '<form', '<input', '<object', '<embed'):
+        assert text not in html
+    assert 'Hi' in html and 'link' in html
+
+def test_sanitize_removes_frames_and_videos_of_other_sites():
+    """ Frames and videos of other sites are removed; videos of the folder show their controls,
+    without autoplay """
+    html = sanitize_html('<iframe src="https://www.youtube.com/embed/x"></iframe>'
+        '<video src="https://example.com/v.mp4"></video>'
+        '<video src="media/demo.mp4" autoplay><track src="media/demo.vtt"></video>', FILES_URL)
+    assert 'iframe' not in html and 'example.com' not in html and 'autoplay' not in html
+    assert f'src="{FILES_URL}media/demo.mp4"' in html
+    assert 'controls' in html and 'preload="metadata"' in html
+
+def test_sanitize_rewrites_urls_and_ids():
+    """ Relative URLs go to the files route, ids get a prefix so they cannot replace the elements
+    of the page, and URLs of other sites without scheme are removed """
+    html = sanitize_html('<h2 id="run_button">T</h2><a href="#run_button">go</a>'
+        '<img src="img/a.png" alt="a"><img src="../other/b.png" alt="b">'
+        '<a href="/course/CI0112">course</a><a href="//evil.com/x">evil</a>'
+        '<a href="https://example.com">ok</a>', FILES_URL)
+    assert 'id="content_run_button"' in html and 'href="#content_run_button"' in html
+    assert f'src="{FILES_URL}img/a.png"' in html
+    assert 'src="/problem/CI0112/sum/other/b.png"' in html
+    assert 'href="/course/CI0112"' in html
+    assert 'evil.com' not in html
+    assert 'href="https://example.com"' in html
+
+def test_sanitize_filters_css():
+    """ Only harmless CSS properties are kept, so statements cannot cover the page """
+    html = sanitize_html('<p style="position: fixed; top: 0; color: red">x</p>', FILES_URL)
+    assert 'position' not in html and 'top' not in html and 'color' in html
+
+def test_sanitize_empty():
+    """ An empty statement stays empty """
+    assert sanitize_html('', FILES_URL) == ''
+    assert sanitize_html(None, FILES_URL) == ''
+
+# Configuration files ------------------------------------------------------------------------------
+
+def test_parse_json_and_yaml():
+    """ Configuration files are JSON or YAML objects with JSON values only """
+    assert parse('{"a": 1}', 'vygoj.json') == { 'a': 1 }
+    data = parse('date: 2026-11-30\nnumber: 004\ntime: 1:30\nreal: 1.5\nint: 12\n', 'info.yaml')
+    assert data == { 'date': '2026-11-30', 'number': '004', 'time': '1:30', 'real': 1.5,
+        'int': 12 }
+
+@pytest.mark.parametrize('text, filename, code', [
+    ('a: &x [1]\nb: *x\n', 'vygoj.yaml', 'invalid_file'),
+    ('a: !!python/object:os.system {}\n', 'vygoj.yaml', 'invalid_file'),
+    ('a: !!binary aGVsbG8=\n', 'vygoj.yaml', 'invalid_file'),
+    ('a: !!set {x}\n', 'vygoj.yaml', 'invalid_file'),
+    ('[1, 2]', 'vygoj.json', 'not_object'),
+    ('- 1\n', 'vygoj.yaml', 'not_object'),
+    ('{"a": ', 'vygoj.json', 'invalid_file'),
+    ('[' * 100000 + ']' * 100000, 'vygoj.json', 'invalid_file'),
+    ('a: ' + '[' * 100000, 'vygoj.yaml', 'invalid_file'),
+])
+def test_parse_rejects_unsafe_or_invalid_files(text, filename, code):
+    """ YAML aliases (billion laughs), tags of Python and of other types, values that are not
+    objects, invalid syntax, and deep nesting are rejected with the code of their message """
+    with pytest.raises(ConfigError) as error:
+        parse(text, filename)
+    assert error.value.code == code
+
+def test_config_file_read_limits(tmp_path):
+    """ Configuration files out of the repo (symbolic links), too big, or not UTF-8 are not
+    read """
+    repo = tmp_path / 'repo'
+    (repo / 'big').mkdir(parents=True)
+    (repo / 'big' / 'vygoj.json').write_text('{"a": "' + 'x' * MAX_SIZE + '"}')
+    (repo / 'latin').mkdir()
+    (repo / 'latin' / 'vygoj.json').write_bytes('{"title": "Canción"}'.encode('latin-1'))
+    (tmp_path / 'secret').mkdir()
+    (tmp_path / 'secret' / 'vygoj.json').write_text('{"title": "secret"}')
+    (repo / 'link').symlink_to(tmp_path / 'secret')
+    codes = {}
+    for folder in ('big', 'latin', 'link'):
+        with pytest.raises(ConfigError) as error:
+            ProblemConfig(str(repo)).load(str(repo / folder))
+        codes[folder] = error.value.code
+    assert codes == { 'big': 'too_big', 'latin': 'invalid_file', 'link': 'outside_repo' }
+
+def test_config_file_ignores_symbolic_links(tmp_path):
+    """ A configuration file that is a symbolic link is not a configuration file """
+    (tmp_path / 'other.json').write_text('{"title": "Other"}')
+    (tmp_path / 'vygoj.json').symlink_to(tmp_path / 'other.json')
+    assert ProblemConfig(str(tmp_path)).load(str(tmp_path)) is None
+
+def test_problem_config_skips_invalid_values():
+    """ Values of the wrong type are skipped with a warning, and the others are used """
+    config = ProblemConfig('/repo')
+    config.filename = 'vygoj.json'
+    fields = config.interpret({ 'title': 'Sum', 'maxDuration': 'long', 'minDuration': math.nan,
+        'name': 'other', 'tools': ['helgrind', 'lint'], 'languages': ['c', 'rust'],
+        'authors': ['ignored'], 'tests': { 'default': { 'points': 2 },
+        '004': { 'hidden': True, 'points': 10**7 }, 'x': {}, '5': 'not an object' } })
+    assert fields == { 'title': 'Sum', 'tools': 'helgrind lint' }
+    assert config.languages == ['C']
+    assert config.test_fields('4') == { 'points': 2, 'hidden': True }
+    codes = sorted(code for code, _ in config.warnings)
+    assert codes == ['fixed_field', 'invalid_field', 'invalid_field', 'invalid_test',
+        'invalid_test_field', 'invalid_test_key', 'unknown_languages']
+
+def test_problem_config_list_of_tests():
+    """ A list of complete test cases replaces the files of the tests folder """
+    config = ProblemConfig('/repo')
+    fields = config.interpret({ 'tests': [{ 'stdin': '1', 'stdout': '1', 'points': 3,
+        'description': 'ignored' }, 'not an object'] })
+    assert fields == { 'tests': [{ 'stdin': '1', 'stdout': '1', 'points': 3 }] }
+
+# Courses and sections -----------------------------------------------------------------------------
+
+def course(contents=None, **fields) -> dict:
+    """ Return the entry of a course in the configuration file of a repo """
+    return { 'type': 'course', 'name': 'CI0112', 'contents': contents or [], **fields }
+
+def test_parse_courses_skips_invalid_courses():
+    """ A course with an invalid tree of materials or name is skipped, without the others """
+    courses, invalid = parse_courses({
+        'good': course([{ 'type': 'problem', 'folder': 'sum' }]),
+        'repeated': course(),
+        'bad_name': course(name='CI 0112/../x'),
+        'no_name': { 'type': 'course', 'contents': [] },
+        'bad_type': course([{ 'type': 'video', 'folder': 'v' }], name='CI0113'),
+        'duplicated': course([{ 'type': 'problem', 'folder': 'a' },
+            { 'type': 'problem', 'folder': 'a' }], name='CI0114'),
+        'not_object': 'text',
+        'contents_not_list': course(42, name='CI0115'),
+    }, '/repo')
+    assert list(courses) == ['CI0112']
+    assert invalid == 7
+
+def test_section_code():
+    """ The code of a section has its year, term, campus code, and number """
+    section = CourseSection(year=2026, term='II', campus_code=11, number=2)
+    assert section_code(section) == '2026b11002'
+    assert section_code(CourseSection(year=0, term='', campus_code=0, number=1)) == '0000x00001'
+    assert NO_SECTION_CODE == '0000x00000'
+    assert CourseSection(year=2026, term='I', number=5).period() == '2026-I'
+
+# Data tables --------------------------------------------------------------------------------------
+
+def test_fold_ignores_case_and_accents():
+    """ Searches ignore case and accents """
+    assert fold('ÁRBOL Niño Çedilla') == 'arbol nino cedilla'
+
+def test_column_names():
+    """ Columns are named by the start of their key or header, without spaces """
+    column = Column('fullname', 'Full name')
+    assert column.is_named('full') and column.is_named('fullname') and not column.is_named('x')
+    assert join_keys([('roles', True), ('id', False)]) == '-roles,id'
+
+# Repos and folders --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('username, folder', [('ann', 'ann'), ('a/b', 'a%2Fb'),
+    ('..', '%2E.'), ('.hidden', '%2Ehidden'), ('ana@ucr.ac.cr', 'ana@ucr.ac.cr'),
+    ('a b', 'a%20b'), ('ñ', '%C3%B1')])
+def test_user_folder(username, folder):
+    """ The folder of a user is always one folder inside DATA_FOLDER/user """
+    path = user_folder(username)
+    assert os.path.basename(path) == folder
+    assert os.path.dirname(path) == os.path.join(conftest.app.config['DATA_FOLDER'], 'user')
+
+def test_user_folder_needs_a_username():
+    """ An empty username has no folder """
+    with pytest.raises(ValueError):
+        user_folder('')
+
+HOSTS = ['github.com', 'gitlab.com']
+
+@pytest.mark.parametrize('url', ['git@github.com:ann/repo.git', 'ssh://git@github.com/ann/repo',
+    'ssh://git@GitLab.com:22/ann/repo.git', '  git@github.com:ann/repo  '])
+def test_check_ssh_url_accepts_hosts(url):
+    """ SSH URLs of the allowed hosts are accepted """
+    assert check_ssh_url(url, HOSTS) == url.strip()
+
+@pytest.mark.parametrize('url', ['', None, 'https://github.com/ann/repo.git',
+    'git@evil.com:ann/repo.git', '/home/ann/repo', 'file:///etc', 'ext::sh -c id',
+    '-oProxyCommand=id@github.com:a/b', 'git@-github.com:a/b', 'git@github.com:-a/b',
+    'git@github.com:a/../../b', 'ssh://git@github.com/a b', 'git@github.com:a;id',
+    'git@github.com:a/' + 'b' * 300, 'git@github.com.evil.com:a/b'])
+def test_check_ssh_url_rejects_others(url):
+    """ Other protocols, hosts, options of ssh, and paths are rejected """
+    with pytest.raises(ValueError):
+        check_ssh_url(url, HOSTS)
+
+def test_folder_of_professor_repos():
+    """ The clone of a repo takes the last part of its URL, unless it is a folder of the user """
+    assert folder_of('git@github.com:ann/courses.git') == 'courses'
+    assert folder_of('ssh://git@github.com/ann/pexercises/') == 'pexercises'
+    for url in ('git@github.com:ann/student_repo.git', 'git@github.com:ann/ssh',
+            'git@github.com:ann/jobs.git', 'git@github.com:ann/snapshots', 'git@github.com:a/.git'):
+        with pytest.raises(ValueError):
+            folder_of(url)
+
+def test_check_tests_of_users():
+    """ Test cases of users are a list of objects of texts within their lengths """
+    assert check_tests([{ 'stdin': '1', 'other': 'x' }]) == [{ 'args': '', 'stdin': '1',
+        'stdout': '' }]
+    assert check_tests([]) == []
+    assert check_tests([{}] * 101) is None
+    assert check_tests([{}] * 3, count=2) is None
+    assert check_tests({ 'stdin': '1' }) is None
+    assert check_tests(['text']) is None
+    assert check_tests([{ 'stdin': 1 }]) is None
+    assert check_tests([{ 'args': 'a' * 4097 }]) is None
+    assert check_tests([{ 'stdin': 'a' * 65536 }]) is not None
+
+def test_commit_message_sanitizes_section_names():
+    """ Names of sections in commit messages cannot break their line """
+    course_object = vyg.Course(course([{ 'type': 'section', 'folder': 'unit\none/../x',
+        'contents': [{ 'type': 'problem', 'folder': 'sum' }] }]), '/repo')
+    problem = course_object.find_symbol('sum')
+    assert commit_message(problem, '2026b11002') == 'CI0112/2026b11002/unit_one_.._x/sum: run'
+
+@pytest.mark.parametrize('folder', [None, '', 'jhc', 'jhc/../x', '../jhc/repo', 'jhc//p',
+    '.jhc/repo/p', 'jhc/.repo/p', 'jhc/repo/\0', 'a/' * 300])
+def test_problem_location_rejects_invalid_folders(folder):
+    """ Folders of problems read from the log are checked before they become paths """
+    assert problem_location(folder) is None
+
+# Single sign-on -----------------------------------------------------------------------------------
+
+def test_full_name():
+    """ Names in uppercase or lowercase get title case, names in mixed case are kept """
+    assert full_name({ 'name': 'ALVARO DE LA OSSA' }, 'a@b.c') == 'Alvaro De La Ossa'
+    assert full_name({ 'name': 'maría-josé o\'neil' }, 'a@b.c') == 'María-José O\'Neil'
+    assert full_name({ 'name': 'Ann McDonald' }, 'a@b.c') == 'Ann McDonald'
+    assert full_name({ 'given_name': 'Ann', 'family_name': 'Li' }, 'a@b.c') == 'Ann Li'
+    assert full_name({ 'name': '  ' }, 'a@b.c') == 'a@b.c'
+    assert full_name({ 'name': 42 }, 'a@b.c') == 'a@b.c'
+    assert len(full_name({ 'name': 'x' * 500 }, 'a@b.c')) == 128
+
+def test_claims():
+    """ Claims are found by name or by a path of names """
+    claims = { 'email': 'a@b.c', 'realm_access': { 'roles': ['teacher'] } }
+    assert claim(claims, 'email') == 'a@b.c'
+    assert claim(claims, 'realm_access.roles') == ['teacher']
+    assert claim(claims, 'email.x') is None and claim(claims, 'missing') is None
+
+def test_discovery_url():
+    """ Issuer URLs get the path of the discovery document """
+    expected = 'https://sso.example.com/realms/x/.well-known/openid-configuration'
+    assert discovery_url('https://sso.example.com/realms/x/') == expected
+    assert discovery_url(expected) == expected
+
+# Problems -----------------------------------------------------------------------------------------
+
+def result(*statuses) -> str:
+    """ Return the JSON of an ExecutionResult with test cases of the given statuses """
+    return json.dumps({ 'results': [{ 'status': status } for status in statuses] })
+
+def test_grade_counts_the_test_cases_of_the_problem():
+    """ The grade is the percentage of passed test cases of the problem, rounded half up, and the
+    test cases of the user after them do not count """
+    assert ProblemController.grade(result('passed', 'wrong'), 2) == 50
+    assert ProblemController.grade(result('passed', 'passed', 'wrong'), 2) == 100
+    assert ProblemController.grade(result('passed', 'wrong', 'wrong', 'wrong', 'wrong',
+        'wrong', 'wrong', 'wrong'), 8) == 13
+    assert ProblemController.grade(result('passed'), 0) == 0
+    assert ProblemController.grade('{"status": "compilerError"}', 3) == 0
+    with pytest.raises(ValueError):
+        ProblemController.grade('[]', 1)
+    with pytest.raises(ValueError):
+        ProblemController.grade('not json', 1)
+
+def test_language_servers():
+    """ Each user always gets the same language server, and its HTTP address """
+    assert lang_server_http_url('wss://vygoj.ucr.ac.cr/langserv/1/') == \
+        'https://vygoj.ucr.ac.cr/langserv/1/'
+    assert lang_server_http_url('ws://localhost:7070') == 'http://localhost:7070'
+    conftest.app.config['LANG_SERVERS'] = ['ws://a', 'ws://b', 'ws://c']
+    try:
+        servers = { choose_lang_server(f'user{number}') for number in range(30) }
+        assert servers == { 'ws://a', 'ws://b', 'ws://c' }
+        assert choose_lang_server('ann') == choose_lang_server('ann')
+    finally:
+        conftest.app.config['LANG_SERVERS'] = conftest.SETTINGS['LANG_SERVERS']
+
+def test_headings_of_statements():
+    """ The first heading is the title, and the others follow the levels of the page """
+    problem = vyg.Problem({ 'type': 'problem', 'name': 'p' }, None)
+    problem.statement = '<h1>Title &amp; more</h1><h1>A</h1><h4>B</h4><h6>C</h6>'
+    ProblemLoader.take_title(problem)
+    ProblemLoader.renumber_headings(problem)
+    assert problem.statement_title == 'Title & more'
+    assert problem.statement == '<h3>A</h3><h4>B</h4><h5>C</h5>'
+
+# Activity log -------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('value, cell', [('=1+1', "'=1+1"), ('+1', "'+1"), ('-1', "'-1"),
+    ('@SUM(A1)', "'@SUM(A1)"), ('-', '-'), ('a\tb\nc\rd', 'a b c d'), ('x' * 300, 'x' * 256)])
+def test_cells_of_the_log(value, cell):
+    """ Cells cannot add rows or columns, nor run as formulas in spreadsheets, and are short """
+    assert vyg.TsvLog.format_cell(value, 'user') == cell

@@ -1,0 +1,90 @@
+""" Settings of the frontend: it refuses to start with settings that are not safe or not valid, each
+one checked in its own process, as a server starts. The tests read their own settings
+(VYGOJ_CONFIG), never config/config.py. See "Session key" and "Language server" in
+design/readme.adoc """
+import concurrent.futures
+import os
+import subprocess
+import sys
+
+import pytest
+
+import conftest
+from main import EXAMPLE_SECRET_KEY, check_secret_key
+
+def start(tmp_path, **settings) -> subprocess.CompletedProcess:
+    """ Import the frontend in a new process, as a server starts, with the settings of the tests
+    and the given ones. Return the process """
+    config = tmp_path / 'config.py'
+    conftest.write_config(str(config), { **conftest.SETTINGS, **settings })
+    code = 'import main; print(main.app.config["DATA_FOLDER"])'
+    return subprocess.run([sys.executable, '-c', code], cwd=conftest.SOURCE_FOLDER,
+        capture_output=True, text=True, timeout=60, check=False,
+        env={ **os.environ, 'VYGOJ_CONFIG': str(config) })
+
+@pytest.mark.parametrize('key', ['', None, 42, 'short', EXAMPLE_SECRET_KEY, 'x' * 31])
+def test_unsafe_secret_keys(key):
+    """ Missing, short, or public session keys stop the server """
+    with pytest.raises(RuntimeError):
+        check_secret_key(key)
+
+def test_safe_secret_key():
+    """ A random key of 32 characters or more is accepted """
+    check_secret_key('k' * 32)
+
+def test_settings_of_the_tests(tmp_path):
+    """ VYGOJ_CONFIG replaces config/config.py, so the tests never touch the data of the
+    developer """
+    process = start(tmp_path, DATA_FOLDER=str(tmp_path / 'data'))
+    assert process.returncode == 0, process.stderr
+    assert process.stdout.strip() == str(tmp_path / 'data')
+
+# Settings that stop the server, and the name of the setting that its error tells
+INVALID_SETTINGS = [
+    ({ 'SECRET_KEY': 'short' }, 'SECRET_KEY'),
+    ({ 'TRUSTED_PROXIES': -1 }, 'TRUSTED_PROXIES'),
+    ({ 'TRUSTED_PROXIES': '1' }, 'TRUSTED_PROXIES'),
+    ({ 'BACKENDS': [] }, 'BACKENDS'),
+    ({ 'BACKENDS': 'http://localhost:9090' }, 'BACKENDS'),
+    ({ 'LANG_SERVERS': ['ws://a b'] }, 'LANG_SERVERS'),
+    ({ 'LANG_SERVERS': ["ws://a;script-src 'unsafe-inline'"] }, 'LANG_SERVERS'),
+    ({ 'LANG_SERVER_SECRET': 'short' }, 'LANG_SERVER_SECRET'),
+    ({ 'SITE_URL': None }, 'SITE_URL'),
+    ({ 'SSO_CLIENT_SECRETS': [] }, 'SSO_CLIENT_SECRETS'),
+    ({ 'ABS_MAX_RUN_DURATION': -1 }, 'RUN_DURATION'),
+    ({ 'DEF_MAX_OUTPUT_SIZE': 'big' }, 'DEF_MAX_OUTPUT_SIZE'),
+    ({ 'REPO_MAX_JOBS': 0 }, 'REPO_MAX_JOBS'),
+    ({ 'REPO_JOB_TIMEOUT': True }, 'REPO_JOB_TIMEOUT'),
+    ({ 'REPO_ORIGIN_HOSTS': 'github.com' }, 'REPO_ORIGIN_HOSTS'),
+]
+
+def test_invalid_settings_stop_the_server(tmp_path):
+    """ The server does not start with settings that are not valid, and says which one. Each
+    case starts in its own process, all of them at once """
+    def start_case(number: int):
+        folder = tmp_path / str(number)
+        folder.mkdir()
+        return start(folder, **INVALID_SETTINGS[number][0])
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        processes = list(pool.map(start_case, range(len(INVALID_SETTINGS))))
+    failures = [settings for (settings, message), process in zip(INVALID_SETTINGS, processes)
+        if process.returncode == 0 or message not in process.stderr]
+    assert not failures, f'The server started, or did not tell why, with {failures}'
+
+def test_language_servers_are_optional(tmp_path):
+    """ Without language servers, their secret is not needed """
+    process = start(tmp_path, LANG_SERVERS=[], LANG_SERVER_SECRET='')
+    assert process.returncode == 0, process.stderr
+
+@pytest.mark.xfail(reason='#177: MAX_CONTENT_LENGTH stays None, request bodies have no limit')
+def test_request_size_limit():
+    """ Request bodies are limited to 1 MiB by default (MAX_CONTENT_LENGTH) """
+    assert conftest.app.config['MAX_CONTENT_LENGTH'] == 2**20
+
+def test_session_cookie_settings():
+    """ The session cookie is Secure, HttpOnly, and SameSite=Lax, and CSRF tokens last as long as
+    the session """
+    config = conftest.app.config
+    assert config['SESSION_COOKIE_SECURE'] and config['SESSION_COOKIE_HTTPONLY']
+    assert config['SESSION_COOKIE_SAMESITE'] == 'Lax'
+    assert config['WTF_CSRF_TIME_LIMIT'] is None

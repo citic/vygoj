@@ -1,0 +1,490 @@
+""" Problems: the problem page and the problem that the browser gets, the files of problem folders
+written by professors, and the runs of solutions, with a fake backend: what the backend receives,
+the answers, grades, limits of runs, failures of the backend, the test cases of users, the
+versions of the student repo, and the keys of the language server. See "Code runs", "Problem
+configuration", "Problem statements", and "Student repos" in design/readme.adoc """
+import datetime
+import json
+import os
+
+import itsdangerous
+import pytest
+import requests
+
+import conftest
+import support
+import vyg
+from db import db
+from runs import MAX_RUNS_PER_WINDOW, Run
+from users import Progress
+
+app = conftest.app
+SOLUTION = { 'solution.c': '#include <stdio.h>\nint main() { return 0; }\n' }
+
+def run(client, problem: str = 'sum', language: str = 'C', files: dict = None, **fields):
+    """ Send a run of the solution to the problem of the sample course """
+    return client.post_json(f'/problem/CI0112/{problem}', { 'action': 'run',
+        'language': language, 'files': SOLUTION if files is None else files, **fields })
+
+def fetch(client, problem: str = 'sum') -> dict:
+    """ Return the problem that the browser gets """
+    response = client.post_json(f'/problem/CI0112/{problem}', { 'action': 'fetch_problem' })
+    assert response.status_code == 200, response.text
+    return response.get_json()
+
+def age_runs(seconds: int = 10):
+    """ Make the runs of the database older, so the next run is not too soon """
+    with app.app_context():
+        db.session.execute(db.update(Run).values(started=Run.started
+            - datetime.timedelta(seconds=seconds)))
+        db.session.commit()
+
+def runs() -> list:
+    """ Return the runs of the database, detached from its session """
+    with app.app_context():
+        rows = db.session.scalars(db.select(Run).order_by(Run.id)).all()
+        db.session.expunge_all()
+        return rows
+
+@pytest.fixture(name='teaching')
+def fixture_teaching(client, professor, course_repo):
+    """ The professor of the sample course, logged in """
+    assert course_repo
+    client.login(professor)
+    return client
+
+@pytest.fixture(name='studying')
+def fixture_studying(client, student, course_repo):
+    """ A student enrolled in a section of the sample course, logged in """
+    assert course_repo
+    support.enroll(app, student, support.add_section(app, year=2026, term='II', number=2))
+    client.login(student)
+    return client
+
+# Problem page -------------------------------------------------------------------------------------
+
+def test_problem_page(teaching):
+    """ The problem page has its statement and the timeout of the runs of the browser """
+    response = teaching.get('/problem/CI0112/sum')
+    assert response.status_code == 200
+    assert 'Write the sum of two numbers.' in response.text
+    assert 'data-run-timeout="105' in response.text or 'data-run-timeout=105' in response.text
+    assert teaching.get('/problem/CI0112/missing').status_code == 404
+    assert teaching.get('/problem/CI0112/intro').status_code == 404
+
+def test_problem_of_the_browser_hides_the_hidden_tests(teaching):
+    """ Hidden test cases are sent without their input and output, and languages without initial
+    code get the default code """
+    problem = fetch(teaching)
+    assert problem['tests'][0]['stdin'] == '1 2\n' and problem['tests'][0]['stdout'] == '3\n'
+    assert problem['tests'][1] == { 'hidden': True, 'points': 2 }
+    assert '42' not in json.dumps(problem) and '20 22' not in json.dumps(problem)
+    assert problem['languages'] == ['C']
+    assert problem['initialCodeFor'] == { 'C': '// Sum two numbers\n' }
+    assert 'never served' not in json.dumps(problem)
+    echo = fetch(teaching, 'echo')
+    assert echo['languages'] == ['C', 'Python'] and set(echo['initialCodeFor']) == { 'C',
+        'Python' }
+
+def test_statements_are_sanitized(teaching):
+    """ Statements lose scripts, handlers, and frames, their ids get a prefix, and their images
+    are served from the folder of the problem """
+    problem = fetch(teaching, 'picture')
+    statement = problem['statement']
+    assert '<script' not in statement and 'onclick' not in statement and 'iframe' not in statement
+    assert 'src="/problem/CI0112/picture/files/img/a.png"' in statement
+    assert 'id="content_intro"' in statement and 'href="#content_intro"' in statement
+    page = teaching.get('/problem/CI0112/picture').text
+    assert 'alert(' not in page
+
+def test_warnings_only_for_the_professor(client, professor, admin, course_repo):
+    """ The professor who owns the repo sees what the judge skipped of the configuration file of a
+    problem; nobody else does """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'maxDuration': 'long',
+        'languages': ['rust'] }) })
+    client.login(professor)
+    page = client.get('/problem/CI0112/sum').text
+    assert 'ignored the field maxDuration' in page and 'rust' in page
+    client.login(admin)
+    page = client.get('/problem/CI0112/sum').text
+    assert 'ignored the field maxDuration' not in page
+
+def test_problem_folder_out_of_the_repo(teaching, course_repo):
+    """ A folder of a problem out of its repo is not read """
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    catalog['progra1']['contents'][0]['contents'].append({ 'type': 'problem', 'name': 'escape',
+        'folder': '../../../../..' })
+    course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
+    response = teaching.get('/problem/CI0112/escape')
+    assert response.status_code == 200
+    assert fetch(teaching, 'escape').get('tests') is None
+
+def test_statement_link_out_of_the_repo(teaching, course_repo, tmp_path):
+    """ A statement that is a symbolic link out of the repo is not shown """
+    secret = tmp_path / 'secret.md'
+    secret.write_text('# The secret of the server')
+    course_repo.commit({ 'intro/echo/problem.md': '' })
+    os.symlink(secret, f'{course_repo.path}/intro/echo/a.md')
+    os.remove(f'{course_repo.path}/intro/echo/problem.md')
+    assert 'secret of the server' not in teaching.get('/problem/CI0112/echo').text
+
+@pytest.mark.xfail(reason='#180: a test case without output file breaks the problem')
+@pytest.mark.server_errors
+def test_test_case_without_output_file(teaching, course_repo):
+    """ A test case without its output file is skipped, with a warning for the professor, and
+    the problem still works """
+    course_repo.commit({ 'intro/sum/tests/input003.txt': '5 5\n' })
+    assert teaching.get('/problem/CI0112/sum').status_code == 200
+    assert len(fetch(teaching)['tests']) == 2
+
+@pytest.mark.xfail(reason='#180: a file that is not UTF-8 breaks the problem')
+@pytest.mark.server_errors
+def test_files_that_are_not_utf8(teaching, course_repo):
+    """ A test case or statement that is not UTF-8 does not break the problem page """
+    course_repo.commit({ 'intro/sum/tests/input001.txt': 'Canción\n'.encode('latin-1') })
+    assert teaching.get('/problem/CI0112/sum').status_code == 200
+
+def test_problem_with_an_invalid_name(teaching, course_repo):
+    """ A problem whose name cannot be a ref of git shows a warning to its professor, and nobody
+    runs it """
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    catalog['progra1']['contents'][0]['contents'].append({ 'type': 'problem', 'name': 'dos.puntos',
+        'folder': 'sum' })
+    course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
+    assert 'so nobody can run the problem' in teaching.get('/problem/CI0112/dos.puntos').text
+    response = run(teaching, 'dos.puntos')
+    assert response.status_code == 400 and 'name is not valid' in response.get_json()['error']
+
+# Runs ---------------------------------------------------------------------------------------------
+
+def test_run(teaching, backend, course_repo, log_events, data_folder):
+    """ A run sends the backend the fields of the problem that judge it, with the effective
+    limits, every test case, the solution, and its context; answers the result as it came;
+    stores the grade, the solution in the student repo, and the code in the log """
+    response = run(teaching)
+    assert response.status_code == 200
+    assert response.get_json() == support.passed_result(backend.submissions[0])
+    submission = backend.submissions[0]
+    problem = submission['problem']
+    assert set(problem) <= { 'allowIndeterminism', 'languages', 'maxThreads', 'minThreads',
+        'mustContain', 'name', 'tools', 'minDuration', 'maxDuration', 'maxTotalDuration',
+        'maxOutputSize', 'tests' }
+    assert (problem['maxDuration'], problem['maxTotalDuration'], problem['maxOutputSize']) == (
+        2, 30, 10240)
+    assert [test.get('stdin') for test in problem['tests']] == ['1 2\n', '20 22\n']
+    assert problem['tests'][1]['hidden'] is True and problem['tests'][1]['points'] == 2
+    assert submission['solution'] == { 'action': 'run', 'language': 'C', 'files': SOLUTION }
+    context = submission['context']
+    event = log_events('run_new')[0]
+    assert context == { 'run_guid': event['guid'], 'user': 'prof', 'role': 'P',
+        'address': '127.0.0.1', 'course': 'CI0112', 'material': 'sum', 'type': 'problem',
+        'course_commit': course_repo.head(), 'problem_commit': course_repo.head() }
+    assert backend.requests[0]['uri'] == 'http://backend.invalid:9090/run'
+    assert backend.requests[0]['timeout'] == (5, 60)
+    data = event['data']
+    assert (data['language'], data['problem_folder'], data['section_code'], data['status'],
+        data['passed']) == ('C', 'prof/courses/intro/sum', '0000x00000', 'passed', 2)
+    assert data['student_commit'] and data['src'][0]['name'] == 'solution.c'
+    code = data_folder / 'log' / f'log-{event["time"][:4]}{event["time"][5:7]}-code.txt'
+    assert SOLUTION['solution.c'] in code.read_text()
+    with app.app_context():
+        assert db.session.scalar(db.select(Progress.grade)) == 100
+    assert runs()[0].finished and runs()[0].result
+
+def test_run_of_a_student(studying, backend, log_events):
+    """ A student saves the solution in the branch of their section """
+    assert run(studying).status_code == 200
+    assert backend.submissions[0]['context']['role'] == 'S'
+    assert log_events('run_new')[0]['data']['section_code'] == '2026b00002'
+    versions = studying.get('/problem/CI0112/sum/versions?language=C').get_json()
+    assert len(versions) == 1
+    files = studying.get(f'/problem/CI0112/sum/versions/{versions[0][0]}?language=C')
+    assert files.get_json() == SOLUTION
+    assert 'immutable' in files.headers['Cache-Control']
+
+def test_grade_counts_passed_test_cases(teaching, backend):
+    """ The grade is the percentage of passed test cases of the problem """
+    backend.answer = lambda submission: { 'status': 'wrong', 'results': [
+        { 'status': 'passed' }, { 'status': 'wrong' }] }
+    run(teaching)
+    with app.app_context():
+        assert db.session.scalar(db.select(Progress.grade)) == 50
+
+def test_runs_without_test_cases(teaching, backend):
+    """ A problem without test cases runs the input and arguments of the student, without
+    comparing outputs nor grading """
+    assert run(teaching, 'echo', stdin='hello', args="'one' 'two'").status_code == 200
+    tests = backend.submissions[0]['problem']['tests']
+    assert len(tests) == 1
+    assert (tests[0]['args'], tests[0]['stdin'], tests[0]['custom']) == ("'one' 'two'", 'hello',
+        True)
+    assert 'stdout' not in tests[0]
+    assert support.count(app, Progress) == 0
+
+def test_repeated_submission(teaching, backend, log_events):
+    """ The same code is answered with the result of the last run, without running it, also
+    right after it """
+    first = run(teaching)
+    second = run(teaching)
+    assert second.status_code == 200 and second.get_json() == first.get_json()
+    assert len(backend.submissions) == 1
+    assert [event['event'] for event in log_events('run_new', 'run_repeated')] == ['run_new',
+        'run_repeated']
+    age_runs()
+    run(teaching, files={ 'solution.c': 'int main() { return 1; }' })
+    age_runs()
+    run(teaching)
+    assert len(backend.submissions) == 3
+
+def test_repeated_submission_after_a_change_of_the_problem(teaching, backend, course_repo):
+    """ A result is not reused after the professor changes the test cases of the problem """
+    run(teaching)
+    course_repo.commit({ 'intro/sum/tests/output001.txt': '4\n' })
+    age_runs()
+    run(teaching)
+    assert len(backend.submissions) == 2
+
+def test_runs_too_soon(teaching, backend, log_events):
+    """ A run 5 seconds after the last one is rejected with Retry-After, and logged in English """
+    run(teaching)
+    response = run(teaching, files={ 'solution.c': 'int main() { return 1; }' })
+    assert response.status_code == 429
+    assert 1 <= int(response.headers['Retry-After']) <= 5
+    assert 'before running again' in response.get_json()['error']
+    assert log_events('run_rejected')[0]['data']['reason'].startswith('Wait')
+    assert len(backend.submissions) == 1
+
+def test_one_run_at_a_time(teaching, professor, backend):
+    """ A run is rejected while the previous one has not finished, unless that one is stale """
+    with app.app_context():
+        db.session.add(Run(user_id=professor.id, course='CI0112', problem='echo', code_hash='x',
+            started=datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=30)))
+        db.session.commit()
+    response = run(teaching)
+    assert response.status_code == 429 and 'not finished' in response.get_json()['error']
+    age_runs(200)
+    assert run(teaching).status_code == 200
+    assert len(backend.submissions) == 1
+
+def test_runs_per_hour(teaching, professor, backend):
+    """ A user runs up to 120 times per hour """
+    now = datetime.datetime.now(datetime.timezone.utc)
+    with app.app_context():
+        db.session.add_all(Run(user_id=professor.id, course='CI0112', problem='echo',
+            code_hash=str(number), started=now - datetime.timedelta(minutes=59, seconds=-number),
+            finished=now) for number in range(MAX_RUNS_PER_WINDOW))
+        db.session.commit()
+    response = run(teaching)
+    assert response.status_code == 429 and 'runs in an hour' in response.get_json()['error']
+    assert not backend.submissions
+
+@pytest.mark.parametrize('error, status', [
+    (requests.exceptions.ConnectionError('http://10.0.0.5:9090 refused'), 502),
+    (requests.exceptions.ReadTimeout('http://10.0.0.5:9090 timed out'), 502),
+    ('not json', 500), ('[]', 500), ('{"results": "x"}', 200)])
+def test_backend_failures(teaching, backend, log_events, error, status):
+    """ A backend that is down or answers something invalid gets a generic error without its
+    address, the run is logged as failed and finished, and its result is not reused """
+    def answer(_):
+        if isinstance(error, Exception):
+            raise error
+        return error
+    backend.answer = answer
+    response = run(teaching)
+    assert response.status_code == status
+    if status != 200:
+        assert '10.0.0.5' not in response.text and 'Traceback' not in response.text
+        assert log_events('run_failed')[0]['data']['problem_folder'] == 'prof/courses/intro/sum'
+        assert runs()[0].finished and runs()[0].result is None
+        backend.answer = support.passed_result
+        age_runs()
+        assert run(teaching).status_code == 200
+
+@pytest.mark.xfail(reason='#181: errors before the backend leave the run unfinished')
+@pytest.mark.server_errors
+def test_failures_before_the_backend_finish_the_run(teaching, backend, monkeypatch, log_events):
+    """ An unexpected error while the run is kept (student repo, code of the log) ends the run
+    and logs it as failed, so the user can run again 5 seconds later """
+    def fail(*_):
+        raise RuntimeError('unexpected')
+    with monkeypatch.context() as patch:
+        patch.setattr('problems.problem_controller.append_code', fail)
+        assert run(teaching).status_code == 500
+    assert runs()[0].finished and log_events('run_failed')
+    age_runs()
+    assert run(teaching).status_code == 200 and backend.submissions
+
+def test_backend_error_status(teaching, monkeypatch):
+    """ A backend that answers an HTTP error is not available """
+    def post(*_, **__):
+        response = requests.Response()
+        response.status_code = 503
+        return response
+    monkeypatch.setattr('problems.problem_controller.requests.post', post)
+    assert run(teaching).status_code == 502
+
+@pytest.mark.xfail(reason='#182: JavaScript and Kotlin are languages that nothing runs')
+@pytest.mark.server_errors
+def test_problems_without_languages(teaching, course_repo, backend):
+    """ A problem whose course and folder name no languages has the languages that VygOJ runs,
+    and the runs in each of them are saved """
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    del catalog['progra1']['languages']
+    course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
+    languages = fetch(teaching, 'echo')['languages']
+    assert set(languages) <= set(vyg.SOLUTION_EXTENSIONS)
+    for language in languages:
+        extension = vyg.EXTENSION_LANGUAGES[language]
+        for code in ('// first', '// second'):
+            age_runs()
+            response = run(teaching, 'echo', language, { f'main.{extension}': code })
+            assert response.status_code == 200, (language, response.text)
+    assert backend.submissions
+
+# Invalid runs -------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('body', [None, 'not json', [], { 'action': 'delete' },
+    { 'action': 'run', 'language': 1 }, { 'action': 'run', 'language': 'C', 'stdin': 5 },
+    { 'action': 'run', 'language': 'C', 'args': ['a'] }])
+def test_invalid_messages(teaching, backend, body):
+    """ Messages that are not valid JSON objects with a known action are rejected """
+    data = json.dumps(body) if body is not None else ''
+    response = teaching.post('/problem/CI0112/sum', data=data, content_type='application/json')
+    assert response.status_code == 400 and response.get_json()['error'] == 'invalid message'
+    assert not backend.submissions
+
+@pytest.mark.parametrize('fields, error', [
+    ({ 'language': 'Java' }, 'language not enabled'),
+    ({ 'language': 'Brainfuck' }, 'language not enabled'),
+    ({ 'files': {} }, 'Missing source code'),
+    ({ 'files': ['solution.c'] }, 'Missing source code'),
+    ({ 'files': { 'solution.py': 'x' } }, 'Invalid file name'),
+    ({ 'files': { '../solution.c': 'x' } }, 'Invalid file name'),
+    ({ 'files': { '-o.c': 'x' } }, 'Invalid file name'),
+    ({ 'files': { 'solution.c': 'x', 'other.java': 'x' } }, 'Invalid file name'),
+    ({ 'files': { 'solution.c': 1 } }, 'Invalid source code'),
+    ({ 'files': { 'solution.c': 'x', 'Solution.C': 'x' } }, 'Invalid file name'),
+    ({ 'files': { 'a.c': 'x', 'A.h': 'x', 'a.h': 'x' } }, 'Two files have the same name'),
+    ({ 'files': { f'f{n}.c': 'x' for n in range(33) } }, 'at most 32 files'),
+    ({ 'files': { 'solution.c': 'x' * (256 * 1024 + 1) } }, 'exceeds'),
+    ({ 'args': 'x' * 4097 }, 'The arguments are too long'),
+    ({ 'tests': [{ 'stdin': 'x' * 65537 }] }, 'Your test cases do not fit'),
+    ({ 'tests': [{}] * 99 }, 'Your test cases do not fit'),
+    ({ 'tests': 'all' }, 'Your test cases do not fit'),
+])
+def test_invalid_runs(teaching, backend, fields, error):
+    """ Runs that the backend would reject are answered with the reason, without running """
+    response = teaching.post_json('/problem/CI0112/sum', { 'action': 'run', 'language': 'C',
+        'files': SOLUTION, **fields })
+    assert response.status_code == 400 and error in response.get_json()['error']
+    assert not backend.submissions and not runs()
+
+def test_visitors_cannot_run(client, backend, course_repo):
+    """ Only logged users run code, also when a robot posts the run """
+    assert course_repo
+    response = run(client)
+    assert response.status_code == 401 and not backend.submissions
+
+def test_suspended_users_cannot_run(teaching, professor, backend):
+    """ A user suspended after logging in cannot run code """
+    with app.app_context():
+        db.session.execute(db.text("UPDATE users SET status = 'suspended' WHERE id = :id"),
+            { 'id': professor.id })
+        db.session.commit()
+    assert run(teaching).status_code == 401 and not backend.submissions
+
+# Test cases of the users --------------------------------------------------------------------------
+
+def test_tests_of_users(teaching, backend):
+    """ The test cases of a user run after the ones of the problem, without points, compare their
+    output only if they have one, and are kept in the student repo for the next runs """
+    tests = [{ 'args': '', 'stdin': '7 8', 'stdout': '15\n' }, { 'stdin': 'only run' }]
+    assert run(teaching, tests=tests).status_code == 200
+    sent = backend.submissions[0]['problem']['tests'][2:]
+    assert [(test.get('stdin'), test.get('custom', False)) for test in sent] == [('7 8', False),
+        ('only run', True)]
+    assert all('points' not in test for test in sent)
+    stored = teaching.get('/problem/CI0112/sum/tests')
+    assert stored.get_json() == [{ 'args': '', 'stdin': '7 8', 'stdout': '15\n' },
+        { 'args': '', 'stdin': 'only run', 'stdout': '' }]
+    assert stored.headers['Cache-Control'] == 'no-store'
+    age_runs()
+    run(teaching, files={ 'solution.c': 'int main() { return 1; }' })
+    assert len(teaching.get('/problem/CI0112/sum/tests').get_json()) == 2
+    age_runs()
+    run(teaching, tests=[])
+    assert teaching.get('/problem/CI0112/sum/tests').get_json() == []
+
+def test_test_cases_of_users_do_not_count_in_the_grade(teaching, backend):
+    """ The grade counts the test cases of the problem only """
+    backend.answer = lambda submission: { 'results': [{ 'status': 'passed' },
+        { 'status': 'passed' }, { 'status': 'wrong' }] }
+    run(teaching, tests=[{ 'stdin': '1', 'stdout': '2' }])
+    with app.app_context():
+        assert db.session.scalar(db.select(Progress.grade)) == 100
+
+# Versions -----------------------------------------------------------------------------------------
+
+def test_versions(teaching, backend):
+    """ Each run with new code is a version, with its files in the order of its tabs """
+    assert backend
+    run(teaching, files={ 'main.c': 'int main() {}', 'tree.h': '// tree', 'a.c': '// a' })
+    age_runs()
+    run(teaching, files={ 'main.c': 'int main() { return 0; }' })
+    age_runs()
+    run(teaching, files={ 'main.c': 'int main() { return 0; }' }, stdin='other input')
+    versions = teaching.get('/problem/CI0112/sum/versions?language=C').get_json()
+    assert len(versions) == 2 and versions[0][1] <= versions[1][1]
+    first = teaching.get(f'/problem/CI0112/sum/versions/{versions[0][0]}?language=C')
+    assert list(first.get_json()) == ['main.c', 'tree.h', 'a.c']
+    last = teaching.get(f'/problem/CI0112/sum/versions/{versions[1][0]}?language=C')
+    assert last.get_json() == { 'main.c': 'int main() { return 0; }' }
+    assert teaching.get('/problem/CI0112/echo/versions?language=Python').get_json() == []
+
+@pytest.mark.parametrize('url, status', [('/versions', 400), ('/versions?language=Java', 400),
+    ('/versions/HEAD?language=C', 404), ('/versions/' + '0' * 40 + '?language=C', 404),
+    ('/versions/--help?language=C', 404), ('/versions/abc?language=C', 404)])
+def test_invalid_versions(teaching, url, status):
+    """ Versions need a language of the problem and a commit of the repo of the user """
+    assert teaching.get(f'/problem/CI0112/sum{url}').status_code == status
+
+def test_versions_of_other_users(client, professor, student, backend, course_repo):
+    """ A user never reads the versions of another user """
+    assert backend and course_repo
+    client.login(professor)
+    run(client)
+    commit = client.get('/problem/CI0112/sum/versions?language=C').get_json()[0][0]
+    client.login(student)
+    support.enroll(app, student, support.add_section(app))
+    assert client.get(f'/problem/CI0112/sum/versions/{commit}?language=C').status_code == 404
+    assert client.get('/problem/CI0112/sum/versions?language=C').get_json() == []
+    client.logout()
+    assert client.get('/problem/CI0112/sum/versions?language=C').status_code == 401
+    assert client.get('/problem/CI0112/sum/tests').status_code == 401
+
+# Language server ----------------------------------------------------------------------------------
+
+def test_language_server_key(teaching, monkeypatch):
+    """ Users who may open a problem get the address of their language server and a key signed
+    for them and the language; without language servers they get nothing """
+    response = teaching.post_json('/problem/CI0112/sum', { 'action': 'lang_server',
+        'language': 'C' })
+    answer = response.get_json()
+    assert answer['url'] == 'ws://langserv.invalid:7070'
+    keys = itsdangerous.URLSafeTimedSerializer(app.config['LANG_SERVER_SECRET'], salt='langserv')
+    assert keys.loads(answer['key'], max_age=60) == { 'user': 'prof', 'language': 'C' }
+    response = teaching.post_json('/problem/CI0112/sum', { 'action': 'lang_server',
+        'language': 'Java' })
+    assert response.status_code == 400
+    monkeypatch.setitem(app.config, 'LANG_SERVERS', [])
+    assert teaching.post_json('/problem/CI0112/sum', { 'action': 'lang_server',
+        'language': 'C' }).get_json() == {}
+
+def test_backend_status(client, monkeypatch):
+    """ The status of the backend is relayed, and a stopped backend is reported without its
+    address """
+    def get(*_, **__):
+        raise requests.exceptions.ConnectionError('http://10.0.0.5:9090 refused')
+    monkeypatch.setattr('main.requests.get', get)
+    response = client.get('/status')
+    assert response.status_code == 504 and '10.0.0.5' not in response.text

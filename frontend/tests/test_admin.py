@@ -1,0 +1,350 @@
+""" Administration: the users page (search, sort, and pages in the server), the form of a user,
+suspending, activating, and deleting users with their data, the import of users from CSV and TSV
+files, and the forms of the single sign-on providers. See "Users" and "Single sign-on" in
+design/readme.adoc """
+import datetime
+import io
+import os
+
+import pytest
+
+import conftest
+import support
+from admin import MAX_IMPORT_ROWS
+from courses.course_section import CourseSection, Enrollment
+from courses.repo_course import RepoCourse
+from db import db
+from repos.professor_repo import ProfessorRepo
+from runs import Run
+from sso import SsoProvider, UserIdentity
+from users import Progress, User
+
+app = conftest.app
+
+def users_page(client, **params) -> list:
+    """ Return the usernames of the rows of the users page with the given parameters """
+    response = client.get('/admin/users', query_string=params)
+    assert response.status_code == 200
+    return support.cells(response, 'username')
+
+def get_user(username: str) -> User | None:
+    """ Return the user of the database, detached from its session, or None """
+    with app.app_context():
+        user = db.session.scalar(db.select(User).filter_by(username=username))
+        db.session.expunge_all()
+        return user
+
+@pytest.fixture(name='users')
+def fixture_users(client, admin, make_user):
+    """ Some users of every role, and the administrator logged in """
+    make_user('ana.mora', fullname='José Ana Mora', email='ana@example.com')
+    make_user('bob', roles=('professor',), fullname='Bob Li', email='bob@example.com')
+    make_user('carl', roles=('student', 'assistant'), status='suspended')
+    make_user('dora_x', roles=('director',), fullname='Dora 100%')
+    client.login(admin)
+    return client
+
+# Users page ---------------------------------------------------------------------------------------
+
+def test_users_page_lists_the_newest_first(users):
+    """ Users are the newest first by default """
+    assert users_page(users) == ['dora_x', 'carl', 'bob', 'ana.mora', 'root']
+
+@pytest.mark.parametrize('query, usernames', [
+    ('ana', ['ana.mora']), ('JOSE', ['ana.mora']), ('jose mora', ['ana.mora']),
+    ('role:professor', ['bob']), ('rol:prof', ['bob']), ('roles:admin', ['root']),
+    ('status:suspended', ['carl']), ('status:susp', ['carl']), ('#:3', ['bob']),
+    ('#:x', []), ('#:99999999999', []), ('email:example.com', ['bob', 'ana.mora']),
+    ('100%', ['dora_x']), ('_x', ['dora_x']), ('%', ['dora_x']), ("' OR 1=1 --", []),
+    ('unknown:ana', []), ('username:', ['dora_x', 'carl', 'bob', 'ana.mora', 'root']),
+    ('a ' * 50, ['dora_x', 'carl', 'bob', 'ana.mora', 'root']),
+])
+def test_users_page_search(users, query, usernames):
+    """ Words search every column, ignoring case and accents, and column:value filters search
+    one column, by its key or the start of its header. Wildcards of SQL are literal """
+    assert users_page(users, q=query) == usernames
+
+def test_users_page_search_in_spanish(users, admin):
+    """ Columns and roles may be written as the interface shows them """
+    with app.app_context():
+        db.session.execute(db.update(User).filter_by(username='root').values(language='es'))
+        db.session.commit()
+    users.login(admin)
+    with users.session_transaction(base_url=support.BASE_URL) as session:
+        session['user'] = { **session['user'], 'language': 'es' }
+    assert users_page(users, q='rol:docente') == ['bob']
+    assert users_page(users, q='estado:suspendido') == ['carl']
+
+@pytest.mark.parametrize('params, usernames', [
+    ({ 'sort': 'username' }, ['ana.mora', 'bob', 'carl', 'dora_x', 'root']),
+    ({ 'sort': '-username' }, ['root', 'dora_x', 'carl', 'bob', 'ana.mora']),
+    ({ 'sort': 'roles' }, ['ana.mora', 'carl', 'bob', 'dora_x', 'root']),
+    ({ 'sort': 'password_hash' }, ['dora_x', 'carl', 'bob', 'ana.mora', 'root']),
+    ({ 'sort': 'sso' }, ['dora_x', 'carl', 'bob', 'ana.mora', 'root']),
+    ({ 'pin': 'status', 'sort': 'username' }, ['ana.mora', 'bob', 'dora_x', 'root', 'carl']),
+    ({ 'pin': '-status,username' }, ['carl', 'ana.mora', 'bob', 'dora_x', 'root']),
+    ({ 'size': '2' }, ['dora_x', 'carl']),
+    ({ 'size': '2', 'page': '3' }, ['root']),
+    ({ 'size': '2', 'page': '99' }, ['root']),
+    ({ 'size': '2', 'page': '-1' }, ['dora_x', 'carl']),
+    ({ 'size': '0' }, ['dora_x']),
+    ({ 'size': '100000' }, ['dora_x', 'carl', 'bob', 'ana.mora', 'root']),
+    ({ 'size': 'x', 'page': 'y' }, ['dora_x', 'carl', 'bob', 'ana.mora', 'root']),
+    ({ 'size': '9' * 30 }, ['dora_x', 'carl', 'bob', 'ana.mora', 'root']),
+])
+def test_users_page_sort_and_pages(users, params, usernames):
+    """ Columns sort the users, pinned columns sort them first, and pages and sizes out of range
+    are kept in range. Unknown or unsorted columns are ignored """
+    assert users_page(users, **params) == usernames
+
+def test_users_page_search_while_typing_is_not_a_visit(users, log_events):
+    """ Searches of the scripts of the page are not logged as visits """
+    users.get('/admin/users', query_string={ 'q': 'a' }, headers={ 'Sec-Fetch-Dest': 'empty' })
+    users.get('/admin/users')
+    assert len(log_events('visit')) == 1
+
+# Form of a user -----------------------------------------------------------------------------------
+
+def edit(client, user_id: int, **fields):
+    """ Send the form of the user with the given fields """
+    data = { 'fullname': 'Name', 'email': '', 'status': 'active', 'save': 'Save', **fields }
+    return client.post(f'/admin/users/{user_id}', data=data)
+
+def test_edit_user(users, log_events):
+    """ The administrator changes the full name, email (stored in lowercase), and roles of a user,
+    and the changes are logged """
+    bob = get_user('bob')
+    assert users.get(f'/admin/users/{bob.id}').status_code == 200
+    response = edit(users, bob.id, fullname='  Robert Li ', email='Robert@Example.COM',
+        roles=['professor', 'admin', 'nothing'])
+    assert response.status_code == 200
+    response = edit(users, bob.id, fullname='  Robert Li ', email='Robert@Example.COM',
+        roles=['professor', 'admin'])
+    assert response.status_code == 302
+    bob = get_user('bob')
+    assert (bob.fullname, bob.email, bob.roles) == ('Robert Li', 'robert@example.com',
+        ['professor', 'admin'])
+    assert log_events('user_update')[0]['data'] == { 'username': 'bob', 'changes': {
+        'fullname': ['Bob Li', 'Robert Li'], 'email': ['bob@example.com', 'robert@example.com'],
+        'roles': [['professor'], ['professor', 'admin']] } }
+
+@pytest.mark.parametrize('fields', [{ 'email': 'ANA@example.com' }, { 'email': 'not an email' },
+    { 'fullname': '' }, { 'fullname': 'x' * 129 }, { 'email': 'a@b.c' + 'x' * 128 },
+    { 'status': 'banned' }])
+def test_invalid_user_forms(users, fields):
+    """ Emails of other users (in any case), invalid emails, empty names, long values, and unknown
+    statuses change nothing """
+    bob = get_user('bob')
+    assert edit(users, bob.id, roles=['professor'], **fields).status_code == 200
+    assert get_user('bob').email == 'bob@example.com' and get_user('bob').fullname == 'Bob Li'
+
+def test_users_without_roles_are_students(users):
+    """ A user without roles is a student """
+    bob = get_user('bob')
+    edit(users, bob.id, fullname='Bob Li')
+    assert get_user('bob').roles == ['student']
+
+@pytest.mark.parametrize('status, event', [('suspended', 'user_suspend'),
+    ('deleted', 'user_delete')])
+def test_status_in_the_form(users, log_events, status, event):
+    """ Choosing a status in the form has the effect of the buttons of the table """
+    bob = get_user('bob')
+    assert edit(users, bob.id, fullname='Bob Li', status=status).status_code == 302
+    assert log_events(event)[0]['data'] == { 'username': 'bob' }
+    assert get_user('bob') is None if status == 'deleted' else get_user('bob').status == status
+
+def test_administrators_keep_their_role_and_status(users, admin):
+    """ The logged administrator cannot remove their own administrator role, nor change their
+    status, nor suspend or delete themselves """
+    assert edit(users, admin.id, fullname='Root', roles=['student']).status_code == 302
+    assert get_user('root').roles == ['student', 'admin']
+    for status in ('suspended', 'deleted'):
+        assert edit(users, admin.id, fullname='Root', status=status).status_code == 200
+    for action in ('suspend', 'activate', 'delete'):
+        assert users.post(f'/admin/users/{admin.id}/{action}').status_code == 403
+    assert get_user('root').status == 'active'
+
+def test_suspend_and_activate(users, log_events):
+    """ Suspended users cannot log in until activated, and the action keeps the search """
+    bob = get_user('bob')
+    response = users.post(f'/admin/users/{bob.id}/suspend?q=bo&sort=username&evil=1')
+    assert response.status_code == 302
+    assert response.headers['Location'] == '/admin/users?q=bo&sort=username'
+    assert get_user('bob').status == 'suspended'
+    users.post(f'/admin/users/{bob.id}/activate')
+    assert get_user('bob').status == 'active'
+    assert [event['event'] for event in log_events('user_suspend', 'user_activate')] == [
+        'user_suspend', 'user_activate']
+
+def test_other_administrators_can_be_suspended(users, make_user):
+    """ Administrators may suspend and delete other administrators """
+    other = make_user('other_admin', roles=('admin',))
+    assert users.post(f'/admin/users/{other.id}/suspend').status_code == 302
+    assert users.post(f'/admin/users/{other.id}/delete').status_code == 302
+
+def test_delete_user_deletes_their_data(client, admin, student, course_repo, data_folder):
+    """ Deleting a user deletes their data in cascade and their folder, but not their log. The
+    professor takes their repos, courses, sections, and the enrollments in them """
+    section_id = support.add_section(app)
+    support.enroll(app, student, section_id)
+    with app.app_context():
+        db.session.add_all([Progress(user_id=student.id, course='CI0112', evaluation='sum',
+            grade=100), Run(user_id=student.id, course='CI0112', problem='sum', code_hash='x',
+            started=datetime.datetime.now(datetime.timezone.utc)),
+            UserIdentity(user_id=student.id, provider='ucr', issuer='https://sso', subject='1')])
+        db.session.commit()
+    client.login(student)
+    client.get('/')
+    client.login(admin)
+    assert client.post(f'/admin/users/{student.id}/delete').status_code == 302
+    assert get_user('ann') is None and not os.path.exists(data_folder / 'user' / 'ann')
+    for model in (Progress, Run, UserIdentity, Enrollment):
+        assert support.count(app, model) == 0, model
+    assert support.count(app, CourseSection) == 1
+    assert client.post(f'/admin/users/{course_repo.professor.id}/delete').status_code == 302
+    for model in (ProfessorRepo, RepoCourse, CourseSection):
+        assert support.count(app, model) == 0, model
+    assert not os.path.exists(course_repo.path)
+    log_events = conftest.read_events
+    assert len(log_events('user_delete')) == 2 and log_events('visit')[0]['user'] == 'ann'
+
+def test_deleted_numbers_are_not_given_again(users, make_user):
+    """ The number of a deleted user is never given to another user """
+    dora = get_user('dora_x')
+    users.post(f'/admin/users/{dora.id}/delete')
+    assert make_user('eve').id == dora.id + 1
+
+# Import of users ----------------------------------------------------------------------------------
+
+def import_file(client, text, name: str = 'users.csv'):
+    """ Send the file of users (a text, or bytes) and return the response """
+    data = text if isinstance(text, bytes) else text.encode('utf-8')
+    return client.post('/admin/users/import', data={ 'users': (io.BytesIO(data), name) },
+        content_type='multipart/form-data')
+
+def report(response) -> list:
+    """ Return the report of an import as (username, result) """
+    assert response.status_code == 200
+    return list(zip(support.cells(response, 'username')[:len(support.cells(response, 'line',
+        'th'))], support.cells(response, 'result')))
+
+def test_import_users(users, log_events):
+    """ Valid rows add users, others are rejected with their reason, and existing usernames are
+    skipped, so a file can be imported again """
+    response = import_file(users, '﻿username,email,fullname,password,role,status,language,font\n'
+        'eva,Eva@Example.com,Eva Paz,a password,professor,active,es,inter\n'
+        'fer,fer@example.com,,,,,,\n'
+        'bob,other@example.com,,,,,,\n'
+        'gil,not-an-email,,,,,,\n'
+        'hal,ana@example.com,,,,,,\n'
+        'ivy,fer@example.com,,,,,,\n'
+        'jon,jon@example.com,,,admin,,,\n'
+        'kim,kim@example.com,,,,banned,,\n'
+        ',empty@example.com,,,,,,\n')
+    assert report(response) == [('eva', 'Imported'), ('fer', 'Imported'),
+        ('bob', 'Already exists'), ('gil', 'Rejected: it needs a username and a valid email'),
+        ('hal', 'Rejected: the email belongs to the user ana.mora'),
+        ('ivy', 'Rejected: the username or the email is repeated in the file'),
+        ('jon', 'Rejected: invalid role'), ('kim', 'Rejected: invalid status'),
+        ('', 'Rejected: it needs a username and a valid email')]
+    eva = get_user('eva')
+    assert (eva.email, eva.fullname, eva.roles, eva.language, eva.font) == ('eva@example.com',
+        'Eva Paz', ['professor'], 'es', 'inter')
+    assert eva.password_hash and 'a password' not in eva.password_hash
+    fer = get_user('fer')
+    assert (fer.fullname, fer.roles, fer.password_hash) == ('fer', ['student'], None)
+    assert [event['user'] for event in log_events('user_create')] == ['eva', 'fer']
+    assert report(import_file(users, 'username,email\neva,eva@example.com\n')) == [
+        ('eva', 'Already exists')]
+
+@pytest.mark.parametrize('separator', ['\t', ';'])
+def test_import_tsv_and_semicolons(users, separator):
+    """ Columns may be separated by tabs or semicolons too """
+    text = separator.join(['email', 'username']) + '\n' + separator.join(['l@x.org', 'lu']) + '\n'
+    assert report(import_file(users, text, 'users.tsv')) == [('lu', 'Imported')]
+
+@pytest.mark.parametrize('content', [b'', b'username\nann\n', b'name,email\na,a@b.c\n',
+    b'username,email,roles\na,a@b.c,admin\n', 'username,email\nñ,ñ@b.c\n'.encode('latin-1'),
+    b'\x00\x01\x02', b'username,email\n' + b'a,a@b.c\n' * 2**17])
+def test_invalid_import_files(users, content):
+    """ Empty files, files without the required columns or with unknown ones, files that are not
+    UTF-8, and files larger than 1 MiB add nobody """
+    response = import_file(users, content)
+    assert response.status_code == 200
+    assert 'The file must be a CSV or TSV file' in response.text
+    assert support.count(app, User) == 5
+
+def test_import_too_many_users(users):
+    """ A file with more than 200 users adds none of them """
+    rows = ''.join(f'u{number},u{number}@example.com\n' for number in range(MAX_IMPORT_ROWS + 1))
+    response = import_file(users, 'username,email\n' + rows)
+    assert 'The file must be a CSV or TSV file' in response.text
+    assert support.count(app, User) == 5
+
+def test_imported_users_log_in(client, admin):
+    """ Imported users log in with their password """
+    client.login(admin)
+    import_file(client, 'username,email,password\nmia,mia@example.com,her password\n')
+    client.logout()
+    client.post('/user', data={ 'email': 'mia', 'password': 'her password', 'login': 'Login' })
+    with client.session_transaction(base_url=support.BASE_URL) as session:
+        assert session['user']['email'] == 'mia'
+
+# Single sign-on providers -------------------------------------------------------------------------
+
+PROVIDER = { 'alias': 'ucr', 'name': 'Universidad de Costa Rica', 'status': 'active',
+    'discovery_url': 'https://sso.example.com/realms/ucr', 'client_id': 'vygoj',
+    'scopes': 'openid  profile email', 'email_claim': 'email', 'professor_claim': 'groups',
+    'professor_values': ' teachers, ,staff ', 'save': 'Save' }
+
+def test_add_provider(users, log_events):
+    """ A new provider is stored with its discovery URL, and its page shows its callback URL """
+    response = users.post('/admin/sso/new', data=PROVIDER)
+    assert response.status_code == 302 and response.headers['Location'] == '/admin/sso/ucr'
+    with app.app_context():
+        provider = SsoProvider.find('ucr')
+        assert provider.discovery_url == ('https://sso.example.com/realms/ucr/.well-known/'
+            'openid-configuration')
+        assert (provider.scopes, provider.professor_values) == ('openid profile email',
+            'teachers, staff')
+    page = users.get('/admin/sso/ucr')
+    assert 'https://localhost/login/sso/ucr/callback' in page.text
+    assert log_events('sso_provider')[0]['data'] == { 'action': 'add', 'provider': 'ucr',
+        'status': 'active' }
+    assert users.post('/admin/sso/new', data=PROVIDER).status_code == 200
+    assert support.count(app, SsoProvider) == 1
+
+@pytest.mark.parametrize('fields', [{ 'alias': 'UCR' }, { 'alias': '-ucr' },
+    { 'alias': 'a' * 33 }, { 'discovery_url': 'http://sso.example.com' },
+    { 'discovery_url': 'ftp://sso.example.com' }, { 'discovery_url': 'https://' },
+    { 'scopes': 'profile email' }, { 'scopes': 'openid <script>' },
+    { 'email_claim': 'a b' }, { 'professor_claim': '1abc' }, { 'name': '' },
+    { 'status': 'enabled' }, { 'client_id': '' }])
+def test_invalid_providers(users, fields):
+    """ Aliases, URLs that are not HTTPS, scopes without openid, claims, and statuses are
+    checked """
+    assert users.post('/admin/sso/new', data={ **PROVIDER, **fields }).status_code == 200
+    assert support.count(app, SsoProvider) == 0
+
+def test_local_providers_may_use_http(users):
+    """ A provider in this computer (e.g. a Keycloak for tests) may use plain HTTP """
+    response = users.post('/admin/sso/new', data={ **PROVIDER,
+        'discovery_url': 'http://localhost:8180/realms/test' })
+    assert response.status_code == 302
+
+def test_edit_and_delete_provider(users, log_events):
+    """ The alias of a provider never changes, and deleting it keeps the identities of its
+    users """
+    users.post('/admin/sso/new', data=PROVIDER)
+    with app.app_context():
+        db.session.add(UserIdentity(user_id=1, provider='ucr', issuer='https://sso', subject='1'))
+        db.session.commit()
+    response = users.post('/admin/sso/ucr', data={ **PROVIDER, 'alias': 'other', 'name': 'UCR' })
+    assert response.status_code == 302
+    with app.app_context():
+        assert SsoProvider.find('ucr').name == 'UCR' and SsoProvider.find('other') is None
+    assert users.post('/admin/sso/ucr/delete').status_code == 302
+    assert users.post('/admin/sso/ucr/delete').status_code == 404
+    assert support.count(app, SsoProvider) == 0 and support.count(app, UserIdentity) == 1
+    assert [event['data']['action'] for event in log_events('sso_provider')] == ['add',
+        'update', 'delete']

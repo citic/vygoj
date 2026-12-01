@@ -1,0 +1,161 @@
+= VygOJ frontend tests
+:experimental:
+:nofooter:
+:source-highlighter: pygments
+:sectnums:
+:toc:
+:xrefstyle: short
+
+The automated tests of the frontend, for developers. They check the frontend from its routes to its database, its files, and the git repos of its users, so a change that breaks a page, a form, a limit, or a security control fails them. The design of the frontend is in link:../design/readme.adoc[its design document], and its layout in `../CLAUDE.md`.
+
+[[running]]
+== Running the tests
+
+The tests use https://pytest.org[pytest] (configured in `../pytest.ini`), which the first run installs in the virtual environment, as Pylint; servers in production do not need it. Run them in the `frontend/` folder:
+
+[source,bash]
+----
+make test                      # all the tests: PostgreSQL must be running
+make test-quick                # only the tests that need no database, in a few seconds
+make test ARGS='-k login -x'   # options of pytest, e.g. -k to select tests, -x to stop at the first failure
+----
+
+`make test` in the root folder runs the tests of every layer that has them: the backend, and then the frontend. The whole suite of the frontend takes about a minute and a half. pytest lists the tests that were skipped and the ones expected to fail (<<weaknesses>>) at the end.
+
+[[requirements]]
+=== Requirements
+
+Most tests need PostgreSQL, the same server of development (see _Database_ in link:../readme.adoc[the readme]). The first test that needs it creates a temporary database, `vygoj_test_<random>`, which is dropped when the tests end, so the user of PostgreSQL needs the privilege to create databases:
+
+* In macOS, the user that installed PostgreSQL already has it.
+* In Linux, give it to the user of the developer once:
++
+[source,bash]
+----
+sudo -u postgres psql -c "ALTER ROLE $USER CREATEDB"
+----
+
+The database is made in the server of the `VYGOJ_TEST_DATABASE` environment variable, an SQLAlchemy URI of a database of that server, which the tests use only to create and drop theirs. By default it is `postgresql+psycopg:///postgres`: the server of this computer, through its socket, with the user of the system, as the default `SQLALCHEMY_DATABASE_URI` of `config/defaults.py`. Another server or user:
+
+[source,bash]
+----
+VYGOJ_TEST_DATABASE='postgresql+psycopg://tester:secret@db.example.com/postgres' make test
+----
+
+Without PostgreSQL, the tests that need it are skipped, with the reason, and `make test-quick` runs only the others. A user that cannot create databases stops the tests at the first one that needs it, with a message that points here.
+
+Some tests also run `git` and `ssh-keygen`, which the frontend needs anyway.
+
+[[isolation]]
+== Isolation
+
+The tests send requests to the Flask application with its test client, in the same process, without starting a server, so they cover the routes, the forms with their CSRF tokens, the templates, the models and their migrations, the student and professor repos, and the activity log. They never touch the data of the developer, nor contact other servers:
+
+* The frontend reads the settings of the tests from the file of the `VYGOJ_CONFIG` environment variable, never `config/config.py`: `src/main.py` loads that file instead of `config/config.py` when the variable is set. `conftest.py` writes it in a temporary folder with random secrets, the temporary database, and backends and language servers in the `.invalid` domain, which never exists. The processes that the tests start (`flask db`, `manage.py`, the jobs of the repos) inherit it with the environment.
+* The temporary database gets every migration with `flask db upgrade`, in its own process, as `make database` does, and its tables are emptied after each test.
+* Each test has its own `DATA_FOLDER`, a temporary folder, with the activity log and the folders of the users.
+* Runs are answered by a fake backend (the `backend` fixture), which keeps what the frontend sent, so the tests check the submission without running it; the tests of the backend run solutions. Single sign-on uses a fake client of the provider, and pulls of professor repos clone a local repo instead of one of a Git host.
+* Git runs without the git config of the developer (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`), whose hooks or signed commits would change the results or stop the tests.
+* Requests go to `https://localhost`, as in production: Talisman redirects HTTP to HTTPS, and the session cookie is `Secure`.
+
+[[fixtures]]
+== Fixtures and helpers
+
+`conftest.py` has the fixtures that prepare each test, and `support.py` the helpers that tests share:
+
+[cols="1,4"]
+|===
+| Fixture | What it gives
+
+| `client`
+| A test client of the frontend (`support.Client`). Its POST requests carry the CSRF token of the session and a `Referer` of the site, as the forms and scripts of the pages send them, unless `csrf=False`. `login(user)` starts the session of a user as a login does, without the time of the hash of its password; `post_json()` sends JSON as the scripts do; `flashes()` returns the messages of the next page.
+
+| `database`
+| The temporary database, emptied after the test. Fixtures that need it request it, so a test that uses one of them is marked `database`.
+
+| `make_user`, `student`, `professor`, `admin`
+| Users added to the database (`support.TestUser`, with their password in plain text). `make_user(username, roles, password, **columns)` makes others; a password of `None` makes a user of single sign-on.
+
+| `make_repo`, `course_repo`
+| Professor repos whose clone is made in the data folder of the test, as a pull leaves it (`support.CourseRepoBuilder`), with the courses of their configuration file prepared. `course_repo` is the repo of `professor` with the sample course `CI0112` of `support.SAMPLE_FILES`: a section with the problems `sum` (test cases of files, one of them hidden), `echo` (without test cases), and `picture` (a statement with HTML that the sanitizer cleans, and an image). Its `commit(files, removed)` changes the repo and syncs its courses, as a pull.
+
+| `backend`
+| The fake backend (`support.FakeBackend`). Its `submissions` are the bodies that the frontend sent, and its `answer` is a function that receives a submission and returns the `ExecutionResult` as a dictionary, a text (any answer of a broken backend), or raises an exception (e.g. `requests.ConnectionError` for a backend that is down). By default every test case passes.
+
+| `log_events`
+| `conftest.read_events(*kinds)`: the events of the activity log of the test, with their data parsed.
+
+| `data_folder`
+| The `DATA_FOLDER` of the test, used by every test.
+|===
+
+`support.add_section()` and `support.enroll()` add sections and enrollments without the forms, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
+
+A test fails if a request raised an exception that Flask answered with HTTP 500, unless the test is marked `server_errors`, because a page that fails must not go unnoticed when the test only checks a part of it.
+
+[[modules]]
+== Modules
+
+[cols="1,4"]
+|===
+| Module | What it checks
+
+| `test_units.py`
+| Functions without database: limits of runs, the sanitizer of statements, configuration files of course repos (YAML without aliases nor tags, sizes, links), safe URLs, folders of users and repos, SSH URLs, codes of sections, and cells of the log.
+
+| `test_security.py`
+| Headers and CSP, HTTPS, the session cookie, the CSRF token of every POST route (it walks the routes of the application), the routes of each role, the files of course repos that are served, sizes of requests, and identifiers out of range.
+
+| `test_users.py`
+| Login and logout, limits of failed logins, suspended and deleted users, sessions that end when their user changes, preferences with the change of the password, and the language of the interface.
+
+| `test_admin.py`
+| The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, and the forms of single sign-on providers.
+
+| `test_sso.py`
+| Logins with a provider: who logs in, who is linked by email, who is created, and who is rejected.
+
+| `test_courses.py`
+| Courses of professor repos, the lists of the home page, who enters a course and in which version, the form of the sections, their update with snapshots, and enrollments.
+
+| `test_problems.py`
+| The problem page, the problem that the browser gets, the files of problem folders, and runs: the submission that the backend receives, grades, repeated runs, limits, failures of the backend, the test cases of users, versions, and the keys of the language server.
+
+| `test_repos.py`
+| The Repositories section: SSH keys, origins, the jobs of the student repo (one of them in its own process, as in the server), and the clones and pulls of professor repos.
+
+| `test_activity_log.py`
+| Events and cells written by clients, the archives of the log and of the submissions, and `manage.py`.
+
+| `test_database.py`
+| The migrations both ways on another empty database, that the models need no new migration (`flask db check`), the names of the constraints, and the deletion of the data of users.
+
+| `test_pages.py`
+| Every page for each kind of user and language follows the rules of the templates (`../CLAUDE.md`): no inline scripts, styles, nor event handlers, images with `alt`, unique ids, labels of existing fields, forms that post with the CSRF token, icon buttons with a name, and files of the site that exist. Scripts import files that exist.
+
+| `test_config.py`
+| The frontend refuses to start with settings that are not safe or valid, each one in its own process.
+
+| `test_consistency.py`
+| `static/js/vyg.js` mirrors the shared model, every language of VygOJ is supported, and the catalogs of translations have every text of the interface with its placeholders.
+|===
+
+The tests check what the server answers, not what the scripts of `static/` do with it in a browser.
+
+[[weaknesses]]
+== Known weaknesses
+
+A weakness that is not fixed yet has a test marked as expected to fail (`xfail`), with the number of its issue as its reason. `pytest.ini` makes the suite fail when one of those tests passes (`xfail_strict`), so the mark is removed when the weakness is fixed. pytest lists them in its summary (`XFAIL`).
+
+[[adding]]
+== Adding tests
+
+Add tests with each change of the frontend, its templates, its migrations, or `common/vyg`:
+
+* Routes and pages: requests through `client`, with the users and the sample course of the fixtures. A new page goes to `PAGES` of `test_pages.py`, so its HTML is checked for every role and language.
+* Logic without requests: tests without database, in `test_units.py` or in the module of the feature, so `make test-quick` runs them.
+* A new POST route needs nothing more: `test_security.py` checks its CSRF token. A new page of administrators goes to `ADMIN_PAGES` or `ADMIN_ACTIONS` of that module.
+* A new kind of event or a new field of the log: check it with `log_events`.
+* A change of the models comes with its migration, and `test_database.py` fails until it is written.
+* Large data is generated in the test (`'x' * size`), never stored in files.
+* A bug found and not fixed yet: an issue, and a test marked `xfail` with its number.

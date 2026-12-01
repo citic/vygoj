@@ -1,0 +1,207 @@
+""" Activity log: the events of the requests, cells that clients write, the archives of the log and
+of the submissions that administrators download, and the commands of manage.py. See "Activity log"
+in design/readme.adoc """
+import datetime
+import io
+import os
+import subprocess
+import sys
+import zipfile
+
+import pytest
+
+import conftest
+import support
+import activity_log
+import manage
+from db import db
+from users import LoginAttempt, User
+
+app = conftest.app
+SOLUTION = { 'solution.c': 'int main() { return 0; }\n' }
+
+def zip_files(response) -> dict:
+    """ Return the files of the zip archive of the response, as {name: text} """
+    assert response.status_code == 200 and response.mimetype == 'application/zip'
+    with zipfile.ZipFile(io.BytesIO(response.data)) as archive:
+        return { name: archive.read(name).decode('utf-8') for name in archive.namelist() }
+
+def table(text: str) -> list:
+    """ Return the rows of a TSV table as dictionaries """
+    lines = text.splitlines()
+    columns = lines[0].split('\t')
+    return [dict(zip(columns, line.split('\t'))) for line in lines[1:]]
+
+# Events -------------------------------------------------------------------------------------------
+
+def test_visits(client, professor, course_repo, log_events):
+    """ Visits of pages are logged with their user, roles, path, and material """
+    assert course_repo
+    client.get('/')
+    client.login(professor)
+    client.get('/course/CI0112')
+    client.get('/problem/CI0112/sum')
+    events = log_events('visit')
+    assert [(event['user'], event['role'], event['path'], event['course'], event['material'],
+        event['type']) for event in events] == [('', '', '/', '', '', ''),
+        ('prof', 'P', '/course/CI0112', 'CI0112', 'CI0112', 'course'),
+        ('prof', 'P', '/problem/CI0112/sum', 'CI0112', 'sum', 'problem')]
+    assert all(len(event['guid']) == 16 for event in events)
+
+@pytest.mark.parametrize('username', ['=HYPERLINK("http://evil.com")', 'a\tb', 'a\nfake\tline',
+    '+1', '@x', 'x' * 128])
+def test_cells_typed_by_clients(client, username, data_folder, log_events):
+    """ A username typed in the login cannot add rows or columns to the log, nor run as a formula
+    in a spreadsheet """
+    assert client.post('/user', data={ 'email': username, 'password': 'x', 'login': 'Login' })
+    lines = next((data_folder / 'log').glob('log-*-events.tsv')).read_text().splitlines()
+    assert len(lines) == 3, 'Columns, the visit of the page, and the failed login'
+    assert all(len(line.split('\t')) == len(activity_log.COLUMNS) for line in lines)
+    assert log_events('login_failed')[0]['user'] == username.replace('\t', ' ').replace(
+        '\n', ' ')
+
+def test_unknown_events_are_refused(client):
+    """ Only the events of EVENTS are logged, so analysis scripts know them all """
+    assert client
+    with app.test_request_context():
+        with pytest.raises(ValueError):
+            activity_log.log_event('hack')
+        with pytest.raises(ValueError):
+            activity_log.log_event('visit', time='2000-01-01 00:00:00.000')
+        with pytest.raises(ValueError):
+            activity_log.log_event('visit', password='secret')
+
+# Archives -----------------------------------------------------------------------------------------
+
+@pytest.fixture(name='runs')
+def fixture_runs(client, professor, admin, course_repo, backend):
+    """ A run of the professor in the sample course, and the administrator logged in """
+    assert course_repo and backend
+    client.login(professor)
+    assert client.post_json('/problem/CI0112/sum', { 'action': 'run', 'language': 'C',
+        'files': SOLUTION }).status_code == 200
+    client.login(admin)
+    return client
+
+def test_log_archive(runs, log_events):
+    """ The log archive has the files of the log and the tables of its analysis """
+    files = zip_files(runs.get('/admin/log'))
+    names = set(files)
+    assert { 'analysis/events.tsv', 'analysis/runs.tsv', 'analysis/tests.tsv',
+        'analysis/materials.tsv' } <= names
+    assert any(name.startswith('log/log-') and name.endswith('-events.tsv') for name in names)
+    assert any(name.endswith('-code.txt') for name in names)
+    run = table(files['analysis/runs.tsv'])[0]
+    assert (run['user'], run['material'], run['event'], run['language'], run['files'],
+        run['status'], run['passed'], run['tests']) == ('prof', 'sum', 'run_new', 'C', '1',
+        'passed', '2', '2')
+    tests = table(files['analysis/tests.tsv'])
+    assert [(test['run_guid'], test['test']) for test in tests] == [(run['guid'], '1'),
+        (run['guid'], '2')]
+    materials = table(files['analysis/materials.tsv'])
+    assert [(row['material'], row['parent'], row['depth']) for row in materials] == [
+        ('CI0112', '', '0'), ('intro', 'CI0112', '1'), ('sum', 'intro', '2'),
+        ('echo', 'intro', '2'), ('picture', 'intro', '2')]
+    assert log_events('log_download')[0]['data'] == { 'archive': 'log' }
+
+def test_submissions_archive(runs, course_repo):
+    """ The submissions archive has the code of each run with its verdicts, and the statement,
+    initial code, and test cases of its problem, never the other files of the problem folder """
+    files = zip_files(runs.get('/admin/submissions'))
+    index = table(files['submissions.tsv'])
+    assert len(index) == 1
+    folder, problem = index[0]['folder'], index[0]['problem']
+    assert folder.startswith('submissions/prof/CI0112/sum/')
+    assert files[f'{folder}/solution.c'] == SOLUTION['solution.c']
+    assert 'passed' in files[f'{folder}/result.tsv']
+    assert files[f'{problem}/problem.md'] == support.SAMPLE_FILES['intro/sum/problem.md']
+    assert files[f'{problem}/tests/input002.txt'] == '20 22\n'
+    assert files[f'{problem}/initial/solution.c'] == '// Sum two numbers\n'
+    assert not any('solutions/' in name or name.endswith('vygoj.json') for name in files)
+    assert index[0]['course_commit'] == course_repo.head()
+
+def test_archives_of_an_empty_log(client, admin):
+    """ The archives work before anything was logged """
+    client.login(admin)
+    assert 'analysis/events.tsv' in zip_files(client.get('/admin/log'))
+    assert 'submissions.tsv' in zip_files(client.get('/admin/submissions'))
+
+def test_submissions_of_a_forged_log(runs, data_folder):
+    """ The log is read as untrusted data: a forged problem_folder or src never reads files out of
+    the data folder """
+    log_file = next((data_folder / 'log').glob('log-*-events.tsv'))
+    lines = log_file.read_text().splitlines()
+    run_line = next(line for line in lines if '\trun_new\t' in line)
+    forged = (run_line.replace('prof/courses/intro/sum', '../../../../etc')
+        .replace('"start":0', '"start":-100'))
+    log_file.write_text('\n'.join([*lines, forged]) + '\n')
+    files = zip_files(runs.get('/admin/submissions'))
+    assert not any('passwd' in name or 'etc' in name.split('/') for name in files)
+
+# manage.py ----------------------------------------------------------------------------------------
+
+def test_manage_admin(client, monkeypatch, log_events):
+    """ make admin creates an administrator with a long password, or resets the password of a
+    user, makes it administrator, activates it, and forgets its failed logins """
+    passwords = iter(['short', 'short', 'a long password!', 'another one', 'a long password!',
+        'a long password!'])
+    monkeypatch.setattr('getpass.getpass', lambda prompt: next(passwords))
+    monkeypatch.setattr('builtins.input', lambda prompt: 'The Root')
+    with app.app_context():
+        assert manage.manage_admin('root') == 0
+        user = db.session.scalar(db.select(User).filter_by(username='root'))
+        assert user.roles == ['admin'] and user.fullname == 'The Root'
+        user.status = 'suspended'
+        user.roles = ['professor']
+        db.session.add(LoginAttempt(username='root', address='127.0.0.1',
+            time=LoginAttempt.now()))
+        db.session.commit()
+    passwords = iter(['another long one', 'another long one'])
+    with app.app_context():
+        assert manage.manage_admin(' root ') == 0
+        user = db.session.scalar(db.select(User).filter_by(username='root'))
+        assert user.roles == ['professor', 'admin'] and user.status == 'active'
+        assert db.session.scalar(db.select(db.func.count()).select_from(LoginAttempt)) == 0
+        assert manage.manage_admin('x' * 129) == 1
+    assert [event['event'] for event in log_events('user_create', 'user_admin')] == [
+        'user_create', 'user_admin']
+    client.post('/user', data={ 'email': 'root', 'password': 'another long one',
+        'login': 'Login' })
+    with client.session_transaction(base_url=support.BASE_URL) as session:
+        assert session['user']['roles'] == ['professor', 'admin']
+
+def manage_command(data_folder, *args) -> subprocess.CompletedProcess:
+    """ Run manage.py with the database of the tests and the data folder of the test """
+    config = data_folder.parent / 'config.py'
+    conftest.write_config(str(config), { **conftest.SETTINGS, 'DATA_FOLDER': str(data_folder) })
+    return subprocess.run([sys.executable, 'manage.py', *args], cwd=conftest.SOURCE_FOLDER,
+        capture_output=True, text=True, timeout=60, check=False,
+        env={ **os.environ, 'VYGOJ_CONFIG': str(config) })
+
+def test_manage_archives(runs, data_folder, tmp_path):
+    """ The archives are written in the command line too """
+    assert runs
+    for kind in ('log', 'submissions'):
+        output = tmp_path / f'{kind}.zip'
+        process = manage_command(data_folder, kind, str(output))
+        assert process.returncode == 0, process.stderr
+        assert zipfile.is_zipfile(output)
+
+@pytest.mark.parametrize('args', [(), ('unknown',), ('log',), ('log', 'a', 'b'),
+    ('repo-job', 'hack', 'ann'), ('repo-job', 'pull', 'ann'), ('repo-job', 'solutions'),
+    ('repo-job', 'pull', 'ann', 'x'), ('admin', 'a', 'b')])
+def test_manage_usage(database, monkeypatch, capsys, args):
+    """ Wrong commands show the usage and fail with exit status 2 """
+    assert database
+    monkeypatch.setattr('sys.argv', ['manage.py', *args])
+    assert manage.main() == 2
+    assert 'Usage' in capsys.readouterr().err
+
+def test_runs_arrived_at_the_end_of_a_month(runs, monkeypatch, data_folder):
+    """ A run is in the files of the month when it arrived, though its result comes later """
+    arrived = datetime.datetime(2026, 11, 30, 23, 59, 59, 900000, tzinfo=datetime.timezone.utc)
+    monkeypatch.setattr('vyg.TsvLog.now', staticmethod(lambda: arrived))
+    assert runs.post_json('/problem/CI0112/sum', { 'action': 'run', 'language': 'C',
+        'files': { 'solution.c': '// The run of the administrator' } }).status_code == 200
+    lines = (data_folder / 'log' / 'log-202611-events.tsv').read_text()
+    assert '\trun_new\t' in lines and (data_folder / 'log' / 'log-202611-code.txt').exists()

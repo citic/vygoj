@@ -1,0 +1,264 @@
+""" Security controls of the frontend for every route: headers of the responses, HTTPS, the session
+cookie, the CSRF token of every POST request, the pages of each role, the files of course repos
+that are served, the size of requests, and identifiers out of range. See "Security" in
+design/readme.adoc """
+import json
+import os
+
+import pytest
+from werkzeug.routing import IntegerConverter, PathConverter
+
+import conftest
+import support
+
+# Values of the variables of each route, to request every route of the frontend
+ROUTE_VALUES = { 'name': 'CI0112', 'course': 'CI0112', 'course_name': 'CI0112', 'problem': 'sum',
+    'problem_name': 'sum', 'filename': 'img/a.png', 'commit': '0' * 40, 'kind': 'solutions',
+    'alias': 'ucr', 'language': 'es' }
+
+def route_url(rule) -> str:
+    """ Return a URL of the rule of a route, with sample values of its variables """
+    values = {}
+    for name, converter in rule._converters.items(): # pylint: disable=protected-access
+        if isinstance(converter, IntegerConverter):
+            values[name] = 1
+        elif isinstance(converter, PathConverter):
+            values[name] = 'img/a.png'
+        else:
+            values[name] = ROUTE_VALUES[name]
+    return rule.build(values, append_unknown=False)[1]
+
+def routes(method: str) -> list:
+    """ Return the URLs of the routes of the frontend that accept the method, but static files """
+    return sorted(route_url(rule) for rule in conftest.app.url_map.iter_rules()
+        if method in rule.methods and rule.endpoint != 'static')
+
+# Headers ------------------------------------------------------------------------------------------
+
+def test_security_headers(client):
+    """ Pages carry the CSP and the other headers of security """
+    response = client.get('/')
+    assert response.status_code == 200
+    headers = response.headers
+    csp = dict(part.strip().split(' ', 1) for part in
+        headers['Content-Security-Policy'].split(';') if part.strip())
+    assert 'unsafe-inline' not in csp['script-src'] and 'unsafe-eval' not in csp['script-src']
+    assert csp['object-src'] == "'none'" and csp['frame-src'] == "'none'"
+    assert csp['base-uri'] == "'self'" and csp['form-action'] == "'self'"
+    assert csp['frame-ancestors'] == "'self'" and csp['media-src'] == "'self'"
+    assert csp['img-src'] == "'self' data:"
+    # The editor connects to the language servers, and the footer asks for their status
+    assert 'ws://langserv.invalid:7070' in csp['connect-src']
+    assert 'http://langserv.invalid:7070' in csp['connect-src']
+    assert 'max-age' in headers['Strict-Transport-Security']
+    assert headers['Referrer-Policy'] == 'strict-origin'
+    assert 'camera=()' in headers['Permissions-Policy']
+    assert headers['X-Content-Type-Options'] == 'nosniff'
+    assert headers['Cross-Origin-Opener-Policy'] == 'same-origin'
+    assert headers['Cross-Origin-Embedder-Policy'] == 'credentialless'
+    assert headers['Cross-Origin-Resource-Policy'] == 'same-site'
+
+def test_http_goes_to_https(client):
+    """ Talisman redirects HTTP to HTTPS """
+    response = client.get('/', base_url='http://localhost')
+    assert response.status_code in (301, 302)
+    assert response.headers['Location'].startswith('https://')
+
+def test_session_cookie(client, student):
+    """ The session cookie is Secure, HttpOnly, and SameSite=Lax """
+    response = client.post('/user', data={ 'email': student.username,
+        'password': student.password, 'login': 'Login' })
+    assert response.status_code == 302
+    cookie = next(value for name, value in response.headers.items()
+        if name == 'Set-Cookie' and value.startswith('session='))
+    assert '; Secure' in cookie and '; HttpOnly' in cookie and 'SameSite=Lax' in cookie
+
+# CSRF ---------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('url', routes('POST'))
+def test_post_requires_the_csrf_token(client, admin, url):
+    """ Every POST request without the CSRF token of the session is rejected before its route
+    runs, also for an administrator: forms go back to the user page with a message, and scripts
+    get a JSON error """
+    client.login(admin)
+    response = client.post(url, data={ 'action': 'run' }, csrf=False)
+    assert response.status_code == 302 and response.headers['Location'].endswith('/user')
+    assert any('session expired' in message for _, message in client.flashes())
+    response = client.post(url, data=json.dumps({ 'action': 'run' }),
+        content_type='application/json', csrf=False)
+    assert response.status_code == 400 and 'session expired' in response.get_json()['error']
+
+def test_csrf_token_of_another_session_is_rejected(client, student):
+    """ A token of another session, or a request without a Referer of the site over HTTPS, is
+    rejected """
+    other = conftest.app.test_client()
+    token = other.csrf_token()
+    client.login(student)
+    response = client.post('/logout', headers={ 'X-CSRFToken': token })
+    assert response.status_code == 302 and response.headers['Location'].endswith('/user')
+    response = client.post('/logout', headers={ 'Referer': 'https://evil.com/' })
+    assert response.headers['Location'].endswith('/user')
+    with client.session_transaction(base_url=support.BASE_URL) as session:
+        assert session.get('user'), 'The user was logged out by a forged request'
+
+def test_logout_is_not_a_get(client, student):
+    """ Logging out changes the session, so it is never a GET (the route of static files answers
+    it) """
+    client.login(student)
+    assert client.get('/logout').status_code in (404, 405)
+    with client.session_transaction(base_url=support.BASE_URL) as session:
+        assert session.get('user')
+    response = client.post('/logout')
+    assert response.status_code == 302
+    with client.session_transaction(base_url=support.BASE_URL) as session:
+        assert 'user' not in session
+
+# Roles --------------------------------------------------------------------------------------------
+
+ADMIN_PAGES = ['/admin/users', '/admin/users/1', '/admin/sso/new', '/admin/sso/ucr',
+    '/admin/log', '/admin/submissions']
+ADMIN_ACTIONS = ['/admin/users/import', '/admin/users/1', '/admin/users/1/suspend',
+    '/admin/users/1/activate', '/admin/users/1/delete', '/admin/sso/new', '/admin/sso/ucr',
+    '/admin/sso/ucr/delete']
+
+@pytest.mark.parametrize('role', [None, 'student', 'professor', 'director', 'assistant'])
+def test_admin_routes_need_an_administrator(client, make_user, role, log_events):
+    """ Pages and actions of administrators answer 403 to everybody else, and change nothing """
+    if role:
+        client.login(make_user('someone', roles=(role,)))
+    for url in ADMIN_PAGES:
+        assert client.get(url).status_code == 403, url
+    for url in ADMIN_ACTIONS:
+        assert client.post(url, data={ 'fullname': 'Hacker', 'roles': 'admin' }).status_code \
+            == 403, url
+    assert not log_events('user_update', 'user_delete', 'user_suspend', 'log_download')
+
+def test_professor_routes(client, student):
+    """ Professor repos are only for professors, and the routes of the repos of users need a
+    logged user """
+    assert client.get('/user/repo').status_code == 401
+    assert client.post_json('/user/repo/professor', { 'url': 'git@github.com:a/b.git' }) \
+        .status_code == 401
+    client.login(student)
+    assert client.post_json('/user/repo/professor', { 'url': 'git@github.com:a/b.git' }) \
+        .status_code == 403
+    assert client.post_json('/user/repo/professor/1', { 'url': 'git@github.com:a/b.git' }) \
+        .status_code == 403
+
+def test_sections_of_other_professors(client, make_user, course_repo, log_events):
+    """ A professor cannot offer, edit, nor update the course of another professor """
+    assert course_repo
+    client.login(make_user('other', roles=('professor',)))
+    assert client.get('/course/CI0112/section/new').status_code == 403
+    assert client.post('/course/CI0112/section/new', data={ 'number': '1' }).status_code == 403
+    assert client.get('/course/CI0112').status_code == 404
+    assert client.get('/problem/CI0112/sum').status_code == 404
+    assert not log_events('section_create')
+
+# Identifiers out of the range of the integer columns of PostgreSQL. Routes take them as <int:...>
+TOO_LARGE_IDS = ['2147483648', '99999999999999999999']
+
+@pytest.mark.xfail(reason='#178: ids beyond the integer columns answer 500')
+@pytest.mark.parametrize('number', TOO_LARGE_IDS)
+@pytest.mark.parametrize('action', ['', '/update', '/enroll'])
+@pytest.mark.server_errors
+def test_sections_out_of_range(client, professor, number, action):
+    """ Sections with identifiers larger than the column are not found, as any missing row """
+    client.login(professor)
+    method = client.post if action else client.get
+    assert method(f'/section/{number}{action}').status_code == 404
+
+@pytest.mark.xfail(reason='#178: ids beyond the integer columns answer 500')
+@pytest.mark.parametrize('number', TOO_LARGE_IDS)
+@pytest.mark.server_errors
+def test_professor_repos_out_of_range(client, professor, number):
+    """ Professor repos with identifiers larger than the column are not found """
+    client.login(professor)
+    assert client.post_json(f'/user/repo/professor/{number}',
+        { 'url': 'git@github.com:a/b.git' }).status_code == 404
+
+@pytest.mark.parametrize('number', TOO_LARGE_IDS)
+def test_users_out_of_range(client, admin, number):
+    """ Users with identifiers larger than the column are not found (User.find() checks them) """
+    client.login(admin)
+    assert client.get(f'/admin/users/{number}').status_code == 404
+    assert client.post(f'/admin/users/{number}/suspend').status_code == 404
+
+# Files of course repos ----------------------------------------------------------------------------
+
+@pytest.fixture(name='enrolled')
+def fixture_enrolled(client, professor, course_repo):
+    """ The professor of the sample course, logged in """
+    assert course_repo
+    client.login(professor)
+    return client
+
+def test_problem_files_are_images_and_videos(enrolled):
+    """ Only images, videos, and subtitles of the folder of the problem are served, with a strict
+    CSP. Test cases, solutions, and configuration files never are """
+    response = enrolled.get('/problem/CI0112/picture/files/img/a.png')
+    assert response.status_code == 200 and response.mimetype == 'image/png'
+    csp = response.headers['Content-Security-Policy']
+    assert "default-src 'none'" in csp and 'sandbox' in csp
+    for path in ('tests/input001.txt', 'tests/output001.txt', 'vygoj.json', 'problem.md',
+            'solutions/solution.c', 'initial/solution.c', '../sum/tests/input001.txt',
+            '../../vygoj.json', '/etc/passwd', 'img/missing.png', '%2e%2e/sum/vygoj.json'):
+        for problem in ('sum', 'picture'):
+            url = f'/problem/CI0112/{problem}/files/{path}'
+            assert enrolled.get(url).status_code == 404, url
+
+def test_problem_files_follow_links_only_inside_the_problem(enrolled, course_repo, tmp_path):
+    """ A symbolic link committed to a repo that points out of the folder of the problem is not
+    served, even to another problem of the course """
+    secret = tmp_path / 'secret.png'
+    secret.write_bytes(b'secret')
+    os.symlink(secret, os.path.join(course_repo.path, 'intro/picture/img/out.png'))
+    os.symlink(os.path.join(course_repo.path, 'img/course.svg'),
+        os.path.join(course_repo.path, 'intro/picture/img/course.svg'))
+    assert enrolled.get('/problem/CI0112/picture/files/img/out.png').status_code == 404
+    assert enrolled.get('/problem/CI0112/picture/files/img/course.svg').status_code == 404
+
+def test_course_files_are_images(enrolled):
+    """ Only images of the course repo are served, with a strict CSP """
+    response = enrolled.get('/course/CI0112/files/img/course.svg')
+    assert response.status_code == 200 and response.mimetype == 'image/svg+xml'
+    assert 'sandbox' in response.headers['Content-Security-Policy']
+    for path in ('vygoj.json', 'intro/sum/tests/input001.txt', 'intro/sum/solutions/solution.c',
+            '../../ssh/id_ed25519', '../courses/vygoj.json',
+            'intro/picture/img/../../sum/vygoj.json'):
+        assert enrolled.get(f'/course/CI0112/files/{path}').status_code == 404, path
+
+def test_files_of_courses_that_the_user_cannot_see(client, student, course_repo):
+    """ Users who cannot see a course, also visitors, do not get its files """
+    assert course_repo
+    assert client.get('/course/CI0112/files/img/course.svg').status_code == 404
+    client.login(student)
+    assert client.get('/course/CI0112/files/img/course.svg').status_code == 404
+    assert client.get('/problem/CI0112/picture/files/img/a.png').status_code == 404
+
+# Requests -----------------------------------------------------------------------------------------
+
+@pytest.mark.xfail(reason='#177: MAX_CONTENT_LENGTH stays None, request bodies have no limit')
+def test_large_requests_are_rejected(client, student):
+    """ Bodies larger than MAX_CONTENT_LENGTH (1 MiB) are rejected before they are read """
+    client.login(student)
+    response = client.post_json('/problem/CI0112/sum', { 'action': 'run',
+        'files': { 'solution.c': 'x' * 2**20 } })
+    assert response.status_code == 413
+
+@pytest.mark.parametrize('url', ['/course/..', '/course/CI0112%2F..', '/course/' + 'x' * 5000,
+    '/problem/../sum', '/problem/CI0112/%00', '/course/%E2%80%AE', '/translations/..%2F..%2Fx.json',
+    '/login/sso/..', '/login/sso/UCR', '/admin/sso/..'])
+def test_strange_names_in_urls(client, admin, url):
+    """ Names in URLs that are not valid are not found, and never become paths """
+    client.login(admin)
+    response = client.get(url)
+    assert response.status_code in (200, 404), response.status_code
+    if response.status_code == 200 and url.startswith('/translations'):
+        assert response.get_json() == {}
+
+def test_errors_have_no_details(client):
+    """ The page of a missing route is the not found page of the site, without details """
+    response = client.get('/missing/page')
+    assert response.status_code == 404
+    assert b'Traceback' not in response.data and b'site-packages' not in response.data

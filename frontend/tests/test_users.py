@@ -1,0 +1,308 @@
+""" Users: login and logout, the limits of failed logins, suspended and deleted users, sessions
+that end when their user changes, the preferences with the change of the password, and the
+language of the interface. See "Users", "Login attempts", and "Administrators" in
+design/readme.adoc """
+import datetime
+import os
+
+import pytest
+
+import conftest
+import support
+from db import db
+from users import LOGIN_WINDOW, MAX_FAILURES_PER_ADDRESS, MAX_FAILURES_PER_USER, LoginAttempt, User
+
+def log_in(client, username: str, password: str, next_url: str = None, address: str = None):
+    """ Send the login form, from the given network address, and return the response """
+    url = '/user' if next_url is None else f'/user?next={next_url}'
+    environ = { 'environ_base': { 'REMOTE_ADDR': address } } if address else {}
+    return client.post(url, data={ 'email': username, 'password': password, 'login': 'Login' },
+        **environ)
+
+def session_user(client) -> dict | None:
+    """ Return the user of the session of the client, or None """
+    with client.session_transaction(base_url=support.BASE_URL) as session:
+        return session.get('user')
+
+def db_user(username: str) -> User:
+    """ Return the user of the database, detached from its session """
+    with conftest.app.app_context():
+        user = db.session.scalar(db.select(User).filter_by(username=username))
+        db.session.expunge_all()
+        return user
+
+def set_user(username: str, **values):
+    """ Change the columns of the user in the database, as another request or process would """
+    with conftest.app.app_context():
+        db.session.execute(db.update(User).filter_by(username=username).values(**values))
+        db.session.commit()
+
+def add_failures(username: str, address: str, count: int, age: datetime.timedelta = None):
+    """ Store failed logins of the user from the address, as old as age """
+    with conftest.app.app_context():
+        time = LoginAttempt.now() - (age or datetime.timedelta())
+        db.session.add_all(LoginAttempt(username=username, address=address, time=time)
+            for _ in range(count))
+        db.session.commit()
+
+# Login --------------------------------------------------------------------------------------------
+
+def test_login_and_logout(client, student, log_events, data_folder):
+    """ A login starts the session of the user, makes their student repo, and is logged """
+    response = log_in(client, student.username, student.password)
+    assert response.status_code == 302 and response.headers['Location'] == '/'
+    assert session_user(client)['email'] == student.username
+    assert os.path.isfile(data_folder / 'user' / 'ann' / 'student_repo' / 'HEAD')
+    response = client.post('/logout')
+    assert response.status_code == 302 and session_user(client) is None
+    events = log_events('login', 'logout')
+    assert [(event['event'], event['user']) for event in events] == [('login', 'ann'),
+        ('logout', 'ann')]
+    assert student.password not in str(log_events())
+
+@pytest.mark.parametrize('next_url, location', [('/problem/CI0112/sum', '/problem/CI0112/sum'),
+    ('https://evil.com', '/'), ('//evil.com', '/'), ('/\\evil.com', '/')])
+def test_login_goes_to_the_next_page_of_the_site(client, student, next_url, location):
+    """ After the login, the user goes to the next page only if it is a page of the site """
+    response = log_in(client, student.username, student.password, next_url)
+    assert response.headers['Location'] == location
+
+def test_login_starts_a_new_session(client, student):
+    """ Nothing of the session before the login is kept, e.g. a planted CSRF token """
+    with client.session_transaction(base_url=support.BASE_URL) as session:
+        session['planted'] = 'value'
+    log_in(client, student.username, student.password)
+    with client.session_transaction(base_url=support.BASE_URL) as session:
+        assert 'planted' not in session
+
+@pytest.mark.parametrize('username, password', [('ann', 'wrong password'),
+    ('nobody', 'a good password'), ('ANN', 'a good password'), ('ann', ''),
+    ('ann', 'a good password ')])
+def test_failed_logins(client, student, log_events, username, password):
+    """ A wrong user or password gets the same message, and is counted and logged with the typed
+    username """
+    assert student
+    response = log_in(client, username, password)
+    assert response.status_code in (200, 302)
+    assert session_user(client) is None
+    if password:
+        assert response.status_code == 302
+        assert ('error', 'Invalid user or password') in client.flashes()
+        events = log_events('login_failed')
+        assert [event['user'] for event in events] == [username] and not events[0]['role']
+
+def test_user_without_password_cannot_log_in_with_one(client, make_user):
+    """ Users of single sign-on have no password, so password logins always fail """
+    make_user('sso', password=None)
+    log_in(client, 'sso', '')
+    log_in(client, 'sso', 'None')
+    assert session_user(client) is None
+
+def test_long_usernames_and_passwords(client, student):
+    """ Usernames longer than their column and huge passwords are rejected by the form """
+    assert student
+    response = log_in(client, 'x' * 129, 'password')
+    assert response.status_code == 200 and session_user(client) is None
+    response = log_in(client, 'ann', 'x' * 100000)
+    assert response.status_code == 200 and session_user(client) is None
+
+# Limits of logins ---------------------------------------------------------------------------------
+
+def test_limit_of_failures_per_user(client, student, make_user, log_events):
+    """ After 5 failed logins of a user from an address, logins of that user from that address are
+    rejected without checking the password; other users and addresses are not blocked """
+    make_user('bob')
+    for _ in range(MAX_FAILURES_PER_USER):
+        log_in(client, student.username, 'wrong password')
+    log_in(client, student.username, student.password)
+    assert session_user(client) is None
+    assert ('error', 'Too many failed logins. Wait 15 minutes and try again.') in client.flashes()
+    assert len(log_events('login_blocked')) == 1
+    log_in(client, 'bob', 'a good password')
+    assert session_user(client)['email'] == 'bob'
+    client.logout()
+    log_in(client, student.username, student.password, address='10.0.0.2')
+    assert session_user(client)['email'] == student.username
+
+def test_limit_of_failures_per_address(client, student):
+    """ After 30 failed logins from an address, for any users, every login from it is
+    rejected """
+    add_failures('someone', '127.0.0.1', MAX_FAILURES_PER_ADDRESS)
+    log_in(client, student.username, student.password)
+    assert session_user(client) is None
+    log_in(client, student.username, student.password, address='10.0.0.3')
+    assert session_user(client) is not None
+
+def test_old_failures_do_not_count(client, student):
+    """ Failures older than the window of 15 minutes do not count """
+    add_failures(student.username, '127.0.0.1', MAX_FAILURES_PER_ADDRESS,
+        LOGIN_WINDOW + datetime.timedelta(seconds=5))
+    log_in(client, student.username, student.password)
+    assert session_user(client) is not None
+
+def test_successful_login_forgets_failures(client, student):
+    """ A login forgets the failures of its user from its address """
+    add_failures(student.username, '127.0.0.1', MAX_FAILURES_PER_USER - 1)
+    log_in(client, student.username, student.password)
+    with conftest.app.app_context():
+        assert not LoginAttempt.is_blocked(student.username, '127.0.0.1')
+        assert db.session.scalar(db.select(db.func.count()).select_from(LoginAttempt)) == 0
+
+# Suspended and deleted users ----------------------------------------------------------------------
+
+def test_suspended_users_cannot_log_in(client, student, log_events):
+    """ A suspended user is told so only after a right password """
+    set_user(student.username, status='suspended')
+    log_in(client, student.username, 'wrong password')
+    assert ('error', 'Invalid user or password') in client.flashes()
+    log_in(client, student.username, student.password)
+    assert session_user(client) is None
+    assert ('error', 'Your account is suspended. Ask the administrator.') in client.flashes()
+    assert log_events('login_failed')[-1]['data'] == { 'reason': 'suspended' }
+
+@pytest.mark.parametrize('change, reason, message', [
+    ({ 'status': 'suspended' }, 'suspended', 'Your account is suspended. Ask the administrator.'),
+    (None, 'deleted', 'Your account was deleted.'),
+    ({ 'password_hash': 'scrypt:32768:8:1$other$hash' }, 'password changed',
+        'Your password changed. Log in with the new one.'),
+])
+def test_sessions_end_when_their_user_changes(client, student, change, reason, message):
+    """ The session of a user that an administrator suspended or deleted, or whose password
+    changed in another session, ends at its next request """
+    client.login(student)
+    assert client.get('/').status_code == 200
+    if change:
+        set_user(student.username, **change)
+    else:
+        with conftest.app.app_context():
+            db.session.execute(db.delete(User).filter_by(username=student.username))
+            db.session.commit()
+    response = client.get('/')
+    assert response.status_code == 200 and session_user(client) is None
+    assert message in response.text
+    assert conftest.read_events('logout')[-1]['data'] == { 'reason': reason }
+
+def test_sessions_take_the_new_roles(client, student):
+    """ Roles and full name changed by an administrator take effect at the next request """
+    client.login(student)
+    set_user(student.username, roles=['student', 'professor'], fullname='Ann Li')
+    client.get('/')
+    user = session_user(client)
+    assert user['roles'] == ['student', 'professor'] and user['fullname'] == 'Ann Li'
+
+# Preferences --------------------------------------------------------------------------------------
+
+def preferences(client, user, **fields):
+    """ Send the form of the preferences of the logged user with the given changes """
+    data = { 'email': user.username, 'fullname': user.fullname, 'color_scheme': 'default',
+        'font': 'anaheim', 'language': 'default', 'update': 'Save', **fields }
+    return client.post('/user', data=data)
+
+def test_preferences(client, student, log_events):
+    """ The preferences are stored and logged, with the full name before and after """
+    client.login(student)
+    response = preferences(client, student, fullname='  Ann Li  ', color_scheme='dark',
+        font='inter', language='es')
+    assert response.status_code == 302
+    user = db_user(student.username)
+    assert (user.fullname, user.color_scheme, user.font, user.language) == ('Ann Li', 'dark',
+        'inter', 'es')
+    assert session_user(client)['language'] == 'es'
+    data = log_events('preferences')[0]['data']
+    assert data == { 'color_scheme': 'dark', 'font': 'inter', 'language': 'es',
+        'fullname': ['Ann', 'Ann Li'] }
+    assert support.page_language(client.get('/')) == 'es'
+
+@pytest.mark.parametrize('fields', [{ 'fullname': '   ' }, { 'font': 'comic_sans' },
+    { 'language': 'fr' }, { 'color_scheme': 'blue' }, { 'fullname': 'x' * 129 }])
+def test_invalid_preferences(client, student, fields):
+    """ Invalid preferences show the form again, and change nothing """
+    client.login(student)
+    response = preferences(client, student, **fields)
+    assert response.status_code == 200
+    user = db_user(student.username)
+    assert (user.fullname, user.font, user.language) == ('Ann', 'anaheim', 'default')
+
+def test_password_change(client, student, log_events):
+    """ The new password needs the current one. This session goes on, and the other sessions of
+    the user end. The log tells that it changed, never the password """
+    other = conftest.app.test_client()
+    other.login(student)
+    client.login(student)
+    response = preferences(client, student, password=student.password,
+        new_password='a new password', confirm_password='a new password')
+    assert response.status_code == 302
+    assert db_user(student.username).password_hash != student.password_hash
+    assert client.get('/').status_code == 200 and session_user(client)
+    other.get('/')
+    assert session_user(other) is None
+    assert log_events('preferences')[0]['data']['password'] is True
+    assert 'a new password' not in str(log_events())
+    client.logout()
+    log_in(client, student.username, 'a new password')
+    assert session_user(client)
+
+@pytest.mark.parametrize('fields, error', [
+    ({ 'password': 'wrong', 'new_password': 'a new password',
+        'confirm_password': 'a new password' }, 'Wrong password'),
+    ({ 'password': 'a good password', 'new_password': 'short', 'confirm_password': 'short' },
+        'The new password is too short'),
+    ({ 'password': 'a good password', 'new_password': 'a new password',
+        'confirm_password': 'another password' }, 'Passwords must match'),
+])
+def test_invalid_password_changes(client, student, log_events, fields, error):
+    """ A wrong current password, a short new one, or a different confirmation change nothing,
+    and a wrong current password counts as a failed login """
+    client.login(student)
+    response = preferences(client, student, **fields)
+    assert response.status_code == 200
+    assert db_user(student.username).password_hash == student.password_hash
+    assert error in response.text
+    if error == 'Wrong password':
+        assert log_events('login_failed')[0]['data'] == { 'reason': 'preferences' }
+        with conftest.app.app_context():
+            assert db.session.scalar(db.select(LoginAttempt.username)) == student.username
+
+def test_wrong_current_passwords_are_limited(client, student, log_events):
+    """ A session left open does not let anybody guess the password in the preferences """
+    add_failures(student.username, '127.0.0.1', MAX_FAILURES_PER_USER)
+    client.login(student)
+    preferences(client, student, password=student.password, new_password='a new password',
+        confirm_password='a new password')
+    assert db_user(student.username).password_hash == student.password_hash
+    assert log_events('login_blocked')[0]['data'] == { 'reason': 'preferences' }
+
+def test_administrators_need_long_passwords(client, admin):
+    """ New passwords of administrators have at least 12 characters """
+    client.login(admin)
+    response = preferences(client, admin, password=admin.password, new_password='only 11 ch',
+        confirm_password='only 11 ch')
+    assert response.status_code == 200
+    assert db_user(admin.username).password_hash == admin.password_hash
+
+def test_users_of_single_sign_on_keep_their_password(client, make_user):
+    """ Users who logged in with a provider change their password there, not here """
+    user = make_user('sso', password=None)
+    client.login(user)
+    with client.session_transaction(base_url=support.BASE_URL) as session:
+        session['user'] = { **session['user'], 'sso': 'ucr' }
+    response = preferences(client, user, new_password='a new password',
+        confirm_password='a new password')
+    assert response.status_code == 302
+    assert db_user('sso').password_hash is None
+
+# Language -----------------------------------------------------------------------------------------
+
+def test_language_of_visitors_follows_the_browser(client):
+    """ Visitors get the language that their browser prefers among the available ones """
+    assert support.page_language(client.get('/',
+        headers={ 'Accept-Language': 'es-CR,es;q=0.9' })) == 'es'
+    assert support.page_language(client.get('/', headers={ 'Accept-Language': 'fr' })) == 'en'
+    assert support.page_language(client.get('/')) == 'en'
+
+def test_translations_of_the_scripts(client):
+    """ Scripts get the translations of the language of the page """
+    response = client.get('/translations/es.json')
+    assert response.status_code == 200 and response.get_json()
+    assert client.get('/translations/en.json').get_json() == {}
+    assert client.get('/translations/xx.json').get_json() == {}
