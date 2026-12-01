@@ -75,7 +75,7 @@
                 <monaco-editor id="code_editor" aria-label="{{ _('Your solution') }}"></monaco-editor>
                 <template id="side_window">
                   <tab-control class="side">
-                    <div role="tablist" aria-label="{{ _('Files of this window') }}"></div>
+                    <div class="tabs" role="tablist" aria-label="{{ _('Files of this window') }}"></div>
                     <button type="button" class="close_window material-symbols-outlined" title="{{ _('Close') }}" aria-label="{{ _('Close') }}">close</button>
                     <monaco-editor role="tabpanel"></monaco-editor>
                   </tab-control>
@@ -86,18 +86,13 @@
           {#- Run button and its hint, replaced by the score after the first run. They fold with
               the solution #}
           <footer class="run_bar">
-{%- if it.user %}
             <button id="run_button" class="button action" disabled="disabled" title="{{ _('Run my solution against the test cases') }}">{{ _('Run') }}</button>
-  {%- if it.problem.tests %}
+{%- if it.problem.tests %}
             {#- problem.js shows the score instead after the first run #}
             <p id="run_hint">{{ _('Press Run to check your solution') }}</p>
-  {%- else %}
+{%- else %}
             {#- Runs with the input of the user are not graded, so the hint stays #}
             <p id="run_hint">{{ _('Press Run to run your solution with your input') }}</p>
-  {%- endif %}
-{%- else %}
-            {#- Only registered users may run code. After logging in, they come back to this problem #}
-            <a href="{{ url_for('user', next=request.path) }}" id="login_to_run" class="button action">{{ _('Log in to run') }}</a>
 {%- endif %}
             <p id="score" hidden>
               {%- set passed %}<span id="passed_test_count">0</span>/<span id="total_test_count">{{ it.problem.tests|length }}</span>{% endset %}

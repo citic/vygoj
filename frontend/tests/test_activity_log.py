@@ -55,7 +55,7 @@ def test_cells_typed_by_clients(client, username, data_folder, log_events):
     in a spreadsheet """
     assert client.post('/user', data={ 'email': username, 'password': 'x', 'login': 'Login' })
     lines = next((data_folder / 'log').glob('log-*-events.tsv')).read_text().splitlines()
-    assert len(lines) == 3, 'Columns, the visit of the page, and the failed login'
+    assert len(lines) == 2, 'Columns and the failed login'
     assert all(len(line.split('\t')) == len(activity_log.COLUMNS) for line in lines)
     assert log_events('login_failed')[0]['user'] == username.replace('\t', ' ').replace(
         '\n', ' ')

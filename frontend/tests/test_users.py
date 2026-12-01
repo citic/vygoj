@@ -60,6 +60,15 @@ def test_login_and_logout(client, student, log_events, data_folder):
         ('logout', 'ann')]
     assert student.password not in str(log_events())
 
+def test_login_is_not_a_visit(client, student, log_events):
+    """ Opening the login page is a visit, and sending it is a login, not another visit (#184) """
+    client.get('/user')
+    log_in(client, student.username, student.password)
+    client.get('/')
+    preferences(client, student, fullname='Ann Li')
+    assert [(event['event'], event['path']) for event in log_events()] == [('visit', '/user'),
+        ('login', '/user'), ('visit', '/'), ('preferences', '/user')]
+
 @pytest.mark.parametrize('next_url, location', [('/problem/CI0112/sum', '/problem/CI0112/sum'),
     ('https://evil.com', '/'), ('//evil.com', '/'), ('/\\evil.com', '/')])
 def test_login_goes_to_the_next_page_of_the_site(client, student, next_url, location):
@@ -105,6 +114,42 @@ def test_long_usernames_and_passwords(client, student):
     assert response.status_code == 200 and session_user(client) is None
     response = log_in(client, 'ann', 'x' * 100000)
     assert response.status_code == 200 and session_user(client) is None
+
+# Visitors -----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('url', ['/course/CI0112', '/course/NOPE', '/problem/CI0112/sum',
+    '/problem/NOPE/none', '/course/CI0112/section/new', '/section/1', '/section/999'])
+def test_visitors_go_to_the_login(client, course_repo, url):
+    """ A visitor who opens a page of a course goes to the login, which brings them back to it,
+    whether the course exists or not, so visitors do not learn which courses exist (#184) """
+    assert course_repo
+    response = client.get(url)
+    assert response.status_code == 302 and response.headers['Location'] == f'/user?next={url}'
+    assert ('info', 'Log in to open this page.') in client.flashes()
+
+def test_visitors_come_back_after_the_login(client, student, course_repo, log_events):
+    """ After the login, the visitor gets the page that they opened, or 404 if they may not see
+    it. Redirected visitors are not logged as visits of the page """
+    assert course_repo
+    support.enroll(conftest.app, student, support.add_section(conftest.app))
+    location = client.get('/problem/CI0112/sum').headers['Location']
+    response = log_in(client, student.username, student.password,
+        location.partition('next=')[2])
+    assert response.headers['Location'] == '/problem/CI0112/sum'
+    assert client.get('/problem/CI0112/sum').status_code == 200
+    assert client.get('/course/NOPE').status_code == 404
+    assert [event['path'] for event in log_events('visit')] == ['/problem/CI0112/sum',
+        '/course/NOPE']
+
+def test_visitors_get_no_files_nor_data(client, course_repo):
+    """ Files, versions, and actions of a course are not pages, so visitors get errors, not the
+    login """
+    assert course_repo
+    assert client.get('/course/CI0112/files/img/course.svg').status_code == 404
+    assert client.get('/problem/CI0112/picture/files/img/a.png').status_code == 404
+    assert client.get('/problem/CI0112/sum/tests').status_code == 401
+    assert client.post_json('/problem/CI0112/sum', { 'action': 'run', 'language': 'C',
+        'files': { 'solution.c': 'x' } }).status_code == 401
 
 # Limits of logins ---------------------------------------------------------------------------------
 

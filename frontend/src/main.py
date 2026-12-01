@@ -21,7 +21,7 @@ from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
 from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, UserForm,
-    client_translations, font_url, log_out, refresh_session, select_language)
+    client_translations, font_url, log_out, refresh_session, require_login, select_language)
 from db import db
 from activity_log import LogController, log_event
 
@@ -230,6 +230,7 @@ def get_index():
 @app.route('/course/<name>')
 def get_course(name):
     """ Get the contents of the course identified by name """
+    require_login()
     # The return value of a view function is the response to the client
     log_event('visit', course=name, material=name, type='course')
     return CourseController.get_course(name)
@@ -237,11 +238,13 @@ def get_course(name):
 @app.route('/course/<name>/section/new', methods=['GET', 'POST'])
 def offer_course(name):
     """ The professor of a prepared course offers it in a new section """
+    require_login()
     return SectionController.create(name)
 
 @app.route('/section/<int:section_id>', methods=['GET', 'POST'])
 def edit_section(section_id):
     """ The professor of a section edits it """
+    require_login()
     return SectionController.edit(section_id)
 
 @app.route('/section/<int:section_id>/update', methods=['POST'])
@@ -265,6 +268,7 @@ def get_course_file(course_name, filename):
 @app.route('/problem/<course>/<problem>')
 def get_problem(course, problem):
     """ User asked for the problem page """
+    require_login()
     log_event('visit', course=course, material=problem, type='problem')
     return ProblemController.get_problem(course, problem)
 
@@ -299,8 +303,10 @@ def get_tests(course_name, problem_name):
 
 @app.route('/user', methods=['GET', 'POST'])
 def user():
-    """ Get/post the login or preferences dialog """
-    log_event('visit')
+    """ Get/post the login or preferences dialog. Opening the page is a visit; sending its form is
+    logged as what it does (a login, a failed login, the preferences) """
+    if flask.request.method == 'GET':
+        log_event('visit')
     return UserForm.show_form(SsoProvider.listed())
 
 @app.route('/user/repo')

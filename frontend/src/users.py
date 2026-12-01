@@ -77,6 +77,15 @@ def require_admin():
     if not is_admin():
         flask.abort(403)
 
+def require_login():
+    """ Send a visitor without session to the login page, which brings them back to this page
+    after logging in (e.g. a student who opens the link of a problem). Every page is redirected,
+    also of courses that do not exist, so visitors do not learn which ones exist; once logged in,
+    the users who may not see the page get 404 """
+    if not flask.session.get('user'):
+        flask.flash(gettext('Log in to open this page.'), 'info')
+        flask.abort(flask.redirect(flask.url_for('user', next=flask.request.path)))
+
 def font_url(font: str) -> str | None:
     """ Return the URL of the Google Fonts stylesheet that loads the given font, or None if the
     font comes with the system. Unknown fonts get the default one """

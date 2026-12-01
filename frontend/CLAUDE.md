@@ -10,7 +10,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 
 - `src/main.py`: Flask app, security headers (Talisman CSP), config, database setup, routes.
 - `src/users.py`: users (`User`, their roles, `has_role()`), their progress (`Progress`), the
-  limits of login attempts (`LoginAttempt`), and the language of the interface.
+  limits of login attempts (`LoginAttempt`), the language of the interface, and `require_login()`,
+  which sends visitors without session who open a page of a course to the login.
 - `src/config_file.py`: `ConfigFile`, the base class of the configuration files of course repos:
   `load()` finds the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` in a
   folder, reads it bounded and inside the repo, parses it as JSON or as YAML without aliases

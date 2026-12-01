@@ -95,7 +95,8 @@ def summarize_result(result_json: str, test_fields: tuple) -> dict:
     return {
         'status': result.get('status', Status.PASSED.value),
         'passed': result.get('passedTestCount', 0),
-        # Status is always kept, it is omitted in JSON when it is passed (the default)
+        # Status is always kept. A result without it passed, the default of the readers of the
+        # model (ExecutionResult, TestCaseResult, and vyg.js)
         'tests': [{ field: test.get(field, Status.PASSED.value if field == 'status' else None)
             for field in test_fields if field == 'status' or field in test } for test in tests],
     }

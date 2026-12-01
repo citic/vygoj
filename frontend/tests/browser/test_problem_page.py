@@ -62,6 +62,16 @@ def test_failed_test_cases(problem_page: Page, backend):
     tabs.nth(1).click()
     expect(problem_page.locator('#test_verdict')).to_contain_text('Output differs')
 
+def test_results_without_status(problem_page: Page, backend):
+    """ A result without status passed, as the readers of vyg take it (#184) """
+    backend.answer = lambda submission: { 'passedTestCount': 2,
+        'results': [{ 'wallTime': 0.1 }, { 'wallTime': 0.2 }] }
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    expect(problem_page.locator('#passed_test_count')).to_have_text('2')
+    tabs = problem_page.locator('.test_cases [role="tab"]')
+    expect(tabs.nth(1)).to_have_attribute('data-status', 'passed')
+
 def test_compiler_errors(problem_page: Page, backend):
     """ The output of the compiler is shown as diagnostics """
     backend.answer = lambda submission: { 'status': 'compilerError',

@@ -155,7 +155,7 @@ class ProblemManager {
     // Test cases that the user wrote, after the ones of the problem, from their student repo. Null
     // until they are loaded, and then runs send them
     this.userTests = null; // Array of { args, stdin, stdout }
-    // The Run button element, null for anonymous visitors, who cannot run code
+    // The Run button element. Only logged users open the problem page: visitors go to the login
     this.runButton = null; // HTMLButtonElement
     // The result after running the user code
     this.result = null; // class ExecutionResult instance
@@ -217,7 +217,7 @@ class ProblemManager {
   }
 
   setupReferences() {
-    // Anonymous visitors get a link to log in instead of the Run button
+    // Visitors never get the page (require_login() of the server), so the button is there
     this.runButton = document.getElementById('run_button');
   }
 

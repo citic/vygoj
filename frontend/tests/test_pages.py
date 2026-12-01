@@ -180,7 +180,6 @@ def test_pages(site, role, language):
         response = check_page(client, url, headers={ 'Accept-Language': language })
         assert support.page_language(response) == language, url
 
-@pytest.mark.xfail(reason='#184: the tablist of side windows has no class')
 def test_divs_and_spans_are_named(site):
     """ Every div and span of the pages has a class or an id (frontend/CLAUDE.md) """
     client = site['client']

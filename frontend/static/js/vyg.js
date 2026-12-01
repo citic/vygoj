@@ -179,8 +179,9 @@ export class TestCaseResult {
   /// The jsonObject is created by the backend and always must be provided.
   constructor(json) {
     console.assert(json);
-    // An enumeration value code of the verdict, see vyg.Status
-    this.status = Status.parse(json?.status) || Status.PENDING;
+    // An enumeration value code of the verdict, see vyg.Status. Without one it passed, as the
+    // readers of vyg take it
+    this.status = json?.status === undefined ? Status.PASSED : Status.parse(json.status);
     // A human-readable verdict emitted by the judge
     this.message = json?.message || ''; // text
     // CPU time, i.e all threads added
@@ -207,8 +208,8 @@ export class ExecutionResult {
   /// The json object is created by the backend and always must be provided.
   constructor(json) {
     // An enumeration value code of the global verdict. For example if all test cases pass
-    // except one, the status will be 'wrong'.
-    this.status = Status.parse(json?.status) || Status.PENDING;
+    // except one, the status will be 'wrong'. Without one it passed, as the readers of vyg take it
+    this.status = json?.status === undefined ? Status.PASSED : Status.parse(json.status);
     // A human-readable verdict emitted by the judge
     this.message = json?.message || ''; // text
     // Compiler output or null if no output was generated

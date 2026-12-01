@@ -426,6 +426,8 @@ def test_grade_counts_the_test_cases_of_the_problem():
         'wrong', 'wrong', 'wrong'), 8) == 13
     assert ProblemController.grade(result('passed'), 0) == 0
     assert ProblemController.grade('{"status": "compilerError"}', 3) == 0
+    # A test case without status passed, as the readers of vyg take it (#184)
+    assert ProblemController.grade('{"results": [{}, {"status": "wrong"}]}', 2) == 50
     with pytest.raises(ValueError):
         ProblemController.grade('[]', 1)
     with pytest.raises(ValueError):

@@ -33,6 +33,19 @@ def test_login_and_logout(page: Page, student):
     page.goto('/user')
     expect(page.locator('#login_button')).to_be_visible()
 
+def test_link_of_a_problem_without_session(page: Page, student, course_repo):
+    """ A student without session who opens the link of a problem logs in, and gets the problem
+    (#184) """
+    assert course_repo
+    support.enroll(app, student, support.add_section(app))
+    page.goto('/problem/CI0112/sum')
+    expect(page.locator('.flash_messages')).to_contain_text('Log in to open this page.')
+    page.fill('#email', student.username)
+    page.fill('#password', student.password)
+    page.click('#login_button')
+    page.wait_for_url('**/problem/CI0112/sum')
+    expect(page.locator('#run_button')).to_be_visible()
+
 def test_wrong_password(page: Page, student):
     """ A wrong password stays in the login page with a message """
     page.goto('/user')

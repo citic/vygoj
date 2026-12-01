@@ -248,6 +248,8 @@ class ProblemController:
             return ProblemController.error_response(gettext('language not enabled'), 400)
         if message.action == 'lang_server':
             return lang_server_key(message.language)
+        # The messages of solution_files_error() are in English, but the page checks the same
+        # rules before a run, in the language of the user: only other clients get them
         error = (vyg.solution_files_error(message.files, message.language)
             or run_error(problem, message))
         if error:
@@ -434,7 +436,9 @@ class ProblemController:
         if not isinstance(results, list) or not results[:tests]:
             return 0
         results = results[:tests]
-        passed = sum(isinstance(test, dict) and test.get('status') == vyg.Status.PASSED
+        # A result without status passed, as the readers of vyg take it (vyg.TestCaseResult)
+        passed = sum(isinstance(test, dict)
+            and test.get('status', vyg.Status.PASSED.value) == vyg.Status.PASSED
             for test in results)
         # Adding 0.5 rounds halves up as JavaScript Math.round does (Python round() goes to even)
         return int(100 * passed / len(results) + 0.5)

@@ -15,7 +15,7 @@ def open_page(page: Page, url: str):
     page.goto(url)
     if url.startswith('/problem/'):
         editor_code(page)
-        expect(page.locator('#run_button, #login_to_run').first).to_be_visible()
+        expect(page.locator('#run_button')).to_be_visible()
     page.wait_for_load_state('networkidle')
 
 @pytest.mark.parametrize('role', list(support.PAGES))

@@ -127,8 +127,9 @@ def test_visitors_home_page(client, course_repo):
     ('visitor', False, False)], ids=lambda user: f'{user[0]}-{"enrolled" if user[1] else "not"}')
 def test_who_enters_a_course(client, make_user, course_repo, user):
     """ Only the professor of a course, its students, and administrators enter it and its
-    problems; the others get 404, as for a course that does not exist. Users who see the card of
-    an open section get the images of the course. user is (role, enrolled, visible) """
+    problems; other users get 404, as for a course that does not exist, and visitors go to the
+    login first. Users who see the card of an open section get the images of the course. user is
+    (role, enrolled, visible) """
     role, enrolled, visible = user
     section_id = support.add_section(app)
     if role == 'owner':
@@ -139,10 +140,14 @@ def test_who_enters_a_course(client, make_user, course_repo, user):
             support.enroll(app, someone, section_id)
         client.login(someone)
     for url in ('/course/CI0112', '/problem/CI0112/sum'):
-        assert client.get(url).status_code == (200 if visible else 404), url
+        response = client.get(url)
+        if role == 'visitor':
+            assert response.headers['Location'] == f'/user?next={url}', url
+        else:
+            assert response.status_code == (200 if visible else 404), url
     assert client.get('/course/CI0112/files/img/course.svg').status_code == (
         404 if role == 'visitor' else 200)
-    assert client.get('/course/CI9999').status_code == 404
+    assert client.get('/course/CI9999').status_code == (302 if role == 'visitor' else 404)
 
 def test_students_see_the_version_of_their_section(client, professor, student, course_repo,
         data_folder):

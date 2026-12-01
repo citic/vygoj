@@ -753,8 +753,8 @@ msgstr "Línea"
 msgid "Loading..."
 msgstr "Cargando..."
 
-msgid "Log in to run"
-msgstr "Inicie sesión para ejecutar"
+msgid "Log in to open this page."
+msgstr "Inicie sesión para abrir esta página."
 
 msgid "Log in to run code"
 msgstr "Inicie sesión para ejecutar código"
@@ -2145,4 +2145,7 @@ msgstr "su repositorio de estudiante es demasiado grande"
 #~ "El curso tiene otro grupo con este"
 #~ " número en el mismo ciclo, "
 #~ "institución y recinto."
+
+#~ msgid "Log in to run"
+#~ msgstr "Inicie sesión para ejecutar"
 
