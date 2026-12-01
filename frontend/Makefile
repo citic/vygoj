@@ -26,12 +26,17 @@ run release server service: translations
 # Folder with a subfolder for each language of the interface, e.g. translations/es/LC_MESSAGES
 TRANSLATIONS=translations
 
-TEST_DEPS=pytest~=9.0# Development tools, installed only by test, not needed to run the server
+# Development tools, installed only by the rules of the tests, never needed to run the server:
+# pytest, and Playwright with its plugin of pytest, which drive a browser (tests/browser/)
+TEST_DEPS=pytest~=9.0 pytest-playwright~=0.10.0 playwright~=1.0
+# Browser of the tests, which Playwright downloads to a cache of the user, once. Where Playwright
+# has none (e.g. macOS 13), the tests use the Google Chrome of the system
+TEST_BROWSER=chromium
 # Lint also checks the tests
-PYLINT_SRC+=$(wildcard tests/*.py)
+PYLINT_SRC+=$(wildcard tests/*.py tests/browser/*.py)
 
-.PHONY: admin config database lint-static migration test test-quick translations \
-	update-translations
+.PHONY: admin browser config database lint-static migration test test-browser test-quick \
+	translations update-translations
 
 # Add the missing secrets to config/config.py with random values (common/make_config.py), so the
 # servers start with the minimal security. It never changes the settings that the file has
@@ -70,25 +75,37 @@ update-translations: install
 		&& pybabel update -i $(TRANSLATIONS)/messages.pot \
 		-d $(TRANSLATIONS) --no-fuzzy-matching --ignore-pot-creation-date
 
-# Run the tests of tests/ (configured in pytest.ini). Most of them use a temporary database that
-# they create in the PostgreSQL server of VYGOJ_TEST_DATABASE (this computer by default) and drop
-# at the end, and a temporary data folder: they never touch the database nor the DATA_FOLDER of
-# config/config.py. ARGS passes options to pytest, e.g. make test ARGS='-k login -x'
-test: translations $(VENV)/bin/pytest
+# Run the tests of tests/ (configured in pytest.ini, see tests/readme.adoc), also the ones of the
+# client in a browser (tests/browser/). Most of them use a temporary database that they create in
+# the PostgreSQL server of VYGOJ_TEST_DATABASE (this computer by default) and drop at the end, and
+# a temporary data folder: they never touch the database nor the DATA_FOLDER of config/config.py.
+# ARGS passes options to pytest, e.g. make test ARGS='-k login -x'
+test: translations $(VENV)/bin/playwright browser
 	$(ACT) && python3 -m pytest $(ARGS)
 
-# Run only the tests that need no database, in a few seconds
-test-quick: translations $(VENV)/bin/pytest
-	$(ACT) && python3 -m pytest -m 'not database' $(ARGS)
+# Run only the tests that need no database nor browser, in a few seconds
+test-quick: translations $(VENV)/bin/playwright
+	$(ACT) && python3 -m pytest -m 'not database and not browser' $(ARGS)
 
-# Pytest is installed the first time the tests run, so servers in production do not need it
-$(VENV)/bin/pytest: | $(VENV)
+# Run only the tests of the client in a browser. ARGS='--headed --slowmo 500' shows the browser
+test-browser: translations $(VENV)/bin/playwright browser
+	$(ACT) && python3 -m pytest tests/browser $(ARGS)
+
+# The tools of the tests are installed the first time they run, so servers in production do not
+# need them
+$(VENV)/bin/playwright: | $(VENV)
 	$(ACT) && pip install $(TEST_DEPS)
 
-# Pylint reads the tests, which import pytest, the modules of src/, and the helpers of tests/, as
-# pytest.ini does
+# Download the browser of the tests if it is missing or old. Its failure does not stop the tests,
+# which use the Google Chrome of the system then, or are skipped without browser
+browser: $(VENV)/bin/playwright
+	@$(ACT) && playwright install $(TEST_BROWSER) || echo 'Playwright has no' \
+		'$(TEST_BROWSER) for this system: the browser tests use the Google Chrome installed, if any'
+
+# Pylint reads the tests, which import pytest, Playwright, the modules of src/, and the helpers of
+# tests/, as pytest.ini does
 pylint: export PYTHONPATH=$(SRC):tests
-pylint: $(VENV)/bin/pytest
+pylint: $(VENV)/bin/playwright
 
 node_modules:
 	npm i

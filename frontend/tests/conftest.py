@@ -71,6 +71,12 @@ from problems import problem_controller, problem_version
 app = main.app
 app.test_client_class = support.Client
 
+# The tests of the client in a browser (browser/) need Playwright, which make test installs
+try:
+    import playwright # pylint: disable=unused-import
+except ImportError:
+    collect_ignore = ['browser']
+
 def pytest_unconfigure():
     """ Remove the folder of this run of the tests """
     shutil.rmtree(TEST_FOLDER, ignore_errors=True)
@@ -93,9 +99,12 @@ def postgresql_error() -> str | None:
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(items):
     """ Mark the tests that use the database (they use the test_database fixture, also through
-    another fixture, such as database) as database tests, before pytest selects tests by their
-    markers (-m), and skip them if PostgreSQL is not running """
+    another fixture, such as database) as database tests, and the ones of browser/ as browser
+    tests, before pytest selects tests by their markers (-m), and skip the database tests if
+    PostgreSQL is not running """
     for item in items:
+        if item.path.parent.name == 'browser':
+            item.add_marker(pytest.mark.browser)
         if 'test_database' in getattr(item, 'fixturenames', ()):
             item.add_marker(pytest.mark.database)
             if postgresql_error():
@@ -244,3 +253,19 @@ def fixture_make_repo(database): # pylint: disable=unused-argument
 def fixture_course_repo(professor, make_repo) -> support.CourseRepoBuilder:
     """ The repo of the professor with the sample course (support.SAMPLE_FILES), prepared """
     return make_repo(professor)
+
+@pytest.fixture(name='site')
+def fixture_site(client, professor, student, admin, course_repo):
+    """ The pages of support.PAGES: the sample course with a section where the student is
+    enrolled, and a single sign-on provider. Return the client, the id of the section, and the
+    user of each kind (None for visitors) """
+    assert course_repo
+    section_id = support.add_section(app)
+    support.enroll(app, student, section_id)
+    with app.app_context():
+        db.session.add(sso.SsoProvider(alias='ucr', name='UCR', status='active',
+            discovery_url='https://sso.example.com/.well-known/openid-configuration',
+            client_id='vygoj'))
+        db.session.commit()
+    return { 'client': client, 'section_id': section_id, 'visitor': None, 'student': student,
+        'professor': professor, 'admin': admin }

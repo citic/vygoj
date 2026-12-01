@@ -112,11 +112,12 @@ of `design/readme.adoc`).
   them after changing the backend, its engine, or the shared `vyg` package, and add tests for new
   behavior and fixed errors (see "Tests" in `backend/design/readme.adoc`).
 - The frontend has automated tests too (`make test` in `frontend/` or in the root folder, with
-  PostgreSQL running; `make test-quick` runs the ones that need no database). They make a
-  temporary database and data folder, and answer the runs with a fake backend. Run them after
-  changing the frontend, its templates, its migrations, or the shared `vyg` package, and add tests
-  for new behavior and fixed errors (see `frontend/tests/readme.adoc`). The language
-  server has no automated tests yet. To test end to end: build the images of the engine
+  PostgreSQL running; `make test-quick` runs the ones that need no database nor browser). They
+  make a temporary database and data folder, answer the runs with a fake backend, and open the
+  pages in a headless browser with Playwright, a tool of development only (`make test-browser`).
+  Run them after changing the frontend, its templates, its scripts, its migrations, or the shared
+  `vyg` package, and add tests for new behavior and fixed errors (see
+  `frontend/tests/readme.adoc`). The language server has no automated tests yet. To test end to end: build the images of the engine
   and the language server (`make image` in the root folder, Docker running), start the three
   debug servers (`make` in the root folder, or `make` in each layer), and run a problem from its
   page in the browser.

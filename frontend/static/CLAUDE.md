@@ -100,6 +100,11 @@ with ESLint 8, `npx eslint` alone lints no files and exits cleanly. To see chang
 (`make` in `frontend/`) and reload the page with the cache disabled; check the browser console for
 errors and the layout at phone and desktop widths.
 
+The tests of `frontend/tests/browser/` open the pages in a headless browser with Playwright
+(`make test-browser`, see `frontend/tests/readme.adoc`): they fail if a page writes an error in the
+console (an exception, or a resource that the CSP blocked). Add a test there for each change of the
+behavior of a page, doing what the user does.
+
 ## Rules
 
 ### JavaScript

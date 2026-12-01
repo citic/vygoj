@@ -161,7 +161,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   client that sends the CSRF token and logs users in), users of each role (`make_user`,
   `student`, `professor`, `admin`), professor repos made in the data folder (`make_repo`,
   `course_repo` with the sample course of `support.py`), and `backend`, a fake backend that
-  answers the runs. `support.py` has the helpers that tests share.
+  answers the runs. `support.py` has the helpers that tests share. `tests/browser/` has the
+  tests of the client in a headless browser with Playwright (a package with its own `conftest.py`:
+  the frontend served over HTTPS in a thread, the files of the CDNs cached, and the errors of the
+  console checked).
 - `langserv/`: the language server, a process of its own with its `Makefile` (port 7070),
   `config/`, and Docker image (`image/`). `src/main.py` accepts the WebSocket of each code editor
   with a key that `lang_server_key()` of `problem_controller.py` signs with `LANG_SERVER_SECRET`,
@@ -182,7 +185,8 @@ make database  # apply the pending migrations to the database (make, release, se
                # and admin run it first)
 make migration MSG="add the nickname of users"   # write the migration of the changed models
 make test      # all the tests: PostgreSQL running, and its user may create databases
-make test-quick # only the tests that need no database, in a few seconds
+make test-quick # only the tests that need no database nor browser, in a few seconds
+make test-browser              # only the tests of the client in a browser (Playwright)
 make test ARGS='-k login -x'   # options of pytest, e.g. select tests (-k), stop at the first failure
 ```
 
@@ -211,6 +215,8 @@ browser. Pages that run code also need the backend and the engine image (see the
 - Tests never touch the database nor the `DATA_FOLDER` of `config/config.py`, nor contact backends
   or language servers: they use their own settings (`VYGOJ_CONFIG`), a temporary database, a data
   folder per test, and the `backend` fixture.
+- pytest and Playwright are tools of development: `TEST_DEPS` of the `Makefile`, installed only by
+  the rules of the tests and lint, never in `DEPS`.
 
 ## Security
 

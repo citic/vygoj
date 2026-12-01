@@ -1,0 +1,44 @@
+""" Helpers of the tests of the client in a browser: logging users in, waiting for a state of a
+page, and the code of the Monaco editors of the pages """
+import json
+import time
+
+from playwright.sync_api import Page
+
+import support
+
+# Seconds that the helpers wait for a state of a page: Monaco takes a while the first time
+TIMEOUT = 30
+
+def log_in(page: Page, user: support.TestUser):
+    """ Log the user in with the login form of the site, and wait for the home page """
+    page.goto('/user')
+    page.fill('#email', user.username)
+    page.fill('#password', user.password)
+    page.click('#login_button')
+    page.wait_for_url('**/')
+
+def wait_for(page: Page, expression: str):
+    """ Wait until the JavaScript expression is true in the page. Page.wait_for_function() would
+    evaluate it with eval() inside the page, which its CSP forbids """
+    deadline = time.monotonic() + TIMEOUT
+    while not page.evaluate(expression):
+        if time.monotonic() > deadline:
+            raise AssertionError(f'{expression} was not true after {TIMEOUT} seconds')
+        page.wait_for_timeout(50)
+
+def editor_code(page: Page, editor: str = 'code_editor') -> str:
+    """ Return the code of a Monaco editor of the page, once it is ready """
+    wait_for(page, f'document.getElementById({json.dumps(editor)})?.editor?.getModel()')
+    return page.evaluate(f'document.getElementById({json.dumps(editor)}).editor.getValue()')
+
+def set_editor_code(page: Page, code: str, editor: str = 'code_editor'):
+    """ Write the code in a Monaco editor of the page, as the user does """
+    editor_code(page, editor)
+    page.evaluate('([id, code]) => document.getElementById(id).editor.setValue(code)',
+        [editor, code])
+
+def wait_for_code(page: Page, code: str, editor: str = 'code_editor'):
+    """ Wait until a Monaco editor of the page has the code """
+    wait_for(page, f'document.getElementById({json.dumps(editor)})?.editor?.getValue() === '
+        f'{json.dumps(code)}')

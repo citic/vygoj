@@ -21,3 +21,5 @@ __pycache__
 *.mo
 messages.pot
 .pytest_cache/
+# Traces, screenshots, and videos of the browser tests of the frontend (pytest-playwright)
+test-results/

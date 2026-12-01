@@ -71,7 +71,7 @@ npx stylelint --fix 'static/css/**/*.css'
 [[tests]]
 === Tests
 
-The automated tests of the frontend are in `tests/` (`make test`, or `make test-quick` for the ones that need no database). link:../tests/readme.adoc[Their document] explains how to run them, what they need (PostgreSQL, and a user that may create databases), how they keep the database and the data folder of the developer apart (the `VYGOJ_CONFIG` file of the tests), their fixtures, and how to add tests.
+The automated tests of the frontend are in `tests/` (`make test`, `make test-quick` for the ones that need no database nor browser, and `make test-browser` for the ones of the client, which open the pages in a headless browser with Playwright, a tool of development only). link:../tests/readme.adoc[Their document] explains how to run them, what they need (PostgreSQL, a user that may create databases, and a browser), how they keep the database and the data folder of the developer apart (the `VYGOJ_CONFIG` file of the tests), their fixtures, and how to add tests.
 
 [[translations]]
 === Translations

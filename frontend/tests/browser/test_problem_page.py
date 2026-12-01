@@ -1,0 +1,210 @@
+""" The problem page in a browser (static/js/problem/problem.js): the code editor, runs with the
+fake backend and their results, failures, the input of problems without test cases, the files and
+languages of a solution, the test cases of the student, the versions, and the code kept in the
+browser """
+import pytest
+import requests
+from playwright.sync_api import Page, expect
+
+from browser.helpers import editor_code, log_in, set_editor_code, wait_for_code
+
+CODE = 'int main() { return 0; }\n'
+
+@pytest.fixture(name='problem_page')
+def fixture_problem_page(page: Page, professor, course_repo) -> Page:
+    """ The page of the problem sum, opened by its professor, with the editor ready """
+    assert course_repo
+    log_in(page, professor)
+    page.goto('/problem/CI0112/sum')
+    editor_code(page)
+    return page
+
+def run(page: Page):
+    """ Press Run and wait for the button to be enabled again, after the answer """
+    expect(page.locator('#run_button')).to_be_enabled()
+    page.click('#run_button')
+    expect(page.locator('#run_button')).to_have_text('Run')
+    expect(page.locator('#run_button')).to_be_enabled()
+
+def test_editor_shows_the_initial_code(problem_page: Page):
+    """ The editor starts with the initial code of the problem, and the statement is shown """
+    assert editor_code(problem_page) == '// Sum two numbers\n'
+    expect(problem_page.locator('.statement')).to_contain_text('Write the sum of two numbers.')
+    expect(problem_page.locator('#language_name')).to_have_text('C')
+
+def test_run_shows_the_verdicts(problem_page: Page, backend):
+    """ Run sends the code of the editor, and the page shows the score and the verdict of each
+    test case """
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    assert backend.submissions[0]['solution']['files'] == { 'solution.c': CODE }
+    expect(problem_page.locator('#score')).to_be_visible()
+    expect(problem_page.locator('#passed_test_count')).to_have_text('2')
+    expect(problem_page.locator('#total_test_count')).to_have_text('2')
+    tabs = problem_page.locator('.test_cases [role="tab"]')
+    expect(tabs).to_have_count(2)
+    for index in range(2):
+        expect(tabs.nth(index)).to_have_attribute('data-status', 'passed')
+    expect(problem_page.locator('#test_verdict')).to_contain_text('Test case 1 verdict: passed')
+
+def test_failed_test_cases(problem_page: Page, backend):
+    """ A wrong test case is marked failed, with its output next to the expected one """
+    backend.answer = lambda submission: { 'status': 'wrong', 'passedTestCount': 1, 'results': [
+        { 'status': 'passed', 'stdout': '3\n', 'wallTime': 0.1 },
+        { 'status': 'wrong', 'message': 'Output differs', 'wallTime': 0.2 }] }
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    tabs = problem_page.locator('.test_cases [role="tab"]')
+    expect(tabs.nth(0)).to_have_attribute('data-status', 'passed')
+    expect(tabs.nth(1)).to_have_attribute('data-status', 'failed')
+    expect(problem_page.locator('#passed_test_count')).to_have_text('1')
+    assert editor_code(problem_page, 'active_test_user_output') == '3\n'
+    tabs.nth(1).click()
+    expect(problem_page.locator('#test_verdict')).to_contain_text('Output differs')
+
+def test_compiler_errors(problem_page: Page, backend):
+    """ The output of the compiler is shown as diagnostics """
+    backend.answer = lambda submission: { 'status': 'compilerError',
+        'compileOutput': 'solution.c:1:5: error: expected identifier', 'results': [] }
+    set_editor_code(problem_page, 'int 5;\n')
+    run(problem_page)
+    expect(problem_page.locator('#diagnostics')).to_contain_text('expected identifier')
+
+@pytest.mark.browser_errors
+def test_failed_runs_keep_the_page_usable(problem_page: Page, backend, page_errors: list):
+    """ A run that the judge could not do says why, and Run works again """
+    def fail(_):
+        raise requests.exceptions.ConnectionError('http://10.0.0.5:9090 refused')
+    backend.answer = fail
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    expect(problem_page.locator('#diagnostics')).to_contain_text('Could not run the solution')
+    expect(problem_page.locator('#diagnostics')).not_to_contain_text('10.0.0.5')
+    assert page_errors, 'problem.js logs the failure in the console'
+
+def test_run_needs_code(problem_page: Page):
+    """ Run is disabled while the editor is empty """
+    set_editor_code(problem_page, '  \n')
+    expect(problem_page.locator('#run_button')).to_be_disabled()
+    set_editor_code(problem_page, CODE)
+    expect(problem_page.locator('#run_button')).to_be_enabled()
+
+def test_code_stays_in_the_browser(problem_page: Page):
+    """ The code typed is kept in the browser, and comes back after a reload """
+    set_editor_code(problem_page, '// my solution\n')
+    problem_page.reload()
+    assert editor_code(problem_page) == '// my solution\n'
+
+def test_input_of_problems_without_test_cases(page: Page, professor, course_repo, backend):
+    """ A problem without test cases runs the input and the arguments that the student writes,
+    each line of the arguments in single quotes, and shows the output """
+    assert course_repo
+    backend.answer = lambda submission: { 'status': 'passed', 'results': [{ 'status': 'passed',
+        'stdout': 'hello\n', 'wallTime': 0.1 }] }
+    log_in(page, professor)
+    page.goto('/problem/CI0112/echo')
+    set_editor_code(page, CODE)
+    set_editor_code(page, 'hello\n', 'active_test_input')
+    set_editor_code(page, "first\nit's\n", 'args')
+    run(page)
+    test = backend.submissions[0]['problem']['tests'][0]
+    assert (test['stdin'], test['args'], test['custom']) == ('hello\n',
+        "'first' 'it'\\''s'", True)
+    assert editor_code(page, 'active_test_user_output') == 'hello\n'
+
+def test_files_of_a_solution(problem_page: Page, backend):
+    """ The + button adds a file of the solution, which runs send after the main file """
+    set_editor_code(problem_page, CODE)
+    problem_page.click('#add_file')
+    problem_page.keyboard.type('tree.h')
+    problem_page.keyboard.press('Enter')
+    tabs = problem_page.locator('.solution > tab-control [role="tab"]')
+    expect(tabs).to_have_count(2)
+    expect(tabs.nth(1)).to_contain_text('tree.h')
+    set_editor_code(problem_page, '// tree\n')
+    run(problem_page)
+    assert backend.submissions[0]['solution']['files'] == { 'solution.c': CODE,
+        'tree.h': '// tree\n' }
+
+def test_invalid_file_names(problem_page: Page):
+    """ A name that is not valid for the language is not accepted, and says why """
+    problem_page.click('#add_file')
+    problem_page.keyboard.type('tree.py')
+    problem_page.keyboard.press('Enter')
+    expect(problem_page.locator('.solution > tab-control [role="tab"]')).to_have_count(1)
+
+def test_languages(page: Page, professor, course_repo, backend):
+    """ The menu of languages changes the language of the editor and of the runs, with the default
+    code of each language """
+    assert course_repo
+    log_in(page, professor)
+    page.goto('/problem/CI0112/echo')
+    editor_code(page)
+    page.click('.language_menu > button')
+    page.click('#languages input[value="Python"]')
+    expect(page.locator('#language_name')).to_have_text('Python')
+    assert editor_code(page) == ''
+    set_editor_code(page, 'print(input())\n')
+    run(page)
+    assert backend.submissions[0]['solution']['language'] == 'Python'
+    assert list(backend.submissions[0]['solution']['files']) == ['solution.py']
+
+@pytest.mark.xfail(reason='#186: clicking the text of an option of a menu of the editor closes it')
+@pytest.mark.parametrize('menu, option', [('.language_menu', 'Python'),
+    ('.layout_menu', 'Statement on the left')])
+def test_options_of_menus_by_their_text(page: Page, course_repo, menu, option):
+    """ Clicking the text of an option of a menu of the toolbar chooses it, as clicking its radio
+    button does """
+    log_in(page, course_repo.professor)
+    page.goto('/problem/CI0112/echo')
+    editor_code(page)
+    page.click(f'{menu} > button')
+    checked = page.evaluate(f'document.querySelector("{menu} input:checked")?.value')
+    page.click(f'{menu} label:has-text("{option}")')
+    assert page.evaluate(f'document.querySelector("{menu} input:checked")?.value') != checked
+
+def test_test_cases_of_the_student(problem_page: Page, backend):
+    """ The + button of the test cases adds one of the student, which runs send and the server
+    keeps for the next visit """
+    expect(problem_page.locator('#add_test')).to_be_enabled()
+    problem_page.click('#add_test')
+    tabs = problem_page.locator('.test_cases [role="tab"]')
+    expect(tabs).to_have_count(3)
+    set_editor_code(problem_page, '5 6\n', 'active_test_input')
+    set_editor_code(problem_page, '11\n', 'active_test_expected_output')
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    assert backend.submissions[0]['problem']['tests'][2]['stdin'] == '5 6\n'
+    problem_page.reload()
+    editor_code(problem_page)
+    expect(problem_page.locator('.test_cases [role="tab"]')).to_have_count(3)
+
+def test_versions(problem_page: Page, backend):
+    """ Each run with new code is a version: the slider shows the code of each one, and its end
+    the code in the editor """
+    assert backend
+    set_editor_code(problem_page, '// first\n')
+    run(problem_page)
+    slider = problem_page.locator('#version')
+    expect(problem_page.locator('.version_slider')).to_be_visible()
+    expect(slider).to_have_attribute('max', '1')
+    set_editor_code(problem_page, '// second\n')
+    slider.fill('0')
+    wait_for_code(problem_page, '// first\n')
+    slider.fill('1')
+    wait_for_code(problem_page, '// second\n')
+
+def test_statements_cannot_run_scripts(page: Page, professor, course_repo):
+    """ Scripts and handlers of a statement never run, and its links open in a new tab """
+    assert course_repo
+    dialogs = []
+    page.on('dialog', lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
+    log_in(page, professor)
+    page.goto('/problem/CI0112/picture')
+    editor_code(page)
+    page.click('.statement p:has-text("Click")')
+    assert not dialogs
+    image = page.locator('.statement img')
+    expect(image).to_have_attribute('src', '/problem/CI0112/picture/files/img/a.png')
+    expect(page.locator('.statement a[href="#content_intro"]')).not_to_have_attribute('target',
+        '_blank')

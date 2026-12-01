@@ -12,8 +12,6 @@ import pytest
 
 import conftest
 import support
-from db import db
-from sso import SsoProvider
 
 app = conftest.app
 STATIC_FOLDER = os.path.join(os.path.dirname(conftest.SOURCE_FOLDER), 'static')
@@ -168,33 +166,8 @@ def check_html(response):
     checker.close()
     assert not checker.check(), checker.check()
 
-@pytest.fixture(name='site')
-def fixture_site(client, professor, student, admin, course_repo):
-    """ The sample course with a section where the student is enrolled, a single sign-on
-    provider, and a run of the student """
-    assert course_repo
-    section_id = support.add_section(app)
-    support.enroll(app, student, section_id)
-    with app.app_context():
-        db.session.add(SsoProvider(alias='ucr', name='UCR', status='active',
-            discovery_url='https://sso.example.com/.well-known/openid-configuration',
-            client_id='vygoj'))
-        db.session.commit()
-    return { 'client': client, 'section_id': section_id, 'visitor': None, 'student': student,
-        'professor': professor, 'admin': admin }
-
-PAGES = {
-    'visitor': ['/', '/user', '/help', '/user?next=/problem/CI0112/sum'],
-    'student': ['/', '/user', '/help', '/course/CI0112', '/problem/CI0112/sum',
-        '/problem/CI0112/echo', '/problem/CI0112/picture'],
-    'professor': ['/', '/user', '/course/CI0112', '/problem/CI0112/sum', '/problem/CI0112/echo',
-        '/problem/CI0112/picture', '/course/CI0112/section/new', '/section/{section_id}'],
-    'admin': ['/', '/user', '/admin/users', '/admin/users/1', '/admin/users?q=role:student',
-        '/admin/sso/new', '/admin/sso/ucr', '/course/CI0112', '/problem/CI0112/sum'],
-}
-
 @pytest.mark.parametrize('language', ['en', 'es'])
-@pytest.mark.parametrize('role', list(PAGES))
+@pytest.mark.parametrize('role', list(support.PAGES))
 def test_pages(site, role, language):
     """ Every page renders for each kind of user, in each language, and follows the rules """
     client = site['client']
@@ -202,7 +175,7 @@ def test_pages(site, role, language):
         client.login(site[role])
         with client.session_transaction(base_url=support.BASE_URL) as session:
             session['user'] = { **session['user'], 'language': language }
-    for url in PAGES[role]:
+    for url in support.PAGES[role]:
         url = url.format(section_id=site['section_id'])
         response = check_page(client, url, headers={ 'Accept-Language': language })
         assert support.page_language(response) == language, url
@@ -213,7 +186,7 @@ def test_divs_and_spans_are_named(site):
     client = site['client']
     for role in ('student', 'professor', 'admin'):
         client.login(site[role])
-        for url in PAGES[role]:
+        for url in support.PAGES[role]:
             response = client.get(url.format(section_id=site['section_id']))
             assert not unnamed_elements(response), url
 

@@ -1,0 +1,165 @@
+""" Behavior of the pages in a browser, besides the problem page: the login, the searches while
+typing and the filters of lists, the confirmations of actions, the form of the sections, the
+enrollment with a password, and the Repositories section of the home page """
+import datetime
+import re
+
+from playwright.sync_api import Page, expect
+
+import conftest
+import support
+from browser.helpers import log_in
+from courses.course_section import CourseSection
+from db import db
+from repos.student_repo import StudentRepo
+from users import User
+
+app = conftest.app
+
+def user_status(username: str) -> str:
+    """ Return the status of the user in the database """
+    with app.app_context():
+        return db.session.scalar(db.select(User.status).filter_by(username=username))
+
+def test_login_and_logout(page: Page, student):
+    """ The login form starts the session of the user, and the logout button ends it """
+    page.goto('/')
+    expect(page.locator('.site_header')).not_to_contain_text(student.username)
+    log_in(page, student)
+    page.goto('/user')
+    expect(page.locator('#fullname')).to_have_value(student.fullname)
+    page.click('#reject_button')
+    page.wait_for_url('**/')
+    page.goto('/user')
+    expect(page.locator('#login_button')).to_be_visible()
+
+def test_wrong_password(page: Page, student):
+    """ A wrong password stays in the login page with a message """
+    page.goto('/user')
+    page.fill('#email', student.username)
+    page.fill('#password', 'wrong password')
+    page.click('#login_button')
+    expect(page.locator('.flash_messages')).to_contain_text('Invalid user or password')
+
+def test_users_search_while_typing(page: Page, admin, make_user):
+    """ The users page searches while the administrator types, without reloading the page """
+    make_user('bob', fullname='Bob Li')
+    make_user('carl')
+    log_in(page, admin)
+    page.goto('/admin/users')
+    expect(page.locator('td.username')).to_have_count(3)
+    page.evaluate('window.notReloaded = true')
+    page.fill('.list_search input[type="search"]', 'bob')
+    expect(page.locator('td.username')).to_have_text(['bob'])
+    assert page.evaluate('window.notReloaded')
+    page.click('.list_search .clear')
+    expect(page.locator('td.username')).to_have_count(3)
+
+def test_confirmation_before_suspending(page: Page, admin, make_user):
+    """ Suspending a user asks for confirmation first """
+    make_user('bob')
+    log_in(page, admin)
+    page.goto('/admin/users')
+    suspend = page.locator('tr.user:has(td.username:text-is("bob")) button[title="Suspend"]')
+    page.once('dialog', lambda dialog: dialog.dismiss())
+    suspend.click()
+    page.wait_for_load_state('networkidle')
+    assert user_status('bob') == 'active'
+    page.once('dialog', lambda dialog: dialog.accept())
+    suspend.click()
+    expect(page.locator('tr.user:has(td.username:text-is("bob"))')).to_have_attribute(
+        'data-status', 'suspended')
+    assert user_status('bob') == 'suspended'
+
+def test_course_contents_filter(page: Page, professor, course_repo):
+    """ The filter of the contents of a course keeps the rows that contain its words """
+    assert course_repo
+    log_in(page, professor)
+    page.goto('/course/CI0112')
+    sum_link = page.locator('a[href="/problem/CI0112/sum"]')
+    echo_link = page.locator('a[href="/problem/CI0112/echo"]')
+    expect(sum_link).to_be_visible()
+    page.fill('form[aria-controls="contents_rows"] input[type="search"]', 'ECHO')
+    expect(echo_link).to_be_visible()
+    expect(sum_link).to_be_hidden()
+    page.fill('form[aria-controls="contents_rows"] input[type="search"]', 'nothing like this')
+    expect(page.locator('#contents_empty')).to_be_visible()
+
+def test_lists_of_courses_filter(page: Page, student, course_repo):
+    """ The filter of a list of courses of the home page keeps the courses that contain its
+    words, or says that none does """
+    assert course_repo
+    support.add_section(app)
+    log_in(page, student)
+    page.goto('/')
+    available = page.locator('#available_courses')
+    expect(available.locator('.course_list > li').first).to_be_visible()
+    available.locator('input[type="search"]').fill('programming')
+    expect(available.locator('.course_list > li').first).to_be_visible()
+    available.locator('input[type="search"]').fill('chemistry')
+    expect(available.locator('.course_list > li').first).to_be_hidden()
+    expect(available.locator(':scope > .empty')).to_be_visible()
+
+def test_section_form(page: Page, professor, course_repo):
+    """ The form of a section suggests the weeks of each duration, estimates the dates, pads the
+    numbers, needs a method of enrollment, and remembers its values for the next section """
+    assert course_repo
+    log_in(page, professor)
+    page.goto('/course/CI0112/section/new')
+    page.select_option('#duration', 'quarter')
+    expect(page.locator('#weeks')).to_have_value('12')
+    page.fill('#start_date', '2026-08-10')
+    page.locator('#start_date').dispatch_event('change')
+    start = datetime.date(2026, 8, 10)
+    expect(page.locator('#end_date')).to_have_value(str(start + datetime.timedelta(weeks=12)))
+    expect(page.locator('#archive_date')).to_have_value(str(start + datetime.timedelta(weeks=24)))
+    page.fill('#number', '3 5')
+    page.locator('#number').blur()
+    expect(page.locator('#number')).to_have_value('003 005')
+    save = page.locator('#section_form input[type="submit"]')
+    page.uncheck('#self_enroll')
+    expect(save).to_be_disabled()
+    page.check('#manual_enroll')
+    expect(save).to_be_enabled()
+    save.click()
+    page.wait_for_url('**/#taught_courses')
+    with app.app_context():
+        numbers = db.session.scalars(db.select(CourseSection.number)).all()
+    assert sorted(numbers) == [3, 5]
+    page.goto('/course/CI0112/section/new')
+    expect(page.locator('#number')).to_have_value('006')
+    expect(page.locator('#duration')).to_have_value('quarter')
+
+def test_enroll_with_password(page: Page, student, course_repo):
+    """ The password of a section shows when the student presses Enroll the first time, and the
+    second time enrolls them """
+    assert course_repo
+    with app.app_context():
+        section = db.session.get(CourseSection, support.add_section(app))
+        section.set_password('the password')
+        db.session.commit()
+    log_in(page, student)
+    page.goto('/')
+    form = page.locator('#available_courses form.enroll')
+    expect(form.locator('input.password')).to_be_hidden()
+    form.locator('button[type="submit"]').click()
+    expect(form.locator('input.password')).to_be_visible()
+    form.locator('input.password').fill('the password')
+    form.locator('button[type="submit"]').click()
+    expect(page.locator('#enrolled_courses')).to_contain_text('CI0112')
+
+def test_repositories_section(page: Page, student):
+    """ The Repositories section shows the SSH key of the user, and sets the origin of their
+    student repo """
+    log_in(page, student)
+    page.goto('/')
+    expect(page.locator('#repo_key')).to_have_value(re.compile('^ssh-ed25519 '))
+    expect(page.locator('#set_origin')).to_be_disabled()
+    page.fill('#repo_origin', 'git@github.com:ann/solutions.git')
+    expect(page.locator('#set_origin')).to_be_enabled()
+    with page.expect_response('**/user/repo/origin') as response:
+        page.click('#set_origin')
+    assert response.value.ok
+    expect(page.locator('#set_origin')).to_be_disabled()
+    with app.app_context():
+        assert StudentRepo(student.username).origin() == 'git@github.com:ann/solutions.git'

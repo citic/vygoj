@@ -257,6 +257,18 @@ def count(app: flask.Flask, model) -> int:
 
 # Pages --------------------------------------------------------------------------------------------
 
+# Pages of each kind of user, with the sample course, a section where the student is enrolled (its
+# id in the URLs), and a single sign-on provider ucr
+PAGES = {
+    'visitor': ['/', '/user', '/help', '/user?next=/problem/CI0112/sum'],
+    'student': ['/', '/user', '/help', '/course/CI0112', '/problem/CI0112/sum',
+        '/problem/CI0112/echo', '/problem/CI0112/picture'],
+    'professor': ['/', '/user', '/course/CI0112', '/problem/CI0112/sum', '/problem/CI0112/echo',
+        '/problem/CI0112/picture', '/course/CI0112/section/new', '/section/{section_id}'],
+    'admin': ['/', '/user', '/admin/users', '/admin/users/1', '/admin/users?q=role:student',
+        '/admin/sso/new', '/admin/sso/ucr', '/course/CI0112', '/problem/CI0112/sum'],
+}
+
 def page_language(response) -> str | None:
     """ Return the language of the <html> element of the page, written with or without quotes,
     since flask-squeeze minifies the pages """

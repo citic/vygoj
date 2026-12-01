@@ -11,16 +11,17 @@ The automated tests of the frontend, for developers. They check the frontend fro
 [[running]]
 == Running the tests
 
-The tests use https://pytest.org[pytest] (configured in `../pytest.ini`), which the first run installs in the virtual environment, as Pylint; servers in production do not need it. Run them in the `frontend/` folder:
+The tests use https://pytest.org[pytest] (configured in `../pytest.ini`), and the ones of the client use https://playwright.dev/python/[Playwright] with its plugin of pytest (<<browser>>). The first run installs them in the virtual environment, as Pylint: they are tools of development, never in `DEPS`, so servers in production do not have them. Run the tests in the `frontend/` folder:
 
 [source,bash]
 ----
 make test                      # all the tests: PostgreSQL must be running
-make test-quick                # only the tests that need no database, in a few seconds
+make test-quick                # only the tests that need no database nor browser, in a few seconds
+make test-browser              # only the tests of the client in a browser (browser/)
 make test ARGS='-k login -x'   # options of pytest, e.g. -k to select tests, -x to stop at the first failure
 ----
 
-`make test` in the root folder runs the tests of every layer that has them: the backend, and then the frontend. The whole suite of the frontend takes about a minute and a half. pytest lists the tests that were skipped and the ones expected to fail (<<weaknesses>>) at the end.
+`make test` in the root folder runs the tests of every layer that has them: the backend, and then the frontend. The whole suite of the frontend takes less than three minutes, half of them in the browser. pytest lists the tests that were skipped and the ones expected to fail (<<weaknesses>>) at the end.
 
 [[requirements]]
 === Requirements
@@ -45,6 +46,13 @@ VYGOJ_TEST_DATABASE='postgresql+psycopg://tester:secret@db.example.com/postgres'
 Without PostgreSQL, the tests that need it are skipped, with the reason, and `make test-quick` runs only the others. A user that cannot create databases stops the tests at the first one that needs it, with a message that points here.
 
 Some tests also run `git` and `ssh-keygen`, which the frontend needs anyway.
+
+The tests of the client need a browser: `make test` and `make test-browser` download the Chromium of Playwright to a cache of the user (about 150 MB, once; `~/Library/Caches/ms-playwright` in macOS, `~/.cache/ms-playwright` in Linux). Where Playwright has no Chromium, such as macOS 13, they use the Google Chrome installed in the system, and without both they are skipped, with the reason. In Linux without a desktop, Chromium may lack libraries of the system, which Playwright installs in Debian and Ubuntu (the `Makefile` never installs packages of the system):
+
+[source,bash]
+----
+sudo .venv/bin/playwright install-deps chromium
+----
 
 [[isolation]]
 == Isolation
@@ -78,6 +86,9 @@ The tests send requests to the Flask application with its test client, in the sa
 
 | `make_repo`, `course_repo`
 | Professor repos whose clone is made in the data folder of the test, as a pull leaves it (`support.CourseRepoBuilder`), with the courses of their configuration file prepared. `course_repo` is the repo of `professor` with the sample course `CI0112` of `support.SAMPLE_FILES`: a section with the problems `sum` (test cases of files, one of them hidden), `echo` (without test cases), and `picture` (a statement with HTML that the sanitizer cleans, and an image). Its `commit(files, removed)` changes the repo and syncs its courses, as a pull.
+
+| `site`
+| The users of each kind, the sample course with a section where the student is enrolled, and a single sign-on provider: what the pages of `support.PAGES` need, which `test_pages.py` and `browser/test_scripts.py` open for each kind of user.
 
 | `backend`
 | The fake backend (`support.FakeBackend`). Its `submissions` are the bodies that the frontend sent, and its `answer` is a function that receives a submission and returns the `ExecutionResult` as a dictionary, a text (any answer of a broken backend), or raises an exception (e.g. `requests.ConnectionError` for a backend that is down). By default every test case passes.
@@ -140,7 +151,40 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `static/js/vyg.js` mirrors the shared model, every language of VygOJ is supported, and the catalogs of translations have every text of the interface with its placeholders.
 |===
 
-The tests check what the server answers, not what the scripts of `static/` do with it in a browser.
+The tests of the client are in `browser/` (<<browser>>):
+
+[cols="1,4"]
+|===
+| Module | What it checks
+
+| `browser/test_scripts.py`
+| Every page of each kind of user loads and runs its scripts without writing errors in the console, such as an exception or a resource that the CSP blocked; the texts that the scripts write are translated; and the pages fit the width of a phone.
+
+| `browser/test_problem_page.py`
+| The problem page: the editor with the initial code, Run with the verdicts and score of a run, failed test cases, compiler errors, failed runs, the input of problems without test cases, the files and languages of a solution, the test cases of the student, the versions of the slider, the code kept in the browser, and statements that cannot run scripts.
+
+| `browser/test_page_behavior.py`
+| The login and logout, the search while typing of the users page, the filters of the contents of a course and of the lists of courses, the confirmation before suspending a user, the form of a section (weeks, dates, numbers, methods of enrollment, and the values remembered), the enrollment with a password, and the Repositories section.
+|===
+
+[[browser]]
+== Tests in a browser
+
+The tests of `browser/` drive a headless browser with Playwright, so they check what the scripts of `static/` do: the page loads its modules from the site and the CDNs, the CSP lets them run, and the user clicks, types, and sees the results. `browser/` is a package, so its `conftest.py` and modules do not take the names of the ones of `tests/`, and pytest ignores it when Playwright is not installed.
+
+* *Server*: the frontend runs in a thread of the tests, in a free port, with the settings, database, data folder, users, and fake backend of `conftest.py` (`live_server`). It serves HTTPS, with a certificate made for the tests that the browser accepts, as production does behind a reverse proxy: Talisman redirects HTTP, the session cookie is `Secure`, and the CSRF checks the `Referer` of HTTPS. Its TLS handshakes happen in the thread of each connection (`TlsServer`), because the server of Werkzeug made them one at a time, and Chrome failed requests of pages that load many files.
+* *Pages*: each test gets a new page in a new context of the browser (the `page` fixture of pytest-playwright), without cookies nor storage, whose relative URLs go to the server (`page.goto('/user')`). The fake backend is online for `/status`, and there are no language servers, so the editor suggests only the words of the code.
+* *CDNs*: Monaco, MathJax, highlight.js, and the fonts come from esm.sh, jsDelivr, cdnjs, and Google Fonts. The tests keep their files in the cache of pytest (`.pytest_cache/d/cdn`), so they do not download them again, and work offline once; files older than a day are downloaded again, so the tests follow the new versions of the CDNs. `pytest --cache-clear` empties it.
+* *Errors*: a test fails if its page wrote an error in the console of the browser: an exception of a script, a resource that failed, or one that the CSP blocked. A test that makes the page fail on purpose is marked `browser_errors`, and may check the errors with the `page_errors` fixture.
+* *Helpers* (`browser/helpers.py`): `log_in(page, user)` logs a user in with the login form; `editor_code()`, `set_editor_code()`, and `wait_for_code()` read, write, and wait for the code of a Monaco editor by its id (`code_editor`, `active_test_input`...); and `wait_for(page, expression)` waits for a JavaScript expression. `Page.wait_for_function()` does not work in the pages: it evaluates its expression with `eval()`, which their CSP forbids.
+
+Options of pytest-playwright go in `ARGS`, e.g. to watch the browser, or to keep a trace of the failures in `test-results/` (ignored by git), which `playwright show-trace` opens:
+
+[source,bash]
+----
+make test-browser ARGS='--headed --slowmo 300 -k section_form'
+make test-browser ARGS='--tracing retain-on-failure'
+----
 
 [[weaknesses]]
 == Known weaknesses
@@ -152,10 +196,11 @@ A weakness that is not fixed yet has a test marked as expected to fail (`xfail`)
 
 Add tests with each change of the frontend, its templates, its migrations, or `common/vyg`:
 
-* Routes and pages: requests through `client`, with the users and the sample course of the fixtures. A new page goes to `PAGES` of `test_pages.py`, so its HTML is checked for every role and language.
+* Routes and pages: requests through `client`, with the users and the sample course of the fixtures.
 * Logic without requests: tests without database, in `test_units.py` or in the module of the feature, so `make test-quick` runs them.
 * A new POST route needs nothing more: `test_security.py` checks its CSRF token. A new page of administrators goes to `ADMIN_PAGES` or `ADMIN_ACTIONS` of that module.
 * A new kind of event or a new field of the log: check it with `log_events`.
+* A change of the scripts of `static/`: a test in `browser/` that does what the user does (click, type, read the page). A new page goes to `PAGES` of `support.py`, so `test_pages.py` checks its HTML and `browser/test_scripts.py` its scripts.
 * A change of the models comes with its migration, and `test_database.py` fails until it is written.
 * Large data is generated in the test (`'x' * size`), never stored in files.
 * A bug found and not fixed yet: an issue, and a test marked `xfail` with its number.
