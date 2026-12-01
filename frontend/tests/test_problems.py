@@ -6,6 +6,8 @@ configuration", "Problem statements", and "Student repos" in design/readme.adoc 
 import datetime
 import json
 import os
+import shutil
+import subprocess
 
 import itsdangerous
 import pytest
@@ -128,21 +130,58 @@ def test_statement_link_out_of_the_repo(teaching, course_repo, tmp_path):
     os.remove(f'{course_repo.path}/intro/echo/problem.md')
     assert 'secret of the server' not in teaching.get('/problem/CI0112/echo').text
 
-@pytest.mark.xfail(reason='#180: a test case without output file breaks the problem')
-@pytest.mark.server_errors
 def test_test_case_without_output_file(teaching, course_repo):
     """ A test case without its output file is skipped, with a warning for the professor, and
-    the problem still works """
-    course_repo.commit({ 'intro/sum/tests/input003.txt': '5 5\n' })
-    assert teaching.get('/problem/CI0112/sum').status_code == 200
+    the problem still works (#180). Its settings are not reported as unknown """
+    course_repo.commit({ 'intro/sum/tests/input003.txt': '5 5\n',
+        'intro/sum/vygoj.json': json.dumps({ 'tests': { '003': { 'points': 5 } } }) })
+    page = teaching.get('/problem/CI0112/sum')
+    assert page.status_code == 200
+    assert 'tests/input003.txt has no output file' in page.text
+    assert 'ignored the test case 003' not in page.text
     assert len(fetch(teaching)['tests']) == 2
 
-@pytest.mark.xfail(reason='#180: a file that is not UTF-8 breaks the problem')
-@pytest.mark.server_errors
 def test_files_that_are_not_utf8(teaching, course_repo):
-    """ A test case or statement that is not UTF-8 does not break the problem page """
-    course_repo.commit({ 'intro/sum/tests/input001.txt': 'Canción\n'.encode('latin-1') })
-    assert teaching.get('/problem/CI0112/sum').status_code == 200
+    """ A test case or statement that is not UTF-8 does not break the problem page: its invalid
+    characters are replaced, with a warning for the professor (#180) """
+    course_repo.commit({ 'intro/sum/tests/input001.txt': 'Canción\n'.encode('latin-1'),
+        'intro/echo/problem.md': '# Echo\n\nCanción\n'.encode('latin-1') })
+    page = teaching.get('/problem/CI0112/sum')
+    assert page.status_code == 200 and 'tests/input001.txt is not in UTF-8' in page.text
+    assert fetch(teaching)['tests'][0]['stdin'] == 'Canci\ufffdn\n'
+    page = teaching.get('/problem/CI0112/echo')
+    assert page.status_code == 200 and 'problem.md is not in UTF-8' in page.text
+
+def test_line_endings_of_files(teaching, course_repo):
+    """ Files written with Windows line endings are read with \\n """
+    course_repo.commit({ 'intro/sum/tests/output001.txt': '3\r\n' })
+    assert fetch(teaching)['tests'][0]['stdout'] == '3\n'
+
+ASCIIDOCTOR = shutil.which('asciidoctor')
+
+@pytest.mark.skipif(not ASCIIDOCTOR, reason='asciidoctor is not installed')
+def test_statements_in_asciidoc(teaching, course_repo):
+    """ Asciidoc statements are converted to HTML. One that Asciidoctor cannot convert, e.g. not
+    UTF-8, leaves the problem without statement, with a warning for the professor that has no
+    path of the server (#180) """
+    course_repo.commit({ 'intro/echo/problem.adoc': '= Echo\n\nWrite *what* you read.\n' },
+        removed=('intro/echo/problem.md',))
+    assert 'Write <strong>what</strong> you read.' in fetch(teaching, 'echo')['statement']
+    course_repo.commit({ 'intro/echo/problem.adoc': '= Eco\n\nCanción\n'.encode('latin-1') })
+    page = teaching.get('/problem/CI0112/echo')
+    assert page.status_code == 200 and 'problem.adoc could not be converted' in page.text
+    assert course_repo.path not in page.text and 'invalid byte' not in page.text
+
+def test_statements_that_take_too_long(teaching, course_repo, monkeypatch):
+    """ A statement that Asciidoctor does not convert in time, or an Asciidoctor that is missing,
+    leaves the problem without statement, with a warning for the professor (#180) """
+    def timeout(command, **kwargs):
+        raise subprocess.TimeoutExpired(command, kwargs.get('timeout'))
+    course_repo.commit({ 'intro/echo/problem.adoc': '= Echo\n' },
+        removed=('intro/echo/problem.md',))
+    monkeypatch.setattr('problems.problem_loader.subprocess.run', timeout)
+    page = teaching.get('/problem/CI0112/echo')
+    assert page.status_code == 200 and 'problem.adoc could not be converted' in page.text
 
 def test_problem_with_an_invalid_name(teaching, course_repo):
     """ A problem whose name cannot be a ref of git shows a warning to its professor, and nobody

@@ -31,8 +31,32 @@ msgid "%(commits)s versions of %(problems)s problems, the last one on %(time)s."
 msgstr "%(commits)s versiones de %(problems)s problemas, la última el %(time)s."
 
 #, python-format
+msgid ""
+"%(file)s could not be converted to HTML, so the problem has no statement:"
+" check that it is valid Asciidoc in UTF-8"
+msgstr ""
+"%(file)s no se pudo convertir a HTML, así que el problema no tiene "
+"enunciado: revise que sea Asciidoc válido en UTF-8"
+
+#, python-format
+msgid ""
+"%(file)s has no output file in the tests folder, so its test case was "
+"skipped"
+msgstr ""
+"Se omitió el caso de prueba de %(file)s porque no tiene archivo de salida "
+"en la carpeta tests"
+
+#, python-format
 msgid "%(file)s is larger than %(size)s bytes, so it was ignored"
 msgstr "Se ignoró %(file)s porque tiene más de %(size)s bytes"
+
+#, python-format
+msgid ""
+"%(file)s is not in UTF-8, so its invalid characters were replaced: save "
+"it in UTF-8"
+msgstr ""
+"%(file)s no está en UTF-8, así que se reemplazaron sus caracteres "
+"inválidos: guárdelo en UTF-8"
 
 #, python-format
 msgid "%(file)s is not valid, so it was ignored: %(error)s"

@@ -58,10 +58,16 @@ WARNING_TEXTS = {
         '%(test)s, which must be %(kind)s'),
     'invalid_test_key': lazy_gettext('%(file)s: ignored %(test)s of tests, which must be default '
         'or the number of a test case'),
+    'missing_output': lazy_gettext('%(file)s has no output file in the tests folder, so its test '
+        'case was skipped'),
     'no_common_language': lazy_gettext('%(file)s: none of the languages of the problem is a '
         'language of the course, so it has the ones of the course: %(languages)s'),
     'not_object': lazy_gettext('%(file)s must be an object of fields, so it was ignored'),
+    'not_utf8': lazy_gettext('%(file)s is not in UTF-8, so its invalid characters were replaced: '
+        'save it in UTF-8'),
     'outside_repo': lazy_gettext('%(file)s is out of the repository, so it was ignored'),
+    'statement_failed': lazy_gettext('%(file)s could not be converted to HTML, so the problem has '
+        'no statement: check that it is valid Asciidoc in UTF-8'),
     'too_big': lazy_gettext('%(file)s is larger than %(size)s bytes, so it was ignored'),
     'unknown_languages': lazy_gettext('%(file)s: ignored the languages %(languages)s, which VygOJ '
         'does not have'),

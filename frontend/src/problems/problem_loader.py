@@ -153,11 +153,28 @@ class ProblemLoader:
     @staticmethod
     def read_file(problem: vyg.Problem, filename: str) -> str:
         """ Return the text of a file of the problem folder, or an empty string if it cannot be
-        loaded safely """
+        loaded safely. A file that is not UTF-8 gets the replacement character (U+FFFD) for its
+        invalid bytes, and a warning for the professor, so one file never breaks the problem.
+        Line endings are read as \n, also \r\n """
         if not ProblemLoader.is_loadable(problem, filename):
             return ''
-        with open(filename, encoding='utf8') as file:
-            return file.read()
+        try:
+            with open(filename, encoding='utf-8') as file:
+                return file.read()
+        except UnicodeDecodeError:
+            problem.add_warning('not_utf8', { 'file': ProblemLoader.file_name(problem, filename) })
+            with open(filename, encoding='utf-8', errors='replace') as file:
+                return file.read()
+        except OSError:
+            logger.warning('problem %s: could not read %s', problem.name,
+                os.path.basename(filename))
+            return ''
+
+    @staticmethod
+    def file_name(problem: vyg.Problem, filename: str) -> str:
+        """ Return the path of a file of the problem relative to its folder, for the warnings of
+        the professor, e.g. tests/input003.txt """
+        return os.path.relpath(filename, problem.get_path())
 
     @staticmethod
     def load_config(problem: vyg.Problem, path: str) -> ProblemConfig:
@@ -188,7 +205,7 @@ class ProblemLoader:
             return
         converters = {
             'html': lambda filename: ProblemLoader.read_file(problem, filename),
-            'adoc': ProblemLoader.convert_asciidoc,
+            'adoc': lambda filename: ProblemLoader.convert_asciidoc(problem, filename),
             'md': lambda filename: markdown.markdown(ProblemLoader.read_file(problem, filename)),
         }
         for extension, convert in converters.items():
@@ -199,15 +216,30 @@ class ProblemLoader:
                     return
 
     @staticmethod
-    def convert_asciidoc(filename: str) -> str:
-        """ Convert the given Asciidoc file to embeddable HTML """
+    def convert_asciidoc(problem: vyg.Problem, filename: str) -> str:
+        """ Convert the given Asciidoc file of the problem to embeddable HTML. A file that
+        Asciidoctor cannot convert (e.g. it is not UTF-8, or it takes too long) gives an empty
+        statement and a warning for the professor; the error goes to the log, because it has
+        paths of the server """
         # Course repos are untrusted, so the safe mode restricts include:: to the folder of the
         # statement, otherwise a statement could include any readable file of the server. A
         # timeout prevents a malformed statement from blocking the request forever
         # showtitle keeps the title (= Title), which the embedded output (-e) leaves out
-        process = subprocess.run(['asciidoctor', '-S', 'safe', '-a', 'showtitle', filename, '-e',
-            '-o', '-'],
-            capture_output=True, text=True, timeout=ASCIIDOCTOR_TIMEOUT, check=False)
+        try:
+            process = subprocess.run(['asciidoctor', '-S', 'safe', '-a', 'showtitle', filename,
+                '-e', '-o', '-'], capture_output=True, encoding='utf-8', errors='replace',
+                timeout=ASCIIDOCTOR_TIMEOUT, check=False)
+        except (OSError, subprocess.SubprocessError) as error:
+            logger.warning('problem %s: asciidoctor failed on %s: %s', problem.name,
+                os.path.basename(filename), type(error).__name__)
+            process = None
+        if process is None or process.returncode != 0:
+            if process is not None:
+                logger.warning('problem %s: asciidoctor failed on %s: %s', problem.name,
+                    os.path.basename(filename), process.stderr[:1000])
+            problem.add_warning('statement_failed',
+                { 'file': ProblemLoader.file_name(problem, filename) })
+            return ''
         return process.stdout
 
     @staticmethod
@@ -276,9 +308,14 @@ class ProblemLoader:
             if not match:
                 continue
             num = match.group(1)
+            # Taken first, so the settings of a skipped test case are not reported as unknown
+            settings = config.test_fields(num)
             output_file = os.path.join(path, f'tests/output{num}.txt')
             if not os.path.exists(output_file):
-                raise ValueError(f'Output file {output_file} not found for input {input_file}')
+                # A mistake of the professor skips this test case, never the problem
+                problem.add_warning('missing_output',
+                    { 'file': ProblemLoader.file_name(problem, input_file) })
+                continue
             input_content = ProblemLoader.read_file(problem, input_file)
             output_content = ProblemLoader.read_file(problem, output_file)
             args_content = ProblemLoader.load_test(problem,
@@ -292,7 +329,7 @@ class ProblemLoader:
                 'stdout': output_content,
                 'stderr': error_content,
                 'points': 1,
-                **config.test_fields(num),
+                **settings,
             }
             problem.tests.append(vyg.TestCase(json_dict))
         config.warn_unused_tests()
