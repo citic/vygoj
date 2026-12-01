@@ -16,6 +16,7 @@ from werkzeug.security import safe_join
 import vyg
 from activity_log import append_code, log_event, log_run, role_letters
 from courses.course_controller import CourseController
+from db import db
 from repos.git_repo import GitError
 from repos.student_repo import (MAX_TESTS, NAME_PATTERN, TEST_FIELDS, StudentRepo, check_tests,
     solution_folder)
@@ -339,20 +340,27 @@ class ProblemController:
                     **log_cells)
             return ProblemController.error_response(str(rejection), 429,
                 { 'Retry-After': str(rejection.retry_after) })
-        run_data.update(keep_run(problem, message, arrived, section_code))
         # The guid of the run event joins it with the log of the backend, which gets it in the
         # context of the submission
         run_guid = vyg.TsvLog.new_guid()
         result_json = None
         try:
+            keep_run(run_data, problem, message, arrived, section_code)
             # Run the test cases and wait for the array of results. The JSON of the backend is
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
             result_json = store_grade(problem, ProblemController.run_solution(problem_dict,
                 message, ProblemController.run_context(run_guid, log_cells, run_data)))
             return ProblemController.json_response(result_json)
+        except Exception:
+            # An error of the database leaves its transaction failed, which would stop the end of
+            # the run below
+            db.session.rollback()
+            raise
         finally:
-            # Also when the run failed (without result), so the user can run again
+            # Also when the run failed (without result), or keeping it failed, so the user can run
+            # again 5 seconds later instead of waiting for the run to become stale, and the log has
+            # every run that the limits accepted
             run.finish(result_json)
             log_run('run_new' if result_json else 'run_failed', run_data, result_json, arrived,
                 guid=run_guid, **log_cells)
@@ -528,18 +536,19 @@ def store_grade(problem: vyg.Problem, backend_json: str) -> str:
         ProblemController.grade(backend_json, 0)
     return backend_json
 
-def keep_run(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime,
-        section_code: str) -> dict:
+def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
+        arrived: datetime.datetime, section_code: str):
     """ Keep a run that the limits accepted, which arrived at the given moment: commit its code
     and test cases to the branch of the section of the given code in the student repo of the
-    user, and append its code to the code file of the log. Return the fields of its log data: the
-    version of the problem (see problems/problem_version.py), the section code, the commit of the
-    student repo with that solution (student_commit, missing if git failed), and the src of its
-    code (missing if it could not be appended). The run goes on without them. Only accepted runs
-    do it, which are limited per user, so a robot cannot fill the disk or start git processes
-    with rejected or repeated runs. A repeated run has the code of the run that it repeats """
+    user, and append its code to the code file of the log. Add to its log data (data) the version
+    of the problem (see problems/problem_version.py), the section code, the commit of the student
+    repo with that solution (student_commit, missing if git failed), and the src of its code
+    (missing if it could not be appended), one after the other, so an unexpected error keeps the
+    ones that were done. The run goes on without them. Only accepted runs do it, which are limited
+    per user, so a robot cannot fill the disk or start git processes with rejected or repeated
+    runs. A repeated run has the code of the run that it repeats """
     # The folder and the commits of the problem recover the files that judged the run
-    data = { **problem_version(problem), 'section_code': section_code }
+    data.update(problem_version(problem), section_code=section_code)
     student_commit = ProblemController.save_solution(flask.session['user'].get('email'), problem,
         message, section_code)
     if student_commit:
@@ -547,7 +556,6 @@ def keep_run(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datet
     src = append_code(message.files, arrived)
     if src:
         data['src'] = src
-    return data
 
 def run_error(problem: vyg.Problem, message: vyg.Message) -> str | None:
     """ Answer why the problem cannot run the message, for the user, or None if it can. The

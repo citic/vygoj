@@ -300,19 +300,33 @@ def test_backend_failures(teaching, backend, log_events, error, status):
         age_runs()
         assert run(teaching).status_code == 200
 
-@pytest.mark.xfail(reason='#181: errors before the backend leave the run unfinished')
-@pytest.mark.server_errors
 def test_failures_before_the_backend_finish_the_run(teaching, backend, monkeypatch, log_events):
     """ An unexpected error while the run is kept (student repo, code of the log) ends the run
-    and logs it as failed, so the user can run again 5 seconds later """
+    and logs it as failed, with what was kept, so the user can run again 5 seconds later (#181) """
     def fail(*_):
         raise RuntimeError('unexpected')
     with monkeypatch.context() as patch:
         patch.setattr('problems.problem_controller.append_code', fail)
-        assert run(teaching).status_code == 500
-    assert runs()[0].finished and log_events('run_failed')
+        response = run(teaching)
+    assert response.status_code == 500 and 'unexpected' not in response.text
+    assert runs()[0].finished and not backend.submissions
+    data = log_events('run_failed')[0]['data']
+    assert data['student_commit'] and data['section_code'] == '0000x00000' and 'src' not in data
     age_runs()
     assert run(teaching).status_code == 200 and backend.submissions
+
+def test_failures_of_the_database_finish_the_run(teaching, backend, monkeypatch, log_events):
+    """ An error of the database after the backend answered, which leaves its transaction failed,
+    still ends the run and logs it as failed """
+    def fail(*_):
+        db.session.execute(db.text('SELECT 1 / 0'))
+    with monkeypatch.context() as patch:
+        patch.setattr('problems.problem_controller.Progress.store', fail)
+        assert run(teaching).status_code == 500
+    assert backend.submissions and runs()[0].finished and runs()[0].result is None
+    assert log_events('run_failed')
+    age_runs()
+    assert run(teaching).status_code == 200
 
 def test_backend_error_status(teaching, monkeypatch):
     """ A backend that answers an HTTP error is not available """
