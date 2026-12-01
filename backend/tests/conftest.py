@@ -9,13 +9,19 @@ import unittest.mock
 
 import docker
 import pytest
+import requests
 import vyg
 
 def docker_client():
-    """ Return a client of the Docker server, or None if it is not running """
+    """ Return a client of the Docker server, or None if it is not running. The ping checks that
+    the server answers, and wakes Docker Desktop from its Resource Saver mode: stopped after a
+    while without use, it answers that no image exists until a request such as the ping wakes it,
+    and the tests would not find the image of the engine """
     try:
-        return docker.from_env(timeout=10)
-    except docker.errors.DockerException:
+        client = docker.from_env(timeout=10)
+        client.ping()
+        return client
+    except (docker.errors.DockerException, requests.exceptions.RequestException):
         return None
 
 DOCKER = docker_client()
@@ -30,6 +36,14 @@ with contextlib.nullcontext() if DOCKER else unittest.mock.patch('docker.from_en
 # Bytes of the outputs sent back for each visible test case, as the frontend sends in the problem.
 # Without it, the backend sends no output
 OUTPUT_SIZE = 64 * 1024
+
+def pytest_collection_finish(session):
+    """ Stop before running the tests if some selected test runs solutions and the image of the
+    engine is not built. A pytest.exit() in a fixture would show a traceback of pytest """
+    if DOCKER and any(item.get_closest_marker('docker') for item in session.items) \
+            and not engine_image_exists():
+        pytest.exit(f'Build the image {execution.IMAGE} first: make image in the root folder',
+            returncode=4)
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_collection_modifyitems(items):
@@ -112,9 +126,8 @@ def fixture_judge():
     """ Return a function that runs a solution in a container through /run, with the arguments of
     submission(), and returns the vyg.ExecutionResult. Each call uses its own client, so threads
     may run solutions at the same time. The test fails if containers of the engine remain after
-    it, so do not run the backend in this computer while testing """
-    if not engine_image_exists():
-        pytest.exit(f'Build the image {execution.IMAGE} first: make image in the root folder')
+    it, so do not run the backend in this computer while testing. The image of the engine was
+    checked when the tests were collected """
     before = engine_containers()
     def judge(solution, language:str = 'C', tests:list = None, context:dict = None,
             **problem) -> vyg.ExecutionResult:

@@ -157,7 +157,7 @@ make test ARGS='-k Alecci'   # options of pytest, e.g. -k to select tests, -x to
 
 The tests send requests to the Flask application with its test client, in the same process, without starting a server, so they cover the validation of `/run`, the judge (`Execution`), the real compilers and tools of the engine, and the run log. Fixtures of `tests/conftest.py` prepare each test:
 
-* `judge` runs a solution through `/run`, in a container, and returns its `ExecutionResult`. A test that uses it is marked `docker`; `make test-quick` skips those (`-m 'not docker'`), and without Docker they are skipped. After the test, it fails if containers of the engine remain, so do not run the backend in the same computer while testing.
+* `judge` runs a solution through `/run`, in a container, and returns its `ExecutionResult`. A test that uses it is marked `docker`; `make test-quick` skips those (`-m 'not docker'`), and without Docker they are skipped. When some of them are selected, the tests stop before running if the image of the engine is not built. `conftest.py` pings Docker when it connects: Docker Desktop stops after a while without use (Resource Saver), and then answers that no image exists until a request such as the ping wakes it. After the test, it fails if containers of the engine remain, so do not run the backend in the same computer while testing.
 * `client`, `post`, and `submission` send other requests, e.g. invalid ones.
 * Every test writes the run log in a temporary folder, never in `data/log`.
 
