@@ -21,6 +21,7 @@ from joserfc.errors import JoseError
 
 from db import db
 from activity_log import log_event
+from forms import choices
 from users import (MAX_USERNAME_LENGTH, User, require_admin, safe_next_url, start_session,
     suspended_message)
 
@@ -361,7 +362,7 @@ class SsoProviderForm(flask_wtf.FlaskForm):
             'Use up to 32 lowercase letters, digits, and hyphens'))])
     name = wtforms.StringField(lazy_gettext('Name'), validators=[validators.DataRequired(),
         validators.Length(max=64)])
-    status = wtforms.RadioField(lazy_gettext('Status'), choices=list(STATUSES.items()),
+    status = wtforms.RadioField(lazy_gettext('Status'), choices=choices(STATUSES.items()),
         default='disabled')
     discovery_url = wtforms.URLField(lazy_gettext('Discovery URL or issuer'),
         validators=[validators.DataRequired(), validators.Length(max=480), check_discovery_url])

@@ -14,6 +14,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from db import db
 from activity_log import ROLE_LETTERS, log_event
+from forms import choices
 from repos.git_repo import GitError
 from repos.student_repo import StudentRepo
 
@@ -372,17 +373,18 @@ class UserForm(flask_wtf.FlaskForm):
     fullname = wtforms.StringField(lazy_gettext('Full name'),
         validators=[validators.Length(max=128)])
     # Color scheme preference: default follows the operating system, light or dark force one
-    color_scheme = wtforms.RadioField(lazy_gettext('Color scheme'), choices=[
+    color_scheme = wtforms.RadioField(lazy_gettext('Color scheme'), choices=choices([
         ('default', lazy_gettext('Default')),
         ('light', lazy_gettext('Light mode')),
         ('dark', lazy_gettext('Dark mode')),
-    ], default='default')
+    ]), default='default')
     # Font of the site. RadioField rejects values that are not in the choices
     font = wtforms.RadioField(lazy_gettext('Font'),
-        choices=[(key, label) for key, (label, _) in FONTS.items()], default=DEFAULT_FONT)
+        choices=choices((key, label) for key, (label, _) in FONTS.items()), default=DEFAULT_FONT)
     # Language of the interface: default follows the browser, the others force one
     language = wtforms.RadioField(lazy_gettext('Language'),
-        choices=[('default', lazy_gettext('Default')), *LANGUAGES.items()], default='default')
+        choices=choices([('default', lazy_gettext('Default')), *LANGUAGES.items()]),
+        default='default')
     # Save button. SubmitField renders <input type=submit> element
     update = wtforms.SubmitField(lazy_gettext('Save'), id='confirm_button')
     # Login button, enabled when user is not logged in

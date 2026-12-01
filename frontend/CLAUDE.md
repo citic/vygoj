@@ -59,6 +59,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     of `vyg.Problem`, settings of the test cases of files, and languages, combined with the ones of
     the course by `ProblemLoader.choose_languages()`. The problem page shows the warnings
     (`Material.get_warnings()`) only to the professor who owns the repo.
+- `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
+  as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
 - `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements, and content pages
   in the future) with `nh3` (allow lists of tags, attributes, CSS properties, and URL schemes;
   only videos of the content folder). It rewrites relative URLs to the files route of the content.

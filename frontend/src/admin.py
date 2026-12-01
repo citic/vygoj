@@ -21,6 +21,7 @@ from werkzeug.security import generate_password_hash
 from db import db
 from activity_log import log_event
 from data_table import Column, DataTable, choice_match, request_params, text_match
+from forms import choices
 from repos.git_repo import user_folder
 from sso import STATUSES, SsoProvider, UserIdentity
 from users import (FONTS, LANGUAGES, MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, ROLES,
@@ -80,7 +81,7 @@ class UserAdminForm(flask_wtf.FlaskForm):
             message=lazy_gettext('Write a valid email, or leave it empty'))])
     # Checkboxes of the roles and radio buttons of the status. Both reject values that are not in
     # their choices, and edit_user() limits the statuses
-    roles = wtforms.SelectMultipleField(lazy_gettext('Roles'), choices=list(ROLES.items()),
+    roles = wtforms.SelectMultipleField(lazy_gettext('Roles'), choices=choices(ROLES.items()),
         widget=wtforms.widgets.ListWidget(), option_widget=wtforms.widgets.CheckboxInput())
     status = wtforms.RadioField(lazy_gettext('Status'), choices=[])
     save = wtforms.SubmitField(lazy_gettext('Save'))
@@ -215,9 +216,9 @@ class UserAdminController:
         # themselves out. Its checkbox is disabled, so browsers do not send it
         if is_self(db_user):
             form.roles.data = sorted_roles({ *form.roles.data, 'admin' })
-            form.status.choices = [(db_user.status, FORM_STATUSES[db_user.status])]
+            form.status.choices = choices([(db_user.status, FORM_STATUSES[db_user.status])])
         else:
-            form.status.choices = list(FORM_STATUSES.items())
+            form.status.choices = choices(FORM_STATUSES.items())
         if form.validate_on_submit() and UserAdminController.check_form(form, db_user):
             if form.status.data == 'deleted':
                 return UserAdminController.delete(db_user)

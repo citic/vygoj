@@ -189,12 +189,9 @@ def test_divs_and_spans_are_named(site):
             response = client.get(url.format(section_id=site['section_id']))
             assert not unnamed_elements(response), url
 
-@pytest.mark.xfail(reason='#183: WTForms 3.4 removes choices as tuples')
-@pytest.mark.filterwarnings('error::DeprecationWarning:wtforms')
-@pytest.mark.server_errors
 def test_forms_use_no_deprecated_features(site):
-    """ The forms do not use features that the next versions of WTForms remove, which DEPS
-    accepts (flask-wtf~=1.0 does not bound WTForms) """
+    """ The forms do not use features that the next versions of WTForms remove (#183):
+    pytest.ini turns their DeprecationWarning into errors, which fail the requests """
     client = site['client']
     assert client.get('/user').status_code == 200
     client.login(site['professor'])

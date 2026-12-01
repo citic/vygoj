@@ -191,6 +191,11 @@ make test-browser ARGS='--tracing retain-on-failure'
 
 A weakness that is not fixed yet has a test marked as expected to fail (`xfail`), with the number of its issue as its reason. `pytest.ini` makes the suite fail when one of those tests passes (`xfail_strict`), so the mark is removed when the weakness is fixed. pytest lists them in its summary (`XFAIL`).
 
+[[deprecations]]
+== Deprecated features
+
+WTForms removes deprecated features in its minor versions, and `DEPS` accepts them (`wtforms~=3.3`), so `pytest.ini` turns its `DeprecationWarning` into errors: a request that uses a feature that a next version removes fails, and so does its test, while the version installed only warns. Follow the message of the warning, e.g. the options of choice fields are `SelectChoice` (`choices()` of `src/forms.py`, #183).
+
 [[adding]]
 == Adding tests
 

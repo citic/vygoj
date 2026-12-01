@@ -19,6 +19,7 @@ from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH
     CourseSection, section_code, taken_numbers)
 from courses.repo_course import RepoCourse
 from db import db
+from forms import choices
 from repos.git_repo import GitError
 from repos.professor_repo import CloneError
 from users import MAX_PASSWORD_LENGTH, LoginAttempt, User, has_role
@@ -78,13 +79,13 @@ class SectionForm(flask_wtf.FlaskForm):
     field keeps the stored one """
     duration = wtforms.SelectField(lazy_gettext('Duration'),
         validators=[validators.InputRequired()], default='semester',
-        choices=list(DURATIONS.items()))
+        choices=choices(DURATIONS.items()))
     weeks = wtforms.IntegerField(lazy_gettext('Weeks'),
         validators=[validators.Optional(), validators.NumberRange(MIN_WEEKS, MAX_WEEKS)])
     year = wtforms.IntegerField(lazy_gettext('Year'),
         validators=[validators.Optional(), validators.NumberRange(MIN_YEAR, MAX_YEAR)])
     term = wtforms.SelectField(lazy_gettext('Term'),
-        choices=[('', lazy_gettext('No term')), *((term, term) for term in TERMS)])
+        choices=choices([('', lazy_gettext('No term')), *((term, term) for term in TERMS)]))
     start_date = wtforms.DateField(lazy_gettext('Start date'), validators=[validators.Optional()])
     end_date = wtforms.DateField(lazy_gettext('End date'), validators=[validators.Optional()])
     archive_date = wtforms.DateField(lazy_gettext('Archive date'),
@@ -110,7 +111,7 @@ class SectionForm(flask_wtf.FlaskForm):
             'maxlength': MAX_NUMBERS * 4})
     modality = wtforms.SelectField(lazy_gettext('Modality of study'),
         validators=[validators.InputRequired()], default='regular',
-        choices=[(value, names[1]) for value, names in MODALITIES.items()])
+        choices=choices((value, names[1]) for value, names in MODALITIES.items()))
     self_enroll = wtforms.BooleanField(lazy_gettext('Self-enrollment'), default=True)
     new_password = wtforms.PasswordField(lazy_gettext('Enrollment password'),
         validators=[validators.Length(max=MAX_PASSWORD_LENGTH)])
@@ -125,7 +126,7 @@ class SectionForm(flask_wtf.FlaskForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         # The currencies are a setting of the server, read in the request
-        self.currency.choices = [(code, code) for code in app.config['SECTION_CURRENCIES']]
+        self.currency.choices = choices((code, code) for code in app.config['SECTION_CURRENCIES'])
         # True in the form of a section that exists, which has one number, and if that section has
         # students, so the fields of its code cannot change
         self.single = False
