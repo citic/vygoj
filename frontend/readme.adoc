@@ -406,7 +406,7 @@ For example, to load the tables in R or Python and join the runs with their test
 ----
 runs <- read.delim("analysis/runs.tsv", quote = "", colClasses = "character")
 tests <- read.delim("analysis/tests.tsv", quote = "", colClasses = "character")
-verdicts <- merge(runs, tests, by.x = "id", by.y = "run")
+verdicts <- merge(runs, tests, by.x = "guid", by.y = "run_guid")
 ----
 
 [source,python]
@@ -414,7 +414,7 @@ verdicts <- merge(runs, tests, by.x = "id", by.y = "run")
 import pandas
 runs = pandas.read_csv('analysis/runs.tsv', sep='\t', quoting=3, dtype=str)
 tests = pandas.read_csv('analysis/tests.tsv', sep='\t', quoting=3, dtype=str)
-verdicts = runs.merge(tests, left_on='id', right_on='run')
+verdicts = runs.merge(tests, left_on='guid', right_on='run_guid')
 ----
 
 The same archives are written in the command line of the server:

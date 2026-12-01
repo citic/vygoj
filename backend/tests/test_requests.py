@@ -212,11 +212,11 @@ def test_run_accepts_the_most_test_cases():
 def test_rejected_submission_logs_its_context(post, submission, log_events):
     """ The context of a rejected submission fills the columns of the log, and its other fields
     are kept in the data """
-    body = submission({'solution.cob': ''}, language='Cobol', context={'run': 'abc123',
+    body = submission({'solution.cob': ''}, language='Cobol', context={'run_guid': 'abc123',
         'user': 'ana', 'role': 'S', 'course': 'ci0117', 'material': 'sum', 'course_commit': 'f00'})
     assert post(body).status_code == 400
     [event] = log_events()
-    assert (event['id'], event['event'], event['user'], event['role'], event['course'],
+    assert (event['guid'], event['event'], event['user'], event['role'], event['course'],
         event['material']) == ('abc123', 'run_invalid', 'ana', 'S', 'ci0117', 'sum')
     assert event['data'] == {'reason': 'Not supported language by backend: Cobol',
         'context': {'course_commit': 'f00'}}

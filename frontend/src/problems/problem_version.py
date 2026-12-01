@@ -1,5 +1,5 @@
-""" Identity of the version of a problem that judged a run, for the activity log: the folder of the
-problem in its professor repo, and two commits of that repo:
+""" Version of a problem that judged a run, for the activity log: the folder of the problem in its
+professor repo, and two commits of that repo:
 
     problem_folder: jhc/pexercises/1.5_pointer_arrays/median   # <user folder>/<repo>/<path>
     course_commit:  the version of the course that the user saw (main branch or their section)
@@ -26,12 +26,12 @@ MAX_PROBLEM_FOLDER = 512
 # until the oldest one is dropped
 MAX_PROBLEM_COMMITS = 1024
 
-def run_identity(problem: vyg.Problem) -> dict:
-    """ Return the fields of the identity of the problem for the data of a run event:
+def problem_version(problem: vyg.Problem) -> dict:
+    """ Return the fields of the version of the problem for the data of a run event:
     problem_folder, course_commit, and problem_commit, without the ones that are not known """
-    identity = { 'problem_folder': problem_folder(problem),
+    version = { 'problem_folder': problem_folder(problem),
         'course_commit': problem.get_course().commit, 'problem_commit': problem_commit(problem) }
-    return { field: value for field, value in identity.items() if value }
+    return { field: value for field, value in version.items() if value }
 
 def problem_path(problem: vyg.Problem) -> str | None:
     """ Return the path of the problem folder relative to the root of its course repo, the same in

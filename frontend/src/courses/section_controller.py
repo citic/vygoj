@@ -67,7 +67,7 @@ class CampusCodeField(wtforms.StringField):
             return self.data
         return int((self.data or '').strip() or 0)
 
-def number_codes(numbers: list) -> str:
+def padded_numbers(numbers: list) -> str:
     """ Return the numbers of sections with 3 digits, separated by spaces, e.g. 003 005 """
     return ' '.join(f'{number:03d}' for number in numbers)
 
@@ -242,16 +242,16 @@ class SectionController:
                 form.number.errors.append(ngettext('The course has another section with the'
                     ' number %(numbers)s in the same year, term, and campus code.',
                     'The course has other sections with the numbers %(numbers)s in the same'
-                    ' year, term, and campus code.', len(taken), numbers=number_codes(taken)))
+                    ' year, term, and campus code.', len(taken), numbers=padded_numbers(taken)))
             elif (SectionController.prepare(repo_course, repo_course.commit)
                     and SectionController.save(form, sections)):
                 for section in sections:
-                    log_event('section_create', { 'section': section.id,
+                    log_event('section_create', { 'section_id': section.id,
                         'section_code': section_code(section), **section.values(),
                         'commit': section.commit }, course=name)
-                flask.flash(ngettext('Course %(name)s offered in section %(codes)s.',
-                    'Course %(name)s offered in sections %(codes)s.', len(numbers), name=name,
-                    codes=number_codes(numbers)), 'success')
+                flask.flash(ngettext('Course %(name)s offered in section %(numbers)s.',
+                    'Course %(name)s offered in sections %(numbers)s.', len(numbers), name=name,
+                    numbers=padded_numbers(numbers)), 'success')
                 return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
         return SectionController.render(form, repo_course, None)
 
@@ -271,10 +271,10 @@ class SectionController:
                 if form.new_password.data:
                     changes['password'] = [old_values['password'], True]
                 if changes:
-                    log_event('section_edit', { 'section': section.id, 'changes': changes },
+                    log_event('section_edit', { 'section_id': section.id, 'changes': changes },
                         course=section.course.name)
-                flask.flash(gettext('Section %(code)s of %(name)s saved.', code=section.code(),
-                    name=section.course.name), 'success')
+                flask.flash(gettext('Section %(number)s of %(name)s saved.',
+                    number=section.padded_number(), name=section.course.name), 'success')
                 return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
         return SectionController.render(form, section.course, section)
 
@@ -289,16 +289,16 @@ class SectionController:
             flask.flash(gettext('The repository of %(name)s does not have the course anymore.',
                 name=repo_course.name), 'error')
         elif old_commit == new_commit:
-            flask.flash(gettext('Section %(code)s of %(name)s already shows the last version.',
-                code=section.code(), name=repo_course.name), 'info')
+            flask.flash(gettext('Section %(number)s of %(name)s already shows the last version.',
+                number=section.padded_number(), name=repo_course.name), 'info')
         elif SectionController.prepare(repo_course, new_commit):
             section.commit = new_commit
             db.session.commit()
             SectionController.drop_snapshot(repo_course, old_commit)
-            log_event('section_update', { 'section': section.id,
+            log_event('section_update', { 'section_id': section.id,
                 'commit': [old_commit, new_commit] }, course=repo_course.name)
-            flask.flash(gettext('Section %(code)s of %(name)s updated.', code=section.code(),
-                name=repo_course.name), 'success')
+            flask.flash(gettext('Section %(number)s of %(name)s updated.',
+                number=section.padded_number(), name=repo_course.name), 'success')
         return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
 
     @staticmethod
@@ -321,18 +321,18 @@ class SectionController:
             flask.flash(gettext('The enrollment in %(name)s opens on %(date)s.', name=name,
                 date=section.start_date.isoformat()), 'info')
         elif LoginAttempt.is_blocked(key, address):
-            log_event('course_enroll_failed', { 'section': section.id, 'blocked': True },
+            log_event('course_enroll_failed', { 'section_id': section.id, 'blocked': True },
                 course=name)
             flask.flash(gettext('Too many failed attempts. Try again later.'), 'error')
         elif len(password) > MAX_PASSWORD_LENGTH or not section.check_password(password):
             LoginAttempt.record_failure(key, address)
-            log_event('course_enroll_failed', { 'section': section.id }, course=name)
+            log_event('course_enroll_failed', { 'section_id': section.id }, course=name)
             flask.flash(gettext('The enrollment password is not valid.'), 'error')
         elif section.enroll(user_id):
             LoginAttempt.clear(key, address)
-            log_event('course_enroll', { 'section': section.id }, course=name)
-            flask.flash(gettext('You are enrolled in %(name)s, section %(code)s.', name=name,
-                code=section.code()), 'success')
+            log_event('course_enroll', { 'section_id': section.id }, course=name)
+            flask.flash(gettext('You are enrolled in %(name)s, section %(number)s.', name=name,
+                number=section.padded_number()), 'success')
         return flask.redirect(flask.url_for('get_index'))
 
     @staticmethod
@@ -401,7 +401,7 @@ class SectionController:
         if section is None:
             title = gettext('Offer %(name)s in a new section', name=repo_course.name)
         else:
-            title = gettext('Section %(code)s of %(name)s', code=section.code(),
+            title = gettext('Section %(number)s of %(name)s', number=section.padded_number(),
                 name=repo_course.name)
         return flask.render_template('section.html', it={
             'title': title,

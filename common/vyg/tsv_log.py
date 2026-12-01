@@ -29,6 +29,9 @@ CODE_LOCK_WAIT = 2
 CODE_LOCK_INTERVAL = 0.01
 # Year and month at the start of a time cell, e.g. 2026-11 of 2026-11-29 14:30:00.250
 TIME_MONTH_PATTERN = re.compile(r'([0-9]{4})-([0-9]{2})-')
+# Random bytes of the guid of an event (16 hexadecimal digits). Every page visit is an event, and
+# with 64 bits, 10^8 events have two equal guids with a probability of about 3 in 10,000
+GUID_BYTES = 8
 
 class TsvLog:
     """ A log of events in a folder, with two files per month (UTC), named by the month and the
@@ -56,11 +59,12 @@ class TsvLog:
 
     def write(self, row: dict, when: datetime.datetime = None):
         """ Append the row, a dictionary of cells named by the columns, to the file of the month of
-        when, the moment of the event (now by default), which also fills the time cell. The id is
-        filled unless given, and the data dictionary is written as JSON. A failure to write is
+        when, the moment of the event (now by default), which also fills the time cell. The guid
+        is filled unless given, and the data dictionary is written as JSON. A failure to write is
         logged, it never stops the server """
         when = when or TsvLog.now()
-        row = { **row, 'time': TsvLog.format_time(when), 'id': row.get('id') or TsvLog.new_id(),
+        row = { **row, 'time': TsvLog.format_time(when),
+            'guid': row.get('guid') or TsvLog.new_guid(),
             'data': TsvLog.format_data(row.get('data')) }
         line = '\t'.join(TsvLog.format_cell(row.get(column), column)
             for column in self.columns) + '\n'
@@ -284,9 +288,10 @@ class TsvLog:
         return match[1] + match[2] if match else None
 
     @staticmethod
-    def new_id() -> str:
-        """ Return a random identifier for an event, to join the tables of the logs """
-        return secrets.token_hex(6)
+    def new_guid() -> str:
+        """ Return a random global unique identifier for an event, to join the tables of the logs:
+        GUID_BYTES random bytes in hexadecimal """
+        return secrets.token_hex(GUID_BYTES)
 
     @staticmethod
     def format_cell(value, column: str = '') -> str:

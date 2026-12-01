@@ -442,10 +442,10 @@ msgid "Course"
 msgstr "Curso"
 
 #, python-format
-msgid "Course %(name)s offered in section %(codes)s."
-msgid_plural "Course %(name)s offered in sections %(codes)s."
-msgstr[0] "Curso %(name)s ofrecido en el grupo %(codes)s."
-msgstr[1] "Curso %(name)s ofrecido en los grupos %(codes)s."
+msgid "Course %(name)s offered in section %(numbers)s."
+msgid_plural "Course %(name)s offered in sections %(numbers)s."
+msgstr[0] "Curso %(name)s ofrecido en el grupo %(numbers)s."
+msgstr[1] "Curso %(name)s ofrecido en los grupos %(numbers)s."
 
 msgid "Create an account for users who are not registered in VygOJ"
 msgstr "Crear una cuenta a los usuarios que no están registrados en VygOJ"
@@ -1123,28 +1123,28 @@ msgid "Section"
 msgstr "Grupo"
 
 #, python-format
-msgid "Section %(code)s"
-msgstr "Grupo %(code)s"
+msgid "Section %(number)s"
+msgstr "Grupo %(number)s"
 
 #, python-format
-msgid "Section %(code)s (%(period)s)"
-msgstr "Grupo %(code)s (%(period)s)"
+msgid "Section %(number)s (%(period)s)"
+msgstr "Grupo %(number)s (%(period)s)"
 
 #, python-format
-msgid "Section %(code)s of %(name)s"
-msgstr "Grupo %(code)s de %(name)s"
+msgid "Section %(number)s of %(name)s"
+msgstr "Grupo %(number)s de %(name)s"
 
 #, python-format
-msgid "Section %(code)s of %(name)s already shows the last version."
-msgstr "El grupo %(code)s de %(name)s ya muestra la última versión."
+msgid "Section %(number)s of %(name)s already shows the last version."
+msgstr "El grupo %(number)s de %(name)s ya muestra la última versión."
 
 #, python-format
-msgid "Section %(code)s of %(name)s saved."
-msgstr "Grupo %(code)s de %(name)s guardado."
+msgid "Section %(number)s of %(name)s saved."
+msgstr "Grupo %(number)s de %(name)s guardado."
 
 #, python-format
-msgid "Section %(code)s of %(name)s updated."
-msgstr "Grupo %(code)s de %(name)s actualizado."
+msgid "Section %(number)s of %(name)s updated."
+msgstr "Grupo %(number)s de %(name)s actualizado."
 
 msgid "Section number"
 msgstr "Número de grupo"
@@ -1516,11 +1516,11 @@ msgstr "Actualizar"
 
 #, python-format
 msgid ""
-"Update section %(code)s of %(name)s to the last version of the course? "
+"Update section %(number)s of %(name)s to the last version of the course? "
 "Its students will see the changes of the last pull of the repository."
 msgstr ""
-"¿Actualizar el grupo %(code)s de %(name)s a la última versión del curso? "
-"Sus estudiantes verán los cambios del último Pull del repositorio."
+"¿Actualizar el grupo %(number)s de %(name)s a la última versión del "
+"curso? Sus estudiantes verán los cambios del último Pull del repositorio."
 
 msgid "Use up to 32 lowercase letters, digits, and hyphens"
 msgstr "Use hasta 32 letras minúsculas, dígitos y guiones"
@@ -1671,8 +1671,8 @@ msgid "You are enrolled in %(name)s already."
 msgstr "Ya está matriculado en %(name)s."
 
 #, python-format
-msgid "You are enrolled in %(name)s, section %(code)s."
-msgstr "Está matriculado en %(name)s, grupo %(code)s."
+msgid "You are enrolled in %(name)s, section %(number)s."
+msgstr "Está matriculado en %(name)s, grupo %(number)s."
 
 msgid ""
 "You are not enrolled in any course yet: enroll in one of the available "

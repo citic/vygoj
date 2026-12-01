@@ -165,10 +165,10 @@ class StudentRepo(GitRepo):
             'lastCommit': self.last_commit_time(PROBLEMS_REFS),
         }
 
-    def version(self) -> str:
-        """ Return an identifier of the solutions of the repo, which changes with each new version
-        of a solution """
-        return self.refs_version(PROBLEMS_REFS)
+    def solutions_hash(self) -> str:
+        """ Return a hash of the solutions of the repo, which changes with each new version of a
+        solution """
+        return self.refs_hash(PROBLEMS_REFS)
 
     def origin(self) -> str:
         """ Return the URL of the remote of the user, or an empty string if they have none """

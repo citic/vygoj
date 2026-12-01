@@ -182,7 +182,7 @@ class UserAdminController:
             # A file gives one role per user, which becomes their list of roles
             roles = [values.pop('role', 'student')]
             db.session.add(User(**{ 'fullname': username, **values, 'roles': roles,
-                'password': password and generate_password_hash(password) }))
+                'password_hash': password and generate_password_hash(password) }))
             new_users.append((username, roles))
             report.append((rows.line_num, username, 'imported', ''))
         db.session.commit()

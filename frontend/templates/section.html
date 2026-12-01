@@ -57,11 +57,11 @@
               <button type="button" class="show_password button neutral small symbol material-symbols-outlined" title="{{ _('Show the password') }}" aria-label="{{ _('Show the password') }}" aria-pressed="false" data-show="{{ _('Show the password') }}" data-hide="{{ _('Hide the password') }}" hidden>visibility</button>
               <button type="button" class="copy_password button neutral small symbol material-symbols-outlined" title="{{ _('Copy the password') }}" aria-label="{{ _('Copy the password') }}" data-done="{{ _('Copied') }}" hidden>content_copy</button>
             </p>
-            <small class="hint" id="new_password_hint">{{ _('Optional. Students type it to enroll; without it, any user may enroll.') }}{% if it.section and it.section.password %} {{ _('Leave it empty to keep the current one.') }}{% endif %}</small>
+            <small class="hint" id="new_password_hint">{{ _('Optional. Students type it to enroll; without it, any user may enroll.') }}{% if it.section and it.section.password_hash %} {{ _('Leave it empty to keep the current one.') }}{% endif %}</small>
 {%- for error in it.form.new_password.errors %}
             <small class="field_error">{{ error }}</small>
 {%- endfor %}
-{%- if it.section and it.section.password %}
+{%- if it.section and it.section.password_hash %}
             <p class="check">{{ it.form.remove_password() }} {{ it.form.remove_password.label }}</p>
 {%- endif %}
             <p class="check">{{ it.form.manual_enroll() }} {{ it.form.manual_enroll.label }}</p>

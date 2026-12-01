@@ -12,7 +12,7 @@ DATA_FOLDER), with two files per month (UTC), whatever the number of runs:
 Administrators download two zip archives made on demand from the log (LogController), also written
 by the command line of the server (manage.py log|submissions). The log archive has the files of
 the log (log/) and these tables (analysis/), which statistical software reads and joins by their
-id and course/material columns:
+guid and course/material columns:
 
     analysis/events.tsv     # every event, without its data
     analysis/runs.tsv       # a row per run: language, code files, problem and commits, verdicts
@@ -21,7 +21,7 @@ id and course/material columns:
 
 The submissions archive rebuilds what each user sent, with the problem as it was in the course
 commit of the run, found in its professor repo by the problem_folder of the run (see
-problems/problem_id.py), to run the submissions again:
+problems/problem_version.py), to run the submissions again:
 
     submissions.tsv                                 # index: a row per submission
     submissions/<user>/<course>/<material>/
@@ -45,8 +45,8 @@ import flask
 from flask import current_app as app
 
 import vyg
-from problems.problem_id import problem_location
 from problems.problem_loader import MAX_FILE_SIZE
+from problems.problem_version import problem_location
 from repos.git_repo import GIT_ENV, GIT_OPTIONS
 
 # Folder inside DATA_FOLDER where the activity log is written
@@ -55,7 +55,8 @@ LOG_FOLDER = 'log'
 # Columns of the events files, in order. Empty cells are values that do not apply to the event:
 #   time: date and time in UTC, ISO 8601 with a space and milliseconds, e.g. 2026-11-08
 #   14:03:12.345. Runs have the time when they arrived, though they are written when they end
-#   id: random identifier of the event, to join the tables of the log archive
+#   guid: random global unique identifier of the event, to join the tables of the log archive and
+#   the run log of the backend
 #   user, role: logged user and the letters of their roles (ROLE_LETTERS, e.g. PR), or the typed
 #   username of a failed login
 #   address: network address of the client (see TRUSTED_PROXIES in config.py)
@@ -64,7 +65,7 @@ LOG_FOLDER = 'log'
 #   course, material, type: the material of the event, by its name, unique in the course, and its
 #   type (course, problem...). Its place in the course comes from the course repo
 #   data: JSON object with the fields of the event, e.g. the language, code, and verdicts of a run
-COLUMNS = ('time', 'id', 'user', 'role', 'address', 'event', 'path', 'course', 'material', 'type',
+COLUMNS = ('time', 'guid', 'user', 'role', 'address', 'event', 'path', 'course', 'material', 'type',
     'data')
 
 # Events logged, as documented in design/readme.adoc. log_event() rejects others, so the values of
@@ -90,10 +91,10 @@ GIT_ARCHIVE_TIMEOUT = 60
 
 def log_event(event: str, data: dict = None, when: datetime.datetime = None, **cells):
     """ Log an event with the given data and cells, named as COLUMNS, at the moment when (now by
-    default), which chooses its time cell and month file. The id, and the user, roles, address, and
-    path of the current request (if any) are filled unless given. The role cell is given as a list
-    of roles, or None for a user who is not known. A failure to write is logged in the error log,
-    it never stops the request """
+    default), which chooses its time cell and month file. The guid, and the user, roles, address,
+    and path of the current request (if any) are filled unless given. The role cell is given as a
+    list of roles, or None for a user who is not known. A failure to write is logged in the error
+    log, it never stops the request """
     if event not in EVENTS or not set(cells) <= set(COLUMNS) - {'time'}:
         raise ValueError(f'invalid event {event} or columns {list(cells)}')
     if 'role' in cells:
@@ -142,17 +143,17 @@ def log_folder() -> str:
     """ Return the folder of the activity log in DATA_FOLDER """
     return os.path.join(app.config['DATA_FOLDER'], LOG_FOLDER)
 
-# Columns of the tables of the analysis folder. Runs and tests are joined by the id of the run
+# Columns of the tables of the analysis folder. Runs and tests are joined by the guid of the run
 EVENT_COLUMNS = tuple(column for column in COLUMNS if column != 'data')
-RUN_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'language', 'files', 'size',
+RUN_COLUMNS = ('guid', 'time', 'user', 'course', 'material', 'event', 'language', 'files', 'size',
     'problem_folder', 'course_commit', 'problem_commit', 'section_code', 'student_commit', 'status',
     'passed', 'tests', 'wall_time', 'reason')
-TEST_COLUMNS = ('run', 'test', 'status', 'wall_time')
+TEST_COLUMNS = ('run_guid', 'test', 'status', 'wall_time')
 MATERIAL_COLUMNS = ('course', 'material', 'type', 'parent', 'depth', 'title')
 # Columns of the index of the submissions archive: folder has the submission, and problem the folder
 # with the files of its problem in the course commit of its run (empty if they could not be
 # recovered)
-SUBMISSION_COLUMNS = ('id', 'time', 'user', 'course', 'material', 'event', 'language', 'files',
+SUBMISSION_COLUMNS = ('guid', 'time', 'user', 'course', 'material', 'event', 'language', 'files',
     'size', 'problem_folder', 'course_commit', 'problem_commit', 'section_code', 'student_commit',
     'status', 'passed', 'tests', 'folder', 'problem')
 
@@ -220,7 +221,7 @@ def test_rows(folder: str):
     for event in read_events(folder):
         if event['event'].startswith('run'):
             for number, test in enumerate(run_tests(event['data']), 1):
-                yield { 'run': event['id'], 'test': number, 'status': test.get('status'),
+                yield { 'run_guid': event['guid'], 'test': number, 'status': test.get('status'),
                     'wall_time': test.get('wallTime') }
 
 def material_rows(load_courses):
@@ -331,7 +332,7 @@ def write_submission(zip_file: zipfile.ZipFile, folder: str, submission: str, ev
         for name, code in files.items():
             zip_file.writestr(f'{submission}/{name}', code)
     elif files is not None:
-        app.logger.warning('invalid code of the event %s in the log: %s', event['id'], error)
+        app.logger.warning('invalid code of the event %s in the log: %s', event['guid'], error)
     tests = [{ 'test': number, 'status': test.get('status'), 'wall_time': test.get('wallTime') }
         for number, test in enumerate(run_tests(data), 1)]
     if tests:
@@ -340,7 +341,7 @@ def write_submission(zip_file: zipfile.ZipFile, folder: str, submission: str, ev
 def submission_folder(event: dict, used_folders: set):
     """ Return the folder of the submission in the archive, named by its user, course, material,
     and time, or None if its time is not valid. Names come from users and URLs, so they are made
-    safe for file systems. A second submission at the same second gets the id of its event """
+    safe for file systems. A second submission at the same second gets the guid of its event """
     try:
         time = datetime.datetime.fromisoformat(event['time'])
     except ValueError:
@@ -348,7 +349,7 @@ def submission_folder(event: dict, used_folders: set):
     parts = [safe_name(event[column]) for column in ('user', 'course', 'material')]
     folder = '/'.join(['submissions', *parts, time.strftime('%Y%m%d_%H%M%S')])
     if folder in used_folders:
-        folder += f'_{safe_name(event["id"])}'
+        folder += f'_{safe_name(event["guid"])}'
     used_folders.add(folder)
     return folder
 

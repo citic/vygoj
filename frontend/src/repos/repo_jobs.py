@@ -112,7 +112,8 @@ class RepoJob:
         self.name = kind if repo_id is None else f'{kind}_{repo_id}'
         self.folder = os.path.join(user_folder(username), JOBS_FOLDER)
         self.files = job_files(self.folder, self.name)
-        # Fields that the job adds to its state when it is done, e.g. the version of its zip
+        # Fields that the job adds to its state when it is done, e.g. the hash of the solutions
+        # that its zip has
         self.result = {}
 
     # State ---------------------------------------------------------------------------------------
@@ -128,19 +129,20 @@ class RepoJob:
         if self.kind in ZIP_KINDS and state.get('state') == 'done':
             expires = state.get('finished', 0) + app.config['REPO_ZIP_RETENTION']
             if (expires <= time.time() or not os.path.isfile(self.files['zip'])
-                    or state.get('version') != self.repo_version()):
+                    or state.get('solutions_hash') != self.solutions_hash()):
                 remove_file(self.files['zip'])
                 return { 'state': 'none' }
             state['expires'] = expires
         return { key: state[key] for key in ('state', 'started', 'finished', 'message',
             *RESULT_FIELDS) if key in state } or { 'state': 'none' }
 
-    def repo_version(self) -> str | None:
-        """ Return the version of the student repo of the user, or None if it cannot be read """
+    def solutions_hash(self) -> str | None:
+        """ Return the hash of the solutions of the student repo of the user (see
+        StudentRepo.solutions_hash()), or None if it cannot be read """
         try:
-            return StudentRepo(self.username).version()
+            return StudentRepo(self.username).solutions_hash()
         except (GitError, OSError, ValueError):
-            app.logger.exception('could not read the version of the repo of %s', self.username)
+            app.logger.exception('could not read the solutions of the repo of %s', self.username)
             return None
 
     def zip_path(self) -> str | None:
@@ -290,8 +292,9 @@ class RepoJob:
         return ProfessorRepo.find(self.username, self.repo_id)
 
     def checked_repo(self) -> StudentRepo:
-        """ Return the student repo of the user, and keep its version in the result of the job.
-        Raise RepoJobError if it has no solutions or it is bigger than STUDENT_REPO_MAX_SIZE """
+        """ Return the student repo of the user, and keep the hash of its solutions in the result
+        of the job. Raise RepoJobError if it has no solutions or it is bigger than
+        STUDENT_REPO_MAX_SIZE """
         repo = StudentRepo(self.username)
         repo.create()
         if repo.size() > app.config['STUDENT_REPO_MAX_SIZE']:
@@ -300,7 +303,7 @@ class RepoJob:
             raise RepoJobError(EMPTY)
         # Taken before the job reads the repo: a version saved meanwhile makes the zip old, and
         # it is made again, never kept with missing solutions
-        self.result['version'] = repo.version()
+        self.result['solutions_hash'] = repo.solutions_hash()
         return repo
 
     def write_zip(self, write):

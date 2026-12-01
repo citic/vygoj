@@ -115,7 +115,7 @@ class CourseSection(db.Model):
     # the password if it has one, or the professor enrolls them
     self_enroll = db.Column(db.Boolean, nullable=False, default=True)
     # Hash of the password of self-enrollment, or None for a section without password
-    password = db.Column(db.String(256))
+    password_hash = db.Column(db.String(256))
     manual_enroll = db.Column(db.Boolean, nullable=False, default=False)
     # Cost in the currency, 0 if free. Payments are not implemented yet
     cost = db.Column(db.Numeric(12, 2), nullable=False, default=0)
@@ -222,11 +222,12 @@ class CourseSection(db.Model):
 
     def set_password(self, password: str | None):
         """ Store the hash of the password of self-enrollment, or remove it if None or empty """
-        self.password = generate_password_hash(password) if password else None
+        self.password_hash = generate_password_hash(password) if password else None
 
     def check_password(self, password: str) -> bool:
         """ True if the section has no password, or the given one is its password """
-        return self.password is None or check_password_hash(self.password, password or '')
+        return (self.password_hash is None
+            or check_password_hash(self.password_hash, password or ''))
 
     def enroll(self, user_id: int) -> bool:
         """ Enroll the user in the section. Return False if they were enrolled in a section of its
@@ -241,8 +242,9 @@ class CourseSection(db.Model):
             return False
         return True
 
-    def code(self) -> str:
-        """ Return the number of the section with 3 digits, e.g. 001 """
+    def padded_number(self) -> str:
+        """ Return the number of the section with 3 digits, e.g. 001. Its code is another value
+        (see section_code()) """
         return f'{self.number:03d}'
 
     def period(self) -> str:
@@ -257,7 +259,7 @@ class CourseSection(db.Model):
         values.update({ name: value.isoformat() for name, value in values.items()
             if isinstance(value, datetime.date) })
         values['cost'] = str(self.cost)
-        values['password'] = self.password is not None
+        values['password'] = self.password_hash is not None
         return values
 
 def section_code(section: CourseSection) -> str:

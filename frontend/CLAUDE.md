@@ -46,8 +46,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `problems.problem_loader`...).
   - `problem_controller.py`: `ProblemController`, the problem page: statement, runs of solutions
     in a backend, and the files of problem folders.
-  - `problem_id.py`: the version of a problem that judged a run, for the activity log
-    (`run_identity()`): its folder in its professor repo (`problem_folder`), the commit of the
+  - `problem_version.py`: the version of a problem that judged a run, for the activity log
+    (`problem_version()`): its folder in its professor repo (`problem_folder`), the commit of the
     course (`course_commit`), and the last commit that changed the problem (`problem_commit`, git
     memoized per worker), and `problem_location()`, which checks a `problem_folder` of the log
     before it becomes a path.

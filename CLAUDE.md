@@ -141,11 +141,22 @@ of `design/readme.adoc`).
 - Command-line scripts have a single exit point: functions return or raise exceptions, never call
   `sys.exit()`; `main()` returns the exit status (0 on success) and only the entry point calls
   `sys.exit(main())`, so the shell and make know whether the script failed.
-- Names that end in `_id` (and the `id` columns) are the integer keys of the rows of the database:
-  the primary key `id` of a table and the foreign keys and parameters that point to it
-  (`user_id`, `section_id`). Other identifiers take other names, e.g. `section_code` for the code
-  of a section (`2026b11002`), the `name` of courses and problems, or `username`. Names of
-  external protocols and APIs keep theirs (the `client_id` of OpenID Connect).
+- The end of a name tells the kind of identifier that it holds, in code, database, logs, and docs:
+  - `_id` (and the `id` columns): the integer keys of the rows of the database: the primary key
+    `id` of a table and the foreign keys, parameters, and log fields that point to it (`user_id`,
+    `section_id`).
+  - `_guid` (and the `guid` columns): random global unique identifiers, made without the database,
+    e.g. the `guid` of each event of the logs, and `run_guid`, the one of a run event, which joins
+    the activity log of the frontend with the run log of the backend.
+  - `_code`: unique codes that are not keys of the database, e.g. `section_code` (`2026b11002`)
+    and `campus_code`.
+  - `_hash`: hashes, and the functions that return them, e.g. `code_hash`, `password_hash`, and
+    `submission_hash()`.
+
+  Other identifiers take other names: the `name` of courses and problems, `username`, and the
+  commits of git (`course_commit`), which keep the name of git though they are hashes. Names of
+  external protocols and APIs keep theirs (the `client_id` of OpenID Connect, the exec ids of
+  Docker, the `id` of JSON-RPC).
 - Mark pending work with `TODO(<user>): ...`.
 - Match the style of the surrounding code; review a few neighboring files before writing new code.
 

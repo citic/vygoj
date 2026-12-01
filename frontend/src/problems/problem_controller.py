@@ -20,8 +20,8 @@ from repos.git_repo import GitError
 from repos.student_repo import (MAX_TESTS, NAME_PATTERN, TEST_FIELDS, StudentRepo, check_tests,
     solution_folder)
 from limits import CONSTRAINED_FIELDS, Limits
-from problems.problem_id import run_identity
 from problems.problem_loader import ProblemLoader
+from problems.problem_version import problem_version
 from runs import Run, RunRejected
 from users import Progress
 
@@ -316,7 +316,7 @@ class ProblemController:
             return ProblemController.error_response(gettext('Log in to run code'), 401)
         course_name = problem.get_course().name
         problem_dict = ProblemController.backend_problem(problem, message)
-        code_hash = Run.hash_code(problem_dict, message.language, message.files)
+        code_hash = Run.submission_hash(problem_dict, message.language, message.files)
         # Cells and data of the activity log of this run
         log_cells = { 'course': course_name, 'material': problem.name, 'type': problem.type }
         run_data = { 'language': message.language }
@@ -338,22 +338,22 @@ class ProblemController:
             return ProblemController.error_response(str(rejection), 429,
                 { 'Retry-After': str(rejection.retry_after) })
         run_data.update(keep_run(problem, message, arrived, section_code))
-        # The id of the run event joins it with the log of the backend, which gets it in the
+        # The guid of the run event joins it with the log of the backend, which gets it in the
         # context of the submission
-        run_id = vyg.TsvLog.new_id()
+        run_guid = vyg.TsvLog.new_guid()
         result_json = None
         try:
             # Run the test cases and wait for the array of results. The JSON of the backend is
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
             result_json = store_grade(problem, ProblemController.run_solution(problem_dict,
-                message, ProblemController.run_context(run_id, log_cells, run_data)))
+                message, ProblemController.run_context(run_guid, log_cells, run_data)))
             return ProblemController.json_response(result_json)
         finally:
             # Also when the run failed (without result), so the user can run again
             run.finish(result_json)
             log_run('run_new' if result_json else 'run_failed', run_data, result_json, arrived,
-                id=run_id, **log_cells)
+                guid=run_guid, **log_cells)
 
     @staticmethod
     def save_solution(username: str, problem: vyg.Problem, message: vyg.Message,
@@ -460,13 +460,13 @@ class ProblemController:
         return problem_dict
 
     @staticmethod
-    def run_context(run_id: str, log_cells: dict, run_data: dict) -> dict:
-        """ Return the context of a run for the log of the backend: the id of the run event in the
-        log of the frontend, the logged user, the letters of their roles, their address, the
+    def run_context(run_guid: str, log_cells: dict, run_data: dict) -> dict:
+        """ Return the context of a run for the log of the backend: the guid of the run event in
+        the log of the frontend, the logged user, the letters of their roles, their address, the
         material, and the commits of its course repo (course_commit and problem_commit) from the
         data of the run event. The backend does not use it to judge """
         user = flask.session['user']
-        return { 'run': run_id, 'user': user.get('email'),
+        return { 'run_guid': run_guid, 'user': user.get('email'),
             'role': role_letters(user.get('roles', ())), 'address': flask.request.remote_addr,
             **log_cells, **{ field: run_data[field] for field in ('course_commit', 'problem_commit')
             if field in run_data } }
@@ -529,13 +529,13 @@ def keep_run(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datet
     """ Keep a run that the limits accepted, which arrived at the given moment: commit its code
     and test cases to the branch of the section of the given code in the student repo of the
     user, and append its code to the code file of the log. Return the fields of its log data: the
-    identity of the problem (see problems/problem_id.py), the section code, the commit of the
+    version of the problem (see problems/problem_version.py), the section code, the commit of the
     student repo with that solution (student_commit, missing if git failed), and the src of its
     code (missing if it could not be appended). The run goes on without them. Only accepted runs
     do it, which are limited per user, so a robot cannot fill the disk or start git processes
     with rejected or repeated runs. A repeated run has the code of the run that it repeats """
     # The folder and the commits of the problem recover the files that judged the run
-    data = { **run_identity(problem), 'section_code': section_code }
+    data = { **problem_version(problem), 'section_code': section_code }
     student_commit = ProblemController.save_solution(flask.session['user'].get('email'), problem,
         message, section_code)
     if student_commit:

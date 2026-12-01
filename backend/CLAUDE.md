@@ -20,7 +20,7 @@ JSON. It must assume that every submitted program is malicious.
   of the container (`/sys/fs/cgroup/cpu.stat`, which the solution cannot write), without the CPU
   of the commands around a test case, measured once per submission with an empty program.
 - `src/run_log.py`: log of every submission received and its verdict (`data/log/log-*-runs.tsv`, a
-  `vyg.TsvLog`), with the context the frontend sends (user, course, material, id of its run).
+  `vyg.TsvLog`), with the context the frontend sends (user, course, material, guid of its run).
   Document new columns and data fields in the "Run log" section of `design/readme.adoc`.
 - `tests/`: automated tests with pytest (configured in `pytest.ini`), described in "Tests" of
   `design/readme.adoc`. `conftest.py` has the fixtures: `client` (Flask test client), `judge`

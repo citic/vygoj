@@ -301,7 +301,7 @@
   }
 
   /* Dates and numbers stay whole, and a range of dates wraps between its dates */
-  & :is(.code, .period, .cost, .students, time) {
+  & :is(.number, .period, .cost, .students, time) {
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }

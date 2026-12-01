@@ -171,9 +171,9 @@ class GitRepo:
         self.git('update-ref', target, commit, old_commit or NO_COMMIT)
         return commit
 
-    def refs_version(self, refs_prefix: str) -> str:
-        """ Return an identifier of the last commits of the branches of the prefix, which changes
-        when a branch gets a commit, or is added or removed """
+    def refs_hash(self, refs_prefix: str) -> str:
+        """ Return a hash of the last commits of the branches of the prefix, which changes when a
+        branch gets a commit, or is added or removed """
         refs = self.git('for-each-ref', '--format=%(objectname) %(refname)', refs_prefix)
         return hashlib.sha256(refs.encode()).hexdigest()[:16]
 

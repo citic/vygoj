@@ -69,7 +69,7 @@ def manage_admin(username: str = None) -> int:
         print(f'User {username} does not exist: it will be created with role admin')
         user = User(username=username, fullname=ask_text('Full name: ', 128), roles=[])
         db.session.add(user)
-    user.password = generate_password_hash(ask_password())
+    user.password_hash = generate_password_hash(ask_password())
     # The other roles are kept, e.g. a director who is also administrator
     user.roles = sorted_roles({ *user.roles, 'admin' })
     # A suspended user made administrator must be able to log in

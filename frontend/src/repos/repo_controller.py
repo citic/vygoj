@@ -85,7 +85,7 @@ class RepoController:
         except OSError:
             app.logger.exception('could not start the repo job %s of %s', job.name, job.username)
             return flask.jsonify({ 'error': 'failed' }), 500
-        log_event('repo_job', { 'kind': job.kind, **({ 'repo': job.repo_id } if job.repo_id
+        log_event('repo_job', { 'kind': job.kind, **({ 'repo_id': job.repo_id } if job.repo_id
             else {}) })
         return flask.jsonify(job.state()), 202
 
@@ -100,7 +100,7 @@ class RepoController:
         except ValueError as error:
             return flask.jsonify({ 'error': str(error) }), 400
         # The host tells which services professors use; the path of their repo is not logged
-        log_event('professor_repo', { 'repo': repo.id, 'host': origin_host(repo.url) })
+        log_event('professor_repo', { 'repo_id': repo.id, 'host': origin_host(repo.url) })
         response, status = RepoController.start(RepoJob(username, 'pull', repo.id))
         error = response.get_json().get('error') if status >= 400 else None
         return flask.jsonify({ 'id': repo.id, **({ 'error': error } if error else {}) }), 201
@@ -123,7 +123,7 @@ class RepoController:
                 repo.set_url(url)
             except ValueError as error:
                 return flask.jsonify({ 'error': str(error) }), 400
-            log_event('professor_repo', { 'repo': repo.id, 'host': origin_host(repo.url) })
+            log_event('professor_repo', { 'repo_id': repo.id, 'host': origin_host(repo.url) })
         return RepoController.start(RepoJob(username, 'pull', repo.id))
 
     @staticmethod

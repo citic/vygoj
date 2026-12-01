@@ -34,7 +34,7 @@
 {#- Number, year, and term of a section, e.g. 001 (2026-I), only the number without year nor term,
     and its institution and campus if any #}
 {%- macro section_name(section) -%}
-{{ _('Section %(code)s (%(period)s)', code=section.code(), period=section.period()) if section.period() else _('Section %(code)s', code=section.code()) }}{% if section.place() %}, {{ section.place() }}{% endif %}
+{{ _('Section %(number)s (%(period)s)', number=section.padded_number(), period=section.period()) if section.period() else _('Section %(number)s', number=section.padded_number()) }}{% if section.place() %}, {{ section.place() }}{% endif %}
 {%- endmacro %}
 
 {#- Sections of a course below its card in the lists of the home page, which fold: a row per
@@ -48,7 +48,7 @@
                 <table class="data_table">
                   <thead>
                     <tr>
-                      <th scope="col" class="code">{{ _('Section') }}</th>
+                      <th scope="col" class="number">{{ _('Section') }}</th>
                       <th scope="col" class="period">{{ _('Period') }}</th>
                       <th scope="col" class="campus">{{ _('Institution and campus') }}</th>
                       <th scope="col" class="modality">{{ _('Modality') }}</th>
@@ -66,7 +66,7 @@
 {%- for row in entry.sections %}
 {%- set section = row.section %}
                     <tr>
-                      <th scope="row" class="code" data-label="{{ _('Section') }}">{{ section.code() }}</th>
+                      <th scope="row" class="number" data-label="{{ _('Section') }}">{{ section.padded_number() }}</th>
                       <td class="period" data-label="{{ _('Period') }}">{{ section.period() }}</td>
                       <td class="campus" data-label="{{ _('Institution and campus') }}">{% if section.institution %}<span class="institution">{{ section.institution }}</span> {% endif %}{{ section.campus }}</td>
                       <td class="modality" data-label="{{ _('Modality') }}">{{ SECTION_MODALITIES[section.modality][0] }}</td>

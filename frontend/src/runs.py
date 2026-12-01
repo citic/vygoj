@@ -50,7 +50,7 @@ class Run(db.Model):
     # Names of the course and the problem, as in vygoj.json, e.g. 'CI0112' and 'hello'
     course = db.Column(db.String(64), nullable=False)
     problem = db.Column(db.String(64), nullable=False)
-    # SHA-256 of the language and the code, to recognize the same submission
+    # SHA-256 of the submission (submission_hash()), to recognize the same one
     code_hash = db.Column(db.String(64), nullable=False)
     # When the run started, and when it finished (None while running)
     started = db.Column(db.DateTime(timezone=True), nullable=False, index=True)
@@ -59,7 +59,7 @@ class Run(db.Model):
     result = db.Column(db.Text)
 
     @staticmethod
-    def hash_code(problem_dict: dict, language: str, files: dict) -> str:
+    def submission_hash(problem_dict: dict, language: str, files: dict) -> str:
         """ Return the hash that identifies a submission of the given code to the problem, as it is
         sent to the backend: its test cases, effective limits, and other fields that judge it, but
         not the statement, so fixing a typo does not make students run their code again. The code

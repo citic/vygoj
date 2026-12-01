@@ -39,7 +39,8 @@ class Course(Resource):
         self.folder = folder
         # Version of the course that was loaded, set by the frontend: the commit of its repo, and
         # the repo as <folder of the user>/<folder of the repo>, e.g. jhc/pexercises. The activity
-        # log identifies the problem of each run with them (frontend/src/problems/problem_id.py)
+        # log keeps the version of the problem of each run with them
+        # (frontend/src/problems/problem_version.py)
         self.commit = ''
         self.repo = ''
         # Courses may have an allusive image for helping users to identify it. Courses without it

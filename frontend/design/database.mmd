@@ -16,7 +16,7 @@ erDiagram
     users {
         int id PK
         string username UK "login name, email for SSO"
-        string password "hash, empty for SSO only"
+        string password_hash "empty for SSO only"
         string email UK
         string fullname
         array roles "student ... admin"
@@ -98,7 +98,7 @@ erDiagram
         int number "001 to 999, unique with year, term, and campus_code"
         string modality
         bool self_enroll
-        string password "hash, empty for none"
+        string password_hash "empty for none"
         bool manual_enroll
         decimal cost
         string currency

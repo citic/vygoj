@@ -126,7 +126,7 @@
 {%- call(row) macros.section_table(entry, taught=true) %}
 {%- set section = row.section %}
 {%- set current = section.commit == entry.repo_course.commit and not entry.repo_course.hidden %}
-                        <form class="update" method="post" action="{{ url_for('update_section', section_id=section.id) }}" data-confirm="{{ _('Update section %(code)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', code=section.code(), name=entry.course.name) }}">
+                        <form class="update" method="post" action="{{ url_for('update_section', section_id=section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=section.padded_number(), name=entry.course.name) }}">
                           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                           <button type="submit" class="button action small"{% if current or entry.repo_course.hidden %} disabled{% endif %} title="{{ _('The repository does not have the course anymore') if entry.repo_course.hidden else _('The section shows the last version of the course') if current else _('Show the last version of the course') }}">{{ _('Update') }}</button>
                         </form>
@@ -176,7 +176,7 @@
 {%- set section = row.section %}
                         <form class="enroll" method="post" action="{{ url_for('enroll_section', section_id=section.id) }}">
                           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-{%- if section.password and section.has_started() %}
+{%- if section.password_hash and section.has_started() %}
                           {#- courses.js hides it until the user presses Enroll the first time #}
                           <input type="password" class="password" name="password" maxlength="256" required autocomplete="off" placeholder="{{ _('Password') }}" aria-label="{{ _('Enrollment password') }}">
 {%- endif %}

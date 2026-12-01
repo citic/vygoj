@@ -122,7 +122,7 @@ class User(db.Model):
     username = db.Column(db.String(MAX_USERNAME_LENGTH), unique=True, nullable=False)
     # Password hash as first authentication method, never the plain password. None for users who
     # only log in with single sign-on, so their password logins always fail
-    password = db.Column(db.String(256))
+    password_hash = db.Column(db.String(256))
     # Email must be valid, and a number sent to it is second authentication method
     email = db.Column(db.String(128), unique=True)
     # Full name including last name(s)
@@ -328,7 +328,7 @@ def refresh_session():
             'error')
         return
     # E.g. a session forgotten open in a computer lab, after the user changed the password at home
-    if user.get('password_stamp') != password_stamp(db_user.password):
+    if user.get('password_stamp') != password_stamp(db_user.password_hash):
         log_event('logout', { 'reason': 'password changed' })
         flask.session.clear()
         flask.flash(gettext('Your password changed. Log in with the new one.'), 'warning')
@@ -454,10 +454,10 @@ class UserForm(flask_wtf.FlaskForm):
         if fullname != user.get('fullname'):
             data['fullname'] = [user.get('fullname'), fullname]
         if new_password:
-            values['password'] = generate_password_hash(new_password)
+            values['password_hash'] = generate_password_hash(new_password)
             data['password'] = True
             # This session stays open, the other sessions of the user end at their next request
-            user['password_stamp'] = password_stamp(values['password'])
+            user['password_stamp'] = password_stamp(values['password_hash'])
         db.session.execute(db.update(User).filter_by(username=user['email']).values(**values))
         db.session.commit()
         user.update(preferences, fullname=fullname)
@@ -486,7 +486,7 @@ class UserForm(flask_wtf.FlaskForm):
                 'and try again.', minutes=LOGIN_WINDOW.seconds // 60))
         else:
             db_user = db.session.scalar(db.select(User).filter_by(username=username))
-            password_hash = (db_user.password if db_user and db_user.password
+            password_hash = (db_user.password_hash if db_user and db_user.password_hash
                 else _MISSING_USER_HASH)
             if check_password_hash(password_hash, form.password.data or ''):
                 LoginAttempt.clear(username, address)
@@ -510,7 +510,7 @@ class UserForm(flask_wtf.FlaskForm):
             return flask.redirect(flask.url_for('user', next=next_url))
         # Find the user in the database and compare the typed password with its hash
         db_user = db.session.scalar(db.select(User).filter_by(username=name))
-        password_hash = (db_user.password if db_user and db_user.password
+        password_hash = (db_user.password_hash if db_user and db_user.password_hash
             else _MISSING_USER_HASH)
         password_ok = check_password_hash(password_hash, form.password.data or '')
         if not db_user or not password_ok:
@@ -539,7 +539,7 @@ def start_session(db_user: User, next_url: str | None, provider: str = None):
         'color_scheme': db_user.color_scheme,
         'font': db_user.font,
         'language': db_user.language,
-        'password_stamp': password_stamp(db_user.password),
+        'password_stamp': password_stamp(db_user.password_hash),
     }
     if provider:
         # The preferences hide the password of users who logged in with single sign-on

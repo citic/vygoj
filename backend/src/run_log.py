@@ -8,11 +8,11 @@ where they are):
     data/log/log-202611-runs.tsv
     data/log/log-202611-code.txt
 
-The frontend sends a context with each submission: the id of the run in its activity log (the id
-column here, which joins both logs), the user, the letters of their roles, their address, the
-course, the material, and the commits of the version of the problem (course_commit and
-problem_commit). The backend does not use the context to judge. See "Run log" in
-design/readme.adoc """
+The frontend sends a context with each submission: the guid of the run in its activity log
+(run_guid, the guid column here, which joins both logs), the user, the letters of their roles,
+their address, the course, the material, and the commits of the version of the problem
+(course_commit and problem_commit). The backend does not use the context to judge. See "Run log"
+in design/readme.adoc """
 import datetime
 import os
 
@@ -28,7 +28,8 @@ LOG_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 # did not send:
 #   time: date and time in UTC, ISO 8601 with a space and milliseconds, e.g. 2026-11-08
 #   14:03:12.345, when the submission arrived, though it is written when it ends
-#   id: the id of the run in the activity log of the frontend (context run), or a random one
+#   guid: the guid of the run in the activity log of the frontend (context run_guid), or a random
+#   one
 #   frontend: network address of the frontend that sent the submission
 #   event: run (it was judged) or run_invalid (rejected with HTTP 400, data has the reason)
 #   user, role, address, course, material, type: of the context sent by the frontend (role has the
@@ -36,7 +37,7 @@ LOG_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 #   data: JSON object with the language, where its files are in the code file (src), the seconds
 #   the submission took, the status and passed test cases, the resources of each test case, and the
 #   other fields of the context
-COLUMNS = ('time', 'id', 'frontend', 'event', 'user', 'role', 'address', 'course', 'material',
+COLUMNS = ('time', 'guid', 'frontend', 'event', 'user', 'role', 'address', 'course', 'material',
     'type', 'data')
 # Fields of the context that have their own column. Others go to the context field of data
 CONTEXT_COLUMNS = ('user', 'role', 'address', 'course', 'material', 'type')
@@ -73,11 +74,11 @@ def log_submission(event: str, context: dict, data: dict, when: datetime.datetim
     failure to write is logged, it never stops the request """
     cells = { column: context.get(column) for column in CONTEXT_COLUMNS }
     others = { name: value for name, value in context.items()
-        if name not in CONTEXT_COLUMNS and name != 'run' }
+        if name not in CONTEXT_COLUMNS and name != 'run_guid' }
     if others:
         data = { **data, 'context': others }
-    run_id = context.get('run')
-    run_log().write({ **cells, 'id': run_id if isinstance(run_id, str) else None,
+    run_guid = context.get('run_guid')
+    run_log().write({ **cells, 'guid': run_guid if isinstance(run_guid, str) else None,
         'frontend': flask.request.remote_addr, 'event': event, 'data': data }, when)
 
 def log_run(context: dict, files: dict, data: dict, result_json: str, when: datetime.datetime):
