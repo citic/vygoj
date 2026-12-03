@@ -51,6 +51,6 @@ MAX_USER_SESSIONS = 3
 KEY_MAX_AGE = 60
 IDLE_TIMEOUT = 15 * 60
 MAX_DURATION = 2 * 60 * 60
-# Bytes of a message of an editor, even the key. Changes carry the whole solution, which the
-# frontend limits to 1 MiB too (MAX_CONTENT_LENGTH)
+# Bytes of a message of an editor, even the key. Changes carry a whole file of the solution, which
+# the frontend limits to 16 KiB (MAX_SOLUTION_FILE_SIZE), up to 6 times more in JSON
 MAX_MESSAGE_SIZE = 2**20

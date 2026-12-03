@@ -18,10 +18,9 @@ from activity_log import append_code, log_event, log_run, role_letters
 from courses.course_controller import CourseController
 from db import db
 from repos.git_repo import GitError
-from repos.student_repo import (MAX_TESTS, NAME_PATTERN, TEST_FIELDS, StudentRepo, check_tests,
-    solution_folder)
+from repos.student_repo import NAME_PATTERN, StudentRepo, check_tests, solution_folder
 from limits import CONSTRAINED_FIELDS, Limits
-from problems.problem_loader import ProblemLoader
+from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
 from problems.problem_version import problem_version
 from runs import Run, RunRejected
 from users import Progress
@@ -39,16 +38,30 @@ BACKEND_FIELDS = ('allowIndeterminism', 'languages', 'maxThreads', 'minThreads',
 # Actions that the client JavaScript may ask with a POST to a problem
 VALID_ACTIONS = ('fetch_problem', 'lang_server', 'run')
 
-# Characters of the command line arguments that the backend accepts (MAX_ARGS_LENGTH)
-MAX_ARGS_LENGTH = 4096
+# Settings of config.py that the problem page gets in data-* attributes, to check a run before
+# sending it (static/js/problem/problem.js)
+CLIENT_LIMITS = ('MAX_SOLUTION_FILES', 'MAX_SOLUTION_FILE_SIZE', 'MAX_SOLUTION_SIZE',
+    'MAX_SOLUTION_TESTS')
+
+# Fields of a test case with the texts of its files, which the problem page shows as excerpts
+TEST_TEXTS = ('args', 'stdin', 'stdout', 'stderr')
+# Appended to a file of a test case that the problem page shows cut, as the backend marks the
+# outputs that it cuts
+EXCERPT_MARK = '\n(end of excerpt)'
+# Bytes read of the reason of a backend that rejected a run
+MAX_REASON_BYTES = 256
 
 # Text of each warning about the configuration file of a problem (problem_config.py), shown to
 # the professor of the course. Their parameters are the name of the file, the field, the number of
 # the test case, the kind of value expected, or the error found
 WARNING_TEXTS = {
+    'big_test': lazy_gettext('The test case %(test)s has more than %(size)s bytes, which slows '
+        'down the runs and the page of the problem: prefer smaller test cases'),
     'fixed_field': lazy_gettext('%(file)s: ignored the field %(field)s, which the course sets'),
     'invalid_field': lazy_gettext('%(file)s: ignored the field %(field)s, which must be '
         '%(kind)s'),
+    'initial_code_too_big': lazy_gettext('The initial code has more than %(size)s bytes, so nobody '
+        'can run the problem'),
     'invalid_file': lazy_gettext('%(file)s is not valid, so it was ignored: %(error)s'),
     'invalid_name': lazy_gettext('The name %(name)s must have up to 64 letters without accents, '
         'digits, _, +, or -, so nobody can run the problem'),
@@ -58,6 +71,10 @@ WARNING_TEXTS = {
         '%(test)s, which must be %(kind)s'),
     'invalid_test_key': lazy_gettext('%(file)s: ignored %(test)s of tests, which must be default '
         'or the number of a test case'),
+    'long_args': lazy_gettext('The arguments of the test case %(test)s have more than %(size)s '
+        'bytes, so nobody can run the problem'),
+    'long_initial_code': lazy_gettext('The initial code of %(language)s has more than %(size)s '
+        'bytes, the most of a file of a solution, so nobody can run the problem'),
     'missing_output': lazy_gettext('%(file)s has no output file in the tests folder, so its test '
         'case was skipped'),
     'no_common_language': lazy_gettext('%(file)s: none of the languages of the problem is a '
@@ -68,7 +85,11 @@ WARNING_TEXTS = {
     'outside_repo': lazy_gettext('%(file)s is out of the repository, so it was ignored'),
     'statement_failed': lazy_gettext('%(file)s could not be converted to HTML, so the problem has '
         'no statement: check that it is valid Asciidoc in UTF-8'),
+    'tests_too_big': lazy_gettext('The test cases have more than %(size)s bytes together, so '
+        'nobody can run the problem'),
     'too_big': lazy_gettext('%(file)s is larger than %(size)s bytes, so it was ignored'),
+    'too_many_tests': lazy_gettext('The problem has more than %(count)s test cases, so nobody can '
+        'run it'),
     'unknown_languages': lazy_gettext('%(file)s: ignored the languages %(languages)s, which VygOJ '
         'does not have'),
     'unknown_test': lazy_gettext('%(file)s: ignored the test case %(test)s of tests, which has no '
@@ -171,6 +192,8 @@ class ProblemController:
             'next': following,
             # The browser waits for the answer of a run longer than the frontend waits a backend
             'run_timeout': Limits.client_run_timeout(),
+            # The limits of the solutions, which the page checks before a run
+            'limits': { name: app.config[name] for name in CLIENT_LIMITS },
             'scripts': [
                 '<script src="/js/problem/mathjax-config.js" defer="defer"></script>',
                 '<script src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"'
@@ -231,6 +254,13 @@ class ProblemController:
         except HTTPException:
             # E.g. 404 when the problem does not exist, Flask answers it
             raise
+        except BackendRejected as rejection:
+            # The limits of this frontend are larger than the ones of the backend, or a test case
+            # of the problem is not valid, so the user is told why
+            app.logger.warning('backend rejected running %s/%s: %s', course_name, problem_name,
+                rejection)
+            return ProblemController.error_response(gettext('the judge rejected the run: '
+                '%(reason)s', reason=str(rejection)), 502)
         except requests.exceptions.RequestException as error:
             # A stopped or slow backend is expected, so a line without the traceback
             app.logger.warning('backend failed running %s/%s: %s', course_name, problem_name,
@@ -257,8 +287,9 @@ class ProblemController:
             return lang_server_key(message.language)
         # The messages of solution_files_error() are in English, but the page checks the same
         # rules before a run, in the language of the user: only other clients get them
-        error = (vyg.solution_files_error(message.files, message.language)
-            or run_error(problem, message))
+        error = (vyg.solution_files_error(message.files, message.language,
+            app.config['MAX_SOLUTION_FILES'], app.config['MAX_SOLUTION_FILE_SIZE'],
+            app.config['MAX_SOLUTION_SIZE']) or run_error(problem, message))
         if error:
             return ProblemController.error_response(error, 400)
         return ProblemController.judge_solution(problem, message, arrived, section_code)
@@ -283,16 +314,17 @@ class ProblemController:
         return flask.jsonify({ 'error': message }), status, headers or {}
 
     @staticmethod
-    def json_response(json_text: str):
-        """ Answer the JSON text as JSON. Flask would send a str as HTML, and these texts contain
-        HTML and program output that browsers must not render as a page """
+    def json_response(json_text: str | bytes):
+        """ Answer the JSON text, or its bytes in UTF-8, as JSON. Flask would send a str as HTML,
+        and these texts contain HTML and program output that browsers must not render as a page """
         return flask.Response(json_text, mimetype='application/json')
 
     @staticmethod
     def to_client_json(problem: vyg.Problem):
         """ Answer the JSON of the problem for the client. The input and expected output of the
-        hidden test cases stay in the server, so students cannot see them. Enabled languages
-        without initial code get their default code """
+        hidden test cases stay in the server, so students cannot see them, and the files of the
+        visible ones are cut to excerpts (client_tests()). Enabled languages without initial code
+        get their default code """
         client_dict = vyg.to_dict(problem)
         default_code = ProblemLoader.default_code()
         initial_code = { language: default_code[language] for language in problem.languages
@@ -302,10 +334,8 @@ class ProblemController:
         if initial_code:
             client_dict['initialCodeFor'] = initial_code
         if 'tests' in client_dict:
-            client_dict['tests'] = [{ 'hidden': True, 'points': test.points } if test.hidden
-                else test for test in problem.tests]
-        return ProblemController.json_response(
-            json.dumps(client_dict, default=vyg.to_dict, separators=(',', ':')))
+            client_dict['tests'] = client_tests(problem.tests)
+        return ProblemController.json_response(utf8_json(client_dict))
 
     @staticmethod
     def fetch_problem(course_name: str, problem_name: str) -> vyg.Problem:
@@ -475,6 +505,11 @@ class ProblemController:
         tests = tests + [vyg.TestCase({ **test, 'custom': not test['stdout'] })
             for test in message.tests or []]
         problem_dict['tests'] = [Limits.effective_test(test, problem_dict) for test in tests]
+        # Problems with many visible test cases get less of each output. A size of 0 is omitted
+        output_size = Limits.shown_output_size(problem_dict)
+        problem_dict.pop('maxOutputSize', None)
+        if output_size:
+            problem_dict['maxOutputSize'] = output_size
         return problem_dict
 
     @staticmethod
@@ -492,30 +527,96 @@ class ProblemController:
     @staticmethod
     def run_solution(problem_dict: dict, solution: vyg.Message, context: dict) -> str:
         """ Compile solution and run it against all test cases of the problem returned by
-        backend_problem(). The context goes to the log of the backend (see run_context()). Return
-        the ExecutionResult in JSON, as the backend answered it """
+        backend_problem(), which has the test cases of the user too. The context goes to the log
+        of the backend (see run_context()). Return the ExecutionResult in JSON, as the backend
+        answered it. Raise BackendRejected if the backend did not accept the run, and
+        RequestException if it failed """
         # The backend truncates the output of visible test cases to maxOutputSize, and does not
-        # send the output of hidden ones, so large outputs do not travel to the browser
-        submission = vyg.to_json({ 'problem': problem_dict, 'solution': solution,
+        # send the output of hidden ones, so large outputs do not travel to the browser. The test
+        # cases of the user are in the problem, so they travel once
+        submission = utf8_json({ 'problem': problem_dict,
+            'solution': { 'language': solution.language, 'files': solution.files },
             'context': context })
         uri = f'{ProblemController.select_random_backend()}/run'
         # The submission is already JSON text. json= would encode it again as a JSON string. The
-        # backend stops the run after maxTotalDuration, so this timeout is not reached
-        response = requests.post(uri, data=submission.encode('utf-8'),
-            headers={ 'Content-Type': 'application/json; charset=utf-8' },
-            timeout=Limits.backend_timeout(problem_dict))
-        response.raise_for_status()
-        # The backend writes UTF-8 JSON. requests would guess the encoding of .text otherwise
-        response.encoding = 'utf-8'
-        # The user program is executed once for each test case
-        # TODO(jhc): Run in parallel
-        return response.text
+        # backend stops the run after maxTotalDuration, so this timeout is not reached. The answer
+        # is streamed, so it is read up to the largest result
+        with requests.post(uri, data=submission,
+                headers={ 'Content-Type': 'application/json; charset=utf-8' },
+                timeout=Limits.backend_timeout(problem_dict), stream=True) as response:
+            if response.status_code in (400, 413):
+                raise BackendRejected(response)
+            response.raise_for_status()
+            # The backend writes UTF-8 JSON, with valid UTF-8 (decode_output() of the backend)
+            # TODO(jhc): Run the test cases in parallel
+            return read_bounded(response, Limits.max_result_json()).decode('utf-8',
+                errors='replace')
 
     @staticmethod
     def select_random_backend():
         """ Choose a random URI from the configuration BACKENDS array. main.py checks that it is
         not empty """
         return random.choice(app.config['BACKENDS'])
+
+class BackendRejected(Exception):
+    """ A backend rejected a run, with HTTP 400 and the reason in plain text, or 413 if the run
+    was larger than it accepts. The reason is written by the backend, and safe to show """
+
+    def __init__(self, response: requests.Response):
+        """ Take the reason from the streamed response of the backend """
+        if response.status_code == 413:
+            reason = 'the run is larger than the judge accepts'
+        else:
+            reason = next(response.iter_content(MAX_REASON_BYTES), b'')[:MAX_REASON_BYTES]
+            reason = reason.decode('utf-8', errors='replace').strip()
+        super().__init__(reason)
+
+def read_bounded(response: requests.Response, limit: int) -> bytes:
+    """ Return the body of the streamed response, or raise RequestException if it has more than
+    limit bytes, so a backend cannot exhaust the memory of the frontend """
+    body = bytearray()
+    for chunk in response.iter_content(2**16):
+        body += chunk
+        if len(body) > limit:
+            raise requests.exceptions.RequestException(f'answer larger than {limit} bytes')
+    return bytes(body)
+
+def utf8_json(data) -> bytes:
+    """ Return the data in compact JSON (vyg.to_json()) encoded in UTF-8, with the characters
+    beyond ASCII as they are, up to 6 times shorter than escaped. A text of a course repo may have
+    lone surrogates, which only escapes carry, and then every character is escaped """
+    try:
+        return vyg.to_json(data, ensure_ascii=False).encode('utf-8')
+    except UnicodeEncodeError:
+        return vyg.to_json(data).encode('utf-8')
+
+def client_tests(tests: list) -> list:
+    """ Return the test cases of a problem for the problem page, as dictionaries: the hidden ones
+    only with their points, and the visible ones with the texts of their files cut to excerpts of
+    up to MAX_EXCERPT_SIZE bytes each, and MAX_PAGE_TESTS_SIZE together (excerpt_sizes()) """
+    dicts = [{ 'hidden': True, 'points': test.points } if test.hidden else vyg.to_dict(test)
+        for test in tests]
+    # The texts of a course repo may have lone surrogates, which become ? to measure and cut them
+    texts = [(test, field, test[field].encode('utf-8', errors='replace')) for test in dicts
+        for field in TEST_TEXTS if test.get(field)]
+    sizes = excerpt_sizes([len(data) for _, _, data in texts], app.config['MAX_EXCERPT_SIZE'],
+        app.config['MAX_PAGE_TESTS_SIZE'])
+    for (test, field, data), size in zip(texts, sizes):
+        if size < len(data):
+            # A character cut in the middle of its bytes is dropped
+            test[field] = data[:size].decode('utf-8', errors='ignore') + EXCERPT_MARK
+    return dicts
+
+def excerpt_sizes(sizes: list, each: int, total: int) -> list:
+    """ Return the bytes shown of each file of the given sizes: up to each, and up to total
+    together. Smaller files are shown whole, and the larger ones get equal parts of the rest
+    (water-filling), so a large file does not hide the others """
+    shown = [0] * len(sizes)
+    order = sorted(range(len(sizes)), key=lambda index: sizes[index])
+    for position, index in enumerate(order):
+        shown[index] = min(sizes[index], each, total // (len(order) - position))
+        total -= shown[index]
+    return shown
 
 def fetch_problem_version(course_name: str, problem_name: str) -> tuple:
     """ Return the problem in the version of its course that the logged user sees, with its files
@@ -565,30 +666,48 @@ def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
 
 def run_error(problem: vyg.Problem, message: vyg.Message) -> str | None:
     """ Answer why the problem cannot run the message, for the user, or None if it can. The
-    test cases of the message are replaced by the checked ones """
-    # Runs, grades, and student repos keep problems by name. Its professor sees a warning
+    files of the message were checked (vyg.solution_files_error()), and its test cases are
+    replaced by the checked ones """
+    return problem_error(problem) or message_error(message)
+
+def problem_error(problem: vyg.Problem) -> str | None:
+    """ Answer why nobody can run the problem, for the user, or None if it can run. Its
+    professor sees why in the warnings of the page """
+    # Runs, grades, and student repos keep problems by name
     if not NAME_PATTERN.fullmatch(problem.name):
         return gettext('This problem cannot be run because its name is not valid')
-    # The backend rejects longer arguments, so the user is told why
-    if len(message.args) > MAX_ARGS_LENGTH:
-        return gettext('The arguments are too long: at most %(length)d characters',
-            length=MAX_ARGS_LENGTH)
-    # The test cases of the user are checked here, so they are told the limits. A run has up
-    # to MAX_TESTS test cases, with the ones of the problem
-    if message.tests is not None:
-        message.tests = check_tests(message.tests, user_tests_room(problem))
-        if message.tests is None:
-            return gettext('Your test cases do not fit: at most %(count)d in this problem, '
-                'with up to %(args)d characters of arguments and %(text)d of input or '
-                'expected output each', count=user_tests_room(problem),
-                args=TEST_FIELDS['args'], text=TEST_FIELDS['stdin'])
+    # The backends would reject the problem
+    if any(code in BLOCKING_WARNINGS for code, _ in problem.get_warnings()):
+        return gettext('This problem cannot be run because its files exceed the limits of the '
+            'judge')
     return None
 
-def user_tests_room(problem: vyg.Problem) -> int:
-    """ Return how many test cases the user may add to the ones of the problem in a run, up to
-    MAX_TESTS. A problem with more has no room left, but never a negative count, which would
-    reject even an empty list (the backend rejects those problems anyway) """
-    return max(0, MAX_TESTS - len(problem.tests))
+def message_error(message: vyg.Message) -> str | None:
+    """ Answer why the input, arguments, and test cases of the message do not fit with its files,
+    for the user, or None if they fit. Its test cases are replaced by the checked ones """
+    # The input and the arguments of a run are files of the solution too, and the backends
+    # accept arguments of that size
+    file_size = app.config['MAX_SOLUTION_FILE_SIZE']
+    sizes = [vyg.utf8_size(text) for text in (message.args, message.stdin)]
+    if None in sizes:
+        return gettext('invalid message')
+    if max(sizes) > file_size:
+        return gettext('The input and the arguments have up to %(size)d bytes each',
+            size=file_size)
+    # The test cases of the user are checked here, so they are told the limits
+    if message.tests is not None:
+        message.tests = check_tests(message.tests)
+        if message.tests is None:
+            return gettext('Your test cases do not fit: at most %(count)d, with up to %(size)d '
+                'bytes of arguments, input, or expected output each',
+                count=app.config['MAX_SOLUTION_TESTS'], size=file_size)
+    # The whole solution, as it is kept in the student repo
+    sizes += [vyg.utf8_size(code) for code in message.files.values()]
+    sizes += [vyg.utf8_size(text) for test in message.tests or () for text in test.values()]
+    if sum(sizes) > app.config['MAX_SOLUTION_SIZE']:
+        return gettext('Your solution, its input, and its test cases have more than %(size)d '
+            'bytes together', size=app.config['MAX_SOLUTION_SIZE'])
+    return None
 
 def user_tests(course_name: str, problem_name: str):
     """ Answer the test cases that the logged user wrote for the problem, from their student repo,

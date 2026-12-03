@@ -83,7 +83,27 @@ The settings `*_RUN_DURATION`, `*_TOTAL_DURATION`, and `*_OUTPUT_SIZE` limit the
 
 | `minDuration`, `maxDuration` | Seconds that each test case may take, at least and at most. A minimum of 0 means no minimum | 0 to 10 | 0, and 2 (C, C++) to 6 (Python)
 | `maxTotalDuration` | Seconds of the whole run. Test cases that do not fit are not run | 0 to 60 | 30
-| `maxOutputSize` | Bytes of output of each test case shown to students | 0 to 10 KiB | 10 KiB
+| `maxOutputSize` | Bytes of output of each test case shown to students. Problems with many visible test cases show less of each one | 0 to 16 KiB | 16 KiB
+|===
+
+[[sizes]]
+Other settings limit the sizes of problems and solutions, in bytes of UTF-8 (each character takes 1 to 4 bytes). The backends accept these values, so do not raise them unless the backends are changed too (see the link:design/readme.adoc#sizes[design document]):
+
+[cols="2,3,1",options="header"]
+|===
+| Setting | What it limits | Default
+
+| `MAX_PROBLEM_TESTS` | Test cases of a problem | 64
+| `MAX_PROBLEM_SIZE` | Files of the test cases of a problem together | 16 MiB
+| `TEST_SIZE_WARNING` | Files of a test case, beyond which its professor gets a warning | 1 MiB
+| `MAX_STATEMENT_SIZE` | File of the statement of a problem | 1 MiB
+| `MAX_INITIAL_CODE_SIZE` | Initial code of a problem, all its languages together | 1 MiB
+| `MAX_EXCERPT_SIZE`, `MAX_PAGE_TESTS_SIZE` | Each file of a visible test case shown in the problem page, and all of them | 16 KiB, 1 MiB
+| `MAX_SOLUTION_FILES` | Files of a solution | 32
+| `MAX_SOLUTION_FILE_SIZE` | Each file of a solution, and each argument, input, and expected output of the test cases of a student | 16 KiB
+| `MAX_SOLUTION_SIZE` | A solution with its input and the test cases of its student | 1 MiB
+| `MAX_SOLUTION_TESTS` | Test cases that a student adds to the ones of a problem | 32
+| `MAX_RESULT_SIZE` | Outputs of a run shown to its student, together | 1 MiB
 |===
 
 
@@ -225,6 +245,10 @@ Create the configuration file of the site with the following content. Change `vy
     ServerName vygoj.citic.ucr.ac.cr
     ServerAlias www.vygoj.citic.ucr.ac.cr
 
+    # The largest request that the frontend accepts (MAX_CONTENT_LENGTH), 3 MiB:
+    # twice MAX_SOLUTION_SIZE and 1 MiB more
+    LimitRequestBody 3145728
+
     # The language server goes here, before ProxyPass /, see langserv/readme.adoc
     ProxyPreserveHost On
     ProxyPass / http://127.0.0.1:8080/
@@ -297,8 +321,9 @@ server {
     ssl_certificate /etc/letsencrypt/live/vygoj.citic.ucr.ac.cr/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/vygoj.citic.ucr.ac.cr/privkey.pem;
 
-    # The largest request that the frontend accepts (MAX_CONTENT_LENGTH)
-    client_max_body_size 1m;
+    # The largest request that the frontend accepts (MAX_CONTENT_LENGTH):
+    # twice MAX_SOLUTION_SIZE and 1 MiB more
+    client_max_body_size 3m;
 
     # The language server goes here, see langserv/readme.adoc
     location / {
@@ -460,9 +485,9 @@ Only the professor of a course, its students, and administrators enter it. Stude
 
 Each problem is a folder of the course repository with its statement, the initial code of each language, and its test cases. Its name, or the name of its folder, has up to 64 letters without accents, digits, `_`, `+`, and `-`, e.g. `collatz_3n+1`; nobody can run a problem with another name, and its page tells its professor:
 
-* The statement is a file `.html`, `.adoc` (Asciidoc), or `.md` (Markdown). It may have formulas, images, and videos of the folder of the problem. Scripts, and frames and videos of other sites, such as YouTube, are removed.
-* The initial code is in its `initial/` or `given/` folder. Without it, students start from the default code of the language.
-* The test cases are in its `tests/` folder: `input001.txt` with the standard input of the first test case, `output001.txt` with its expected output, `error001.txt` with its expected standard error, and `args001.txt` with its command line arguments.
+* The statement is a file `.html`, `.adoc` (Asciidoc), or `.md` (Markdown) of up to 1 MiB. It may have formulas, images, and videos of the folder of the problem. Scripts, and frames and videos of other sites, such as YouTube, are removed.
+* The initial code is in its `initial/` or `given/` folder, up to 16 KiB in each language. Without it, students start from the default code of the language.
+* The test cases are in its `tests/` folder: `input001.txt` with the standard input of the first test case, `output001.txt` with its expected output, `error001.txt` with its expected standard error, and `args001.txt` with its command line arguments (up to 16 KiB). A problem has up to 64 test cases of 16 MiB together; one of more than 1 MiB gets a warning, because it slows down every run. The problem page shows up to 16 KiB of each file of the visible test cases, followed by `(end of excerpt)`, and the judge runs them whole.
 
 The folder may have a configuration file too, with the same names as the one of the root of the repository. For example, in YAML:
 
@@ -477,16 +502,16 @@ tests:
   004: {points: 5, hidden: true}   # the one of tests/input004.txt
 ----
 
-Hidden test cases are not shown to students. The limits of time and output are explained in <<limits>>, and every field in the link:design/readme.adoc#problem_config[design document]. The problem page shows the professor, and nobody else, what the judge skipped of the configuration file.
+Hidden test cases are not shown to students. The limits of time and output are explained in <<limits>>, the sizes in <<sizes>>, and every field in the link:design/readme.adoc#problem_config[design document]. The problem page shows the professor, and nobody else, what the judge skipped of the configuration file and of the folder. A problem beyond the sizes, e.g. with more than 64 test cases, loads, but nobody can run it until its professor fixes it.
 
 [[student_repos]]
 === Solutions of students
 
-A solution may have several files, as the tabs above the code editor of the problem page show, like in Visual Studio Code: the first one is the main file (e.g. `solution.c`), which the student may rename keeping its extension but not close, the `+` button adds a file, double clicking a tab renames its file, and its cross closes it. Dragging a tab out of a row of tabs shows its file in a window over the page, so several files can be seen at once. Each window has the tabs of all the files, as the groups of editors of Visual Studio Code, so a file can be pulled out of any window as many times as wanted, and its cross closes the window. Dropping a window on the tabs of another one shows its file there. Dragging the empty part of the row of the tabs of a window moves it anywhere in the page, also over the statement, and in fullscreen the tabs stay above the editors. Dropping a window on a side (left, right, top, or bottom) of the code editor or of another window splits it, as many times as the student wants (the half where it goes is tinted while dragging), and `Ctrl+\` in a tab shows its file in a new window at its right. A solution has up to 32 files, of 256 KiB together, with the extensions of its language (e.g. `.c` and `.h` in C; Alecci solutions have one file), and each language of a problem keeps its own files.
+A solution may have several files, as the tabs above the code editor of the problem page show, like in Visual Studio Code: the first one is the main file (e.g. `solution.c`), which the student may rename keeping its extension but not close, the `+` button adds a file, double clicking a tab renames its file, and its cross closes it. Dragging a tab out of a row of tabs shows its file in a window over the page, so several files can be seen at once. Each window has the tabs of all the files, as the groups of editors of Visual Studio Code, so a file can be pulled out of any window as many times as wanted, and its cross closes the window. Dropping a window on the tabs of another one shows its file there. Dragging the empty part of the row of the tabs of a window moves it anywhere in the page, also over the statement, and in fullscreen the tabs stay above the editors. Dropping a window on a side (left, right, top, or bottom) of the code editor or of another window splits it, as many times as the student wants (the half where it goes is tinted while dragging), and `Ctrl+\` in a tab shows its file in a new window at its right. A solution has up to 32 files of up to 16 KiB each, with the extensions of its language (e.g. `.c` and `.h` in C; Alecci solutions have one file), and each language of a problem keeps its own files.
 
 Every user has a student repository, a git repository in VygOJ with the history of their solutions. Each run of a solution saves a new version of its files, unless they did not change, in a folder per course, section, and problem (e.g. `CI0113/2026b11002/median`; the professor of a course and administrators use `0000x00000` as section), so a student who takes a course again in another section starts a new history. The code editor of the problem page has a slider with the versions of the solution, to see or recover an older one.
 
-Students may also write test cases of their own, e.g. a case that the professor did not include. In a problem with test cases, the _+_ button above the tabs adds one, with its arguments, input, and an optional expected output, and _−_ deletes the selected one; a run has up to 100 test cases, the ones of the professor included. Each run saves them in the student repository, with the solution, and runs them after the ones of the professor: their tabs have a dashed border, and they give no points nor count in the passed test cases. Their output is compared only if they have an expected output.
+Students may also write test cases of their own, e.g. a case that the professor did not include. In a problem with test cases, the _+_ button above the tabs adds one, with its arguments, input, and an optional expected output, and _−_ deletes the selected one; a student adds up to 32 test cases to the ones of the professor, each with up to 16 KiB of arguments, input, and expected output, and a solution has up to 1 MiB with its test cases. Each run saves them in the student repository, with the solution, and runs them after the ones of the professor: their tabs have a dashed border, and they give no points nor count in the passed test cases. Their output is compared only if they have an expected output.
 
 In the _Repositories_ section of the home page, students download a zip with their last solutions, or a zip with the whole history, and may push their repository to a Git host of their own (_Origin_ and _Push_), after giving write access to the SSH key that the section shows. Zips take some time to be ready, and are kept for 24 hours.
 

@@ -71,6 +71,10 @@ def test_problem_page(teaching):
     assert response.status_code == 200
     assert 'Write the sum of two numbers.' in response.text
     assert 'data-run-timeout="105' in response.text or 'data-run-timeout=105' in response.text
+    # The limits of the solutions, which the page checks before a run
+    for name, value in (('files', 32), ('file-size', 16384), ('size', 2**20), ('tests', 32)):
+        assert (f'data-max-solution-{name}="{value}"' in response.text
+            or f'data-max-solution-{name}={value}' in response.text)
     assert teaching.get('/problem/CI0112/missing').status_code == 404
     assert teaching.get('/problem/CI0112/intro').status_code == 404
 
@@ -209,17 +213,18 @@ def test_run(teaching, backend, course_repo, log_events, data_folder):
         'mustContain', 'name', 'tools', 'minDuration', 'maxDuration', 'maxTotalDuration',
         'maxOutputSize', 'tests' }
     assert (problem['maxDuration'], problem['maxTotalDuration'], problem['maxOutputSize']) == (
-        2, 30, 10240)
+        2, 30, 16 * 1024)
     assert [test.get('stdin') for test in problem['tests']] == ['1 2\n', '20 22\n']
     assert problem['tests'][1]['hidden'] is True and problem['tests'][1]['points'] == 2
-    assert submission['solution'] == { 'action': 'run', 'language': 'C', 'files': SOLUTION }
+    # The test cases of the user travel in the problem only, and the solution has only its code
+    assert submission['solution'] == { 'language': 'C', 'files': SOLUTION }
     context = submission['context']
     event = log_events('run_new')[0]
     assert context == { 'run_guid': event['guid'], 'user': 'prof', 'role': 'P',
         'address': '127.0.0.1', 'course': 'CI0112', 'material': 'sum', 'type': 'problem',
         'course_commit': course_repo.head(), 'problem_commit': course_repo.head() }
     assert backend.requests[0]['uri'] == 'http://backend.invalid:9090/run'
-    assert backend.requests[0]['timeout'] == (5, 60)
+    assert backend.requests[0]['timeout'] == (5, 60) and backend.requests[0]['stream']
     data = event['data']
     assert (data['language'], data['problem_folder'], data['section_code'], data['status'],
         data['passed']) == ('C', 'prof/courses/intro/sum', '0000x00000', 'passed', 2)
@@ -369,12 +374,31 @@ def test_failures_of_the_database_finish_the_run(teaching, backend, monkeypatch,
 
 def test_backend_error_status(teaching, monkeypatch):
     """ A backend that answers an HTTP error is not available """
-    def post(*_, **__):
-        response = requests.Response()
-        response.status_code = 503
-        return response
-    monkeypatch.setattr('problems.problem_controller.requests.post', post)
+    monkeypatch.setattr('problems.problem_controller.requests.post',
+        lambda *_, **__: support.fake_response(503))
     assert run(teaching).status_code == 502
+
+@pytest.mark.parametrize('answer, reason', [
+    ((400, 'Test case arguments exceed 16384 bytes\n'), 'Test case arguments exceed 16384 bytes'),
+    ((400, 'x' * 1000), 'x' * 256),
+    ((413, '<h1>Request Entity Too Large</h1>'), 'the run is larger than the judge accepts'),
+])
+def test_backend_rejections(teaching, backend, log_events, answer, reason):
+    """ A backend that rejects a run, e.g. with smaller limits than the frontend, tells why, and
+    the run is logged as failed """
+    backend.answer = lambda _: answer
+    response = run(teaching)
+    assert response.status_code == 502
+    assert response.get_json()['error'] == f'the judge rejected the run: {reason}'
+    assert log_events('run_failed') and runs()[0].finished and runs()[0].result is None
+
+def test_results_larger_than_any_valid_one(teaching, backend, monkeypatch):
+    """ The answer of a backend is read up to the largest valid result, so a broken backend
+    cannot exhaust the memory of the frontend """
+    monkeypatch.setitem(app.config, 'MAX_RESULT_SIZE', 1000)
+    backend.answer = lambda _: json.dumps({ 'message': 'x' * (2**20 + 6001) })
+    assert run(teaching).status_code == 502
+    assert runs()[0].finished and runs()[0].result is None
 
 def test_problems_without_languages(teaching, course_repo, backend):
     """ A problem whose course and folder name no languages has the languages that VygOJ runs,
@@ -417,11 +441,17 @@ def test_invalid_messages(teaching, backend, body):
     ({ 'files': { 'solution.c': 'x', 'Solution.C': 'x' } }, 'Invalid file name'),
     ({ 'files': { 'a.c': 'x', 'A.h': 'x', 'a.h': 'x' } }, 'Two files have the same name'),
     ({ 'files': { f'f{n}.c': 'x' for n in range(33) } }, 'at most 32 files'),
-    ({ 'files': { 'solution.c': 'x' * (256 * 1024 + 1) } }, 'exceeds'),
-    ({ 'args': 'x' * 4097 }, 'The arguments are too long'),
-    ({ 'tests': [{ 'stdin': 'x' * 65537 }] }, 'Your test cases do not fit'),
-    ({ 'tests': [{}] * 99 }, 'Your test cases do not fit'),
+    ({ 'files': { 'solution.c': 'x' * (16 * 1024 + 1) } }, 'solution.c exceeds 16384 bytes'),
+    ({ 'files': { 'solution.c': '\ud800' } }, 'Invalid source code'),
+    ({ 'args': 'x' * (16 * 1024 + 1) }, 'The input and the arguments have up to 16384 bytes'),
+    ({ 'stdin': 'ñ' * (8 * 1024 + 1) }, 'The input and the arguments have up to 16384 bytes'),
+    ({ 'stdin': '\udfff' }, 'invalid message'),
+    ({ 'tests': [{ 'stdin': 'x' * (16 * 1024 + 1) }] }, 'Your test cases do not fit'),
+    ({ 'tests': [{ 'stdout': '\ud800' }] }, 'Your test cases do not fit'),
+    ({ 'tests': [{}] * 33 }, 'Your test cases do not fit'),
     ({ 'tests': 'all' }, 'Your test cases do not fit'),
+    ({ 'tests': [{ 'stdin': 'x' * 16 * 1024, 'stdout': 'x' * 16 * 1024 }] * 32 },
+        'have more than 1048576 bytes together'),
 ])
 def test_invalid_runs(teaching, backend, fields, error):
     """ Runs that the backend would reject are answered with the reason, without running """
@@ -444,6 +474,84 @@ def test_suspended_users_cannot_run(teaching, professor, backend):
         db.session.commit()
     assert run(teaching).status_code == 401 and not backend.submissions
 
+# Sizes of problems and runs -----------------------------------------------------------------------
+
+def test_large_test_cases_are_cut_in_the_page(teaching, backend, course_repo):
+    """ The page gets the files of the visible test cases cut to MAX_EXCERPT_SIZE bytes, ending
+    with (end of excerpt), and the backend gets them whole """
+    stdin = 'ñ' * 10_000 + '\n'
+    course_repo.commit({ 'intro/sum/tests/input001.txt': stdin })
+    test = fetch(teaching)['tests'][0]
+    assert test['stdin'] == 'ñ' * 8 * 1024 + '\n(end of excerpt)' and test['stdout'] == '3\n'
+    run(teaching)
+    assert backend.submissions[0]['problem']['tests'][0]['stdin'] == stdin
+
+def test_runs_travel_in_utf8(teaching, backend):
+    """ The texts of a run travel to the backend as they are in UTF-8, without escapes, so runs
+    with characters beyond ASCII fit in the body that the backend accepts """
+    run(teaching, tests=[{ 'stdin': 'ñandú ' * 100 }])
+    body = backend.requests[0]['body']
+    assert body.count('ñandú'.encode()) == 100 and b'\\u00f1' not in body
+
+def test_outputs_of_many_visible_test_cases(teaching, backend):
+    """ The outputs of the visible test cases, stdout and stderr, and of the compiler share
+    MAX_RESULT_SIZE, so each one is shorter when there are many: the problem has one visible test
+    case, and the user adds 32 """
+    run(teaching)
+    assert backend.submissions[0]['problem']['maxOutputSize'] == 16 * 1024
+    age_runs()
+    run(teaching, tests=[{ 'stdin': str(number) } for number in range(32)])
+    assert backend.submissions[1]['problem']['maxOutputSize'] == 2**20 // 67
+
+@pytest.mark.parametrize('case', [
+    ({ 'intro/sum/tests/args001.txt': 'x' * (16 * 1024 + 1) }, {},
+        'The arguments of the test case 1 have more than 16384 bytes'),
+    ({ 'intro/sum/vygoj.json': json.dumps({ 'tests': { '001': { 'args': 'ñ' * 8193 } } }) }, {},
+        'The arguments of the test case 1 have more than 16384 bytes'),
+    ({ 'intro/sum/initial/solution.c': '//' + 'x' * 16 * 1024 }, {},
+        'The initial code of C has more than 16384 bytes'),
+    ({ 'intro/sum/vygoj.json': json.dumps({ 'initialCodeFor': { 'C': 'x' * 20 } }) },
+        { 'MAX_INITIAL_CODE_SIZE': 10 }, 'The initial code has more than 10 bytes'),
+    ({ 'intro/sum/given/extra.c': 'x' * 20 }, { 'MAX_INITIAL_CODE_SIZE': 30 },
+        'The initial code has more than 30 bytes'),
+    ({ 'intro/sum/vygoj.json': json.dumps({ 'tests': [{ 'stdin': str(number) }
+        for number in range(65)] }) }, {}, 'The problem has more than 64 test cases'),
+    ({ f'intro/sum/tests/{kind}{number:03}.txt': '' for number in range(3, 66)
+        for kind in ('input', 'output') }, {}, 'The problem has more than 64 test cases'),
+    ({}, { 'MAX_PROBLEM_SIZE': 10 }, 'The test cases have more than 10 bytes together'),
+])
+def test_problems_beyond_the_limits_do_not_run(teaching, backend, course_repo, monkeypatch, case):
+    """ A problem whose test cases or initial code exceed the sizes that the backends accept
+    loads, with a warning for its professor, but nobody can run it. The case has the files changed
+    in the problem, the settings of config.py, and the warning """
+    files, settings, warning = case
+    for name, value in settings.items():
+        monkeypatch.setitem(app.config, name, value)
+    if files:
+        course_repo.commit(files)
+    page = teaching.get('/problem/CI0112/sum')
+    assert page.status_code == 200 and warning in page.text
+    response = run(teaching)
+    assert response.status_code == 400
+    assert 'exceed the limits of the judge' in response.get_json()['error']
+    assert not backend.submissions
+
+def test_large_test_cases_get_a_warning(teaching, backend, monkeypatch):
+    """ A test case larger than TEST_SIZE_WARNING gets a warning for its professor, and runs """
+    monkeypatch.setitem(app.config, 'TEST_SIZE_WARNING', 6)
+    page = teaching.get('/problem/CI0112/sum').text
+    assert 'The test case 2 has more than 6 bytes' in page and 'The test case 1 ' not in page
+    assert run(teaching).status_code == 200 and len(backend.submissions) == 1
+
+def test_statements_larger_than_the_limit(teaching, course_repo, monkeypatch):
+    """ A statement larger than MAX_STATEMENT_SIZE is not loaded, with a warning, and the next
+    one is shown """
+    monkeypatch.setitem(app.config, 'MAX_STATEMENT_SIZE', 100)
+    course_repo.commit({ 'intro/sum/problem.html': '<p>' + 'x' * 200 + '</p>' })
+    page = teaching.get('/problem/CI0112/sum').text
+    assert 'problem.html is larger than 100 bytes, so it was ignored' in page
+    assert 'Write the sum of two numbers.' in page
+
 # Test cases of the users --------------------------------------------------------------------------
 
 def test_tests_of_users(teaching, backend):
@@ -465,6 +573,15 @@ def test_tests_of_users(teaching, backend):
     age_runs()
     run(teaching, tests=[])
     assert teaching.get('/problem/CI0112/sum/tests').get_json() == []
+
+def test_users_add_test_cases_to_the_ones_of_the_problem(teaching, backend, course_repo):
+    """ A user adds up to MAX_SOLUTION_TESTS test cases, also to a problem with the most test
+    cases (MAX_PROBLEM_TESTS) """
+    course_repo.commit({ f'intro/sum/tests/{kind}{number:03}.txt': '1\n'
+        for number in range(3, 65) for kind in ('input', 'output') })
+    tests = [{ 'stdin': str(number) } for number in range(32)]
+    assert run(teaching, tests=tests).status_code == 200
+    assert len(backend.submissions[0]['problem']['tests']) == 96
 
 def test_test_cases_of_users_do_not_count_in_the_grade(teaching, backend):
     """ The grade counts the test cases of the problem only """

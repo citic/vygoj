@@ -2,7 +2,8 @@
 and this package re-exports them, so users can write vyg.Problem instead of vyg.problem.Problem """
 from vyg.activity import Activity
 from vyg.constants import (EXTENSION_LANGUAGES, LANGUAGE_EXTENSIONS, LANGUAGE_NAMES, MAX_POINTS,
-    MAX_SOLUTION_BYTES, MAX_SOLUTION_FILES, MAX_THREADS, SOLUTION_EXTENSIONS, Status)
+    MAX_SOLUTION_BYTES, MAX_SOLUTION_FILE_BYTES, MAX_SOLUTION_FILES, MAX_THREADS,
+    SOLUTION_EXTENSIONS, Status)
 from vyg.course import Course
 from vyg.execution_result import ExecutionResult
 from vyg.material import Material
@@ -16,13 +17,14 @@ from vyg.testcase import TestCase
 from vyg.testcase_result import TestCaseResult
 from vyg.tsv_log import TsvLog
 from vyg.utils import (append, prepend, solution_files_error, summarize_result, take_lock,
-    to_dict, to_json)
+    to_dict, to_json, utf8_size)
 
 __all__ = [
     'Activity', 'Course', 'ExecutionResult', 'Material', 'Message', 'Page', 'Problem', 'Question',
     'Resource', 'Section', 'Status', 'TestCase', 'TestCaseResult', 'TsvLog',
     'EXTENSION_LANGUAGES', 'LANGUAGE_EXTENSIONS', 'LANGUAGE_NAMES', 'MAX_POINTS',
-    'MAX_SOLUTION_FILES', 'MAX_SOLUTION_BYTES', 'MAX_THREADS', 'SOLUTION_EXTENSIONS',
+    'MAX_SOLUTION_FILES', 'MAX_SOLUTION_FILE_BYTES', 'MAX_SOLUTION_BYTES', 'MAX_THREADS',
+    'SOLUTION_EXTENSIONS',
     'append', 'prepend', 'solution_files_error', 'summarize_result', 'take_lock', 'to_dict',
-    'to_json',
+    'to_json', 'utf8_size',
 ]

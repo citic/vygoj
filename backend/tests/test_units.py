@@ -49,13 +49,12 @@ def test_bounded_number(value, expected):
     may carry, gets the default """
     assert execution.bounded_number(value, 7, 0, 10) == expected
 
-def test_append_bounded(monkeypatch):
-    """ The buffer of an output keeps its first MAX_OUTPUT_BYTES, and from the rest only its first
-    byte that is not white space """
-    monkeypatch.setattr(execution, 'MAX_OUTPUT_BYTES', 10)
+def test_append_bounded():
+    """ The buffer of an output keeps its first limit bytes, and from the rest only its first byte
+    that is not white space """
     buffer = bytearray()
     for chunk in (b'12345678', None, b'ab', b' \n', b'\t xyz', b'more'):
-        execution.append_bounded(buffer, chunk)
+        execution.append_bounded(buffer, chunk, 10)
     assert buffer == b'12345678abx'
 
 @pytest.mark.parametrize('chunks, expected', [
@@ -64,15 +63,54 @@ def test_append_bounded(monkeypatch):
     ([b'12345678901'], b'12345678901'),
     ([b'1234567890', b'', b'  y'], b'1234567890y'),
 ])
-def test_append_bounded_beyond_the_limit(monkeypatch, chunks:list, expected:bytes):
-    """ Beyond MAX_OUTPUT_BYTES, the buffer keeps only the first byte that is not white space, so
-    an output that goes on is longer than any expected output, and white space at its end is
+def test_append_bounded_beyond_the_limit(chunks:list, expected:bytes):
+    """ Beyond its limit, the buffer keeps only the first byte that is not white space, so an
+    output that goes on is longer than the expected output, and white space at its end is
     ignored """
-    monkeypatch.setattr(execution, 'MAX_OUTPUT_BYTES', 10)
     buffer = bytearray()
     for chunk in chunks:
-        execution.append_bounded(buffer, chunk)
+        execution.append_bounded(buffer, chunk, 10)
     assert buffer == expected
+
+def test_outputs_are_kept_beyond_the_expected_ones():
+    """ A test case keeps its outputs up to the bytes of the expected ones and MAX_OUTPUT_BYTES
+    more, so an expected output larger than MAX_OUTPUT_BYTES is compared complete. Other commands
+    keep MAX_OUTPUT_BYTES """
+    job = new_execution(tests=[{'stdout': 'ñ' * 10, 'stderr': 'x' * 5}])
+    fake = fake_commands(job, ('ñ' * 10, 'x' * 5, 0))
+    job._copy_files = lambda files: None
+    job._kill_student_processes = lambda: None
+    job._fetch_stats = lambda test_result, elapsed: None
+    job._run_test_case(0, job.problem.tests[0])
+    assert fake.call_args.args[4] == (20 + execution.MAX_OUTPUT_BYTES,
+        5 + execution.MAX_OUTPUT_BYTES)
+    assert job.result.results[0].status == vyg.Status.PASSED
+
+@pytest.mark.parametrize('text, expected', [
+    ('', 0), ('abc', 3), ('ñandú', 7), ('🦆', 4), ('\ud800', None), ('a\udfffb', None),
+    (5, None), (None, None), (['a'], None),
+])
+def test_utf8_size(text, expected):
+    """ Limits count bytes of UTF-8. A lone surrogate, which JSON may carry, or a value that is
+    not a text, has no size """
+    assert vyg.utf8_size(text) == expected
+
+def test_solution_files_error_bounds_the_files_together():
+    """ The files of a solution have up to max_bytes together, in UTF-8. With the defaults, the
+    most files of the most bytes each fit """
+    files = {'solution.c': 'ñ' * 3, 'tree.h': 'x' * 4}
+    assert vyg.solution_files_error(files, 'C', max_bytes=10) == ''
+    assert vyg.solution_files_error(files, 'C', max_bytes=9) == 'Source code exceeds 9 bytes'
+    assert vyg.solution_files_error(files, 'C', max_file_bytes=5) == 'solution.c exceeds 5 bytes'
+    assert vyg.MAX_SOLUTION_FILES * vyg.MAX_SOLUTION_FILE_BYTES <= vyg.MAX_SOLUTION_BYTES
+
+def test_to_json_keeps_unicode_only_when_asked():
+    """ By default JSON escapes the characters beyond ASCII, so it carries any text. With
+    ensure_ascii=False they go as they are, shorter """
+    data = {'stdout': 'ñ\n🦆'}
+    assert vyg.to_json(data) == '{"stdout":"\\u00f1\\n\\ud83e\\udd86"}'
+    assert vyg.to_json(data, ensure_ascii=False) == '{"stdout":"ñ\\n🦆"}'
+    assert json.loads(vyg.to_json(data, ensure_ascii=False)) == data
 
 @pytest.mark.parametrize('text, limit, expected', [
     ('abc', 3, 'abc'), ('abcd', 3, 'abc'), ('', 0, ''), ('a', 0, ''), ('ñandú', 2, 'ñ'),
@@ -138,12 +176,12 @@ def test_total_limit(value, expected:float):
     assert job._total_limit() == expected
 
 @pytest.mark.parametrize('value, expected', [
-    (None, 0), (1000, 1000), (-5, 0), (10**9, execution.MAX_OUTPUT_BYTES), (math.inf, 0),
+    (None, 0), (1000, 1000), (-5, 0), (10**9, execution.MAX_SHOWN_OUTPUT_BYTES), (math.inf, 0),
     (2.7, 2),
 ])
 def test_output_limit(value, expected:int):
-    """ The bytes of the outputs sent back are clamped to MAX_OUTPUT_BYTES. The frontend always
-    sends them, and 0 sends no output """
+    """ The bytes of the outputs sent back are clamped to MAX_SHOWN_OUTPUT_BYTES. The frontend
+    always sends them, and 0 sends no output """
     job = new_execution(**({'maxOutputSize': value} if value is not None else {}))
     assert job.output_limit == expected
 

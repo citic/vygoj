@@ -43,8 +43,8 @@ msgid ""
 "%(file)s has no output file in the tests folder, so its test case was "
 "skipped"
 msgstr ""
-"Se omitió el caso de prueba de %(file)s porque no tiene archivo de salida "
-"en la carpeta tests"
+"Se omitió el caso de prueba de %(file)s porque no tiene archivo de salida"
+" en la carpeta tests"
 
 #, python-format
 msgid "%(file)s is larger than %(size)s bytes, so it was ignored"
@@ -826,6 +826,14 @@ msgstr "Mis grupos impartidos"
 msgid "My test case %(number)s"
 msgstr "Mi caso de prueba %(number)s"
 
+#, python-format
+msgid ""
+"My test case %(number)s is too long: at most %(size)s of arguments, "
+"input, or expected output"
+msgstr ""
+"Mi caso de prueba %(number)s es muy largo: a lo sumo %(size)s de "
+"argumentos, de entrada o de salida esperada"
+
 msgid "My test cases"
 msgstr "Mis casos de prueba"
 
@@ -1339,8 +1347,12 @@ msgstr ""
 "finalización."
 
 #, python-format
-msgid "The arguments are too long: at most %(length)d characters"
-msgstr "Los argumentos son demasiado largos: como máximo %(length)d caracteres"
+msgid ""
+"The arguments of the test case %(test)s have more than %(size)s bytes, so"
+" nobody can run the problem"
+msgstr ""
+"Los argumentos del caso de prueba %(test)s tienen más de %(size)s bytes, "
+"así que nadie puede ejecutar el problema"
 
 msgid "The browser blocked the clipboard. Use Ctrl+X, Ctrl+C or Ctrl+V."
 msgstr "El navegador bloqueó el portapapeles. Use Ctrl+X, Ctrl+C o Ctrl+V."
@@ -1388,12 +1400,42 @@ msgid "The enrollment password is not valid."
 msgstr "La contraseña de inscripción no es válida."
 
 #, python-format
+msgid "The file %(name)s is too long: at most %(size)s"
+msgstr "El archivo %(name)s es muy largo: a lo sumo %(size)s"
+
+#, python-format
 msgid ""
 "The file must be a CSV or TSV file in UTF-8 of up to 1 MiB and %(rows)d "
 "users, with the columns username and email, and optionally %(columns)s."
 msgstr ""
 "El archivo debe ser CSV o TSV en UTF-8 de hasta 1 MiB y %(rows)d "
 "usuarios, con las columnas username y email, y opcionalmente %(columns)s."
+
+#, python-format
+msgid ""
+"The initial code has more than %(size)s bytes, so nobody can run the "
+"problem"
+msgstr ""
+"El código inicial tiene más de %(size)s bytes, así que nadie puede "
+"ejecutar el problema"
+
+#, python-format
+msgid ""
+"The initial code of %(language)s has more than %(size)s bytes, the most "
+"of a file of a solution, so nobody can run the problem"
+msgstr ""
+"El código inicial de %(language)s tiene más de %(size)s bytes, el máximo "
+"de un archivo de una solución, así que nadie puede ejecutar el problema"
+
+#, python-format
+msgid "The input and the arguments are too long: at most %(size)s each"
+msgstr ""
+"La entrada y los argumentos son muy largos: a lo sumo %(size)s cada uno"
+
+#, python-format
+msgid "The input and the arguments have up to %(size)d bytes each"
+msgstr ""
+"La entrada y los argumentos tienen a lo sumo %(size)d bytes cada uno"
 
 msgid ""
 "The longest of the duration is suggested; change it if your institution "
@@ -1424,6 +1466,12 @@ msgstr ""
 #, python-format
 msgid "The origin was up to date on %(time)s."
 msgstr "El origen estaba actualizado el %(time)s."
+
+#, python-format
+msgid "The problem has more than %(count)s test cases, so nobody can run it"
+msgstr ""
+"El problema tiene más de %(count)s casos de prueba, así que nadie puede "
+"ejecutarlo"
 
 msgid ""
 "The professor will provide the emails of the students later, in a form or"
@@ -1466,8 +1514,29 @@ msgid "The section shows the last version of the course"
 msgstr "El grupo muestra la última versión del curso"
 
 #, python-format
-msgid "The solution is too long: at most %(size)s"
-msgstr "La solución es demasiado larga: como máximo %(size)s"
+msgid ""
+"The solution, its input, and my test cases are too long: at most %(size)s"
+" together"
+msgstr ""
+"La solución, su entrada y mis casos de prueba son muy largos: a lo sumo "
+"%(size)s en total"
+
+#, python-format
+msgid ""
+"The test case %(test)s has more than %(size)s bytes, which slows down the"
+" runs and the page of the problem: prefer smaller test cases"
+msgstr ""
+"El caso de prueba %(test)s tiene más de %(size)s bytes, lo que hace más "
+"lentas las ejecuciones y la página del problema: prefiera casos de prueba "
+"más pequeños"
+
+#, python-format
+msgid ""
+"The test cases have more than %(size)s bytes together, so nobody can run "
+"the problem"
+msgstr ""
+"Los casos de prueba tienen más de %(size)s bytes en total, así que nadie "
+"puede ejecutar el problema"
 
 msgid ""
 "The version of the course could not be prepared. Pull the repository and "
@@ -1498,6 +1567,13 @@ msgstr "No hay proveedores de SSO. Los usuarios ingresan con su contraseña."
 #, python-format
 msgid "There is a file named %(file)s already"
 msgstr "Ya hay un archivo llamado %(file)s"
+
+msgid ""
+"This problem cannot be run because its files exceed the limits of the "
+"judge"
+msgstr ""
+"Este problema no se puede ejecutar porque sus archivos exceden los límites"
+" del juez"
 
 msgid "This problem cannot be run because its name is not valid"
 msgstr "Este problema no se puede ejecutar porque su nombre no es válido"
@@ -1766,13 +1842,19 @@ msgstr "Su solución"
 
 #, python-format
 msgid ""
-"Your test cases do not fit: at most %(count)d in this problem, with up to"
-" %(args)d characters of arguments and %(text)d of input or expected "
-"output each"
+"Your solution, its input, and its test cases have more than %(size)d "
+"bytes together"
 msgstr ""
-"Sus casos de prueba no caben: como máximo %(count)d en este problema, con"
-" hasta %(args)d caracteres de argumentos y %(text)d de entrada o salida "
-"esperada cada uno"
+"Su solución, su entrada y sus casos de prueba tienen más de %(size)d bytes"
+" en total"
+
+#, python-format
+msgid ""
+"Your test cases do not fit: at most %(count)d, with up to %(size)d bytes "
+"of arguments, input, or expected output each"
+msgstr ""
+"Sus casos de prueba no caben: a lo sumo %(count)d, con hasta %(size)d "
+"bytes de argumentos, de entrada o de salida esperada cada uno"
 
 msgid "a list of test cases or an object of settings"
 msgstr "una lista de casos de prueba o un objeto de ajustes"
@@ -1893,6 +1975,10 @@ msgstr ""
 
 msgid "the judge is not available, try again later"
 msgstr "el juez no está disponible, intente de nuevo más tarde"
+
+#, python-format
+msgid "the judge rejected the run: %(reason)s"
+msgstr "el juez rechazó la ejecución: %(reason)s"
 
 msgid "the name of the repository is reserved by the judge: rename the repository"
 msgstr ""
@@ -2172,4 +2258,23 @@ msgstr "su repositorio de estudiante es demasiado grande"
 
 #~ msgid "Log in to run"
 #~ msgstr "Inicie sesión para ejecutar"
+
+#~ msgid "The arguments are too long: at most %(length)d characters"
+#~ msgstr "Los argumentos son demasiado largos: como máximo %(length)d caracteres"
+
+#~ msgid "The solution is too long: at most %(size)s"
+#~ msgstr "La solución es demasiado larga: como máximo %(size)s"
+
+#~ msgid ""
+#~ "Your test cases do not fit: at "
+#~ "most %(count)d in this problem, with "
+#~ "up to %(args)d characters of arguments"
+#~ " and %(text)d of input or expected"
+#~ " output each"
+#~ msgstr ""
+#~ "Sus casos de prueba no caben: como"
+#~ " máximo %(count)d en este problema, "
+#~ "con hasta %(args)d caracteres de "
+#~ "argumentos y %(text)d de entrada o "
+#~ "salida esperada cada uno"
 

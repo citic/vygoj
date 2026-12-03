@@ -1,6 +1,7 @@
 """ Submissions that reach the limits of the backend, made in memory when the tests run: the largest
-code, input, and number of test cases, outputs larger than the backend keeps, and the connections
-with Docker. The limits of the request itself are checked in test_requests.py """
+file and solution, input, expected output, and number of test cases, outputs larger than the
+backend keeps, and the connections with Docker. The limits of the request itself are checked in
+test_requests.py """
 import gc
 import os
 
@@ -9,24 +10,41 @@ import vyg
 
 import execution
 
+# Bytes of the test cases of a problem, the data of a run that the frontend sends besides the
+# solution of the student (MAX_PROBLEM_SIZE of its config.py)
+PROBLEM_BYTES = execution.MAX_DATA_BYTES - vyg.MAX_SOLUTION_BYTES
+
 def test_largest_code(judge):
-    """ A solution of almost MAX_SOLUTION_BYTES is copied, compiled, and run """
-    count = 44_000
+    """ A file of almost MAX_SOLUTION_FILE_BYTES is copied, compiled, and run """
+    count = 2_700
     numbers = ','.join(str(index) for index in range(count))
     code = (f'#include <stdio.h>\n\nstatic const int numbers[] = {{{numbers}}};\n\n'
         'int main(void) {\n  long sum = 0;\n'
         f'  for (int index = 0; index < {count}; ++index) {{\n    sum += numbers[index];\n  }}\n'
         '  printf("%ld\\n", sum);\n  return 0;\n}\n')
-    assert vyg.MAX_SOLUTION_BYTES - 16 * 1024 < len(code) <= vyg.MAX_SOLUTION_BYTES
+    assert vyg.MAX_SOLUTION_FILE_BYTES - 4 * 1024 < len(code) <= vyg.MAX_SOLUTION_FILE_BYTES
     result = judge(code, tests=[{'stdout': str(count * (count - 1) // 2)}])
     assert result.status == vyg.Status.PASSED
 
+def test_largest_solution(judge):
+    """ A solution of MAX_SOLUTION_FILES files of almost MAX_SOLUTION_FILE_BYTES each is copied,
+    compiled, and run """
+    header = '// ' + 'x' * 76 + '\n'
+    headers = {f'file{index}.h': header * (vyg.MAX_SOLUTION_FILE_BYTES // len(header))
+        for index in range(1, vyg.MAX_SOLUTION_FILES)}
+    code = (''.join(f'#include "{name}"\n' for name in headers)
+        + '#include <stdio.h>\n\nint main(void) {\n  puts("ok");\n}\n')
+    result = judge({'solution.c': code, **headers}, tests=[{'stdout': 'ok'}])
+    assert result.status == vyg.Status.PASSED
+
 def test_largest_input(judge):
-    """ The input of a test case of MAX_TEST_INPUT_BYTES reaches the solution complete """
+    """ The input of a test case of the most bytes of the test cases of a problem reaches the
+    solution complete """
     code = ('#include <stdio.h>\n\nint main(void) {\n  long count = 0;\n'
         '  while (getchar() != EOF) {\n    ++count;\n  }\n  printf("%ld\\n", count);\n}\n')
-    stdin = ('ñandú\n' * (execution.MAX_TEST_INPUT_BYTES // 8))[:execution.MAX_TEST_INPUT_BYTES]
+    stdin = ('ñandú\n' * (PROBLEM_BYTES // 8))[:PROBLEM_BYTES]
     size = len(stdin.encode('utf-8'))
+    assert PROBLEM_BYTES - 8 < size <= PROBLEM_BYTES
     result = judge(code, tests=[{'stdin': stdin, 'stdout': str(size)}])
     assert result.status == vyg.Status.PASSED
 
@@ -79,8 +97,9 @@ int main(int argc, char* argv[]) {
 @pytest.mark.parametrize('args, max_duration, status', [
     ('100', 10, vyg.Status.WRONG), ('', 1, vyg.Status.TIMEOUT)])
 def test_output_flood(judge, args:str, max_duration:float, status:vyg.Status):
-    """ The backend keeps the first MAX_OUTPUT_BYTES of an output and sends the first maxOutputSize
-    bytes, whatever the solution writes, in a while or until its time limit """
+    """ The backend keeps the first MAX_OUTPUT_BYTES of an output without expected output, and
+    sends the first maxOutputSize bytes, whatever the solution writes, in a while or until its time
+    limit """
     result = judge(FLOOD, tests=[{'args': args}], maxOutputSize=100, maxDuration=max_duration)
     assert result.status == status
     assert result.results[0].stdout == 'x' * 100 + execution.TRUNCATED_MARK
@@ -98,19 +117,21 @@ PRINT_AS = ('#include <stdio.h>\n#include <stdlib.h>\n\nint main(int argc, char*
     '  fputs(argc > 2 ? argv[2] : "", stdout);\n  return 0;\n}\n')
 
 def test_largest_expected_output(judge):
-    """ An expected output of MAX_OUTPUT_BYTES is compared complete. The new line that the solution
-    writes after it, beyond the bytes that the backend keeps, is ignored, as any white space at the
-    end of an output """
-    size = execution.MAX_OUTPUT_BYTES
+    """ An expected output of the most bytes of the test cases of a problem is compared complete:
+    the backend keeps the bytes of the expected output and MAX_OUTPUT_BYTES more. The new line that
+    the solution writes after it is ignored, as any white space at the end of an output """
+    size = PROBLEM_BYTES - 64
     result = judge(PRINT_AS, tests=[{'args': f"{size} '\n'", 'stdout': 'a' * size + '\n'}])
     assert result.status == vyg.Status.PASSED
 
 @pytest.mark.parametrize('rest', ['wrong', "' \n x'"])
 def test_output_longer_than_kept(judge, rest:str):
-    """ A solution that writes the expected output of MAX_OUTPUT_BYTES and then more is wrong,
-    though the backend keeps only MAX_OUTPUT_BYTES, and its output is shown truncated """
-    size = execution.MAX_OUTPUT_BYTES
-    result = judge(PRINT_AS, tests=[{'args': f'{size} {rest}', 'stdout': 'a' * size}],
-        maxOutputSize=size)
+    """ A solution that writes the expected output, then MAX_OUTPUT_BYTES more, and then more, is
+    wrong, though the backend keeps only the bytes of the expected output and MAX_OUTPUT_BYTES, and
+    its output is shown truncated """
+    size = 1000
+    result = judge(PRINT_AS, tests=[{'args': f'{size + execution.MAX_OUTPUT_BYTES} {rest}',
+        'stdout': 'a' * size}], maxOutputSize=execution.MAX_SHOWN_OUTPUT_BYTES)
     assert (result.status, result.results[0].message) == (vyg.Status.WRONG, 'Wrong stdout')
-    assert result.results[0].stdout == 'a' * size + execution.TRUNCATED_MARK
+    assert result.results[0].stdout == ('a' * execution.MAX_SHOWN_OUTPUT_BYTES
+        + execution.TRUNCATED_MARK)

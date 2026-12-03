@@ -22,8 +22,6 @@ STALE_RUN_GRACE = 15
 # Runs are deleted after this time. The result of the last run of each problem is kept until then
 # to answer the same submission again without running it
 RUNS_KEPT = datetime.timedelta(days=1)
-# Larger results are not stored, so their submissions run again if repeated
-MAX_STORED_RESULT = 2**20
 
 class RunRejected(Exception):
     """ A run that a limit does not allow now. Its message is lazy: it is translated to the
@@ -134,8 +132,9 @@ class Run(db.Model):
                 'minutes.', int(wait.total_seconds() // 60) + 1, runs=MAX_RUNS_PER_WINDOW), wait)
 
     def finish(self, result: str):
-        """ Store the end of this run, and its result in JSON if it is not too large. The result
-        is None if the run failed, e.g. the backend was not available """
+        """ Store the end of this run, and its result in JSON, which the frontend read up to
+        Limits.max_result_json() bytes. The result is None if the run failed, e.g. the backend was
+        not available """
         self.finished = datetime.datetime.now(datetime.timezone.utc)
-        self.result = result if result and len(result) <= MAX_STORED_RESULT else None
+        self.result = result or None
         db.session.commit()

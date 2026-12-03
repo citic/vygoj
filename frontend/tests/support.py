@@ -100,27 +100,38 @@ def passed_result(submission: dict) -> dict:
 
 class FakeBackend:
     """ Answers the runs that the frontend sends to its backends, in place of requests.post(), and
-    keeps what it received. answer is a function that receives the submission and returns the
-    ExecutionResult as a dictionary, or a text (any answer of a broken backend), or raises an
-    exception, e.g. requests.ConnectionError for a backend that is down """
+    keeps what it received: the submissions, and the requests with their bodies. answer is a
+    function that receives the submission and returns the ExecutionResult as a dictionary, or a
+    text (any answer of a broken backend), or a tuple of an HTTP status and a text (e.g. a
+    rejection), or raises an exception, e.g. requests.ConnectionError for a backend that is down """
 
     def __init__(self):
         self.submissions = []
         self.requests = []
         self.answer = passed_result
 
-    def post(self, uri: str, data: bytes = None, headers: dict = None, timeout=None):
-        """ Receive a submission, as requests.post() """
+    def post(self, uri: str, data: bytes = None, headers: dict = None, timeout=None,
+            stream: bool = False):
+        """ Receive a submission, as requests.post(). The answer is in memory, also when it is
+        streamed """
         submission = json.loads(data.decode('utf-8'))
         self.submissions.append(submission)
-        self.requests.append({ 'uri': uri, 'headers': headers, 'timeout': timeout })
+        self.requests.append({ 'uri': uri, 'headers': headers, 'timeout': timeout,
+            'stream': stream, 'body': data })
         result = self.answer(submission)
-        response = requests.Response()
-        response.status_code = 200
-        response.headers['Content-Type'] = 'application/json'
-        response._content = (result if isinstance(result, str) # pylint: disable=protected-access
-            else json.dumps(result)).encode('utf-8')
-        return response
+        status, result = result if isinstance(result, tuple) else (200, result)
+        return fake_response(status, result if isinstance(result, str) else json.dumps(result))
+
+def fake_response(status: int, text: str = '') -> requests.Response:
+    """ Return a response of HTTP with the status and the text, read already, so iter_content()
+    gives the text without a connection """
+    response = requests.Response()
+    response.status_code = status
+    response.headers['Content-Type'] = 'application/json' if status == 200 else 'text/plain'
+    # requests has no public way to make a response without a connection
+    response._content = text.encode('utf-8') # pylint: disable=protected-access
+    response._content_consumed = True # pylint: disable=protected-access
+    return response
 
 # Course repos -------------------------------------------------------------------------------------
 

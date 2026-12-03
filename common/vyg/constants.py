@@ -45,9 +45,15 @@ SOLUTION_EXTENSIONS = {
     'Java': ('java',),
     'Python': ('py',),
 }
-# Most files of a solution, and most bytes of all of them in UTF-8
+# Default limits of the solutions of students: most files of a solution, most bytes of each file
+# in UTF-8 (also of each argument, input, and expected output of their test cases), and most bytes
+# of a whole solution, its files with its test cases. The frontend may change them in its
+# config.py (MAX_SOLUTION_FILES, MAX_SOLUTION_FILE_SIZE, and MAX_SOLUTION_SIZE), and passes its
+# values to solution_files_error(); the backend and the code files of the log use these ones, so a
+# frontend with larger values needs them changed here too
 MAX_SOLUTION_FILES = 32
-MAX_SOLUTION_BYTES = 256 * 1024
+MAX_SOLUTION_FILE_BYTES = 16 * 1024
+MAX_SOLUTION_BYTES = 1024 * 1024
 
 # Map the extension or the lowercase name of each language to its name, e.g. 'cpp' and 'c++' to
 # 'C++', because vygoj.json files are written by hand

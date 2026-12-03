@@ -16,7 +16,7 @@ from data_table import Column, fold, join_keys
 from db import is_id
 from limits import Limits
 from problems.problem_config import ProblemConfig
-from problems.problem_controller import (ProblemController, choose_lang_server,
+from problems.problem_controller import (ProblemController, choose_lang_server, excerpt_sizes,
     lang_server_http_url)
 from problems.problem_loader import ProblemLoader
 from problems.problem_version import problem_location
@@ -109,7 +109,7 @@ def test_limits_bound_clamps_to_the_range():
     assert Limits.bound('maxDuration', None, 2) == 2
     assert Limits.bound('maxDuration', 'a lot', 2) == 2
     assert Limits.bound('maxDuration', math.nan, 2) == 2
-    assert Limits.bound('maxOutputSize', 10**9, 1024) == 10 * 1024
+    assert Limits.bound('maxOutputSize', 10**9, 1024) == 16 * 1024
 
 def test_limits_defaults_per_language():
     """ A default of a dictionary has a value for each language, and the others get the absolute
@@ -131,6 +131,16 @@ def test_limits_of_a_problem_and_its_test_cases():
     assert 'minDuration' not in Limits.effective_test(test, limits)
     assert Limits.effective_test(vyg.TestCase({}), limits)['maxDuration'] == 10
 
+def test_shown_output_size():
+    """ The outputs of the visible test cases, stdout and stderr, and the one of the compiler fit
+    in MAX_RESULT_SIZE together, and hidden test cases send no outputs """
+    many = { 'maxOutputSize': 16 * 1024, 'tests': [{}] * 131 + [{ 'hidden': True }] * 5 }
+    assert Limits.shown_output_size(many) == 2**20 // 263 == 3986
+    assert Limits.shown_output_size({ **many, 'tests': [{}] * 3 }) == 16 * 1024
+    assert Limits.shown_output_size({ 'tests': [{}] }) == 0
+    # Each output of a result can be a control character, which JSON writes in 6 bytes
+    assert Limits.max_result_json() == 7 * 2**20
+
 def test_limits_timeouts():
     """ The browser waits longer than the frontend, which waits longer than the backend """
     assert Limits.backend_timeout({ 'maxTotalDuration': 30 }) == (5, 60)
@@ -143,6 +153,10 @@ def test_limits_timeouts():
     { 'DEF_MAX_RUN_DURATION': '2' },
     { 'DEF_MAX_RUN_DURATION': { 'C': 2, 'Java': None } },
     { 'ABS_MAX_OUTPUT_SIZE': math.inf },
+    { 'MAX_SOLUTION_SIZE': 0 },
+    { 'MAX_PROBLEM_TESTS': True },
+    { 'MAX_EXCERPT_SIZE': 1.5 },
+    { 'MAX_RESULT_SIZE': '1 MiB' },
 ])
 def test_limits_check_config_rejects_invalid_limits(changes):
     """ The server does not start with limits that would fail every run """
@@ -369,18 +383,33 @@ def test_folder_of_professor_repos():
         with pytest.raises(ValueError):
             folder_of(url)
 
+@pytest.mark.parametrize('sizes, each, total, expected', [
+    ([], 10, 100, []),
+    ([5, 50, 3], 10, 100, [5, 10, 3]),
+    ([5, 50, 30], 100, 40, [5, 18, 17]),
+    ([50, 50, 50], 100, 30, [10, 10, 10]),
+    ([0, 7], 100, 5, [0, 5]),
+])
+def test_excerpt_sizes(sizes:list, each:int, total:int, expected:list):
+    """ The page shows the smaller files of the test cases whole, and the larger ones get equal
+    parts of the rest, up to each bytes per file and total together """
+    assert excerpt_sizes(sizes, each, total) == expected
+
 def test_check_tests_of_users():
-    """ Test cases of users are a list of objects of texts within their lengths """
+    """ Test cases of users are a list of up to MAX_SOLUTION_TESTS objects of texts of up to
+    MAX_SOLUTION_FILE_SIZE bytes in UTF-8 """
     assert check_tests([{ 'stdin': '1', 'other': 'x' }]) == [{ 'args': '', 'stdin': '1',
         'stdout': '' }]
     assert check_tests([]) == []
-    assert check_tests([{}] * 101) is None
-    assert check_tests([{}] * 3, count=2) is None
+    assert check_tests([{}] * 32) == [{ 'args': '', 'stdin': '', 'stdout': '' }] * 32
+    assert check_tests([{}] * 33) is None
     assert check_tests({ 'stdin': '1' }) is None
     assert check_tests(['text']) is None
     assert check_tests([{ 'stdin': 1 }]) is None
-    assert check_tests([{ 'args': 'a' * 4097 }]) is None
-    assert check_tests([{ 'stdin': 'a' * 65536 }]) is not None
+    assert check_tests([{ 'stdout': '\ud800' }]) is None
+    assert check_tests([{ 'args': 'a' * (16 * 1024 + 1) }]) is None
+    assert check_tests([{ 'stdin': 'ñ' * (8 * 1024 + 1) }]) is None
+    assert check_tests([{ 'stdout': 'ñ' * 8 * 1024 }]) is not None
 
 def test_commit_message_sanitizes_section_names():
     """ Names of sections in commit messages cannot break their line """

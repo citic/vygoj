@@ -191,8 +191,11 @@ app.config['SESSION_COOKIE_HTTPONLY'] = True
 # depth against cross-site request forgery, the CSRF tokens below are the main protection)
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 # Reject larger request bodies (HTTP 413) before reading them, so a client cannot exhaust the
-# memory of the server, the logs, or the backends. Solutions are source files, 1 MiB is plenty
-app.config.setdefault('MAX_CONTENT_LENGTH', 2**20)
+# memory of the server, the logs, or the backends. The largest is a run: JSON escapes new lines,
+# quotes, and backslashes, so its solution takes up to twice its bytes, and the rest of the run
+# fits in 1 MiB, as the files of the forms (e.g. the users imported by an administrator). Flask
+# defines it as None (no limit), so it is assigned, not set by default
+app.config['MAX_CONTENT_LENGTH'] = 2 * app.config['MAX_SOLUTION_SIZE'] + 2**20
 
 # Every POST request must carry the CSRF token of the session: forms in a hidden field, and fetch()
 # calls in the X-CSRFToken header. Students keep problem pages open for hours, so the token lasts

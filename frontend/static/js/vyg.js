@@ -45,8 +45,9 @@ export const MAIN_FILES = {
   Python: 'solution.py',
 };
 // Extensions of the files that students may add to the main file in each language (none in
-// Alecci, whose compiler takes one file), the most files of a solution, and the names of its
-// files (SOLUTION_EXTENSIONS, MAX_SOLUTION_FILES, and SOLUTION_FILE_PATTERN in vyg)
+// Alecci, whose compiler takes one file), and the names of its files (SOLUTION_EXTENSIONS and
+// SOLUTION_FILE_PATTERN in vyg). The limits of a solution are settings of the frontend, which the
+// problem page gets in data-* attributes
 export const SOLUTION_EXTENSIONS = {
   Alecci: [],
   C: ['c', 'h'],
@@ -54,9 +55,6 @@ export const SOLUTION_EXTENSIONS = {
   Java: ['java'],
   Python: ['py'],
 };
-export const MAX_SOLUTION_FILES = 32;
-// Most bytes of all the files of a solution in UTF-8 (MAX_SOLUTION_BYTES in vyg)
-export const MAX_SOLUTION_BYTES = 256 * 1024;
 export const SOLUTION_FILE_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.([a-z]{1,8})$/;
 
 export class Message {

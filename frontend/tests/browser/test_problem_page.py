@@ -204,6 +204,31 @@ def test_test_cases_of_the_student(problem_page: Page, backend):
     editor_code(problem_page)
     expect(problem_page.locator('.test_cases [role="tab"]')).to_have_count(3)
 
+def test_most_test_cases_of_the_student(problem_page: Page, backend):
+    """ The student adds up to MAX_SOLUTION_TESTS test cases, besides the ones of the problem """
+    assert backend
+    add = problem_page.locator('#add_test')
+    for _ in range(32):
+        add.click()
+    expect(problem_page.locator('.test_cases [role="tab"]')).to_have_count(34)
+    expect(add).to_be_disabled()
+
+@pytest.mark.parametrize('code, test_input, message', [
+    ('x' * (16 * 1024 + 1), '', 'The file solution.c is too long: at most 16.0 KiB'),
+    (CODE, 'ñ' * (8 * 1024 + 1), 'My test case 1 is too long: at most 16.0 KiB'),
+])
+def test_runs_beyond_the_limits(problem_page: Page, backend, code: str, test_input: str,
+        message: str):
+    """ The page tells why the judge would reject a run, in the language of the user, without
+    sending it """
+    if test_input:
+        problem_page.click('#add_test')
+        set_editor_code(problem_page, test_input, 'active_test_input')
+    set_editor_code(problem_page, code)
+    run(problem_page)
+    expect(problem_page.locator('#diagnostics')).to_contain_text(message)
+    assert not backend.submissions
+
 def test_versions(problem_page: Page, backend):
     """ Each run with new code is a version: the slider shows the code of each one, and its end
     the code in the editor """

@@ -20,6 +20,12 @@ CONSTRAINED_FIELDS = {
 }
 # Fields that a test case may set for itself. Missing or 0 means the effective value of the problem
 TEST_FIELDS = ('minDuration', 'maxDuration')
+# Settings of config.py with sizes of problems, solutions, and results, in bytes of UTF-8 or counts
+SIZE_SETTINGS = ('MAX_PROBLEM_TESTS', 'MAX_PROBLEM_SIZE', 'TEST_SIZE_WARNING', 'MAX_STATEMENT_SIZE',
+    'MAX_INITIAL_CODE_SIZE', 'MAX_EXCERPT_SIZE', 'MAX_PAGE_TESTS_SIZE', 'MAX_SOLUTION_FILES',
+    'MAX_SOLUTION_FILE_SIZE', 'MAX_SOLUTION_SIZE', 'MAX_SOLUTION_TESTS', 'MAX_RESULT_SIZE')
+# Bytes that JSON may take for each byte of a text: a control character, e.g. \u0000
+JSON_ESCAPE_BYTES = 6
 
 # Seconds to connect to a backend
 BACKEND_CONNECT_TIMEOUT = 5
@@ -58,6 +64,10 @@ class Limits:
                     'number for each language')
         if config['ABS_MAX_TOTAL_DURATION'] <= 0:
             raise RuntimeError('ABS_MAX_TOTAL_DURATION in config.py must be greater than 0')
+        for name in SIZE_SETTINGS:
+            if isinstance(config[name], bool) or not isinstance(config[name], int) or (
+                    config[name] <= 0):
+                raise RuntimeError(f'{name} in config.py must be an integer greater than 0')
 
     @staticmethod
     def is_number(value) -> bool:
@@ -128,6 +138,22 @@ class Limits:
         """ Return the longest time in seconds that the frontend waits for any run """
         return (BACKEND_CONNECT_TIMEOUT + Limits.setting('ABS_MAX_TOTAL_DURATION')
             + BACKEND_GRACE)
+
+    @staticmethod
+    def max_result_json() -> int:
+        """ Return the bytes of the largest ExecutionResult in JSON that a backend may answer: its
+        outputs have MAX_RESULT_SIZE bytes together, which JSON takes JSON_ESCAPE_BYTES each at
+        most, and its other fields fit in 1 MiB """
+        return JSON_ESCAPE_BYTES * Limits.setting('MAX_RESULT_SIZE') + 2**20
+
+    @staticmethod
+    def shown_output_size(problem_dict: dict) -> int:
+        """ Return the bytes of each output that the backend sends for the problem returned by
+        backend_problem(): its maxOutputSize, cut so that the outputs of all its visible test
+        cases, stdout and stderr, and the one of the compiler fit in MAX_RESULT_SIZE together """
+        visible = sum(not test.get('hidden') for test in problem_dict.get('tests', ()))
+        return min(problem_dict.get('maxOutputSize', 0),
+            Limits.setting('MAX_RESULT_SIZE') // (2 * visible + 1))
 
     @staticmethod
     def client_run_timeout() -> float:

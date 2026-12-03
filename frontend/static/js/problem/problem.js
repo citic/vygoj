@@ -1,7 +1,6 @@
 import * as monaco from 'https://esm.sh/monaco-editor';
 import {
-  ExecutionResult, MAIN_FILES, MAX_SOLUTION_BYTES, MAX_SOLUTION_FILES, Problem, SOLUTION_EXTENSIONS,
-  SOLUTION_FILE_PATTERN, Status,
+  ExecutionResult, MAIN_FILES, Problem, SOLUTION_EXTENSIONS, SOLUTION_FILE_PATTERN, Status,
 } from '../vyg.js';
 import { CHECK_EVENT, STATUS_EVENT } from '../site.js';
 import _ from '../i18n.js';
@@ -20,9 +19,6 @@ const UNREACHABLE_STATUSES = [502, 503, 504];
 // Side in pixels of the square of the corner handle of an element with CSS resize, about the size
 // that browsers draw it
 const RESIZE_HANDLE_SIZE = 16;
-// Test cases of a run, the ones of the problem and the ones of the user (MAX_TESTS of
-// student_repo.py and of the backend)
-const MAX_TESTS = 100;
 // A line of the compiler, the linker, or the linter about a line of a file of the solution, with
 // its file, its line, its column or section of the linker, its severity, and its message. E.g.
 // "tree.c:4:18: error: 'y' undeclared" (gcc), "/tmp/solution.c:3:(.text+0x5): undefined reference
@@ -82,15 +78,27 @@ function loadConfig(key) {
   return window.localStorage.getItem(`${key}:${window.location.pathname}`);
 }
 
+// Returns a limit of the solutions that the judge accepts, which the page gets in a data-*
+// attribute of #problem, e.g. limit('maxSolutionFiles') from data-max-solution-files
+// (MAX_SOLUTION_* of config.py). Sizes are bytes of UTF-8. The server checks them again
+function limit(name) {
+  return Number(document.getElementById('problem')?.dataset[name]) || 0;
+}
+
+// Returns the bytes of the text in UTF-8, the unit of the limits of the judge
+function utf8Size(text) {
+  return new TextEncoder().encode(text).length;
+}
+
 function saveConfig(key, value) {
   window.localStorage.setItem(`${key}:${window.location.pathname}`, value);
 }
 
 // Returns the files of a solution in the language ({ name: code }) in JSON, or null if the text is
-// not a solution: up to MAX_SOLUTION_FILES files, the main file first, with the extensions of the
-// language. Some files of a solution (mainFirst false, e.g. the copies before Clear or Revert)
-// may lack the main file, and any of them may have its extension. localStorage and the server are
-// untrusted, and their values may be invalid or old
+// not a solution: up to limit('maxSolutionFiles') files, the main file first, with the extensions
+// of the language. Some files of a solution (mainFirst false, e.g. the copies before Clear or
+// Revert) may lack the main file, and any of them may have its extension. localStorage and the
+// server are untrusted, and their values may be invalid or old
 function parseFiles(text, language, mainFirst = true) {
   try {
     const files = JSON.parse(text);
@@ -98,7 +106,7 @@ function parseFiles(text, language, mainFirst = true) {
     const extensions = (index) => (mainFirst
       ? fileExtensions(language, index === 0)
       : [...fileExtensions(language, true), ...fileExtensions(language, false)]);
-    const valid = entries.length > 0 && entries.length <= MAX_SOLUTION_FILES
+    const valid = entries.length > 0 && entries.length <= limit('maxSolutionFiles')
       && entries.every(([name, code], index) => typeof code === 'string'
         && extensions(index).includes(name.match(SOLUTION_FILE_PATTERN)?.[1]));
     return valid ? files : null;
@@ -715,7 +723,7 @@ class ProblemManager {
     const tabControl = document.querySelector('.solution > tab-control');
     tabControl.querySelector('[role="tablist"]').replaceChildren(...tabs);
     tabControl.update();
-    document.getElementById('add_file').disabled = this.files.size >= MAX_SOLUTION_FILES
+    document.getElementById('add_file').disabled = this.files.size >= limit('maxSolutionFiles')
       || !SOLUTION_EXTENSIONS[ProblemManager.language()]?.length;
   }
 
@@ -1130,8 +1138,8 @@ class ProblemManager {
     if (this.result) {
       this.updateTestCases();
     }
-    const count = this.problem.tests.length + this.userTests.length;
-    document.getElementById('add_test').disabled = count >= MAX_TESTS;
+    // The test cases of the user do not take the place of the ones of the problem
+    document.getElementById('add_test').disabled = this.userTests.length >= limit('maxSolutionTests');
   }
 
   // Returns the test case of the problem or of the user at the index of its tab
@@ -1404,6 +1412,34 @@ class ProblemManager {
     this.updateRunButton();
   }
 
+  // Returns why the judge would reject a run of the files with the input and the arguments, in the
+  // language of the user, or an empty text if it accepts it: each file, the input, the arguments,
+  // and each part of a test case of the user have up to limit('maxSolutionFileSize') bytes, and
+  // all of them limit('maxSolutionSize') together, as the student repo keeps them
+  solutionError(files, stdin, args) {
+    const fileSize = limit('maxSolutionFileSize');
+    const formatted = { size: formatBytes(fileSize) };
+    const long = Object.entries(files).find(([, code]) => utf8Size(code) > fileSize);
+    if (long) {
+      return _('The file %(name)s is too long: at most %(size)s', { ...formatted, name: long[0] });
+    }
+    if (utf8Size(stdin) > fileSize || utf8Size(args) > fileSize) {
+      return _('The input and the arguments are too long: at most %(size)s each', formatted);
+    }
+    const tests = this.userTests ?? [];
+    const index = tests.findIndex((test) => Object.values(test)
+      .some((text) => utf8Size(text) > fileSize));
+    if (index >= 0) {
+      return _('My test case %(number)s is too long: at most %(size)s of arguments, input, or expected output', { ...formatted, number: index + 1 });
+    }
+    const texts = [...Object.values(files), stdin, args, ...tests.flatMap(Object.values)];
+    const size = texts.reduce((sum, text) => sum + utf8Size(text), 0);
+    if (size > limit('maxSolutionSize')) {
+      return _('The solution, its input, and my test cases are too long: at most %(size)s together', { size: formatBytes(limit('maxSolutionSize')) });
+    }
+    return '';
+  }
+
   // The Run button is enabled only if there is code to run, no run is waiting for its result, and
   // the judge can be reached
   updateRunButton() {
@@ -1417,11 +1453,15 @@ class ProblemManager {
 
   async runSolution() {
     const language = ProblemManager.language();
-    // The judge rejects larger solutions, so the student is told here, in their language
     const files = this.getFiles();
-    const size = new TextEncoder().encode(Object.values(files).join('')).length;
-    if (size > MAX_SOLUTION_BYTES) {
-      this.updateCompileOutput(_('The solution is too long: at most %(size)s', { size: formatBytes(MAX_SOLUTION_BYTES) }));
+    // Problems without test cases run the code with the input and arguments of the user
+    const custom = this.problem.tests.length === 0;
+    const stdin = custom ? this.editors[1].getValue() : '';
+    const args = custom ? quoteLines(document.getElementById('args').editor.getValue()) : '';
+    // The judge rejects them, so the student is told here, in their language
+    const invalid = this.solutionError(files, stdin, args);
+    if (invalid) {
+      this.updateCompileOutput(invalid);
       return;
     }
     // Running a version of the slider makes it the code in the editor, as editing it does, so the
@@ -1432,16 +1472,14 @@ class ProblemManager {
     // Disable the Run button while the backend is running the code
     this.running = true;
     this.updateRunButton();
-    // Problems without test cases run the code with the input and arguments of the user
-    const custom = this.problem.tests.length === 0;
     try {
       // Send the code to the backend and wait the result
       this.result = new ExecutionResult(await ProblemManager.sendJson({
         action: 'run',
         language,
         files,
-        stdin: custom ? this.editors[1].getValue() : '',
-        args: custom ? quoteLines(document.getElementById('args').editor.getValue()) : '',
+        stdin,
+        args,
         // Not sent until they are loaded, so the server keeps the stored ones
         tests: this.userTests ?? undefined,
       }, ProblemManager.getRunTimeout()));

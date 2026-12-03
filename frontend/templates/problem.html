@@ -14,7 +14,8 @@
 {%- endmacro %}
 
 {%- block main %}
-      <main id="problem" class="problem" data-name="{{ it.problem.name }}" data-csrf-token="{{ csrf_token() }}" data-run-timeout="{{ it.run_timeout }}">
+      {#- The limits of the solutions, which the page checks before a run (CLIENT_LIMITS of problem_controller.py) #}
+      <main id="problem" class="problem" data-name="{{ it.problem.name }}" data-csrf-token="{{ csrf_token() }}" data-run-timeout="{{ it.run_timeout }}" data-max-solution-files="{{ it.limits.MAX_SOLUTION_FILES }}" data-max-solution-file-size="{{ it.limits.MAX_SOLUTION_FILE_SIZE }}" data-max-solution-size="{{ it.limits.MAX_SOLUTION_SIZE }}" data-max-solution-tests="{{ it.limits.MAX_SOLUTION_TESTS }}">
         {#- The title of the problem, or the one at the start of its statement, folds the statement #}
         <details class="description" open>
           <summary><h2>{{ it.problem.title or it.problem.statement_title or _('Problem statement') }}</h2></summary>

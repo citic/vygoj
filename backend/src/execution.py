@@ -57,18 +57,23 @@ DEADLINE_GRACE = 20 # seconds
 # Read timeout for each call to the Docker API, longer than any command run in the container
 DOCKER_TIMEOUT = MAX_DURATION + THREAD_PROOF_EXTRA + KILL_GRACE + HANG_GRACE + 10 # seconds
 
-# Bounds for the data received from the frontend. Each value is untrusted. The files of solutions
-# are bounded by vyg.solution_files_error()
-MAX_TESTS = 100
-MAX_TEST_INPUT_BYTES = 4 * 1024 * 1024
-MAX_ARGS_LENGTH = 4096
-# Bytes kept from the stdout and from the stderr of each command, to compare and show them. Beyond
-# them, an output keeps only its first byte that is not white space (see append_bounded()). It is
-# also the largest expected stdout and stderr of a test case, without the white space around them,
-# which is not compared, so outputs are compared complete. And it bounds the maxOutputSize of the
-# problem: the bytes of the stdout and stderr of each visible test case, and of the compiler output,
-# sent to the frontend. Outputs are compared before truncating them to maxOutputSize
+# Bounds for the data received from the frontend, which is untrusted, besides the files of the
+# solution (vyg.solution_files_error()). They follow the defaults of the frontend (its config.py),
+# so a frontend with larger values needs them changed here too. A run has MAX_PROBLEM_TESTS test
+# cases of the problem and MAX_SOLUTION_TESTS of the student. Its data, the files of the solution
+# and the arguments, inputs, and expected outputs of its test cases, has MAX_PROBLEM_SIZE bytes of
+# the problem and the solution of the student, files and test cases (vyg.MAX_SOLUTION_BYTES). The
+# arguments of a test case have the bytes of a file of a solution. Bytes are counted in UTF-8
+MAX_TESTS = 64 + 32
+MAX_DATA_BYTES = 16 * 1024 * 1024 + vyg.MAX_SOLUTION_BYTES
+MAX_ARGS_BYTES = vyg.MAX_SOLUTION_FILE_BYTES
+# Bytes kept from the stdout and the stderr of each command beyond the expected ones of the test
+# case (none for other commands), for the white space around them, which is not compared, and the
+# part shown. Beyond them, an output keeps its first byte that is not white space (append_bounded())
 MAX_OUTPUT_BYTES = 1024 * 1024
+# Largest maxOutputSize: the bytes of the stdout and stderr of each visible test case, and of the
+# compiler output, sent to the frontend. Outputs are compared before truncating them to it
+MAX_SHOWN_OUTPUT_BYTES = 16 * 1024
 # Appended to a truncated output, so students know that their program wrote more
 TRUNCATED_MARK = '\n(truncated)'
 
@@ -247,19 +252,19 @@ def bounded_number(value, default:float, low:float, high:float) -> float:
         return default
     return min(max(value, low), high)
 
-def append_bounded(buffer:bytearray, chunk:bytes):
-    """ Append chunk to buffer, which keeps MAX_OUTPUT_BYTES. The rest is discarded, but its first
-        byte that is not white space is kept: an output that goes on beyond the limit is longer than
-        any expected output, which has MAX_OUTPUT_BYTES at most, so it never equals one, and the
-        white space at its end is ignored, as the comparison of outputs does """
+def append_bounded(buffer:bytearray, chunk:bytes, limit:int = MAX_OUTPUT_BYTES):
+    """ Append chunk to buffer, which keeps limit bytes. The rest is discarded, but its first byte
+        that is not white space is kept: an output that goes on beyond the limit is longer than the
+        expected output, which has fewer bytes than the limit, so it never equals it, and the white
+        space at its end is ignored, as the comparison of outputs does """
     if not chunk:
         return
-    room = MAX_OUTPUT_BYTES - len(buffer)
+    room = limit - len(buffer)
     if room > 0:
         buffer += chunk[:room]
         chunk = chunk[room:]
     # Once the byte beyond the limit is kept, the buffer is longer than the limit
-    if len(buffer) == MAX_OUTPUT_BYTES:
+    if len(buffer) == limit:
         rest = chunk.lstrip()
         if rest:
             buffer.append(rest[0])
@@ -339,7 +344,7 @@ class Execution:
         self.result = vyg.ExecutionResult({})
         # Bytes of the outputs sent back for each visible test case. The frontend omits 0
         self.output_limit = int(bounded_number(self.problem.maxOutputSize, 0, 0,
-                MAX_OUTPUT_BYTES))
+                MAX_SHOWN_OUTPUT_BYTES))
         # The time.monotonic() when the time of the whole submission expires
         self.deadline = math.inf
         # The CPU time of the test cases
@@ -368,31 +373,28 @@ class Execution:
             raise InvalidSubmission('Invalid problem tools')
         if len(self.problem.tests) > MAX_TESTS:
             raise InvalidSubmission(f'Problem has more than {MAX_TESTS} test cases')
-        for test in self.problem.tests:
-            self._validate_test_case(test)
+        # The files were checked by vyg.solution_files_error(), so their sizes are numbers
+        size = sum(vyg.utf8_size(code) for code in self.solution.files.values())
+        size += sum(Execution._validate_test_case(test) for test in self.problem.tests)
+        if size > MAX_DATA_BYTES:
+            raise InvalidSubmission(f'Solution and test cases exceed {MAX_DATA_BYTES} bytes')
 
     @staticmethod
     def _is_list_of_texts(value) -> bool:
         """ True if value is a text, or a list of texts. Texts arrive as they are in JSON, so their
-            types must be checked """
-        return isinstance(value, str) or (isinstance(value, list)
-                and all(isinstance(item, str) for item in value))
+            types must be checked, and that UTF-8 can carry them: the result may repeat them """
+        texts = [value] if isinstance(value, str) else value
+        return isinstance(texts, list) and all(vyg.utf8_size(text) is not None for text in texts)
 
     @staticmethod
-    def _validate_test_case(test:vyg.TestCase):
-        """ Check types and sizes of the fields of a test case """
-        for text in (test.stdin, test.stdout, test.stderr, test.args):
-            if not isinstance(text, str):
-                raise InvalidSubmission('Invalid test case')
-        if len(test.stdin.encode('utf-8')) > MAX_TEST_INPUT_BYTES:
-            raise InvalidSubmission(f'Test case input exceeds {MAX_TEST_INPUT_BYTES} bytes')
-        # The backend keeps MAX_OUTPUT_BYTES of each output, so a longer expected output could never
-        # match. The white space around outputs is not compared
-        if any(len(text.strip().encode('utf-8')) > MAX_OUTPUT_BYTES
-                for text in (test.stdout, test.stderr)):
-            raise InvalidSubmission(f'Test case output exceeds {MAX_OUTPUT_BYTES} bytes')
-        if len(test.args) > MAX_ARGS_LENGTH:
-            raise InvalidSubmission('Test case arguments are too long')
+    def _validate_test_case(test:vyg.TestCase) -> int:
+        """ Check types and sizes of the fields of a test case. Return its bytes in UTF-8: its
+            arguments, input, and expected outputs """
+        sizes = [vyg.utf8_size(text) for text in (test.args, test.stdin, test.stdout, test.stderr)]
+        if None in sizes:
+            raise InvalidSubmission('Invalid test case')
+        if sizes[0] > MAX_ARGS_BYTES:
+            raise InvalidSubmission(f'Test case arguments exceed {MAX_ARGS_BYTES} bytes')
         # Raises InvalidSubmission if the arguments cannot be split, e.g: unbalanced quotes
         Execution._build_args(test)
         if bounded_number(test.points, None, -math.inf, math.inf) is None or (
@@ -401,6 +403,7 @@ class Execution:
                 f'{vyg.MAX_POINTS}')
         if not isinstance(test.custom, bool):
             raise InvalidSubmission('Invalid test case')
+        return sum(sizes)
 
     def execute(self) -> str:
         """ Execute the solution against all test cases. Return the result as a JSON string """
@@ -453,8 +456,9 @@ class Execution:
             # Kill and remove the container even on errors, so they do not pile up on the host
             self._remove_container()
         self._sort_results()
-        # Execution finished, encode the result to JSON and send it to frontend
-        return vyg.to_json(self.result)
+        # Execution finished, send the result to frontend. UTF-8 carries its texts as they are,
+        # shorter: decoded outputs, and messages with texts of the problem that _validate() checked
+        return vyg.to_json(self.result, ensure_ascii=False)
 
     def _test_order(self) -> list:
         """ Return the indexes of the test cases in the order they run: hidden test cases run after
@@ -619,15 +623,15 @@ class Execution:
         return f'input{index0 + 1:03}.txt'
 
     def _run_in_container(self, argv:list, timeout:float, stdin_file:str = None,
-            prefix:list = None):
+            prefix:list = None, limits:tuple = (MAX_OUTPUT_BYTES, MAX_OUTPUT_BYTES)):
         """
         Executes a command in the Docker container as the student. Args:
         - argv: command and its arguments as a list. It is never interpreted by a shell
         - timeout: maximum allowed duration in seconds (can contain decimals)
         - stdin_file: optional file in the container to be used as stdin
         - prefix: optional command that wraps the timed command, e.g: /usr/bin/time
-        Returns a tuple: (stdout, stderr, exit_code). Only the first MAX_OUTPUT_BYTES of stdout and
-        stderr are kept. exit_code is None if Docker could not report it
+        - limits: bytes kept of stdout and of stderr (see append_bounded())
+        Returns a tuple: (stdout, stderr, exit_code). exit_code is None if Docker did not report it
         """
         assert isinstance(argv, list) and timeout > 0
         # timeout sends SIGTERM when time is over, and SIGKILL later if the program ignores it. Nine
@@ -642,24 +646,23 @@ class Execution:
         hang_guard.daemon = True
         # The low-level API streams the output, so it can be bounded, and still reports the exit
         # code. demux separates stdout and stderr chunks
-        api = docker_client.api
-        exec_id = api.exec_create(self.container.id, command, user=STUDENT_USER,
+        exec_id = docker_client.api.exec_create(self.container.id, command, user=STUDENT_USER,
                 workdir=WORKDIR)['Id']
         stdout, stderr = bytearray(), bytearray()
         hang_guard.start()
         stream = None
         try:
-            stream = api.exec_start(exec_id, stream=True, demux=True)
+            stream = docker_client.api.exec_start(exec_id, stream=True, demux=True)
             for out_chunk, err_chunk in stream:
                 # Output beyond the limit is read and discarded, so the program is not blocked
                 # writing and ends by itself or by its timeout
-                append_bounded(stdout, out_chunk)
-                append_bounded(stderr, err_chunk)
+                append_bounded(stdout, out_chunk, limits[0])
+                append_bounded(stderr, err_chunk, limits[1])
         finally:
             hang_guard.cancel()
             if stream is not None:
                 close_response(stream)
-        exit_code = api.exec_inspect(exec_id).get('ExitCode')
+        exit_code = docker_client.api.exec_inspect(exec_id).get('ExitCode')
         return decode_output(stdout), decode_output(stderr), exit_code
 
     def _kill_student_processes(self):
@@ -748,10 +751,13 @@ class Execution:
         # Prepare run command: /usr/bin/time -v -o vyg_time.txt timeout 2 ./solution < input.txt
         cmd = (self._build_run_prefix() + self.flags.run_command.split()
                 + self._build_args(test_case))
+        # The outputs are kept up to the size of the expected ones, and MAX_OUTPUT_BYTES more
+        limits = tuple(vyg.utf8_size(text) + MAX_OUTPUT_BYTES
+                for text in (expected_output, expected_error))
         test_result = vyg.TestCaseResult({})
         start = time.monotonic()
         test_result.stdout, test_result.stderr, test_result.exitCode = (
-                self._run_in_container(cmd, run_limit, input_file, TIME_PREFIX))
+                self._run_in_container(cmd, run_limit, input_file, TIME_PREFIX, limits))
         elapsed = time.monotonic() - start
         # Background processes must not interfere with the statistics or the next test cases
         self._kill_student_processes()

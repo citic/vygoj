@@ -91,7 +91,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | The users of each kind, the sample course with a section where the student is enrolled, and a single sign-on provider: what the pages of `support.PAGES` need, which `test_pages.py` and `browser/test_scripts.py` open for each kind of user.
 
 | `backend`
-| The fake backend (`support.FakeBackend`). Its `submissions` are the bodies that the frontend sent, and its `answer` is a function that receives a submission and returns the `ExecutionResult` as a dictionary, a text (any answer of a broken backend), or raises an exception (e.g. `requests.ConnectionError` for a backend that is down). By default every test case passes.
+| The fake backend (`support.FakeBackend`). Its `submissions` are the bodies that the frontend sent, parsed, and its `requests` the requests with their address, headers, timeout, whether the answer is streamed, and the body as bytes. Its `answer` is a function that receives a submission and returns the `ExecutionResult` as a dictionary, a text (any answer of a broken backend), or a tuple of an HTTP status and a text (e.g. `(400, 'Invalid test case')`, a rejection), or raises an exception (e.g. `requests.ConnectionError` for a backend that is down). By default every test case passes. `support.fake_response(status, text)` makes a response without a connection for the tests that replace `requests.post()` themselves.
 
 | `log_events`
 | `conftest.read_events(*kinds)`: the events of the activity log of the test, with their data parsed.

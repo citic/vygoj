@@ -76,10 +76,40 @@ ABS_MAX_TOTAL_DURATION = 60
 DEF_MAX_TOTAL_DURATION = 30
 # Bytes of the standard output and error of each visible test case, and of the compiler output,
 # shown to students (maxOutputSize). Longer outputs end with "(truncated)". Outputs are compared
-# complete, and the output of hidden test cases is never sent
+# complete, and the output of hidden test cases is never sent. The backends send up to 16 KiB
+# (MAX_SHOWN_OUTPUT_BYTES of backend/src/execution.py). Problems with many visible test cases show
+# less of each output, so their results fit in MAX_RESULT_SIZE
 ABS_MIN_OUTPUT_SIZE = 0
-ABS_MAX_OUTPUT_SIZE = 10 * 1024
-DEF_MAX_OUTPUT_SIZE = 10 * 1024
+ABS_MAX_OUTPUT_SIZE = 16 * 1024
+DEF_MAX_OUTPUT_SIZE = 16 * 1024
+# Sizes of problems, solutions, and results, in bytes of UTF-8. Larger ones would take the memory
+# of the servers, the network, and the disks of the repos and the logs. The backends accept these
+# values (MAX_* of backend/src/execution.py and of common/vyg/constants.py), so larger ones need
+# them changed there too. Each one must be an integer greater than 0
+# Test cases of a problem: how many, and their files together (arguments, input, and expected
+# output and error). A problem with more cannot run, and its professor sees a warning. A test case
+# larger than TEST_SIZE_WARNING only gets a warning: smaller ones make faster runs and pages
+MAX_PROBLEM_TESTS = 64
+MAX_PROBLEM_SIZE = 16 * 1024 * 1024
+TEST_SIZE_WARNING = 1024 * 1024
+# Statement of a problem, a file that is not loaded if it is larger, and its initial code: the
+# problem cannot run if its initial code is larger together, or larger than MAX_SOLUTION_FILE_SIZE
+# in a language
+MAX_STATEMENT_SIZE = 1024 * 1024
+MAX_INITIAL_CODE_SIZE = 1024 * 1024
+# The problem page shows the files of the test cases that are not hidden up to MAX_EXCERPT_SIZE
+# each, and MAX_PAGE_TESTS_SIZE together. Longer files end with "(end of excerpt)"
+MAX_EXCERPT_SIZE = 16 * 1024
+MAX_PAGE_TESTS_SIZE = 1024 * 1024
+# Solutions of students: how many files, the size of each file, which also bounds each argument,
+# input, and expected output of their test cases and the input of a run, the size of a solution
+# with its test cases, and how many test cases they add to the ones of the problem
+MAX_SOLUTION_FILES = 32
+MAX_SOLUTION_FILE_SIZE = 16 * 1024
+MAX_SOLUTION_SIZE = 1024 * 1024
+MAX_SOLUTION_TESTS = 32
+# Outputs of a result together, which the backend sends and the browser shows (see maxOutputSize)
+MAX_RESULT_SIZE = 1024 * 1024
 # Secret key that signs the session cookies and the CSRF tokens. Anyone who knows it can log in as
 # any user, so it must be set in config.py: the frontend refuses to start without it or with fewer
 # than 32 characters. make config adds a random one to config.py

@@ -50,12 +50,9 @@ RUN_ACTION = 'run'
 FILES_LINE = 'Files: '
 # File with the test cases that the user wrote for a problem
 TESTS_FILENAME = 'vygoj.json'
-# Test cases of a run, the ones of the problem and the ones that the user wrote, as the backend
-# accepts (MAX_TESTS of backend/src/execution.py), and the length of each field of the test cases of
-# the user. The backend accepts 4096 characters of arguments (MAX_ARGS_LENGTH of
-# problems/problem_controller.py)
-MAX_TESTS = 100
-TEST_FIELDS = { 'args': 4096, 'stdin': 65536, 'stdout': 65536 }
+# Fields of the test cases that the user wrote, texts of up to MAX_SOLUTION_FILE_SIZE bytes each,
+# up to MAX_SOLUTION_TESTS test cases (config.py)
+TEST_FIELDS = ('args', 'stdin', 'stdout')
 FILENAME_PATTERN = re.compile(r'[A-Za-z0-9_-]{1,64}\.[a-z0-9]{1,8}')
 # Prefix of the refs of the branches of the problems
 PROBLEMS_REFS = 'refs/heads/problems/'
@@ -236,19 +233,19 @@ def tests_path(course: str, section_code: str, problem: str) -> str:
     problem in the section of the given code """
     return f'{problem_folder(course, section_code, problem)}/{TESTS_FILENAME}'
 
-def check_tests(tests, count: int = MAX_TESTS) -> list | None:
+def check_tests(tests) -> list | None:
     """ Return the test cases that a user wrote, with only the fields of TEST_FIELDS, or None if
-    they are not a list of up to count objects whose fields are texts within their lengths. They
-    come from the browser, or from the repo """
-    if not isinstance(tests, list) or len(tests) > count:
+    they are not a list of up to MAX_SOLUTION_TESTS objects whose fields are texts of up to
+    MAX_SOLUTION_FILE_SIZE bytes in UTF-8. They come from the browser, or from the repo """
+    if not isinstance(tests, list) or len(tests) > app.config['MAX_SOLUTION_TESTS']:
         return None
     checked = []
     for test in tests:
         if not isinstance(test, dict):
             return None
         fields = { field: test.get(field, '') for field in TEST_FIELDS }
-        if not all(isinstance(value, str) and len(value) <= TEST_FIELDS[field]
-                for field, value in fields.items()):
+        sizes = [vyg.utf8_size(value) for value in fields.values()]
+        if None in sizes or max(sizes) > app.config['MAX_SOLUTION_FILE_SIZE']:
             return None
         checked.append(fields)
     return checked

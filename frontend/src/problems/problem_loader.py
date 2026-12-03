@@ -10,6 +10,7 @@ import threading
 import urllib.parse
 
 import markdown
+from flask import current_app as app
 
 import vyg
 from config_file import ConfigError, is_inside
@@ -20,9 +21,12 @@ from sanitize import sanitize_html
 # Maximum seconds that asciidoctor may spend converting a problem statement to HTML
 ASCIIDOCTOR_TIMEOUT = 30
 
-# Largest file of a problem folder that is loaded, in bytes. Statements, initial codes, and test
-# cases are kept in memory and sent to clients and backends, so huge files are skipped
-MAX_FILE_SIZE = 16 * 2**20
+# Warnings about a problem that stop it from running (run_error() of problem_controller.py): its
+# name is not valid, or its test cases or its initial code exceed the sizes of config.py, which the
+# backends accept. Statements, initial codes, and test cases are kept in memory and sent to clients
+# and backends, so the files beyond those sizes are not loaded
+BLOCKING_WARNINGS = ('invalid_name', 'too_many_tests', 'tests_too_big', 'long_args',
+    'initial_code_too_big', 'long_initial_code')
 
 # Folder with the default code of each language, shown when a problem has no initial code for it.
 # Each file is named after the source file of the backend, e.g. solution.c, Solution.java. It is in
@@ -76,6 +80,8 @@ class ProblemLoader:
                         ProblemLoader.choose_languages(problem, course_languages, config)
                         for code, params in config.warnings:
                             problem.add_warning(code, params)
+                        # The configuration file may set test cases and initial code too
+                        ProblemLoader.check_sizes(problem)
                     else:
                         logger.warning('problem %s: folder out of its course repo', problem.name)
                     # Runs, grades, and student repos keep problems by name, so its professor is
@@ -135,28 +141,29 @@ class ProblemLoader:
         return ProblemLoader.is_inside(problem.get_course().folder, path)
 
     @staticmethod
-    def is_loadable(problem: vyg.Problem, filename: str) -> bool:
-        """ True if the file is a regular file inside the course repo, and it is not too large """
+    def is_loadable(problem: vyg.Problem, filename: str, max_size: int) -> bool:
+        """ True if the file is a regular file inside the course repo of up to max_size bytes.
+        Otherwise, the professor gets a warning, unless the file is missing """
         # A missing file is not loadable, but it is not an error worth logging
         if not os.path.isfile(filename):
             return False
         if not ProblemLoader.is_inside_course(problem, filename):
-            logger.warning('problem %s: skipped %s, out of its course repo', problem.name,
-                os.path.basename(filename))
+            problem.add_warning('outside_repo',
+                {'file': ProblemLoader.file_name(problem, filename)})
             return False
-        if os.path.getsize(filename) > MAX_FILE_SIZE:
-            logger.warning('problem %s: skipped %s, larger than %d bytes', problem.name,
-                os.path.basename(filename), MAX_FILE_SIZE)
+        if os.path.getsize(filename) > max_size:
+            problem.add_warning('too_big', {'file': ProblemLoader.file_name(problem, filename),
+                'size': max_size})
             return False
         return True
 
     @staticmethod
-    def read_file(problem: vyg.Problem, filename: str) -> str:
+    def read_file(problem: vyg.Problem, filename: str, max_size: int) -> str:
         """ Return the text of a file of the problem folder, or an empty string if it cannot be
-        loaded safely. A file that is not UTF-8 gets the replacement character (U+FFFD) for its
-        invalid bytes, and a warning for the professor, so one file never breaks the problem.
-        Line endings are read as \n, also \r\n """
-        if not ProblemLoader.is_loadable(problem, filename):
+        loaded safely (see is_loadable()). A file that is not UTF-8 gets the replacement character
+        (U+FFFD) for its invalid bytes, and a warning for the professor, so one file never breaks
+        the problem. Line endings are read as \n, also \r\n """
+        if not ProblemLoader.is_loadable(problem, filename, max_size):
             return ''
         try:
             with open(filename, encoding='utf-8') as file:
@@ -203,15 +210,17 @@ class ProblemLoader:
         source and the HTML generated from it), so only one file is shown, not all of them """
         if problem.statement:
             return
+        max_size = app.config['MAX_STATEMENT_SIZE']
         converters = {
-            'html': lambda filename: ProblemLoader.read_file(problem, filename),
+            'html': lambda filename: ProblemLoader.read_file(problem, filename, max_size),
             'adoc': lambda filename: ProblemLoader.convert_asciidoc(problem, filename),
-            'md': lambda filename: markdown.markdown(ProblemLoader.read_file(problem, filename)),
+            'md': lambda filename: markdown.markdown(ProblemLoader.read_file(problem, filename,
+                max_size)),
         }
         for extension, convert in converters.items():
             # Sorted, so the chosen file does not depend on the order of the file system
             for filename in sorted(glob.glob(os.path.join(path, f'*.{extension}'))):
-                if ProblemLoader.is_loadable(problem, filename):
+                if ProblemLoader.is_loadable(problem, filename, max_size):
                     problem.statement = convert(filename)
                     return
 
@@ -245,17 +254,25 @@ class ProblemLoader:
     @staticmethod
     def load_initial_code(problem: vyg.Problem, path: str):
         """ Load the initial code of each language from the files of the initial and given
-        folders, unless the configuration file had it """
+        folders, unless the configuration file had it. Files are not read beyond
+        MAX_INITIAL_CODE_SIZE together, and the problem cannot run """
         if len(problem.initialCodeFor) == 0:
             files = (glob.glob(os.path.join(path, 'initial/*')) +
                     glob.glob(os.path.join(path, 'given/*')))
+            room = app.config['MAX_INITIAL_CODE_SIZE']
             for filename in files:
                 # Extract file extension without dot
                 ext = os.path.splitext(filename)[1][1:]
                 # If extension is recognized as a programming language
-                if ext in vyg.LANGUAGE_EXTENSIONS:
+                if ext in vyg.LANGUAGE_EXTENSIONS and os.path.isfile(filename):
+                    room -= os.path.getsize(filename)
+                    if room < 0:
+                        problem.add_warning('initial_code_too_big',
+                            {'size': app.config['MAX_INITIAL_CODE_SIZE']})
+                        return
                     language = vyg.LANGUAGE_EXTENSIONS.get(ext)
-                    initial_code = ProblemLoader.read_file(problem, filename)
+                    initial_code = ProblemLoader.read_file(problem, filename,
+                        app.config['MAX_INITIAL_CODE_SIZE'])
                     # TODO(jhc): support multi-file initial codes
                     if language in problem.initialCodeFor:
                         problem.initialCodeFor[language] += '\n' + initial_code
@@ -295,7 +312,8 @@ class ProblemLoader:
     @staticmethod
     def load_test_cases(problem: vyg.Problem, path: str, config: ProblemConfig):
         """ Load the test cases from the problem folder, with the settings of the configuration
-        file for each one """
+        file for each one. Files are not read beyond MAX_PROBLEM_SIZE together, nor beyond one
+        test case more than MAX_PROBLEM_TESTS, and the problem cannot run (check_sizes()) """
         if len(problem.tests) > 0:
             return  # Test cases are already loaded
         # TODO(jhc): implement test case generators
@@ -303,7 +321,10 @@ class ProblemLoader:
         # correspondent tests/output<number>.txt file, and the optional args<number>.txt and
         # error<number>.txt files, and append a test case {'args', 'stdin', 'stdout', 'stderr'}
         input_files = sorted(glob.glob(os.path.join(path, 'tests/input*.txt')))
+        room = app.config['MAX_PROBLEM_SIZE']
         for input_file in input_files:
+            if len(problem.tests) > app.config['MAX_PROBLEM_TESTS']:
+                break
             match = re.search(r'input(\d+)\.txt$', input_file)
             if not match:
                 continue
@@ -316,25 +337,62 @@ class ProblemLoader:
                 problem.add_warning('missing_output',
                     { 'file': ProblemLoader.file_name(problem, input_file) })
                 continue
-            input_content = ProblemLoader.read_file(problem, input_file)
-            output_content = ProblemLoader.read_file(problem, output_file)
-            args_content = ProblemLoader.load_test(problem,
-                os.path.join(path, f'tests/args{num}.txt'))
-            error_content = ProblemLoader.load_test(problem,
-                os.path.join(path, f'tests/error{num}.txt'))
+            files = [input_file, output_file] + [os.path.join(path, f'tests/{kind}{num}.txt')
+                for kind in ('args', 'error')]
+            room -= sum(os.path.getsize(file) for file in files if os.path.isfile(file))
+            if room < 0:
+                problem.add_warning('tests_too_big', {'size': app.config['MAX_PROBLEM_SIZE']})
+                break
+            input_content, output_content, args_content, error_content = (
+                ProblemLoader.load_test(problem, file) for file in files)
             # TODO(jhc): if the configuration file has no stdin/stdout, fetch from file
-            json_dict = {
+            problem.tests.append(vyg.TestCase({
                 'args': args_content,
                 'stdin': input_content,
                 'stdout': output_content,
                 'stderr': error_content,
                 'points': 1,
                 **settings,
-            }
-            problem.tests.append(vyg.TestCase(json_dict))
-        config.warn_unused_tests()
+            }))
+        else:
+            # The settings of the test cases that were not read are not unknown
+            config.warn_unused_tests()
 
     @staticmethod
     def load_test(problem: vyg.Problem, file_path: str) -> str:
         """ Load the contents of a file, or return an empty string if the file does not exist """
-        return ProblemLoader.read_file(problem, file_path) if os.path.exists(file_path) else ''
+        return (ProblemLoader.read_file(problem, file_path, app.config['MAX_PROBLEM_SIZE'])
+            if os.path.exists(file_path) else '')
+
+    @staticmethod
+    def check_sizes(problem: vyg.Problem):
+        """ Warn the professor about the test cases and the initial code of the loaded problem,
+        from files or from the configuration file, that the backends do not accept, so it cannot
+        run (BLOCKING_WARNINGS), and about the test cases that are only large """
+        config = app.config
+        if len(problem.tests) > config['MAX_PROBLEM_TESTS']:
+            problem.add_warning('too_many_tests', {'count': config['MAX_PROBLEM_TESTS']})
+        total = 0
+        for number, test in enumerate(problem.tests, 1):
+            sizes = [vyg.utf8_size(text) or 0 for text in (test.args, test.stdin, test.stdout,
+                test.stderr)]
+            if sizes[0] > config['MAX_SOLUTION_FILE_SIZE']:
+                problem.add_warning('long_args', {'test': number,
+                    'size': config['MAX_SOLUTION_FILE_SIZE']})
+            if sum(sizes) > config['TEST_SIZE_WARNING']:
+                problem.add_warning('big_test', {'test': number,
+                    'size': config['TEST_SIZE_WARNING']})
+            total += sum(sizes)
+        # The loader stops reading test files beyond the size, with the same warning
+        codes = [code for code, _ in problem.get_warnings()]
+        if total > config['MAX_PROBLEM_SIZE'] and 'tests_too_big' not in codes:
+            problem.add_warning('tests_too_big', {'size': config['MAX_PROBLEM_SIZE']})
+        sizes = {language: vyg.utf8_size(code) or 0
+            for language, code in problem.initialCodeFor.items()}
+        for language, size in sizes.items():
+            if size > config['MAX_SOLUTION_FILE_SIZE']:
+                problem.add_warning('long_initial_code', {'language': language,
+                    'size': config['MAX_SOLUTION_FILE_SIZE']})
+        if (sum(sizes.values()) > config['MAX_INITIAL_CODE_SIZE']
+                and 'initial_code_too_big' not in codes):
+            problem.add_warning('initial_code_too_big', {'size': config['MAX_INITIAL_CODE_SIZE']})

@@ -45,7 +45,6 @@ import flask
 from flask import current_app as app
 
 import vyg
-from problems.problem_loader import MAX_FILE_SIZE
 from problems.problem_version import problem_location
 from repos.git_repo import GIT_ENV, GIT_OPTIONS
 
@@ -404,7 +403,9 @@ class ProblemFiles:
         with tarfile.open(tar_path) as tar:
             for member in tar:
                 path = os.path.relpath(os.path.normpath(member.name), problem_path)
-                if member.isreg() and member.size <= MAX_FILE_SIZE and is_problem_file(path):
+                # The largest file that a problem loads: one test case may have all its size
+                if (member.isreg() and member.size <= app.config['MAX_PROBLEM_SIZE']
+                        and is_problem_file(path)):
                     with tar.extractfile(member) as source, zip_file.open(
                             zip_info(f'{target}/{path}'), 'w') as destination:
                         shutil.copyfileobj(source, destination)

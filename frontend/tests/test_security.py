@@ -234,12 +234,11 @@ def test_files_of_courses_that_the_user_cannot_see(client, student, course_repo)
 
 # Requests -----------------------------------------------------------------------------------------
 
-@pytest.mark.xfail(reason='#177: MAX_CONTENT_LENGTH stays None, request bodies have no limit')
 def test_large_requests_are_rejected(client, student):
-    """ Bodies larger than MAX_CONTENT_LENGTH (1 MiB) are rejected before they are read """
+    """ Bodies larger than MAX_CONTENT_LENGTH (3 MiB) are rejected before they are read (#177) """
     client.login(student)
     response = client.post_json('/problem/CI0112/sum', { 'action': 'run',
-        'files': { 'solution.c': 'x' * 2**20 } })
+        'files': { 'solution.c': 'x' * 3 * 2**20 } })
     assert response.status_code == 413
 
 @pytest.mark.parametrize('url', ['/course/..', '/course/CI0112%2F..', '/course/' + 'x' * 5000,

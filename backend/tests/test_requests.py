@@ -89,15 +89,12 @@ INVALID = [
     ('too many files', lambda body: body['solution'].update(
         files=files_of(vyg.MAX_SOLUTION_FILES + 1)),
         f'A solution has at most {vyg.MAX_SOLUTION_FILES} files'),
-    ('code too large', lambda body: body['solution'].update(
-        files={'solution.c': 'x' * (vyg.MAX_SOLUTION_BYTES + 1)}),
-        f'Source code exceeds {vyg.MAX_SOLUTION_BYTES} bytes'),
-    ('code too large in UTF-8', lambda body: body['solution'].update(
-        files={'solution.c': 'ñ' * (vyg.MAX_SOLUTION_BYTES // 2 + 1)}),
-        f'Source code exceeds {vyg.MAX_SOLUTION_BYTES} bytes'),
-    ('files too large together', lambda body: body['solution'].update(
-        files=files_of(4, vyg.MAX_SOLUTION_BYTES // 4 + 1)),
-        f'Source code exceeds {vyg.MAX_SOLUTION_BYTES} bytes'),
+    ('file too large', lambda body: body['solution'].update(
+        files={'solution.c': 'x' * (vyg.MAX_SOLUTION_FILE_BYTES + 1)}),
+        f'solution.c exceeds {vyg.MAX_SOLUTION_FILE_BYTES} bytes'),
+    ('file too large in UTF-8', lambda body: body['solution'].update(
+        files={'solution.c': 'ñ' * (vyg.MAX_SOLUTION_FILE_BYTES // 2 + 1)}),
+        f'solution.c exceeds {vyg.MAX_SOLUTION_FILE_BYTES} bytes'),
     ('Alecci of two files', lambda body: body['solution'].update(language='Alecci',
         files={'solution.ale': '', 'other.ale': ''}), 'Invalid file name for Alecci: other.ale'),
     ('languages not list', lambda body: body['problem'].update(languages=5),
@@ -116,17 +113,29 @@ INVALID = [
         'Invalid test case'),
     ('stdout null', lambda body: body['problem']['tests'][0].update(stdout=None),
         'Invalid test case'),
-    ('stdin too large', lambda body: body['problem']['tests'][0].update(
-        stdin='x' * (execution.MAX_TEST_INPUT_BYTES + 1)),
-        f'Test case input exceeds {execution.MAX_TEST_INPUT_BYTES} bytes'),
-    ('stdout too large', lambda body: body['problem']['tests'][0].update(
-        stdout='x' * (execution.MAX_OUTPUT_BYTES + 1)),
-        f'Test case output exceeds {execution.MAX_OUTPUT_BYTES} bytes'),
-    ('stderr too large in UTF-8', lambda body: body['problem']['tests'][0].update(
-        stderr='ñ' * (execution.MAX_OUTPUT_BYTES // 2 + 1)),
-        f'Test case output exceeds {execution.MAX_OUTPUT_BYTES} bytes'),
+    ('test text with a lone surrogate', lambda body: body['problem']['tests'][0].update(
+        stdin='\ud800'), 'Invalid test case'),
+    ('mustContain with a lone surrogate', lambda body: body['problem'].update(
+        mustContain=['\udfff']), 'Invalid problem mustContain'),
+    ('code with a lone surrogate', lambda body: body['solution'].update(
+        files={'solution.c': '\ud800'}), 'Invalid source code'),
+    ('data too large', lambda body: body['problem']['tests'][0].update(
+        stdin='x' * (execution.MAX_DATA_BYTES + 1)),
+        f'Solution and test cases exceed {execution.MAX_DATA_BYTES} bytes'),
+    ('data too large in UTF-8', lambda body: body['problem'].update(tests=[
+        {'stdout': 'ñ' * (execution.MAX_DATA_BYTES // 4 + 1)}] * 2),
+        f'Solution and test cases exceed {execution.MAX_DATA_BYTES} bytes'),
+    ('data too large with the code', lambda body: body.update(
+        solution={'language': 'C', 'files': {'solution.c': 'x' * vyg.MAX_SOLUTION_FILE_BYTES}},
+        problem={**body['problem'], 'tests': [
+            {'stderr': 'x' * (execution.MAX_DATA_BYTES - vyg.MAX_SOLUTION_FILE_BYTES + 1)}]}),
+        f'Solution and test cases exceed {execution.MAX_DATA_BYTES} bytes'),
     ('args too long', lambda body: body['problem']['tests'][0].update(
-        args='x' * (execution.MAX_ARGS_LENGTH + 1)), 'Test case arguments are too long'),
+        args='x' * (execution.MAX_ARGS_BYTES + 1)),
+        f'Test case arguments exceed {execution.MAX_ARGS_BYTES} bytes'),
+    ('args too long in UTF-8', lambda body: body['problem']['tests'][0].update(
+        args='ñ' * (execution.MAX_ARGS_BYTES // 2 + 1)),
+        f'Test case arguments exceed {execution.MAX_ARGS_BYTES} bytes'),
     ('args unbalanced', lambda body: body['problem']['tests'][0].update(args='"a b'),
         'Invalid test case arguments'),
     ('points not number', lambda body: body['problem']['tests'][0].update(points='10'),
@@ -163,7 +172,8 @@ def test_run_rejects_invalid_submissions(post, submission, log_events, spoil, re
     spoil(body)
     response = post(body)
     assert response.status_code == 400
-    assert f'Error: {reason}' in response.text
+    # Plain text, which the frontend shows
+    assert response.mimetype == 'text/plain' and response.text.startswith(reason)
     events = log_events()
     assert [event['event'] for event in events] == ['run_invalid']
     assert events[0]['data']['reason'].startswith(reason)
@@ -183,13 +193,14 @@ def valid_execution(language:str = 'C', files:dict = None, **test) -> execution.
         {'language': language, 'files': files})
 
 @pytest.mark.parametrize('language, files, test', [
-    ('C', {'solution.c': 'x' * vyg.MAX_SOLUTION_BYTES}, {}),
-    ('C', {'solution.c': 'ñ' * (vyg.MAX_SOLUTION_BYTES // 2)}, {}),
-    ('C', files_of(vyg.MAX_SOLUTION_FILES), {}),
-    ('C', None, {'stdin': 'x' * execution.MAX_TEST_INPUT_BYTES}),
-    ('C', None, {'args': 'x' * execution.MAX_ARGS_LENGTH}),
-    ('C', None, {'stdout': 'x' * execution.MAX_OUTPUT_BYTES + '\n'}),
-    ('C', None, {'stderr': '\n ' + 'ñ' * (execution.MAX_OUTPUT_BYTES // 2) + ' \n'}),
+    ('C', {'solution.c': 'x' * vyg.MAX_SOLUTION_FILE_BYTES}, {}),
+    ('C', {'solution.c': 'ñ' * (vyg.MAX_SOLUTION_FILE_BYTES // 2)}, {}),
+    ('C', files_of(vyg.MAX_SOLUTION_FILES, vyg.MAX_SOLUTION_FILE_BYTES), {}),
+    ('C', None, {'stdin': 'x' * execution.MAX_DATA_BYTES}),
+    ('C', None, {'args': 'x' * execution.MAX_ARGS_BYTES}),
+    ('C', None, {'args': 'ñ' * (execution.MAX_ARGS_BYTES // 2)}),
+    ('C', None, {'stdout': 'x' * (execution.MAX_DATA_BYTES - 1) + '\n'}),
+    ('C', None, {'stderr': '\n ' + 'ñ' * (execution.MAX_DATA_BYTES // 2 - 2) + ' \n'}),
     ('C', None, {'points': vyg.MAX_POINTS}),
     ('C', None, {'points': -vyg.MAX_POINTS}),
     ('C', {'tree-1_A.c': '', 'tree.h': '', 'list.c': ''}, {}),
@@ -197,9 +208,9 @@ def valid_execution(language:str = 'C', files:dict = None, **test) -> execution.
     ('Java', {'Tree.java': '', 'Node.java': ''}, {}),
     ('Python', {'main.py': '', 'py_compile.py': ''}, {}),
     ('Alecci', {'tree.ale': ''}, {}),
-], ids=['code at limit', 'UTF-8 code at limit', 'files at limit', 'stdin at limit',
-    'args at limit', 'stdout at limit', 'stderr at limit', 'most points', 'least points',
-    'C files', 'C++ files', 'Java files', 'Python files', 'Alecci file'])
+], ids=['file at limit', 'UTF-8 file at limit', 'files at limit', 'stdin at limit',
+    'args at limit', 'UTF-8 args at limit', 'stdout at limit', 'stderr at limit', 'most points',
+    'least points', 'C files', 'C++ files', 'Java files', 'Python files', 'Alecci file'])
 def test_run_accepts_submissions_at_the_limits(language:str, files:dict, test:dict):
     """ A submission that reaches a limit, or names its files, is accepted """
     valid_execution(language, files, **test)

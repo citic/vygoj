@@ -10,8 +10,10 @@ import vyg
 import execution
 from run_log import log_run, log_submission, parse_context
 
-# Maximum size of a /run request body. Larger requests are rejected with 413
-MAX_REQUEST_BYTES = 16 * 1024 * 1024
+# Maximum size of a /run request body. Larger requests are rejected with 413. JSON escapes new
+# lines, quotes, and backslashes, so the data of a run (execution.MAX_DATA_BYTES) takes up to twice
+# its bytes, and the rest of the problem, the context, and the names of the fields fit in 1 MiB
+MAX_REQUEST_BYTES = 2 * execution.MAX_DATA_BYTES + 1024 * 1024
 
 class Backend:
     """ Backend general controller object """
@@ -61,7 +63,8 @@ def run_solution():
     which chooses the month of its files in the log """
     arrived = vyg.TsvLog.now()
     if flask.request.mimetype != 'application/json':
-        flask.abort(415, 'Error: content-type must be application/json\n')
+        flask.abort(flask.Response('content-type must be application/json\n', 415,
+            mimetype='text/plain'))
     submission = parse_submission(flask.request.get_data(cache=False))
     if not submission:
         reject_submission({}, 'expected a JSON object with problem and solution objects', arrived)
@@ -86,9 +89,10 @@ def run_solution():
 
 def reject_submission(context:dict, reason:str, arrived:datetime.datetime):
     """ Log the invalid submission that arrived at the given moment with the reason, and answer it
-    with HTTP 400 """
+    with HTTP 400 and the reason as plain text, which the frontend shows: it is written by the
+    backend, and it does not reveal details """
     log_submission('run_invalid', context, { 'reason': reason }, arrived)
-    flask.abort(400, f'Error: {reason}\n')
+    flask.abort(flask.Response(f'{reason}\n', 400, mimetype='text/plain'))
 
 def parse_submission(body:bytes):
     """ Return the submission dictionary with problem and solution dictionaries, or None if body

@@ -83,8 +83,8 @@ improve isolation, and must never let a submission crash or exhaust the backend 
   Never pass `privileged=True`. `put_archive` cannot write into a tmpfs, so `/home/student` stays
   on the container's writable layer (bounded by the `fsize` ulimit).
 - Every command run in the container goes through `_run_in_container(argv, timeout)`: `argv` is a
-  list (never a shell string), it always gets a timeout, and its output is capped at
-  `MAX_OUTPUT_BYTES` before decoding.
+  list (never a shell string), it always gets a timeout, and its output is capped before
+  decoding (`MAX_OUTPUT_BYTES`, or the expected output of a test case and `MAX_OUTPUT_BYTES` more).
 - Never interpolate student-controlled data (code, test input, file names, language names) into
   shell commands. Write data to files copied with `put_archive`, use fixed file names or the
   names of solution files that `vyg.solution_files_error()` checked, and accept only whitelisted

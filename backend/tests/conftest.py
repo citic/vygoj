@@ -108,8 +108,13 @@ def submission(solution, language:str = 'C', tests:list = None, context:dict = N
 def post_json(client, body) -> 'flask.Response':
     """ Send the body to /run as JSON, and return the response. The json argument of the test
     client sorts the keys of objects, but the first file of a solution is its main file, so the
-    order is kept as the frontend does """
-    return client.post('/run', data=json.dumps(body), content_type='application/json')
+    order is kept as the frontend does. The characters beyond ASCII go as they are, as the
+    frontend sends them, except in a body with lone surrogates, which only escapes carry """
+    try:
+        data = json.dumps(body, ensure_ascii=False).encode('utf-8')
+    except UnicodeEncodeError:
+        data = json.dumps(body)
+    return client.post('/run', data=data, content_type='application/json')
 
 @pytest.fixture(name='submission')
 def fixture_submission():

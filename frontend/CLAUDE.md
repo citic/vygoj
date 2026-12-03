@@ -66,7 +66,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   only videos of the content folder). It rewrites relative URLs to the files route of the content.
 - `src/limits.py`: limits of the runs (time, output size). `config.py` sets an absolute range and
   a default per limit (per language if a dictionary), professors choose values in the problem,
-  and `Limits` computes the effective values sent to the backend and the timeouts that follow.
+  and `Limits` computes the effective values sent to the backend and the timeouts that follow. It
+  also checks the sizes of problems, solutions, and results (`SIZE_SETTINGS`, in bytes of UTF-8),
+  whose defaults are the limits of the backends; see "Sizes" in `design/readme.adoc`.
 - `src/sso.py`: single sign-on with OpenID Connect providers (Authlib). `SsoProvider` model
   (`sso_providers` table, configured by administrators in `/admin/users`; client secrets are in
   `SSO_CLIENT_SECRETS` of `config.py`, never in the database), `UserIdentity` (`user_identities`:

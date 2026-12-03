@@ -76,10 +76,11 @@ def test_language_servers_are_optional(tmp_path):
     process = start(tmp_path, LANG_SERVERS=[], LANG_SERVER_SECRET='')
     assert process.returncode == 0, process.stderr
 
-@pytest.mark.xfail(reason='#177: MAX_CONTENT_LENGTH stays None, request bodies have no limit')
 def test_request_size_limit():
-    """ Request bodies are limited to 1 MiB by default (MAX_CONTENT_LENGTH) """
-    assert conftest.app.config['MAX_CONTENT_LENGTH'] == 2**20
+    """ Request bodies are limited to twice the size of a solution, for the escapes of JSON, and
+    1 MiB more (MAX_CONTENT_LENGTH), 3 MiB by default (#177) """
+    config = conftest.app.config
+    assert config['MAX_CONTENT_LENGTH'] == 2 * config['MAX_SOLUTION_SIZE'] + 2**20 == 3 * 2**20
 
 def test_session_cookie_settings():
     """ The session cookie is Secure, HttpOnly, and SameSite=Lax, and CSRF tokens last as long as
