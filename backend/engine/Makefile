@@ -1,4 +1,4 @@
-IMAGE=vygoj-engine# Docker image of the engines, IMAGE in ../src/execution.py
+IMAGE=vygoj-engine# Docker image of the engines, IMAGE in ../src/container.py
 CONTEXT=.# Folder of the Dockerfile of the image
 CONTAINER=$(IMAGE)-interactive
 

@@ -12,12 +12,27 @@ JSON. It must assume that every submitted program is malicious.
   files and the test cases or the input of the student, and an optional `context` that is only
   logged). The problem carries the effective limits chosen by the frontend (`maxDuration`,
   `maxTotalDuration`, `maxOutputSize`); the backend clamps them to its own ranges in
-  `execution.py`.
-- `src/execution.py`: `Execution` class that drives one submission: static checks, container
-  creation, file copy, compilation, test case runs, extra proofs (thread count, sanitizers,
-  linting), and container removal. `LANGUAGE_DEFAULTS` holds the default main file (a solution may
-  rename it), compiler, run command, and lint flags of each language (C, C++, Java, Python,
-  Alecci). `FailedSolution` stops the run as soon as a verdict is known.
+  `submission.py`.
+- Each class of the judge is in its own module of `src/`, named after it in snake_case, with the
+  constants that it uses (see "Classes" in `design/readme.adoc`):
+  - `submission.py`: `Submission`, the problem and the solution of a request, checked (types,
+    sizes, languages), with the test cases to run and the limits of the run clamped to the ranges
+    of the backend. `main.py` builds it, and runs `Execution(submission).execute()`.
+  - `language.py`: `Language`, how the solutions in a language compile, run, and lint, and
+    `LANGUAGES`, with the default main file (a solution may rename it), compiler, run command,
+    and lint flags of each language (C, C++, Java, Python, Alecci).
+  - `execution.py`: `Execution`, which drives one submission: static checks, the container, file
+    copy, compilation, linting, the test cases, and the `ExecutionResult`.
+  - `container.py`: `Container`, the disposable container of the engine (created with its
+    restrictions in a `with` block, and removed when it ends), and the client of Docker.
+  - `deadline.py`: `Deadline`, the total time of the submission, and its watchdog.
+  - `testcase_runner.py`: `TestCaseRunner`, which runs and judges each test case (outputs, exit
+    code, time range, thread count with `gdb`). `testcase_meter.py`: `TestCaseMeter`, its wall
+    time and memory (`/usr/bin/time`) and CPU time. The `testcase_*` names avoid the `test_*.py`
+    pattern of pytest, and their classes set `__test__ = False`.
+  - `bounded_output.py`: `BoundedOutput`, an output kept up to a limit of bytes.
+  - `errors.py`: `InvalidSubmission` (answered with HTTP 400) and `FailedSolution`, which stops
+    the run as soon as a verdict is known.
 - `src/cpu_meter.py`: `CpuMeter`, the CPU time of each test case from `usage_usec` of the cgroup
   of the container (`/sys/fs/cgroup/cpu.stat`, which the solution cannot write), without the CPU
   of the commands around a test case, measured once per submission with an empty program.
@@ -35,11 +50,11 @@ JSON. It must assume that every submitted program is malicious.
 The common `make` rules (root `CLAUDE.md`) serve the backend on `0.0.0.0:9090`. This `Makefile`
 adds `docker` to `DEPS`, uses 8 single-threaded workers (which bound concurrent executions), and
 appends `--capture-output` to `GUNICORN_FLAGS` so `print` output goes to `data/error.log`.
-`make server` and `make service` first run `docker-check`, which imports `execution.py` to stop
+`make server` and `make service` first run `docker-check`, which imports `container.py` to stop
 before starting gunicorn without Docker.
 
 The engine image must exist and Docker must be running before `/run` works
-(`cd engine && make image`). Without Docker, `execution.py` logs that Docker is required and
+(`cd engine && make image`). Without Docker, `container.py` logs that Docker is required and
 exits with status 4 when it is imported (4 stops gunicorn instead of restarting its workers).
 Quick check:
 
@@ -84,15 +99,16 @@ improve isolation, and must never let a submission crash or exhaust the backend 
   `security_opt=['no-new-privileges']`, and read-only file systems with a small writable tmpfs.
   Never pass `privileged=True`. `put_archive` cannot write into a tmpfs, so `/home/student` stays
   on the container's writable layer (bounded by the `fsize` ulimit).
-- Every command run in the container goes through `_run_in_container(argv, timeout)`: `argv` is a
+- Every command run in the container goes through `Container.run(argv, timeout)`: `argv` is a
   list (never a shell string), it always gets a timeout, and its output is capped before
   decoding (`MAX_OUTPUT_BYTES`, or the expected output of a test case and `MAX_OUTPUT_BYTES` more).
 - Never interpolate student-controlled data (code, test input, file names, language names) into
   shell commands. Write data to files copied with `put_archive`, use fixed file names or the
   names of solution files that `vyg.solution_files_error()` checked, and accept only whitelisted
-  values (e.g. languages in `LANGUAGE_DEFAULTS`, tools `asan`/`tsan`/`ubsan`).
+  values (e.g. languages in `LANGUAGES`, tools `asan`/`tsan`/`ubsan`).
 - Validate the `/run` request: correct `Content-Type`, required fields, types, and size limits for
   code and test cases. Reject anything else with a 4xx status, never a 500 with a traceback.
-- Always remove containers in `finally`, even on errors, so they do not pile up.
+- Always remove containers, even on errors, so they do not pile up: create them only in the
+  `with` block of a `Container`, which removes them when it ends.
 - The backend should not be reachable from the Internet; only the frontend calls it. Do not add
   endpoints that execute arbitrary commands or expose Docker.

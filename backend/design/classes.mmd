@@ -1,0 +1,62 @@
+%% Classes of the backend that judge a submission. Each one is in its own module of src/, named
+%% after it in snake_case (Submission in src/submission.py); the exceptions are in src/errors.py
+classDiagram
+    direction LR
+    class Submission {
+        problem
+        solution
+        language
+        tools
+        output_limit
+        total_limit() float
+        wall_time_limit(test_case) float
+        thread_range(test_case) tuple
+    }
+    class Language {
+        compiler
+        run_command
+        for_main_file(main_file) Language
+        compile_command(file_names, tools) list
+        run_argv(args, tools) list
+    }
+    class Execution {
+        result
+        execute() str
+    }
+    class Deadline {
+        time_left(limit) float
+        check(result, pending)
+        watch(on_expire)
+    }
+    class Container {
+        create()
+        run(argv, timeout) tuple
+        kill()
+        remove()
+    }
+    class TestCaseRunner {
+        run(index0, test_case) TestCaseResult
+    }
+    class TestCaseMeter {
+        calibrate()
+        measure(test_result, elapsed)
+    }
+    class CpuMeter {
+        read(cpu_stat)
+        test_case_seconds(cpu_stat) float
+    }
+    class BoundedOutput {
+        append(chunk)
+        text() str
+        truncate(text, limit)$ str
+    }
+    Execution --> Submission : judges
+    Submission --> Language : compiles and runs in
+    Execution --> Container : creates and removes
+    Execution --> Deadline : starts and watches
+    Execution --> TestCaseRunner : runs each test case with
+    TestCaseRunner --> Container : runs the solution in
+    TestCaseRunner --> Deadline : cuts commands to
+    TestCaseRunner --> TestCaseMeter : measures with
+    TestCaseMeter --> CpuMeter : counts CPU with
+    Container ..> BoundedOutput : keeps outputs in

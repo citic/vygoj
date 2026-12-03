@@ -17,7 +17,7 @@ WorkingDirectory=/home/vygoj-backend/vygoj/backend
 # journalctl -u vygoj-backend
 ExecStart=/usr/bin/make service
 # The containers belong to Docker, not to this service, so stopping it does not stop them. Remove
-# the ones that a stopped run left (their label is CONTAINER_LABELS in src/execution.py)
+# the ones that a stopped run left (their label is CONTAINER_LABELS in src/container.py)
 ExecStopPost=/bin/sh -c 'docker ps -aq --filter label=vygoj=engine | xargs -r docker rm -f'
 Restart=on-failure
 RestartSec=5

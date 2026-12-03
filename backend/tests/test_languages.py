@@ -22,7 +22,7 @@ import re
 import pytest
 import vyg
 
-import execution
+from language import LANGUAGES
 
 CASES = pathlib.Path(__file__).parent / 'cases'
 
@@ -31,7 +31,7 @@ def scenarios() -> list:
     params = []
     for folder in sorted(path for path in CASES.iterdir() if path.is_dir()):
         case = json.loads((folder / 'case.json').read_text(encoding='utf-8'))
-        for language, default in execution.LANGUAGE_DEFAULTS.items():
+        for language, default in LANGUAGES.items():
             names = case.get('files', {}).get(language, [default.source_file])
             if not (folder / names[0]).is_file():
                 continue
@@ -71,7 +71,7 @@ def test_scenario(judge, folder:pathlib.Path, case:dict, language:str, names:lis
 def test_every_language_has_a_scenario():
     """ A new language of the backend gets the scenarios of cases/ in its language """
     languages = {values[2] for values in (param.values for param in scenarios())}
-    assert languages == set(execution.LANGUAGE_DEFAULTS)
+    assert languages == set(LANGUAGES)
 
 def test_scenarios_expect_known_statuses():
     """ case.json files use the values of vyg.Status """

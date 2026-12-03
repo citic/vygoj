@@ -77,14 +77,14 @@ DEF_MAX_TOTAL_DURATION = 30
 # Bytes of the standard output and error of each visible test case, and of the compiler output,
 # shown to students (maxOutputSize). Longer outputs end with "(truncated)". Outputs are compared
 # complete, and the output of hidden test cases is never sent. The backends send up to 16 KiB
-# (MAX_SHOWN_OUTPUT_BYTES of backend/src/execution.py). Problems with many visible test cases show
+# (MAX_SHOWN_OUTPUT_BYTES of backend/src/submission.py). Problems with many visible test cases show
 # less of each output, so their results fit in MAX_RESULT_SIZE
 ABS_MIN_OUTPUT_SIZE = 0
 ABS_MAX_OUTPUT_SIZE = 16 * 1024
 DEF_MAX_OUTPUT_SIZE = 16 * 1024
 # Sizes of problems, solutions, and results, in bytes of UTF-8. Larger ones would take the memory
 # of the servers, the network, and the disks of the repos and the logs. The backends accept these
-# values (MAX_* of backend/src/execution.py and of common/vyg/constants.py), so larger ones need
+# values (MAX_* of backend/src/submission.py and of common/vyg/constants.py), so larger ones need
 # them changed there too. Each one must be an integer greater than 0
 # Test cases of a problem: how many, and their files together (arguments, input, and expected
 # output and error). A problem with more cannot run, and its professor sees a warning. A test case

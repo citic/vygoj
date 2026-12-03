@@ -7,13 +7,15 @@ import time
 import flask
 import vyg
 
-import execution
+from errors import InvalidSubmission
+from execution import Execution
 from run_log import log_run, log_submission, parse_context
+from submission import MAX_DATA_BYTES, Submission
 
 # Maximum size of a /run request body. Larger requests are rejected with 413. JSON escapes new
-# lines, quotes, and backslashes, so the data of a run (execution.MAX_DATA_BYTES) takes up to twice
-# its bytes, and the rest of the problem, the context, and the names of the fields fit in 1 MiB
-MAX_REQUEST_BYTES = 2 * execution.MAX_DATA_BYTES + 1024 * 1024
+# lines, quotes, and backslashes, so the data of a run (MAX_DATA_BYTES) takes up to twice its
+# bytes, and the rest of the problem, the context, and the names of the fields fit in 1 MiB
+MAX_REQUEST_BYTES = 2 * MAX_DATA_BYTES + 1024 * 1024
 
 class Backend:
     """ Backend general controller object """
@@ -65,16 +67,16 @@ def run_solution():
     if flask.request.mimetype != 'application/json':
         flask.abort(flask.Response('content-type must be application/json\n', 415,
             mimetype='text/plain'))
-    submission = parse_submission(flask.request.get_data(cache=False))
-    if not submission:
+    body = parse_body(flask.request.get_data(cache=False))
+    if not body:
         reject_submission({}, 'expected a JSON object with problem and solution objects', arrived)
-    context = parse_context(submission.get('context'))
+    context = parse_context(body.get('context'))
     if context is None:
         reject_submission({}, 'context must be an object of up to 32 short texts or numbers',
             arrived)
     try:
-        job = execution.Execution(submission['problem'], submission['solution'])
-    except execution.InvalidSubmission as error:
+        job = Execution(Submission(body['problem'], body['solution']))
+    except InvalidSubmission as error:
         # The message of InvalidSubmission is written by the backend and does not reveal details
         reject_submission(context, str(error), arrived)
     Backend.job_count += 1
@@ -83,7 +85,8 @@ def run_solution():
         result = job.execute()
     finally:
         Backend.job_count -= 1
-    log_run(context, job.solution.files, { 'language': job.language,
+    solution = job.submission.solution
+    log_run(context, solution.files, { 'language': solution.language,
         'duration': round(time.monotonic() - start, 3) }, result, arrived)
     return flask.Response(result, mimetype='application/json')
 
@@ -94,15 +97,15 @@ def reject_submission(context:dict, reason:str, arrived:datetime.datetime):
     log_submission('run_invalid', context, { 'reason': reason }, arrived)
     flask.abort(flask.Response(f'{reason}\n', 400, mimetype='text/plain'))
 
-def parse_submission(body:bytes):
-    """ Return the submission dictionary with problem and solution dictionaries, or None if body
-        is malformed """
+def parse_body(data:bytes):
+    """ Return the body of a /run request, a dictionary with problem and solution dictionaries,
+        or None if data is malformed """
     try:
-        submission = json.loads(body)
+        body = json.loads(data)
     except (ValueError, RecursionError):
         # Invalid JSON or UTF-8, or nesting too deep
         return None
-    if (isinstance(submission, dict) and isinstance(submission.get('problem'), dict)
-            and isinstance(submission.get('solution'), dict)):
-        return submission
+    if (isinstance(body, dict) and isinstance(body.get('problem'), dict)
+            and isinstance(body.get('solution'), dict)):
+        return body
     return None

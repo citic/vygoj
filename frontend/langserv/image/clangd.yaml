@@ -1,5 +1,5 @@
 # Configuration of clangd for the solutions, with the language standards that the backend compiles
-# them with (LANGUAGE_DEFAULTS in backend/src/execution.py)
+# them with (LANGUAGES in backend/src/language.py)
 If:
   PathMatch: .*\.c
 CompileFlags:

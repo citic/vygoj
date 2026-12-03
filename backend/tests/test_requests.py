@@ -6,9 +6,10 @@ import json
 import pytest
 import vyg
 
-import execution
 import main
 import run_log
+from language import LANGUAGES
+from submission import MAX_ARGS_BYTES, MAX_PROBLEM_BYTES, MAX_PROBLEM_TESTS, Submission
 
 def test_status(client):
     """ /status tells that the backend is online, its version, and its running jobs """
@@ -108,8 +109,8 @@ INVALID = [
     ('test not object', lambda body: body['problem'].update(tests=['stdin']),
         'Malformed problem or solution'),
     ('too many tests', lambda body: body['problem'].update(
-        tests=[{}] * (execution.MAX_PROBLEM_TESTS + 1)),
-        f'Problem has more than {execution.MAX_PROBLEM_TESTS} test cases'),
+        tests=[{}] * (MAX_PROBLEM_TESTS + 1)),
+        f'Problem has more than {MAX_PROBLEM_TESTS} test cases'),
     ('stdin not text', lambda body: body['problem']['tests'][0].update(stdin=5),
         'Invalid test case'),
     ('stdout null', lambda body: body['problem']['tests'][0].update(stdout=None),
@@ -121,17 +122,17 @@ INVALID = [
     ('code with a lone surrogate', lambda body: body['solution'].update(
         files={'solution.c': '\ud800'}), 'Invalid source code'),
     ('tests too large', lambda body: body['problem']['tests'][0].update(
-        stdin='x' * (execution.MAX_PROBLEM_BYTES + 1)),
-        f'Test cases of the problem exceed {execution.MAX_PROBLEM_BYTES} bytes'),
+        stdin='x' * (MAX_PROBLEM_BYTES + 1)),
+        f'Test cases of the problem exceed {MAX_PROBLEM_BYTES} bytes'),
     ('tests too large in UTF-8', lambda body: body['problem'].update(tests=[
-        {'stdout': 'ñ' * (execution.MAX_PROBLEM_BYTES // 4 + 1)}] * 2),
-        f'Test cases of the problem exceed {execution.MAX_PROBLEM_BYTES} bytes'),
+        {'stdout': 'ñ' * (MAX_PROBLEM_BYTES // 4 + 1)}] * 2),
+        f'Test cases of the problem exceed {MAX_PROBLEM_BYTES} bytes'),
     ('args too long', lambda body: body['problem']['tests'][0].update(
-        args='x' * (execution.MAX_ARGS_BYTES + 1)),
-        f'Test case arguments exceed {execution.MAX_ARGS_BYTES} bytes'),
+        args='x' * (MAX_ARGS_BYTES + 1)),
+        f'Test case arguments exceed {MAX_ARGS_BYTES} bytes'),
     ('args too long in UTF-8', lambda body: body['problem']['tests'][0].update(
-        args='ñ' * (execution.MAX_ARGS_BYTES // 2 + 1)),
-        f'Test case arguments exceed {execution.MAX_ARGS_BYTES} bytes'),
+        args='ñ' * (MAX_ARGS_BYTES // 2 + 1)),
+        f'Test case arguments exceed {MAX_ARGS_BYTES} bytes'),
     ('args unbalanced', lambda body: body['problem']['tests'][0].update(args='"a b'),
         'Invalid test case arguments'),
     ('points not number', lambda body: body['problem']['tests'][0].update(points='10'),
@@ -208,22 +209,22 @@ def test_run_cuts_the_language_in_its_reason(post, submission, log_events):
     assert post(body).status_code == 400
     assert log_events()[0]['data']['reason'] == 'Not supported language by backend: ' + 'C' * 64
 
-def valid_execution(language:str = 'C', files:dict = None, **test) -> execution.Execution:
-    """ Return the Execution of a submission with the files and a test case of the given fields,
-    which raises InvalidSubmission if it is not valid """
-    files = files or {execution.LANGUAGE_DEFAULTS[language].source_file: ''}
-    return execution.Execution({'languages': [language], 'tests': [test]},
+def valid_submission(language:str = 'C', files:dict = None, **test) -> Submission:
+    """ Return the Submission with the files and a test case of the given fields, which raises
+    InvalidSubmission if it is not valid """
+    files = files or {LANGUAGES[language].source_file: ''}
+    return Submission({'languages': [language], 'tests': [test]},
         {'language': language, 'files': files})
 
 @pytest.mark.parametrize('language, files, test', [
     ('C', {'solution.c': 'x' * vyg.MAX_SOLUTION_FILE_BYTES}, {}),
     ('C', {'solution.c': 'ñ' * (vyg.MAX_SOLUTION_FILE_BYTES // 2)}, {}),
     ('C', files_of(vyg.MAX_SOLUTION_FILES, vyg.MAX_SOLUTION_FILE_BYTES), {}),
-    ('C', None, {'stdin': 'x' * execution.MAX_PROBLEM_BYTES}),
-    ('C', None, {'args': 'x' * execution.MAX_ARGS_BYTES}),
-    ('C', None, {'args': 'ñ' * (execution.MAX_ARGS_BYTES // 2)}),
-    ('C', None, {'stdout': 'x' * (execution.MAX_PROBLEM_BYTES - 1) + '\n'}),
-    ('C', None, {'stderr': '\n ' + 'ñ' * (execution.MAX_PROBLEM_BYTES // 2 - 2) + ' \n'}),
+    ('C', None, {'stdin': 'x' * MAX_PROBLEM_BYTES}),
+    ('C', None, {'args': 'x' * MAX_ARGS_BYTES}),
+    ('C', None, {'args': 'ñ' * (MAX_ARGS_BYTES // 2)}),
+    ('C', None, {'stdout': 'x' * (MAX_PROBLEM_BYTES - 1) + '\n'}),
+    ('C', None, {'stderr': '\n ' + 'ñ' * (MAX_PROBLEM_BYTES // 2 - 2) + ' \n'}),
     ('C', None, {'points': vyg.MAX_POINTS}),
     ('C', None, {'points': -vyg.MAX_POINTS}),
     ('C', {'tree-1_A.c': '', 'tree.h': '', 'list.c': ''}, {}),
@@ -236,13 +237,13 @@ def valid_execution(language:str = 'C', files:dict = None, **test) -> execution.
     'least points', 'C files', 'C++ files', 'Java files', 'Python files', 'Alecci file'])
 def test_run_accepts_submissions_at_the_limits(language:str, files:dict, test:dict):
     """ A submission that reaches a limit, or names its files, is accepted """
-    valid_execution(language, files, **test)
+    valid_submission(language, files, **test)
 
 def test_run_accepts_the_most_test_cases():
     """ A problem may have MAX_PROBLEM_TESTS test cases, and a solution MAX_SOLUTION_TESTS """
-    job = execution.Execution({'languages': ['C'], 'tests': [{}] * execution.MAX_PROBLEM_TESTS},
+    job = Submission({'languages': ['C'], 'tests': [{}] * MAX_PROBLEM_TESTS},
         {'language': 'C', 'files': {'solution.c': ''}, 'tests': [{}] * vyg.MAX_SOLUTION_TESTS})
-    assert len(job.problem.tests) == execution.MAX_PROBLEM_TESTS + vyg.MAX_SOLUTION_TESTS
+    assert len(job.problem.tests) == MAX_PROBLEM_TESTS + vyg.MAX_SOLUTION_TESTS
 
 def test_run_accepts_a_problem_and_a_solution_at_their_limits():
     """ The test cases of the problem have a budget of bytes, and the solution with the test cases
@@ -250,8 +251,8 @@ def test_run_accepts_a_problem_and_a_solution_at_their_limits():
     files = files_of(vyg.MAX_SOLUTION_FILES, vyg.MAX_SOLUTION_FILE_BYTES)
     tests = [{'stdin': 'x' * vyg.MAX_SOLUTION_FILE_BYTES}] * vyg.MAX_SOLUTION_TESTS
     assert vyg.MAX_SOLUTION_FILE_BYTES * (len(files) + len(tests)) == vyg.MAX_SOLUTION_BYTES
-    problem_tests = [{'stdin': 'x' * execution.MAX_PROBLEM_BYTES}]
-    execution.Execution({'languages': ['C'], 'tests': problem_tests},
+    problem_tests = [{'stdin': 'x' * MAX_PROBLEM_BYTES}]
+    Submission({'languages': ['C'], 'tests': problem_tests},
         {'language': 'C', 'files': files, 'tests': tests})
 
 # Fields of the test cases that the backend runs, compared by the tests below
@@ -262,7 +263,7 @@ def test_tests_of_the_student_follow_the_ones_of_the_problem():
     input, and expected output only: they give no points and are visible. Only the ones without
     an expected output are custom, whose outputs are not compared. The input and arguments of the
     solution are ignored in a problem with test cases """
-    job = execution.Execution({'languages': ['C'], 'tests': [{'stdout': 'a', 'points': 2,
+    job = Submission({'languages': ['C'], 'tests': [{'stdout': 'a', 'points': 2,
         'hidden': True}]}, {'language': 'C', 'files': {'solution.c': ''}, 'stdin': 'free',
         'tests': [{'args': 'x', 'stdin': 'b', 'stdout': 'c', 'points': 5, 'hidden': True,
         'custom': True}, {'stdin': 'd'}]})
@@ -273,7 +274,7 @@ def test_tests_of_the_student_follow_the_ones_of_the_problem():
 def test_problem_without_tests_runs_the_input_of_the_solution():
     """ A problem without test cases runs a custom one with the input and arguments of the
     solution, followed by the test cases of the student """
-    job = execution.Execution({'languages': ['C']}, {'language': 'C', 'files': {'solution.c': ''},
+    job = Submission({'languages': ['C']}, {'language': 'C', 'files': {'solution.c': ''},
         'stdin': 'in', 'args': 'a b', 'tests': [{'stdout': 'c'}]})
     assert [tuple(getattr(test, field) for field in RUN_FIELDS) for test in job.problem.tests] == [
         ('a b', 'in', '', 0, False, True), ('', '', 'c', 0, False, False)]

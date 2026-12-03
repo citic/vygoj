@@ -8,10 +8,12 @@ import os
 import pytest
 import vyg
 
-import execution
+from bounded_output import MAX_OUTPUT_BYTES, TRUNCATED_MARK
+from submission import (MAX_PROBLEM_BYTES, MAX_PROBLEM_TESTS, MAX_SHOWN_OUTPUT_BYTES,
+    MAX_TOTAL_DURATION)
 
 # Bytes of the test cases of a problem (MAX_PROBLEM_SIZE of the config.py of the frontend)
-PROBLEM_BYTES = execution.MAX_PROBLEM_BYTES
+PROBLEM_BYTES = MAX_PROBLEM_BYTES
 
 def test_largest_code(judge):
     """ A file of almost MAX_SOLUTION_FILE_BYTES is copied, compiled, and run """
@@ -53,14 +55,14 @@ def test_most_test_cases(judge):
     of them, and only the ones of the problem give points """
     code = '#include <stdio.h>\n\nint main(int argc, char* argv[]) {\n  puts(argv[1]);\n}\n'
     tests = [{'args': str(index), 'stdout': str(index), 'points': 1}
-        for index in range(execution.MAX_PROBLEM_TESTS)]
+        for index in range(MAX_PROBLEM_TESTS)]
     own_tests = [{'args': str(index), 'stdout': str(index)} for index in range(
         vyg.MAX_SOLUTION_TESTS)]
     result = judge(code, tests=tests, student={'tests': own_tests},
-        maxTotalDuration=execution.MAX_TOTAL_DURATION)
-    count = execution.MAX_PROBLEM_TESTS + vyg.MAX_SOLUTION_TESTS
+        maxTotalDuration=MAX_TOTAL_DURATION)
+    count = MAX_PROBLEM_TESTS + vyg.MAX_SOLUTION_TESTS
     assert (result.status, result.passedTestCount, len(result.results), result.points) == (
-        vyg.Status.PASSED, count, count, execution.MAX_PROBLEM_TESTS)
+        vyg.Status.PASSED, count, count, MAX_PROBLEM_TESTS)
 
 def open_descriptors() -> int:
     """ Return the count of files and sockets open by this process """
@@ -107,7 +109,7 @@ def test_output_flood(judge, args:str, max_duration:float, status:vyg.Status):
     limit """
     result = judge(FLOOD, tests=[{'args': args}], maxOutputSize=100, maxDuration=max_duration)
     assert result.status == status
-    assert result.results[0].stdout == 'x' * 100 + execution.TRUNCATED_MARK
+    assert result.results[0].stdout == 'x' * 100 + TRUNCATED_MARK
 
 def test_invalid_utf8_output(judge):
     """ An output that is not valid UTF-8 is replaced and sent as valid JSON """
@@ -135,8 +137,8 @@ def test_output_longer_than_kept(judge, rest:str):
     wrong, though the backend keeps only the bytes of the expected output and MAX_OUTPUT_BYTES, and
     its output is shown truncated """
     size = 1000
-    result = judge(PRINT_AS, tests=[{'args': f'{size + execution.MAX_OUTPUT_BYTES} {rest}',
-        'stdout': 'a' * size}], maxOutputSize=execution.MAX_SHOWN_OUTPUT_BYTES)
+    result = judge(PRINT_AS, tests=[{'args': f'{size + MAX_OUTPUT_BYTES} {rest}',
+        'stdout': 'a' * size}], maxOutputSize=MAX_SHOWN_OUTPUT_BYTES)
     assert (result.status, result.results[0].message) == (vyg.Status.WRONG, 'Wrong stdout')
-    assert result.results[0].stdout == ('a' * execution.MAX_SHOWN_OUTPUT_BYTES
-        + execution.TRUNCATED_MARK)
+    assert result.results[0].stdout == ('a' * MAX_SHOWN_OUTPUT_BYTES
+        + TRUNCATED_MARK)

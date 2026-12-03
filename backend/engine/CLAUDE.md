@@ -1,7 +1,7 @@
 # VygOJ code execution engine (Docker image)
 
 The engine is the Docker image in which the backend compiles and runs students' solutions. The
-backend (`../src/execution.py`, Python with the `docker` SDK) creates one container per
+backend (`../src/container.py`, Python with the `docker` SDK) creates one container per
 submission from this image, runs every command through `docker exec`, and destroys the container
 afterwards. The parent `backend/CLAUDE.md` also applies here.
 
@@ -18,7 +18,7 @@ afterwards. The parent `backend/CLAUDE.md` also applies here.
   "Dependencies" in the root `readme.adoc`), so the rules never need `sudo`.
 
 The image name `vygoj-engine` is a contract between this `Makefile` (`IMAGE=vygoj-engine`) and
-`IMAGE` in `../src/execution.py`. Change both together. The `LABEL vygoj=engine` of the
+`IMAGE` in `../src/container.py`. Change both together. The `LABEL vygoj=engine` of the
 `Dockerfile` lets `make rebuild` remove only the old images of VygOJ.
 
 ## Commands
@@ -56,5 +56,5 @@ an attack platform and harmless to the host:
 - Prefer pinning the base image (e.g. `debian:<release>-slim`) over `debian:latest` so builds are
   reproducible, and rebuild regularly to receive security updates.
 - Resource limits (memory, CPU, processes, time) are applied by the backend when creating the
-  container; do not weaken them, and document in `../src/execution.py` any tool that needs
+  container; do not weaken them, and document in `../src/container.py` any tool that needs
   extra permissions (e.g. `linux-perf` with `kernel.perf_event_paranoid`).

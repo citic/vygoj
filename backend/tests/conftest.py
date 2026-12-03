@@ -26,10 +26,11 @@ def docker_client():
 
 DOCKER = docker_client()
 
-# execution.py connects to Docker when it is imported, and exits if Docker is not running. Without
+# container.py connects to Docker when it is imported, and exits if Docker is not running. Without
 # Docker, a fake client lets the tests that run no solution import it
 with contextlib.nullcontext() if DOCKER else unittest.mock.patch('docker.from_env'):
-    import execution # pylint: disable=wrong-import-position
+    from container import CONTAINER_LABELS, IMAGE # pylint: disable=wrong-import-position
+    from language import LANGUAGES # pylint: disable=wrong-import-position
     import main # pylint: disable=wrong-import-position
     import run_log # pylint: disable=wrong-import-position
 
@@ -42,7 +43,7 @@ def pytest_collection_finish(session):
     engine is not built. A pytest.exit() in a fixture would show a traceback of pytest """
     if DOCKER and any(item.get_closest_marker('docker') for item in session.items) \
             and not engine_image_exists():
-        pytest.exit(f'Build the image {execution.IMAGE} first: make image in the root folder',
+        pytest.exit(f'Build the image {IMAGE} first: make image in the root folder',
             returncode=4)
 
 @pytest.hookimpl(tryfirst=True)
@@ -76,14 +77,14 @@ def fixture_log_events():
 def engine_image_exists() -> bool:
     """ True if the engine image is built. Asked once per test session """
     try:
-        DOCKER.images.get(execution.IMAGE)
+        DOCKER.images.get(IMAGE)
         return True
     except docker.errors.ImageNotFound:
         return False
 
 def engine_containers() -> set:
     """ Return the ids of the containers that the backend creates, running or not """
-    labels = [f'{name}={value}' for name, value in execution.CONTAINER_LABELS.items()]
+    labels = [f'{name}={value}' for name, value in CONTAINER_LABELS.items()]
     return {container.id for container in DOCKER.containers.list(all=True, sparse=True,
         filters={'label': labels})}
 
@@ -96,7 +97,7 @@ def submission(solution, language:str = 'C', tests:list = None, context:dict = N
     cases of the student {'tests': [...]}. The problem allows only the language and sends the
     output size of the frontend, unless they are given """
     if isinstance(solution, str):
-        solution = {execution.LANGUAGE_DEFAULTS[language].source_file: solution}
+        solution = {LANGUAGES[language].source_file: solution}
     body = {
         'problem': {'languages': [language], 'maxOutputSize': OUTPUT_SIZE,
             'tests': [{}] if tests is None else tests, **problem},

@@ -33,7 +33,7 @@ JSON_ESCAPE_BYTES = 6
 BACKEND_CONNECT_TIMEOUT = 5
 # Seconds that a backend may answer after the maxTotalDuration of the submission: it creates and
 # removes the container, and stops the last command. Longer than DEADLINE_GRACE in
-# backend/src/execution.py
+# backend/src/deadline.py
 BACKEND_GRACE = 30
 # Extra seconds that the browser waits for the frontend, beyond the frontend waiting the backend
 CLIENT_GRACE = 10

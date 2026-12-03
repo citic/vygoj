@@ -597,7 +597,7 @@ The browser never waits forever, and it always gets an answer before giving up. 
 [[sizes]]
 === Sizes
 
-Problems come from course repos and solutions from students, so the judge bounds their sizes before they take the memory of the servers, the network, the disks of the repos and the logs, or the time of the runs. Sizes are bytes of UTF-8 (`vyg.utf8_size()`, which also rejects texts with lone surrogates, which UTF-8 cannot carry). The administrator sets them in `config.py` (`SIZE_SETTINGS` in `src/limits.py`, explained in `config/defaults.py` and in the link:../readme.adoc#sizes[readme]); the frontend does not start if one is not an integer greater than 0. Their defaults are the limits of the backends (`MAX_*` of `backend/src/execution.py` and of `common/vyg/constants.py`, which `tests/test_consistency.py` compares), so larger values need the backends changed too.
+Problems come from course repos and solutions from students, so the judge bounds their sizes before they take the memory of the servers, the network, the disks of the repos and the logs, or the time of the runs. Sizes are bytes of UTF-8 (`vyg.utf8_size()`, which also rejects texts with lone surrogates, which UTF-8 cannot carry). The administrator sets them in `config.py` (`SIZE_SETTINGS` in `src/limits.py`, explained in `config/defaults.py` and in the link:../readme.adoc#sizes[readme]); the frontend does not start if one is not an integer greater than 0. Their defaults are the limits of the backends (`MAX_*` of `backend/src/submission.py` and of `common/vyg/constants.py`, which `tests/test_consistency.py` compares), so larger values need the backends changed too.
 
 [cols="2,1,4",options="header"]
 |===

@@ -1,5 +1,5 @@
 # Inherit the official Debian image as the base. The release is pinned for reproducible builds;
-# rebuild the image regularly (make rebuild) to receive security updates, also in execution.py
+# rebuild the image regularly (make rebuild) to receive security updates, also in container.py
 FROM debian:trixie
 # make rebuild removes the old images with this label (common/docker.mk)
 LABEL vygoj=engine
@@ -38,7 +38,7 @@ RUN python3 -m venv /opt/alecci && \
 RUN chmod 0711 /usr/bin/gdb
 
 # Create a non-root user to run students' solutions, without extra groups. The uid is fixed
-# because the backend gives it the ownership of the copied files (STUDENT_UID in execution.py)
+# because the backend gives it the ownership of the copied files (STUDENT_UID in container.py)
 RUN useradd -m -u 1000 -s /bin/bash student
 
 # Switch to the student user

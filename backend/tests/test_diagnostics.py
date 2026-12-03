@@ -8,7 +8,8 @@ import textwrap
 import pytest
 import vyg
 
-import execution
+from bounded_output import TRUNCATED_MARK
+from execution import Execution
 
 def c_program(body:str, includes:str = 'stdio.h') -> str:
     """ Return a C program with the given body of main and the given headers """
@@ -311,9 +312,9 @@ def test_outputs_are_truncated(judge):
         'int unused1, unused2, unused3, unused4;\nreturn 0;')
     result = judge(code, tests=[{'stdout': 'x' * 1000}], maxOutputSize=100)
     assert result.status == vyg.Status.PASSED
-    assert result.results[0].stdout == 'x' * 100 + execution.TRUNCATED_MARK
-    assert len(result.compileOutput) <= 100 + len(execution.TRUNCATED_MARK)
-    assert result.compileOutput.endswith(execution.TRUNCATED_MARK)
+    assert result.results[0].stdout == 'x' * 100 + TRUNCATED_MARK
+    assert len(result.compileOutput) <= 100 + len(TRUNCATED_MARK)
+    assert result.compileOutput.endswith(TRUNCATED_MARK)
 
 def test_resources_are_measured(judge):
     """ Each test case reports its wall time, CPU time, and maximum memory """
@@ -330,7 +331,7 @@ def test_internal_error(judge, monkeypatch):
     removed (the judge fixture checks it) """
     def fail(_):
         raise RuntimeError('/var/lib/vygoj/secret')
-    monkeypatch.setattr(execution.Execution, '_compile', fail)
+    monkeypatch.setattr(Execution, '_compile', fail)
     result = judge(c_program('return 0;'))
     assert (result.status, result.message) == (vyg.Status.INTERNAL_ERROR,
         'Internal error while running the solution')

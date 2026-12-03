@@ -1,5 +1,5 @@
-%% The backend judges a submission (Execution.execute() in src/execution.py). Any failure stops
-%% the run with its verdict (FailedSolution), and the container is always removed
+%% The backend judges a submission (Execution.execute() in src/execution.py, see classes.mmd). Any
+%% failure stops the run with its verdict (FailedSolution), and the container is always removed
 sequenceDiagram
     autonumber
     participant Frontend
@@ -11,8 +11,8 @@ sequenceDiagram
 
     Frontend->>Main: POST /run {problem, solution, context}
     Main->>Main: check content type, size, JSON, context
-    Main->>Execution: Execution(problem, solution)
-    Note over Execution: validate types, sizes, language,<br>clamp limits, set the deadline
+    Main->>Execution: Execution(Submission(problem, solution))
+    Note over Execution: Submission validates types, sizes, language,<br>and clamps limits; execute() starts the deadline
     Execution->>Execution: static checks (mustContain)
     Execution->>Docker: create container (no network, no capabilities,<br>limits of memory, processes, CPUs, files)
     Execution->>Container: put_archive: solution
@@ -28,7 +28,7 @@ sequenceDiagram
         end
         Execution->>Container: kill processes left in background
     end
-    Execution->>Docker: remove container (finally)
+    Execution->>Docker: remove container (end of its with block)
     Execution-->>Main: ExecutionResult (compact JSON)
     Main->>Log: log_run(context, language, code, result, duration)
     Main-->>Frontend: 200 ExecutionResult

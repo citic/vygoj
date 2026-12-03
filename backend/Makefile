@@ -16,10 +16,10 @@ PYLINT_SRC+=$(wildcard tests/*.py)
 all: debug
 
 # Gunicorn would start without Docker and its workers would fail in the background, so check it
-# first. Without Docker, execution.py prints a message and exits with status 4
+# first. Without Docker, container.py prints a message and exits with status 4
 server service: docker-check
 docker-check: install
-	$(ACT) && cd $(SRC) && python3 -c 'import execution'
+	$(ACT) && cd $(SRC) && python3 -c 'import container'
 
 # make update also rebuilds the image of the engine, for the security updates of its packages
 post-pull: engine-rebuild

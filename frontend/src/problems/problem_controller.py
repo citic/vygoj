@@ -549,7 +549,7 @@ class ProblemController:
             if response.status_code in (400, 413):
                 raise BackendRejected(response)
             response.raise_for_status()
-            # The backend writes UTF-8 JSON, with valid UTF-8 (decode_output() of the backend)
+            # The backend writes UTF-8 JSON, with valid UTF-8 (BoundedOutput.text() of the backend)
             # TODO(jhc): Run the test cases in parallel
             return read_bounded(response, Limits.max_result_json()).decode('utf-8',
                 errors='replace')

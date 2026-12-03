@@ -10,7 +10,7 @@ import time
 import pytest
 import vyg
 
-import execution
+import container
 
 # Seconds that a compile bomb may last: the compile limit and the commands around it
 BOMB_SECONDS = 15
@@ -117,7 +117,7 @@ def test_child_keeps_output_open(judge):
     start = time.monotonic()
     result = judge(code, tests=[{'stdout': 'ok'}], maxDuration=1)
     assert result.status == vyg.Status.PASSED
-    assert time.monotonic() - start < 1 + execution.KILL_GRACE + execution.HANG_GRACE + 5
+    assert time.monotonic() - start < 1 + container.KILL_GRACE + container.HANG_GRACE + 5
 
 # The first test case leaves a process that writes a file later; the second one tells whether it
 # finds that file
@@ -197,18 +197,18 @@ ISOLATION = textwrap.dedent('''\
 def test_isolation(judge):
     """ The solution runs as the student, without capabilities, network, or the socket of Docker,
     with the limits of the container, the UTF-8 locale of the image, and gdb execute-only. The
-    values come from execution.py and engine/Dockerfile, so a change that removes a restriction or
+    values come from container.py and engine/Dockerfile, so a change that removes a restriction or
     the locale fails here (the limits are read from cgroup v2) """
     result = judge(ISOLATION, 'Python', tests=[{'custom': True}])
     report = dict(line.split(' ', 1) for line in result.results[0].stdout.splitlines())
-    memory = int(execution.CONTAINER_MEMORY.rstrip('m')) * 1024 * 1024
+    memory = int(container.CONTAINER_MEMORY.rstrip('m')) * 1024 * 1024
     assert report == {
-        'uid': str(execution.STUDENT_UID), 'CapEff': '0' * 16, 'CapBnd': '0' * 16,
-        'NoNewPrivs': '1', 'network': 'none', 'pids': str(execution.CONTAINER_PIDS),
-        'memory': str(memory), 'swap': '0', 'cpus': f'{execution.CONTAINER_CPUS * 100000}/100000',
-        'fsize': str(execution.CONTAINER_FILE_BYTES),
-        'nofile': str(execution.CONTAINER_OPEN_FILES), 'core': '0',
-        'tmp': str(int(execution.CONTAINER_TMP_SIZE.rstrip('m')) * 1024 * 1024),
+        'uid': str(container.STUDENT_UID), 'CapEff': '0' * 16, 'CapBnd': '0' * 16,
+        'NoNewPrivs': '1', 'network': 'none', 'pids': str(container.CONTAINER_PIDS),
+        'memory': str(memory), 'swap': '0', 'cpus': f'{container.CONTAINER_CPUS * 100000}/100000',
+        'fsize': str(container.CONTAINER_FILE_BYTES),
+        'nofile': str(container.CONTAINER_OPEN_FILES), 'core': '0',
+        'tmp': str(int(container.CONTAINER_TMP_SIZE.rstrip('m')) * 1024 * 1024),
         'docker': 'False',
         'LANG': 'C.UTF-8',
         'gdb_readable': 'False',
