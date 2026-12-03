@@ -62,13 +62,17 @@ class Run(db.Model):
         sent to the backend: its test cases, effective limits, and other fields that judge it, but
         not the statement, so fixing a typo does not make students run their code again. The code
         goes last, and the other parts have no null characters (JSON escapes them), so different
-        submissions cannot have the same text to hash """
+        submissions cannot have the same text to hash. Texts are hashed in UTF-8 without escapes,
+        which would make a problem up to 6 times larger """
         # Sorted keys, so the same problem always gives the same text
-        problem_json = json.dumps(problem_dict, sort_keys=True, separators=(',', ':'))
+        problem_json = json.dumps(problem_dict, sort_keys=True, separators=(',', ':'),
+            ensure_ascii=False)
         # The files keep their order, the main one first
-        files_json = json.dumps(files, separators=(',', ':'))
+        files_json = json.dumps(files, separators=(',', ':'), ensure_ascii=False)
         text = f'{problem_json}\0{language}\0{files_json}'
-        return hashlib.sha256(text.encode('utf-8')).hexdigest()
+        # A text of a course repo may have lone surrogates, which UTF-8 cannot carry, but they
+        # still have bytes to hash
+        return hashlib.sha256(text.encode('utf-8', errors='surrogatepass')).hexdigest()
 
     @staticmethod
     def find_user_id(username: str):

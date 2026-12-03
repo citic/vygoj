@@ -1,4 +1,6 @@
 """ Loads programming problems from the folders of course repositories """
+import collections
+import copy
 import functools
 import glob
 import html
@@ -6,6 +8,7 @@ import logging
 import os
 import re
 import subprocess
+import sys
 import threading
 import urllib.parse
 
@@ -52,10 +55,64 @@ HEADING_TAG_PATTERN = re.compile(r'<(/?)h([1-6])\b', re.IGNORECASE)
 
 logger = logging.getLogger(__name__)
 
-# Problems are shared by the threads of a gunicorn worker. The lock prevents two threads from
-# loading the same problem at once, duplicating its statement or exposing it half loaded. A single
-# lock is enough because each problem is loaded only once per worker process
+# Problems are shared by the threads of a gunicorn worker. The load lock prevents two threads from
+# loading the same problem at once, which would take its memory twice. The cache lock guards the
+# cache of loaded problems, so the threads that use a loaded problem do not wait for a slow load
 _load_lock = threading.Lock()
+_cache_lock = threading.Lock()
+
+class ProblemCache:
+    """ The problems that a worker loaded, with the files of their folders, up to
+    MAX_LOADED_PROBLEMS_SIZE bytes of memory together: the least recently used ones are dropped
+    first, and loaded again from their folders when they are used. Courses keep their problems as
+    their configuration files give them, and the cache keeps a loaded copy of each one, so a dropped
+    copy stays whole for the requests that still use it """
+    # Loaded copies by the problem of the course, as {problem: (copy, bytes)}, the least recently
+    # used first. Each gunicorn worker is a separate process with its own cache
+    loaded = collections.OrderedDict()
+    # Bytes of the loaded copies together
+    size = 0
+
+    @staticmethod
+    def get(problem: vyg.Problem) -> vyg.Problem | None:
+        """ Return the loaded copy of the problem of a course, which becomes the most recently
+        used, or None if the cache does not have it """
+        with _cache_lock:
+            entry = ProblemCache.loaded.get(problem)
+            if entry is None:
+                return None
+            ProblemCache.loaded.move_to_end(problem)
+            return entry[0]
+
+    @staticmethod
+    def put(problem: vyg.Problem, loaded: vyg.Problem):
+        """ Keep the loaded copy of the problem of a course, and drop the least recently used
+        ones beyond MAX_LOADED_PROBLEMS_SIZE. The newest one stays, even if it is larger """
+        size = memory_size(loaded)
+        limit = app.config['MAX_LOADED_PROBLEMS_SIZE']
+        with _cache_lock:
+            old = ProblemCache.loaded.pop(problem, None)
+            ProblemCache.size += size - (old[1] if old else 0)
+            ProblemCache.loaded[problem] = (loaded, size)
+            while ProblemCache.size > limit and len(ProblemCache.loaded) > 1:
+                _, (_, dropped) = ProblemCache.loaded.popitem(last=False)
+                ProblemCache.size -= dropped
+
+    @staticmethod
+    def clear():
+        """ Drop every loaded problem, e.g. between tests """
+        with _cache_lock:
+            ProblemCache.loaded.clear()
+            ProblemCache.size = 0
+
+def memory_size(problem: vyg.Problem) -> int:
+    """ Return the bytes of memory of the texts of a loaded problem, which take almost all of it:
+    its statement, initial code, and test cases """
+    texts = [problem.statement, *problem.initialCodeFor.values()]
+    texts += [text for test in problem.tests
+        for text in (test.args, test.stdin, test.stdout, test.stderr)]
+    # Values of configuration files may have any JSON type
+    return sum(sys.getsizeof(text) for text in texts if isinstance(text, str))
 
 class ProblemLoader:
     """ Fills a vyg.Problem with the files stored in its folder: the configuration file
@@ -63,39 +120,54 @@ class ProblemLoader:
     cases """
 
     @staticmethod
+    def load(problem: vyg.Problem) -> vyg.Problem:
+        """ Return a copy of the problem of a course with the files of its folder loaded, from
+        the cache of this worker (ProblemCache), or else from its folder. The problem of the course
+        is not changed, and the copy must not be changed: other threads may be using it """
+        loaded = ProblemCache.get(problem)
+        if loaded:
+            return loaded
+        with _load_lock:
+            # Another thread may have loaded the problem while this one waited for the lock
+            loaded = ProblemCache.get(problem)
+            if not loaded:
+                # The copy keeps the parent of the problem, so it is still in its course
+                parent = problem.get_parent()
+                loaded = copy.deepcopy(problem, {id(parent): parent})
+                ProblemLoader.load_folder(loaded)
+                ProblemCache.put(problem, loaded)
+        return loaded
+
+    @staticmethod
     def load_folder(problem: vyg.Problem):
-        """ Load problem data from the folder where it is stored """
-        if problem.folder_loaded is False:
-            with _load_lock:
-                # Another thread may have loaded the problem while this one waited for the lock
-                if problem.folder_loaded is False:
-                    path = problem.get_path()
-                    if ProblemLoader.is_inside_course(problem, path):
-                        # The languages that the course sets, or that it inherits from its sections
-                        course_languages = list(problem.languages)
-                        config = ProblemLoader.load_config(problem, path)
-                        ProblemLoader.load_problem_statement(problem, path)
-                        ProblemLoader.load_initial_code(problem, path)
-                        ProblemLoader.load_test_cases(problem, path, config)
-                        ProblemLoader.choose_languages(problem, course_languages, config)
-                        for code, params in config.warnings:
-                            problem.add_warning(code, params)
-                        # The configuration file may set test cases and initial code too
-                        ProblemLoader.check_sizes(problem)
-                    else:
-                        logger.warning('problem %s: folder out of its course repo', problem.name)
-                    # Runs, grades, and student repos keep problems by name, so its professor is
-                    # told that students cannot run it (run_error() of problem_controller.py)
-                    if not NAME_PATTERN.fullmatch(problem.name):
-                        problem.add_warning('invalid_name', {'name': problem.name})
-                    # Sanitize here, also when the folder was not loaded, because the statement
-                    # may come from configuration files too
-                    problem.statement = sanitize_html(problem.statement,
-                        f'{ProblemLoader.page_url(problem)}/files/')
-                    ProblemLoader.take_title(problem)
-                    ProblemLoader.renumber_headings(problem)
-                    # Mark it loaded at the end, so other threads never use a partial problem
-                    problem.folder_loaded = True
+        """ Load problem data from the folder where it is stored. Only load() calls it, on a copy
+        that no other thread sees until it is loaded """
+        path = problem.get_path()
+        if ProblemLoader.is_inside_course(problem, path):
+            # The languages that the course sets, or that it inherits from its sections
+            course_languages = list(problem.languages)
+            config = ProblemLoader.load_config(problem, path)
+            ProblemLoader.load_problem_statement(problem, path)
+            ProblemLoader.load_initial_code(problem, path)
+            ProblemLoader.load_test_cases(problem, path, config)
+            ProblemLoader.choose_languages(problem, course_languages, config)
+            for code, params in config.warnings:
+                problem.add_warning(code, params)
+            # The configuration file may set test cases and initial code too
+            ProblemLoader.check_sizes(problem)
+        else:
+            logger.warning('problem %s: folder out of its course repo', problem.name)
+        # Runs, grades, and student repos keep problems by name, so its professor is told that
+        # students cannot run it (run_error() of problem_controller.py)
+        if not NAME_PATTERN.fullmatch(problem.name):
+            problem.add_warning('invalid_name', {'name': problem.name})
+        # Sanitize here, also when the folder was not loaded, because the statement may come
+        # from configuration files too
+        problem.statement = sanitize_html(problem.statement,
+            f'{ProblemLoader.page_url(problem)}/files/')
+        ProblemLoader.take_title(problem)
+        ProblemLoader.renumber_headings(problem)
+        problem.folder_loaded = True
 
     @staticmethod
     def take_title(problem: vyg.Problem):

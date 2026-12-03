@@ -110,6 +110,11 @@ MAX_SOLUTION_SIZE = 1024 * 1024
 MAX_SOLUTION_TESTS = 32
 # Outputs of a result together, which the backend sends and the browser shows (see maxOutputSize)
 MAX_RESULT_SIZE = 1024 * 1024
+# Bytes of memory of the problems that each gunicorn worker keeps loaded, with their statements,
+# initial codes, and test cases (each one about MAX_PROBLEM_SIZE at most). The least recently used
+# ones are dropped first, and loaded again from their folders when they are used. It must be an
+# integer greater than 0; a value smaller than a problem makes every request load it again
+MAX_LOADED_PROBLEMS_SIZE = 256 * 1024 * 1024
 # Secret key that signs the session cookies and the CSRF tokens. Anyone who knows it can log in as
 # any user, so it must be set in config.py: the frontend refuses to start without it or with fewer
 # than 32 characters. make config adds a random one to config.py

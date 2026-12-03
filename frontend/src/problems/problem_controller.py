@@ -628,8 +628,7 @@ def fetch_problem_version(course_name: str, problem_name: str) -> tuple:
     problem = course.find_symbol(problem_name)
     if not problem or not isinstance(problem, vyg.Problem):
         flask.abort(404)
-    ProblemLoader.load_folder(problem)
-    return problem, section_code
+    return ProblemLoader.load(problem), section_code
 
 def store_grade(problem: vyg.Problem, backend_json: str) -> str:
     """ Return the ExecutionResult in JSON that the backend answered for a run of the problem,

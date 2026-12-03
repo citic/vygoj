@@ -18,11 +18,12 @@ from limits import Limits
 from problems.problem_config import ProblemConfig
 from problems.problem_controller import (ProblemController, choose_lang_server, excerpt_sizes,
     lang_server_http_url)
-from problems.problem_loader import ProblemLoader
+from problems.problem_loader import ProblemCache, ProblemLoader, memory_size
 from problems.problem_version import problem_location
 from repos.git_repo import check_ssh_url, user_folder
 from repos.professor_repo import folder_of
 from repos.student_repo import check_tests, commit_message
+from runs import Run
 from sanitize import sanitize_html
 from sso import claim, discovery_url, full_name
 from users import (client_translations, font_url, password_stamp, safe_next_url,
@@ -492,6 +493,34 @@ def test_headings_of_statements():
     ProblemLoader.renumber_headings(problem)
     assert problem.statement_title == 'Title & more'
     assert problem.statement == '<h3>A</h3><h4>B</h4><h5>C</h5>'
+
+def test_cache_of_loaded_problems(monkeypatch):
+    """ A worker keeps the loaded problems up to MAX_LOADED_PROBLEMS_SIZE bytes together, and
+    drops the least recently used ones first, but always keeps the newest one """
+    monkeypatch.setattr(ProblemCache, 'loaded', type(ProblemCache.loaded)())
+    monkeypatch.setattr(ProblemCache, 'size', 0)
+    problems = [vyg.Problem({ 'name': f'p{number}' }, None) for number in range(4)]
+    copies = [vyg.Problem({ 'name': f'p{number}', 'statement': 'x' * 1000,
+        'tests': [{ 'stdin': 'ñ' * 100, 'stdout': '😀' }] }, None) for number in range(3)]
+    size = memory_size(copies[0])
+    assert size > 1000 + 100 + 4
+    monkeypatch.setitem(conftest.app.config, 'MAX_LOADED_PROBLEMS_SIZE', 2 * size)
+    ProblemCache.put(problems[0], copies[0])
+    ProblemCache.put(problems[1], copies[1])
+    assert ProblemCache.get(problems[0]) is copies[0]
+    ProblemCache.put(problems[2], copies[2])
+    assert ProblemCache.get(problems[1]) is None and ProblemCache.size == 2 * size
+    assert ProblemCache.get(problems[0]) is copies[0] and ProblemCache.get(problems[2]) is copies[2]
+    larger = vyg.Problem({ 'statement': 'x' * 3 * size }, None)
+    ProblemCache.put(problems[3], larger)
+    assert list(ProblemCache.loaded) == [problems[3]] and ProblemCache.size == memory_size(larger)
+
+def test_submission_hash_of_texts_beyond_ascii():
+    """ Submissions are hashed in UTF-8, also with the lone surrogates of a course repo """
+    files = { 'solution.c': 'int main() {}' }
+    assert (Run.submission_hash({ 'tests': [{ 'stdin': 'ñ' }] }, 'C', files)
+        != Run.submission_hash({ 'tests': [{ 'stdin': 'n' }] }, 'C', files))
+    assert len(Run.submission_hash({ 'tests': [{ 'stdin': '\ud800' }] }, 'C', files)) == 64
 
 # Activity log -------------------------------------------------------------------------------------
 

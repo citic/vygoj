@@ -54,7 +54,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     before it becomes a path.
   - `problem_loader.py`: fills a `vyg.Problem` from its folder in a course repo (configuration
     file, statement rendered from HTML, Asciidoc with `asciidoctor`, or Markdown, initial code, and
-    test cases).
+    test cases). `ProblemLoader.load()` returns a loaded copy of a problem of a course from
+    `ProblemCache`, the loaded problems of each worker, which drops the least recently used ones
+    beyond `MAX_LOADED_PROBLEMS_SIZE` bytes; copies are never changed after their load.
   - `problem_config.py`: `ProblemConfig(ConfigFile)`, the file of a problem folder: checked fields
     of `vyg.Problem`, settings of the test cases of files, and languages, combined with the ones of
     the course by `ProblemLoader.choose_languages()`. The problem page shows the warnings

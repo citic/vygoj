@@ -17,6 +17,7 @@ import conftest
 import support
 import vyg
 from db import db
+from problems.problem_loader import ProblemCache
 from runs import MAX_RUNS_PER_WINDOW, Run
 from users import Progress
 
@@ -551,6 +552,34 @@ def test_statements_larger_than_the_limit(teaching, course_repo, monkeypatch):
     page = teaching.get('/problem/CI0112/sum').text
     assert 'problem.html is larger than 100 bytes, so it was ignored' in page
     assert 'Write the sum of two numbers.' in page
+
+def loaded_problems() -> dict:
+    """ Return the problems that the cache of loaded problems has, as {name: loaded copy} """
+    return { problem.name: loaded for problem, (loaded, _) in ProblemCache.loaded.items() }
+
+def test_loaded_problems_are_copies_in_a_cache(teaching):
+    """ The course keeps its problems as its configuration file gives them, and the requests get
+    the loaded copy of the cache of the worker """
+    assert teaching.get('/problem/CI0112/sum').status_code == 200
+    loaded = loaded_problems()['sum']
+    problem = next(problem for problem in ProblemCache.loaded if problem.name == 'sum')
+    assert loaded.folder_loaded and len(loaded.tests) == 2 and loaded.statement
+    assert not problem.folder_loaded and not problem.tests and not problem.statement
+    assert loaded.get_course() is problem.get_course()
+    assert teaching.get('/problem/CI0112/sum').status_code == 200
+    assert loaded_problems()['sum'] is loaded
+
+def test_problems_dropped_from_the_cache_are_loaded_again(teaching, backend, monkeypatch):
+    """ A worker keeps the loaded problems up to MAX_LOADED_PROBLEMS_SIZE bytes: the least
+    recently used ones are dropped, and loaded again from their folders when they are used """
+    monkeypatch.setitem(app.config, 'MAX_LOADED_PROBLEMS_SIZE', 1)
+    assert teaching.get('/problem/CI0112/sum').status_code == 200
+    first = loaded_problems()['sum']
+    assert teaching.get('/problem/CI0112/echo').status_code == 200
+    assert list(loaded_problems()) == ['echo']
+    assert run(teaching).status_code == 200
+    assert len(backend.submissions[0]['problem']['tests']) == 2
+    assert list(loaded_problems()) == ['sum'] and loaded_problems()['sum'] is not first
 
 # Test cases of the users --------------------------------------------------------------------------
 

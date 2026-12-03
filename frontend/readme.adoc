@@ -106,6 +106,8 @@ Other settings limit the sizes of problems and solutions, in bytes of UTF-8 (eac
 | `MAX_RESULT_SIZE` | Outputs of a run shown to its student, together | 1 MiB
 |===
 
+`MAX_LOADED_PROBLEMS_SIZE` (256 MiB by default) bounds the memory of the problems that each worker of the server keeps loaded, with their statements and test cases, so that the problems run and open faster. When they take more, the problems used least recently are dropped, and read again from their folders the next time somebody opens or runs them. The memory of the frontend grows up to this value times the number of workers (4 by default, `WORKERS` in the `Makefile`).
+
 
 [[running]]
 == Running the server
