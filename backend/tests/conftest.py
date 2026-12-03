@@ -87,19 +87,20 @@ def engine_containers() -> set:
     return {container.id for container in DOCKER.containers.list(all=True, sparse=True,
         filters={'label': labels})}
 
-def submission(solution, language:str = 'C', tests:list = None, context:dict = None,
-        **problem) -> dict:
+def submission(solution, language:str = 'C', tests:list = None, context:dict = None, *,
+        student:dict = None, **problem) -> dict:
     """ Return the body of a /run request with a solution in the language, the given test cases
     (one with empty input and output by default), the context, and the given fields of the problem.
     solution is the code of the main file with its default name (e.g. solution.c), or the files
-    {name: code}, the main one first. The problem allows only the language and sends the output
-    size of the frontend, unless they are given """
+    {name: code}, the main one first. student has the other fields of the solution, e.g. the test
+    cases of the student {'tests': [...]}. The problem allows only the language and sends the
+    output size of the frontend, unless they are given """
     if isinstance(solution, str):
         solution = {execution.LANGUAGE_DEFAULTS[language].source_file: solution}
     body = {
         'problem': {'languages': [language], 'maxOutputSize': OUTPUT_SIZE,
             'tests': [{}] if tests is None else tests, **problem},
-        'solution': {'language': language, 'files': solution},
+        'solution': {'language': language, 'files': solution, **(student or {})},
     }
     if context is not None:
         body['context'] = context
@@ -134,10 +135,10 @@ def fixture_judge():
     it, so do not run the backend in this computer while testing. The image of the engine was
     checked when the tests were collected """
     before = engine_containers()
-    def judge(solution, language:str = 'C', tests:list = None, context:dict = None,
-            **problem) -> vyg.ExecutionResult:
+    def judge(solution, language:str = 'C', tests:list = None, context:dict = None, *,
+            student:dict = None, **problem) -> vyg.ExecutionResult:
         response = post_json(main.app.test_client(),
-            submission(solution, language, tests, context, **problem))
+            submission(solution, language, tests, context, student=student, **problem))
         assert response.status_code == 200, response.text
         return vyg.ExecutionResult(response.get_json())
     yield judge

@@ -1429,13 +1429,7 @@ msgstr ""
 
 #, python-format
 msgid "The input and the arguments are too long: at most %(size)s each"
-msgstr ""
-"La entrada y los argumentos son muy largos: a lo sumo %(size)s cada uno"
-
-#, python-format
-msgid "The input and the arguments have up to %(size)d bytes each"
-msgstr ""
-"La entrada y los argumentos tienen a lo sumo %(size)d bytes cada uno"
+msgstr "La entrada y los argumentos son muy largos: a lo sumo %(size)s cada uno"
 
 msgid ""
 "The longest of the duration is suggested; change it if your institution "
@@ -1527,8 +1521,8 @@ msgid ""
 " runs and the page of the problem: prefer smaller test cases"
 msgstr ""
 "El caso de prueba %(test)s tiene más de %(size)s bytes, lo que hace más "
-"lentas las ejecuciones y la página del problema: prefiera casos de prueba "
-"más pequeños"
+"lentas las ejecuciones y la página del problema: prefiera casos de prueba"
+" más pequeños"
 
 #, python-format
 msgid ""
@@ -1572,8 +1566,8 @@ msgid ""
 "This problem cannot be run because its files exceed the limits of the "
 "judge"
 msgstr ""
-"Este problema no se puede ejecutar porque sus archivos exceden los límites"
-" del juez"
+"Este problema no se puede ejecutar porque sus archivos exceden los "
+"límites del juez"
 
 msgid "This problem cannot be run because its name is not valid"
 msgstr "Este problema no se puede ejecutar porque su nombre no es válido"
@@ -1839,22 +1833,6 @@ msgstr ""
 
 msgid "Your solution"
 msgstr "Su solución"
-
-#, python-format
-msgid ""
-"Your solution, its input, and its test cases have more than %(size)d "
-"bytes together"
-msgstr ""
-"Su solución, su entrada y sus casos de prueba tienen más de %(size)d bytes"
-" en total"
-
-#, python-format
-msgid ""
-"Your test cases do not fit: at most %(count)d, with up to %(size)d bytes "
-"of arguments, input, or expected output each"
-msgstr ""
-"Sus casos de prueba no caben: a lo sumo %(count)d, con hasta %(size)d "
-"bytes de argumentos, de entrada o de salida esperada cada uno"
 
 msgid "a list of test cases or an object of settings"
 msgstr "una lista de casos de prueba o un objeto de ajustes"
@@ -2277,4 +2255,27 @@ msgstr "su repositorio de estudiante es demasiado grande"
 #~ "con hasta %(args)d caracteres de "
 #~ "argumentos y %(text)d de entrada o "
 #~ "salida esperada cada uno"
+
+#~ msgid "The input and the arguments have up to %(size)d bytes each"
+#~ msgstr "La entrada y los argumentos tienen a lo sumo %(size)d bytes cada uno"
+
+#~ msgid ""
+#~ "Your solution, its input, and its "
+#~ "test cases have more than %(size)d "
+#~ "bytes together"
+#~ msgstr ""
+#~ "Su solución, su entrada y sus "
+#~ "casos de prueba tienen más de "
+#~ "%(size)d bytes en total"
+
+#~ msgid ""
+#~ "Your test cases do not fit: at "
+#~ "most %(count)d, with up to %(size)d "
+#~ "bytes of arguments, input, or expected"
+#~ " output each"
+#~ msgstr ""
+#~ "Sus casos de prueba no caben: a"
+#~ " lo sumo %(count)d, con hasta "
+#~ "%(size)d bytes de argumentos, de entrada"
+#~ " o de salida esperada cada uno"
 

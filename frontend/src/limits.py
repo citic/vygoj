@@ -149,11 +149,13 @@ class Limits:
         return JSON_ESCAPE_BYTES * Limits.setting('MAX_RESULT_SIZE') + 2**20
 
     @staticmethod
-    def shown_output_size(problem_dict: dict) -> int:
+    def shown_output_size(problem_dict: dict, solution_tests: int) -> int:
         """ Return the bytes of each output that the backend sends for the problem returned by
-        backend_problem(): its maxOutputSize, cut so that the outputs of all its visible test
+        backend_problem() and a solution of which the backend makes the given count of test cases,
+        which are visible: its maxOutputSize, cut so that the outputs of all the visible test
         cases, stdout and stderr, and the one of the compiler fit in MAX_RESULT_SIZE together """
-        visible = sum(not test.get('hidden') for test in problem_dict.get('tests', ()))
+        visible = solution_tests + sum(not test.get('hidden')
+            for test in problem_dict.get('tests', ()))
         return min(problem_dict.get('maxOutputSize', 0),
             Limits.setting('MAX_RESULT_SIZE') // (2 * visible + 1))
 

@@ -10,9 +10,8 @@ import vyg
 
 import execution
 
-# Bytes of the test cases of a problem, the data of a run that the frontend sends besides the
-# solution of the student (MAX_PROBLEM_SIZE of its config.py)
-PROBLEM_BYTES = execution.MAX_DATA_BYTES - vyg.MAX_SOLUTION_BYTES
+# Bytes of the test cases of a problem (MAX_PROBLEM_SIZE of the config.py of the frontend)
+PROBLEM_BYTES = execution.MAX_PROBLEM_BYTES
 
 def test_largest_code(judge):
     """ A file of almost MAX_SOLUTION_FILE_BYTES is copied, compiled, and run """
@@ -42,20 +41,26 @@ def test_largest_input(judge):
     solution complete """
     code = ('#include <stdio.h>\n\nint main(void) {\n  long count = 0;\n'
         '  while (getchar() != EOF) {\n    ++count;\n  }\n  printf("%ld\\n", count);\n}\n')
-    stdin = ('ñandú\n' * (PROBLEM_BYTES // 8))[:PROBLEM_BYTES]
+    # 'ñandú\n' has 8 bytes, and the expected output, the count of bytes of the input, the last 8
+    stdin = 'ñandú\n' * (PROBLEM_BYTES // 8 - 1)
     size = len(stdin.encode('utf-8'))
-    assert PROBLEM_BYTES - 8 < size <= PROBLEM_BYTES
+    assert size + len(str(size)) == PROBLEM_BYTES
     result = judge(code, tests=[{'stdin': stdin, 'stdout': str(size)}])
     assert result.status == vyg.Status.PASSED
 
 def test_most_test_cases(judge):
-    """ A problem with MAX_TESTS test cases runs all of them """
+    """ A problem with MAX_PROBLEM_TESTS test cases and a solution with MAX_SOLUTION_TESTS run all
+    of them, and only the ones of the problem give points """
     code = '#include <stdio.h>\n\nint main(int argc, char* argv[]) {\n  puts(argv[1]);\n}\n'
     tests = [{'args': str(index), 'stdout': str(index), 'points': 1}
-        for index in range(execution.MAX_TESTS)]
-    result = judge(code, tests=tests, maxTotalDuration=execution.MAX_TOTAL_DURATION)
-    assert (result.status, result.passedTestCount, result.points) == (vyg.Status.PASSED,
-        execution.MAX_TESTS, execution.MAX_TESTS)
+        for index in range(execution.MAX_PROBLEM_TESTS)]
+    own_tests = [{'args': str(index), 'stdout': str(index)} for index in range(
+        vyg.MAX_SOLUTION_TESTS)]
+    result = judge(code, tests=tests, student={'tests': own_tests},
+        maxTotalDuration=execution.MAX_TOTAL_DURATION)
+    count = execution.MAX_PROBLEM_TESTS + vyg.MAX_SOLUTION_TESTS
+    assert (result.status, result.passedTestCount, len(result.results), result.points) == (
+        vyg.Status.PASSED, count, count, execution.MAX_PROBLEM_TESTS)
 
 def open_descriptors() -> int:
     """ Return the count of files and sockets open by this process """

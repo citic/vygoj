@@ -50,9 +50,6 @@ RUN_ACTION = 'run'
 FILES_LINE = 'Files: '
 # File with the test cases that the user wrote for a problem
 TESTS_FILENAME = 'vygoj.json'
-# Fields of the test cases that the user wrote, texts of up to MAX_SOLUTION_FILE_SIZE bytes each,
-# up to MAX_SOLUTION_TESTS test cases (config.py)
-TEST_FIELDS = ('args', 'stdin', 'stdout')
 FILENAME_PATTERN = re.compile(r'[A-Za-z0-9_-]{1,64}\.[a-z0-9]{1,8}')
 # Prefix of the refs of the branches of the problems
 PROBLEMS_REFS = 'refs/heads/problems/'
@@ -234,21 +231,14 @@ def tests_path(course: str, section_code: str, problem: str) -> str:
     return f'{problem_folder(course, section_code, problem)}/{TESTS_FILENAME}'
 
 def check_tests(tests) -> list | None:
-    """ Return the test cases that a user wrote, with only the fields of TEST_FIELDS, or None if
-    they are not a list of up to MAX_SOLUTION_TESTS objects whose fields are texts of up to
-    MAX_SOLUTION_FILE_SIZE bytes in UTF-8. They come from the browser, or from the repo """
-    if not isinstance(tests, list) or len(tests) > app.config['MAX_SOLUTION_TESTS']:
+    """ Return the test cases that a user wrote, with only the fields of vyg.SOLUTION_TEST_FIELDS,
+    or None if they are not valid with the limits of config.py (MAX_SOLUTION_TESTS and
+    MAX_SOLUTION_FILE_SIZE, vyg.solution_tests_error()). They come from the browser, or from the
+    repo """
+    if vyg.solution_tests_error(tests, app.config['MAX_SOLUTION_TESTS'],
+            app.config['MAX_SOLUTION_FILE_SIZE']):
         return None
-    checked = []
-    for test in tests:
-        if not isinstance(test, dict):
-            return None
-        fields = { field: test.get(field, '') for field in TEST_FIELDS }
-        sizes = [vyg.utf8_size(value) for value in fields.values()]
-        if None in sizes or max(sizes) > app.config['MAX_SOLUTION_FILE_SIZE']:
-            return None
-        checked.append(fields)
-    return checked
+    return [{ field: test.get(field, '') for field in vyg.SOLUTION_TEST_FIELDS } for test in tests]
 
 def commit_message(problem: vyg.Problem, section_code: str) -> str:
     """ Return the message of the commit of a run of the problem in the section of the given code:

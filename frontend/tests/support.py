@@ -93,10 +93,13 @@ class Client(flask.testing.FlaskClient):
 # Backend ------------------------------------------------------------------------------------------
 
 def passed_result(submission: dict) -> dict:
-    """ Return the ExecutionResult of a backend that passed every test case of the submission """
-    tests = submission['problem']['tests']
-    return { 'status': vyg.Status.PASSED.value, 'passedTestCount': len(tests),
-        'results': [{ 'status': vyg.Status.PASSED.value, 'wallTime': 0.01 } for _ in tests] }
+    """ Return the ExecutionResult of a backend that passed every test case of the submission: the
+    ones of the problem, or else one with the input of the solution, and the ones of the
+    solution """
+    tests = (len(submission['problem'].get('tests', ())) or 1) + len(
+        submission['solution'].get('tests', ()))
+    return { 'status': vyg.Status.PASSED.value, 'passedTestCount': tests,
+        'results': [{ 'status': vyg.Status.PASSED.value, 'wallTime': 0.01 }] * tests }
 
 class FakeBackend:
     """ Answers the runs that the frontend sends to its backends, in place of requests.post(), and

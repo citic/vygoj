@@ -24,7 +24,7 @@ from sanitize import sanitize_html
 # Maximum seconds that asciidoctor may spend converting a problem statement to HTML
 ASCIIDOCTOR_TIMEOUT = 30
 
-# Warnings about a problem that stop it from running (run_error() of problem_controller.py): its
+# Warnings about a problem that stop it from running (problem_error() of problem_controller.py): its
 # name is not valid, or its test cases or its initial code exceed the sizes of config.py, which the
 # backends accept. Statements, initial codes, and test cases are kept in memory and sent to clients
 # and backends, so the files beyond those sizes are not loaded
@@ -158,7 +158,7 @@ class ProblemLoader:
         else:
             logger.warning('problem %s: folder out of its course repo', problem.name)
         # Runs, grades, and student repos keep problems by name, so its professor is told that
-        # students cannot run it (run_error() of problem_controller.py)
+        # students cannot run it (problem_error() of problem_controller.py)
         if not NAME_PATTERN.fullmatch(problem.name):
             problem.add_warning('invalid_name', {'name': problem.name})
         # Sanitize here, also when the folder was not loaded, because the statement may come

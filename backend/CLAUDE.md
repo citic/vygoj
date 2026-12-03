@@ -8,9 +8,11 @@ JSON. It must assume that every submitted program is malicious.
 ## Layout
 
 - `src/main.py`: Flask app and endpoints: `GET /status` (health and job count) and `POST /run`
-  (JSON body with `problem`, `solution`, and an optional `context` that is only logged). The
-  problem carries the effective limits chosen by the frontend (`maxDuration`, `maxTotalDuration`,
-  `maxOutputSize`); the backend clamps them to its own ranges in `execution.py`.
+  (JSON body with `problem`, which has the test cases of the professor, `solution`, which has the
+  files and the test cases or the input of the student, and an optional `context` that is only
+  logged). The problem carries the effective limits chosen by the frontend (`maxDuration`,
+  `maxTotalDuration`, `maxOutputSize`); the backend clamps them to its own ranges in
+  `execution.py`.
 - `src/execution.py`: `Execution` class that drives one submission: static checks, container
   creation, file copy, compilation, test case runs, extra proofs (thread count, sanitizers,
   linting), and container removal. `LANGUAGE_DEFAULTS` holds the default main file (a solution may

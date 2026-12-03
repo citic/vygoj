@@ -107,8 +107,9 @@ INVALID = [
         'Malformed problem or solution'),
     ('test not object', lambda body: body['problem'].update(tests=['stdin']),
         'Malformed problem or solution'),
-    ('too many tests', lambda body: body['problem'].update(tests=[{}] * (execution.MAX_TESTS + 1)),
-        f'Problem has more than {execution.MAX_TESTS} test cases'),
+    ('too many tests', lambda body: body['problem'].update(
+        tests=[{}] * (execution.MAX_PROBLEM_TESTS + 1)),
+        f'Problem has more than {execution.MAX_PROBLEM_TESTS} test cases'),
     ('stdin not text', lambda body: body['problem']['tests'][0].update(stdin=5),
         'Invalid test case'),
     ('stdout null', lambda body: body['problem']['tests'][0].update(stdout=None),
@@ -119,17 +120,12 @@ INVALID = [
         mustContain=['\udfff']), 'Invalid problem mustContain'),
     ('code with a lone surrogate', lambda body: body['solution'].update(
         files={'solution.c': '\ud800'}), 'Invalid source code'),
-    ('data too large', lambda body: body['problem']['tests'][0].update(
-        stdin='x' * (execution.MAX_DATA_BYTES + 1)),
-        f'Solution and test cases exceed {execution.MAX_DATA_BYTES} bytes'),
-    ('data too large in UTF-8', lambda body: body['problem'].update(tests=[
-        {'stdout': 'ñ' * (execution.MAX_DATA_BYTES // 4 + 1)}] * 2),
-        f'Solution and test cases exceed {execution.MAX_DATA_BYTES} bytes'),
-    ('data too large with the code', lambda body: body.update(
-        solution={'language': 'C', 'files': {'solution.c': 'x' * vyg.MAX_SOLUTION_FILE_BYTES}},
-        problem={**body['problem'], 'tests': [
-            {'stderr': 'x' * (execution.MAX_DATA_BYTES - vyg.MAX_SOLUTION_FILE_BYTES + 1)}]}),
-        f'Solution and test cases exceed {execution.MAX_DATA_BYTES} bytes'),
+    ('tests too large', lambda body: body['problem']['tests'][0].update(
+        stdin='x' * (execution.MAX_PROBLEM_BYTES + 1)),
+        f'Test cases of the problem exceed {execution.MAX_PROBLEM_BYTES} bytes'),
+    ('tests too large in UTF-8', lambda body: body['problem'].update(tests=[
+        {'stdout': 'ñ' * (execution.MAX_PROBLEM_BYTES // 4 + 1)}] * 2),
+        f'Test cases of the problem exceed {execution.MAX_PROBLEM_BYTES} bytes'),
     ('args too long', lambda body: body['problem']['tests'][0].update(
         args='x' * (execution.MAX_ARGS_BYTES + 1)),
         f'Test case arguments exceed {execution.MAX_ARGS_BYTES} bytes'),
@@ -152,6 +148,33 @@ INVALID = [
         points=-vyg.MAX_POINTS - 1), 'Test case points must be a number'),
     ('custom not boolean', lambda body: body['problem']['tests'][0].update(custom='yes'),
         'Invalid test case'),
+    ('input not text', lambda body: body['solution'].update(stdin=['x']),
+        'Invalid input or arguments'),
+    ('input too large', lambda body: body['solution'].update(
+        stdin='ñ' * (vyg.MAX_SOLUTION_FILE_BYTES // 2 + 1)),
+        f'The input and the arguments exceed {vyg.MAX_SOLUTION_FILE_BYTES} bytes each'),
+    ('input args unbalanced', lambda body: body['solution'].update(args='a\\'),
+        'Invalid arguments'),
+    ('student tests not list', lambda body: body['solution'].update(tests={'stdin': ''}),
+        'Invalid test cases of the student'),
+    ('student test not object', lambda body: body['solution'].update(tests=['stdin']),
+        'Invalid test cases of the student'),
+    ('student test not text', lambda body: body['solution'].update(tests=[{'stdout': 5}]),
+        'Invalid test cases of the student'),
+    ('student test with a lone surrogate', lambda body: body['solution'].update(
+        tests=[{'args': '\ud800'}]), 'Invalid test cases of the student'),
+    ('too many student tests', lambda body: body['solution'].update(
+        tests=[{}] * (vyg.MAX_SOLUTION_TESTS + 1)),
+        f'The student has more than {vyg.MAX_SOLUTION_TESTS} test cases'),
+    ('student test too large', lambda body: body['solution'].update(
+        tests=[{'stdin': 'ñ' * (vyg.MAX_SOLUTION_FILE_BYTES // 2 + 1)}]),
+        f'A test case of the student exceeds {vyg.MAX_SOLUTION_FILE_BYTES} bytes'),
+    ('student test args unbalanced', lambda body: body['solution'].update(
+        tests=[{'args': "'a b"}]), 'Invalid arguments in a test case of the student'),
+    ('solution too large', lambda body: body['solution'].update(
+        files=files_of(vyg.MAX_SOLUTION_FILES, vyg.MAX_SOLUTION_FILE_BYTES), args='x',
+        tests=[{'stdin': 'x' * vyg.MAX_SOLUTION_FILE_BYTES}] * vyg.MAX_SOLUTION_TESTS),
+        f'The solution and its test cases exceed {vyg.MAX_SOLUTION_BYTES} bytes'),
     ('context not object', lambda body: body.update(context=['user']), 'context must be'),
     ('context too many fields', lambda body: body.update(
         context={f'field{index}': index for index in range(33)}), 'context must be'),
@@ -196,11 +219,11 @@ def valid_execution(language:str = 'C', files:dict = None, **test) -> execution.
     ('C', {'solution.c': 'x' * vyg.MAX_SOLUTION_FILE_BYTES}, {}),
     ('C', {'solution.c': 'ñ' * (vyg.MAX_SOLUTION_FILE_BYTES // 2)}, {}),
     ('C', files_of(vyg.MAX_SOLUTION_FILES, vyg.MAX_SOLUTION_FILE_BYTES), {}),
-    ('C', None, {'stdin': 'x' * execution.MAX_DATA_BYTES}),
+    ('C', None, {'stdin': 'x' * execution.MAX_PROBLEM_BYTES}),
     ('C', None, {'args': 'x' * execution.MAX_ARGS_BYTES}),
     ('C', None, {'args': 'ñ' * (execution.MAX_ARGS_BYTES // 2)}),
-    ('C', None, {'stdout': 'x' * (execution.MAX_DATA_BYTES - 1) + '\n'}),
-    ('C', None, {'stderr': '\n ' + 'ñ' * (execution.MAX_DATA_BYTES // 2 - 2) + ' \n'}),
+    ('C', None, {'stdout': 'x' * (execution.MAX_PROBLEM_BYTES - 1) + '\n'}),
+    ('C', None, {'stderr': '\n ' + 'ñ' * (execution.MAX_PROBLEM_BYTES // 2 - 2) + ' \n'}),
     ('C', None, {'points': vyg.MAX_POINTS}),
     ('C', None, {'points': -vyg.MAX_POINTS}),
     ('C', {'tree-1_A.c': '', 'tree.h': '', 'list.c': ''}, {}),
@@ -216,9 +239,44 @@ def test_run_accepts_submissions_at_the_limits(language:str, files:dict, test:di
     valid_execution(language, files, **test)
 
 def test_run_accepts_the_most_test_cases():
-    """ A problem may have MAX_TESTS test cases """
-    execution.Execution({'languages': ['C'], 'tests': [{}] * execution.MAX_TESTS},
-        {'language': 'C', 'files': {'solution.c': ''}})
+    """ A problem may have MAX_PROBLEM_TESTS test cases, and a solution MAX_SOLUTION_TESTS """
+    job = execution.Execution({'languages': ['C'], 'tests': [{}] * execution.MAX_PROBLEM_TESTS},
+        {'language': 'C', 'files': {'solution.c': ''}, 'tests': [{}] * vyg.MAX_SOLUTION_TESTS})
+    assert len(job.problem.tests) == execution.MAX_PROBLEM_TESTS + vyg.MAX_SOLUTION_TESTS
+
+def test_run_accepts_a_problem_and_a_solution_at_their_limits():
+    """ The test cases of the problem have a budget of bytes, and the solution with the test cases
+    of the student has another one: both may reach their limits """
+    files = files_of(vyg.MAX_SOLUTION_FILES, vyg.MAX_SOLUTION_FILE_BYTES)
+    tests = [{'stdin': 'x' * vyg.MAX_SOLUTION_FILE_BYTES}] * vyg.MAX_SOLUTION_TESTS
+    assert vyg.MAX_SOLUTION_FILE_BYTES * (len(files) + len(tests)) == vyg.MAX_SOLUTION_BYTES
+    problem_tests = [{'stdin': 'x' * execution.MAX_PROBLEM_BYTES}]
+    execution.Execution({'languages': ['C'], 'tests': problem_tests},
+        {'language': 'C', 'files': files, 'tests': tests})
+
+# Fields of the test cases that the backend runs, compared by the tests below
+RUN_FIELDS = ('args', 'stdin', 'stdout', 'points', 'hidden', 'custom')
+
+def test_tests_of_the_student_follow_the_ones_of_the_problem():
+    """ The test cases of the student run after the ones of the problem, with their arguments,
+    input, and expected output only: they give no points and are visible. Only the ones without
+    an expected output are custom, whose outputs are not compared. The input and arguments of the
+    solution are ignored in a problem with test cases """
+    job = execution.Execution({'languages': ['C'], 'tests': [{'stdout': 'a', 'points': 2,
+        'hidden': True}]}, {'language': 'C', 'files': {'solution.c': ''}, 'stdin': 'free',
+        'tests': [{'args': 'x', 'stdin': 'b', 'stdout': 'c', 'points': 5, 'hidden': True,
+        'custom': True}, {'stdin': 'd'}]})
+    assert [tuple(getattr(test, field) for field in RUN_FIELDS) for test in job.problem.tests] == [
+        ('', '', 'a', 2, True, False), ('x', 'b', 'c', 0, False, False),
+        ('', 'd', '', 0, False, True)]
+
+def test_problem_without_tests_runs_the_input_of_the_solution():
+    """ A problem without test cases runs a custom one with the input and arguments of the
+    solution, followed by the test cases of the student """
+    job = execution.Execution({'languages': ['C']}, {'language': 'C', 'files': {'solution.c': ''},
+        'stdin': 'in', 'args': 'a b', 'tests': [{'stdout': 'c'}]})
+    assert [tuple(getattr(test, field) for field in RUN_FIELDS) for test in job.problem.tests] == [
+        ('a b', 'in', '', 0, False, True), ('', '', 'c', 0, False, False)]
 
 def test_rejected_submission_logs_its_context(post, submission, log_events):
     """ The context of a rejected submission fills the columns of the log, and its other fields

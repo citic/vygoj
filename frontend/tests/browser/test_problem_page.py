@@ -117,9 +117,8 @@ def test_input_of_problems_without_test_cases(page: Page, professor, course_repo
     set_editor_code(page, 'hello\n', 'active_test_input')
     set_editor_code(page, "first\nit's\n", 'args')
     run(page)
-    test = backend.submissions[0]['problem']['tests'][0]
-    assert (test['stdin'], test['args'], test['custom']) == ('hello\n',
-        "'first' 'it'\\''s'", True)
+    solution = backend.submissions[0]['solution']
+    assert (solution['stdin'], solution['args']) == ('hello\n', "'first' 'it'\\''s'")
     assert editor_code(page, 'active_test_user_output') == 'hello\n'
 
 def test_files_of_a_solution(problem_page: Page, backend):
@@ -199,7 +198,7 @@ def test_test_cases_of_the_student(problem_page: Page, backend):
     set_editor_code(problem_page, '11\n', 'active_test_expected_output')
     set_editor_code(problem_page, CODE)
     run(problem_page)
-    assert backend.submissions[0]['problem']['tests'][2]['stdin'] == '5 6\n'
+    assert backend.submissions[0]['solution']['tests'] == [{ 'stdin': '5 6\n', 'stdout': '11\n' }]
     problem_page.reload()
     editor_code(problem_page)
     expect(problem_page.locator('.test_cases [role="tab"]')).to_have_count(3)

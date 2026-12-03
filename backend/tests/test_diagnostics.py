@@ -246,11 +246,26 @@ def test_python_warnings_at_run_time(judge):
     assert 'UserWarning: careful' in test.stderr and 'SyntaxWarning' not in test.stderr
 
 def test_custom_test_cases_are_not_compared(judge):
-    """ The outputs of a test case written by the user are shown, not compared, and its standard
-    error is not a failure """
+    """ The outputs of a custom test case, e.g. one with the input and arguments of the solution in
+    a problem without test cases, are shown, not compared, and its standard error is not a
+    failure """
+    result = judge(OK_AND_STDERR, tests=[], student={'args': 'debug'})
+    test = result.results[0]
+    assert (result.status, test.stdout, test.stderr) == (vyg.Status.PASSED, 'ok', 'debug')
     result = judge(OK_AND_STDERR, tests=[{'args': 'debug', 'stdout': 'other', 'custom': True}])
     test = result.results[0]
     assert (result.status, test.stdout, test.stderr) == (vyg.Status.PASSED, 'ok', 'debug')
+
+def test_test_cases_of_the_student(judge):
+    """ The test cases of the student run after the ones of the problem and give no points. Their
+    outputs are compared only if they have an expected one """
+    tests = [{'args': 'b', 'stdout': 'b', 'points': 5}, {'args': 'c'}, {'args': 'd', 'stdout': 'e'}]
+    result = judge(c_program('puts(argv[1]);'), tests=[{'args': 'a', 'stdout': 'a', 'points': 1}],
+        student={'tests': tests})
+    assert [(test.status, test.stdout) for test in result.results] == [(vyg.Status.PASSED, 'a'),
+        (vyg.Status.PASSED, 'b'), (vyg.Status.PASSED, 'c'), (vyg.Status.WRONG, 'd')]
+    assert (result.status, result.passedTestCount, result.points, result.totalPoints) == (
+        vyg.Status.WRONG, 3, 1, 1)
 
 def test_custom_test_case_that_crashes(judge):
     """ A test case written by the user still fails if its solution crashes """

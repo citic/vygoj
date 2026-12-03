@@ -136,9 +136,10 @@ def test_shown_output_size():
     """ The outputs of the visible test cases, stdout and stderr, and the one of the compiler fit
     in MAX_RESULT_SIZE together, and hidden test cases send no outputs """
     many = { 'maxOutputSize': 16 * 1024, 'tests': [{}] * 131 + [{ 'hidden': True }] * 5 }
-    assert Limits.shown_output_size(many) == 2**20 // 263 == 3986
-    assert Limits.shown_output_size({ **many, 'tests': [{}] * 3 }) == 16 * 1024
-    assert Limits.shown_output_size({ 'tests': [{}] }) == 0
+    assert Limits.shown_output_size(many, 0) == 2**20 // 263 == 3986
+    assert Limits.shown_output_size({ **many, 'tests': [{}] * 99 }, 32) == 3986
+    assert Limits.shown_output_size({ **many, 'tests': [{}] * 3 }, 0) == 16 * 1024
+    assert Limits.shown_output_size({ 'tests': [{}] }, 1) == 0
     # Each output of a result can be a control character, which JSON writes in 6 bytes
     assert Limits.max_result_json() == 7 * 2**20
 
@@ -398,7 +399,7 @@ def test_excerpt_sizes(sizes:list, each:int, total:int, expected:list):
 
 def test_check_tests_of_users():
     """ Test cases of users are a list of up to MAX_SOLUTION_TESTS objects of texts of up to
-    MAX_SOLUTION_FILE_SIZE bytes in UTF-8 """
+    MAX_SOLUTION_FILE_SIZE bytes in UTF-8, whose arguments split as a shell would """
     assert check_tests([{ 'stdin': '1', 'other': 'x' }]) == [{ 'args': '', 'stdin': '1',
         'stdout': '' }]
     assert check_tests([]) == []
@@ -411,6 +412,8 @@ def test_check_tests_of_users():
     assert check_tests([{ 'args': 'a' * (16 * 1024 + 1) }]) is None
     assert check_tests([{ 'stdin': 'ñ' * (8 * 1024 + 1) }]) is None
     assert check_tests([{ 'stdout': 'ñ' * 8 * 1024 }]) is not None
+    assert check_tests([{ 'args': '"a b" c' }]) is not None
+    assert check_tests([{ 'args': '"a b c' }]) is None
 
 def test_commit_message_sanitizes_section_names():
     """ Names of sections in commit messages cannot break their line """
@@ -517,10 +520,21 @@ def test_cache_of_loaded_problems(monkeypatch):
 
 def test_submission_hash_of_texts_beyond_ascii():
     """ Submissions are hashed in UTF-8, also with the lone surrogates of a course repo """
-    files = { 'solution.c': 'int main() {}' }
-    assert (Run.submission_hash({ 'tests': [{ 'stdin': 'ñ' }] }, 'C', files)
-        != Run.submission_hash({ 'tests': [{ 'stdin': 'n' }] }, 'C', files))
-    assert len(Run.submission_hash({ 'tests': [{ 'stdin': '\ud800' }] }, 'C', files)) == 64
+    solution = { 'language': 'C', 'files': { 'solution.c': 'int main() {}' } }
+    assert (Run.submission_hash({ 'tests': [{ 'stdin': 'ñ' }] }, solution)
+        != Run.submission_hash({ 'tests': [{ 'stdin': 'n' }] }, solution))
+    assert len(Run.submission_hash({ 'tests': [{ 'stdin': '\ud800' }] }, solution)) == 64
+
+def test_submission_hash_of_the_test_cases_of_the_student():
+    """ The test cases and the input of the student change the submission, and the order of its
+    files too """
+    problem = { 'tests': [{ 'stdin': '1' }] }
+    solution = { 'language': 'C', 'files': { 'a.c': '', 'b.h': '' } }
+    hashes = { Run.submission_hash(problem, solution),
+        Run.submission_hash(problem, { **solution, 'tests': [{ 'stdin': '1' }] }),
+        Run.submission_hash(problem, { **solution, 'stdin': '1' }),
+        Run.submission_hash(problem, { **solution, 'files': { 'b.h': '', 'a.c': '' } }) }
+    assert len(hashes) == 4
 
 # Activity log -------------------------------------------------------------------------------------
 

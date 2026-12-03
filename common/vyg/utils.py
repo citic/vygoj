@@ -2,10 +2,11 @@
 import fcntl
 import json
 import re
+import shlex
 import time
 
 from vyg.constants import (EXTENSION_LANGUAGES, MAX_SOLUTION_BYTES, MAX_SOLUTION_FILE_BYTES,
-    MAX_SOLUTION_FILES, SOLUTION_EXTENSIONS, Status)
+    MAX_SOLUTION_FILES, MAX_SOLUTION_TESTS, SOLUTION_EXTENSIONS, SOLUTION_TEST_FIELDS, Status)
 
 # Names of the files of a solution: no folders, spaces, or dots but the one of the extension, so
 # they are safe file names in the container, the logs, and the student repo. They never start with
@@ -80,6 +81,65 @@ def solution_files_error(files, language: str, max_files: int = MAX_SOLUTION_FIL
     same_names = len({name.lower() for name in files}) < len(files)
     return ('Two files have the same name' if same_names
         else f'Source code exceeds {max_bytes} bytes' if size > max_bytes else '')
+
+def solution_error(solution, max_files: int = MAX_SOLUTION_FILES,
+        max_file_bytes: int = MAX_SOLUTION_FILE_BYTES, max_bytes: int = MAX_SOLUTION_BYTES,
+        max_tests: int = MAX_SOLUTION_TESTS) -> str:
+    """ Return why a solution, the Message with what its student wrote as it comes in JSON, is not
+    valid, or an empty text if it is valid: its files for its language (solution_files_error()),
+    its input and arguments (for problems without test cases) of up to max_file_bytes each in
+    UTF-8, as a file, that split_args() splits, its test cases (solution_tests_error()), and
+    max_bytes together """
+    error = solution_files_error(solution.files, solution.language, max_files, max_file_bytes,
+        max_bytes)
+    if error:
+        return error
+    sizes = [utf8_size(text) for text in (solution.stdin, solution.args)]
+    if None in sizes:
+        return 'Invalid input or arguments'
+    if max(sizes) > max_file_bytes:
+        return f'The input and the arguments exceed {max_file_bytes} bytes each'
+    if split_args(solution.args) is None:
+        return 'Invalid arguments, e.g. a quote without its pair'
+    # None means a solution without test cases of the student
+    tests = [] if solution.tests is None else solution.tests
+    error = solution_tests_error(tests, max_tests, max_file_bytes)
+    if error:
+        return error
+    sizes += [utf8_size(code) for code in solution.files.values()]
+    sizes += [utf8_size(test.get(field, '')) for test in tests for field in SOLUTION_TEST_FIELDS]
+    return (f'The solution and its test cases exceed {max_bytes} bytes' if sum(sizes) > max_bytes
+        else '')
+
+def solution_tests_error(tests, max_tests: int = MAX_SOLUTION_TESTS,
+        max_file_bytes: int = MAX_SOLUTION_FILE_BYTES) -> str:
+    """ Return why the test cases that a student wrote, [{args, stdin, stdout}, ...] as they come
+    in JSON, are not valid, or an empty text if they are valid: up to max_tests objects, whose
+    fields of SOLUTION_TEST_FIELDS are texts of up to max_file_bytes each in UTF-8, and whose
+    arguments split_args() splits. Other fields are ignored """
+    if not isinstance(tests, list):
+        return 'Invalid test cases of the student'
+    if len(tests) > max_tests:
+        return f'The student has more than {max_tests} test cases'
+    for test in tests:
+        sizes = ([utf8_size(test.get(field, '')) for field in SOLUTION_TEST_FIELDS]
+            if isinstance(test, dict) else [None])
+        if None in sizes:
+            return 'Invalid test cases of the student'
+        if max(sizes) > max_file_bytes:
+            return f'A test case of the student exceeds {max_file_bytes} bytes in a field'
+        if split_args(test.get('args', '')) is None:
+            return 'Invalid arguments in a test case of the student, e.g. a quote without its pair'
+    return ''
+
+def split_args(args: str) -> list:
+    """ Split the command line arguments of a test case as a shell would, e.g. 'a "b c"' are two
+    arguments, but without expanding variables or globs, nor running commands. Return None if they
+    cannot be split, e.g. a quote without its pair """
+    try:
+        return shlex.split(args)
+    except ValueError:
+        return None
 
 def to_dict(data_object):
     """ Returns a dictionary with the public, non-empty data attributes of data_object, to be

@@ -45,12 +45,14 @@ def test_status_values():
     assert js_object('Status') == { status.name: status.value for status in vyg.Status }
 
 def test_limits_of_solutions():
-    """ The browser checks the files of a solution as the frontend and the backend. The backend
-    accepts the default limits of the frontend (config/defaults.py), which vyg has too """
+    """ The browser checks the files and test cases of a solution as the frontend and the
+    backend. The backend accepts the default limits of the frontend (config/defaults.py), which
+    vyg has too """
     defaults = conftest.app.config
     assert defaults['MAX_SOLUTION_FILES'] == vyg.MAX_SOLUTION_FILES
     assert defaults['MAX_SOLUTION_FILE_SIZE'] == vyg.MAX_SOLUTION_FILE_BYTES
     assert defaults['MAX_SOLUTION_SIZE'] == vyg.MAX_SOLUTION_BYTES
+    assert defaults['MAX_SOLUTION_TESTS'] == vyg.MAX_SOLUTION_TESTS
     assert js_number('MAX_THREADS') == vyg.MAX_THREADS
     assert { language: tuple(extensions) for language, extensions in
         js_object('SOLUTION_EXTENSIONS').items() } == vyg.SOLUTION_EXTENSIONS

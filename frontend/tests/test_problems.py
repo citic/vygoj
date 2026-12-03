@@ -217,7 +217,7 @@ def test_run(teaching, backend, course_repo, log_events, data_folder):
         2, 30, 16 * 1024)
     assert [test.get('stdin') for test in problem['tests']] == ['1 2\n', '20 22\n']
     assert problem['tests'][1]['hidden'] is True and problem['tests'][1]['points'] == 2
-    # The test cases of the user travel in the problem only, and the solution has only its code
+    # The problem has test cases, so the solution has only its code without test cases of the user
     assert submission['solution'] == { 'language': 'C', 'files': SOLUTION }
     context = submission['context']
     event = log_events('run_new')[0]
@@ -256,15 +256,18 @@ def test_grade_counts_passed_test_cases(teaching, backend):
         assert db.session.scalar(db.select(Progress.grade)) == 50
 
 def test_runs_without_test_cases(teaching, backend):
-    """ A problem without test cases runs the input and arguments of the student, without
-    comparing outputs nor grading """
+    """ A problem without test cases sends the input and arguments of the student in the
+    solution, which the backend runs without comparing outputs, and is not graded. A problem with
+    test cases does not send them """
     assert run(teaching, 'echo', stdin='hello', args="'one' 'two'").status_code == 200
-    tests = backend.submissions[0]['problem']['tests']
-    assert len(tests) == 1
-    assert (tests[0]['args'], tests[0]['stdin'], tests[0]['custom']) == ("'one' 'two'", 'hello',
-        True)
-    assert 'stdout' not in tests[0]
+    submission = backend.submissions[0]
+    assert submission['problem']['tests'] == []
+    assert (submission['solution']['stdin'], submission['solution']['args']) == ('hello',
+        "'one' 'two'")
     assert support.count(app, Progress) == 0
+    age_runs()
+    assert run(teaching, stdin='hello', args='one').status_code == 200
+    assert {'stdin', 'args'}.isdisjoint(backend.submissions[1]['solution'])
 
 def test_repeated_submission(teaching, backend, log_events):
     """ The same code is answered with the result of the last run, without running it, also
@@ -444,15 +447,18 @@ def test_invalid_messages(teaching, backend, body):
     ({ 'files': { f'f{n}.c': 'x' for n in range(33) } }, 'at most 32 files'),
     ({ 'files': { 'solution.c': 'x' * (16 * 1024 + 1) } }, 'solution.c exceeds 16384 bytes'),
     ({ 'files': { 'solution.c': '\ud800' } }, 'Invalid source code'),
-    ({ 'args': 'x' * (16 * 1024 + 1) }, 'The input and the arguments have up to 16384 bytes'),
-    ({ 'stdin': 'ñ' * (8 * 1024 + 1) }, 'The input and the arguments have up to 16384 bytes'),
-    ({ 'stdin': '\udfff' }, 'invalid message'),
-    ({ 'tests': [{ 'stdin': 'x' * (16 * 1024 + 1) }] }, 'Your test cases do not fit'),
-    ({ 'tests': [{ 'stdout': '\ud800' }] }, 'Your test cases do not fit'),
-    ({ 'tests': [{}] * 33 }, 'Your test cases do not fit'),
-    ({ 'tests': 'all' }, 'Your test cases do not fit'),
+    ({ 'args': 'x' * (16 * 1024 + 1) }, 'The input and the arguments exceed 16384 bytes each'),
+    ({ 'stdin': 'ñ' * (8 * 1024 + 1) }, 'The input and the arguments exceed 16384 bytes each'),
+    ({ 'stdin': '\udfff' }, 'Invalid input or arguments'),
+    ({ 'args': "'a" }, 'Invalid arguments'),
+    ({ 'tests': [{ 'stdin': 'x' * (16 * 1024 + 1) }] },
+        'A test case of the student exceeds 16384 bytes'),
+    ({ 'tests': [{ 'stdout': '\ud800' }] }, 'Invalid test cases of the student'),
+    ({ 'tests': [{}] * 33 }, 'The student has more than 32 test cases'),
+    ({ 'tests': 'all' }, 'Invalid test cases of the student'),
+    ({ 'tests': [{ 'args': 'a\\' }] }, 'Invalid arguments in a test case of the student'),
     ({ 'tests': [{ 'stdin': 'x' * 16 * 1024, 'stdout': 'x' * 16 * 1024 }] * 32 },
-        'have more than 1048576 bytes together'),
+        'The solution and its test cases exceed 1048576 bytes'),
 ])
 def test_invalid_runs(teaching, backend, fields, error):
     """ Runs that the backend would reject are answered with the reason, without running """
@@ -584,14 +590,15 @@ def test_problems_dropped_from_the_cache_are_loaded_again(teaching, backend, mon
 # Test cases of the users --------------------------------------------------------------------------
 
 def test_tests_of_users(teaching, backend):
-    """ The test cases of a user run after the ones of the problem, without points, compare their
-    output only if they have one, and are kept in the student repo for the next runs """
-    tests = [{ 'args': '', 'stdin': '7 8', 'stdout': '15\n' }, { 'stdin': 'only run' }]
+    """ The test cases of a user travel in the solution, with their arguments, input, and expected
+    output only, without empty fields: the backend runs them after the ones of the problem,
+    without points. They are kept in the student repo for the next runs """
+    tests = [{ 'args': '', 'stdin': '7 8', 'stdout': '15\n', 'points': 5 }, { 'stdin': 'only run' }]
     assert run(teaching, tests=tests).status_code == 200
-    sent = backend.submissions[0]['problem']['tests'][2:]
-    assert [(test.get('stdin'), test.get('custom', False)) for test in sent] == [('7 8', False),
-        ('only run', True)]
-    assert all('points' not in test for test in sent)
+    submission = backend.submissions[0]
+    assert len(submission['problem']['tests']) == 2
+    assert submission['solution']['tests'] == [{ 'stdin': '7 8', 'stdout': '15\n' },
+        { 'stdin': 'only run' }]
     stored = teaching.get('/problem/CI0112/sum/tests')
     assert stored.get_json() == [{ 'args': '', 'stdin': '7 8', 'stdout': '15\n' },
         { 'args': '', 'stdin': 'only run', 'stdout': '' }]
@@ -610,7 +617,9 @@ def test_users_add_test_cases_to_the_ones_of_the_problem(teaching, backend, cour
         for number in range(3, 65) for kind in ('input', 'output') })
     tests = [{ 'stdin': str(number) } for number in range(32)]
     assert run(teaching, tests=tests).status_code == 200
-    assert len(backend.submissions[0]['problem']['tests']) == 96
+    submission = backend.submissions[0]
+    assert (len(submission['problem']['tests']), len(submission['solution']['tests'])) == (64, 32)
+    assert len(support.passed_result(submission)['results']) == 96
 
 def test_test_cases_of_users_do_not_count_in_the_grade(teaching, backend):
     """ The grade counts the test cases of the problem only """
