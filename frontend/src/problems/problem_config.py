@@ -66,14 +66,27 @@ def _words(value):
     e.g. ['asan', 'lint'] is 'asan lint'. Raise ValueError otherwise """
     return value if isinstance(value, str) else ' '.join(_texts(value))
 
-def _codes(value):
-    """ Return the value if it is an object of strings, e.g. the initial code of each language,
-    with the keys that are extensions or names of languages in any case as their names, as
-    _languages() does. Raise ValueError otherwise """
-    if not isinstance(value, dict) or not all(isinstance(item, str) for item in value.values()):
+def _initial_code(value):
+    """ Return the value if it is the initial code of each language: an object with the files of
+    each one, {name: code}, whose names are the ones that its solutions may have
+    (vyg.solution_file_language()), with the keys that are extensions or names of languages in any
+    case as their names, as _languages() does. Raise ValueError otherwise. A language that VygOJ
+    does not have keeps its name without files, for the warning of known_languages() """
+    if not isinstance(value, dict):
         raise ValueError(value)
-    return { vyg.LANGUAGE_NAMES.get(str(key).lower(), str(key)): code
-        for key, code in value.items() }
+    codes = {}
+    for key, files in value.items():
+        language = vyg.LANGUAGE_NAMES.get(str(key).lower(), str(key))
+        if not isinstance(files, dict):
+            raise ValueError(value)
+        if language not in vyg.EXTENSION_LANGUAGES:
+            codes[language] = {}
+        elif all(isinstance(code, str) and vyg.solution_file_language(name) == language
+                for name, code in files.items()):
+            codes[language] = dict(files)
+        else:
+            raise ValueError(value)
+    return codes
 
 def _threads(value):
     """ Return the value if it is an integer or 'stdin' (the number is in the standard input).
@@ -98,7 +111,7 @@ PROBLEM_FIELDS = {
     'title': ('text', _text),
     'statement': ('text', _text),
     'languages': ('texts', _languages),
-    'initialCodeFor': ('codes', _codes),
+    'initialCodeFor': ('initial_code', _initial_code),
     'minThreads': ('threads', _threads),
     'maxThreads': ('integer', _integer),
     'allowIndeterminism': ('none_lines', _choice('none', 'lines')),

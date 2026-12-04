@@ -119,6 +119,17 @@ def test_solution_files_error_bounds_the_files_together():
     assert vyg.solution_files_error(files, 'C', max_file_bytes=5) == 'solution.c exceeds 5 bytes'
     assert vyg.MAX_SOLUTION_FILES * vyg.MAX_SOLUTION_FILE_BYTES <= vyg.MAX_SOLUTION_BYTES
 
+@pytest.mark.parametrize('name, language', [
+    ('solution.c', 'C'), ('tree.h', 'C'), ('Map.hpp', 'C++'), ('main.cc', ''),
+    ('Tree.java', 'Java'), ('game.py', 'Python'), ('philosophers.ale', 'Alecci'),
+    ('readme.adoc', ''), ('Makefile', ''), ('src/tree.c', ''), ('../tree.c', ''),
+    ('.tree.c', ''), ('árbol.c', ''), ('tree.C', ''), (5, ''), (None, ''),
+])
+def test_solution_file_language(name, language:str):
+    """ The language of a file of a solution comes from its extension, which the solutions of
+    only one language have, and its name has no folders nor other characters """
+    assert vyg.solution_file_language(name) == language
+
 def test_to_json_keeps_unicode_only_when_asked():
     """ By default JSON escapes the characters beyond ASCII, so it carries any text. With
     ensure_ascii=False they go as they are, shorter """

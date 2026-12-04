@@ -16,8 +16,9 @@ from vyg.section import Section
 from vyg.testcase import TestCase
 from vyg.testcase_result import TestCaseResult
 from vyg.tsv_log import TsvLog
-from vyg.utils import (append, prepend, solution_error, solution_files_error,
-    solution_tests_error, split_args, summarize_result, take_lock, to_dict, to_json, utf8_size)
+from vyg.utils import (append, prepend, solution_error, solution_file_language,
+    solution_files_error, solution_tests_error, split_args, summarize_result, take_lock, to_dict,
+    to_json, utf8_size)
 
 __all__ = [
     'Activity', 'Course', 'ExecutionResult', 'Material', 'Message', 'Page', 'Problem', 'Question',
@@ -25,6 +26,7 @@ __all__ = [
     'EXTENSION_LANGUAGES', 'LANGUAGE_EXTENSIONS', 'LANGUAGE_NAMES', 'MAX_POINTS',
     'MAX_SOLUTION_FILES', 'MAX_SOLUTION_FILE_BYTES', 'MAX_SOLUTION_BYTES', 'MAX_SOLUTION_TESTS',
     'MAX_THREADS', 'SOLUTION_EXTENSIONS', 'SOLUTION_TEST_FIELDS',
-    'append', 'prepend', 'solution_error', 'solution_files_error', 'solution_tests_error',
-    'split_args', 'summarize_result', 'take_lock', 'to_dict', 'to_json', 'utf8_size',
+    'append', 'prepend', 'solution_error', 'solution_file_language', 'solution_files_error',
+    'solution_tests_error', 'split_args', 'summarize_result', 'take_lock', 'to_dict', 'to_json',
+    'utf8_size',
 ]

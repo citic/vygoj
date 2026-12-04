@@ -71,8 +71,9 @@ WARNING_TEXTS = {
         'or the number of a test case'),
     'long_args': lazy_gettext('The arguments of the test case %(test)s have more than %(size)s '
         'bytes, so nobody can run the problem'),
-    'long_initial_code': lazy_gettext('The initial code of %(language)s has more than %(size)s '
-        'bytes, the most of a file of a solution, so nobody can run the problem'),
+    'long_initial_code': lazy_gettext('The file %(file)s of the initial code of %(language)s has '
+        'more than %(size)s bytes, the most of a file of a solution, so nobody can run the '
+        'problem'),
     'missing_output': lazy_gettext('%(file)s has no output file in the tests folder, so its test '
         'case was skipped'),
     'no_common_language': lazy_gettext('%(file)s: none of the languages of the problem is a '
@@ -81,11 +82,23 @@ WARNING_TEXTS = {
     'not_utf8': lazy_gettext('%(file)s is not in UTF-8, so its invalid characters were replaced: '
         'save it in UTF-8'),
     'outside_repo': lazy_gettext('%(file)s is out of the repository, so it was ignored'),
+    'several_main_files': lazy_gettext('The initial code of %(language)s has several files that '
+        'may be the main one, the one that runs, so it is %(file)s, the first by name: name the '
+        'main file %(main)s, or write the entry point of the program (e.g. main) in only one of '
+        'them'),
+    'skipped_initial_file': lazy_gettext('Students do not get %(file)s of the initial code: '
+        'solutions have only the files that their language takes (e.g. .c and .h in C, and one '
+        '.ale file in Alecci), named with letters without accents, digits, _, and -, and no '
+        'folders'),
     'statement_failed': lazy_gettext('%(file)s could not be converted to HTML, so the problem has '
         'no statement: check that it is valid Asciidoc in UTF-8'),
     'tests_too_big': lazy_gettext('The test cases have more than %(size)s bytes together, so '
         'nobody can run the problem'),
     'too_big': lazy_gettext('%(file)s is larger than %(size)s bytes, so it was ignored'),
+    'too_many_initial_entries': lazy_gettext('The initial folder has more than %(count)s files, '
+        'so nobody can run the problem'),
+    'too_many_initial_files': lazy_gettext('The initial code of %(language)s has more than '
+        '%(count)s files, the most of a solution, so nobody can run the problem'),
     'too_many_tests': lazy_gettext('The problem has more than %(count)s test cases, so nobody can '
         'run it'),
     'unknown_languages': lazy_gettext('%(file)s: ignored the languages %(languages)s, which VygOJ '
@@ -96,9 +109,10 @@ WARNING_TEXTS = {
 
 # Kinds of values that the warnings of WARNING_TEXTS expect
 KIND_TEXTS = {
-    'codes': lazy_gettext('an object of texts'),
     'date': lazy_gettext('a text or a number of weeks'),
     'flag': lazy_gettext('true or false'),
+    'initial_code': lazy_gettext('an object with the files of each language, an object of names '
+        'and codes, named as the files of its solutions'),
     'integer': lazy_gettext('an integer'),
     'none_lines': lazy_gettext('"none" or "lines"'),
     'number': lazy_gettext('a number'),
@@ -328,16 +342,17 @@ class ProblemController:
     def to_client_json(problem: vyg.Problem):
         """ Answer the JSON of the problem for the client. The input and expected output of the
         hidden test cases stay in the server, so students cannot see them, and the files of the
-        visible ones are cut to excerpts (client_tests()). Enabled languages without initial code
-        get their default code """
+        visible ones are cut to excerpts (client_tests()). The initial code has the files of the
+        enabled languages, and the ones without initial code get their default code """
         client_dict = vyg.to_dict(problem)
         default_code = ProblemLoader.default_code()
-        initial_code = { language: default_code[language] for language in problem.languages
-            if language in default_code }
-        initial_code.update({ language: code for language, code in problem.initialCodeFor.items()
-            if code })
+        initial_code = { language: files for language in problem.languages
+            if (files := problem.initialCodeFor.get(language) or default_code.get(language)) }
+        # Empty values are omitted, as vyg.to_dict() does
         if initial_code:
             client_dict['initialCodeFor'] = initial_code
+        else:
+            client_dict.pop('initialCodeFor', None)
         if 'tests' in client_dict:
             client_dict['tests'] = client_tests(problem.tests)
         return ProblemController.json_response(utf8_json(client_dict))

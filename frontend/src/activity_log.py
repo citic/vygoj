@@ -26,7 +26,7 @@ problems/problem_version.py), to run the submissions again:
     submissions.tsv                                 # index: a row per submission
     submissions/<user>/<course>/<material>/
         problem.es.adoc                             # statement (.adoc, .md, or .html)
-        initial/, given/                            # initial code
+        initial/                                    # initial code
         tests/input001.txt, tests/output001.txt...  # test cases
         <YYYYMMDD_HHMMSS>/solution.cpp, tree.hpp... # files of the solution
                          /result.tsv                # verdict of each test case
@@ -165,7 +165,7 @@ COMMIT_PATTERN = re.compile('[0-9a-f]{40}|[0-9a-f]{64}')
 # (as ProblemLoader, by extension), the initial code, and the test cases. Other files, such as the
 # solutions of the professors, are left out
 STATEMENT_EXTENSIONS = ('.adoc', '.html', '.md')
-PROBLEM_SUBFOLDERS = ('given', 'initial', 'tests')
+PROBLEM_SUBFOLDERS = ('initial', 'tests')
 # Characters of usernames and material names that are kept in the folders of the submissions
 UNSAFE_NAME_CHARACTERS = re.compile(r'[^\w.@-]')
 

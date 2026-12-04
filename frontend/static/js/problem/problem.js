@@ -94,22 +94,27 @@ function saveConfig(key, value) {
   window.localStorage.setItem(`${key}:${window.location.pathname}`, value);
 }
 
+// Returns the files ({ name: code }) if they are a solution in the language, or null if they are
+// not: up to limit('maxSolutionFiles') files, the main file first, with the extensions of the
+// language. Some files of a solution (mainFirst false, e.g. the copies before Clear or Revert) may
+// lack the main file, and any of them may have its extension. localStorage and the server are
+// untrusted, and their values may be invalid or old
+function validFiles(files, language, mainFirst = true) {
+  const entries = files && typeof files === 'object' ? Object.entries(files) : [];
+  const extensions = (index) => (mainFirst
+    ? fileExtensions(language, index === 0)
+    : [...fileExtensions(language, true), ...fileExtensions(language, false)]);
+  const valid = entries.length > 0 && entries.length <= limit('maxSolutionFiles')
+    && entries.every(([name, code], index) => typeof code === 'string'
+      && extensions(index).includes(name.match(SOLUTION_FILE_PATTERN)?.[1]));
+  return valid ? files : null;
+}
+
 // Returns the files of a solution in the language ({ name: code }) in JSON, or null if the text is
-// not a solution: up to limit('maxSolutionFiles') files, the main file first, with the extensions
-// of the language. Some files of a solution (mainFirst false, e.g. the copies before Clear or
-// Revert) may lack the main file, and any of them may have its extension. localStorage and the
-// server are untrusted, and their values may be invalid or old
+// not a solution, as validFiles() checks it
 function parseFiles(text, language, mainFirst = true) {
   try {
-    const files = JSON.parse(text);
-    const entries = files && typeof files === 'object' ? Object.entries(files) : [];
-    const extensions = (index) => (mainFirst
-      ? fileExtensions(language, index === 0)
-      : [...fileExtensions(language, true), ...fileExtensions(language, false)]);
-    const valid = entries.length > 0 && entries.length <= limit('maxSolutionFiles')
-      && entries.every(([name, code], index) => typeof code === 'string'
-        && extensions(index).includes(name.match(SOLUTION_FILE_PATTERN)?.[1]));
-    return valid ? files : null;
+    return validFiles(JSON.parse(text), language, mainFirst);
   } catch {
     return null;
   }
@@ -1183,10 +1188,12 @@ class ProblemManager {
     }
   }
 
-  // The initial code of the problem for the language. The server fills it with the default code
-  // of the language when the problem has none
-  initialCodeFor(language) {
-    return this.problem.initialCodeFor?.[language] || '';
+  // The files of the initial code of the problem for the language ({ name: code }, the main file
+  // first), which start the solution. The server sends the default code of the language when the
+  // problem has none, and an empty main file stands for initial code that is missing or invalid
+  initialFiles(language) {
+    return validFiles(this.problem.initialCodeFor?.[language], language)
+      ?? { [MAIN_FILES[language]]: '' };
   }
 
   loadUserCode() {
@@ -1214,15 +1221,18 @@ class ProblemManager {
       });
     });
 
-    // The main file goes back to the initial code, and the other files to empty
+    // The file goes back to its initial code: the main file to the main file of the initial code,
+    // which the student may have renamed, the other files to the file of the initial code of the
+    // same name, and the files that the initial code does not have to empty
     document.getElementById('revert_button').addEventListener('click', () => {
       // The native dialogs of the browser are enough for a simple confirmation
       // eslint-disable-next-line no-alert
       if (window.confirm(_('Do you want to revert to the initial code?'))) {
         // An edit instead of setValue(), so Undo can bring back the code that was replaced
         const editor = this.editors[0];
-        const language = ProblemManager.language();
-        const text = this.selectedFile() === this.mainFile() ? this.initialCodeFor(language) : '';
+        const initial = this.initialFiles(ProblemManager.language());
+        const file = this.selectedFile();
+        const text = file === this.mainFile() ? Object.values(initial)[0] : initial[file] ?? '';
         editor.pushUndoStop();
         editor.executeEdits('revert', [{ range: editor.getModel().getFullModelRange(), text }]);
         editor.pushUndoStop();
@@ -1230,8 +1240,8 @@ class ProblemManager {
     });
   }
 
-  // Each language keeps its own files. Show the files saved for the chosen language, or else its
-  // main file with its initial code. The copies from before the last Clear or Revert go first, as
+  // Each language keeps its own files. Show the files saved for the chosen language, or else the
+  // files of its initial code. The copies from before the last Clear or Revert go first, as
   // older steps in the history, so Undo brings them back after reloading. The language server of
   // the old language closes first, so it never gets the new files, and the new one gets them
   loadFiles() {
@@ -1239,7 +1249,7 @@ class ProblemManager {
     saveConfig('language', language);
     this.languageClient?.close();
     const stored = parseFiles(loadConfig(`files:${language}`), language);
-    const files = stored ?? { [MAIN_FILES[language]]: this.initialCodeFor(language) };
+    const files = stored ?? this.initialFiles(language);
     const backups = parseFiles(loadConfig(`backup:${language}`), language, false) ?? {};
     this.viewStates.clear();
     // The current files that the slider keeps while it shows a version are of the old language

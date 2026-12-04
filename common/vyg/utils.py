@@ -5,13 +5,18 @@ import re
 import shlex
 import time
 
-from vyg.constants import (EXTENSION_LANGUAGES, MAX_SOLUTION_BYTES, MAX_SOLUTION_FILE_BYTES,
-    MAX_SOLUTION_FILES, MAX_SOLUTION_TESTS, SOLUTION_EXTENSIONS, SOLUTION_TEST_FIELDS, Status)
+from vyg.constants import (EXTENSION_LANGUAGES, LANGUAGE_EXTENSIONS, MAX_SOLUTION_BYTES,
+    MAX_SOLUTION_FILE_BYTES, MAX_SOLUTION_FILES, MAX_SOLUTION_TESTS, SOLUTION_EXTENSIONS,
+    SOLUTION_TEST_FIELDS, Status)
 
 # Names of the files of a solution: no folders, spaces, or dots but the one of the extension, so
 # they are safe file names in the container, the logs, and the student repo. They never start with
 # -, so commands such as gcc do not take them as options
 SOLUTION_FILE_PATTERN = re.compile(r'[A-Za-z0-9_][A-Za-z0-9_-]{0,63}\.([a-z]{1,8})')
+# Language of each extension of the files of solutions, e.g. 'h' and 'c' to 'C'. Languages do not
+# share extensions
+FILE_LANGUAGES = { **{ extension: language for language, extensions in SOLUTION_EXTENSIONS.items()
+    for extension in extensions }, **LANGUAGE_EXTENSIONS }
 
 
 def prepend(text, prefix, sep = ' '):
@@ -81,6 +86,13 @@ def solution_files_error(files, language: str, max_files: int = MAX_SOLUTION_FIL
     same_names = len({name.lower() for name in files}) < len(files)
     return ('Two files have the same name' if same_names
         else f'Source code exceeds {max_bytes} bytes' if size > max_bytes else '')
+
+def solution_file_language(name) -> str:
+    """ Return the language whose solutions may have a file of the given name, e.g. 'C' for
+    tree.h, or an empty text if no solution may have it (see solution_files_error()). A solution
+    in a language that takes one file, as Alecci, has only its main file """
+    match = SOLUTION_FILE_PATTERN.fullmatch(name) if isinstance(name, str) else None
+    return FILE_LANGUAGES.get(match[1], '') if match else ''
 
 def solution_error(solution, max_files: int = MAX_SOLUTION_FILES,
         max_file_bytes: int = MAX_SOLUTION_FILE_BYTES, max_bytes: int = MAX_SOLUTION_BYTES,

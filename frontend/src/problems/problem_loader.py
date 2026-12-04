@@ -4,6 +4,7 @@ import copy
 import functools
 import glob
 import html
+import itertools
 import logging
 import os
 import re
@@ -17,7 +18,7 @@ from flask import current_app as app
 
 import vyg
 from config_file import ConfigError, is_inside
-from problems.problem_config import ProblemConfig
+from problems.problem_config import PROBLEM_FIELDS, ProblemConfig
 from repos.student_repo import NAME_PATTERN
 from sanitize import sanitize_html
 
@@ -29,7 +30,22 @@ ASCIIDOCTOR_TIMEOUT = 30
 # backends accept. Statements, initial codes, and test cases are kept in memory and sent to clients
 # and backends, so the files beyond those sizes are not loaded
 BLOCKING_WARNINGS = ('invalid_name', 'too_many_tests', 'tests_too_big', 'long_args',
-    'initial_code_too_big', 'long_initial_code')
+    'initial_code_too_big', 'long_initial_code', 'too_many_initial_files',
+    'too_many_initial_entries')
+
+# Folder of a problem with its initial code: the files that start the solutions of each language
+INITIAL_FOLDER = 'initial'
+# Most entries of the initial folder, far more than the files of solutions in every language. A
+# folder with more is not read, so its entries cannot fill the memory of the server with warnings
+MAX_INITIAL_ENTRIES = 256
+# Entry point of a program in each language, which tells the main file of an initial code among
+# several files with the extension of the language (e.g. main.cpp, but not common.cpp)
+ENTRY_POINTS = {
+    'C': re.compile(r'\bint\s+main\s*\('),
+    'C++': re.compile(r'\bint\s+main\s*\('),
+    'Java': re.compile(r'\bstatic\s+void\s+main\s*\('),
+    'Python': re.compile(r'''\b__name__\s*==\s*['"]__main__['"]'''),
+}
 
 # Folder with the default code of each language, shown when a problem has no initial code for it.
 # Each file is named after the source file of the backend, e.g. solution.c, Solution.java. It is in
@@ -107,12 +123,35 @@ class ProblemCache:
 
 def memory_size(problem: vyg.Problem) -> int:
     """ Return the bytes of memory of the texts of a loaded problem, which take almost all of it:
-    its statement, initial code, and test cases """
-    texts = [problem.statement, *problem.initialCodeFor.values()]
+    its statement, the files of its initial code, and its test cases """
+    texts = [problem.statement, *(code for files in problem.initialCodeFor.values()
+        for code in files.values())]
     texts += [text for test in problem.tests
         for text in (test.args, test.stdin, test.stdout, test.stderr)]
     # Values of configuration files may have any JSON type
     return sum(sys.getsizeof(text) for text in texts if isinstance(text, str))
+
+def main_file(problem: vyg.Problem, language: str, files: dict) -> str:
+    """ Return the name of the main file of the initial code of the language, {name: code},
+    the file that runs: the one named as the main file of the default code of the language
+    (e.g. solution.c), or else the only file with the extension of the language, or else the
+    only one of those that writes the entry point of a program (ENTRY_POINTS, e.g. main in C),
+    or else the first of those by name, with a warning for the professor. Return an empty name
+    if no file has the extension """
+    default_name = next(iter(ProblemLoader.default_code()[language]))
+    if default_name in files:
+        return default_name
+    extension = f'.{vyg.EXTENSION_LANGUAGES[language]}'
+    candidates = sorted(name for name in files if name.endswith(extension))
+    if len(candidates) <= 1:
+        return candidates[0] if candidates else ''
+    pattern = ENTRY_POINTS.get(language)
+    entries = [name for name in candidates if pattern and pattern.search(files[name])]
+    if len(entries) == 1:
+        return entries[0]
+    problem.add_warning('several_main_files', {'language': language, 'file': candidates[0],
+        'main': default_name})
+    return candidates[0]
 
 class ProblemLoader:
     """ Fills a vyg.Problem with the files stored in its folder: the configuration file
@@ -154,6 +193,7 @@ class ProblemLoader:
             for code, params in config.warnings:
                 problem.add_warning(code, params)
             # The configuration file may set test cases and initial code too
+            ProblemLoader.order_initial_code(problem)
             ProblemLoader.check_sizes(problem)
         else:
             logger.warning('problem %s: folder out of its course repo', problem.name)
@@ -325,31 +365,77 @@ class ProblemLoader:
 
     @staticmethod
     def load_initial_code(problem: vyg.Problem, path: str):
-        """ Load the initial code of each language from the files of the initial and given
-        folders, unless the configuration file had it. Files are not read beyond
-        MAX_INITIAL_CODE_SIZE together, and the problem cannot run """
-        if len(problem.initialCodeFor) == 0:
-            files = (glob.glob(os.path.join(path, 'initial/*')) +
-                    glob.glob(os.path.join(path, 'given/*')))
-            room = app.config['MAX_INITIAL_CODE_SIZE']
-            for filename in files:
-                # Extract file extension without dot
-                ext = os.path.splitext(filename)[1][1:]
-                # If extension is recognized as a programming language
-                if ext in vyg.LANGUAGE_EXTENSIONS and os.path.isfile(filename):
-                    room -= os.path.getsize(filename)
-                    if room < 0:
-                        problem.add_warning('initial_code_too_big',
-                            {'size': app.config['MAX_INITIAL_CODE_SIZE']})
-                        return
-                    language = vyg.LANGUAGE_EXTENSIONS.get(ext)
-                    initial_code = ProblemLoader.read_file(problem, filename,
-                        app.config['MAX_INITIAL_CODE_SIZE'])
-                    # TODO(jhc): support multi-file initial codes
-                    if language in problem.initialCodeFor:
-                        problem.initialCodeFor[language] += '\n' + initial_code
-                    else:
-                        problem.initialCodeFor[language] = initial_code
+        """ Load the initial code of each language, {language: {name: code}}, from the files of
+        the initial folder, unless the configuration file had it: the files that the solutions of
+        a language may have (vyg.solution_file_language()). Other files and subfolders are skipped
+        with a warning, and hidden ones without it. A folder of more than MAX_INITIAL_ENTRIES
+        entries is not read, and files are not read beyond MAX_INITIAL_CODE_SIZE together; then
+        nobody can run the problem """
+        _, check_initial_code = PROBLEM_FIELDS['initialCodeFor']
+        try:
+            problem.initialCodeFor = check_initial_code(problem.initialCodeFor)
+        except ValueError:
+            # The entry of the problem in the configuration file of the root may have any value
+            problem.initialCodeFor = {}
+        folder = os.path.join(path, INITIAL_FOLDER)
+        if problem.initialCodeFor or not os.path.isdir(folder):
+            return
+        if not ProblemLoader.is_inside_course(problem, folder):
+            # A link to a folder out of the repo, whose names the warnings would show
+            problem.add_warning('outside_repo', {'file': INITIAL_FOLDER})
+            return
+        # Only the entries that fit, so a folder of many does not fill the memory
+        with os.scandir(folder) as entries:
+            names = sorted(entry.name for entry in itertools.islice(entries,
+                MAX_INITIAL_ENTRIES + 1))
+        if len(names) > MAX_INITIAL_ENTRIES:
+            problem.add_warning('too_many_initial_entries', {'count': MAX_INITIAL_ENTRIES})
+            return
+        max_size = app.config['MAX_INITIAL_CODE_SIZE']
+        room = max_size
+        for name in names:
+            # Hidden files are not code, e.g. the .gitkeep that keeps an empty folder in git
+            if name.startswith('.'):
+                continue
+            filename = os.path.join(folder, name)
+            language = vyg.solution_file_language(name)
+            if not language or not os.path.isfile(filename):
+                problem.add_warning('skipped_initial_file', {'file': name})
+                continue
+            room -= os.path.getsize(filename)
+            if room < 0:
+                problem.add_warning('initial_code_too_big', {'size': max_size})
+                return
+            # A link to a file out of the repo is skipped with a warning
+            if ProblemLoader.is_loadable(problem, filename, max_size):
+                files = problem.initialCodeFor.setdefault(language, {})
+                files[name] = ProblemLoader.read_file(problem, filename, max_size)
+
+    @staticmethod
+    def order_initial_code(problem: vyg.Problem):
+        """ Put the main file first in the initial code of each language, from the folder or the
+        configuration file, and the other files after it, by name (main_file()). A language
+        without a file of its extension (e.g. only tree.h in C) gets the main file of its default
+        code. The other files must have the extensions that the language takes, so only one file
+        of Alecci is kept, with a warning for the others. Languages that VygOJ does not have are
+        dropped """
+        default_code = ProblemLoader.default_code()
+        ordered = {}
+        for language, files in problem.initialCodeFor.items():
+            # The languages that VygOJ does not have were warned by choose_languages()
+            if language not in vyg.EXTENSION_LANGUAGES:
+                continue
+            main = main_file(problem, language, files)
+            initial_code = { main: files[main] } if main else dict(default_code[language])
+            for name in sorted(files):
+                if name == main:
+                    continue
+                if name.rsplit('.', 1)[-1] in vyg.SOLUTION_EXTENSIONS[language]:
+                    initial_code[name] = files[name]
+                else:
+                    problem.add_warning('skipped_initial_file', {'file': name})
+            ordered[language] = initial_code
+        problem.initialCodeFor = ordered
 
     @staticmethod
     def choose_languages(problem: vyg.Problem, course_languages: list, config: ProblemConfig):
@@ -371,14 +457,15 @@ class ProblemLoader:
     @staticmethod
     @functools.cache
     def default_code() -> dict:
-        """ Return the default code of each language as {language: code}, read from
-        DEFAULT_CODE_FOLDER once per process. Its files are part of the frontend, not of courses """
+        """ Return the default code of each language as {language: {name: code}}, its main file
+        named as the backend names it (e.g. solution.c), read from DEFAULT_CODE_FOLDER once per
+        process. Its files are part of the frontend, not of courses """
         codes = {}
         for filename in sorted(os.listdir(DEFAULT_CODE_FOLDER)):
             language = vyg.LANGUAGE_EXTENSIONS.get(os.path.splitext(filename)[1][1:])
             if language:
                 with open(os.path.join(DEFAULT_CODE_FOLDER, filename), encoding='utf-8') as file:
-                    codes[language] = file.read()
+                    codes[language] = { filename: file.read() }
         return codes
 
     @staticmethod
@@ -459,12 +546,17 @@ class ProblemLoader:
         codes = [code for code, _ in problem.get_warnings()]
         if total > config['MAX_PROBLEM_SIZE'] and 'tests_too_big' not in codes:
             problem.add_warning('tests_too_big', {'size': config['MAX_PROBLEM_SIZE']})
-        sizes = {language: vyg.utf8_size(code) or 0
-            for language, code in problem.initialCodeFor.items()}
-        for language, size in sizes.items():
-            if size > config['MAX_SOLUTION_FILE_SIZE']:
-                problem.add_warning('long_initial_code', {'language': language,
-                    'size': config['MAX_SOLUTION_FILE_SIZE']})
-        if (sum(sizes.values()) > config['MAX_INITIAL_CODE_SIZE']
-                and 'initial_code_too_big' not in codes):
+        # The initial code of a language becomes the files of a solution, so it has their limits
+        total = 0
+        for language, files in problem.initialCodeFor.items():
+            if len(files) > config['MAX_SOLUTION_FILES']:
+                problem.add_warning('too_many_initial_files', {'language': language,
+                    'count': config['MAX_SOLUTION_FILES']})
+            for name, code in files.items():
+                size = vyg.utf8_size(code) or 0
+                if size > config['MAX_SOLUTION_FILE_SIZE']:
+                    problem.add_warning('long_initial_code', {'language': language, 'file': name,
+                        'size': config['MAX_SOLUTION_FILE_SIZE']})
+                total += size
+        if total > config['MAX_INITIAL_CODE_SIZE'] and 'initial_code_too_big' not in codes:
             problem.add_warning('initial_code_too_big', {'size': config['MAX_INITIAL_CODE_SIZE']})

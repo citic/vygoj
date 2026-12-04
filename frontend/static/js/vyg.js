@@ -138,8 +138,8 @@ export class Problem {
     this.tests = (json?.tests || []).map((test) => new TestCase(test));
     // Allowed programming languages for this problem
     this.languages = json?.languages || [];
-    // Initial code of each language. Map<string, string> but not supported by JSON. A simple
-    // object used instead, filled below
+    // Initial code of each language, the files that start a solution: { language: { name: code } },
+    // the main file first, as the files of a solution. Filled below
     this.initialCodeFor = {};
     // Minimum number of secondary threads to solve the problem. If this number
     // is one or more, additional runs will be conducted for each test case
@@ -162,10 +162,11 @@ export class Problem {
     // Extra tools, one of: asan tsan ubsan memcheck helgrind
     // this.tools = json?.tools || '';
 
-    // Copy only the texts of the initial code, the JSON may have values of any type
-    Object.entries(json?.initialCodeFor || {}).forEach(([language, code]) => {
-      if (typeof code === 'string') {
-        this.initialCodeFor[language] = code;
+    // Copy only the objects of texts of the initial code, the JSON may have values of any type
+    Object.entries(json?.initialCodeFor || {}).forEach(([language, files]) => {
+      if (files && typeof files === 'object' && !Array.isArray(files)
+        && Object.values(files).every((code) => typeof code === 'string')) {
+        this.initialCodeFor[language] = { ...files };
       }
     });
   }

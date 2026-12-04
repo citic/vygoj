@@ -18,7 +18,9 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         self.statement = json_dict.get('statement', '')
         # An array of test cases
         self.tests = Problem.load_tests(json_dict.get('tests', []))
-        # The given initial source code for the problem and programming language
+        # Initial code of each language, the files that start the solutions of students, which
+        # they change as their own: {language: {name: code}}, the main file first, as the files
+        # of a solution (Message.files)
         self.initialCodeFor = json_dict.get('initialCodeFor', { })
         # Minimum number of secondary threads to solve the problem. If this number
         # is one or more, additional runs will be conducted for each test case
@@ -43,12 +45,6 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         self.maxOutputSize = json_dict.get('maxOutputSize', 0)
         # Extra tools, one of: asan tsan ubsan memcheck helgrind
         self.tools = json_dict.get('tools', '')
-        # Remove HTML escaping for all languages
-        # for lang, code in self.initialCodeFor.items():
-        #     code = code.replace('&amp;', '&')
-        #     code = code.replace('&lt;', '<')
-        #     code = code.replace('&gt;', '>')
-        #     self.initialCodeFor[lang] = code
         # True when the frontend already loaded the files of the problem folder
         self.folder_loaded = False
         # Title in the heading that starts the statement, which the frontend takes out of it when

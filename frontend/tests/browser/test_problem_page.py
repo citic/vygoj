@@ -135,6 +135,26 @@ def test_files_of_a_solution(problem_page: Page, backend):
     assert backend.submissions[0]['solution']['files'] == { 'solution.c': CODE,
         'tree.h': '// tree\n' }
 
+def test_initial_code_of_several_files(page: Page, professor, course_repo, backend):
+    """ The files of the initial code open as files of the solution, the main file first, and
+    Revert brings back the initial code of the file shown """
+    course_repo.commit({ 'intro/sum/initial/tree.h': '// tree\n' })
+    log_in(page, professor)
+    page.goto('/problem/CI0112/sum')
+    assert editor_code(page) == '// Sum two numbers\n'
+    tabs = page.locator('.solution > tab-control [role="tab"]')
+    expect(tabs).to_have_count(2)
+    expect(tabs.nth(1)).to_contain_text('tree.h')
+    tabs.nth(1).click()
+    wait_for_code(page, '// tree\n')
+    set_editor_code(page, '// my tree\n')
+    page.once('dialog', lambda dialog: dialog.accept())
+    page.click('#revert_button')
+    wait_for_code(page, '// tree\n')
+    run(page)
+    assert backend.submissions[0]['solution']['files'] == { 'solution.c': '// Sum two numbers\n',
+        'tree.h': '// tree\n' }
+
 def test_invalid_file_names(problem_page: Page):
     """ A name that is not valid for the language is not accepted, and says why """
     problem_page.click('#add_file')

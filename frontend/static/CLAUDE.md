@@ -57,7 +57,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   user (`data-role`) with its icon and color.
 - `initial/`: default code of each language (`solution.c`, `Solution.java`...). The server reads
   it (`ProblemLoader.default_code()`) and sends it in the `initialCodeFor` of problems without
-  initial code for an enabled language.
+  initial code for an enabled language. `initialCodeFor` has the files of each language,
+  `{language: {name: code}}`, the main file first, which `problem.js` opens as a new solution.
 - The code editor and diff view use Monaco through the `<monaco-editor>` element in
   `js/components/monaco-editor.js`, which imports Monaco from the esm.sh CDN. Monaco does not
   know Alecci: `js/components/alecci-language.js` registers its highlighting (a Monarch port of

@@ -90,11 +90,79 @@ def test_problem_of_the_browser_hides_the_hidden_tests(teaching):
     assert problem['tests'][1] == { 'hidden': True, 'points': 2 }
     assert '42' not in json.dumps(problem) and '20 22' not in json.dumps(problem)
     assert problem['languages'] == ['C']
-    assert problem['initialCodeFor'] == { 'C': '// Sum two numbers\n' }
+    assert problem['initialCodeFor'] == { 'C': { 'solution.c': '// Sum two numbers\n' } }
     assert 'never served' not in json.dumps(problem)
     echo = fetch(teaching, 'echo')
-    assert echo['languages'] == ['C', 'Python'] and set(echo['initialCodeFor']) == { 'C',
-        'Python' }
+    assert echo['languages'] == ['C', 'Python'] and echo['initialCodeFor']['Python'] == {
+        'solution.py': '' } and list(echo['initialCodeFor']['C']) == ['solution.c']
+
+def test_initial_code_of_several_files(teaching, course_repo):
+    """ The initial folder has the files of the solutions of each language, the main file first
+    and the others by name. The other files and subfolders are skipped with a warning for the
+    professor, and the hidden ones without it """
+    course_repo.commit({ 'intro/sum/initial/tree.h': '// tree\n',
+        'intro/sum/initial/a_tree.c': '// a tree\n', 'intro/sum/initial/app.py': '# app\n',
+        'intro/sum/initial/game.py': '# game\n', 'intro/sum/initial/readme.adoc': 'Read',
+        'intro/sum/initial/src/util.c': '// util\n', 'intro/sum/initial/.gitkeep': '' })
+    problem = fetch(teaching)
+    # The problem supports the languages of its initial code
+    assert problem['languages'] == ['C', 'Python']
+    assert list(problem['initialCodeFor']['C'].items()) == [('solution.c',
+        '// Sum two numbers\n'), ('a_tree.c', '// a tree\n'), ('tree.h', '// tree\n')]
+    assert list(problem['initialCodeFor']['Python']) == ['app.py', 'game.py']
+    page = teaching.get('/problem/CI0112/sum').text
+    assert 'Students do not get readme.adoc of the initial code' in page
+    assert 'Students do not get src of the initial code' in page
+    assert '.gitkeep' not in page and 'several files that may be the main one' in page
+    # Without solution.py, the main file is the only one that writes the entry point of Python
+    course_repo.commit({ 'intro/sum/initial/game.py': 'if __name__ == "__main__":\n  pass\n' })
+    assert list(fetch(teaching)['initialCodeFor']['Python']) == ['game.py', 'app.py']
+    assert 'several files' not in teaching.get('/problem/CI0112/sum').text
+
+@pytest.mark.parametrize('case', [
+    # The file of the default name is the main one
+    ({ 'solution.c': '', 'a.c': 'int main() {}' }, ['solution.c', 'a.c'], False),
+    # The only file of the extension of the language, before its headers
+    ({ 'a.h': '', 'tree.c': '' }, ['tree.c', 'a.h'], False),
+    # A language without a file of its extension gets the default main file
+    ({ 'tree.h': '// tree' }, ['solution.c', 'tree.h'], False),
+    # The only one that writes the entry point of the program
+    ({ 'a.c': '', 'b.c': 'int  main (void) {}' }, ['b.c', 'a.c'], False),
+    # Several, or none of them, write it: the first by name, with a warning
+    ({ 'b.c': 'int main() {}', 'a.c': 'int main() {}' }, ['a.c', 'b.c'], True),
+    ({ 'b.c': '', 'a.c': '' }, ['a.c', 'b.c'], True),
+])
+def test_main_file_of_the_initial_code(teaching, course_repo, case):
+    """ The main file of the initial code is the one of the default name, or else the only one
+    with the extension of the language, or else the only one that writes the entry point of the
+    program, or else the first by name, with a warning. The case has the files, their order, and
+    whether the professor gets the warning """
+    files, order, warned = case
+    removed = () if 'solution.c' in files else ('intro/sum/initial/solution.c',)
+    course_repo.commit({ f'intro/sum/initial/{name}': code for name, code in files.items() },
+        removed)
+    assert list(fetch(teaching)['initialCodeFor']['C']) == order
+    page = teaching.get('/problem/CI0112/sum').text
+    assert ('several files that may be the main one' in page) == warned
+
+def test_initial_code_of_the_configuration_file(teaching, course_repo):
+    """ The configuration file may have the initial code instead of the folder, with the format
+    of the folder, and a value of another format is ignored with a warning """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initialCodeFor': { 'c': {
+        'list.h': '// list\n', 'main.c': '// main\n' } } }) })
+    assert fetch(teaching)['initialCodeFor'] == { 'C': { 'main.c': '// main\n',
+        'list.h': '// list\n' } }
+    for value in ({ 'C': '// old format' }, { 'C': { 'main.py': '' } }, { 'C': { 'a.c': 1 } },
+            { 'C': { '../a.c': '' } }, ['C']):
+        course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initialCodeFor': value }) })
+        assert fetch(teaching)['initialCodeFor'] == { 'C': { 'solution.c':
+            '// Sum two numbers\n' } }, value
+        assert 'ignored the field initialCodeFor' in teaching.get('/problem/CI0112/sum').text
+    # A language that VygOJ does not have is ignored with a warning, and the others are used
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initialCodeFor': {
+        'Rust': { 'main.rs': '' }, 'py': { 'main.py': '# main\n' } } }) })
+    assert fetch(teaching)['initialCodeFor'] == { 'Python': { 'main.py': '# main\n' } }
+    assert 'ignored the languages Rust' in teaching.get('/problem/CI0112/sum').text
 
 def test_statements_are_sanitized(teaching):
     """ Statements lose scripts, handlers, and frames, their ids get a prefix, and their images
@@ -626,12 +694,17 @@ def test_outputs_of_many_visible_test_cases(teaching, backend):
         'The arguments of the test case 1 have more than 16384 bytes'),
     ({ 'intro/sum/vygoj.json': json.dumps({ 'tests': { '001': { 'args': 'ñ' * 8193 } } }) }, {},
         'The arguments of the test case 1 have more than 16384 bytes'),
-    ({ 'intro/sum/initial/solution.c': '//' + 'x' * 16 * 1024 }, {},
-        'The initial code of C has more than 16384 bytes'),
-    ({ 'intro/sum/vygoj.json': json.dumps({ 'initialCodeFor': { 'C': 'x' * 20 } }) },
-        { 'MAX_INITIAL_CODE_SIZE': 10 }, 'The initial code has more than 10 bytes'),
-    ({ 'intro/sum/given/extra.c': 'x' * 20 }, { 'MAX_INITIAL_CODE_SIZE': 30 },
+    ({ 'intro/sum/initial/tree.h': '//' + 'x' * 16 * 1024 }, {},
+        'The file tree.h of the initial code of C has more than 16384 bytes'),
+    ({ 'intro/sum/vygoj.json': json.dumps({ 'initialCodeFor': { 'C': { 'solution.c':
+        'x' * 20 } } }) }, { 'MAX_INITIAL_CODE_SIZE': 10 },
+        'The initial code has more than 10 bytes'),
+    ({ 'intro/sum/initial/extra.c': 'x' * 20 }, { 'MAX_INITIAL_CODE_SIZE': 30 },
         'The initial code has more than 30 bytes'),
+    ({ f'intro/sum/initial/tree{number}.h': '' for number in range(32) }, {},
+        'The initial code of C has more than 32 files'),
+    ({ f'intro/sum/initial/note{number}.txt': '' for number in range(256) }, {},
+        'The initial folder has more than 256 files'),
     ({ 'intro/sum/vygoj.json': json.dumps({ 'tests': [{ 'stdin': str(number) }
         for number in range(65)] }) }, {}, 'The problem has more than 64 test cases'),
     ({ f'intro/sum/tests/{kind}{number:03}.txt': '' for number in range(3, 66)
