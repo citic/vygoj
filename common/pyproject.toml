@@ -7,7 +7,7 @@ build-backend = "setuptools.build_meta"
 name = "vyg"
 version = "0.1.0"
 description = "Data model shared by the VygOJ backend and frontend"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = []
 
 [tool.setuptools]

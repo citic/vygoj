@@ -58,7 +58,7 @@ sudo npm i -g
 
 VygOJ runs on Linux. These instructions give the commands of the main families of distributions: Debian (and Ubuntu), Fedora and Red Hat Enterprise Linux (RHEL, Rocky, Alma), and Arch. Every computer needs:
 
-* Git, Make, Python 3.9 or newer, and the OpenSSH client, in the computers of the programs of VygOJ.
+* Git, Make, Python 3.10 or newer, and the OpenSSH client, in the computers of the programs of VygOJ.
 * A user for each program of VygOJ that it runs (see <<users>>).
 * Asciidoctor, which converts the problem statements, and a web server as reverse proxy, Apache or nginx, only in the computer of the frontend.
 * Docker, only in the computers of the backend and the language server.
@@ -101,12 +101,13 @@ sudo apt install postgresql
 [[packages_fedora]]
 ==== Fedora, RHEL, Rocky, Alma
 
-RHEL, Rocky, and Alma need version 9 or newer, and the EPEL repository for Asciidoctor and `certbot` (`sudo dnf install epel-release` in Rocky and Alma). They do not include Docker, so it is installed from the repository of Docker; Fedora uses its own package, `moby-engine`, instead.
+RHEL, Rocky, and Alma need version 9 or newer, and the EPEL repository for Asciidoctor and `certbot` (`sudo dnf install epel-release` in Rocky and Alma). Their version 9 comes with Python 3.9, which is too old: install Python 3.12 too, and pass it to the rules of `make` that create the virtual environments, e.g. `make install PY=python3.12`. They do not include Docker, so it is installed from the repository of Docker; Fedora uses its own package, `moby-engine`, instead.
 
 [source,sh]
 ----
 # All
 sudo dnf install git make openssh-clients python3 python3-pip
+sudo dnf install python3.12 python3.12-pip    # in RHEL, Rocky, and Alma 9
 
 # Frontend: problem statements and certificates
 sudo dnf install rubygem-asciidoctor certbot
@@ -161,12 +162,13 @@ sudo systemctl enable --now postgresql
 [[packages_macos]]
 ==== macOS (only for development)
 
-Git, Make, and Python come with the command line tools of Xcode, and the other programs are installed with https://brew.sh[Homebrew]. Open Docker Desktop once after installing it, to accept its license. A reverse proxy is not needed for development.
+Git and Make come with the command line tools of Xcode, and the other programs are installed with https://brew.sh[Homebrew]. The Python of Xcode is 3.9, which is too old: the one of Homebrew comes before it in the `PATH` as `python3`, and leaves it as it is for macOS. Open Docker Desktop once after installing it, to accept its license. A reverse proxy is not needed for development.
 
 [source,sh]
 ----
 # All
 xcode-select --install
+brew install python
 
 # Frontend
 brew install asciidoctor
