@@ -5,7 +5,6 @@ the same time. Each backend tells its slots in its status (RUNS in its Makefile)
 STATUS_MAX_AGE seconds, so runs ask for them at most once a minute, and remembers as many seconds
 the backends that did not answer, so runs try them last. See "Load of the backends" in
 design/readme.adoc """
-import json
 import random
 import time
 
@@ -13,6 +12,7 @@ import requests
 import urllib3
 from flask import current_app as app
 
+import vyg
 from limits import BACKEND_CONNECT_TIMEOUT, BACKEND_STATUS_TIMEOUT
 
 # Seconds that a worker keeps the slots of a backend before asking for its status again, and
@@ -112,8 +112,8 @@ class Backends:
             with requests.get(f'{uri}/status', timeout=(BACKEND_CONNECT_TIMEOUT,
                     BACKEND_STATUS_TIMEOUT), stream=True) as response:
                 response.raise_for_status()
-                status = json.loads(read_bounded(response, MAX_STATUS_BYTES))
-        except (requests.exceptions.RequestException, ValueError, RecursionError) as error:
+                status = vyg.from_json(read_bounded(response, MAX_STATUS_BYTES))
+        except (requests.exceptions.RequestException, ValueError) as error:
             # A stopped backend is expected, and clients poll the status, so a line without the
             # traceback. The error has the internal address of the backend: logged, not shown
             app.logger.warning('could not get the status of the backend: %s', error)

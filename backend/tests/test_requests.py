@@ -55,8 +55,9 @@ def test_run_rejects_large_requests(client):
     b'', b'{', b'\xff\xfe{}', b'null', b'[1]', b'"text"', b'{"problem": {}}',
     b'{"solution": {}}', b'{"problem": [], "solution": {}}', b'{"problem": {}, "solution": "x"}',
     b'[' * 100_000 + b']' * 100_000,
+    b'{"problem": {}, "solution": {"files": ' + b'[' * 63 + b']' * 63 + b'}}',
 ], ids=['empty', 'unfinished', 'not UTF-8', 'null', 'array', 'text', 'no solution',
-    'no problem', 'problem array', 'solution text', 'deep nesting'])
+    'no problem', 'problem array', 'solution text', 'deep nesting', 'nested in an object'])
 def test_run_rejects_malformed_json(client, body:bytes):
     """ /run rejects a body that is not a JSON object with problem and solution objects """
     response = client.post('/run', data=body, content_type='application/json')

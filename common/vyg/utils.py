@@ -5,9 +5,9 @@ import re
 import shlex
 import time
 
-from vyg.constants import (EXTENSION_LANGUAGES, LANGUAGE_EXTENSIONS, MAX_SOLUTION_BYTES,
-    MAX_SOLUTION_FILE_BYTES, MAX_SOLUTION_FILES, MAX_SOLUTION_TESTS, SOLUTION_EXTENSIONS,
-    SOLUTION_TEST_FIELDS, Status)
+from vyg.constants import (EXTENSION_LANGUAGES, LANGUAGE_EXTENSIONS, MAX_JSON_DEPTH,
+    MAX_SOLUTION_BYTES, MAX_SOLUTION_FILE_BYTES, MAX_SOLUTION_FILES, MAX_SOLUTION_TESTS,
+    SOLUTION_EXTENSIONS, SOLUTION_TEST_FIELDS, Status)
 
 # Names of the files of a solution: no folders, spaces, or dots but the one of the extension, so
 # they are safe file names in the container, the logs, and the student repo. They never start with
@@ -174,12 +174,31 @@ def to_json(data_object, ensure_ascii: bool = True):
     return json.dumps(data_object, default=to_dict, separators=(',', ':'),
         ensure_ascii=ensure_ascii)
 
+def from_json(text, max_depth: int = MAX_JSON_DEPTH):
+    """ Return the value of the JSON text (str or bytes in UTF-8) of another process, or raise
+    ValueError if it is not valid JSON or its arrays and objects nest more than max_depth levels.
+    Python 3.15 parses any depth, but copying, comparing, or walking such a value recursively
+    fails; older versions raise RecursionError from about a thousand levels """
+    try:
+        value = json.loads(text)
+    except RecursionError as error:
+        raise ValueError('JSON nested too deep') from error
+    # Depth first without recursion: the arrays and objects to check, each one with its level
+    pending = [(value, 1)] if isinstance(value, (dict, list)) else []
+    while pending:
+        item, level = pending.pop()
+        if level > max_depth:
+            raise ValueError(f'JSON nested more than {max_depth} levels')
+        items = item.values() if isinstance(item, dict) else item
+        pending += [(child, level + 1) for child in items if isinstance(child, (dict, list))]
+    return value
+
 def summarize_result(result_json: str, test_fields: tuple) -> dict:
     """ Return the fields of the ExecutionResult in JSON that logs keep: its status, the count of
     passed test cases, and the given fields of each test case (e.g. status and wallTime). Outputs
     are not kept. Empty if there is no result or it is not valid """
     try:
-        result = json.loads(result_json) if result_json else None
+        result = from_json(result_json) if result_json else None
     except ValueError:
         return {}
     if not isinstance(result, dict) or not isinstance(result.get('results', []), list):

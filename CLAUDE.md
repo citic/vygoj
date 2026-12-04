@@ -176,6 +176,9 @@ that enables attacks or system crashes.
 
 - Treat all external data as untrusted: HTTP requests, submitted code, test cases, course repos,
   `localStorage`. Validate types and bound sizes before using it.
+- Parse the JSON of other processes with `vyg.from_json()`, which rejects values nested more than
+  `vyg.MAX_JSON_DEPTH` levels: Python 3.15 parses any depth, and copying, comparing, or walking
+  such a value recursively fails. The frontend parses request bodies with it (`app.json`).
 - Never build shell commands, SQL, file paths, or HTML by concatenating untrusted data.
 - Every network call, subprocess, and container command must have a timeout. Avoid unbounded
   loops, recursion, memory, or output driven by user input (denial of service).

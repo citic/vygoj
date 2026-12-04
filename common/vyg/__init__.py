@@ -1,9 +1,9 @@
 """ Data model shared by the VygOJ backend and frontend servers. Each class is in its own module,
 and this package re-exports them, so users can write vyg.Problem instead of vyg.problem.Problem """
 from vyg.activity import Activity
-from vyg.constants import (EXTENSION_LANGUAGES, LANGUAGE_EXTENSIONS, LANGUAGE_NAMES, MAX_POINTS,
-    MAX_SOLUTION_BYTES, MAX_SOLUTION_FILE_BYTES, MAX_SOLUTION_FILES, MAX_SOLUTION_TESTS,
-    MAX_THREADS, SOLUTION_EXTENSIONS, SOLUTION_TEST_FIELDS, Status)
+from vyg.constants import (EXTENSION_LANGUAGES, LANGUAGE_EXTENSIONS, LANGUAGE_NAMES,
+    MAX_JSON_DEPTH, MAX_POINTS, MAX_SOLUTION_BYTES, MAX_SOLUTION_FILE_BYTES, MAX_SOLUTION_FILES,
+    MAX_SOLUTION_TESTS, MAX_THREADS, SOLUTION_EXTENSIONS, SOLUTION_TEST_FIELDS, Status)
 from vyg.course import Course
 from vyg.execution_result import ExecutionResult
 from vyg.material import Material
@@ -16,17 +16,17 @@ from vyg.section import Section
 from vyg.testcase import TestCase
 from vyg.testcase_result import TestCaseResult
 from vyg.tsv_log import TsvLog
-from vyg.utils import (append, prepend, solution_error, solution_file_language,
+from vyg.utils import (append, from_json, prepend, solution_error, solution_file_language,
     solution_files_error, solution_tests_error, split_args, summarize_result, take_lock, to_dict,
     to_json, utf8_size)
 
 __all__ = [
     'Activity', 'Course', 'ExecutionResult', 'Material', 'Message', 'Page', 'Problem', 'Question',
     'Resource', 'Section', 'Status', 'TestCase', 'TestCaseResult', 'TsvLog',
-    'EXTENSION_LANGUAGES', 'LANGUAGE_EXTENSIONS', 'LANGUAGE_NAMES', 'MAX_POINTS',
-    'MAX_SOLUTION_FILES', 'MAX_SOLUTION_FILE_BYTES', 'MAX_SOLUTION_BYTES', 'MAX_SOLUTION_TESTS',
-    'MAX_THREADS', 'SOLUTION_EXTENSIONS', 'SOLUTION_TEST_FIELDS',
-    'append', 'prepend', 'solution_error', 'solution_file_language', 'solution_files_error',
-    'solution_tests_error', 'split_args', 'summarize_result', 'take_lock', 'to_dict', 'to_json',
-    'utf8_size',
+    'EXTENSION_LANGUAGES', 'LANGUAGE_EXTENSIONS', 'LANGUAGE_NAMES', 'MAX_JSON_DEPTH',
+    'MAX_POINTS', 'MAX_SOLUTION_FILES', 'MAX_SOLUTION_FILE_BYTES', 'MAX_SOLUTION_BYTES',
+    'MAX_SOLUTION_TESTS', 'MAX_THREADS', 'SOLUTION_EXTENSIONS', 'SOLUTION_TEST_FIELDS',
+    'append', 'from_json', 'prepend', 'solution_error', 'solution_file_language',
+    'solution_files_error', 'solution_tests_error', 'split_args', 'summarize_result', 'take_lock',
+    'to_dict', 'to_json', 'utf8_size',
 ]

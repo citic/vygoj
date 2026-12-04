@@ -16,6 +16,8 @@ from abc import ABC as abstract, abstractmethod
 
 import yaml
 
+import vyg
+
 # Names of a configuration file, in the order they are searched. Only the first one found is read
 CONFIG_FILES = ('vygoj.json', 'vygoj.yaml', 'info.json', 'info.yaml')
 
@@ -80,10 +82,12 @@ def parse(text: str, filename: str) -> dict:
         if filename.endswith('.yaml'):
             value = yaml.load(text, Loader=_SafeYamlLoader)
             # Only JSON values: keys become strings, and other types (e.g. !!binary or !!set)
-            # raise TypeError
-            value = json.loads(json.dumps(value))
+            # raise TypeError. Nesting is bounded as in JSON files
+            value = vyg.from_json(json.dumps(value))
         else:
-            value = json.loads(text)
+            value = vyg.from_json(text)
+    # The parser of YAML raises RecursionError for values nested too deep, and json.dumps() too
+    # before Python 3.15
     except (yaml.YAMLError, TypeError, ValueError, RecursionError) as error:
         # The error tells the line and column, but never a path of the server: it parsed a text
         raise ConfigError('invalid_file', file=filename, error=str(error)) from error

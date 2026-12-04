@@ -353,11 +353,15 @@ def test_parse_json_and_yaml():
     ('- 1\n', 'vygoj.yaml', 'not_object'),
     ('{"a": ', 'vygoj.json', 'invalid_file'),
     ('[' * 100000 + ']' * 100000, 'vygoj.json', 'invalid_file'),
+    ('{"a":' * 100000 + '1' + '}' * 100000, 'vygoj.json', 'invalid_file'),
+    ('{"contents":[' * 33 + '1' + ']}' * 33, 'vygoj.json', 'invalid_file'),
     ('a: ' + '[' * 100000, 'vygoj.yaml', 'invalid_file'),
+    ('a: ' + '[' * 64 + ']' * 64, 'vygoj.yaml', 'invalid_file'),
 ])
 def test_parse_rejects_unsafe_or_invalid_files(text, filename, code):
     """ YAML aliases (billion laughs), tags of Python and of other types, values that are not
-    objects, invalid syntax, and deep nesting are rejected with the code of their message """
+    objects, invalid syntax, and nesting deeper than vyg.MAX_JSON_DEPTH (e.g. a tree of contents
+    of 33 levels) are rejected with the code of their message """
     with pytest.raises(ConfigError) as error:
         parse(text, filename)
     assert error.value.code == code

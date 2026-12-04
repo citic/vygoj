@@ -1,6 +1,5 @@
 """ Start backend execution """
 import datetime
-import json
 import logging
 import os
 import time
@@ -109,9 +108,9 @@ def parse_body(data:bytes):
     """ Return the body of a /run request, a dictionary with problem and solution dictionaries,
         or None if data is malformed """
     try:
-        body = json.loads(data)
-    except (ValueError, RecursionError):
-        # Invalid JSON or UTF-8, or nesting too deep
+        body = vyg.from_json(data)
+    except ValueError:
+        # Invalid JSON or UTF-8, or nested more than vyg.MAX_JSON_DEPTH levels
         return None
     if (isinstance(body, dict) and isinstance(body.get('problem'), dict)
             and isinstance(body.get('solution'), dict)):

@@ -14,6 +14,8 @@ import flask_sock
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 from simple_websocket import ConnectionClosed
 
+import vyg
+
 # Web application ---------------------------------------------------------------------------------
 
 app_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -118,8 +120,8 @@ ROOT = 'file:///home/student'
 # Bytes of a message of a language server, e.g. thousands of suggestions after "std::"
 MAX_SERVER_MESSAGE_SIZE = 16 * 2**20
 # Errors of a broken connection, a dead language server, or a malformed message, e.g. JSON nested
-# too deep or a method that is not a string. They end the session
-SESSION_ERRORS = (ConnectionClosed, OSError, ValueError, TypeError, RecursionError)
+# more than vyg.MAX_JSON_DEPTH levels or a method that is not a string. They end the session
+SESSION_ERRORS = (ConnectionClosed, OSError, ValueError, TypeError)
 
 def write_message(process: subprocess.Popen, lock: threading.Lock, message: dict):
     """ Send the message to the language server, after the header with its length that LSP needs """
@@ -139,7 +141,7 @@ def read_message(process: subprocess.Popen) -> dict | None:
     if not 0 < length <= MAX_SERVER_MESSAGE_SIZE:
         return None
     body = process.stdout.read(length)
-    return json.loads(body) if body else None
+    return vyg.from_json(body) if body else None
 
 def answer_server(process: subprocess.Popen, lock: threading.Lock, ws):
     """ Send the editor the answers of the language server to its requests, until either side
@@ -169,7 +171,7 @@ def relay(ws, process: subprocess.Popen, language: str):
     threading.Thread(target=answer_server, args=(process, lock, ws), daemon=True).start()
     with contextlib.suppress(*SESSION_ERRORS):
         while (data := ws.receive(timeout=config['IDLE_TIMEOUT'])) is not None:
-            message = json.loads(data)
+            message = vyg.from_json(data)
             if not isinstance(message, dict) or message.get('method') not in CLIENT_METHODS:
                 continue
             # The editor may not choose the folder nor the options of the language server

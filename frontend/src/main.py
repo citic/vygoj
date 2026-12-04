@@ -2,6 +2,7 @@
 import os
 import re
 import flask
+from flask.json.provider import DefaultJSONProvider
 from flask_babel import Babel, get_locale, gettext
 from flask_migrate import Migrate
 from flask_squeeze import Squeeze
@@ -9,6 +10,7 @@ from flask_wtf.csrf import CSRFError, CSRFProtect
 from flask_talisman import Talisman
 from werkzeug.middleware.proxy_fix import ProxyFix
 
+import vyg
 from admin import UserAdminController
 from backends import Backends
 from courses.course_controller import CourseController
@@ -199,6 +201,21 @@ app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 # fits in 1 MiB, as the files of the forms (e.g. the users imported by an administrator). Flask
 # defines it as None (no limit), so it is assigned, not set by default
 app.config['MAX_CONTENT_LENGTH'] = 2 * app.config['MAX_SOLUTION_SIZE'] + 2**20
+
+class BoundedJSONProvider(DefaultJSONProvider):
+    """ The JSON of Flask, which parses the bodies of requests (flask.request.get_json()) with
+    vyg.from_json(), so a body nested more than vyg.MAX_JSON_DEPTH levels is not valid JSON """
+
+    def loads(self, s: str | bytes, **kwargs) -> object:
+        """ Return the value of the JSON text, or raise ValueError if it is not valid or nests
+        too deep. Flask passes no options to parse requests """
+        if kwargs:
+            raise TypeError(f'unexpected options of JSON: {", ".join(kwargs)}')
+        return vyg.from_json(s)
+
+# Bodies of the browser are untrusted: values nested too deep would fail the code that copies,
+# compares, or walks them. get_json() answers None to invalid JSON, so the routes answer it as such
+app.json = BoundedJSONProvider(app)
 
 # Every POST request must carry the CSRF token of the session: forms in a hidden field, and fetch()
 # calls in the X-CSRFToken header. Students keep problem pages open for hours, so the token lasts

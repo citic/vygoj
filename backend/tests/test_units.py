@@ -130,6 +130,28 @@ def test_solution_file_language(name, language:str):
     only one language have, and its name has no folders nor other characters """
     assert vyg.solution_file_language(name) == language
 
+@pytest.mark.parametrize('text', [
+    '5', '"text"', 'null', '[]', '{}', '[' * 64 + ']' * 64, '{"a":' * 63 + '[]' + '}' * 63,
+    '[' + '{"a": [1, "x"]}, ' * 1000 + '[]]', b'{"ok": [true]}',
+])
+def test_from_json_takes_values_up_to_the_most_levels(text):
+    """ Values of JSON, in texts or bytes, with up to MAX_JSON_DEPTH levels of arrays and
+    objects, whatever their length """
+    assert vyg.MAX_JSON_DEPTH == 64
+    assert vyg.from_json(text) == json.loads(text)
+
+@pytest.mark.parametrize('text', [
+    '[' * 65 + ']' * 65, '{"a":' * 64 + '[]' + '}' * 64, '[1, [2, ' + '[' * 63 + ']' * 65,
+    '[' * 100_000 + ']' * 100_000, '{"a":' * 100_000 + '1' + '}' * 100_000, '{"a": ', b'\xff',
+])
+def test_from_json_rejects_values_nested_too_deep(text):
+    """ Values nested more than MAX_JSON_DEPTH levels are rejected as invalid JSON, in every
+    version of Python: 3.15 parses any depth, and the older ones raise RecursionError """
+    with pytest.raises(ValueError):
+        vyg.from_json(text)
+    with pytest.raises(ValueError):
+        vyg.from_json('[[[]]]', max_depth=2)
+
 def test_to_json_keeps_unicode_only_when_asked():
     """ By default JSON escapes the characters beyond ASCII, so it carries any text. With
     ensure_ascii=False they go as they are, shorter """

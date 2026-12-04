@@ -59,6 +59,10 @@ MAX_SOLUTION_TESTS = 32
 # Fields of the test cases that students write: arguments, input, and expected output. They give no
 # points, and their output is compared only if they have one
 SOLUTION_TEST_FIELDS = ('args', 'stdin', 'stdout')
+# Most levels of arrays and objects of the JSON of other processes (from_json()), far more than
+# their data have (e.g. 8 in the configuration file of a course repo with sections), so code that
+# walks the values recursively, copies them, or compares them never runs out of stack
+MAX_JSON_DEPTH = 64
 
 # Map the extension or the lowercase name of each language to its name, e.g. 'cpp' and 'c++' to
 # 'C++', because vygoj.json files are written by hand

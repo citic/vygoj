@@ -510,7 +510,7 @@ class ProblemController:
         percentage of passed test cases among the results of the first tests ones, the test cases
         of the problem. The ones that the user wrote come after them and are not graded. Raises
         ValueError if it is not a JSON object """
-        result = json.loads(result_json)
+        result = vyg.from_json(result_json)
         if not isinstance(result, dict):
             raise ValueError('the backend did not answer an ExecutionResult object')
         results = result.get('results')

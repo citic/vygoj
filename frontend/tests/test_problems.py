@@ -506,7 +506,8 @@ def test_runs_that_reached_a_backend_are_not_sent_again(teaching, backend, monke
 @pytest.mark.parametrize('error, status', [
     (requests.exceptions.ConnectionError('http://10.0.0.5:9090 refused'), 502),
     (requests.exceptions.ReadTimeout('http://10.0.0.5:9090 timed out'), 502),
-    ('not json', 500), ('[]', 500), ('{"results": "x"}', 200)])
+    ('not json', 500), ('[]', 500), ('{"results": "x"}', 200),
+    ('{"results": ' + '[' * 64 + ']' * 64 + '}', 500)])
 def test_backend_failures(teaching, backend, log_events, error, status):
     """ A backend that is down or answers something invalid gets a generic error without its
     address, the run is logged as failed and finished, and its result is not reused """
@@ -603,9 +604,12 @@ def test_problems_without_languages(teaching, course_repo, backend):
 
 @pytest.mark.parametrize('body', [None, 'not json', [], { 'action': 'delete' },
     { 'action': 'run', 'language': 1 }, { 'action': 'run', 'language': 'C', 'stdin': 5 },
-    { 'action': 'run', 'language': 'C', 'args': ['a'] }])
+    { 'action': 'run', 'language': 'C', 'args': ['a'] },
+    { 'action': 'run', 'language': 'C', 'files': SOLUTION,
+        'tests': json.loads('[' * 64 + ']' * 64) }])
 def test_invalid_messages(teaching, backend, body):
-    """ Messages that are not valid JSON objects with a known action are rejected """
+    """ Messages that are not valid JSON objects with a known action are rejected, as the ones
+    nested more than vyg.MAX_JSON_DEPTH levels """
     data = json.dumps(body) if body is not None else ''
     response = teaching.post('/problem/CI0112/sum', data=data, content_type='application/json')
     assert response.status_code == 400 and response.get_json()['error'] == 'invalid message'
