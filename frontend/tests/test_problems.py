@@ -12,6 +12,7 @@ import subprocess
 import itsdangerous
 import pytest
 import requests
+import urllib3
 
 import conftest
 import support
@@ -73,7 +74,7 @@ def test_problem_page(teaching):
     assert response.status_code == 200
     assert 'Write the sum of two numbers.' in response.text
     # The longest wait for a backend in a language of the problem, 5 + 30 + 30 seconds, plus 10
-    assert 'data-run-timeout="75' in response.text or 'data-run-timeout=75' in response.text
+    assert 'data-run-timeout="85' in response.text or 'data-run-timeout=85' in response.text
     # The limits of the solutions, which the page checks before a run
     for name, value in (('files', 32), ('file-size', 16384), ('size', 2**20), ('tests', 32)):
         assert (f'data-max-solution-{name}="{value}"' in response.text
@@ -394,6 +395,45 @@ def test_busy_backends(teaching, backend, monkeypatch, log_events):
         [f'{uri}/run' for uri in uris], [f'{uri}/run' for uri in reversed(uris)])
     assert log_events('run_failed')[0]['data']['reason'].startswith('The judge is busy')
     assert runs()[-1].finished and len(backend.submissions) == 1
+
+def test_backends_down(teaching, backend, monkeypatch, log_events):
+    """ A run that cannot reach a backend goes to another one, and for a minute the worker tries
+    that backend last. A run that reached no backend fails, and one that found the others busy
+    waits. A backend that answers a run is asked for its status again (#196) """
+    uris = ['http://backend1.invalid:9090', 'http://backend2.invalid:9090']
+    monkeypatch.setitem(app.config, 'BACKENDS', uris)
+    backend.down = { uris[0] }
+    assert run(teaching).status_code == 200
+    # The first backend refused its status, so the run went to the second one first
+    assert [request['uri'] for request in backend.requests] == [f'{uris[1]}/run']
+    other_code = { 'solution.c': 'int main() { return 1; }' }
+    backend.busy = { uris[1] }
+    age_runs()
+    response = run(teaching, files=other_code)
+    assert response.status_code == 429 and 'The judge is busy' in response.get_json()['error']
+    assert [request['uri'] for request in backend.requests[1:]] == [f'{uri}/run' for uri in
+        reversed(uris)]
+    backend.busy = set()
+    backend.down = set(uris)
+    age_runs()
+    response = run(teaching, files=other_code)
+    assert response.status_code == 502 and '.invalid' not in response.text
+    assert len(backend.requests) == 5 and log_events('run_failed')[-1]['data'].get('reason') is None
+    backend.down = set()
+    age_runs()
+    assert run(teaching, files=other_code).status_code == 200
+    assert backends.Backends.known_slots(backend.requests[-1]['uri'].removesuffix('/run')) is None
+    assert len(backend.submissions) == 2
+
+def test_runs_that_reached_a_backend_are_not_sent_again(teaching, backend, monkeypatch):
+    """ A run whose connection broke after it reached a backend may be running there, and could
+    break the next one, so it fails instead of going to another backend (#196) """
+    monkeypatch.setitem(app.config, 'BACKENDS', ['http://backend1.invalid:9090',
+        'http://backend2.invalid:9090'])
+    def answer(_):
+        raise requests.ConnectionError(urllib3.exceptions.ProtocolError('Connection aborted.'))
+    backend.answer = answer
+    assert run(teaching).status_code == 502 and len(backend.requests) == 1
 
 @pytest.mark.parametrize('error, status', [
     (requests.exceptions.ConnectionError('http://10.0.0.5:9090 refused'), 502),

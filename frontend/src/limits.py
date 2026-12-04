@@ -31,6 +31,9 @@ JSON_ESCAPE_BYTES = 6
 
 # Seconds to connect to a backend
 BACKEND_CONNECT_TIMEOUT = 5
+# Seconds to wait for the status of a backend, once connected. It answers at once (the backend
+# always keeps a thread free for it)
+BACKEND_STATUS_TIMEOUT = 5
 # Seconds that a backend may answer after the maxTotalDuration of the submission. It stops the last
 # test case in a few seconds (backend/design/readme.adoc), its watchdog kills the container
 # DEADLINE_GRACE seconds after the deadline (20 s, backend/src/deadline.py), and it removes the
@@ -142,10 +145,19 @@ class Limits:
         return (BACKEND_CONNECT_TIMEOUT, problem_dict['maxTotalDuration'] + BACKEND_GRACE)
 
     @staticmethod
+    def backend_search() -> float:
+        """ Return the longest time in seconds that the frontend takes to find the backend that
+        judges a run, before it starts. For each backend of BACKENDS: its status, which each worker
+        asks for at most once a minute (Backends.slots()), and the connection of the run, which
+        goes on to the next backend if it fails. Backends that answer take far less """
+        return len(app.config['BACKENDS']) * (BACKEND_CONNECT_TIMEOUT + BACKEND_STATUS_TIMEOUT
+            + BACKEND_CONNECT_TIMEOUT)
+
+    @staticmethod
     def backend_wait(total_duration: float) -> float:
         """ Return the longest time in seconds that the frontend waits for a run whose
-        maxTotalDuration is total_duration """
-        return BACKEND_CONNECT_TIMEOUT + total_duration + BACKEND_GRACE
+        maxTotalDuration is total_duration, from finding its backend to its answer """
+        return Limits.backend_search() + total_duration + BACKEND_GRACE
 
     @staticmethod
     def max_backend_wait() -> float:

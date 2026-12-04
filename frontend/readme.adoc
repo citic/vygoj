@@ -66,7 +66,7 @@ The frontend loads its default settings from `config/defaults.py`, which explain
 | `DATA_FOLDER_MIN_FREE` | Free space that the frontend keeps in the disk of `DATA_FOLDER`, 1 GiB by default. Below it, runs are judged but not saved, the zips of the solutions and the clones of the repositories of professors do not start, and the home page warns the administrators
 | `STUDENT_REPO_MAX_SIZE` | Space of the student repository of each user, 100 MiB by default (<<student_solutions>>). From 90% of it (`STUDENT_REPO_WARNING_PERCENT`), the student and the administrators are warned
 | `SQLALCHEMY_DATABASE_URI` | Address of the database. `postgresql+psycopg:///vygoj` is the database `vygoj` of the same computer, with the user of the frontend; `postgresql+psycopg://user:password@10.0.0.2/vygoj` is one in another computer
-| `BACKENDS` | Addresses of the backends, e.g. `['http://10.0.0.4:9090', 'http://10.0.0.5:9090']`. Each run goes to one of them at random, or to another one if that one is judging all the runs it can at once (`RUNS` of the link:../backend/readme.adoc#configuration[backend])
+| `BACKENDS` | Addresses of the backends, e.g. `['http://10.0.0.4:9090', 'http://10.0.0.5:9090']`. Each run goes to one of them at random, or to another one if that one is judging all the runs it can at once (`RUNS` of the link:../backend/readme.adoc#configuration[backend]) or cannot be reached
 | `LANG_SERVERS` | Addresses of the language servers, as browsers reach them (see link:langserv/readme.adoc[the language server]). `[]` turns them off, and the editor only suggests the words of the code
 | `SITE_URL` | Address of the site as users type it, e.g. `https://vygoj.citic.ucr.ac.cr`. Needed for single sign-on behind a reverse proxy
 | `TRUSTED_PROXIES` | `1` behind a reverse proxy (<<reverse_proxy>>), `0` otherwise
@@ -88,7 +88,7 @@ The settings `*_RUN_DURATION`, `*_TOTAL_DURATION`, and `*_OUTPUT_SIZE` limit the
 | `maxOutputSize` | Bytes of output of each test case shown to students. Problems with many visible test cases show less of each one | 0 to 16 KiB | 16 KiB
 |===
 
-A run takes up to the `maxTotalDuration` of its problem: the test cases of the student run after the ones of the problem, in the time that remains. Students wait for its answer up to that time plus 45 seconds, and the backend judges no other run in its place meanwhile.
+A run takes up to the `maxTotalDuration` of its problem: the test cases of the student run after the ones of the problem, in the time that remains. Students wait for its answer up to that time plus 55 seconds, and 15 more for each other backend in `BACKENDS`, and the backend judges no other run in its place meanwhile.
 
 [[run_limits]]
 Other settings limit the runs of each user, so a user or a robot cannot take the backends from the others (see <<user_limits>>):

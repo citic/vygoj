@@ -149,7 +149,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   capacity in the last `FAIR_SHARE_WINDOW` seconds (see "Load of the backends" in
   `design/readme.adoc`).
 - `src/backends.py`: `Backends`, the backends of `BACKENDS`: the random order in which a run tries
-  them (a backend with all its slots taken answers 503, and the run goes to the next one), their
+  them (a backend with all its slots taken answers 503, and the run goes to the next one, as when
+  it cannot reach one; the unreached ones go last for a minute), the requests of the runs, their
   status, and their capacity, the sum of the `slots` of their status, which each worker keeps for
   a minute.
 - `src/activity_log.py`: activity log: `log_event(event, data, when, **cells)` appends a row to a

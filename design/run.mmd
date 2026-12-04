@@ -16,7 +16,7 @@ sequenceDiagram
     else new code
         Frontend->>Frontend: commit the code to the student repo, append it to the log
         Frontend->>Backend: POST /run {problem, solution, context}<br>to the backends of BACKENDS in a random order
-        Note over Frontend,Backend: a backend with all its slots taken answers 503,<br>and the frontend tries the next one
+        Note over Frontend,Backend: a backend with all its slots taken answers 503, or cannot be reached,<br>and the frontend tries the next one (the unreached ones last, for a minute)
         Backend->>Backend: take a slot of runs
         Backend->>Engine: create a container without network
         loop compile, then each test case

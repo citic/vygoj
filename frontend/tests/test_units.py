@@ -5,10 +5,13 @@ import hashlib
 import json
 import math
 import os
+import socket
+import threading
 import time
 
 import pytest
 import requests
+import urllib3
 
 import conftest
 import support
@@ -152,18 +155,21 @@ def test_shown_output_size():
 
 def test_limits_timeouts(monkeypatch):
     """ The browser waits longer than the frontend waits for the backend in any language of the
-    problem, which waits longer than the backend takes. A problem always has a total time, also
+    problem, which waits longer than the backend takes, after finding the backend: 15 seconds at
+    most for each one, to ask for its status and connect. A problem always has a total time, also
     when its professor wrote a negative one """
     assert Limits.backend_timeout({ 'maxTotalDuration': 30 }) == (5, 60)
-    assert Limits.max_backend_wait() == 5 + 60 + 30
+    assert Limits.max_backend_wait() == 15 + 60 + 30
     problem = vyg.Problem({ 'languages': ['C', 'Python'], 'maxTotalDuration': -1 }, None)
     assert Limits.effective_problem(problem, 'C')['maxTotalDuration'] == 30
-    assert Limits.client_run_timeout(problem) == 5 + 30 + 30 + 10
+    assert Limits.client_run_timeout(problem) == 15 + 30 + 30 + 10
     monkeypatch.setitem(conftest.app.config, 'DEF_MAX_TOTAL_DURATION', { 'C': 10, 'Python': 40 })
-    assert Limits.client_run_timeout(problem) == 5 + 40 + 30 + 10
+    assert Limits.client_run_timeout(problem) == 15 + 40 + 30 + 10
     problem.maxTotalDuration = 50
-    assert Limits.client_run_timeout(problem) == 5 + 50 + 30 + 10
+    assert Limits.client_run_timeout(problem) == 15 + 50 + 30 + 10
     assert Limits.client_run_timeout(vyg.Problem({}, None)) == Limits.max_backend_wait() + 10
+    monkeypatch.setitem(conftest.app.config, 'BACKENDS', ['http://b1.invalid', 'http://b2.invalid'])
+    assert Limits.client_run_timeout(problem) == 2 * 15 + 50 + 30 + 10
 
 @pytest.mark.parametrize('changes', [
     { 'ABS_MIN_RUN_DURATION': 5, 'ABS_MAX_RUN_DURATION': 1 },
@@ -231,11 +237,53 @@ def test_backends_status_is_kept_a_minute(monkeypatch):
     assert Backends.capacity() == 4 and len(asked) == 1
 
 def test_backends_run_order(monkeypatch):
-    """ Each run tries every backend once, in a random order """
+    """ Each run tries every backend once, in a random order, and the ones that did not answer
+    in the last minute at the end. A backend that answers a run is not tried last anymore """
     fake_statuses(monkeypatch, {}, uris=5)
+    uris = conftest.app.config['BACKENDS']
     orders = { tuple(Backends.run_order()) for _ in range(50) }
-    assert all(sorted(order) == conftest.app.config['BACKENDS'] for order in orders)
-    assert len(orders) > 1
+    assert all(sorted(order) == uris for order in orders) and len(orders) > 1
+    Backends.mark_down(uris[1])
+    Backends.mark_down(uris[3])
+    orders = { tuple(Backends.run_order()) for _ in range(50) }
+    assert all(sorted(order[-2:]) == [uris[1], uris[3]] for order in orders) and len(orders) > 1
+    Backends.mark_up(uris[3])
+    assert all(Backends.run_order()[-1] == uris[1] for _ in range(20))
+    assert Backends.known_slots(uris[3]) is None
+    backends._known_slots[uris[1]] = (time.monotonic() - 61, 0) # pylint: disable=protected-access
+    assert Backends.known_slots(uris[1]) is None
+    assert { Backends.run_order()[-1] for _ in range(50) } == set(uris)
+
+def test_backends_never_reached():
+    """ Only the errors of connecting tell that a run did not reach a backend, so it can go to
+    another one: a refused connection or a timeout while connecting. A connection that broke after
+    sending the run, or a backend that did not answer, may have the run in progress """
+    with socket.socket() as closed:
+        closed.bind(('127.0.0.1', 0))
+        port = closed.getsockname()[1]
+    with pytest.raises(requests.ConnectionError) as refused:
+        requests.post(f'http://127.0.0.1:{port}/run', data=b'{}', timeout=(2, 2))
+    assert Backends.never_reached(refused.value)
+    assert Backends.never_reached(requests.ConnectTimeout(urllib3.exceptions.MaxRetryError(None,
+        'http://backend.invalid/run', urllib3.exceptions.ConnectTimeoutError(None, 'timed out'))))
+    assert Backends.never_reached(support.refused_connection('http://backend.invalid/run'))
+    with socket.socket() as server:
+        server.bind(('127.0.0.1', 0))
+        server.listen()
+        server.settimeout(5)
+        def drop():
+            connection = server.accept()[0]
+            with connection:
+                connection.recv(2**16)
+        thread = threading.Thread(target=drop, daemon=True)
+        thread.start()
+        with pytest.raises(requests.ConnectionError) as dropped:
+            requests.post(f'http://127.0.0.1:{server.getsockname()[1]}/run', data=b'{}',
+                timeout=(2, 2))
+        thread.join(5)
+    assert not Backends.never_reached(dropped.value)
+    assert not Backends.never_reached(requests.ReadTimeout('timed out'))
+    assert not Backends.never_reached(requests.ConnectionError())
 
 # Sanitizer ----------------------------------------------------------------------------------------
 

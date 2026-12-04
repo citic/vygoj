@@ -549,24 +549,36 @@ class ProblemController:
     def run_solution(submission: dict, context: dict) -> str:
         """ Compile the solution of the submission, {problem, solution} as backend_problem() and
         backend_solution() return them, and run it against all test cases of the problem, followed
-        by the ones of the solution, in the first backend of Backends.run_order() that has a free
-        slot. The context goes to the log of the backend (see run_context()). Return the
-        ExecutionResult in JSON, as the backend answered it. Raise BackendRejected if the backend
-        did not accept the run, JudgeBusy if every backend had all its slots taken, and
-        RequestException if it failed """
+        by the ones of the solution, in the first backend of Backends.run_order() that is reached
+        and has a free slot. The context goes to the log of the backend (see run_context()).
+        Return the ExecutionResult in JSON, as the backend answered it. Raise BackendRejected if
+        the backend did not accept the run, JudgeBusy if every backend that was reached had all
+        its slots taken, and RequestException if it failed or no backend was reached """
         # The backend truncates the output of visible test cases to maxOutputSize, and does not
         # send the output of hidden ones, so large outputs do not travel to the browser
         body = utf8_json({ **submission, 'context': context })
+        # The backend stops the run after maxTotalDuration, so this timeout is not reached
+        timeout = Limits.backend_timeout(submission['problem'])
+        busy = False
+        unreached = None
         for backend in Backends.run_order():
-            # The submission is already JSON text. json= would encode it again as a JSON string.
-            # The backend stops the run after maxTotalDuration, so this timeout is not reached. The
-            # answer is streamed, so it is read up to the largest result
-            with requests.post(f'{backend}/run', data=body,
-                    headers={ 'Content-Type': 'application/json; charset=utf-8' },
-                    timeout=Limits.backend_timeout(submission['problem']),
-                    stream=True) as response:
+            try:
+                response = Backends.post_run(backend, body, timeout)
+            except requests.exceptions.RequestException as error:
+                # Only a run that never reached the backend goes to another one: one that reached
+                # it may be running there, and a run that broke a backend would break the next one
+                if not Backends.never_reached(error):
+                    raise
+                # The error has the internal address of the backend: logged, not shown
+                app.logger.warning('a run could not reach a backend: %s', error)
+                Backends.mark_down(backend)
+                unreached = error
+                continue
+            with response:
+                Backends.mark_up(backend)
                 if response.status_code == 503:
                     # Every slot of the backend is taken, at once: another one may have one free
+                    busy = True
                     continue
                 if response.status_code in (400, 413):
                     raise BackendRejected(response)
@@ -576,6 +588,8 @@ class ProblemController:
                 # TODO(jhc): Run the test cases in parallel
                 return read_bounded(response, Limits.max_result_json()).decode('utf-8',
                     errors='replace')
+        if unreached and not busy:
+            raise unreached
         raise JudgeBusy()
 
 class BackendRejected(Exception):

@@ -12,6 +12,7 @@ import subprocess
 import flask.testing
 import itsdangerous
 import requests
+import urllib3
 
 import vyg
 from courses.course_section import CourseSection, Enrollment
@@ -106,11 +107,12 @@ def passed_result(submission: dict) -> dict:
 class FakeBackend:
     """ Answers the runs that the frontend sends to its backends, in place of requests.post(), and
     their status, in place of requests.get(), and keeps what it received: the submissions, and the
-    requests with their bodies. answer is a function that receives the submission and returns the
-    ExecutionResult as a dictionary, or a text (any answer of a broken backend), or a tuple of an
-    HTTP status and a text (e.g. a rejection), or raises an exception, e.g.
-    requests.ConnectionError for a backend that is down. Each backend has the given slots, and the
-    ones in busy have them all taken: they answer every run with 503 """
+    requests of runs with their bodies, also the refused ones. answer is a function that receives
+    the submission and returns the ExecutionResult as a dictionary, or a text (any answer of a
+    broken backend), or a tuple of an HTTP status and a text (e.g. a rejection), or raises an
+    exception, e.g. requests.ConnectionError for a backend that broke while judging it. Each
+    backend has the given slots, the ones in busy have them all taken: they answer every run with
+    503, and the ones in down refuse the connections of runs and status requests """
 
     def __init__(self):
         self.submissions = []
@@ -118,6 +120,7 @@ class FakeBackend:
         self.answer = passed_result
         self.slots = 8
         self.busy = set()
+        self.down = set()
 
     def post(self, uri: str, data: bytes = None, headers: dict = None, timeout=None,
             stream: bool = False):
@@ -125,6 +128,8 @@ class FakeBackend:
         streamed """
         self.requests.append({ 'uri': uri, 'headers': headers, 'timeout': timeout,
             'stream': stream, 'body': data })
+        if uri.removesuffix('/run') in self.down:
+            raise refused_connection(uri)
         if uri.removesuffix('/run') in self.busy:
             return fake_response(503, 'all the slots of runs of the backend are taken\n')
         submission = json.loads(data.decode('utf-8'))
@@ -136,9 +141,17 @@ class FakeBackend:
     def get(self, uri: str, timeout=None, stream: bool = False): # pylint: disable=unused-argument
         """ Answer the status of a backend, as requests.get() """
         assert uri.endswith('/status') and timeout
+        if uri.removesuffix('/status') in self.down:
+            raise refused_connection(uri)
         busy = uri.removesuffix('/status') in self.busy
         return fake_response(200, json.dumps({ 'status': 'online', 'version': 'test',
             'commit': 'test', 'jobs': self.slots if busy else 0, 'slots': self.slots }))
+
+def refused_connection(uri: str) -> requests.ConnectionError:
+    """ Return the error that requests raises when a backend refuses the connection to the URI:
+    the request did not reach it """
+    reason = urllib3.exceptions.NewConnectionError(None, 'Connection refused')
+    return requests.ConnectionError(urllib3.exceptions.MaxRetryError(None, uri, reason))
 
 def fake_response(status: int, text: str = '') -> requests.Response:
     """ Return a response of HTTP with the status and the text, read already, so iter_content()
