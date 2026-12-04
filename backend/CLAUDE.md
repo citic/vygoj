@@ -7,12 +7,13 @@ JSON. It must assume that every submitted program is malicious.
 
 ## Layout
 
-- `src/main.py`: Flask app and endpoints: `GET /status` (health and job count) and `POST /run`
-  (JSON body with `problem`, which has the test cases of the professor, `solution`, which has the
-  files and the test cases or the input of the student, and an optional `context` that is only
-  logged). The problem carries the effective limits chosen by the frontend (`maxDuration`,
-  `maxTotalDuration`, `maxOutputSize`); the backend clamps them to its own ranges in
-  `submission.py`.
+- `src/main.py`: Flask app and endpoints: `GET /status` (health, the runs in progress `jobs`,
+  and `slots`) and `POST /run` (JSON body with `problem`, which has the test cases of the
+  professor, `solution`, which has the files and the test cases or the input of the student, and
+  an optional `context` that is only logged). The problem carries the effective limits chosen by
+  the frontend (`maxDuration`, `maxTotalDuration`, `maxOutputSize`); the backend clamps them to
+  its own ranges in `submission.py`. Each valid run holds a slot of runs while it is judged, or
+  gets HTTP 503 at once if all of them are taken.
 - Each class of the judge is in its own module of `src/`, named after it in snake_case, with the
   constants that it uses (see "Classes" in `design/readme.adoc`):
   - `submission.py`: `Submission`, the problem and the solution of a request, checked (types,
@@ -36,6 +37,9 @@ JSON. It must assume that every submitted program is malicious.
 - `src/cpu_meter.py`: `CpuMeter`, the CPU time of each test case from `usage_usec` of the cgroup
   of the container (`/sys/fs/cgroup/cpu.stat`, which the solution cannot write), without the CPU
   of the commands around a test case, measured once per submission with an empty program.
+- `src/run_slots.py`: `RunSlots`, the runs that the backend judges at the same time (`RUNS` of
+  the `Makefile`, passed in `VYGOJ_RUNS`): a lock file per slot in `data/slots/` (`flock`),
+  shared by the workers and their threads (see "Slots of runs" in `design/readme.adoc`).
 - `src/run_log.py`: log of every submission received and its verdict (`data/log/log-*-runs.tsv`, a
   `vyg.TsvLog`), with the context the frontend sends (user, course, material, guid of its run).
   Document new columns and data fields in the "Run log" section of `design/readme.adoc`.
@@ -48,8 +52,9 @@ JSON. It must assume that every submitted program is malicious.
 ## Commands
 
 The common `make` rules (root `CLAUDE.md`) serve the backend on `0.0.0.0:9090`. This `Makefile`
-adds `docker` to `DEPS`, uses 8 single-threaded workers (which bound concurrent executions), and
-appends `--capture-output` to `GUNICORN_FLAGS` so `print` output goes to `data/error.log`.
+adds `docker` to `DEPS`, judges up to `RUNS` (8) runs at the same time, with 2 workers of
+`RUNS` + 1 threads (so each worker always answers `/status` and rejects the runs beyond `RUNS`),
+and appends `--capture-output` to `GUNICORN_FLAGS` so `print` output goes to `data/error.log`.
 `make server` and `make service` first run `docker-check`, which imports `container.py` to stop
 before starting gunicorn without Docker.
 

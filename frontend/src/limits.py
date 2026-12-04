@@ -1,8 +1,8 @@
 """ Limits of the code runs. The administrator of the judge sets them in config.py (their defaults
 and explanation are in config/defaults.py): each constraint has an absolute range (ABS_MIN_*,
 ABS_MAX_*) and a default (DEF_*). Professors may choose a value in a problem or a test case; it is
-clamped to the range, and missing or 0 means the default. The backend receives the effective values
-in the problem, so it only receives a problem and a solution
+clamped to the range, and missing, 0, or negative means the default. The backend receives the
+effective values in the problem, so it only receives a problem and a solution
 """
 import sys
 
@@ -31,9 +31,11 @@ JSON_ESCAPE_BYTES = 6
 
 # Seconds to connect to a backend
 BACKEND_CONNECT_TIMEOUT = 5
-# Seconds that a backend may answer after the maxTotalDuration of the submission: it creates and
-# removes the container, and stops the last command. Longer than DEADLINE_GRACE in
-# backend/src/deadline.py
+# Seconds that a backend may answer after the maxTotalDuration of the submission. It stops the last
+# test case in a few seconds (backend/design/readme.adoc), its watchdog kills the container
+# DEADLINE_GRACE seconds after the deadline (20 s, backend/src/deadline.py), and it removes the
+# container. Only a Docker that does not answer takes longer: the frontend stops waiting, and the
+# backend keeps the slot of the run until Docker answers
 BACKEND_GRACE = 30
 # Extra seconds that the browser waits for the frontend, beyond the frontend waiting the backend
 CLIENT_GRACE = 10
@@ -61,11 +63,15 @@ class Limits:
             name = Limits.default_name(field)
             default = config[name]
             values = default.values() if isinstance(default, dict) else [default]
-            if not all(Limits.is_number(value) for value in values):
-                raise RuntimeError(f'{name} in config.py must be a number, or a dictionary with a '
-                    'number for each language')
-        if config['ABS_MAX_TOTAL_DURATION'] <= 0:
-            raise RuntimeError('ABS_MAX_TOTAL_DURATION in config.py must be greater than 0')
+            if not all(Limits.is_number(value) and value >= 0 for value in values):
+                raise RuntimeError(f'{name} in config.py must be a number >= 0, or a dictionary '
+                    'with a number >= 0 for each language')
+        # Every run has a total time, which the timeouts of the frontend follow
+        default_total = config['DEF_MAX_TOTAL_DURATION']
+        if config['ABS_MAX_TOTAL_DURATION'] <= 0 or not all(value > 0 for value in (
+                default_total.values() if isinstance(default_total, dict) else [default_total])):
+            raise RuntimeError('ABS_MAX_TOTAL_DURATION and DEF_MAX_TOTAL_DURATION in config.py '
+                'must be greater than 0')
         for name in SIZE_SETTINGS:
             if isinstance(config[name], bool) or not isinstance(config[name], int) or (
                     config[name] <= 0):
@@ -88,8 +94,8 @@ class Limits:
     @staticmethod
     def bound(field: str, value, default):
         """ Return the value chosen by a professor for the field, or default if it is missing, 0,
-        or not a number, clamped to the absolute range of the field """
-        if not Limits.is_number(value) or not value:
+        negative, or not a number, clamped to the absolute range of the field """
+        if not Limits.is_number(value) or value <= 0:
             value = default
         range_name = CONSTRAINED_FIELDS[field]
         low = Limits.setting(f'ABS_MIN_{range_name}')
@@ -136,10 +142,15 @@ class Limits:
         return (BACKEND_CONNECT_TIMEOUT, problem_dict['maxTotalDuration'] + BACKEND_GRACE)
 
     @staticmethod
+    def backend_wait(total_duration: float) -> float:
+        """ Return the longest time in seconds that the frontend waits for a run whose
+        maxTotalDuration is total_duration """
+        return BACKEND_CONNECT_TIMEOUT + total_duration + BACKEND_GRACE
+
+    @staticmethod
     def max_backend_wait() -> float:
         """ Return the longest time in seconds that the frontend waits for any run """
-        return (BACKEND_CONNECT_TIMEOUT + Limits.setting('ABS_MAX_TOTAL_DURATION')
-            + BACKEND_GRACE)
+        return Limits.backend_wait(Limits.setting('ABS_MAX_TOTAL_DURATION'))
 
     @staticmethod
     def max_result_json() -> int:
@@ -160,7 +171,10 @@ class Limits:
             Limits.setting('MAX_RESULT_SIZE') // (2 * visible + 1))
 
     @staticmethod
-    def client_run_timeout() -> float:
-        """ Return the seconds that the browser waits for the answer of a run. It is longer than
-        the frontend waits for the backend, so the frontend always answers first """
-        return Limits.max_backend_wait() + CLIENT_GRACE
+    def client_run_timeout(problem: vyg.Problem) -> float:
+        """ Return the seconds that the browser waits for the answer of a run of the problem. It is
+        longer than the frontend waits for the backend in any language of the problem, so the
+        frontend always answers first """
+        total = max((Limits.effective_problem(problem, language)['maxTotalDuration']
+            for language in problem.languages), default=Limits.setting('ABS_MAX_TOTAL_DURATION'))
+        return Limits.backend_wait(total) + CLIENT_GRACE

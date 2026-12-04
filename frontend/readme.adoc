@@ -66,7 +66,7 @@ The frontend loads its default settings from `config/defaults.py`, which explain
 | `DATA_FOLDER_MIN_FREE` | Free space that the frontend keeps in the disk of `DATA_FOLDER`, 1 GiB by default. Below it, runs are judged but not saved, the zips of the solutions and the clones of the repositories of professors do not start, and the home page warns the administrators
 | `STUDENT_REPO_MAX_SIZE` | Space of the student repository of each user, 100 MiB by default (<<student_solutions>>). From 90% of it (`STUDENT_REPO_WARNING_PERCENT`), the student and the administrators are warned
 | `SQLALCHEMY_DATABASE_URI` | Address of the database. `postgresql+psycopg:///vygoj` is the database `vygoj` of the same computer, with the user of the frontend; `postgresql+psycopg://user:password@10.0.0.2/vygoj` is one in another computer
-| `BACKENDS` | Addresses of the backends, e.g. `['http://10.0.0.4:9090', 'http://10.0.0.5:9090']`. Each run goes to one of them at random
+| `BACKENDS` | Addresses of the backends, e.g. `['http://10.0.0.4:9090', 'http://10.0.0.5:9090']`. Each run goes to one of them at random, or to another one if that one is judging all the runs it can at once (`RUNS` of the link:../backend/readme.adoc#configuration[backend])
 | `LANG_SERVERS` | Addresses of the language servers, as browsers reach them (see link:langserv/readme.adoc[the language server]). `[]` turns them off, and the editor only suggests the words of the code
 | `SITE_URL` | Address of the site as users type it, e.g. `https://vygoj.citic.ucr.ac.cr`. Needed for single sign-on behind a reverse proxy
 | `TRUSTED_PROXIES` | `1` behind a reverse proxy (<<reverse_proxy>>), `0` otherwise
@@ -77,7 +77,7 @@ The frontend loads its default settings from `config/defaults.py`, which explain
 |===
 
 [[limits]]
-The settings `*_RUN_DURATION`, `*_TOTAL_DURATION`, and `*_OUTPUT_SIZE` limit the runs of solutions. Each limit has a range that professors may choose from in their problems, and a default:
+The settings `*_RUN_DURATION`, `*_TOTAL_DURATION`, and `*_OUTPUT_SIZE` limit the runs of solutions. Each limit has a range that professors may choose from in their problems, and a default, which a problem gets when it has no value, 0, or a negative one:
 
 [cols="2,3,1,1",options="header"]
 |===
@@ -87,6 +87,23 @@ The settings `*_RUN_DURATION`, `*_TOTAL_DURATION`, and `*_OUTPUT_SIZE` limit the
 | `maxTotalDuration` | Seconds of the whole run. Test cases that do not fit are not run | 0 to 60 | 30
 | `maxOutputSize` | Bytes of output of each test case shown to students. Problems with many visible test cases show less of each one | 0 to 16 KiB | 16 KiB
 |===
+
+A run takes up to the `maxTotalDuration` of its problem: the test cases of the student run after the ones of the problem, in the time that remains. Students wait for its answer up to that time plus 45 seconds, and the backend judges no other run in its place meanwhile.
+
+[[run_limits]]
+Other settings limit the runs of each user, so a user or a robot cannot take the backends from the others (see <<user_limits>>):
+
+[cols="2,3,1",options="header"]
+|===
+| Setting | Meaning | Default
+
+| `MIN_RUN_INTERVAL` | Seconds between the starts of two runs of a user | 5
+| `MAX_RUNS_PER_HOUR` | Runs of a user in an hour | 120
+| `FAIR_SHARE_WINDOW` | Seconds of recent runs counted for the fair share of each user | 600
+| `FAIR_SHARE_LOAD` | Percent of the capacity of the backends from which the users who took more than their fair share wait. 0 applies the fair share always, and 100 never | 50
+|===
+
+The capacity of the judge is the runs that its backends judge at the same time, which each backend tells (`RUNS` of the link:../backend/readme.adoc#configuration[backend], 8 by default). When all of them are busy, a new run waits a few seconds. While runs take half the capacity or more, a user whose runs of the last 10 minutes took more than their fair share waits until their oldest runs leave those 10 minutes. The fair share is the capacity during those minutes divided among the users who ran code in them, e.g. 8 runs during 600 seconds among 40 students give 120 seconds of judge to each one. So the users within their share always have the other half of the capacity, and nobody waits while the judge is not busy. If students wait often, add backends, or raise `RUNS` in the backends that have spare processors and memory.
 
 [[sizes]]
 Other settings limit the sizes of problems and solutions, in bytes of UTF-8 (each character takes 1 to 4 bytes). The backends accept these values, so do not raise them unless the backends are changed too (see the link:design/readme.adoc#sizes[design document]):
@@ -535,7 +552,7 @@ In the _Repositories_ section of the home page, students download a zip with the
 To protect the users and the judge, the frontend limits:
 
 * *Failed logins*: after 5 failed logins of a user, or 30 of any users from the same address, in 15 minutes, the frontend rejects the logins of that address until 15 minutes pass. Usernames are never locked, so nobody can lock the account of a classmate.
-* *Runs of solutions*: only logged users run code, one run at a time, at least 5 seconds apart, and at most 120 runs per hour. Running the same code again answers the same result without running it.
+* *Runs of solutions*: only logged users run code, one run at a time, at least 5 seconds apart, and at most 120 runs per hour. Running the same code again answers the same result without running it. When the judge is busy, a run waits a few seconds, and the users whose recent runs took more than their fair share of the judge wait longer (<<run_limits>>).
 * *Space of solutions*: each student repository has 100 MiB, and a full one saves no more versions (<<student_solutions>>).
 
 Users choose the language of the interface, the color scheme, and the font in their preferences, where they also change their full name and their password (typing the current one, and the new one, of at least 8 characters, or 12 for administrators, twice), which logs them out in their other sessions, e.g. in a computer where they forgot to log out. Users who log in with single sign-on change their password in their provider. VygOJ is in English and Spanish.

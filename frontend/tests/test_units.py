@@ -5,13 +5,17 @@ import hashlib
 import json
 import math
 import os
+import time
 
 import pytest
+import requests
 
 import conftest
 import support
 import vyg
+import backends
 from admin import DiskUsage
+from backends import Backends
 from config_file import MAX_SIZE, ConfigError, parse
 from courses.course_section import NO_SECTION_CODE, CourseSection, section_code
 from courses.repo_course import parse_courses
@@ -104,11 +108,11 @@ def test_limits_is_number(value, expected):
     assert Limits.is_number(value) is expected
 
 def test_limits_bound_clamps_to_the_range():
-    """ Values of professors are clamped to the absolute range, and missing, 0, or not numbers
-    take the default """
+    """ Values of professors are clamped to the absolute range, and missing, 0, negative, or not
+    numbers take the default """
     assert Limits.bound('maxDuration', 3, 2) == 3
     assert Limits.bound('maxDuration', 1000, 2) == 10
-    assert Limits.bound('maxDuration', -5, 2) == 0
+    assert Limits.bound('maxDuration', -5, 2) == 2
     assert Limits.bound('maxDuration', 0, 2) == 2
     assert Limits.bound('maxDuration', None, 2) == 2
     assert Limits.bound('maxDuration', 'a lot', 2) == 2
@@ -146,10 +150,20 @@ def test_shown_output_size():
     # Each output of a result can be a control character, which JSON writes in 6 bytes
     assert Limits.max_result_json() == 7 * 2**20
 
-def test_limits_timeouts():
-    """ The browser waits longer than the frontend, which waits longer than the backend """
+def test_limits_timeouts(monkeypatch):
+    """ The browser waits longer than the frontend waits for the backend in any language of the
+    problem, which waits longer than the backend takes. A problem always has a total time, also
+    when its professor wrote a negative one """
     assert Limits.backend_timeout({ 'maxTotalDuration': 30 }) == (5, 60)
-    assert Limits.client_run_timeout() > Limits.max_backend_wait() > 60
+    assert Limits.max_backend_wait() == 5 + 60 + 30
+    problem = vyg.Problem({ 'languages': ['C', 'Python'], 'maxTotalDuration': -1 }, None)
+    assert Limits.effective_problem(problem, 'C')['maxTotalDuration'] == 30
+    assert Limits.client_run_timeout(problem) == 5 + 30 + 30 + 10
+    monkeypatch.setitem(conftest.app.config, 'DEF_MAX_TOTAL_DURATION', { 'C': 10, 'Python': 40 })
+    assert Limits.client_run_timeout(problem) == 5 + 40 + 30 + 10
+    problem.maxTotalDuration = 50
+    assert Limits.client_run_timeout(problem) == 5 + 50 + 30 + 10
+    assert Limits.client_run_timeout(vyg.Problem({}, None)) == Limits.max_backend_wait() + 10
 
 @pytest.mark.parametrize('changes', [
     { 'ABS_MIN_RUN_DURATION': 5, 'ABS_MAX_RUN_DURATION': 1 },
@@ -157,6 +171,9 @@ def test_limits_timeouts():
     { 'ABS_MAX_TOTAL_DURATION': 0, 'DEF_MAX_TOTAL_DURATION': 0 },
     { 'DEF_MAX_RUN_DURATION': '2' },
     { 'DEF_MAX_RUN_DURATION': { 'C': 2, 'Java': None } },
+    { 'DEF_MAX_RUN_DURATION': { 'C': -1 } },
+    { 'DEF_MAX_TOTAL_DURATION': 0 },
+    { 'DEF_MAX_TOTAL_DURATION': { 'C': 10, 'Java': 0 } },
     { 'ABS_MAX_OUTPUT_SIZE': math.inf },
     { 'MAX_SOLUTION_SIZE': 0 },
     { 'MAX_PROBLEM_TESTS': True },
@@ -171,6 +188,54 @@ def test_limits_check_config_rejects_invalid_limits(changes):
 def test_limits_check_config_accepts_the_defaults():
     """ The limits of config/defaults.py are valid """
     Limits.check_config(conftest.app.config)
+
+# Backends -----------------------------------------------------------------------------------------
+
+def fake_statuses(monkeypatch, status, uris: int = 2) -> list:
+    """ Make the given number of backends answer the status, or raise it if it is an exception.
+    Return the list of the URIs that were asked for their status """
+    asked = []
+    def get(uri: str, timeout, stream: bool):
+        assert timeout and stream
+        asked.append(uri)
+        if isinstance(status, Exception):
+            raise status
+        return support.fake_response(200, json.dumps(status))
+    monkeypatch.setattr(backends.requests, 'get', get)
+    monkeypatch.setitem(conftest.app.config, 'BACKENDS',
+        [f'http://backend{number}.invalid:9090' for number in range(uris)])
+    return asked
+
+@pytest.mark.parametrize('status, slots', [
+    ({ 'status': 'online', 'jobs': 3, 'slots': 8 }, 8), ({ 'slots': 1024 }, 1024),
+    ({ 'slots': 0 }, 0), ({ 'slots': 1025 }, 0), ({ 'slots': -1 }, 0), ({ 'slots': True }, 0),
+    ({ 'slots': '8' }, 0), ({ 'slots': 8.5 }, 0), ({}, 0), ([8], 0), ('x' * 2**16, 0),
+    (requests.exceptions.ConnectionError('refused'), 0),
+])
+def test_backends_capacity(monkeypatch, status, slots: int):
+    """ The capacity of the judge is the sum of the slots that the backends tell in their status,
+    which must be integers from 0 to 1024. A backend that does not answer, or answers something
+    else or too large, has none """
+    asked = fake_statuses(monkeypatch, status)
+    assert Backends.capacity() == 2 * slots and len(asked) == 2
+
+def test_backends_status_is_kept_a_minute(monkeypatch):
+    """ Each worker asks each backend for its status at most once a minute, also when it did not
+    answer """
+    asked = fake_statuses(monkeypatch, requests.exceptions.ConnectTimeout('timed out'), uris=1)
+    assert Backends.capacity() == Backends.capacity() == 0 and len(asked) == 1
+    asked = fake_statuses(monkeypatch, { 'slots': 4 }, uris=1)
+    assert Backends.capacity() == 0 and not asked
+    uri = conftest.app.config['BACKENDS'][0]
+    backends._known_slots[uri] = (time.monotonic() - 61, 0) # pylint: disable=protected-access
+    assert Backends.capacity() == 4 and len(asked) == 1
+
+def test_backends_run_order(monkeypatch):
+    """ Each run tries every backend once, in a random order """
+    fake_statuses(monkeypatch, {}, uris=5)
+    orders = { tuple(Backends.run_order()) for _ in range(50) }
+    assert all(sorted(order) == conftest.app.config['BACKENDS'] for order in orders)
+    assert len(orders) > 1
 
 # Sanitizer ----------------------------------------------------------------------------------------
 

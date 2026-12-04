@@ -3,7 +3,6 @@ import datetime
 import hashlib
 import json
 import os
-import random
 import re
 import requests
 import flask
@@ -16,6 +15,7 @@ from werkzeug.security import safe_join
 
 import vyg
 from activity_log import append_code, log_event, log_run, role_letters
+from backends import Backends, read_bounded
 from courses.course_controller import CourseController
 from db import db
 from repos.disk_space import RepoQuota, disk_low, pack_student_repo
@@ -24,12 +24,8 @@ from repos.student_repo import NAME_PATTERN, StudentRepo, check_tests, solution_
 from limits import CONSTRAINED_FIELDS, Limits
 from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
 from problems.problem_version import problem_version
-from runs import Run, RunRejected
+from runs import JudgeBusy, Run, RunRejected
 from users import Progress
-
-# Timeout in seconds for the status of backends. It is a light health check shown to clients, so
-# it must answer quickly. The timeouts of runs depend on their limits (see limits.py)
-BACKEND_STATUS_TIMEOUT = 5
 
 # Fields of a problem that the backend needs to judge a solution, besides its test cases. Others,
 # such as the statement or the initial code, are not sent, so submissions are smaller. The
@@ -194,7 +190,7 @@ class ProblemController:
             'previous': previous,
             'next': following,
             # The browser waits for the answer of a run longer than the frontend waits a backend
-            'run_timeout': Limits.client_run_timeout(),
+            'run_timeout': Limits.client_run_timeout(problem),
             # The limits of the solutions, which the page checks before a run
             'limits': { name: app.config[name] for name in CLIENT_LIMITS },
             # The quota of the student repo of the logged user, which the page warns about when it
@@ -379,14 +375,13 @@ class ProblemController:
             log_run('run_repeated', run_data, repeated, arrived, **log_cells)
             return ProblemController.json_response(repeated)
         try:
-            run = Run.start(user_id, course_name, problem.name, code_hash)
+            run = Run.start(user_id, course_name, problem.name, code_hash, Backends.capacity())
         except RunRejected as rejection:
             # The log keeps the reasons in English, whatever the language of the user
             with force_locale('en'):
                 log_event('run_rejected', { **run_data, 'reason': str(rejection) }, arrived,
                     **log_cells)
-            return ProblemController.error_response(str(rejection), 429,
-                { 'Retry-After': str(rejection.retry_after) })
+            return ProblemController.rejection_response(rejection)
         # The guid of the run event joins it with the log of the backend, which gets it in the
         # context of the submission
         run_guid = vyg.TsvLog.new_guid()
@@ -399,6 +394,12 @@ class ProblemController:
             result_json = store_grade(problem, ProblemController.run_solution(submission,
                 ProblemController.run_context(run_guid, log_cells, run_data)))
             return ProblemController.json_response(result_json)
+        except JudgeBusy as rejection:
+            # Every backend had all its slots taken. The log tells these runs from the ones that
+            # failed, in English, whatever the language of the user
+            with force_locale('en'):
+                run_data['reason'] = str(rejection)
+            return ProblemController.rejection_response(rejection)
         except Exception:
             # An error of the database leaves its transaction failed, which would stop the end of
             # the run below
@@ -411,6 +412,13 @@ class ProblemController:
             run.finish(result_json)
             log_run('run_new' if result_json else 'run_failed', run_data, result_json, arrived,
                 guid=run_guid, **log_cells)
+
+    @staticmethod
+    def rejection_response(rejection: RunRejected) -> tuple:
+        """ Answer a run that a limit rejected with HTTP 429, its message in the language of the
+        user, and the seconds to wait in the Retry-After header """
+        return ProblemController.error_response(str(rejection), 429,
+            { 'Retry-After': str(rejection.retry_after) })
 
     @staticmethod
     def save_solution(username: str, problem: vyg.Problem, message: vyg.Message,
@@ -541,33 +549,34 @@ class ProblemController:
     def run_solution(submission: dict, context: dict) -> str:
         """ Compile the solution of the submission, {problem, solution} as backend_problem() and
         backend_solution() return them, and run it against all test cases of the problem, followed
-        by the ones of the solution. The context goes to the log of the backend (see
-        run_context()). Return the ExecutionResult in JSON, as the backend answered it. Raise
-        BackendRejected if the backend did not accept the run, and RequestException if it
-        failed """
+        by the ones of the solution, in the first backend of Backends.run_order() that has a free
+        slot. The context goes to the log of the backend (see run_context()). Return the
+        ExecutionResult in JSON, as the backend answered it. Raise BackendRejected if the backend
+        did not accept the run, JudgeBusy if every backend had all its slots taken, and
+        RequestException if it failed """
         # The backend truncates the output of visible test cases to maxOutputSize, and does not
         # send the output of hidden ones, so large outputs do not travel to the browser
         body = utf8_json({ **submission, 'context': context })
-        uri = f'{ProblemController.select_random_backend()}/run'
-        # The submission is already JSON text. json= would encode it again as a JSON string. The
-        # backend stops the run after maxTotalDuration, so this timeout is not reached. The answer
-        # is streamed, so it is read up to the largest result
-        with requests.post(uri, data=body,
-                headers={ 'Content-Type': 'application/json; charset=utf-8' },
-                timeout=Limits.backend_timeout(submission['problem']), stream=True) as response:
-            if response.status_code in (400, 413):
-                raise BackendRejected(response)
-            response.raise_for_status()
-            # The backend writes UTF-8 JSON, with valid UTF-8 (BoundedOutput.text() of the backend)
-            # TODO(jhc): Run the test cases in parallel
-            return read_bounded(response, Limits.max_result_json()).decode('utf-8',
-                errors='replace')
-
-    @staticmethod
-    def select_random_backend():
-        """ Choose a random URI from the configuration BACKENDS array. main.py checks that it is
-        not empty """
-        return random.choice(app.config['BACKENDS'])
+        for backend in Backends.run_order():
+            # The submission is already JSON text. json= would encode it again as a JSON string.
+            # The backend stops the run after maxTotalDuration, so this timeout is not reached. The
+            # answer is streamed, so it is read up to the largest result
+            with requests.post(f'{backend}/run', data=body,
+                    headers={ 'Content-Type': 'application/json; charset=utf-8' },
+                    timeout=Limits.backend_timeout(submission['problem']),
+                    stream=True) as response:
+                if response.status_code == 503:
+                    # Every slot of the backend is taken, at once: another one may have one free
+                    continue
+                if response.status_code in (400, 413):
+                    raise BackendRejected(response)
+                response.raise_for_status()
+                # The backend writes UTF-8 JSON, with valid UTF-8 (BoundedOutput.text() of the
+                # backend)
+                # TODO(jhc): Run the test cases in parallel
+                return read_bounded(response, Limits.max_result_json()).decode('utf-8',
+                    errors='replace')
+        raise JudgeBusy()
 
 class BackendRejected(Exception):
     """ A backend rejected a run, with HTTP 400 and the reason in plain text, or 413 if the run
@@ -581,16 +590,6 @@ class BackendRejected(Exception):
             reason = next(response.iter_content(MAX_REASON_BYTES), b'')[:MAX_REASON_BYTES]
             reason = reason.decode('utf-8', errors='replace').strip()
         super().__init__(reason)
-
-def read_bounded(response: requests.Response, limit: int) -> bytes:
-    """ Return the body of the streamed response, or raise RequestException if it has more than
-    limit bytes, so a backend cannot exhaust the memory of the frontend """
-    body = bytearray()
-    for chunk in response.iter_content(2**16):
-        body += chunk
-        if len(body) > limit:
-            raise requests.exceptions.RequestException(f'answer larger than {limit} bytes')
-    return bytes(body)
 
 def utf8_json(data) -> bytes:
     """ Return the data in compact JSON (vyg.to_json()) encoded in UTF-8, with the characters

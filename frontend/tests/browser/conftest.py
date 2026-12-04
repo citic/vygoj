@@ -15,7 +15,6 @@ import re
 import threading
 
 import pytest
-import requests
 import werkzeug.serving
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page, Route, expect
@@ -157,15 +156,6 @@ class CdnCache:
         would make Playwright take the type of the file from its extension, which it lacks """
         route.fulfill(status=kept['status'], headers=kept['headers'], body=kept['body'])
 
-def fake_status(*_, **__) -> requests.Response:
-    """ Answer the status of an online backend, in place of requests.get() """
-    response = requests.Response()
-    response.status_code = 200
-    response.headers['Content-Type'] = 'application/json'
-    response._content = json.dumps({ 'status': 'online', 'version': 'test', # pylint: disable=protected-access
-        'commit': 'test', 'running': 0 }).encode()
-    return response
-
 @pytest.fixture(name='page_errors')
 def fixture_page_errors(page: Page) -> list:
     """ Return the list of the errors that the page writes in its console (e.g. exceptions of
@@ -178,10 +168,9 @@ def fixture_page_errors(page: Page) -> list:
 
 @pytest.fixture(name='services', autouse=True)
 def fixture_services(monkeypatch, backend):
-    """ The pages find the fake backend online, and no language servers, so the editor only
-    suggests the words of the code """
+    """ The pages find the fake backend online (it answers its status), and no language servers,
+    so the editor only suggests the words of the code """
     assert backend
-    monkeypatch.setattr('main.requests.get', fake_status)
     monkeypatch.setitem(app.config, 'LANG_SERVERS', [])
 
 @pytest.fixture(name='cdn_cache', scope='session')

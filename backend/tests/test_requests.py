@@ -1,6 +1,7 @@
 """ Requests to the endpoints of the backend, and the run log. /run must reject a malformed or too
 large submission with a 4xx status, never with a 500, and log it. These tests need no Docker,
 except the one that logs a judged run. Large inputs are made in memory, not stored in files """
+import contextlib
 import json
 
 import pytest
@@ -9,15 +10,31 @@ import vyg
 import main
 import run_log
 from language import LANGUAGES
+from run_slots import RunSlots
 from submission import MAX_ARGS_BYTES, MAX_PROBLEM_BYTES, MAX_PROBLEM_TESTS, Submission
 
 def test_status(client):
-    """ /status tells that the backend is online, its version, and its running jobs """
+    """ /status tells that the backend is online, its version, its running jobs, and the runs
+    that it judges at the same time """
     response = client.get('/status')
     assert response.status_code == 200
     status = response.get_json()
     assert status['status'] == 'online' and status['jobs'] == 0
+    assert status['slots'] == RunSlots.count
     assert {'version', 'commit'} <= set(status)
+
+def test_busy_backend(client, submission, post, log_events):
+    """ A valid submission that finds every slot taken, e.g. by the runs of other workers, is
+    rejected at once with 503 and logged as run_busy, without running it. /status counts the runs
+    of every worker """
+    with contextlib.ExitStack() as stack:
+        assert all(stack.enter_context(RunSlots.take()) for _ in range(RunSlots.count))
+        assert client.get('/status').get_json()['jobs'] == RunSlots.count
+        response = post(submission('int main() {}', context={'run_guid': 'g1', 'user': 'ann'}))
+    assert response.status_code == 503 and 'slots' in response.text
+    assert [(event['event'], event['guid'], event['user'], event['data']) for event in log_events()
+        ] == [('run_busy', 'g1', 'ann', {'slots': RunSlots.count})]
+    assert client.get('/status').get_json()['jobs'] == 0
 
 def test_run_accepts_only_post(client):
     """ /run is not available with GET """

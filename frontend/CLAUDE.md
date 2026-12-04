@@ -142,8 +142,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   searched or sorted column. Templates show it with the macros `list_search`, `column_header`, and
   `list_pages` of `macros.html`. The users page of administrators uses it (`USER_COLUMNS`).
 - `src/runs.py`: `Run` model (`runs` table) that limits the code runs of each user: one at a
-  time, 5 seconds between them, 120 per hour, and the same submission answered with the stored
-  result of the last run.
+  time, 5 seconds between them (`MIN_RUN_INTERVAL`), 120 per hour (`MAX_RUNS_PER_HOUR`), and the
+  same submission answered with the stored result of the last run; and the load of the backends
+  (`check_load()`): a run waits when every slot is taken (`JudgeBusy`), or, from
+  `FAIR_SHARE_LOAD` percent of them, when the user took more than their fair share of the
+  capacity in the last `FAIR_SHARE_WINDOW` seconds (see "Load of the backends" in
+  `design/readme.adoc`).
+- `src/backends.py`: `Backends`, the backends of `BACKENDS`: the random order in which a run tries
+  them (a backend with all its slots taken answers 503, and the run goes to the next one), their
+  status, and their capacity, the sum of the `slots` of their status, which each worker keeps for
+  a minute.
 - `src/activity_log.py`: activity log: `log_event(event, data, when, **cells)` appends a row to a
   monthly TSV in `DATA_FOLDER/log/` (`log-YYYYMM-events.tsv`) with fixed columns (`COLUMNS`, roles
   as letters, `ROLE_LETTERS`) and the fields of each event as JSON in `data`, and `append_code()`

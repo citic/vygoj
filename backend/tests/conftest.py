@@ -33,6 +33,7 @@ with contextlib.nullcontext() if DOCKER else unittest.mock.patch('docker.from_en
     from language import LANGUAGES # pylint: disable=wrong-import-position
     import main # pylint: disable=wrong-import-position
     import run_log # pylint: disable=wrong-import-position
+    import run_slots # pylint: disable=wrong-import-position
 
 # Bytes of the outputs sent back for each visible test case, as the frontend sends in the problem.
 # Without it, the backend sends no output
@@ -61,6 +62,14 @@ def fixture_log_folder(tmp_path, monkeypatch):
     """ Every test writes the run log in a temporary folder, never in data/log of the backend """
     folder = tmp_path / 'log'
     monkeypatch.setattr(run_log, 'LOG_FOLDER', str(folder))
+    return folder
+
+@pytest.fixture(name='slots_folder', autouse=True)
+def fixture_slots_folder(tmp_path, monkeypatch):
+    """ Every test has the lock files of the slots of runs in a temporary folder, never in
+    data/slots of the backend, so a backend running in this computer does not take them """
+    folder = tmp_path / 'slots'
+    monkeypatch.setattr(run_slots, 'SLOTS_FOLDER', str(folder))
     return folder
 
 @pytest.fixture(name='client')

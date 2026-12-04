@@ -88,8 +88,10 @@ DEF_MAX_RUN_DURATION = {
     'Alecci': 6, 'Python': 6,
 }
 # Seconds of a whole submission: compiling and running all its test cases one after the other
-# (maxTotalDuration). Test cases that do not fit are not run. Students wait for the answer up to
-# ABS_MAX_TOTAL_DURATION plus about 45 seconds, and a backend worker is busy meanwhile
+# (maxTotalDuration), the ones of the problem and then the ones of the student. Test cases that do
+# not fit are not run. Students wait for the answer up to the maxTotalDuration of the problem plus
+# 45 seconds at most, and a slot of a backend is busy meanwhile. DEF_MAX_TOTAL_DURATION must be
+# greater than 0
 ABS_MIN_TOTAL_DURATION = 0
 ABS_MAX_TOTAL_DURATION = 60
 DEF_MAX_TOTAL_DURATION = 30
@@ -101,6 +103,20 @@ DEF_MAX_TOTAL_DURATION = 30
 ABS_MIN_OUTPUT_SIZE = 0
 ABS_MAX_OUTPUT_SIZE = 16 * 1024
 DEF_MAX_OUTPUT_SIZE = 16 * 1024
+# Runs of each user, so a user or a robot cannot take the backends: one run at a time,
+# MIN_RUN_INTERVAL seconds between the starts of two runs, and MAX_RUNS_PER_HOUR runs in an hour.
+# A student who runs the code every 30 seconds while fixing it stays below them
+MIN_RUN_INTERVAL = 5
+MAX_RUNS_PER_HOUR = 120
+# Fair share of the backends. Each backend judges some runs at the same time (RUNS in its
+# Makefile), the capacity of the judge together. While the runs in progress take FAIR_SHARE_LOAD
+# percent of the capacity or more, a user whose runs of the last FAIR_SHARE_WINDOW seconds took
+# more than their share waits: the capacity times the window, divided by the users who ran code in
+# the window, e.g. 8 runs * 600 s / 40 students = 120 seconds of backend each. Users within their
+# share always have the rest of the capacity, and nobody waits while the judge is not busy. 0
+# applies the share always, and 100 never. A run that finds the whole capacity busy always waits
+FAIR_SHARE_WINDOW = 10 * 60
+FAIR_SHARE_LOAD = 50
 # Sizes of problems, solutions, and results, in bytes of UTF-8. Larger ones would take the memory
 # of the servers, the network, and the disks of the repos and the logs. The backends accept these
 # values (MAX_* of backend/src/submission.py and of common/vyg/constants.py), so larger ones need

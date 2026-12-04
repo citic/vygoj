@@ -16,9 +16,10 @@ import requests
 import conftest
 import support
 import vyg
+import backends
 from db import db
 from problems.problem_loader import ProblemCache
-from runs import MAX_RUNS_PER_WINDOW, Run
+from runs import Run
 from users import Progress
 
 app = conftest.app
@@ -71,7 +72,8 @@ def test_problem_page(teaching):
     response = teaching.get('/problem/CI0112/sum')
     assert response.status_code == 200
     assert 'Write the sum of two numbers.' in response.text
-    assert 'data-run-timeout="105' in response.text or 'data-run-timeout=105' in response.text
+    # The longest wait for a backend in a language of the problem, 5 + 30 + 30 seconds, plus 10
+    assert 'data-run-timeout="75' in response.text or 'data-run-timeout=75' in response.text
     # The limits of the solutions, which the page checks before a run
     for name, value in (('files', 32), ('file-size', 16384), ('size', 2**20), ('tests', 32)):
         assert (f'data-max-solution-{name}="{value}"' in response.text
@@ -320,11 +322,78 @@ def test_runs_per_hour(teaching, professor, backend):
     with app.app_context():
         db.session.add_all(Run(user_id=professor.id, course='CI0112', problem='echo',
             code_hash=str(number), started=now - datetime.timedelta(minutes=59, seconds=-number),
-            finished=now) for number in range(MAX_RUNS_PER_WINDOW))
+            finished=now) for number in range(app.config['MAX_RUNS_PER_HOUR']))
         db.session.commit()
     response = run(teaching)
     assert response.status_code == 429 and 'runs in an hour' in response.get_json()['error']
     assert not backend.submissions
+
+def add_runs(user_id: int, *times: tuple):
+    """ Add runs of the user to the database, each one (seconds since it started, seconds that it
+    took, or None if it is running) """
+    now = datetime.datetime.now(datetime.timezone.utc)
+    with app.app_context():
+        db.session.add_all(Run(user_id=user_id, course='CI0112', problem='echo', code_hash='x',
+            started=now - datetime.timedelta(seconds=ago), finished=None if took is None
+            else now - datetime.timedelta(seconds=ago - took)) for ago, took in times)
+        db.session.commit()
+
+def test_busy_judge(teaching, student, backend, monkeypatch, log_events):
+    """ A run that finds every slot of the backends taken (the capacity that they tell in their
+    status) waits, and it is logged in English. Stale runs do not count, and without the status of
+    the backends the load does not limit the runs """
+    add_runs(student.id, *[(30, None)] * backend.slots)
+    response = run(teaching)
+    assert response.status_code == 429 and response.headers['Retry-After'] == '5'
+    assert 'The judge is busy' in response.get_json()['error']
+    assert log_events('run_rejected')[0]['data']['reason'] == ('The judge is busy running the '
+        'solutions of other users. Try again in 5 seconds.')
+    assert not backend.submissions
+    with monkeypatch.context() as patch:
+        patch.setattr(backends, '_known_slots', {})
+        patch.setattr(backend, 'slots', 'many')
+        assert run(teaching).status_code == 200
+    age_runs(200)
+    response = run(teaching, files={ 'solution.c': 'int main() { return 1; }' })
+    assert response.status_code == 200 and len(backend.submissions) == 2
+
+def test_fair_share(teaching, professor, student, make_user, backend):
+    """ While the runs in progress take half the capacity, a user whose runs of the last 10
+    minutes took more than their share waits until their oldest runs leave the window: the
+    capacity of 2 runs for 600 s, shared by 4 users, gives 300 s each """
+    backend.slots = 2
+    add_runs(student.id, (60, None))
+    add_runs(make_user('bob').id, (300, 10))
+    add_runs(make_user('cy').id, (100, 10))
+    add_runs(professor.id, (500, 200), (250, 150))
+    response = run(teaching)
+    assert response.status_code == 429 and 'your share' in response.get_json()['error']
+    # The first run leaves the window in 100 seconds, and the other one is within the share
+    assert 99 <= int(response.headers['Retry-After']) <= 101
+    assert 'Try again in 2 minutes' in response.get_json()['error']
+    with app.app_context():
+        db.session.execute(db.update(Run).filter_by(user_id=student.id).values(
+            finished=db.func.now()))
+        db.session.commit()
+    assert run(teaching).status_code == 200
+
+def test_busy_backends(teaching, backend, monkeypatch, log_events):
+    """ A run goes to another backend when one has all its slots taken. If all of them have,
+    the user waits, and the run is logged as failed with the reason """
+    uris = ['http://backend1.invalid:9090', 'http://backend2.invalid:9090']
+    monkeypatch.setitem(app.config, 'BACKENDS', uris)
+    backend.busy = { uris[0] }
+    assert run(teaching).status_code == 200
+    assert backend.requests[-1]['uri'] == f'{uris[1]}/run' and len(backend.submissions) == 1
+    backend.busy = set(uris)
+    age_runs()
+    response = run(teaching, files={ 'solution.c': 'int main() { return 1; }' })
+    assert response.status_code == 429 and response.headers['Retry-After'] == '5'
+    assert 'The judge is busy' in response.get_json()['error']
+    assert [request['uri'] for request in backend.requests[-2:]] in (
+        [f'{uri}/run' for uri in uris], [f'{uri}/run' for uri in reversed(uris)])
+    assert log_events('run_failed')[0]['data']['reason'].startswith('The judge is busy')
+    assert runs()[-1].finished and len(backend.submissions) == 1
 
 @pytest.mark.parametrize('error, status', [
     (requests.exceptions.ConnectionError('http://10.0.0.5:9090 refused'), 502),
@@ -376,10 +445,12 @@ def test_failures_of_the_database_finish_the_run(teaching, backend, monkeypatch,
     age_runs()
     assert run(teaching).status_code == 200
 
-def test_backend_error_status(teaching, monkeypatch):
-    """ A backend that answers an HTTP error is not available """
+@pytest.mark.parametrize('status', [500, 502, 504])
+def test_backend_error_status(teaching, monkeypatch, status):
+    """ A backend that answers an HTTP error is not available. 503 is a busy backend, see
+    test_busy_backends """
     monkeypatch.setattr('problems.problem_controller.requests.post',
-        lambda *_, **__: support.fake_response(503))
+        lambda *_, **__: support.fake_response(status))
     assert run(teaching).status_code == 502
 
 @pytest.mark.parametrize('answer, reason', [
@@ -691,6 +762,6 @@ def test_backend_status(client, monkeypatch):
     address """
     def get(*_, **__):
         raise requests.exceptions.ConnectionError('http://10.0.0.5:9090 refused')
-    monkeypatch.setattr('main.requests.get', get)
+    monkeypatch.setattr('backends.requests.get', get)
     response = client.get('/status')
     assert response.status_code == 504 and '10.0.0.5' not in response.text

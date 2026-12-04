@@ -4,6 +4,8 @@ get a container with fake commands, or a fake client of Docker, which answer wha
 would """
 # Unit tests check the private steps of the classes, which submissions reach only through containers
 # pylint: disable=protected-access
+import concurrent.futures
+import contextlib
 import json
 import math
 import time
@@ -16,11 +18,13 @@ import vyg
 import cpu_meter
 import main
 import run_log
+import run_slots
 from bounded_output import MAX_OUTPUT_BYTES, TRUNCATED_MARK, BoundedOutput
 from container import KILLED_EXIT_CODE, TIMEOUT_EXIT_CODE, Container
 from errors import FailedSolution, InvalidSubmission
 from execution import Execution
 from language import ALECCI_STATUS, LANGUAGES
+from run_slots import RunSlots
 from submission import (DEFAULT_DURATION, DEFAULT_TOTAL_DURATION, MAX_DURATION,
     MAX_SHOWN_OUTPUT_BYTES, MAX_TOTAL_DURATION, MIN_DURATION, Submission)
 from testcase_meter import TestCaseMeter
@@ -508,3 +512,40 @@ def test_parse_body(body:bytes, valid:bool):
     """ The body of a /run request is a JSON object with problem and solution objects. The context
     is checked by parse_context() """
     assert bool(main.parse_body(body)) == valid
+
+def test_slots_of_runs(monkeypatch):
+    """ Each run takes a slot of its own, also in other threads, until every slot is taken; a slot
+    is free again when its run ends """
+    monkeypatch.setattr(RunSlots, 'count', 3)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as thread:
+        def take_in_thread() -> bool:
+            """ Take a slot in another thread, and release it """
+            def take() -> bool:
+                with RunSlots.take() as taken:
+                    return taken
+            return thread.submit(take).result()
+        with contextlib.ExitStack() as stack:
+            assert [stack.enter_context(RunSlots.take()) for _ in range(2)] == [True, True]
+            assert RunSlots.taken() == 2 and take_in_thread()
+            assert stack.enter_context(RunSlots.take())
+            assert RunSlots.taken() == 3 and not take_in_thread()
+        assert RunSlots.taken() == 0 and take_in_thread()
+
+@pytest.mark.parametrize('value, runs', [
+    (None, run_slots.DEFAULT_RUNS), ('16', 16), (' 4\n', 4), ('1', 1), ('1024', 1024),
+    ('0', None), ('1025', None), ('-1', None), ('', None), ('eight', None), ('2.5', None),
+    ('\u0663', None), ('9' * 5000, None),
+])
+def test_runs_from_environment(monkeypatch, value:str, runs:int):
+    """ VYGOJ_RUNS sets the number of slots, an integer from 1 to MAX_RUNS; the backend does not
+    start with another value """
+    if value is None:
+        monkeypatch.delenv('VYGOJ_RUNS', raising=False)
+    else:
+        monkeypatch.setenv('VYGOJ_RUNS', value)
+    if runs is None:
+        with pytest.raises(SystemExit) as stop:
+            run_slots.runs_from_environment()
+        assert stop.value.code == run_slots.INVALID_RUNS_STATUS
+    else:
+        assert run_slots.runs_from_environment() == runs

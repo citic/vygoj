@@ -8,7 +8,7 @@
 
 This document explains how the backend judges a submission, and why. It is written for developers. The installation and operation of the backend are in link:../readme.adoc[its readme], and the processes of VygOJ in the link:../../design/readme.adoc[root design].
 
-The backend is a Flask web service (`src/main.py`) with two endpoints: `GET /status`, with its health, its version and commit (see link:../../design/readme.adoc#versions[versions]), and the count of running jobs, and `POST /run`, which receives a problem, with the test cases of the professor, and a solution, with the files and the test cases or the input of the student, and answers an `ExecutionResult` (`common/vyg/`). `Submission` checks the problem and the solution, `Execution` judges them in a disposable `Container` (<<classes>>), and `src/run_log.py` logs the submission. Gunicorn serves it with 8 single-threaded workers, which bound the submissions that run at the same time.
+The backend is a Flask web service (`src/main.py`) with two endpoints: `GET /status`, with its health, its version and commit (see link:../../design/readme.adoc#versions[versions]), the runs that it judges now (`jobs`), and how many it judges at the same time (`slots`), and `POST /run`, which receives a problem, with the test cases of the professor, and a solution, with the files and the test cases or the input of the student, and answers an `ExecutionResult` (`common/vyg/`). `Submission` checks the problem and the solution, `Execution` judges them in a disposable `Container` (<<classes>>), and `src/run_log.py` logs the submission. Each run holds a slot while it is judged, and a run that finds them all taken is answered with HTTP 503 at once (<<run_slots>>). Gunicorn serves it with 2 workers of `RUNS` + 1 threads each.
 
 
 [[execution]]
@@ -45,6 +45,8 @@ include::classes.mmd[]
 * `TestCaseRunner`: runs each test case and judges it: its outputs, exit code, time range, and threads (counted with `gdb`). It returns the `TestCaseResult`, without the outputs of a hidden test case.
 * `TestCaseMeter`: the wall time and the memory of each test case from `/usr/bin/time`, and its CPU time from the cgroup of the container (`CpuMeter` in `src/cpu_meter.py`).
 * `BoundedOutput`: an output of a command kept up to a limit of bytes, and cut to `maxOutputSize` for the answer.
+
+`main.py` takes a slot of runs (`RunSlots` in `src/run_slots.py`, <<run_slots>>) for the `Execution` of each valid submission, which holds it until the run ends.
 
 
 [[languages]]
@@ -126,6 +128,17 @@ The frontend sends the effective limits in the problem; the backend only clamps 
 
 Test cases do not start after the `maxTotalDuration` of the submission (30 seconds if missing or 0): the run ends with a `timeout` status and says how many test cases were not run. The running test case is cut at that time, and the container is killed if the submission lasts 20 seconds more (`DEADLINE_GRACE` in `src/deadline.py`).
 
+After the deadline, the commands that remain take a few seconds, each one bounded: `timeout` kills the command that the deadline cut 1 second after its signal (`KILL_GRACE` in `src/container.py`), and the processes that keep its output open 3 seconds later (`HANG_GRACE`); the statistics of a test case, and the steps between the compilation and the test cases, take 2 seconds at most each (`STATS_TIMEOUT` in `src/testcase_meter.py`, `LINT_TIMEOUT` in `src/execution.py`); and no test case nor thread count starts (`THREAD_PROOF_EXTRA` only extends the count before the deadline). So the run ends a few seconds after its deadline, and then the container is removed. At most 20 seconds after it, the watchdog kills the container, which ends the commands that remain. Only a Docker that does not answer takes longer: each call to Docker waits up to `DOCKER_TIMEOUT` (46 seconds). The frontend waits 30 seconds after the deadline (`BACKEND_GRACE` in `frontend/src/limits.py`, longer than `DEADLINE_GRACE`); beyond that, it reports a failed run, and the run keeps its slot until Docker answers, so the backend never judges more than `RUNS` runs at once.
+
+[[run_slots]]
+== Slots of runs
+
+The backend judges up to `RUNS` runs at the same time (8 by default, a variable of the `Makefile` that `make` passes in `VYGOJ_RUNS`; an invalid value stops gunicorn with status 4). Each run holds a slot while it is judged: a lock file in `data/slots/` locked with `flock` (`RunSlots` in `src/run_slots.py`). The locks of `flock` belong to an open file, not to a process, so the threads of a worker exclude each other as the workers do, and the system releases the slot of a worker that dies. A valid submission that finds every slot taken is answered with HTTP 503 at once, without running it, and logged as `run_busy` (<<run_log>>); the frontend tries another backend, or tells the student that the judge is busy (see the link:../../frontend/design/readme.adoc#backend_load[frontend design]).
+
+The slots replace the gunicorn workers as the bound of the runs, because a worker of gunicorn (`gthread`) accepts connections while its threads are busy and queues them: a run would wait behind the run of another user in a busy worker, even when another worker is free, and `/status` too, so the judge would look offline while all its workers are busy. Each worker has a thread more than `RUNS` (`THREADS` in the `Makefile`), so even if every run lands in the same worker, it has a thread to answer `/status` and to reject the runs beyond `RUNS`.
+
+`/status` counts the slots taken in every worker (`jobs`) by testing each lock for a moment, with a shared lock; a run that finds no free slot looks again 50 milliseconds later (`RETRY_DELAY`), in case it met that test in the only free one. Each backend needs a folder of its own: two backends started from the same clone would share their slots.
+
 
 [[run_log]]
 == Run log
@@ -148,9 +161,9 @@ The frontend sends a `context` object with each submission, besides the `problem
 | `time` | Date and time in UTC when the submission arrived, ISO 8601 with a space and milliseconds, without the time zone, e.g. `2026-11-08 14:03:12.345`
 | `guid` | The `run_guid` of the context: the `guid` of the run event in the activity log of the frontend, which joins both logs. A random guid (`TsvLog.new_guid()`) if the frontend did not send it
 | `frontend` | Network address of the frontend that sent the submission
-| `event` | `run` if the submission was judged, or `run_invalid` if it was rejected with HTTP 400
+| `event` | `run` if the submission was judged, `run_invalid` if it was rejected with HTTP 400, or `run_busy` if it found every slot taken and was answered with HTTP 503 (<<run_slots>>)
 | `user`, `role`, `address`, `course`, `material`, `type` | Fields of the context
-| `data` | JSON object. For `run`: `language`; `duration`, seconds the submission took; `src`, where its files are in the code file (missing if they could not be appended); `status` and `passed` (test cases) of the result; and `tests`, with the `status`, `wallTime`, `cpuTime`, `memory` (bytes), `threadCount`, and `exitCode` of each test case, omitted when they are 0. For `run_invalid`: `reason`. Other fields of the context (e.g. `course_commit`) go in `context`
+| `data` | JSON object. For `run`: `language`; `duration`, seconds the submission took; `src`, where its files are in the code file (missing if they could not be appended); `status` and `passed` (test cases) of the result; and `tests`, with the `status`, `wallTime`, `cpuTime`, `memory` (bytes), `threadCount`, and `exitCode` of each test case, omitted when they are 0. For `run_invalid`: `reason`. For `run_busy`: `slots`, the slots of the backend. Other fields of the context (e.g. `course_commit`) go in `context`
 |===
 
 The log keeps no test cases or outputs. Cells never contain tabs or new lines, texts are truncated to 256 characters, and the files are readable only by the user that runs the backend. Several gunicorn workers write the same log safely (see `vyg.TsvLog` in `common/vyg/tsv_log.py`, shared with the frontend).
@@ -197,7 +210,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | The classes of the judge without containers: limits of time and output clamped from untrusted values, outputs cut without halves of characters, arguments split without a shell, the commands of the languages, statistics of `/usr/bin/time`, timeouts, hidden test cases, thread counts, the result of the submission, compiler failures, and errors that hide their details. Steps that run commands get a `Container` with fake commands, or a fake client of Docker.
 
 | `test_requests.py`
-| `/status`, and `/run` rejecting with a 4xx status every malformed or too large request (each limit is checked at its value, which is accepted, and above it, which is rejected), and the run log of rejected and judged submissions.
+| `/status`, the slots of runs (a run that finds them all taken gets 503), and `/run` rejecting with a 4xx status every malformed or too large request (each limit is checked at its value, which is accepted, and above it, which is rejected), and the run log of rejected and judged submissions.
 
 | `test_languages.py`
 | The scenarios of `tests/cases/` in every language that has a solution for them.

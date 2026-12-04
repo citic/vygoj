@@ -10,6 +10,7 @@ import vyg
 from errors import InvalidSubmission
 from execution import Execution
 from run_log import log_run, log_submission, parse_context
+from run_slots import RunSlots
 from submission import MAX_DATA_BYTES, Submission
 
 # Maximum size of a /run request body. Larger requests are rejected with 413. JSON escapes new
@@ -23,17 +24,17 @@ class Backend:
     # the make rules that run the server set them (APP_VERSION and APP_COMMIT in common/Makefile)
     VERSION = os.environ.get('VYGOJ_VERSION', '')
     COMMIT = os.environ.get('VYGOJ_COMMIT', '')
-    # Number of concurrent execution jobs
-    job_count = 0
 
     @staticmethod
     def status():
-        """ Return a dictionary with the status and statistics of the backend """
+        """ Return a dictionary with the status and statistics of the backend: the runs that it
+        judges now in all its workers (jobs), and how many it judges at the same time (slots) """
         return {
             'status': 'online',
             'version': Backend.VERSION,
             'commit': Backend.COMMIT,
-            'jobs': Backend.job_count,
+            'jobs': RunSlots.taken(),
+            'slots': RunSlots.count,
         }
 
 
@@ -62,7 +63,8 @@ def run_solution():
     """ Compile and run a solution against the test cases of a problem. Return the
     ExecutionResult as JSON. The optional context of the submission (who sent it, see run_log.py)
     is only logged. Every submission is logged, also the rejected ones, with the time it arrived,
-    which chooses the month of its files in the log """
+    which chooses the month of its files in the log. A valid submission that finds every slot
+    taken is answered with HTTP 503 at once (see run_slots.py) """
     arrived = vyg.TsvLog.now()
     if flask.request.mimetype != 'application/json':
         flask.abort(flask.Response('content-type must be application/json\n', 415,
@@ -79,12 +81,11 @@ def run_solution():
     except InvalidSubmission as error:
         # The message of InvalidSubmission is written by the backend and does not reveal details
         reject_submission(context, str(error), arrived)
-    Backend.job_count += 1
     start = time.monotonic()
-    try:
+    with RunSlots.take() as taken:
+        if not taken:
+            reject_busy(context, arrived)
         result = job.execute()
-    finally:
-        Backend.job_count -= 1
     solution = job.submission.solution
     log_run(context, solution.files, { 'language': solution.language,
         'duration': round(time.monotonic() - start, 3) }, result, arrived)
@@ -96,6 +97,13 @@ def reject_submission(context:dict, reason:str, arrived:datetime.datetime):
     backend, and it does not reveal details """
     log_submission('run_invalid', context, { 'reason': reason }, arrived)
     flask.abort(flask.Response(f'{reason}\n', 400, mimetype='text/plain'))
+
+def reject_busy(context:dict, arrived:datetime.datetime):
+    """ Log the submission that arrived at the given moment and found every slot taken, and
+    answer it with HTTP 503, so the frontend tries another backend instead of waiting """
+    log_submission('run_busy', context, { 'slots': RunSlots.count }, arrived)
+    flask.abort(flask.Response('all the slots of runs of the backend are taken\n', 503,
+        mimetype='text/plain'))
 
 def parse_body(data:bytes):
     """ Return the body of a /run request, a dictionary with problem and solution dictionaries,

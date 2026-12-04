@@ -4,7 +4,11 @@ LAYER=backend# Name of the layer in its release tags, e.g. backend-v0.1.0
 
 DEPS+=docker~=7.0# Python dependencies for pip install, each one with its major version
 PORT=9090# Port where the backend will listen for connections
-WORKERS=8# Number of gunicorn workers, it also bounds the number of concurrent executions
+RUNS=8# Solutions that the backend runs at the same time, in all its workers (src/run_slots.py)
+WORKERS=2# Number of gunicorn workers
+# Each worker has a thread more than RUNS: all the runs may land in the same worker, which still
+# answers /status and rejects at once the runs beyond RUNS
+THREADS=$(shell expr $(RUNS) + 1)
 # Send the print() output of the backend to the error log
 GUNICORN_FLAGS+=--capture-output
 TEST_DEPS=pytest~=9.0# Development tools, installed only by test, not needed to run the server
@@ -14,6 +18,9 @@ PYLINT_SRC+=$(wildcard tests/*.py)
 .PHONY: all docker-check engine-rebuild test test-quick
 
 all: debug
+
+# The workers share RUNS slots of runs
+run release server service: export VYGOJ_RUNS=$(RUNS)
 
 # Gunicorn would start without Docker and its workers would fail in the background, so check it
 # first. Without Docker, container.py prints a message and exits with status 4

@@ -64,6 +64,7 @@ os.environ['GIT_CONFIG_NOSYSTEM'] = '1'
 # pylint: disable=wrong-import-position
 import main
 import activity_log
+import backends
 import sso
 import users
 from courses.course_controller import CourseController
@@ -170,6 +171,7 @@ def fixture_data_folder(tmp_path, monkeypatch, request, caplog):
     CourseController.all_courses.clear()
     ProblemCache.clear()
     sso._clients.clear() # pylint: disable=protected-access
+    backends._known_slots.clear() # pylint: disable=protected-access
     problem_version.last_commit.cache_clear()
     users.logged_users.clear()
     if not request.node.get_closest_marker('server_errors'):
@@ -187,9 +189,11 @@ def fixture_client(database): # pylint: disable=unused-argument
 
 @pytest.fixture(name='backend')
 def fixture_backend(monkeypatch):
-    """ Fake backend (support.FakeBackend) that answers the runs of the frontend and keeps them """
+    """ Fake backends (support.FakeBackend) that answer the runs of the frontend and keep them, and
+    answer their status """
     backend = support.FakeBackend()
     monkeypatch.setattr(problem_controller.requests, 'post', backend.post)
+    monkeypatch.setattr(backends.requests, 'get', backend.get)
     return backend
 
 def read_events(*kinds) -> list:

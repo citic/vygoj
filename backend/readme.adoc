@@ -88,8 +88,15 @@ The backend has no configuration file. These values are in its `Makefile`, and c
 
 | `HOST` | `0.0.0.0` | Address where the backend listens. `0.0.0.0` accepts connections in every address of the computer
 | `PORT` | `9090` | Port where the backend listens
-| `WORKERS` | `8` | Solutions that the backend runs at the same time. Each one may use up to 2 CPUs and 512 MiB of memory
+| `RUNS` | `8` | Solutions that the backend runs at the same time (see how to choose it below). A solution sent while all of them are running goes to another backend, or the student is told to wait a few seconds
+| `WORKERS` | `2` | Processes of the server, each with `RUNS` + 1 threads
 |===
+
+Choose `RUNS` for the memory and the processors of the computer. The memory bounds it: each solution may use up to 512 MiB, so `RUNS` × 512 MiB must fit in the memory that is left after the system, Docker, and the other programs of the computer. With more, when several solutions use all their memory at once, the system kills containers, or even the backend. The processors may be shared: each solution may use up to 2, but many use only one, and a solution that waits (a deadlock, a semaphore, or a `sleep`) uses none while it keeps its place until its time limit. So `RUNS` may be up to the number of processors. With more, the solutions compete for the processors, their times grow, and correct solutions may exceed their time limit, or the time range that a problem requires.
+
+For example, a computer with 8 processors and 8 GiB of memory, 2 GiB of them for the system, takes `RUNS=8`: the memory allows 12, and the processors 8. The log of the solutions in `data/log/` has a `run_busy` line for each solution that found all of them running (see the link:design/readme.adoc#run_log[run log]). If those lines are frequent while the processors are idle (e.g. in `top`), raise `RUNS`; if the processors are busy, add another backend.
+
+The frontend reads `RUNS` from the backends, so changing it here is enough: it shares the runs of all its backends among the students while they are busy (see the link:../frontend/readme.adoc#run_limits[frontend readme]).
 
 The backend has no passwords: whoever reaches its port can run code in it. It must not be reachable from the Internet, only from the frontend. Let it listen on a private address, and let the firewall accept only the frontend (see the configuration in several computers of the link:../readme.adoc#configuration[root readme]).
 

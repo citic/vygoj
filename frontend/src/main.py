@@ -2,7 +2,6 @@
 import os
 import re
 import flask
-import requests
 from flask_babel import Babel, get_locale, gettext
 from flask_migrate import Migrate
 from flask_squeeze import Squeeze
@@ -11,14 +10,16 @@ from flask_talisman import Talisman
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from admin import UserAdminController
+from backends import Backends
 from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES
 from courses.section_controller import SectionController
-from limits import BACKEND_CONNECT_TIMEOUT, Limits
-from problems.problem_controller import (BACKEND_STATUS_TIMEOUT, ProblemController,
-    lang_server_http_url, lang_server_status_url, user_tests)
+from limits import Limits
+from problems.problem_controller import (ProblemController, lang_server_http_url,
+    lang_server_status_url, user_tests)
 from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
+from runs import check_config as check_runs_config
 from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
@@ -140,6 +141,8 @@ check_secret_key(app.config['SECRET_KEY'])
 Limits.check_config(app.config)
 # Invalid limits of the jobs of student repos would fail them, or let them use the server freely
 check_repo_config(app.config)
+# Invalid limits of the runs of users would fail every run, or let users take the backends
+check_runs_config(app.config)
 
 # Behind a reverse proxy, every request comes from the address of the proxy, which adds the address
 # of the client to the X-Forwarded-For header. TRUSTED_PROXIES is the number of proxies that add
@@ -421,16 +424,11 @@ def get_submissions():
 @app.route('/status', methods=['GET'])
 def get_status():
     """ Client JS asked for backend status, propagate it """
-    try:
-        # TODO(jhc): summarize status of all available backends
-        uris = app.config['BACKENDS']
-        return requests.get(f'{uris[0]}/status',
-            timeout=(BACKEND_CONNECT_TIMEOUT, BACKEND_STATUS_TIMEOUT)).json()
-    except (requests.exceptions.RequestException, ValueError) as error:
-        # A stopped backend is expected, and clients poll this route, so a line without the
-        # traceback. The error text has the internal address of the backend: logged, not shown
-        app.logger.warning('could not get the status of the backend: %s', error)
+    # TODO(jhc): summarize status of all available backends
+    status = Backends.ask_status(app.config['BACKENDS'][0])
+    if status is None:
         return flask.jsonify({ 'status': 'offline', 'error': 'backend not available' }), 504
+    return status
 
 @app.route('/translations/<language>.json')
 def get_translations(language):

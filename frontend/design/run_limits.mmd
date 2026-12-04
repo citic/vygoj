@@ -1,5 +1,5 @@
 %% The frontend receives a run of a solution (judge_solution() in
-%% src/problems/problem_controller.py, Run in src/runs.py)
+%% src/problems/problem_controller.py, Run in src/runs.py, Backends in src/backends.py)
 flowchart TD
     post["POST /problem/course/problem<br>action run"] --> logged{"logged user?"}
     logged -- no --> e401["HTTP 401"]
@@ -11,9 +11,14 @@ flowchart TD
     repeated -- no --> lock["lock the row of the user<br>SELECT ... FOR UPDATE"]
     lock --> limits{"a run unfinished, one less than<br>5 s ago, or 120 in the last hour?"}
     limits -- yes --> e429["HTTP 429 + Retry-After<br>log run_rejected"]
-    limits -- no --> start["store the new run"]
+    limits -- no --> load{"every slot of the backends busy,<br>or half of them and the user<br>above their fair share?"}
+    load -- yes --> e429
+    load -- no --> start["store the new run"]
     start --> save["commit the code to the student repo<br>append it to the code file of the log"]
-    save --> backend["POST /run to a random backend"]
-    backend --> answer{"valid result?"}
+    save --> backend["POST /run to the next backend<br>in a random order"]
+    backend --> busy{"HTTP 503:<br>all its slots busy?"}
+    busy -- "yes, others left" --> backend
+    busy -- "yes, it was the last one" --> e429busy["HTTP 429 + Retry-After<br>log run_failed with reason"]
+    busy -- no --> answer{"valid result?"}
     answer -- yes --> grade["store the result and the grade<br>log run_new"]
     answer -- no --> failed["error message<br>log run_failed"]

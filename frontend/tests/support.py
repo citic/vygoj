@@ -105,27 +105,40 @@ def passed_result(submission: dict) -> dict:
 
 class FakeBackend:
     """ Answers the runs that the frontend sends to its backends, in place of requests.post(), and
-    keeps what it received: the submissions, and the requests with their bodies. answer is a
-    function that receives the submission and returns the ExecutionResult as a dictionary, or a
-    text (any answer of a broken backend), or a tuple of an HTTP status and a text (e.g. a
-    rejection), or raises an exception, e.g. requests.ConnectionError for a backend that is down """
+    their status, in place of requests.get(), and keeps what it received: the submissions, and the
+    requests with their bodies. answer is a function that receives the submission and returns the
+    ExecutionResult as a dictionary, or a text (any answer of a broken backend), or a tuple of an
+    HTTP status and a text (e.g. a rejection), or raises an exception, e.g.
+    requests.ConnectionError for a backend that is down. Each backend has the given slots, and the
+    ones in busy have them all taken: they answer every run with 503 """
 
     def __init__(self):
         self.submissions = []
         self.requests = []
         self.answer = passed_result
+        self.slots = 8
+        self.busy = set()
 
     def post(self, uri: str, data: bytes = None, headers: dict = None, timeout=None,
             stream: bool = False):
         """ Receive a submission, as requests.post(). The answer is in memory, also when it is
         streamed """
-        submission = json.loads(data.decode('utf-8'))
-        self.submissions.append(submission)
         self.requests.append({ 'uri': uri, 'headers': headers, 'timeout': timeout,
             'stream': stream, 'body': data })
+        if uri.removesuffix('/run') in self.busy:
+            return fake_response(503, 'all the slots of runs of the backend are taken\n')
+        submission = json.loads(data.decode('utf-8'))
+        self.submissions.append(submission)
         result = self.answer(submission)
         status, result = result if isinstance(result, tuple) else (200, result)
         return fake_response(status, result if isinstance(result, str) else json.dumps(result))
+
+    def get(self, uri: str, timeout=None, stream: bool = False): # pylint: disable=unused-argument
+        """ Answer the status of a backend, as requests.get() """
+        assert uri.endswith('/status') and timeout
+        busy = uri.removesuffix('/status') in self.busy
+        return fake_response(200, json.dumps({ 'status': 'online', 'version': 'test',
+            'commit': 'test', 'jobs': self.slots if busy else 0, 'slots': self.slots }))
 
 def fake_response(status: int, text: str = '') -> requests.Response:
     """ Return a response of HTTP with the status and the text, read already, so iter_content()
