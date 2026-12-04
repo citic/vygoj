@@ -95,7 +95,9 @@ of `design/readme.adoc`).
 
 - `make lint` must pass with no messages. Its configuration is shared in `common/pylintrc`; fix the
   code rather than disabling a check, and when a disable is justified, put it on the line with a
-  comment explaining why (e.g. `# pylint: disable=broad-exception-caught`).
+  comment explaining why (e.g. `# pylint: disable=broad-exception-caught`). The code supports
+  Python 3.10 or newer, and Pylint checks it for that version (`py-version`), whatever Python runs
+  it.
 
 - The `Makefile` rules run without `sudo`, with the user of each layer, and never install packages
   of the system (Docker, PostgreSQL, Apache...). The "Dependencies" section of the root

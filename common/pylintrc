@@ -4,6 +4,9 @@
 [MAIN]
 # nh3 is a compiled extension: Pylint must import it to know its members (clean, ALLOWED_TAGS...)
 extension-pkg-allow-list=nh3
+# The oldest Python that VygOJ supports (readme.adoc, requires-python of common/pyproject.toml), so
+# Pylint reports the features of newer versions even when it runs in one
+py-version=3.10
 
 [FORMAT]
 # Lines up to 100 characters
