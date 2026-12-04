@@ -1,0 +1,20 @@
+%% Sizes of a run: the limits of each step, with the numbers of the table of constants in the
+%% section "Sizes of a run" of readme.adoc. Sizes are bytes of UTF-8
+sequenceDiagram
+    participant LS as Language server
+    participant Browser
+    participant Frontend
+    participant Backend
+
+    Frontend->>Frontend: ① load the problem from the course repo<br>test cases: ≤ 64 and ≤ 16 MiB, a warning beyond 1 MiB each<br>loaded problems: a cache of 256 MiB per worker
+    Frontend-->>Browser: ② problem page, without the hidden test cases<br>statement ≤ 1 MiB, initial code ≤ 1 MiB, excerpts ≤ 1 MiB
+    Frontend-->>Browser: ③ saved work of the student, in other requests<br>versions ≤ 1 MiB, ≤ 32 test cases of ≤ 16 KiB per field
+    Browser->>LS: ④ LSP messages of the editor, ≤ 1 MiB each
+    LS-->>Browser: answers of the language server, ≤ 16 MiB each
+    Browser->>Frontend: ⑤ POST run: body ≤ 3 MiB<br>solution ≤ 1 MiB: ≤ 32 files of ≤ 16 KiB, ≤ 32 test cases
+    Frontend->>Frontend: ⑥ commit to the student repo, code to the activity log<br>student repo ≤ 100 MiB, checked only to zip or push it
+    Frontend->>Backend: ⑦ POST /run: body ≤ 35 MiB<br>problem: ≤ 64 test cases and ≤ 16 MiB, arguments ≤ 16 KiB<br>solution ≤ 1 MiB, as in ⑤
+    Backend->>Backend: ⑧ compile and run each test case in a container<br>each output kept: the expected one + 1 MiB<br>container: 512 MiB of memory, files ≤ 64 MiB, /tmp of 64 MiB
+    Backend->>Backend: ⑨ log the run and its code in the run log<br>cells ≤ 256 characters, data ≤ 65536 characters
+    Backend-->>Frontend: ⑩ ExecutionResult: outputs ≤ 16 KiB each, ≤ 1 MiB together<br>no outputs of hidden test cases, JSON ≤ 7 MiB read in parts
+    Frontend-->>Browser: ⑪ result, as the frontend stored it
