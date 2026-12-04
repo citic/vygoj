@@ -13,16 +13,6 @@ from repos.professor_repo import CloneError, CourseRepo
 from repos.student_repo import StudentRepo
 from users import Progress, User, has_role
 
-# Random combinations for experiments of 4-problem courses
-EXP_RAND_TYPE = [
-    ['page',    'page',    'problem', 'problem'],
-    ['page',    'problem', 'page',    'problem'],
-    ['page',    'problem', 'problem', 'page'],
-    ['problem', 'page',    'page',    'problem'],
-    ['problem', 'page',    'problem', 'page'],
-    ['problem', 'problem', 'page',    'page'],
-]
-
 # Versions of a course kept in the cache of each worker: the main branch of its repo and the
 # commits of its sections. The oldest one loaded is dropped first
 MAX_CACHED_VERSIONS = 8
@@ -225,7 +215,6 @@ class CourseController:
     def total_progress(course) -> int:
         ''' Return the average grade of the logged user in the problems of the course, the same
         total that the course page shows '''
-        course = CourseController.customize_for(course, flask.session.get('user'))
         grades = Progress.load(course.name)
         problems = CourseController.list_problems(course.contents)
         if not problems:
@@ -253,8 +242,7 @@ class CourseController:
     def neighbors(problem) -> tuple:
         ''' Return the problems before and after the given one in its course, as (number, problem)
         in the order of the course page, or None at the ends of the course '''
-        course = CourseController.customize_for(problem.get_course(), flask.session.get('user'))
-        problems = CourseController.list_problems(course.contents)
+        problems = CourseController.list_problems(problem.get_course().contents)
         names = [item.name for _, item in problems]
         if problem.name not in names:
             return None, None
@@ -267,8 +255,6 @@ class CourseController:
     def get_course(course_name: str):
         ''' User clicked a course '''
         course, code = CourseController.find_course_version(course_name)
-        # TODO(jhc): Disable after experiments
-        course = CourseController.customize_for(course, flask.session.get('user'))
         if not course: # TODO(i): and user logged in
             flask.abort(404)
         it = {
@@ -301,22 +287,3 @@ class CourseController:
         except (GitError, OSError, ValueError):
             app.logger.exception('could not find the last problem of %s', course_name)
             return None
-
-    @staticmethod
-    def customize_for(course, user):
-        """ Return a course dictionary according to the type of participant """
-        if not user or not course:
-            return course
-        username = user.get('email') or ''
-        # If not a student of the experiment (e01, e02...), return the course as is. Other names
-        # such as 'eab' must not reach int(), otherwise the course page fails for that user
-        if len(username) != 3 or username[0] != 'e' or not username[1:].isdigit():
-            return course
-        num = int(username[1:]) - 1  # Convert 'e01' to 0, 'e02' to 1, etc.
-        permutation = EXP_RAND_TYPE[num % 6]
-        problems = course.contents[0].contents
-        if len(problems) != 4:
-            return course
-        for index in range(4):
-            problems[index].type = permutation[index]
-        return course

@@ -173,6 +173,24 @@ def test_students_see_the_version_of_their_section(client, professor, student, c
     assert 'Sum version 2' in client.get('/course/CI0112').text
     assert os.listdir(snapshots) == [course_repo.head()]
 
+def test_every_student_sees_the_problems_of_the_course(client, make_user, course_repo):
+    """ Students see every problem of their course as a link, also the ones named as the
+    students of an old experiment (e01 to e99), who saw some problems of a first section of 4 as
+    texts without link, and so did the next students of their section in the same worker """
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    catalog['progra1']['contents'][0]['contents'].append({ 'type': 'problem', 'folder': 'twice' })
+    course_repo.commit({ 'vygoj.json': json.dumps(catalog), 'intro/twice/problem.md': '# Twice\n' })
+    section_id = support.add_section(app)
+    for username in ('e01', 'e02', 'ann'):
+        user = make_user(username)
+        support.enroll(app, user, section_id)
+        client.login(user)
+        page = client.get('/course/CI0112').text
+        for problem in ('sum', 'echo', 'picture', 'twice'):
+            # The HTML is minified, without the quotes of the attributes
+            link = f'/problem/CI0112/{problem}'
+            assert f'href={link}>' in page or f'href="{link}"' in page, (username, problem)
+
 def test_update_section(client, professor, course_repo, log_events):
     """ Updating a section that shows the last pull changes nothing, and a hidden course cannot
     be updated """
