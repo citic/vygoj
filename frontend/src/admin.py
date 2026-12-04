@@ -1,8 +1,9 @@
-""" Administration of the users: administrators see the users in /admin/users, edit their data and
-roles, and suspend, activate, or delete them. Administrators cannot remove their own administrator
-role nor change their status, so there is always an administrator, and nobody locks themselves
-out. They also add users from a CSV or TSV file. The first administrator, and one who lost their
-password, are created in the server (manage.py admin) """
+""" Administration of the users: administrators see the users in /admin/users with the disk that
+they take, edit their data and roles, and suspend, activate, or delete them. Administrators
+cannot remove their own administrator role nor change their status, so there is always an
+administrator, and nobody locks themselves out. They also add users from a CSV or TSV file. The
+first administrator, and one who lost their password, are created in the server
+(manage.py admin) """
 import csv
 import io
 import os
@@ -23,6 +24,7 @@ from activity_log import log_event
 from data_table import Column, DataTable, choice_match, request_params, text_match
 from forms import choices
 from repos.git_repo import user_folder
+from repos.professor_repo import ProfessorRepo
 from sso import STATUSES, SsoProvider, UserIdentity
 from users import (FONTS, LANGUAGES, MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, ROLES,
     USER_STATUSES, User, require_admin, sorted_roles)
@@ -48,10 +50,22 @@ def with_role(role: str):
     """ Return the SQL condition of the users who have the role """
     return db.literal(role) == db.any_(User.roles)
 
+# Bytes of the professor repos of each user with their snapshots, or None if none was measured.
+# PostgreSQL sums big integers as numeric, so the sum is cast back to an integer
+REPOS_SIZE = db.cast(db.select(db.func.sum(ProfessorRepo.repo_size))
+    .where(ProfessorRepo.user_id == User.id).scalar_subquery(), db.BigInteger)
+# Bytes that each user takes on the disk: their student repo and their professor repos. Users not
+# measured yet sort as empty
+DISK_SIZE = db.func.coalesce(User.student_repo_size, 0) + db.func.coalesce(REPOS_SIZE, 0)
+# Steps of the color of the disk of users, from 0 (empty, blue) to DISK_LEVELS (at its limit or
+# beyond, red), in admin.css. Templates have no style attributes, so the color has steps
+DISK_LEVELS = 10
+
 # Columns of the table of users that are searched or sorted (data_table.py). Users are sorted by
 # their highest role, so the ones of each role are together. A user may have several providers, so
-# that column is searched, but not sorted. A number of more than 9 digits is not an id, and only
-# decimal digits make a number: isdigit() is also true for '²', which int() rejects
+# that column is searched, but not sorted, and the disk is sorted, but not searched. A number of
+# more than 9 digits is not an id, and only decimal digits make a number: isdigit() is also true
+# for '²', which int() rejects
 USER_COLUMNS = [
     Column('id', '#', User.id,
         lambda text: User.id == int(text) if text.isdecimal() and len(text) < 10 else db.false()),
@@ -65,6 +79,7 @@ USER_COLUMNS = [
         lambda text: User.identities.any(text_match(UserIdentity.provider)(text))),
     Column('status', lazy_gettext('Status'), User.status,
         choice_match(USER_STATUSES, User.status.in_)),
+    Column('disk', lazy_gettext('Disk'), DISK_SIZE),
 ]
 
 # States of a user that the form offers: deleting a user from the form is the same as from the
@@ -86,6 +101,31 @@ class UserAdminForm(flask_wtf.FlaskForm):
     status = wtforms.RadioField(lazy_gettext('Status'), choices=[])
     save = wtforms.SubmitField(lazy_gettext('Save'))
 
+class DiskUsage:
+    """ The disk that a user takes, and how much of the limit of their role it is: the size limit
+    of a professor repo for professors, and the one of a student repo for the rest. Those limits
+    are per repo, so professors with several repos or snapshots may take more than 100% """
+
+    def __init__(self, size: int, roles: list):
+        # Bytes of the student repo and the professor repos of the user
+        self.size = size
+        # Bytes of the limit of the user, which makes 100%
+        self.limit = flask.current_app.config['PROFESSOR_REPO_MAX_SIZE' if 'professor' in roles
+            else 'STUDENT_REPO_MAX_SIZE']
+        self.percent = round(100 * size / self.limit)
+        # Step of its color, from 0 to DISK_LEVELS
+        self.level = min(DISK_LEVELS, size * DISK_LEVELS // self.limit)
+
+def disk_usage(users: list) -> dict:
+    """ Return the disk that the given users take, as {id: DiskUsage}, without the users whose
+    repos were never measured """
+    roles = { user.id: user.roles for user in users }
+    sizes = db.session.execute(db.select(User.id, User.student_repo_size, REPOS_SIZE)
+        .where(User.id.in_(roles))).all()
+    return { user_id: DiskUsage((student_size or 0) + (repos_size or 0), roles[user_id])
+        for user_id, student_size, repos_size in sizes
+        if student_size is not None or repos_size is not None }
+
 def is_self(db_user: User) -> bool:
     """ True if the given user is the logged administrator """
     user = flask.session.get('user') or {}
@@ -97,8 +137,8 @@ class UserAdminController:
     @staticmethod
     def get_users(report: list = None):
         """ Show the page of users: the single sign-on providers, the page of users that the
-        search, sort, and page of the URL ask for, the newest first by default, and the report of
-        the last import, if any """
+        search, sort, and page of the URL ask for, the newest first by default, with the disk that
+        each one takes, and the report of the last import, if any """
         require_admin()
         providers = db.session.scalars(db.select(SsoProvider).order_by(SsoProvider.name)).all()
         users = DataTable(db.select(User).options(selectinload(User.identities)), USER_COLUMNS,
@@ -109,6 +149,7 @@ class UserAdminController:
             'providers': providers,
             'statuses': STATUSES,
             'users': users,
+            'disk': disk_usage(users.rows),
             # The search, sort, and page of the users, which the actions on a user keep
             'params': request_params(),
             'roles': ROLES,

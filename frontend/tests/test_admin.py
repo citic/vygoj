@@ -5,6 +5,7 @@ design/readme.adoc """
 import datetime
 import io
 import os
+import re
 
 import pytest
 
@@ -96,6 +97,58 @@ def test_users_page_sort_and_pages(users, params, usernames):
     """ Columns sort the users, pinned columns sort them first, and pages and sizes out of range
     are kept in range. Unknown or unsorted columns are ignored """
     assert users_page(users, **params) == usernames
+
+@pytest.fixture(name='measured')
+def fixture_measured(users):
+    """ The users with some repos measured: ana.mora beyond the limit of a student repo, bob
+    below the one of a professor repo with his student repo and two professor repos, one of them
+    not measured, and carl with an empty student repo """
+    with app.app_context():
+        sizes = { 'ana.mora': 150 * 2**20, 'bob': 2**20, 'carl': 0 }
+        for username, size in sizes.items():
+            db.session.execute(db.update(User).filter_by(username=username)
+                .values(student_repo_size=size))
+        bob = db.session.scalar(db.select(User).filter_by(username='bob'))
+        db.session.add_all([ProfessorRepo(user_id=bob.id, url='git@github.com:bob/a.git',
+            folder='a', repo_size=600 * 2**20), ProfessorRepo(user_id=bob.id,
+            url='git@github.com:bob/b.git', folder='b')])
+        db.session.commit()
+    return users
+
+def disk_cells(response) -> dict:
+    """ Return the bytes, color step, tooltip, and width of the bar (percent) of the disk of each
+    user of the page, as {username: (bytes, level, title, bar)}, or None for users never
+    measured. The page is minified, so values may have no quotes """
+    rows = re.findall(r'<td class="?username"?>([^<]*)</td>.*?<td class="?disk"?([^>]*)>(.*?)</td>',
+        response.text, re.DOTALL)
+    cells = {}
+    for username, attributes, content in rows:
+        size = re.search(r'<data value="?(\d+)', content)
+        cells[username] = size and (int(size[1]),
+            int(re.search(r'data-level="?(\d+)', attributes)[1]),
+            re.search(r'title="([^"]*)"', attributes)[1],
+            int(re.search(r'<rect width="?(\d+)', content)[1]))
+    return cells
+
+def test_users_page_shows_the_disk(measured):
+    """ Each user shows the bytes of their student repo and professor repos, with a color step,
+    and a bar as long as their percent of the limit of their role, up to 100, with the percent in
+    the tooltip. Users never measured show a dash """
+    response = measured.get('/admin/users')
+    assert support.cells(response, 'disk') == ['—', '0 Bytes', '601.0 MiB', '150.0 MiB', '—']
+    assert disk_cells(response) == {
+        'dora_x': None, 'carl': (0, 0, '0% of 100.0 MiB', 0),
+        'bob': (601 * 2**20, 5, '59% of 1.0 GiB', 59),
+        'ana.mora': (150 * 2**20, 10, '150% of 100.0 MiB', 100), 'root': None }
+
+@pytest.mark.parametrize('params, usernames', [
+    ({ 'sort': '-disk' }, ['bob', 'ana.mora', 'dora_x', 'carl', 'root']),
+    ({ 'sort': 'disk' }, ['dora_x', 'carl', 'root', 'ana.mora', 'bob']),
+    ({ 'q': 'disk:601' }, []),
+])
+def test_users_page_sorts_by_disk(measured, params, usernames):
+    """ The disk sorts the users, the ones never measured as empty, but it is not searched """
+    assert users_page(measured, **params) == usernames
 
 def test_users_page_search_while_typing_is_not_a_visit(users, log_events):
     """ Searches of the scripts of the page are not logged as visits """

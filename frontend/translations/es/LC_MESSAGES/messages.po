@@ -151,6 +151,10 @@ msgid "%(passed)s test cases passed (%(points)s points)"
 msgstr "%(passed)s casos de prueba aprobados (%(points)s puntos)"
 
 #, python-format
+msgid "%(percent)d%% of %(limit)s"
+msgstr "%(percent)d %% de %(limit)s"
+
+#, python-format
 msgid "%(provider)s did not send your email. Ask the administrator."
 msgstr "%(provider)s no envió su correo. Consulte al administrador."
 
@@ -560,6 +564,9 @@ msgstr "Desconectado: %(error)s"
 msgid "Discovery URL or issuer"
 msgstr "URL de descubrimiento o issuer"
 
+msgid "Disk"
+msgstr "Disco"
+
 msgid "Do you want to clear all the code of this file?"
 msgstr "¿Desea borrar todo el código de este archivo?"
 
@@ -896,6 +903,9 @@ msgstr "Sin conexión con el backend"
 
 msgid "Not found"
 msgstr "No encontrado"
+
+msgid "Not measured yet"
+msgstr "Aún sin medir"
 
 msgid "Nothing in the contents matches the search."
 msgstr "Nada del contenido coincide con la búsqueda."

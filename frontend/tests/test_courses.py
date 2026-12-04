@@ -13,6 +13,8 @@ import support
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse
 from db import db
+from repos.git_repo import folder_size
+from repos.professor_repo import ProfessorRepo
 from users import LoginAttempt
 
 app = conftest.app
@@ -199,6 +201,28 @@ def test_snapshot_shared_by_sections(client, professor, course_repo, data_folder
     snapshots = data_folder / 'user' / 'prof' / 'snapshots' / 'courses'
     client.post(f'/section/{first}/update')
     assert sorted(os.listdir(snapshots)) == sorted([old_commit, course_repo.head()])
+
+def test_snapshots_store_the_size_of_the_repo(client, professor, course_repo, data_folder):
+    """ Adding or removing a snapshot stores the size of the clone with its snapshots """
+    def stored_size() -> int | None:
+        with app.app_context():
+            return db.session.get(ProfessorRepo, course_repo.repo_id).repo_size
+    def measured_size() -> int:
+        return folder_size(course_repo.path) + folder_size(str(snapshots))
+    snapshots = data_folder / 'user' / 'prof' / 'snapshots' / 'courses'
+    section_id = support.add_section(app)
+    assert stored_size() is None
+    client.login(professor)
+    client.get('/')
+    one = stored_size()
+    assert one == measured_size() > folder_size(course_repo.path)
+    change_title(course_repo, 'New')
+    client.post(f'/section/{section_id}/update')
+    assert len(os.listdir(snapshots)) == 1 and stored_size() == measured_size()
+    change_title(course_repo, 'Newer')
+    support.add_section(app, number=2)
+    client.get('/')
+    assert len(os.listdir(snapshots)) == 2 and stored_size() == measured_size() > one
 
 # Form of the sections -----------------------------------------------------------------------------
 

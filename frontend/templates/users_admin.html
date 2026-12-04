@@ -89,10 +89,10 @@
           <summary><h2 id="user_count">{{ _('Users (%(count)d)', count=it.users.total) }}</h2></summary>
           {{ macros.list_search(it.users, _('e.g. role:professor'), 'user_count user_table user_pages') }}
           {#- The page of users that the search asks for, with the providers that each user logged in
-              with. Suspending, activating, and deleting change data, so they are POSTs with the
-              CSRF token, confirmed by admin.js. Administrators do not suspend nor delete
-              themselves. The actions keep the search, sort, and page (it.params), so they go
-              back to the same users #}
+              with, and the disk that they take. Suspending, activating, and deleting change data,
+              so they are POSTs with the CSRF token, confirmed by admin.js. Administrators do not
+              suspend nor delete themselves. The actions keep the search, sort, and page
+              (it.params), so they go back to the same users #}
           <table class="data_table" id="user_table">
             <thead>
               <tr>
@@ -103,6 +103,7 @@
 {{- macros.column_header(it.users, 'roles') }}
 {{- macros.column_header(it.users, 'sso') }}
 {{- macros.column_header(it.users, 'status') }}
+{{- macros.column_header(it.users, 'disk') }}
                 <th scope="col" class="actions">{{ _('Actions') }}</th>
               </tr>
             </thead>
@@ -116,6 +117,16 @@
                 <td class="roles">{% for role in user.roles %}{{ it.roles.get(role, role) }}{{ ', ' if not loop.last }}{% endfor %}</td>
                 <td class="providers">{{ user.identities|map(attribute='provider')|unique|join(', ') }}</td>
                 <td class="status">{{ it.user_statuses.get(user.status, user.status) }}</td>
+{%-   set disk = it.disk.get(user.id) %}
+                {#- The bytes of the repos of the user, in the color of their part of the limit of
+                    their role (data-level, admin.css), over a bar as long as that part, up to the
+                    whole cell, or a dash if they were never measured. The bar is a picture, so
+                    screen readers skip it: the percent is only in the tooltip #}
+{%-   if disk %}
+                <td class="disk" data-level="{{ disk.level }}" title="{{ _('%(percent)d%% of %(limit)s', percent=disk.percent, limit=disk.limit|filesizeformat(true)) }}"><svg class="bar" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true"><rect width="{{ [disk.percent, 100]|min }}" height="1"></rect></svg><data value="{{ disk.size }}">{{ disk.size|filesizeformat(true) }}</data></td>
+{%-   else %}
+                <td class="disk" title="{{ _('Not measured yet') }}">—</td>
+{%-   endif %}
                 <td class="actions">
                   <a class="button small confirm material-symbols-outlined" href="{{ url_for('edit_user', user_id=user.id, **it.params) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit %(username)s', username=user.username) }}">edit</a>
 {%-   if user.username != it.user.email %}

@@ -95,6 +95,51 @@
     }
   }
 
+  /* Disk that each user takes: its bytes in a color from dark blue (empty) to dark red (the limit
+     of their role or beyond) through purple, in steps of 10% (data-level from 0 to 10,
+     DISK_LEVELS of src/admin.py; templates have no style attributes, so each step is a rule),
+     over a bar of a faint tint of that color, as long as their part of the limit (an SVG whose
+     rectangle is as wide as the percent, up to 100). The bar takes 92% of the height of the cell.
+     Users never measured show a gray dash */
+  & .user .disk {
+    --level: 0%;
+
+    position: relative;
+    min-width: 6rem;
+    color: var(--muted-text);
+    text-align: end;
+    white-space: nowrap;
+
+    &[data-level] {
+      color: color-mix(in oklch, var(--disk-empty), var(--disk-full) var(--level));
+    }
+
+    &[data-level="1"] { --level: 10%; }
+    &[data-level="2"] { --level: 20%; }
+    &[data-level="3"] { --level: 30%; }
+    &[data-level="4"] { --level: 40%; }
+    &[data-level="5"] { --level: 50%; }
+    &[data-level="6"] { --level: 60%; }
+    &[data-level="7"] { --level: 70%; }
+    &[data-level="8"] { --level: 80%; }
+    &[data-level="9"] { --level: 90%; }
+    &[data-level="10"] { --level: 100%; }
+
+    & .bar {
+      position: absolute;
+      top: 4%;
+      left: 0;
+      width: 100%;
+      height: 92%;
+      fill: color-mix(in srgb, currentcolor 18%, transparent);
+    }
+
+    /* Positioned after the bar, so the bytes are drawn over it */
+    & data {
+      position: relative;
+    }
+  }
+
   & .user[data-status="suspended"] :is(th, td:not(.actions)) {
     color: gray;
   }

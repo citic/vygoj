@@ -12,7 +12,7 @@ import wtforms
 from wtforms import validators
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import db, is_id
+from db import db, execute_apart, is_id
 from activity_log import ROLE_LETTERS, log_event
 from forms import choices
 from repos.git_repo import GitError
@@ -147,6 +147,10 @@ class User(db.Model):
     font = db.Column(db.String(16), nullable=False, default=DEFAULT_FONT)
     # Language of the interface: 'default' follows the browser, or one of the keys of LANGUAGES
     language = db.Column(db.String(8), nullable=False, default='default')
+    # Bytes of the student repo, measured after each run, which administrators see in the users
+    # page with the ones of the professor repos (ProfessorRepo.repo_size). None until the first
+    # run of the user
+    student_repo_size = db.Column(db.BigInteger)
     # Access all grades this user got in evaluations
     # backref adds a reference to this user in the Progress model. The database deletes the
     # progress of a deleted user (ON DELETE CASCADE), so SQLAlchemy does not load it to delete it
@@ -171,6 +175,13 @@ class User(db.Model):
         if not is_id(user_id):
             return None
         return db.session.get(User, user_id)
+
+    @staticmethod
+    def store_student_repo_size(username: str, size: int):
+        """ Store the bytes of the student repo of the user, in a transaction of its own, so it
+        never commits the changes of the request """
+        execute_apart(db.update(User).filter_by(username=username)
+            .values(student_repo_size=size))
 
 class Progress(db.Model):
     """ The progress is the grade user got for each evaluation """

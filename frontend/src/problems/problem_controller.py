@@ -23,7 +23,7 @@ from limits import CONSTRAINED_FIELDS, Limits
 from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
 from problems.problem_version import problem_version
 from runs import Run, RunRejected
-from users import Progress
+from users import Progress, User
 
 # Timeout in seconds for the status of backends. It is a light health check shown to clients, so
 # it must answer quickly. The timeouts of runs depend on their limits (see limits.py)
@@ -412,13 +412,17 @@ class ProblemController:
         """ Commit the files and the test cases of the user of the run to the branch of the problem
         in the section of the given code in their student repo, the history of their solutions,
         and return its last commit (new or not), or None if git failed. A failure is logged, and
-        the run goes on without it """
+        the run goes on without it. Then store the size of the repo, which administrators see in
+        the users page """
         try:
-            return StudentRepo(username).save_run(problem, section_code, message)
+            repo = StudentRepo(username)
+            commit = repo.save_run(problem, section_code, message)
         except (GitError, OSError, ValueError):
             app.logger.exception('could not save the solution of %s/%s',
                 problem.get_course().name, problem.name)
             return None
+        User.store_student_repo_size(username, repo.size())
+        return commit
 
     @staticmethod
     def get_versions(course_name: str, problem_name: str):

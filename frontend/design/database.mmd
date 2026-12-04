@@ -24,6 +24,7 @@ erDiagram
         string color_scheme
         string font
         string language
+        bigint student_repo_size "bytes, measured after each run"
     }
     progress {
         int id PK
@@ -74,6 +75,7 @@ erDiagram
         int user_id FK
         string url
         string folder
+        bigint repo_size "bytes of the clone and its snapshots"
     }
     repo_courses {
         int id PK

@@ -29,9 +29,9 @@ from sqlalchemy.exc import IntegrityError
 
 from config_file import ConfigError
 from courses.course_config import CourseConfig
-from db import db, is_id
+from db import db, execute_apart, is_id
 from repos.git_repo import (COMMIT_PATTERN, JOBS_FOLDER, MAX_URL_LENGTH, GitError, GitRepo,
-    check_ssh_url, user_folder)
+    check_ssh_url, folder_size, user_folder)
 from repos.ssh_key import SSH_FOLDER
 from users import User
 
@@ -70,8 +70,9 @@ class CloneError(Exception):
         self.code = code
 
 class ProfessorRepo(db.Model):
-    """ A repo of a professor: its URL and the folder of its clone. Deleting the user deletes their
-    repos, and their courses with them (courses/repo_course.py) """
+    """ A repo of a professor: its URL, the folder of its clone, and the bytes of the clone with
+    its snapshots. Deleting the user deletes their repos, and their courses with them
+    (courses/repo_course.py) """
     __tablename__ = 'professor_repos'
     # Two repos of a user never share the folder of their clones
     __table_args__ = (db.UniqueConstraint('user_id', 'folder'),)
@@ -83,6 +84,10 @@ class ProfessorRepo(db.Model):
     # Folder of the clone in the folder of the user, taken from the first URL. It never changes,
     # so the courses keep their files when the URL changes (e.g. the repo was renamed)
     folder = db.Column(db.String(64), nullable=False)
+    # Bytes of the clone and its snapshots, measured after each clone or pull, and when a snapshot
+    # is added or removed, which administrators see in the users page. None until its first clone
+    # or pull
+    repo_size = db.Column(db.BigInteger)
     user = db.relationship('User')
 
     @staticmethod
@@ -162,19 +167,34 @@ class ProfessorRepo(db.Model):
                 clone.remove_worktree(partial, SNAPSHOT_TIMEOUT)
             clone.add_worktree(partial, commit, SNAPSHOT_TIMEOUT)
             clone.move_worktree(partial, path, SNAPSHOT_TIMEOUT)
+        self.store_size()
         return path
 
     def remove_snapshot(self, commit: str):
         """ Delete the snapshot of the commit, when no section shows it anymore """
         path = self.snapshot_path(commit)
         with self.snapshot_lock():
-            if os.path.lexists(path):
-                self.clone().remove_worktree(path, SNAPSHOT_TIMEOUT)
+            if not os.path.lexists(path):
+                return
+            self.clone().remove_worktree(path, SNAPSHOT_TIMEOUT)
+        self.store_size()
+
+    def store_size(self, clone_size: int = None):
+        """ Measure the clone and its snapshots, and store their bytes (repo_size) in a transaction
+        of its own, so it never commits the changes of the request. clone_size is the size of the
+        clone, if the caller measured it. Both happen with the snapshot lock, so the last size
+        stored is measured after the last change of the snapshots """
+        with self.snapshot_lock():
+            if clone_size is None:
+                clone_size = self.clone().size()
+            size = clone_size + folder_size(os.path.join(self.snapshots_folder(), self.folder))
+            execute_apart(db.update(ProfessorRepo).filter_by(id=self.id).values(repo_size=size))
 
     @contextlib.contextmanager
     def snapshot_lock(self):
         """ Hold the lock of the snapshots of the repo, so the processes of gunicorn never check
-        out the same snapshot at once, nor change the list of working trees of the clone """
+        out the same snapshot at once, nor change the list of working trees of the clone, nor its
+        snapshots while another process measures them (store_size()) """
         folder = self.snapshots_folder()
         os.makedirs(folder, mode=0o700, exist_ok=True)
         with open(os.path.join(folder, f'{self.folder}.lock'), 'a', encoding='utf-8') as lock:

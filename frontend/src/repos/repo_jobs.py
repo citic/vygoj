@@ -256,9 +256,9 @@ class RepoJob:
         return UP_TO_DATE if all(line.startswith('=') for line in refs) else PUSHED
 
     def run_pull(self) -> str:
-        """ Clone the professor repo, or pull its changes if it has a clone, and update its
-        courses. A repo bigger than PROFESSOR_REPO_MAX_SIZE is removed, or goes back to the
-        commit before the pull """
+        """ Clone the professor repo, or pull its changes if it has a clone, store its size, and
+        update its courses. A repo bigger than PROFESSOR_REPO_MAX_SIZE is removed, or goes back to
+        the commit before the pull """
         repo = self.professor_repo()
         if not repo:
             raise RepoJobError(FAILED)
@@ -270,12 +270,16 @@ class RepoJob:
             old_commit = clone.pull_from(repo.url, ssh_command, timeout)
         else:
             clone.clone_from(repo.url, ssh_command, timeout)
-        if clone.size() > app.config['PROFESSOR_REPO_MAX_SIZE']:
+        size = clone.size()
+        if size > app.config['PROFESSOR_REPO_MAX_SIZE']:
             if old_commit:
                 clone.revert(old_commit, timeout)
             else:
                 clone.remove()
+            # The clone went back to the commit before the pull, or is gone
+            repo.store_size()
             raise RepoJobError(TOO_BIG)
+        repo.store_size(size)
         try:
             courses, invalid = parse_courses(clone.read_catalog(), clone.path)
         except CloneError:

@@ -367,7 +367,11 @@ Set two settings in `config/config.py`, and restart the frontend:
 
 Administrators manage the users in the users page, the _Users_ link of the home page. Each user has one or more roles: student, assistant, professor, director, and administrator, e.g. a professor who is also a student of a course of another professor. Users log in with their username and password, or with the account of their institution (<<sso>>).
 
-The list of users can be filtered by any words, e.g. a name, and by column, e.g. `role:professor`. Clicking the name of a column sorts the users by it, and its pin keeps it as the first sort key. Each user has these actions:
+The list of users can be filtered by any words, e.g. a name, and by column, e.g. `role:professor`. Clicking the name of a column sorts the users by it, and its pin keeps it as the first sort key.
+
+The _Disk_ column shows how much disk each user takes with their repositories: their solutions, and for professors the repositories of their courses with the versions that their sections show. Its color goes from dark blue (empty) to dark red (the limit of their role: 1 GiB for professors and 100 MiB for the rest, the settings `PROFESSOR_REPO_MAX_SIZE` and `STUDENT_REPO_MAX_SIZE`), over a faint bar as long as their part of that limit, and pointing at it shows the percent. Professors with several repositories may go beyond 100%: their bar fills the cell. It is updated when the user runs a solution, and when a professor clones or pulls a repository or a section starts or stops showing a version of a course; users who have not done any of these yet show a dash. Sorting by it, e.g. from the largest, finds the users that take the most disk.
+
+Each user has these actions:
 
 [cols="1,4",options="header"]
 |===

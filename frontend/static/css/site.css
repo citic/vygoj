@@ -64,6 +64,12 @@ Monospace:
   --toolbar-border: light-dark(#e2e6ee, #334155);
   --toolbar-icon: light-dark(#64748b, #94a3b8);
   --muted-text: light-dark(rgb(100 100 100), rgb(170 170 170));
+
+  /* Colors of the disk that a user takes in the users page (admin.css), from empty to the limit
+     of their role: dark in the light scheme and light in the dark one, for contrast on the rows
+     of tables and on their bars, which are a faint tint of them */
+  --disk-empty: light-dark(darkblue, rgb(150 170 255));
+  --disk-full: light-dark(darkred, rgb(255 150 150));
 }
 
 /* Font chosen by the user in the preferences (FONTS in src/users.py), on the page or on a sample

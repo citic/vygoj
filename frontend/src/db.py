@@ -24,3 +24,11 @@ def is_id(value) -> bool:
     integers of any size, and a query with one out of the range of the column fails, instead of
     finding nothing """
     return isinstance(value, int) and not isinstance(value, bool) and 0 < value <= MAX_ID
+
+def execute_apart(statement):
+    """ Run the statement (e.g. an UPDATE) in a transaction of its own, committed at once, so it
+    never commits nor rolls back the changes of the session of the request, which may be half
+    done. It must not change rows that the session changed or locked without a commit, or it
+    would wait for them forever """
+    with db.engine.begin() as connection:
+        connection.execute(statement)

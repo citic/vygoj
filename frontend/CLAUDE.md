@@ -9,9 +9,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 ## Layout
 
 - `src/main.py`: Flask app, security headers (Talisman CSP), config, database setup, routes.
-- `src/users.py`: users (`User`, their roles, `has_role()`), their progress (`Progress`), the
-  limits of login attempts (`LoginAttempt`), the language of the interface, and `require_login()`,
-  which sends visitors without session who open a page of a course to the login.
+- `src/users.py`: users (`User`, their roles, `has_role()`, and the size of their student repo,
+  stored after each run), their progress (`Progress`), the limits of login attempts
+  (`LoginAttempt`), the language of the interface, and `require_login()`, which sends visitors
+  without session who open a page of a course to the login.
 - `src/config_file.py`: `ConfigFile`, the base class of the configuration files of course repos:
   `load()` finds the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` in a
   folder, reads it bounded and inside the repo, parses it as JSON or as YAML without aliases
@@ -76,7 +77,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `SSO_CLIENT_SECRETS` of `config.py`, never in the database), `UserIdentity` (`user_identities`:
   issuer and subject of the ID tokens of each user), `SsoController` (login and callback, which
   finds, links, or creates the user), and `SsoAdminController` (provider forms).
-- `src/admin.py`: `UserAdminController`, the users page of administrators (`/admin/users`): edit
+- `src/admin.py`: `UserAdminController`, the users page of administrators (`/admin/users`): the
+  disk that each user takes (`DISK_SIZE`, the stored sizes of their student repo and professor
+  repos, sortable, and `DiskUsage`, its percent and color step from the limit of their role), edit
   the student ID, full name, email, roles, and status of users, and suspend, activate, or delete
   them (never the logged administrator, who cannot remove their own administrator role nor change
   their status either), and import users from a CSV or TSV file (`import_users()`). Suspended
@@ -89,8 +92,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge
     branches, copy with a working tree, push over SSH only), `check_ssh_url()` for the remotes of
-    users, and `user_folder()`, the folder `DATA_FOLDER/user/<username>` with the repos of each
-    user.
+    users, `user_folder()`, the folder `DATA_FOLDER/user/<username>` with the repos of each
+    user, and `folder_size()`, the bytes of the files of a folder, without following symbolic
+    links.
   - `student_repo.py`: `StudentRepo(GitRepo)`, the bare git repo with the solutions that each
     user submits as a student, in `DATA_FOLDER/user/<username>/student_repo`
     (`STUDENT_REPO_NAME`), created at login, with a branch per problem and section code
@@ -110,7 +114,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     without the git config of the server, symbolic links as plain files, and its
     configuration file bounded. The commits that sections show have snapshots, working trees of
     the clone (`git worktree`) in `DATA_FOLDER/user/<username>/snapshots/<repo>/<commit>`
-    (`add_snapshot()`, `remove_snapshot()`).
+    (`add_snapshot()`, `remove_snapshot()`). `store_size()` stores the bytes of the clone with its
+    snapshots (`repo_size`) after each clone or pull and each change of its snapshots.
   - `repo_controller.py`: `RepoController`, the routes of the Repositories section of the home
     page (`/user/repo...`, script `static/js/user/repos.js`), the professor repos only for
     professors.
@@ -143,7 +148,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `config/config.py`), with the `NAMING_CONVENTION` of the constraints and indexes that the models
   do not name (the names PostgreSQL gives them), and `is_id()`, which the `find()` of the models
   check before a query with an id of a URL: an id out of the range of the column fails the
-  query.
+  query. `execute_apart()` runs a statement in a transaction of its own, so measures stored in the
+  middle of a request (the sizes of repos) never commit its half-done changes.
 - `migrations/`: the migrations of the database (Alembic through Flask-Migrate, registered in
   `main.py`): `versions/` has a script per change of the schema, applied in order by
   `make database`; `env.py` runs them in one transaction with an advisory lock (see "Migrations"

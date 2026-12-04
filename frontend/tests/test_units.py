@@ -8,7 +8,9 @@ import os
 import pytest
 
 import conftest
+import support
 import vyg
+from admin import DiskUsage
 from config_file import MAX_SIZE, ConfigError, parse
 from courses.course_section import NO_SECTION_CODE, CourseSection, section_code
 from courses.repo_course import parse_courses
@@ -20,7 +22,7 @@ from problems.problem_controller import (ProblemController, choose_lang_server, 
     lang_server_http_url)
 from problems.problem_loader import ProblemCache, ProblemLoader, memory_size
 from problems.problem_version import problem_location
-from repos.git_repo import check_ssh_url, user_folder
+from repos.git_repo import check_ssh_url, folder_size, user_folder
 from repos.professor_repo import folder_of
 from repos.student_repo import check_tests, commit_message
 from runs import Run
@@ -342,6 +344,20 @@ def test_column_names():
     assert column.is_named('full') and column.is_named('fullname') and not column.is_named('x')
     assert join_keys([('roles', True), ('id', False)]) == '-roles,id'
 
+@pytest.mark.parametrize('size, roles, percent, level', [
+    (0, ['student'], 0, 0), (99, ['student'], 10, 0), (100, ['student'], 10, 1),
+    (999, ['student', 'admin'], 100, 9), (1000, ['student'], 100, 10),
+    (5000, ['director'], 500, 10), (5000, ['student', 'professor'], 50, 5),
+    (25000, ['professor'], 250, 10),
+])
+def test_disk_usage(monkeypatch, size, roles, percent, level):
+    """ The disk of a user is a part of the size limit of a professor repo for professors, and
+    of a student repo for the rest. Its color has 10 steps, the last one at the limit or beyond """
+    monkeypatch.setitem(conftest.app.config, 'STUDENT_REPO_MAX_SIZE', 1000)
+    monkeypatch.setitem(conftest.app.config, 'PROFESSOR_REPO_MAX_SIZE', 10000)
+    usage = DiskUsage(size, roles)
+    assert (usage.size, usage.percent, usage.level) == (size, percent, level)
+
 # Repos and folders --------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('username, folder', [('ann', 'ann'), ('a/b', 'a%2Fb'),
@@ -357,6 +373,22 @@ def test_user_folder_needs_a_username():
     """ An empty username has no folder """
     with pytest.raises(ValueError):
         user_folder('')
+
+def test_folder_size(tmp_path):
+    """ The size of a folder adds the bytes of the files of its subfolders, also deep ones.
+    Symbolic links are neither followed nor counted, also when the folder is one, and a folder
+    that does not exist is empty """
+    repo, outside = tmp_path / 'repo', tmp_path / 'outside'
+    support.write_files(str(repo), { 'HEAD': 'abc', 'objects/12/3456': bytes(1000),
+        'deep/' * 100 + 'file': 'de' })
+    support.write_files(str(outside), { 'big': bytes(5000) })
+    os.symlink(outside, repo / 'folder_link')
+    os.symlink(outside / 'big', repo / 'file_link')
+    os.symlink(repo, tmp_path / 'link')
+    assert folder_size(str(repo)) == 1005
+    assert folder_size(str(tmp_path / 'link')) == 0
+    assert folder_size(str(tmp_path / 'missing')) == 0
+    assert folder_size(str(outside / 'big')) == 0
 
 HOSTS = ['github.com', 'gitlab.com']
 

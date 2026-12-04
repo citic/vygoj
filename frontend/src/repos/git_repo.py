@@ -192,9 +192,8 @@ class GitRepo:
         return int(time) if time else None
 
     def size(self) -> int:
-        """ Return the bytes of the files of the repo """
-        return sum(os.path.getsize(os.path.join(folder, name))
-            for folder, _, names in os.walk(self.path) for name in names)
+        """ Return the bytes of the files of the repo (folder_size()) """
+        return folder_size(self.path)
 
     def copy_to(self, folder: str, branch: str, timeout: float) -> 'GitRepo':
         """ Copy the branches of the repo to a new repo in the folder, with the branch of the given
@@ -274,6 +273,36 @@ def user_folder(username: str) -> str:
     if folder.startswith('.'):
         folder = '%2E' + folder[1:]
     return os.path.join(app.config['DATA_FOLDER'], USERS_FOLDER, folder)
+
+def folder_size(path: str) -> int:
+    """ Return the bytes of the files in the folder and its subfolders, which the size limits of
+    the repos count (not the blocks of the disk), or 0 if it does not exist. Symbolic links are
+    neither followed nor counted, also when the folder is one, so a size never counts files out of
+    the folder of a user. The folders are kept in a list, not in recursive calls, so a deep tree
+    cannot exhaust the stack """
+    size, folders = 0, [path]
+    while folders:
+        for entry in folder_entries(folders.pop()):
+            try:
+                if entry.is_dir(follow_symlinks=False):
+                    folders.append(entry.path)
+                elif entry.is_file(follow_symlinks=False):
+                    size += entry.stat(follow_symlinks=False).st_size
+            except OSError:
+                # The file disappeared while the folder was measured, e.g. a run committed
+                continue
+    return size
+
+def folder_entries(path: str) -> list:
+    """ Return the entries of the folder, or none if it does not exist, cannot be read, or is a
+    symbolic link """
+    if os.path.islink(path):
+        return []
+    try:
+        with os.scandir(path) as entries:
+            return list(entries)
+    except OSError:
+        return []
 
 def check_ssh_url(url: str, hosts: list) -> str:
     """ Return the URL of a remote given by a user, without surrounding spaces, if it is an SSH URL

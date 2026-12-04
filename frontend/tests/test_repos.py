@@ -18,9 +18,11 @@ import support
 from courses.repo_course import RepoCourse
 from db import db
 from repos import professor_repo, repo_jobs
+from repos.git_repo import folder_size
 from repos.professor_repo import ProfessorRepo
 from repos.repo_jobs import RepoJob
 from runs import Run
+from users import User
 
 app = conftest.app
 SOLUTION = { 'solution.c': 'int main() { return 0; }\n' }
@@ -79,7 +81,35 @@ def fixture_solved(client, professor, course_repo, backend):
     run_solution(client)
     return client
 
+def student_repo_size(username: str) -> int | None:
+    """ Return the stored size of the student repo of the user """
+    with app.app_context():
+        return db.session.scalar(db.select(User.student_repo_size).filter_by(username=username))
+
+def repo_size(repo_id: int = 1) -> int | None:
+    """ Return the stored size of the professor repo of the given id """
+    with app.app_context():
+        return db.session.get(ProfessorRepo, repo_id).repo_size
+
 # State and SSH key --------------------------------------------------------------------------------
+
+def test_runs_store_the_size_of_the_student_repo(client, professor, course_repo, backend,
+        data_folder):
+    """ Each run stores the size of the student repo, which the users page shows """
+    assert course_repo and backend
+    client.login(professor)
+    assert student_repo_size('prof') is None
+    run_solution(client)
+    size = student_repo_size('prof')
+    assert size == folder_size(str(data_folder / 'user' / 'prof' / 'student_repo')) > 0
+    # Runs of a user are 5 seconds apart at least
+    with app.app_context():
+        db.session.execute(db.update(Run).values(
+            started=Run.started - datetime.timedelta(minutes=1)))
+        db.session.commit()
+    response = client.post_json('/problem/CI0112/sum', { 'action': 'run', 'language': 'C',
+        'files': { 'solution.c': 'int main() { return 1; }\n' } })
+    assert response.status_code == 200 and student_repo_size('prof') > size
 
 def test_state_of_the_repos(client, student, professor, data_folder):
     """ The section shows the info of the student repo, its jobs, and the public key of the user,
@@ -285,11 +315,14 @@ def job_state(kind: str = 'pull', username: str = 'prof', repo_id: int = 1) -> d
 def test_clone_and_pull(remote, run_job, data_folder):
     """ A pull job clones the repo, finds its courses, and later pulls its changes as they are in
     the remote. Symbolic links are checked out as plain files """
+    assert repo_size() is None
     assert run_job('prof', 'pull', 1) == 0
     assert job_state() | { 'started': 0, 'finished': 0 } == { 'state': 'done', 'started': 0,
         'finished': 0, 'message': 'cloned', 'courses': 1, 'skipped': [], 'invalid': 0 }
     clone = data_folder / 'user' / 'prof' / 'courses'
     assert (clone / 'intro' / 'sum' / 'problem.md').is_file()
+    size = repo_size()
+    assert size == folder_size(str(clone)) > 0
     os.symlink('/etc/passwd', remote / 'passwd')
     (remote / 'vygoj.json').write_text('{"c": {"type": "course", "name": "CI0113",'
         ' "contents": []}}')
@@ -298,6 +331,7 @@ def test_clone_and_pull(remote, run_job, data_folder):
     (clone / 'local.txt').write_text('a file that is not in the repo')
     assert run_job('prof', 'pull', 1) == 0
     assert job_state()['message'] == 'pulled'
+    assert repo_size() == folder_size(str(clone)) > size
     assert not (clone / 'passwd').is_symlink() and (clone / 'passwd').read_text() == '/etc/passwd'
     assert not (clone / 'local.txt').exists()
     with app.app_context():
@@ -318,6 +352,10 @@ def test_failed_clones(remote, run_job, monkeypatch, change, message):
     assert run_job('prof', 'pull', 1) == 1
     assert job_state()['message'] == message
     assert support.count(app, RepoCourse) == 0
+    # A clone that was removed is empty, one without courses is measured, and one that was not
+    # made is not
+    clone = os.path.join(app.config['DATA_FOLDER'], 'user', 'prof', 'courses')
+    assert repo_size() == { 'size': 0, 'catalog': folder_size(clone), 'branch': None }[change]
     if change != 'catalog':
         assert not os.path.exists(os.path.join(app.config['DATA_FOLDER'], 'user', 'prof',
             'courses'))
@@ -335,6 +373,7 @@ def test_pull_too_big_goes_back(remote, run_job, monkeypatch, data_folder):
     assert run_job('prof', 'pull', 1) == 1
     assert job_state()['message'] == 'too_big'
     assert support.git(str(clone), 'rev-parse', 'HEAD') == before
+    assert repo_size() == folder_size(str(clone))
 
 def test_clone_does_not_follow_a_link(remote, run_job, data_folder, tmp_path):
     """ A folder of a repo that is a symbolic link is never pulled, so a pull never resets other
