@@ -14,7 +14,9 @@ from flask import current_app as app
 from activity_log import log_event
 from repos.git_repo import GitError
 from repos.professor_repo import ProfessorRepo
-from repos.repo_jobs import BUSY, PROFESSOR_KINDS, JOB_KINDS, ZIP_KINDS, RepoJob, RepoJobError
+from repos.disk_space import RepoQuota
+from repos.repo_jobs import (BUSY, DISK_FULL, PROFESSOR_KINDS, JOB_KINDS, ZIP_KINDS, RepoJob,
+    RepoJobError)
 from repos.ssh_key import UserKey
 from repos.student_repo import StudentRepo
 from users import has_role
@@ -27,9 +29,9 @@ class RepoController:
 
     @staticmethod
     def get_state():
-        """ Answer the state of the repos of the logged user: the info, origin, and the state of
-        each job of their student repo, their public key, and the repos of professors with the
-        state of their jobs """
+        """ Answer the state of the repos of the logged user: the info, quota, origin, and the
+        state of each job of their student repo, their public key, and the repos of professors with
+        the state of their jobs """
         username = RepoController.logged_user()
         repo = StudentRepo(username)
         try:
@@ -44,6 +46,7 @@ class RepoController:
             public_key = ''
         return flask.jsonify({
             'info': info,
+            'quota': RepoQuota.of_user(username).state(),
             'origin': origin,
             'publicKey': public_key,
             'originHosts': app.config['REPO_ORIGIN_HOSTS'],
@@ -81,7 +84,8 @@ class RepoController:
         try:
             job.start()
         except RepoJobError as error:
-            return flask.jsonify({ 'error': error.code }), 503 if error.code == BUSY else 409
+            return flask.jsonify({ 'error': error.code }), (503 if error.code in (BUSY, DISK_FULL)
+                else 409)
         except OSError:
             app.logger.exception('could not start the repo job %s of %s', job.name, job.username)
             return flask.jsonify({ 'error': 'failed' }), 500

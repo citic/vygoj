@@ -40,6 +40,9 @@ SETTINGS = {
     'BACKENDS': ['http://backend.invalid:9090'],
     'LANG_SERVERS': ['ws://langserv.invalid:7070'],
     'LANG_SERVER_SECRET': secrets.token_hex(32),
+    # The free space of the computer of the tests does not matter, except in the tests of a low
+    # disk, which raise it
+    'DATA_FOLDER_MIN_FREE': 1,
 }
 CONFIG_FILE = os.path.join(TEST_FOLDER, 'config.py')
 

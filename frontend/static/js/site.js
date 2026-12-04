@@ -21,6 +21,18 @@ const STATUS_TIMEOUT = 10000;
 export const STATUS_EVENT = 'vyg:backendstatus';
 export const CHECK_EVENT = 'vyg:checkbackend';
 
+// Show a number of bytes with a binary unit, e.g. 1536 as '1.5 KiB'
+export function formatBytes(bytes) {
+  const units = ['B', 'KiB', 'MiB', 'GiB'];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1024 && unit < units.length - 1) {
+    value /= 1024;
+    unit += 1;
+  }
+  return unit === 0 ? `${value} ${units[0]}` : `${value.toFixed(1)} ${units[unit]}`;
+}
+
 class BackendStatus {
   constructor() {
     // The status of the backend: 'online', 'offline', 'maintenance'

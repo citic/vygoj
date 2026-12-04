@@ -18,9 +18,11 @@ import support
 from courses.repo_course import RepoCourse
 from db import db
 from repos import professor_repo, repo_jobs
-from repos.git_repo import folder_size
+from repos.disk_space import RepoQuota, pack_student_repo
+from repos.git_repo import GitRepo, folder_size
 from repos.professor_repo import ProfessorRepo
 from repos.repo_jobs import RepoJob
+from repos.student_repo import StudentRepo
 from runs import Run
 from users import User
 
@@ -117,6 +119,8 @@ def test_state_of_the_repos(client, student, professor, data_folder):
     client.login(student)
     repos = state(client)
     assert repos['info'] == { 'commits': 0, 'problems': 0, 'lastCommit': None }
+    assert repos['quota'] == { 'size': 0, 'limit': 100 * 1024 * 1024, 'percent': 0,
+        'level': 'ok' }
     assert repos['origin'] == '' and repos['professorRepos'] is None
     assert repos['jobs'] == { 'solutions': { 'state': 'none' }, 'history': { 'state': 'none' },
         'push': { 'state': 'none' } }
@@ -242,6 +246,140 @@ def test_job_process(solved, data_folder, monkeypatch):
         'solutions.log').read_text()
     assert zip_names(solved.get('/user/repo/solutions.zip')) == [
         'CI0112/0000x00000/sum/src/solution.c']
+
+# Space of the student repos and the disk ----------------------------------------------------------
+
+MIB = 1024 * 1024
+
+def store_size(username: str, size: int):
+    """ Store the size of the student repo of the user, as the runs that commit to it do """
+    with app.app_context():
+        db.session.execute(db.update(User).filter_by(username=username)
+            .values(student_repo_size=size))
+        db.session.commit()
+
+def run_again(client, code: str):
+    """ Run the code as a new version of the solution to the problem sum. Runs of a user are 5
+    seconds apart at least, so the earlier ones are moved back in time """
+    with app.app_context():
+        db.session.execute(db.update(Run).values(
+            started=Run.started - datetime.timedelta(minutes=1)))
+        db.session.commit()
+    response = client.post_json('/problem/CI0112/sum', { 'action': 'run', 'language': 'C',
+        'files': { 'solution.c': code } })
+    assert response.status_code == 200
+
+def commit_count(username: str) -> int:
+    """ Return the number of versions in the student repo of the user """
+    with app.app_context():
+        return StudentRepo(username).info()['commits']
+
+def test_runs_stop_committing_to_a_full_student_repo(solved, log_events, monkeypatch, caplog):
+    """ The run that fills the student repo commits to it, and the log of the server says so.
+    The next runs are judged, and their code goes to the activity log, but the repo gets no more
+    versions, and it is not measured again """
+    size = student_repo_size('prof')
+    monkeypatch.setitem(app.config, 'STUDENT_REPO_MAX_SIZE', size + 1)
+    run_again(solved, 'int main() { return 1; }\n')
+    assert commit_count('prof') == 2 and student_repo_size('prof') > size
+    assert 'the student repo of prof is full' in caplog.text
+    full_size = student_repo_size('prof')
+    run_again(solved, 'int main() { return 2; }\n')
+    assert commit_count('prof') == 2 and student_repo_size('prof') == full_size
+    first, *_, last = [event['data'] for event in log_events('run_new')]
+    assert 'unsaved' not in first and first['student_commit']
+    assert last['unsaved'] == 'repo_full' and 'student_commit' not in last and last['src']
+    assert state(solved)['quota']['level'] == 'full'
+
+def test_runs_pack_the_student_repo(solved, monkeypatch):
+    """ After the answer of a run that committed, the student repo packs its loose objects when
+    they are more than STUDENT_REPO_GC_OBJECTS, or STUDENT_REPO_FULL_GC_OBJECTS when the repo
+    is near full, to save the space that it has left """
+    packs = []
+    monkeypatch.setattr(GitRepo, 'pack', lambda repo, loose_objects: packs.append(loose_objects))
+    run_again(solved, 'int main() { return 1; }\n')
+    # The repo takes 95% of its limit
+    size = student_repo_size('prof')
+    monkeypatch.setitem(app.config, 'STUDENT_REPO_MAX_SIZE', size * 100 // 95)
+    run_again(solved, 'int main() { return 2; }\n')
+    assert packs == [6700, 670] and commit_count('prof') == 3
+
+def test_near_full_student_repos_are_logged(solved, monkeypatch, caplog):
+    """ A student repo that gets near full is logged in the log of the server once """
+    assert solved
+    with app.app_context():
+        size = StudentRepo('prof').size()
+        monkeypatch.setitem(app.config, 'STUDENT_REPO_MAX_SIZE', size * 100 // 95)
+        pack_student_repo('prof', RepoQuota(0))
+        assert 'the student repo of prof takes 95% of STUDENT_REPO_MAX_SIZE' in caplog.text
+        caplog.clear()
+        pack_student_repo('prof', RepoQuota(size))
+        assert 'student repo of prof' not in caplog.text
+
+@pytest.mark.parametrize('size, level', [(0, 'ok'), (89 * MIB + MIB // 2, 'ok'),
+    (90 * MIB, 'warning'), (100 * MIB - 1, 'warning'), (100 * MIB, 'full'), (200 * MIB, 'full')])
+def test_quota_of_the_student_repo(client, student, size, level):
+    """ The Repositories section gets the part of its limit that the student repo takes, from
+    STUDENT_REPO_WARNING_PERCENT a warning, and full at the limit """
+    client.login(student)
+    store_size('ann', size)
+    quota = state(client)['quota']
+    assert (quota['size'], quota['level']) == (size, level)
+
+@pytest.mark.parametrize('size, warning', [(0, None),
+    (90 * MIB, 'Your student repository takes 90% of its 100.0 MiB.'),
+    (100 * MIB, 'Your student repository is full (100.0 MiB)')])
+def test_problem_page_warns_about_the_student_repo(client, professor, course_repo, size,
+        warning):
+    """ The problem page warns the user whose student repo is near full or full that their runs
+    will not be saved, or are no longer saved """
+    assert course_repo
+    client.login(professor)
+    store_size('prof', size)
+    page = client.get('/problem/CI0112/sum').get_data(as_text=True)
+    assert ('repo_quota' in page) == bool(warning)
+    if warning:
+        assert warning in page
+    client.logout()
+    assert 'repo_quota' not in client.get('/problem/CI0112/sum').get_data(as_text=True)
+
+def test_full_student_repos_are_zipped(solved, run_job, monkeypatch):
+    """ The zips and the push do not check the size of the student repo: runs bound it, so a
+    user can take a full repo away """
+    monkeypatch.setitem(app.config, 'STUDENT_REPO_MAX_SIZE', 1)
+    assert run_job('prof', 'solutions') == 0
+    assert zip_names(solved.get('/user/repo/solutions.zip')) == [
+        'CI0112/0000x00000/sum/src/solution.c']
+    assert run_job('prof', 'push') == 1
+    assert state(solved)['jobs']['push']['message'] == 'no_origin'
+
+def test_low_disk(solved, log_events, monkeypatch, data_folder):
+    """ Below DATA_FOLDER_MIN_FREE, the expired zips are deleted. Then runs are judged, but
+    neither committed nor appended to the code file of the log, and the zips and the clones of
+    professor repos do not start; a push does, it writes nothing """
+    zips = data_folder / 'user' / 'ann' / 'jobs'
+    zips.mkdir(parents=True)
+    (zips / 'solutions.zip').write_bytes(b'old')
+    (zips / 'history.zip').write_bytes(b'new')
+    old = time.time() - app.config['REPO_ZIP_RETENTION'] - 60
+    os.utime(zips / 'solutions.zip', (old, old))
+    monkeypatch.setitem(app.config, 'DATA_FOLDER_MIN_FREE', 2 ** 62)
+    run_again(solved, 'int main() { return 1; }\n')
+    assert commit_count('prof') == 1
+    data = log_events('run_new')[-1]['data']
+    assert data['unsaved'] == 'disk_full' and 'src' not in data and 'student_commit' not in data
+    assert not (zips / 'solutions.zip').exists() and (zips / 'history.zip').exists()
+    # Jobs start fake processes from here: git runs through subprocess too
+    FakeProcess.started = []
+    monkeypatch.setattr(repo_jobs.subprocess, 'Popen', FakeProcess)
+    for kind in ('solutions', 'history'):
+        response = solved.post(f'/user/repo/{kind}')
+        assert response.status_code == 503 and response.get_json() == { 'error': 'disk_full' }
+    response = solved.post_json('/user/repo/professor', { 'url': 'git@github.com:prof/c.git' })
+    assert response.status_code == 201 and response.get_json()['error'] == 'disk_full'
+    assert solved.post('/user/repo/push').status_code == 202
+    assert FakeProcess.started == [FakeProcess.started[0]]
+    assert FakeProcess.started[0][-3:] == ['repo-job', 'push', 'prof']
 
 # Professor repos ----------------------------------------------------------------------------------
 

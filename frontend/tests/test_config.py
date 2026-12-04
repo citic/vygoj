@@ -56,6 +56,9 @@ INVALID_SETTINGS = [
     ({ 'REPO_MAX_JOBS': 0 }, 'REPO_MAX_JOBS'),
     ({ 'REPO_JOB_TIMEOUT': True }, 'REPO_JOB_TIMEOUT'),
     ({ 'REPO_ORIGIN_HOSTS': 'github.com' }, 'REPO_ORIGIN_HOSTS'),
+    ({ 'STUDENT_REPO_WARNING_PERCENT': 101 }, 'STUDENT_REPO_WARNING_PERCENT'),
+    ({ 'STUDENT_REPO_FULL_GC_OBJECTS': 0 }, 'STUDENT_REPO_FULL_GC_OBJECTS'),
+    ({ 'DATA_FOLDER_MIN_FREE': '1 GiB' }, 'DATA_FOLDER_MIN_FREE'),
 ]
 
 def test_invalid_settings_stop_the_server(tmp_path):

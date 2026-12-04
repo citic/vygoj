@@ -16,6 +16,7 @@
             <li><a href="{{ url_for('get_log') }}" download><span class="icon material-symbols-outlined" aria-hidden="true">receipt_long</span><span class="caption">{{ _('Activity log') }}</span></a></li>
             <li><a href="{{ url_for('get_submissions') }}" download><span class="icon material-symbols-outlined" aria-hidden="true">folder_zip</span><span class="caption">{{ _('Submissions') }}</span></a></li>
           </ul>
+{{- macros.disk_warnings(it.disk_report) }}
         </details>
 {%- endif %}
 {%- if it.user %}

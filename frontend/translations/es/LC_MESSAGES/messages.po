@@ -749,6 +749,10 @@ msgid "Invalid user or password"
 msgstr "Usuario o contraseña inválidos"
 
 #, python-format
+msgid "It takes %(size)s of its %(limit)s."
+msgstr "Ocupa %(size)s de sus %(limit)s."
+
+#, python-format
 msgid "It took %(seconds)s s"
 msgstr "Tardó %(seconds)s s"
 
@@ -1270,6 +1274,9 @@ msgstr ""
 msgid "Sort by %(column)s"
 msgstr "Ordenar por %(column)s"
 
+msgid "Space of your student repository"
+msgstr "Espacio de su repositorio de estudiante"
+
 msgid "Standard input"
 msgstr "Entrada estándar"
 
@@ -1293,6 +1300,19 @@ msgstr "Estado"
 
 msgid "Student"
 msgstr "Estudiante"
+
+#, python-format
+msgid ""
+"Student repositories at %(percent)s%% or more of their %(limit)s: "
+"%(count)s, %(full)s of them full. The runs of the full ones are judged, "
+"but no longer saved. Raise STUDENT_REPO_MAX_SIZE in config.py if the "
+"students make good use of the judge, or suspend the users who attack it."
+msgstr ""
+"Repositorios de estudiante al %(percent)s%% o más de sus %(limit)s: "
+"%(count)s, %(full)s de ellos llenos. Las ejecuciones de los llenos se "
+"juzgan, pero ya no se guardan. Aumente STUDENT_REPO_MAX_SIZE en config.py"
+" si los estudiantes hacen buen uso del juez, o suspenda a los usuarios "
+"que lo atacan."
 
 msgid "Student repository"
 msgstr "Repositorio de estudiante"
@@ -1398,6 +1418,24 @@ msgid ""
 msgstr ""
 "El curso tiene otro grupo con este número en el mismo año, ciclo y código"
 " de recinto."
+
+#, python-format
+msgid ""
+"The disk of the data folder has %(free)s free, less than "
+"DATA_FOLDER_MIN_FREE (%(minimum)s): runs are judged, but neither saved "
+"nor logged with their code, and the zips, clones, and pulls of the "
+"repositories do not start. Free space in the disk, or move the data "
+"folder to a bigger one."
+msgstr ""
+"El disco de la carpeta de datos tiene %(free)s libres, menos que "
+"DATA_FOLDER_MIN_FREE (%(minimum)s): las ejecuciones se juzgan, pero no se"
+" guardan ni se registra su código, y los zips, clones y pulls de los "
+"repositorios no inician. Libere espacio en el disco, o mueva la carpeta "
+"de datos a uno más grande."
+
+#, python-format
+msgid "The disk of the data folder has %(free)s free."
+msgstr "El disco de la carpeta de datos tiene %(free)s libres."
 
 msgid "The end date must not be before the start date."
 msgstr "La fecha de finalización no puede ser anterior a la de inicio."
@@ -1680,6 +1718,9 @@ msgstr "Usuarios"
 msgid "Users (%(count)d)"
 msgstr "Usuarios (%(count)d)"
 
+msgid "Users by disk"
+msgstr "Usuarios por disco"
+
 msgid "Users file"
 msgstr "Archivo de usuarios"
 
@@ -1843,6 +1884,46 @@ msgstr ""
 
 msgid "Your solution"
 msgstr "Su solución"
+
+msgid ""
+"Your student repository is almost full: then your runs will still be "
+"judged, but their code and your test cases will no longer be saved. "
+"Download it or push it to keep it."
+msgstr ""
+"Su repositorio de estudiante está casi lleno: entonces sus ejecuciones se"
+" seguirán juzgando, pero su código y sus casos de prueba ya no se "
+"guardarán. Descárguelo o envíelo para conservarlo."
+
+#, python-format
+msgid ""
+"Your student repository is full (%(limit)s): your runs are judged, but "
+"their code and your test cases are no longer saved. Download it or push "
+"it from the Repositories section of the home page."
+msgstr ""
+"Su repositorio de estudiante está lleno (%(limit)s): sus ejecuciones se "
+"juzgan, pero su código y sus casos de prueba ya no se guardan. "
+"Descárguelo o envíelo desde la sección Repositorios de la página de "
+"inicio."
+
+msgid ""
+"Your student repository is full: your runs are judged, but their code and"
+" your test cases are no longer saved. Download it or push it to keep it."
+msgstr ""
+"Su repositorio de estudiante está lleno: sus ejecuciones se juzgan, pero "
+"su código y sus casos de prueba ya no se guardan. Descárguelo o envíelo "
+"para conservarlo."
+
+#, python-format
+msgid ""
+"Your student repository takes %(percent)s%% of its %(limit)s. When it is "
+"full, your runs will still be judged, but their code and your test cases "
+"will no longer be saved. Download it or push it from the Repositories "
+"section of the home page."
+msgstr ""
+"Su repositorio de estudiante ocupa el %(percent)s%% de sus %(limit)s. "
+"Cuando esté lleno, sus ejecuciones se seguirán juzgando, pero su código y"
+" sus casos de prueba ya no se guardarán. Descárguelo o envíelo desde la "
+"sección Repositorios de la página de inicio."
 
 msgid "a list of test cases or an object of settings"
 msgstr "una lista de casos de prueba o un objeto de ajustes"
@@ -2035,6 +2116,9 @@ msgstr "el servidor no respondió en %(seconds)s segundos"
 msgid "the server is running other jobs, try again in a few minutes"
 msgstr "el servidor está ejecutando otras tareas, intente de nuevo en unos minutos"
 
+msgid "the server is short of disk space, try again later"
+msgstr "al servidor le falta espacio en disco, intente más tarde"
+
 msgid "the username or the email is repeated in the file"
 msgstr "el nombre de usuario o el correo se repite en el archivo"
 
@@ -2056,9 +2140,6 @@ msgid ""
 msgstr ""
 "su repositorio de estudiante aún no tiene soluciones: cada ejecución de "
 "un problema guarda una versión"
-
-msgid "your student repo is too big"
-msgstr "su repositorio de estudiante es demasiado grande"
 
 #~ msgid "Add Course"
 #~ msgstr "Agregar curso"
@@ -2288,4 +2369,7 @@ msgstr "su repositorio de estudiante es demasiado grande"
 #~ " lo sumo %(count)d, con hasta "
 #~ "%(size)d bytes de argumentos, de entrada"
 #~ " o de salida esperada cada uno"
+
+#~ msgid "your student repo is too big"
+#~ msgstr "su repositorio de estudiante es demasiado grande"
 

@@ -31,17 +31,18 @@ from flask import current_app as app
 
 import vyg
 from courses.repo_course import parse_courses, sync_courses
-from repos.git_repo import JOBS_FOLDER, USERS_FOLDER, GitError, user_folder
+from repos.disk_space import delete_expired_zips, disk_low
+from repos.git_repo import JOBS_FOLDER, NICENESS, GitError, jobs_pattern, user_folder
 from repos.professor_repo import CloneError, ProfessorRepo
 from repos.ssh_key import UserKey
 from repos.student_repo import StudentRepo
 
-# Kinds of jobs, the ones that make a zip, and the ones of a professor repo, which need its id
+# Kinds of jobs, the ones that make a zip, the ones of a professor repo, which need its id, and
+# the ones that write in DATA_FOLDER, which do not start when its disk is low (disk_low())
 JOB_KINDS = ('solutions', 'history', 'push', 'pull')
 ZIP_KINDS = ('solutions', 'history')
 PROFESSOR_KINDS = ('pull',)
-# Priority of the processes of the jobs (nice): the lowest one, so runs and pages go first
-NICENESS = 19
+DISK_KINDS = ('solutions', 'history', 'pull')
 # Seconds that a new process may take to take its lock. Until then a job without lock is starting;
 # after it, a job without lock that did not finish was interrupted (e.g. the server restarted)
 STARTUP_GRACE = 30
@@ -56,7 +57,7 @@ MANAGE_SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__f
     'manage.py')
 # Message codes of the jobs, which the page translates: errors of the request that starts a job,
 # results of the jobs, and causes of their failures
-RUNNING, BUSY, TOO_SOON = 'running', 'busy', 'too_soon'
+RUNNING, BUSY, TOO_SOON, DISK_FULL = 'running', 'busy', 'too_soon', 'disk_full'
 UP_TO_DATE, PUSHED, CLONED, PULLED = 'up_to_date', 'pushed', 'cloned', 'pulled'
 EMPTY, TOO_BIG, NO_ORIGIN, TIMEOUT, INTERRUPTED, FAILED = (
     'empty', 'too_big', 'no_origin', 'timeout', 'interrupted', 'failed')
@@ -162,7 +163,8 @@ class RepoJob:
 
     def start(self):
         """ Start the job as a separate process. Raise RepoJobError if this job is running or
-        started less than JOB_INTERVAL seconds ago, or the server runs REPO_MAX_JOBS jobs """
+        started less than JOB_INTERVAL seconds ago, the server runs REPO_MAX_JOBS jobs, or the job
+        writes in DATA_FOLDER and its disk is low """
         reap_children()
         delete_expired_zips()
         state = read_state(self.files['json'])
@@ -172,6 +174,8 @@ class RepoJob:
             raise RepoJobError(TOO_SOON)
         if count_running() >= app.config['REPO_MAX_JOBS']:
             raise RepoJobError(BUSY)
+        if self.kind in DISK_KINDS and disk_low():
+            raise RepoJobError(DISK_FULL)
         self.write_state(state='running', started=int(time.time()))
         try:
             with open(self.files['log'], 'w', encoding='utf-8') as log:
@@ -297,12 +301,11 @@ class RepoJob:
 
     def checked_repo(self) -> StudentRepo:
         """ Return the student repo of the user, and keep the hash of its solutions in the result
-        of the job. Raise RepoJobError if it has no solutions or it is bigger than
-        STUDENT_REPO_MAX_SIZE """
+        of the job. Raise RepoJobError if it has no solutions. Its size is not checked: runs stop
+        committing to it at STUDENT_REPO_MAX_SIZE, which bounds the zips and the push too, so a
+        user can still take a full repo away """
         repo = StudentRepo(self.username)
         repo.create()
-        if repo.size() > app.config['STUDENT_REPO_MAX_SIZE']:
-            raise RepoJobError(TOO_BIG)
         if not repo.info()['commits']:
             raise RepoJobError(EMPTY)
         # Taken before the job reads the repo: a version saved meanwhile makes the zip old, and
@@ -354,11 +357,6 @@ def is_running(files: dict, state: dict) -> bool:
     except OSError:
         return False
 
-def jobs_pattern(extension: str) -> str:
-    """ Return the glob pattern of the files of the jobs of every user with the extension """
-    return os.path.join(glob.escape(app.config['DATA_FOLDER']), USERS_FOLDER, '*', JOBS_FOLDER,
-        f'*.{extension}')
-
 def count_running() -> int:
     """ Return the number of jobs that run in the server, of every user """
     count = 0
@@ -370,16 +368,6 @@ def count_running() -> int:
                 and is_running(job_files(folder, name), read_state(path))):
             count += 1
     return count
-
-def delete_expired_zips():
-    """ Delete the zips of every user that are older than REPO_ZIP_RETENTION """
-    oldest = time.time() - app.config['REPO_ZIP_RETENTION']
-    for path in glob.glob(jobs_pattern('zip')):
-        try:
-            if os.path.getmtime(path) < oldest:
-                os.remove(path)
-        except OSError:
-            pass
 
 def remove_file(path: str):
     """ Remove the file if it exists """
@@ -423,11 +411,16 @@ def zip_folder(folder: str, path: str):
 def check_config(config: dict):
     """ Raise RuntimeError if a setting of the repo jobs in config.py is not valid """
     for name in ('REPO_JOB_TIMEOUT', 'REPO_MAX_JOBS', 'REPO_ZIP_RETENTION',
-            'STUDENT_REPO_MAX_SIZE', 'PROFESSOR_REPO_CLONE_TIMEOUT', 'PROFESSOR_REPO_PULL_TIMEOUT',
+            'STUDENT_REPO_MAX_SIZE', 'STUDENT_REPO_GC_OBJECTS', 'STUDENT_REPO_FULL_GC_OBJECTS',
+            'DATA_FOLDER_MIN_FREE', 'PROFESSOR_REPO_CLONE_TIMEOUT', 'PROFESSOR_REPO_PULL_TIMEOUT',
             'PROFESSOR_REPO_MAX_SIZE'):
         value = config[name]
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
             raise RuntimeError(f'{name} in config.py must be an integer greater than 0')
+    percent = config['STUDENT_REPO_WARNING_PERCENT']
+    if isinstance(percent, bool) or not isinstance(percent, int) or not 0 < percent <= 100:
+        raise RuntimeError('STUDENT_REPO_WARNING_PERCENT in config.py must be an integer from 1 '
+            'to 100')
     hosts = config['REPO_ORIGIN_HOSTS']
     if not isinstance(hosts, list) or not all(isinstance(host, str) for host in hosts):
         raise RuntimeError('REPO_ORIGIN_HOSTS in config.py must be a list of host names')

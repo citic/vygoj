@@ -147,9 +147,10 @@ class User(db.Model):
     font = db.Column(db.String(16), nullable=False, default=DEFAULT_FONT)
     # Language of the interface: 'default' follows the browser, or one of the keys of LANGUAGES
     language = db.Column(db.String(8), nullable=False, default='default')
-    # Bytes of the student repo, measured after each run, which administrators see in the users
-    # page with the ones of the professor repos (ProfessorRepo.repo_size). None until the first
-    # run of the user
+    # Bytes of the student repo, measured after the answer of each run that commits to it, which
+    # the next run checks against STUDENT_REPO_MAX_SIZE (repos/disk_space.py), and administrators
+    # see in the users page with the ones of the professor repos (ProfessorRepo.repo_size). None
+    # until the first run of the user
     student_repo_size = db.Column(db.BigInteger)
     # Access all grades this user got in evaluations
     # backref adds a reference to this user in the Progress model. The database deletes the

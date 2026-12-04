@@ -90,6 +90,18 @@ label {
   background-color: var(--surface-alt);
 }
 
+/* Warning of the student repo of the user near full, or full (error), above their solution */
+.repo_quota {
+  margin: 0.5rem 0;
+  padding: 0.25rem 0.75rem;
+  border-left: 4px solid var(--warning);
+  background-color: var(--surface-alt);
+
+  &:has([data-category="error"]) {
+    border-left-color: var(--error);
+  }
+}
+
 /* Statement written by the course authors, cleaned by the sanitizer. The narrower the statement,
    the bigger its letters: 1rem when wide, up to 1.25rem when narrow */
 .statement {

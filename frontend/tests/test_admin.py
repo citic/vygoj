@@ -150,6 +150,34 @@ def test_users_page_sorts_by_disk(measured, params, usernames):
     """ The disk sorts the users, the ones never measured as empty, but it is not searched """
     assert users_page(measured, **params) == usernames
 
+FULL_REPOS = 'Student repositories at 90% or more of their 100.0 MiB: {}, {} of them full.'
+
+def test_disk_warnings(measured, make_user, monkeypatch):
+    """ The users page and the home page warn the administrators about the student repos near
+    full or full, with a link to the users sorted by their disk, and about a low disk of the data
+    folder; the users page also tells its free space. Other users never see them """
+    page = measured.get('/admin/users').text
+    assert FULL_REPOS.format(1, 1) in page and '/admin/users?sort=-disk' in page
+    assert 'The disk of the data folder has' in page
+    home = measured.get('/').text
+    assert FULL_REPOS.format(1, 1) in home and 'The disk of the data folder has' not in home
+    with app.app_context():
+        db.session.execute(db.update(User).filter_by(username='carl')
+            .values(student_repo_size=95 * 2**20))
+        db.session.commit()
+    assert FULL_REPOS.format(2, 1) in measured.get('/').text
+    monkeypatch.setitem(app.config, 'DATA_FOLDER_MIN_FREE', 2 ** 62)
+    assert 'less than DATA_FOLDER_MIN_FREE' in measured.get('/').text
+    measured.login(make_user('eve'))
+    assert 'disk_warnings' not in measured.get('/').text
+
+def test_no_disk_warnings(users):
+    """ Without student repos near full, nor a low disk, the home page warns of nothing, and the
+    users page only tells the free space """
+    assert 'disk_warnings' not in users.get('/').text
+    page = users.get('/admin/users').text
+    assert 'disk_warnings' in page and 'Student repositories at' not in page
+
 def test_users_page_search_while_typing_is_not_a_visit(users, log_events):
     """ Searches of the scripts of the page are not logged as visits """
     users.get('/admin/users', query_string={ 'q': 'a' }, headers={ 'Sec-Fetch-Dest': 'empty' })

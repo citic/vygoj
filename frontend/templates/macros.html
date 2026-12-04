@@ -96,6 +96,25 @@
               </details>
 {%- endmacro %}
 
+{#- Warnings of the disk for administrators (DiskReport of repos/disk_space.py): the student repos
+    near full or full, with a link to the users sorted by their disk, and a low disk of the data
+    folder. With free, it also tells the free space of a disk that is not low #}
+{%- macro disk_warnings(report, free=false) %}
+{%- if report.warns or (free and report.free is not none) %}
+          <ul id="disk_warnings" class="message_log">
+{%-   if report.near_full %}
+{%-     set category = 'error' if report.full else 'warning' %}
+            <li data-category="{{ category }}"><span class="icon" role="img" aria-label="{{ _('Error') if report.full else _('Warning') }}" title="{{ _('Error') if report.full else _('Warning') }}">{{ category }}</span><p>{{ _('Student repositories at %(percent)s%% or more of their %(limit)s: %(count)s, %(full)s of them full. The runs of the full ones are judged, but no longer saved. Raise STUDENT_REPO_MAX_SIZE in config.py if the students make good use of the judge, or suspend the users who attack it.', percent=report.percent, limit=report.limit|filesizeformat(true), count=report.near_full, full=report.full) }} <a href="{{ url_for('get_users_admin', sort='-disk') }}">{{ _('Users by disk') }}</a></p></li>
+{%-   endif %}
+{%-   if report.low %}
+            <li data-category="error"><span class="icon" role="img" aria-label="{{ _('Error') }}" title="{{ _('Error') }}">error</span><p>{{ _('The disk of the data folder has %(free)s free, less than DATA_FOLDER_MIN_FREE (%(minimum)s): runs are judged, but neither saved nor logged with their code, and the zips, clones, and pulls of the repositories do not start. Free space in the disk, or move the data folder to a bigger one.', free=report.free|filesizeformat(true), minimum=report.min_free|filesizeformat(true)) }}</p></li>
+{%-   elif free and report.free is not none %}
+            <li data-category="info"><span class="icon" role="img" aria-label="{{ _('Information') }}" title="{{ _('Information') }}">info</span><p>{{ _('The disk of the data folder has %(free)s free.', free=report.free|filesizeformat(true)) }}</p></li>
+{%-   endif %}
+          </ul>
+{%- endif %}
+{%- endmacro %}
+
 {#- A field of a form with its label, an optional hint below it, and its validation errors. The
     hint and errors are linked to the control with aria-describedby, so screen readers read them #}
 {%- macro form_field(field, hint=none) %}

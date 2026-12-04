@@ -91,10 +91,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge
-    branches, copy with a working tree, push over SSH only), `check_ssh_url()` for the remotes of
+    branches, copy with a working tree, push over SSH only, and `pack()` of the loose objects
+    with `git gc --auto`, with the lowest priority), `check_ssh_url()` for the remotes of
     users, `user_folder()`, the folder `DATA_FOLDER/user/<username>` with the repos of each
-    user, and `folder_size()`, the bytes of the files of a folder, without following symbolic
-    links.
+    user, `jobs_pattern()`, the files of the jobs of every user, and `folder_size()`, the bytes
+    of the files of a folder, without following symbolic links.
+  - `disk_space.py`: the disk that the users take: `RepoQuota`, the part of
+    `STUDENT_REPO_MAX_SIZE` that a student repo takes, from its size stored after each run (a
+    full repo gets no more commits), `pack_student_repo()`, which packs and measures it after
+    the answer of a run that committed, `disk_low()`, the free space of the disk of
+    `DATA_FOLDER` below `DATA_FOLDER_MIN_FREE` after deleting the expired zips, which stops the
+    commits, the code of the log, and the jobs that write, and `DiskReport`, the warnings of
+    the administrators in the home page and the users page (see "Student repos" in
+    `design/readme.adoc`).
   - `student_repo.py`: `StudentRepo(GitRepo)`, the bare git repo with the solutions that each
     user submits as a student, in `DATA_FOLDER/user/<username>/student_repo`
     (`STUDENT_REPO_NAME`), created at login, with a branch per problem and section code
@@ -122,7 +131,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `repo_jobs.py`: `RepoJob`, the background jobs of a student repo (zip of the last solutions,
     zip of a copy with history, push) and of each professor repo (`pull_<id>`: clone or pull,
     and sync its courses): started as `manage.py repo-job` processes with `nice` 19 and a time
-    limit, with their state in `DATA_FOLDER/user/<username>/jobs/` and a lock per job.
+    limit, with their state in `DATA_FOLDER/user/<username>/jobs/` and a lock per job. They do
+    not check the size of the student repo, which the runs bound, and the ones that write do not
+    start when the disk is low.
   - `ssh_key.py`: `UserKey`, the SSH key pair of each user, never shared between users (see
     "Repositories section" in `design/readme.adoc`).
 - `src/data_table.py`: `DataTable`, a page of the rows of a SELECT searched, filtered

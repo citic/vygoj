@@ -12,7 +12,7 @@ sequenceDiagram
     Browser->>LS: ④ LSP messages of the editor, ≤ 1 MiB each
     LS-->>Browser: answers of the language server, ≤ 16 MiB each
     Browser->>Frontend: ⑤ POST run: body ≤ 3 MiB<br>solution ≤ 1 MiB: ≤ 32 files of ≤ 16 KiB, ≤ 32 test cases
-    Frontend->>Frontend: ⑥ commit to the student repo, code to the activity log<br>student repo ≤ 100 MiB, checked only to zip or push it
+    Frontend->>Frontend: ⑥ commit to the student repo, code to the activity log<br>no commit to a student repo of 100 MiB, nothing kept with less than 1 GiB free
     Frontend->>Backend: ⑦ POST /run: body ≤ 35 MiB<br>problem: ≤ 64 test cases and ≤ 16 MiB, arguments ≤ 16 KiB<br>solution ≤ 1 MiB, as in ⑤
     Backend->>Backend: ⑧ compile and run each test case in a container<br>each output kept: the expected one + 1 MiB<br>container: 512 MiB of memory, files ≤ 64 MiB, /tmp of 64 MiB
     Backend->>Backend: ⑨ log the run and its code in the run log<br>cells ≤ 256 characters, data ≤ 65536 characters

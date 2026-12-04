@@ -33,6 +33,20 @@
         </details>
         <details class="solution" open>
           <summary><h2>{{ _('Your solution') }}</h2></summary>
+{%- if it.quota and it.quota.near_full %}
+          {#- The student repo of the user is near full, or full: runs are judged, but they no longer
+              save the versions of the code and the test cases of the user. TODO(jhc): link to the
+              help about keeping a full repo and starting a new one (#195) #}
+{%-   set full = it.quota.full %}
+          <aside class="repo_quota" aria-label="{{ _('Space of your student repository') }}">
+            <ul class="message_log">
+              <li data-category="{{ 'error' if full else 'warning' }}"><span class="icon" role="img" aria-label="{{ _('Error') if full else _('Warning') }}" title="{{ _('Error') if full else _('Warning') }}">{{ 'error' if full else 'warning' }}</span><p>
+{%-   if full %}{{ _('Your student repository is full (%(limit)s): your runs are judged, but their code and your test cases are no longer saved. Download it or push it from the Repositories section of the home page.', limit=it.quota.limit|filesizeformat(true)) }}
+{%-   else %}{{ _('Your student repository takes %(percent)s%% of its %(limit)s. When it is full, your runs will still be judged, but their code and your test cases will no longer be saved. Download it or push it from the Repositories section of the home page.', percent=it.quota.percent, limit=it.quota.limit|filesizeformat(true)) }}
+{%-   endif %}</p></li>
+            </ul>
+          </aside>
+{%- endif %}
           {#- The files of the solution are the tabs of a box with the toolbar and the code editor,
               as in the editors of IDEs. problem.js makes a tab for each file, and the + button
               adds one #}

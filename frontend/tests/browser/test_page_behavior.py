@@ -176,3 +176,21 @@ def test_repositories_section(page: Page, student):
     expect(page.locator('#set_origin')).to_be_disabled()
     with app.app_context():
         assert StudentRepo(student.username).origin() == 'git@github.com:ann/solutions.git'
+
+def test_repositories_section_warns_about_a_full_repo(page: Page, student):
+    """ The Repositories section warns the user whose student repo is near full that their runs
+    will not be saved when it is full, and that they are not saved when it is full """
+    def store_size(size: int):
+        with app.app_context():
+            db.session.execute(db.update(User).filter_by(username=student.username)
+                .values(student_repo_size=size))
+            db.session.commit()
+    store_size(95 * 2**20)
+    log_in(page, student)
+    page.goto('/')
+    expect(page.locator('#repo_messages li[data-category="warning"]')).to_contain_text(
+        'almost full')
+    store_size(100 * 2**20)
+    page.reload()
+    expect(page.locator('#repo_messages li[data-category="error"]')).to_contain_text('is full')
+    expect(page.locator('#repo_messages li[data-category="warning"]')).to_have_count(0)

@@ -73,7 +73,7 @@ These are the limits of a run, and constants of each layer control them (<<tbl_s
 * The backend and the language server use constants of their code, with the same values as the defaults of the frontend, so a backend accepts the runs of a frontend with the default settings, and a frontend with larger values needs its backends changed too (link:https://github.com/citic/vygoj/issues/187[#187] will make the backends report their limits). The language server only bounds the messages of LSP, the one of the editor in its `config.py` (`MAX_MESSAGE_SIZE`).
 * The shared `vyg` package checks a solution in the frontend and in the backend with the same function, `vyg.solution_error()`, whose default limits are the ones of the backend (`vyg.MAX_SOLUTION_*`), and bounds the cells of both logs (`vyg.TsvLog`, with `MAX_CELL_LENGTH` and `MAX_DATA_LENGTH` of `common/vyg/tsv_log.py`).
 * Some limits follow from others. JSON escapes new lines, quotes, and backslashes, so the body of a request takes up to twice its data and 1 MiB more: 3 MiB for a solution of 1 MiB in ⑤, and 35 MiB for the 17 MiB of a problem and a solution in ⑦. A result may take 6 bytes of JSON for each byte of its outputs (a control character, `\u0000`), so the frontend reads up to 7 MiB of it in ⑩.
-* The student repo is checked only when it is zipped or pushed, not at each commit of ⑥: a quota for each commit is planned in link:https://github.com/citic/vygoj/issues/165[#165].
+* The student repo gets no more commits in ⑥ when it reached `STUDENT_REPO_MAX_SIZE`: the run is judged, but its code and the test cases of the student are not saved. Each commit is measured after its answer, so the next run checks that size without measuring the repo again, and a repo passes the limit by one run at most. Below `DATA_FOLDER_MIN_FREE` of free disk, ⑥ keeps neither the commit nor the code of the run in the activity log. The problem pages warn the student from 90% of the limit, and the home page warns the administrators (see the link:../frontend/design/readme.adoc#student_repos[frontend design]).
 
 [#tbl_sizes]
 .Constants that bound each step of a run, in the layers that they affect, with their defaults
@@ -128,7 +128,8 @@ versions as saved in ⑥
 
 | ⑥ Keep the run: student repo and activity log
 | —
-| `STUDENT_REPO_MAX_SIZE` (100 MiB, only to zip or push) +
+| `STUDENT_REPO_MAX_SIZE` (100 MiB, no more commits) +
+`DATA_FOLDER_MIN_FREE` (1 GiB free, nothing kept below) +
 `MAX_CELL_LENGTH` (256 characters) and `MAX_DATA_LENGTH` (65536) of `vyg/tsv_log.py`
 | —
 | —

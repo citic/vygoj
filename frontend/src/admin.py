@@ -23,6 +23,7 @@ from db import db
 from activity_log import log_event
 from data_table import Column, DataTable, choice_match, request_params, text_match
 from forms import choices
+from repos.disk_space import DiskReport
 from repos.git_repo import user_folder
 from repos.professor_repo import ProfessorRepo
 from sso import STATUSES, SsoProvider, UserIdentity
@@ -150,6 +151,9 @@ class UserAdminController:
             'statuses': STATUSES,
             'users': users,
             'disk': disk_usage(users.rows),
+            # The student repos near full and the free space of the disk, which the page warns
+            # about
+            'disk_report': DiskReport(),
             # The search, sort, and page of the users, which the actions on a user keep
             'params': request_params(),
             'roles': ROLES,

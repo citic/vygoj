@@ -76,7 +76,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | Fixture | What it gives
 
 | `client`
-| A test client of the frontend (`support.Client`). Its POST requests carry the CSRF token of the session and a `Referer` of the site, as the forms and scripts of the pages send them, unless `csrf=False`. `login(user)` starts the session of a user as a login does, without the time of the hash of its password; `post_json()` sends JSON as the scripts do; `flashes()` returns the messages of the next page.
+| A test client of the frontend (`support.Client`). Its POST requests carry the CSRF token of the session and a `Referer` of the site, as the forms and scripts of the pages send them, unless `csrf=False`. `login(user)` starts the session of a user as a login does, without the time of the hash of its password; `post_json()` sends JSON as the scripts do; `flashes()` returns the messages of the next page. It reads each response whole and closes it, as servers do, so the work that a request leaves for after its answer (`call_on_close()`, e.g. the packing of the student repo after a run) is done before the test goes on.
 
 | `database`
 | The temporary database, emptied after the test. Fixtures that need it request it, so a test that uses one of them is marked `database`.

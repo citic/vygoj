@@ -10,6 +10,7 @@ import flask
 from flask import current_app as app
 from flask_babel import force_locale, gettext, lazy_gettext
 from itsdangerous import URLSafeTimedSerializer
+from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
 from werkzeug.security import safe_join
 
@@ -17,13 +18,14 @@ import vyg
 from activity_log import append_code, log_event, log_run, role_letters
 from courses.course_controller import CourseController
 from db import db
+from repos.disk_space import RepoQuota, disk_low, pack_student_repo
 from repos.git_repo import GitError
 from repos.student_repo import NAME_PATTERN, StudentRepo, check_tests, solution_folder
 from limits import CONSTRAINED_FIELDS, Limits
 from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
 from problems.problem_version import problem_version
 from runs import Run, RunRejected
-from users import Progress, User
+from users import Progress
 
 # Timeout in seconds for the status of backends. It is a light health check shown to clients, so
 # it must answer quickly. The timeouts of runs depend on their limits (see limits.py)
@@ -174,10 +176,11 @@ class ProblemController:
         """Get the contents page for a course"""
         problem = ProblemController.fetch_problem(course_name, problem_name)
         previous, following = CourseController.neighbors(problem)
+        user = flask.session.get('user')
         return flask.render_template('problem.html', it={
             'stylesheet': 'problems',
             'title': problem.title,
-            'user': flask.session.get('user', None),
+            'user': user,
             'breadcrumbs': [
                 # TODO(I): course
                 { 'href': problem.get_course().build_url(), 'text': course_name },
@@ -194,6 +197,9 @@ class ProblemController:
             'run_timeout': Limits.client_run_timeout(),
             # The limits of the solutions, which the page checks before a run
             'limits': { name: app.config[name] for name in CLIENT_LIMITS },
+            # The quota of the student repo of the logged user, which the page warns about when it
+            # is near full or full, so they know that their runs will not be saved
+            'quota': RepoQuota.of_user(user.get('email')) if user else None,
             'scripts': [
                 '<script src="/js/problem/mathjax-config.js" defer="defer"></script>',
                 '<script src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"'
@@ -408,20 +414,19 @@ class ProblemController:
 
     @staticmethod
     def save_solution(username: str, problem: vyg.Problem, message: vyg.Message,
-            section_code: str) -> str | None:
+            section_code: str, quota: RepoQuota) -> str | None:
         """ Commit the files and the test cases of the user of the run to the branch of the problem
         in the section of the given code in their student repo, the history of their solutions,
         and return its last commit (new or not), or None if git failed. A failure is logged, and
-        the run goes on without it. Then store the size of the repo, which administrators see in
-        the users page """
+        the run goes on without it. After the answer, pack the repo and store its size, which the
+        next run checks (quota is the one before this run) """
         try:
-            repo = StudentRepo(username)
-            commit = repo.save_run(problem, section_code, message)
+            commit = StudentRepo(username).save_run(problem, section_code, message)
         except (GitError, OSError, ValueError):
             app.logger.exception('could not save the solution of %s/%s',
                 problem.get_course().name, problem.name)
             return None
-        User.store_student_repo_size(username, repo.size())
+        after_answer(pack_student_repo, username, quota)
         return commit
 
     @staticmethod
@@ -665,22 +670,49 @@ def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
         arrived: datetime.datetime, section_code: str):
     """ Keep a run that the limits accepted, which arrived at the given moment: commit its code
     and test cases to the branch of the section of the given code in the student repo of the
-    user, and append its code to the code file of the log. Add to its log data (data) the version
-    of the problem (see problems/problem_version.py), the section code, the commit of the student
-    repo with that solution (student_commit, missing if git failed), and the src of its code
-    (missing if it could not be appended), one after the other, so an unexpected error keeps the
-    ones that were done. The run goes on without them. Only accepted runs do it, which are limited
-    per user, so a robot cannot fill the disk or start git processes with rejected or repeated
-    runs. A repeated run has the code of the run that it repeats """
+    user, unless the repo is full, and append its code to the code file of the log, unless the
+    disk of DATA_FOLDER is low, which skips both. Add to its log data (data) the version of the
+    problem (see problems/problem_version.py), the section code, the commit of the student repo
+    with that solution (student_commit, missing if git failed), the src of its code (missing if
+    it could not be appended), and why it was not kept (unsaved: repo_full or disk_full), one
+    after the other, so an unexpected error keeps the ones that were done. The run goes on
+    without them. Only accepted runs do it, which are limited per user, so a robot cannot fill
+    the disk or start git processes with rejected or repeated runs. A repeated run has the code
+    of the run that it repeats """
     # The folder and the commits of the problem recover the files that judged the run
     data.update(problem_version(problem), section_code=section_code)
-    student_commit = ProblemController.save_solution(flask.session['user'].get('email'), problem,
-        message, section_code)
-    if student_commit:
-        data['student_commit'] = student_commit
+    if disk_low():
+        data['unsaved'] = 'disk_full'
+        return
+    username = flask.session['user'].get('email')
+    quota = RepoQuota.of_user(username)
+    if quota.full:
+        data['unsaved'] = 'repo_full'
+    else:
+        student_commit = ProblemController.save_solution(username, problem, message,
+            section_code, quota)
+        if student_commit:
+            data['student_commit'] = student_commit
     src = append_code(message.files, arrived)
     if src:
         data['src'] = src
+
+def after_answer(function, *args):
+    """ Call the function with the arguments when the answer of the request was sent, in the
+    application context, so the user does not wait for it: the server calls it as it closes the
+    response. Its errors are logged """
+    # The proxy of Flask gives the application so, and it has no context after the request
+    application = app._get_current_object() # pylint: disable=protected-access
+    def call():
+        with application.app_context():
+            try:
+                function(*args)
+            except (GitError, OSError, ValueError, SQLAlchemyError):
+                application.logger.exception('%s failed after the answer', function.__name__)
+    @flask.after_this_request
+    def close_with_call(response):
+        response.call_on_close(call)
+        return response
 
 def problem_error(problem: vyg.Problem) -> str | None:
     """ Answer why nobody can run the problem, for the user, or None if it can run. Its

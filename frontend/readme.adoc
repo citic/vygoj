@@ -63,6 +63,8 @@ The frontend loads its default settings from `config/defaults.py`, which explain
 | Setting | Meaning
 
 | `DATA_FOLDER` | Folder where the frontend keeps the repositories of the users and the activity log, e.g. `/home/vygoj-frontend/vygdata`. It must exist
+| `DATA_FOLDER_MIN_FREE` | Free space that the frontend keeps in the disk of `DATA_FOLDER`, 1 GiB by default. Below it, runs are judged but not saved, the zips of the solutions and the clones of the repositories of professors do not start, and the home page warns the administrators
+| `STUDENT_REPO_MAX_SIZE` | Space of the student repository of each user, 100 MiB by default (<<student_solutions>>). From 90% of it (`STUDENT_REPO_WARNING_PERCENT`), the student and the administrators are warned
 | `SQLALCHEMY_DATABASE_URI` | Address of the database. `postgresql+psycopg:///vygoj` is the database `vygoj` of the same computer, with the user of the frontend; `postgresql+psycopg://user:password@10.0.0.2/vygoj` is one in another computer
 | `BACKENDS` | Addresses of the backends, e.g. `['http://10.0.0.4:9090', 'http://10.0.0.5:9090']`. Each run goes to one of them at random
 | `LANG_SERVERS` | Addresses of the language servers, as browsers reach them (see link:langserv/readme.adoc[the language server]). `[]` turns them off, and the editor only suggests the words of the code
@@ -371,6 +373,8 @@ The list of users can be filtered by any words, e.g. a name, and by column, e.g.
 
 The _Disk_ column shows how much disk each user takes with their repositories: their solutions, and for professors the repositories of their courses with the versions that their sections show. Its color goes from dark blue (empty) to dark red (the limit of their role: 1 GiB for professors and 100 MiB for the rest, the settings `PROFESSOR_REPO_MAX_SIZE` and `STUDENT_REPO_MAX_SIZE`), over a faint bar as long as their part of that limit, and pointing at it shows the percent. Professors with several repositories may go beyond 100%: their bar fills the cell. It is updated when the user runs a solution, and when a professor clones or pulls a repository or a section starts or stops showing a version of a course; users who have not done any of these yet show a dash. Sorting by it, e.g. from the largest, finds the users that take the most disk.
 
+Above the table, and in the _Administration_ section of the home page, the frontend warns when student repositories reach 90% of their space (`STUDENT_REPO_MAX_SIZE`) or are full, with a link that sorts the users by their disk, and when the disk of `DATA_FOLDER` has less free space than `DATA_FOLDER_MIN_FREE`; the users page also tells that free space. The log of the server (`data/error.log`, or the journal of systemd) tells when the repository of a user gets near full and full. If students make good use of the judge, raise `STUDENT_REPO_MAX_SIZE` in `config.py` and restart the frontend; a user who fills their repository on purpose, e.g. with runs of random data, can be suspended. Until then, the runs of a full repository are judged, but not saved.
+
 Each user has these actions:
 
 [cols="1,4",options="header"]
@@ -511,11 +515,14 @@ tests:
 Hidden test cases are not shown to students. The limits of time and output are explained in <<limits>>, the sizes in <<sizes>>, and every field in the link:design/readme.adoc#problem_config[design document]. The problem page shows the professor, and nobody else, what the judge skipped of the configuration file and of the folder. A problem beyond the sizes, e.g. with more than 64 test cases, loads, but nobody can run it until its professor fixes it.
 
 [[student_repos]]
+[[student_solutions]]
 === Solutions of students
 
 A solution may have several files, as the tabs above the code editor of the problem page show, like in Visual Studio Code: the first one is the main file (e.g. `solution.c`), which the student may rename keeping its extension but not close, the `+` button adds a file, double clicking a tab renames its file, and its cross closes it. Dragging a tab out of a row of tabs shows its file in a window over the page, so several files can be seen at once. Each window has the tabs of all the files, as the groups of editors of Visual Studio Code, so a file can be pulled out of any window as many times as wanted, and its cross closes the window. Dropping a window on the tabs of another one shows its file there. Dragging the empty part of the row of the tabs of a window moves it anywhere in the page, also over the statement, and in fullscreen the tabs stay above the editors. Dropping a window on a side (left, right, top, or bottom) of the code editor or of another window splits it, as many times as the student wants (the half where it goes is tinted while dragging), and `Ctrl+\` in a tab shows its file in a new window at its right. A solution has up to 32 files of up to 16 KiB each, with the extensions of its language (e.g. `.c` and `.h` in C; Alecci solutions have one file), and each language of a problem keeps its own files.
 
 Every user has a student repository, a git repository in VygOJ with the history of their solutions. Each run of a solution saves a new version of its files, unless they did not change, in a folder per course, section, and problem (e.g. `CI0113/2026b11002/median`; the professor of a course and administrators use `0000x00000` as section), so a student who takes a course again in another section starts a new history. The code editor of the problem page has a slider with the versions of the solution, to see or recover an older one.
+
+Each student repository has 100 MiB of space (`STUDENT_REPO_MAX_SIZE`), much more than the courses of a career need, because git keeps the versions of a file compressed as their differences. From 90% of it, the problem pages and the _Repositories_ section warn the student. A full repository gets no more versions: its runs are still judged, but their code and the test cases of the student are no longer saved. The student keeps it with its zips or _Push_, and the administrator decides whether to give more space (<<users>>).
 
 Students may also write test cases of their own, e.g. a case that the professor did not include. In a problem with test cases, the _+_ button above the tabs adds one, with its arguments, input, and an optional expected output, and _−_ deletes the selected one; a student adds up to 32 test cases to the ones of the professor, each with up to 16 KiB of arguments, input, and expected output, and a solution has up to 1 MiB with its test cases. Each run saves them in the student repository, with the solution, and runs them after the ones of the professor: their tabs have a dashed border, and they give no points nor count in the passed test cases. Their output is compared only if they have an expected output.
 
@@ -529,5 +536,6 @@ To protect the users and the judge, the frontend limits:
 
 * *Failed logins*: after 5 failed logins of a user, or 30 of any users from the same address, in 15 minutes, the frontend rejects the logins of that address until 15 minutes pass. Usernames are never locked, so nobody can lock the account of a classmate.
 * *Runs of solutions*: only logged users run code, one run at a time, at least 5 seconds apart, and at most 120 runs per hour. Running the same code again answers the same result without running it.
+* *Space of solutions*: each student repository has 100 MiB, and a full one saves no more versions (<<student_solutions>>).
 
 Users choose the language of the interface, the color scheme, and the font in their preferences, where they also change their full name and their password (typing the current one, and the new one, of at least 8 characters, or 12 for administrators, twice), which logs them out in their other sessions, e.g. in a computer where they forgot to log out. Users who log in with single sign-on change their password in their provider. VygOJ is in English and Spanish.

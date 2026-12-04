@@ -6,6 +6,7 @@
 // Done zips are downloaded from their links
 
 import _ from '../i18n.js';
+import { formatBytes } from '../site.js';
 
 // Milliseconds between the checks of the state while a job runs, and to wait for an answer
 const POLL_INTERVAL = 3000;
@@ -28,7 +29,7 @@ const CATEGORY_ICONS = {
 // Texts of the message codes of the server (repo_jobs.py and repo_controller.py)
 const REASONS = {
   empty: _('your student repo has no solutions yet: each run of a problem saves a version'),
-  too_big: _('your student repo is too big'),
+  disk_full: _('the server is short of disk space, try again later'),
   no_origin: _('set the origin first'),
   timeout: _('it took too long'),
   interrupted: _('it was interrupted, try again'),
@@ -265,7 +266,7 @@ class StudentRepoPanel {
   // Show the state of the repo. Return whether a job runs
   show(state) {
     this.originHosts = state.originHosts || [];
-    this.info.textContent = StudentRepoPanel.describe(state.info);
+    this.info.textContent = StudentRepoPanel.describe(state.info, state.quota);
     this.hasVersions = Boolean(state.info?.commits);
     this.savedOrigin = state.origin || '';
     if (document.activeElement !== this.origin) {
@@ -274,7 +275,8 @@ class StudentRepoPanel {
     this.updateSetOrigin();
     const jobs = state.jobs || {};
     this.jobButtons.forEach((button) => this.showJobButton(button, jobs[button.dataset.job]));
-    this.messages.showJobs(StudentRepoPanel.jobMessages(jobs));
+    this.messages.showJobs([...StudentRepoPanel.quotaMessages(state.quota),
+      ...StudentRepoPanel.jobMessages(jobs)]);
     return Object.values(jobs).some((job) => job.state === 'running');
   }
 
@@ -311,19 +313,37 @@ class StudentRepoPanel {
     this.setOrigin.disabled = !url || url === this.savedOrigin;
   }
 
-  // Return the text of the info of the repo: its versions, problems, and last version
-  static describe(info) {
+  // Return the text of the info of the repo: its versions, problems, and last version, and the
+  // part of its limit (quota) that it takes
+  static describe(info, quota) {
     if (!info) {
       return _('Could not read your student repo.');
     }
     if (!info.commits) {
       return _('No solutions yet: each run of a problem saves a version in this repository.');
     }
-    return _('%(commits)s versions of %(problems)s problems, the last one on %(time)s.', {
+    const versions = _('%(commits)s versions of %(problems)s problems, the last one on %(time)s.', {
       commits: info.commits,
       problems: info.problems,
       time: formatTime(info.lastCommit),
     });
+    if (!quota) {
+      return versions;
+    }
+    const size = _('It takes %(size)s of its %(limit)s.', { size: formatBytes(quota.size), limit: formatBytes(quota.limit) });
+    return `${versions} ${size}`;
+  }
+
+  // Return the message of a repo near full, or full, whose runs are no longer saved. The error of
+  // a full repo closes as the failures of jobs; the problem pages warn about it too
+  static quotaMessages(quota) {
+    if (quota?.level === 'full') {
+      return [{ id: 'quota:full', text: _('Your student repository is full: your runs are judged, but their code and your test cases are no longer saved. Download it or push it to keep it.'), category: 'error' }];
+    }
+    if (quota?.level === 'warning') {
+      return [{ text: _('Your student repository is almost full: then your runs will still be judged, but their code and your test cases will no longer be saved. Download it or push it to keep it.'), category: 'warning' }];
+    }
+    return [];
   }
 
   // Return the messages of the jobs that ended: their zips ready to download, or their failures.

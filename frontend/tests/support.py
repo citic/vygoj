@@ -56,7 +56,9 @@ class Client(flask.testing.FlaskClient):
     unless csrf=False """
 
     def open(self, *args, csrf: bool = True, **kwargs):
-        """ Send a request, see FlaskClient.open() """
+        """ Send a request, see FlaskClient.open(). The response is read whole and closed, as
+        servers do, so the work of the request after its answer is done (call_on_close()) """
+        kwargs.setdefault('buffered', True)
         if args and isinstance(args[0], str):
             kwargs.setdefault('base_url', BASE_URL)
             if csrf and kwargs.get('method') == 'POST':

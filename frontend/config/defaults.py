@@ -6,18 +6,37 @@
 
 # Data folder to store course repos, student code submissions
 DATA_FOLDER = "/home/user/vygdata"
+# Free bytes of the disk of DATA_FOLDER that the frontend keeps for its databases and logs. Below
+# them, runs are judged, but their code is neither committed to the student repo nor appended to
+# the code file of the activity log, and the zips of the student repos and the clones and pulls of
+# the professor repos do not start; the zips older than REPO_ZIP_RETENTION are deleted first. The
+# home page and the users page warn the administrators
+DATA_FOLDER_MIN_FREE = 1024 * 1024 * 1024
 # Name of the student repo: the bare git repo with the solutions to the questions and problems that
 # each user submits as a student, in their folder DATA_FOLDER/user/<username>
 STUDENT_REPO_NAME = "student_repo"
+# Bytes of a student repo, measured after each run that commits to it. A run of a repo that reached
+# them is judged, but its code and the test cases of the user are not committed. From
+# STUDENT_REPO_WARNING_PERCENT of them, the problem pages and the Repositories section warn the
+# user, and the home page and the users page warn the administrators, who may raise this limit if
+# students make good use of the judge, or suspend the users who attack it
+STUDENT_REPO_MAX_SIZE = 100 * 1024 * 1024
+STUDENT_REPO_WARNING_PERCENT = 90
+# Loose objects of a student repo (about 8 per run) that make git pack them, after the answer of a
+# run that committed, with the lowest priority of the OS: gc.auto of git, whose default is 6700,
+# about 800 runs, and the ones of a repo beyond STUDENT_REPO_WARNING_PERCENT, packed more often to
+# save the space that it has left
+STUDENT_REPO_GC_OBJECTS = 6700
+STUDENT_REPO_FULL_GC_OBJECTS = 670
 # Background jobs on the student repos (Repositories section of the home page): zip the last
 # solutions, zip a copy of the repo with its history, and push it to the remote of the user. They
 # run with the lowest priority of the OS. Seconds that a job may take, jobs that the server runs at
-# once (a user runs one of each kind at a time), seconds that the zips are kept for download, and
-# bytes of a student repo that the jobs accept
+# once (a user runs one of each kind at a time), and seconds that the zips are kept for download.
+# The commits of the runs bound the student repos (STUDENT_REPO_MAX_SIZE), so a full repo can still
+# be zipped and pushed
 REPO_JOB_TIMEOUT = 300
 REPO_MAX_JOBS = 4
 REPO_ZIP_RETENTION = 24 * 60 * 60
-STUDENT_REPO_MAX_SIZE = 100 * 1024 * 1024
 # Professor repos with courses (Repositories section of the home page, only for professors), which
 # background jobs clone into DATA_FOLDER/user/<username>/<repo> and pull from the main branch.
 # Seconds that a clone may take (repos of courses may have many materials) and that a pull may

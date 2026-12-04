@@ -6,12 +6,14 @@
 
 GitRepo runs git on a repo with a timeout, and offers the operations that every kind of repo
 needs: commit a file at the end of a branch, list the versions of a file, read a version, archive
-the last files of some branches, copy the repo with a working tree, and push it to a remote. Files
-are committed with the plumbing commands of git (hash-object, update-index on a temporary index,
-write-tree, commit-tree, update-ref), which need no working tree, so they work on bare repos too.
+the last files of some branches, copy the repo with a working tree, push it to a remote, and pack
+its loose objects. Files are committed with the plumbing commands of git (hash-object,
+update-index on a temporary index, write-tree, commit-tree, update-ref), which need no working
+tree, so they work on bare repos too, but never pack the objects as git commit does (pack()).
 Subclasses map their own concepts (e.g. courses and problems) to branches and paths, and validate
 them """
 
+import glob
 import hashlib
 import os
 import re
@@ -23,6 +25,11 @@ from flask import current_app as app
 
 # Seconds that a git command may take. Commands are local and their files small
 GIT_TIMEOUT = 5
+# Seconds that the packing of the loose objects of a repo may take (pack()), which may compress
+# a big repo, and the priority of the processes that may wait (nice): the lowest one, so runs and
+# pages go first
+PACK_TIMEOUT = 60
+NICENESS = 19
 # Folder of DATA_FOLDER with a folder per user, and folder of the background jobs in the folder of
 # each user (repo_jobs.py)
 USERS_FOLDER = 'user'
@@ -122,7 +129,7 @@ class GitRepo:
         come from the client """
         if not COMMIT_PATTERN.fullmatch(commit):
             raise ValueError('invalid commit')
-        return self.git('cat-file', 'blob', f'{commit}:{path}', strip=False)
+        return self.git('cat-file', 'blob', f'{commit}:{path}', output='text')
 
     def file_names(self, commit: str, folder: str) -> list:
         """ Return the names of the files in the folder of the commit (or the last commit of a
@@ -134,7 +141,7 @@ class GitRepo:
         """ Return a zip archive with the files of the last commits of the branches whose refs
         start with the prefix (e.g. refs/heads/problems/) """
         return self.git('archive', '--format=zip', self.union_tree(self.refs(refs_prefix)),
-            binary=True)
+            output='bytes')
 
     def union_tree(self, branches: list) -> str:
         """ Return the tree with the files of the last commits of the branches. Their trees must
@@ -142,7 +149,7 @@ class GitRepo:
         with tempfile.TemporaryDirectory() as folder:
             index = { 'GIT_INDEX_FILE': os.path.join(folder, 'index') }
             # ls-tree writes the files of a branch in the format that update-index reads
-            files = ''.join(self.git('ls-tree', '-r', '-z', branch, strip=False)
+            files = ''.join(self.git('ls-tree', '-r', '-z', branch, output='text')
                 for branch in branches)
             if files:
                 self.git('update-index', '-z', '--index-info', stdin=files, env=index)
@@ -195,6 +202,16 @@ class GitRepo:
         """ Return the bytes of the files of the repo (folder_size()) """
         return folder_size(self.path)
 
+    def pack(self, loose_objects: int):
+        """ Pack the loose objects of the repo into a pack, compressing the versions of each file
+        as deltas of each other, if it has more than about the given number of them, as git commit
+        does after each commit (git gc --auto, whose gc.auto is that number). The plumbing
+        commands of commit_files() never do it. git waits for its end instead of going on in the
+        background (gc.autoDetach), so PACK_TIMEOUT bounds it, and it runs with the lowest
+        priority """
+        self.git('-c', f'gc.auto={loose_objects}', '-c', 'gc.autoDetach=false', 'gc', '--auto',
+            '--quiet', timeout=PACK_TIMEOUT, lowest_priority=True)
+
     def copy_to(self, folder: str, branch: str, timeout: float) -> 'GitRepo':
         """ Copy the branches of the repo to a new repo in the folder, with the branch of the given
         name (e.g. main) in its working tree, and return it. The copy has no remote nor log of
@@ -237,15 +254,19 @@ class GitRepo:
         """ Return the commit at the end of the branch, or None if it does not exist """
         return self.git('for-each-ref', '--format=%(objectname)', branch) or None
 
-    def git(self, *args, stdin: str = None, env: dict = None, strip: bool = True,
-            binary: bool = False, timeout: float = GIT_TIMEOUT) -> str | bytes:
-        """ Run the git command in the repo and return its output, as bytes if binary, or as text
-        without the final newline if strip. Texts are bytes, so files keep their line endings.
-        Raise GitError if it fails or takes more than the timeout in seconds """
+    def git(self, *args, stdin: str = None, env: dict = None, output: str = 'line',
+            timeout: float = GIT_TIMEOUT, lowest_priority: bool = False) -> str | bytes:
+        """ Run the git command in the repo and return its output: as text without the final
+        newline (line), as text as it is (text), so files keep their line endings, or as bytes
+        (bytes). With lowest_priority, it runs with NICENESS. Raise GitError if it fails or takes
+        more than the timeout in seconds """
         # Name of the command for the errors: the first argument that is not an option of git
         command = next((arg for arg in args if not arg.startswith('-') and '=' not in arg), '')
+        # The nice command, not os.nice() in the child: workers have threads, which a function
+        # run between fork and exec may block
+        nice = ('nice', '-n', str(NICENESS)) if lowest_priority else ()
         try:
-            process = subprocess.run(['git', *GIT_OPTIONS, '-C', self.path, *args],
+            process = subprocess.run([*nice, 'git', *GIT_OPTIONS, '-C', self.path, *args],
                 input=stdin.encode() if stdin is not None else None, capture_output=True,
                 timeout=timeout, check=False, env={ **os.environ, **GIT_ENV, **(env or {}) })
         except subprocess.TimeoutExpired as error:
@@ -255,10 +276,10 @@ class GitRepo:
         if process.returncode != 0:
             stderr = process.stderr.decode(errors='replace')
             raise GitError(f'git {command} failed: {stderr}', stderr)
-        if binary:
+        if output == 'bytes':
             return process.stdout
-        output = process.stdout.decode(errors='replace')
-        return output.rstrip('\n') if strip else output
+        text = process.stdout.decode(errors='replace')
+        return text.rstrip('\n') if output == 'line' else text
 
 def user_folder(username: str) -> str:
     """ Return the folder of the user, with their repos: DATA_FOLDER/user/<username>, e.g.
@@ -273,6 +294,12 @@ def user_folder(username: str) -> str:
     if folder.startswith('.'):
         folder = '%2E' + folder[1:]
     return os.path.join(app.config['DATA_FOLDER'], USERS_FOLDER, folder)
+
+def jobs_pattern(extension: str) -> str:
+    """ Return the glob pattern of the files of the background jobs of every user with the
+    extension (see repo_jobs.py) """
+    return os.path.join(glob.escape(app.config['DATA_FOLDER']), USERS_FOLDER, '*', JOBS_FOLDER,
+        f'*.{extension}')
 
 def folder_size(path: str) -> int:
     """ Return the bytes of the files in the folder and its subfolders, which the size limits of

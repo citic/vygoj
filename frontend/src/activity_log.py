@@ -145,8 +145,8 @@ def log_folder() -> str:
 # Columns of the tables of the analysis folder. Runs and tests are joined by the guid of the run
 EVENT_COLUMNS = tuple(column for column in COLUMNS if column != 'data')
 RUN_COLUMNS = ('guid', 'time', 'user', 'course', 'material', 'event', 'language', 'files', 'size',
-    'problem_folder', 'course_commit', 'problem_commit', 'section_code', 'student_commit', 'status',
-    'passed', 'tests', 'wall_time', 'reason')
+    'problem_folder', 'course_commit', 'problem_commit', 'section_code', 'student_commit',
+    'unsaved', 'status', 'passed', 'tests', 'wall_time', 'reason')
 TEST_COLUMNS = ('run_guid', 'test', 'status', 'wall_time')
 MATERIAL_COLUMNS = ('course', 'material', 'type', 'parent', 'depth', 'title')
 # Columns of the index of the submissions archive: folder has the submission, and problem the folder

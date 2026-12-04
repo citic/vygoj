@@ -7,6 +7,7 @@ from flask import current_app as app
 import vyg
 from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, section_code
 from courses.repo_course import RepoCourse, parse_courses
+from repos.disk_space import DiskReport
 from repos.git_repo import GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
 from repos.student_repo import StudentRepo
@@ -209,6 +210,9 @@ class CourseController:
                 for entry in enrolled},
             # Cards of the courses with the open sections where the user may enroll
             'available_courses': available,
+            # The student repos near full and the free space of the disk, which administrators are
+            # warned about, None for other users
+            'disk_report': DiskReport() if user_id and has_role('admin') else None,
             'scripts': [
                 '<script src="/js/user/repos.js" type="module" async="async"></script>',
                 '<script src="/js/courses/courses.js" type="module" async="async"></script>',

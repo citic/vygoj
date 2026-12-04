@@ -1,6 +1,7 @@
 """ Functions of the frontend that need no database nor requests: limits of the runs, the sanitizer
 of statements, the configuration files of course repos, URLs, names, and folders of users and
 repos, codes of sections, and the cells of the activity log """
+import hashlib
 import json
 import math
 import os
@@ -22,7 +23,7 @@ from problems.problem_controller import (ProblemController, choose_lang_server, 
     lang_server_http_url)
 from problems.problem_loader import ProblemCache, ProblemLoader, memory_size
 from problems.problem_version import problem_location
-from repos.git_repo import check_ssh_url, folder_size, user_folder
+from repos.git_repo import GitRepo, check_ssh_url, folder_size, user_folder
 from repos.professor_repo import folder_of
 from repos.student_repo import check_tests, commit_message
 from runs import Run
@@ -389,6 +390,35 @@ def test_folder_size(tmp_path):
     assert folder_size(str(tmp_path / 'link')) == 0
     assert folder_size(str(tmp_path / 'missing')) == 0
     assert folder_size(str(outside / 'big')) == 0
+
+def blob_texts(prefix: str, count: int) -> list:
+    """ Return texts whose blobs of git have ids that start with the prefix, the name of their
+    folder of loose objects """
+    texts, number = [], 0
+    while len(texts) < count:
+        data = f'version {number}\n'.encode()
+        if hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest().startswith(prefix):
+            texts.append(data.decode())
+        number += 1
+    return texts
+
+def loose_objects(repo: GitRepo) -> int:
+    """ Return the number of loose objects of the repo """
+    counts = dict(line.split(': ') for line in repo.git('count-objects', '-v').splitlines())
+    return int(counts['count'])
+
+def test_pack_loose_objects(tmp_path):
+    """ git packs the loose objects of a repo when they are more than the given number, which it
+    estimates from their folder 17 (more than number / 256 there), and leaves them loose before """
+    repo = GitRepo(str(tmp_path / 'repo'))
+    repo.create()
+    for number, text in enumerate(blob_texts('17', 2)):
+        repo.commit_files('refs/heads/main', { f'file{number}.txt': text }, [], 'Add a file')
+    repo.pack(6700)
+    assert loose_objects(repo) > 0
+    repo.pack(1)
+    assert loose_objects(repo) == 0
+    assert repo.read_file(repo.last_commit('refs/heads/main'), 'file1.txt').startswith('version')
 
 HOSTS = ['github.com', 'gitlab.com']
 

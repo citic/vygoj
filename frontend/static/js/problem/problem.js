@@ -2,7 +2,7 @@ import * as monaco from 'https://esm.sh/monaco-editor';
 import {
   ExecutionResult, MAIN_FILES, Problem, SOLUTION_EXTENSIONS, SOLUTION_FILE_PATTERN, Status,
 } from '../vyg.js';
-import { CHECK_EVENT, STATUS_EVENT } from '../site.js';
+import { CHECK_EVENT, STATUS_EVENT, formatBytes } from '../site.js';
 import _ from '../i18n.js';
 import '../components/monaco-editor.js';
 import LanguageClient, { fileUri } from '../components/lang-client.js';
@@ -121,18 +121,6 @@ function parseFiles(text, language, mainFirst = true) {
 function quoteLines(text) {
   return text.split(/\r?\n/).filter((line) => line)
     .map((line) => `'${line.replaceAll("'", "'\\''")}'`).join(' ');
-}
-
-// Show a number of bytes with a binary unit, e.g. 1536 as '1.5 KiB'
-function formatBytes(bytes) {
-  const units = ['B', 'KiB', 'MiB', 'GiB'];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return unit === 0 ? `${value} ${units[0]}` : `${value.toFixed(1)} ${units[unit]}`;
 }
 
 function hideElement(id) {

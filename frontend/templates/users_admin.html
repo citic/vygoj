@@ -87,6 +87,7 @@
         </details>
         <details id="user_list" open>
           <summary><h2 id="user_count">{{ _('Users (%(count)d)', count=it.users.total) }}</h2></summary>
+{{- macros.disk_warnings(it.disk_report, free=true) }}
           {{ macros.list_search(it.users, _('e.g. role:professor'), 'user_count user_table user_pages') }}
           {#- The page of users that the search asks for, with the providers that each user logged in
               with, and the disk that they take. Suspending, activating, and deleting change data,
