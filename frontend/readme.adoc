@@ -165,6 +165,8 @@ make stop                             # a server started with make server
 
 While the frontend is stopped, the site is not available. Users stay logged in after it starts again.
 
+A stop or a restart waits for the runs in progress to end, so the students get their results, up to the time that the frontend writes in its log when it starts (115 seconds with one backend and the default limits, and 15 more for each other backend), and then logs the `stop` event in the activity log. The service waits up to 300 seconds (`TimeoutStopSec` of `vygoj-frontend.service`): with many backends or a larger `ABS_MAX_TOTAL_DURATION`, raise it above the time of the log.
+
 
 [[updating]]
 == Updating the server

@@ -4,7 +4,10 @@ in design/readme.adoc """
 import datetime
 import io
 import json
+import math
 import os
+import signal
+import socket
 import subprocess
 import sys
 import time
@@ -15,8 +18,10 @@ import pytest
 import conftest
 import support
 import activity_log
+import gunicorn_conf
 import manage
 from db import db
+from limits import Limits
 from reports import OFFLINE_WAIT
 from users import LoginAttempt, User
 
@@ -186,13 +191,18 @@ def test_manage_admin(client, monkeypatch, log_events):
     with client.session_transaction(base_url=support.BASE_URL) as session:
         assert session['user']['roles'] == ['professor', 'admin']
 
-def manage_command(data_folder, *args) -> subprocess.CompletedProcess:
-    """ Run manage.py with the database of the tests and the data folder of the test """
+def process_environment(data_folder) -> dict:
+    """ Return the environment of a process of the frontend with the database of the tests and the
+    data folder of the test """
     config = data_folder.parent / 'config.py'
     conftest.write_config(str(config), { **conftest.SETTINGS, 'DATA_FOLDER': str(data_folder) })
+    return { **os.environ, 'VYGOJ_CONFIG': str(config) }
+
+def manage_command(data_folder, *args) -> subprocess.CompletedProcess:
+    """ Run manage.py with the database of the tests and the data folder of the test """
     return subprocess.run([sys.executable, 'manage.py', *args], cwd=conftest.SOURCE_FOLDER,
         capture_output=True, text=True, timeout=60, check=False,
-        env={ **os.environ, 'VYGOJ_CONFIG': str(config) })
+        env=process_environment(data_folder))
 
 def test_manage_archives(runs, data_folder, tmp_path):
     """ The archives are written in the command line too """
@@ -231,6 +241,47 @@ def test_manage_usage(database, monkeypatch, capsys, args):
     monkeypatch.setattr('sys.argv', ['manage.py', *args])
     assert manage.main() == 2
     assert 'Usage' in capsys.readouterr().err
+
+def free_port() -> int:
+    """ Return a TCP port of this computer that no process listens to now """
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        return probe.getsockname()[1]
+
+def wait_for_port(port: int, timeout: float):
+    """ Wait until a process listens to the TCP port of this computer, or raise TimeoutError """
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            with socket.create_connection(('127.0.0.1', port), timeout=1):
+                return
+        except OSError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.1)
+
+def test_gunicorn_logs_its_stop(data_folder, log_events):
+    """ gunicorn reads gunicorn_conf.py, as make server and make service run it: it tells when it
+    starts how long a stop waits for the runs in progress, and a stop in order (SIGTERM, as make
+    stop and systemd send) logs the stop event """
+    with app.app_context():
+        assert gunicorn_conf.graceful_timeout == math.ceil(Limits.max_backend_wait()) + 10
+    port = free_port()
+    with subprocess.Popen([sys.executable, '-m', 'gunicorn', '-w', '1', '--bind',
+            f'127.0.0.1:{port}', '--config', 'gunicorn_conf.py', 'main:app'],
+            cwd=conftest.SOURCE_FOLDER, stderr=subprocess.PIPE, text=True,
+            env={ **process_environment(data_folder), 'VYGOJ_VERSION': '0.9.1' }) as process:
+        try:
+            wait_for_port(port, 30)
+            process.send_signal(signal.SIGTERM)
+            errors = process.communicate(timeout=30)[1]
+        finally:
+            process.kill()
+    assert process.returncode == 0, errors
+    assert (f'A stop waits up to {gunicorn_conf.graceful_timeout} seconds for the runs in progress'
+        in errors)
+    [stop] = log_events('stop')
+    assert stop['data']['version'] == '0.9.1' and isinstance(stop['data']['uptime'], int)
 
 def test_runs_arrived_at_the_end_of_a_month(runs, monkeypatch, data_folder):
     """ A run is in the files of the month when it arrived, though its result comes later """

@@ -7,6 +7,9 @@ LAYER=frontend# Name of the layer in its release tags, e.g. frontend-v0.2.0
 
 # Submissions wait for a backend, so threads keep the frontend responsive meanwhile
 THREADS=16# Number of threads per gunicorn worker
+# Settings and hooks of gunicorn (make server and make service): a stop waits for the runs in
+# progress, and logs the stop event. The path is relative to src/, where gunicorn runs
+GUNICORN_FLAGS+=--config gunicorn_conf.py
 
 # Each dependency accepts the updates of its current major version (e.g. ~=3.0 is >=3.0,<4), which
 # fix bugs and security issues; a new major version may break the code, so it is updated by hand.

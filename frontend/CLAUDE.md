@@ -9,6 +9,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 ## Layout
 
 - `src/main.py`: Flask app, security headers (Talisman CSP), config, database setup, routes.
+- `src/settings.py`: `load_settings()` loads `config/defaults.py` and then `config/config.py` (or
+  the file of `VYGOJ_CONFIG`), for `main.py` and for `src/gunicorn_conf.py`.
+- `src/gunicorn_conf.py`: settings and hooks of gunicorn (`make server`, `make service`), run in
+  its master process, which does not load the app: `graceful_timeout`, so a stop waits for the
+  runs in progress (`Limits.max_backend_wait()`), and the `stop` event of the activity log
+  (`on_exit`). Keep it free of imports that open connections or start threads: its modules load
+  before gunicorn forks the workers.
 - `src/users.py`: users (`User`, their roles, `has_role()`, and the size of their student repo,
   stored after each run), their progress (`Progress`), the limits of login attempts
   (`LoginAttempt`), the language of the interface, and `require_login()`, which sends visitors

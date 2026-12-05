@@ -552,7 +552,7 @@ sudo systemctl disable vygoj-backend     # do not start it when the computer boo
 
 A program started with `make server` stops with `make stop` in its folder.
 
-Stopping the frontend makes the site unavailable. Stopping a backend lets the frontend keep working, but runs sent to it fail: remove it from `BACKENDS` first. Stopping the language server only removes the suggestions of the editor.
+Stopping the frontend makes the site unavailable, after the runs in progress end (see the link:frontend/readme.adoc#stopping[frontend document]). Stopping a backend lets the frontend keep working, but runs sent to it fail: remove it from `BACKENDS` first. Stopping the language server only removes the suggestions of the editor.
 
 
 [[updating]]

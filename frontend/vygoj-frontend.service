@@ -17,6 +17,11 @@ WorkingDirectory=/home/vygoj-frontend/vygoj/frontend
 ExecStart=/usr/bin/make service
 Restart=on-failure
 RestartSec=5
+# A stop or restart waits for the runs in progress (graceful_timeout of src/gunicorn_conf.py), up
+# to the time that gunicorn writes in the journal when it starts: 115 seconds with one backend and
+# the default limits, and 15 more for each other backend. systemd kills it after this time, which
+# must be longer: raise it for more backends or a larger ABS_MAX_TOTAL_DURATION
+TimeoutStopSec=300
 # Isolation: the service cannot gain privileges (e.g. with setuid programs), sees a /tmp of its
 # own, and writes only in the home of its user, where its clone, DATA_FOLDER, and ~/.ssh are
 NoNewPrivileges=true
