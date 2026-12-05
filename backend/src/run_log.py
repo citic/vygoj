@@ -31,7 +31,8 @@ LOG_FOLDER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file
 #   guid: the guid of the run in the activity log of the frontend (context run_guid), or a random
 #   one
 #   frontend: network address of the frontend that sent the submission
-#   event: run (it was judged) or run_invalid (rejected with HTTP 400, data has the reason)
+#   event: run (it was judged), run_invalid (rejected with HTTP 400, data has the reason), or start
+#   and stop of the gunicorn server (gunicorn_conf.py), without the context
 #   user, role, address, course, material, type: of the context sent by the frontend (role has the
 #   letters of the roles of the user, e.g. PR)
 #   data: JSON object with the language, where its files are in the code file (src), the seconds

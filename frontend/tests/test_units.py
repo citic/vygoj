@@ -35,7 +35,7 @@ from repos.git_repo import GitError, GitRepo, check_ssh_url, folder_size, user_f
 from repos.git_tree import GitTree, normal_path
 from repos.professor_repo import folder_of
 from repos.student_repo import check_tests, commit_message
-from reports import BACKEND_LIMITS, MAX_REPORT_BYTES, BackendCheck, report_severity, report_text
+from reports import BACKEND_LIMITS, MAX_REPORT_BYTES, StartCheck, report_severity, report_text
 from runs import Run
 from sanitize import sanitize_html
 from sso import claim, discovery_url, full_name
@@ -302,8 +302,8 @@ def test_backend_check_compares_the_limits():
     frontend accepts: an error. One that accepts more is a warning, and the same values, also of
     another numeric type, give no report. The ranges of the frontend are compared with the limits
     of the backend that bound them """
-    assert not BackendCheck.compare({ 'limits': backend_limits(MAX_RUN_DURATION=10.0) })
-    reports = BackendCheck.compare({ 'limits': backend_limits(MAX_PROBLEM_SIZE=2**20,
+    assert not StartCheck.compare({ 'limits': backend_limits(MAX_RUN_DURATION=10.0) })
+    reports = StartCheck.compare({ 'limits': backend_limits(MAX_PROBLEM_SIZE=2**20,
         MAX_SOLUTION_TESTS=64, MAX_TOTAL_DURATION=120) })
     assert reports == [
         { 'code': 'backend_smaller', 'setting': 'MAX_PROBLEM_SIZE', 'value': 16 * 2**20,
@@ -327,63 +327,87 @@ def test_backend_check_compares_the_limits():
 def test_backend_check_without_limits(status, reports: list):
     """ A backend that did not answer, or that did not report its limits, e.g. an old version, is
     an error """
-    assert BackendCheck.compare(status) == reports
+    assert StartCheck.compare(status) == reports
     assert all(report_severity(report) == 'error' for report in reports)
 
 @pytest.mark.parametrize('value', [None, True, '64', -1, math.inf, math.nan, [64], 10**400])
 def test_backend_check_invalid_limit(value):
     """ The status of a backend is untrusted: a missing limit, or one that is not a finite number
     from 0, is an error """
-    assert BackendCheck.compare({ 'limits': backend_limits(MAX_PROBLEM_TESTS=value) }) == [
+    assert StartCheck.compare({ 'limits': backend_limits(MAX_PROBLEM_TESTS=value) }) == [
         { 'code': 'invalid_limit', 'limit': 'MAX_PROBLEM_TESTS' }]
 
-def test_backend_check_is_kept_until_the_next_start(data_folder):
-    """ The check of the backends when the frontend started is kept in its data folder, and read
-    by the pages until the next start. Its lines for the standard error are in English, also in a
-    request in another language. Without its file, the backends were not checked """
-    missing = BackendCheck.load()
+def test_start_check_is_kept_until_the_next_start(data_folder):
+    """ The check of the start of the frontend is kept in its data folder, and read by the pages
+    until the next start. Its lines for the standard error are in English, also in a request in
+    another language. Without its file, the frontend and the backends were not checked """
+    missing = StartCheck.load()
     assert missing['reports'] == [{ 'code': 'not_checked' }] and missing['backends'] == []
-    assert BackendCheck.severity(missing) == 'warning'
-    check = { 'time': '2026-12-04T10:00:00-06:00', 'reports': [], 'backends': [
+    assert missing['frontend'] == { 'reports': [] }
+    assert StartCheck.severity(missing) == 'warning'
+    check = { 'time': '2026-12-04T10:00:00-06:00', 'reports': [], 'frontend': { 'reports': [] },
+        'backends': [
         { 'uri': 'http://10.0.0.4:9090', 'online': True, 'version': '0.3.0',
             'commit': 'abc1234 2026-12-01', 'limits': { 'MAX_RUN_DURATION': 10 }, 'reports': [] },
         { 'uri': 'http://10.0.0.5:9090', 'online': False, 'version': '', 'commit': '',
             'limits': {}, 'reports': [{ 'code': 'offline' }] }] }
-    BackendCheck.save(check)
-    assert (data_folder / 'reports' / 'backends.json').is_file()
-    assert BackendCheck.load() == check and BackendCheck.severity(check) == 'error'
+    StartCheck.save(check)
+    assert (data_folder / 'reports' / 'start.json').is_file()
+    assert StartCheck.load() == check and StartCheck.severity(check) == 'error'
     check['backends'][1]['reports'] = []
-    BackendCheck.save(check)
-    assert BackendCheck.severity(BackendCheck.load()) == 'ok'
+    StartCheck.save(check)
+    assert StartCheck.severity(StartCheck.load()) == 'ok'
     check['backends'][0]['reports'] = [{ 'code': 'backend_larger', 'setting': 'MAX_SOLUTION_TESTS',
         'value': 32, 'limit': 'MAX_SOLUTION_TESTS', 'backend_value': 64 }, { 'code': 'offline' }]
+    check['frontend']['reports'] = [{ 'code': 'abnormal_stop', 'time': '2026-12-03 08:00:00.000',
+        'last_time': '2026-12-03 09:15:00.250', 'last_event': 'run_new', 'last_guid': 'abc-123' }]
+    StartCheck.save(check)
+    assert StartCheck.load() == check and StartCheck.severities(check) == [
+        'warning', 'warning', 'error']
     with conftest.app.test_request_context(headers={ 'Accept-Language': 'es' }):
-        assert BackendCheck.lines(check) == [
+        assert StartCheck.lines(check) == [
+            'warning: frontend: The frontend did not stop in order after its start on 2026-12-03 '
+            '08:00:00.000 UTC: it was killed, it ran out of memory, or its computer stopped, and '
+            'the runs in progress were lost. The last event of the activity log is run_new on '
+            '2026-12-03 09:15:00.250 UTC, with guid abc-123. The log of the server may tell the '
+            'cause: journalctl -u vygoj-frontend, or data/error.log in the folder of the frontend '
+            'if it ran with make server.',
             'warning: backend http://10.0.0.4:9090: MAX_SOLUTION_TESTS of config.py is 32, and the '
             'backend accepts 64 (MAX_SOLUTION_TESTS of its config.py). Use the same value in both.',
             'error: backend http://10.0.0.4:9090: The backend did not answer its status.']
         assert report_text({ 'code': 'offline' }) != 'The backend did not answer its status.'
 
+# A valid start, with the fields before the backends
+VALID_START = b'"time": "", "reports": [], "frontend": {"reports": []}'
+
 @pytest.mark.parametrize('content', [
-    b'{', b'[]', b'{"time": 1, "reports": [], "backends": []}',
-    b'{"time": "", "reports": [{"code": "unknown"}], "backends": []}',
-    b'{"time": "", "reports": [], "backends": [{"uri": "u", "online": 1, "version": "",'
+    b'{', b'[]', b'{"time": 1, "reports": [], "frontend": {"reports": []}, "backends": []}',
+    b'{"time": "", "reports": [{"code": "unknown"}], "frontend": {"reports": []},'
+        b' "backends": []}',
+    b'{"time": "", "reports": [], "backends": []}',
+    b'{"time": "", "reports": [], "frontend": {"reports": [{"code": "abnormal_stop",'
+        b' "last_guid": 1}]}, "backends": []}',
+    b'{' + VALID_START + b', "backends": [{"uri": "u", "online": 1, "version": "",'
         b' "commit": "", "limits": {}, "reports": []}]}',
-    b'{"time": "", "reports": [], "backends": [{"uri": "u", "online": true, "version": "",'
+    b'{' + VALID_START + b', "backends": [{"uri": "u", "online": true, "version": "",'
         b' "commit": "", "limits": {"MAX_RUN_DURATION": "10"}, "reports": []}]}',
-    b'{"time": "", "reports": [{"code": "invalid_limit", "limit": 5}], "backends": []}',
-    b'{"time": "", "reports": [{"code": "backend_larger", "value": true}], "backends": []}',
-    b'{"time": "", "reports": [], "backends": []' + b' ' * MAX_REPORT_BYTES + b'}',
-], ids=['unfinished', 'array', 'time', 'code', 'online', 'limits', 'limit', 'value',
-    'too large'])
-def test_invalid_backend_check(data_folder, content: bytes):
+    b'{"time": "", "reports": [{"code": "invalid_limit", "limit": 5}],'
+        b' "frontend": {"reports": []}, "backends": []}',
+    b'{"time": "", "reports": [{"code": "backend_larger", "value": true}],'
+        b' "frontend": {"reports": []}, "backends": []}',
+    b'{' + VALID_START + b', "backends": []' + b' ' * MAX_REPORT_BYTES + b'}',
+], ids=['unfinished', 'array', 'time', 'code', 'no frontend', 'frontend', 'online', 'limits',
+    'limit', 'value', 'too large'])
+def test_invalid_start_check(data_folder, content: bytes):
     """ A file of the check that is not valid, e.g. edited by hand, is an error of the check,
-    without backends """
+    without reports of the frontend nor backends """
     (data_folder / 'reports').mkdir(parents=True)
-    (data_folder / 'reports' / 'backends.json').write_bytes(content)
-    check = BackendCheck.load()
+    (data_folder / 'reports' / 'start.json').write_bytes(b'{' + VALID_START + b', "backends": []}')
+    assert StartCheck.load()['reports'] == []
+    (data_folder / 'reports' / 'start.json').write_bytes(content)
+    check = StartCheck.load()
     assert check['reports'] == [{ 'code': 'invalid_report' }] and check['backends'] == []
-    assert BackendCheck.severity(check) == 'error'
+    assert check['frontend'] == { 'reports': [] } and StartCheck.severity(check) == 'error'
 
 # Sanitizer ----------------------------------------------------------------------------------------
 

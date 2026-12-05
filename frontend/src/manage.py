@@ -4,7 +4,7 @@
     python manage.py log output.zip                      # the activity log and its analysis tables
     python manage.py submissions output.zip              # the code of the runs, by submission
     python manage.py repo-job kind username [repo_id]    # a background job of a repo of a user
-    python manage.py check-backends                      # the limits of the backends, at start
+    python manage.py check-backends                      # the last stop and the backends, at start
     python manage.py bare-repos                          # convert the old clones, once
 
 admin creates an administrator, or resets the password of a user and makes it administrator. It
@@ -15,12 +15,13 @@ migrations of the migrations/ folder before admin and the servers start. log and
 write the archives that administrators download from the web application. repo-job runs a job on
 the student repo of a user (solutions, history, or push), or on one of their professor repos,
 given by its id (pull); the web application starts it in the background (see repo_jobs.py).
-check-backends compares the limits of the backends with config.py before the servers start (make
-runs it): it logs the start event with the limits of both, writes the errors and warnings to the
-standard error, and keeps them for the Reports page of the administrators. bare-repos converts the
-clones of professor repos made before clones were bare, once, when that version is deployed. Their
-logic lives in users.py, activity_log.py, repo_jobs.py, reports.py, and professor_repo.py, so the
-web application may reuse it """
+check-backends runs before the servers start (make runs it): it checks whether the frontend stopped
+in order after its last start, and compares the limits of the backends with config.py; it logs the
+start event with the limits of both, writes the errors and warnings to the standard error, and
+keeps them for the Reports page of the administrators. bare-repos converts the clones of professor
+repos made before clones were bare, once, when that version is deployed. Their logic lives in
+users.py, activity_log.py, repo_jobs.py, reports.py, and professor_repo.py, so the web application
+may reuse it """
 import getpass
 import sys
 
@@ -34,7 +35,7 @@ from main import app
 from repos.git_repo import GitError
 from repos.professor_repo import ProfessorRepo
 from repos.repo_jobs import RepoJob
-from reports import BackendCheck
+from reports import StartCheck
 from users import (MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_LENGTH,
     LoginAttempt, User, sorted_roles)
 
@@ -133,24 +134,25 @@ def convert_repos() -> int:
         print(f'manage: {repo.user.username}/{repo.folder}: {result}')
     return status
 
-# Backends ----------------------------------------------------------------------------------------
+# Start --------------------------------------------------------------------------------------------
 
 def check_backends() -> int:
-    """ Ask the backends for their status, log the start of the frontend with the limits of
-    config.py and of the backends (the start event), write the errors and warnings of their limits
-    to the standard error, and keep them for the Reports page. Return 0 even with errors, so the
-    server starts anyway: a backend may start later, and the others judge meanwhile """
-    check = BackendCheck.run()
-    BackendCheck.log_start(check)
-    lines = BackendCheck.lines(check)
+    """ Check whether the frontend stopped in order after its last start, ask the backends for
+    their status, log the start of the frontend with the limits of config.py and of the backends
+    (the start event), write the errors and warnings to the standard error, and keep them for the
+    Reports page. Return 0 even with errors, so the server starts anyway: a backend may start
+    later, and the others judge meanwhile """
+    check = StartCheck.run()
+    StartCheck.log_start(check)
+    lines = StartCheck.lines(check)
     for line in lines:
         print(line, file=sys.stderr)
     try:
-        BackendCheck.save(check)
+        StartCheck.save(check)
     except OSError as error:
-        print(f'error: the report of the backends could not be written: {error}', file=sys.stderr)
+        print(f'error: the report of the start could not be written: {error}', file=sys.stderr)
     errors = sum(line.startswith('error:') for line in lines)
-    print(f'manage: {len(check["backends"])} backends checked: {errors} errors, '
+    print(f'manage: frontend and {len(check["backends"])} backends checked: {errors} errors, '
         f'{len(lines) - errors} warnings, see /admin/reports')
     return 0
 

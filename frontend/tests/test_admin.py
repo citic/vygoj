@@ -15,7 +15,7 @@ from admin import MAX_IMPORT_ROWS
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse
 from db import db
-from reports import BackendCheck
+from reports import StartCheck
 from repos.professor_repo import ProfessorRepo
 from runs import Run
 from sso import SsoProvider, UserIdentity
@@ -192,7 +192,7 @@ def check_backends(backend: support.FakeBackend, **limits):
     servers start """
     backend.limits = limits
     with app.app_context():
-        BackendCheck.save(BackendCheck.run())
+        StartCheck.save(StartCheck.run())
 
 def reports_tile(client) -> tuple:
     """ Return the severity of the Reports tile of the home page, and the number of its badge, 0
@@ -203,17 +203,19 @@ def reports_tile(client) -> tuple:
     return tile[1], int(badge[1]) if badge else 0
 
 def test_reports_page(users, backend, monkeypatch):
-    """ The Reports page shows the check of the backends of the last start. The Reports tile of the
-    home page, after the Users tile, takes the color of the worst report, and a badge with how many
-    there are: a warning before the first check, none when the backends have the limits of
-    config.py, and an error when one accepts less """
+    """ The Reports page shows the check of the frontend and its backends of the last start. The
+    Reports tile of the home page, after the Users tile, takes the color of the worst report, and a
+    badge with how many there are: a warning before the first check, none when the backends have
+    the limits of config.py, and an error when one accepts less """
     links = re.search(r'<ul id="?admin_links.*?</ul>', users.get('/').text, re.DOTALL)[0]
     assert re.findall(r'<a href="?([^" >]+)', links)[:2] == ['/admin/users', '/admin/reports']
     assert reports_tile(users) == ('warning', 1)
-    assert 'The backends were not checked' in users.get('/admin/reports').text
+    assert ('The frontend and its backends were not checked'
+        in users.get('/admin/reports').text)
     check_backends(backend)
     assert reports_tile(users) == ('ok', 0)
     page = users.get('/admin/reports').text
+    assert 'No abnormal stop was found before this start.' in page
     assert 'The backend has the same limits as config.py.' in page
     assert 'backend.invalid:9090' in page and 'disk_warnings' in page
     check_backends(backend, MAX_SOLUTION_TESTS=64)
@@ -240,16 +242,40 @@ def test_check_waits_for_the_backends_that_start(backend, monkeypatch):
     check_backends(backend)
     with app.app_context():
         assert [(checked['online'], checked['reports']) for checked in
-            BackendCheck.load()['backends']] == [(True, [])]
+            StartCheck.load()['backends']] == [(True, [])]
+
+def test_abnormal_stop_is_reported(users, backend, data_folder, log_events):
+    """ A frontend that did not stop in order left the marker of its start: the next start reports
+    it as a warning in the Frontend section, with the last event of the activity log, where the
+    administrators look for the cause, and logs it in its start event. The report remains until
+    the next start """
+    check_backends(backend)
+    users.get('/admin/reports')
+    last = log_events()[-1]
+    (data_folder / 'running.json').write_text('{"time": "2026-12-04 08:00:00.000"}')
+    check_backends(backend)
+    assert not (data_folder / 'running.json').exists()
+    assert reports_tile(users) == ('warning', 1)
+    page = users.get('/admin/reports').text
+    section = re.search(r'<details id="?frontend_reports.*?</details>', page, re.DOTALL)[0]
+    assert 'did not stop in order after its start on 2026-12-04 08:00:00.000 UTC' in section
+    assert f'{last["event"]} on {last["time"]} UTC, with guid {last["guid"]}' in section
+    with app.app_context():
+        StartCheck.log_start(StartCheck.load())
+    assert log_events('start')[-1]['data']['abnormal_stop'] is True
+    assert reports_tile(users) == ('warning', 1)
+    check_backends(backend)
+    assert reports_tile(users) == ('ok', 0)
 
 def test_start_is_logged_with_the_limits(backend, log_events):
     """ The check logs the start of the frontend with the limits of config.py and the ones that
     each backend reported, so the log keeps how the administrators changed them """
     check_backends(backend, MAX_SOLUTION_TESTS=64, MAX_RUN_DURATION='10')
     with app.app_context():
-        BackendCheck.log_start(BackendCheck.load())
+        StartCheck.log_start(StartCheck.load())
     start = log_events('start')[0]['data']
-    assert set(start) == { 'version', 'commit', 'limits', 'backends' }
+    assert set(start) == { 'version', 'commit', 'abnormal_stop', 'limits', 'backends' }
+    assert start['abnormal_stop'] is False
     assert start['limits']['MAX_SOLUTION_TESTS'] == app.config['MAX_SOLUTION_TESTS']
     assert start['limits']['ABS_MAX_RUN_DURATION'] == app.config['ABS_MAX_RUN_DURATION']
     [checked] = start['backends']

@@ -1,12 +1,14 @@
-""" Reports of the judge for its administrators (/admin/reports): the check of the backends when the
-frontend starts, and the disk. make runs manage.py check-backends before the servers start: it asks
-each backend of BACKENDS for its status, compares the limits of the runs that the backend reports
-with the settings of config.py (BACKEND_LIMITS), writes its errors and warnings to the standard
-error, and keeps them in DATA_FOLDER/reports/backends.json until the next start, so they remain
-until the administrators configure the layers alike and start them again. A backend that accepts
-less than a setting rejects or cuts the runs that the frontend accepted: an error. One that accepts
-more is a warning, since the same values in every layer are the best. The home page shows the worst
-severity of the reports in the color of its Reports tile """
+""" Reports of the judge for its administrators (/admin/reports): the check of the frontend and its
+backends when the frontend starts, and the disk. make runs manage.py check-backends before the
+servers start: it reports a frontend that did not stop in order after its last start (the marker
+of server_marker.py remained), with the last event of the activity log, where the administrators
+look for the cause. It asks each backend of BACKENDS for its status, compares the limits of the
+runs that the backend reports with the settings of config.py (BACKEND_LIMITS), writes its errors
+and warnings to the standard error, and keeps them in DATA_FOLDER/reports/start.json until the next
+start, so they remain until the administrators configure the layers alike and start them again. A
+backend that accepts less than a setting rejects or cuts the runs that the frontend accepted: an
+error. One that accepts more is a warning, since the same values in every layer are the best. The
+home page shows the worst severity of the reports in the color of its Reports tile """
 import datetime
 import json
 import os
@@ -17,10 +19,11 @@ from flask import current_app as app
 from flask_babel import force_locale, gettext, lazy_gettext
 
 import vyg
-from activity_log import log_event
+from activity_log import event_log, log_event
 from backends import Backends
 from limits import Limits
 from repos.disk_space import DiskReport
+from server_marker import ServerMarker
 from users import require_admin
 
 # Settings of config.py that the limits of the backends bound, and the names of those limits in the
@@ -37,13 +40,19 @@ BACKEND_LIMITS = {
     'ABS_MAX_RUN_DURATION': 'MAX_RUN_DURATION',
     'ABS_MAX_TOTAL_DURATION': 'MAX_TOTAL_DURATION',
 }
-# Folder of the reports in DATA_FOLDER, the file of the check of the backends in it, and the bytes
-# of the largest one that the page reads
+# Folder of the reports in DATA_FOLDER, the file of the check of the start in it, and the bytes of
+# the largest one that the page reads
 REPORTS_FOLDER = 'reports'
-BACKENDS_REPORT = 'backends.json'
+START_REPORT = 'start.json'
 MAX_REPORT_BYTES = 2**20
-# Characters of the version and the commit of a backend that are kept: its status is untrusted
+# Characters of the version and the commit of a backend that are kept: its status is untrusted. And
+# the ones of the cells of the last event of the activity log, which a failure may have cut
 MAX_VERSION_LENGTH = 64
+MAX_CELL_LENGTH = 64
+# Cells of the last event of the activity log in the report of an abnormal stop, which the
+# administrators look for in the log, and the value of the ones that are not known
+LAST_EVENT_CELLS = ('time', 'event', 'guid')
+UNKNOWN = '?'
 # Seconds that the check asks again, every second, the backends that did not answer, because the
 # backends may start at the same time as the frontend (make in the root folder, or the services
 # when the computer starts), and take a second or two to listen. A stopped backend delays the start
@@ -52,8 +61,15 @@ OFFLINE_WAIT = 5
 # Severities of the reports, from the least to the most severe
 SEVERITIES = ('ok', 'warning', 'error')
 # Text of each kind of report, with its severity. The parameters are the setting of config.py and
-# its value, and the limit of the backend and its value
+# its value, and the limit of the backend and its value; or the time of the start of the frontend
+# that did not stop in order, and the time, kind, and guid of the last event of the activity log
 REPORT_TEXTS = {
+    'abnormal_stop': ('warning', lazy_gettext('The frontend did not stop in order after its start '
+        'on %(time)s UTC: it was killed, it ran out of memory, or its computer stopped, and the '
+        'runs in progress were lost. The last event of the activity log is %(last_event)s on '
+        '%(last_time)s UTC, with guid %(last_guid)s. The log of the server may tell the cause: '
+        'journalctl -u vygoj-frontend, or data/error.log in the folder of the frontend if it ran '
+        'with make server.')),
     'offline': ('error', lazy_gettext('The backend did not answer its status.')),
     'no_limits': ('error', lazy_gettext('The backend did not report the limits of its runs: '
         'update it to the version of the frontend.')),
@@ -64,13 +80,14 @@ REPORT_TEXTS = {
     'backend_larger': ('warning', lazy_gettext('%(setting)s of config.py is %(value)s, and the '
         'backend accepts %(backend_value)s (%(limit)s of its config.py). Use the same value in '
         'both.')),
-    'not_checked': ('warning', lazy_gettext('The backends were not checked when the frontend '
-        'started: start it with make, which checks them first.')),
-    'invalid_report': ('error', lazy_gettext('The report of the backends could not be read: start '
-        'the frontend again with make.')),
+    'not_checked': ('warning', lazy_gettext('The frontend and its backends were not checked when '
+        'the frontend started: start it with make, which checks them first.')),
+    'invalid_report': ('error', lazy_gettext('The report of the start could not be read: start the '
+        'frontend again with make.')),
 }
 # Fields of each report besides its code, and their types: the parameters of its text
-REPORT_FIELDS = {'setting': str, 'value': (int, float), 'limit': str, 'backend_value': (int, float)}
+REPORT_FIELDS = {'setting': str, 'value': (int, float), 'limit': str, 'backend_value': (int, float),
+    'time': str, 'last_time': str, 'last_event': str, 'last_guid': str}
 
 
 def new_report(code: str, **params) -> dict:
@@ -91,32 +108,63 @@ def worst_severity(severities) -> str:
     return max(severities, key=SEVERITIES.index, default='ok')
 
 
-class BackendCheck:
-    """ The check of the backends when the frontend starts: {'time': the ISO time of the check,
-    'reports': the reports of the check itself, 'backends': [{'uri', 'online', 'version', 'commit',
-    'limits', 'reports'}, ...]}, kept in DATA_FOLDER/reports/backends.json. The limits are the ones
-    of BACKEND_LIMITS that the backend reported as numbers """
+class StartCheck:
+    """ The check of the frontend and its backends when the frontend starts: {'time': the ISO time
+    of the check, 'reports': the reports of the check itself, 'frontend': {'reports'}, 'backends':
+    [{'uri', 'online', 'version', 'commit', 'limits', 'reports'}, ...]}, kept in
+    DATA_FOLDER/reports/start.json. The limits are the ones of BACKEND_LIMITS that the backend
+    reported as numbers """
 
     @staticmethod
     def run() -> dict:
-        """ Ask each backend for its status, one after the other, and return the check. The
-        backends that do not answer are asked again every second for OFFLINE_WAIT seconds, and each
-        time takes the timeouts of its status at most """
+        """ Check the stop of the frontend before this start, then ask each backend for its
+        status, one after the other, and return the check. The backends that do not answer are
+        asked again every second for OFFLINE_WAIT seconds, and each time takes the timeouts of its
+        status at most """
         check_time = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
-        backends = [BackendCheck.check(uri) for uri in app.config['BACKENDS']]
+        # Before the start event of this start, which would be the last event of the log
+        frontend = {'reports': StartCheck.previous_stop()}
+        backends = [StartCheck.check(uri) for uri in app.config['BACKENDS']]
         deadline = time.monotonic() + OFFLINE_WAIT
         while not all(backend['online'] for backend in backends) and time.monotonic() < deadline:
             time.sleep(1)
-            backends = [backend if backend['online'] else BackendCheck.check(backend['uri'])
+            backends = [backend if backend['online'] else StartCheck.check(backend['uri'])
                 for backend in backends]
-        return {'time': check_time, 'reports': [], 'backends': backends}
+        return {'time': check_time, 'reports': [], 'frontend': frontend, 'backends': backends}
+
+    @staticmethod
+    def empty(report: str) -> dict:
+        """ Return a check without the frontend and the backends, with a report of the check """
+        return {'time': '', 'reports': [new_report(report)], 'frontend': {'reports': []},
+            'backends': []}
+
+    @staticmethod
+    def previous_stop() -> list:
+        """ Return the reports of the stop of the frontend before this start: abnormal_stop if the
+        marker of the running server remained (server_marker.py), with the last event of the
+        activity log, or none. A marker that cannot be read is logged, and gives no report """
+        try:
+            marker = ServerMarker(app.config['DATA_FOLDER']).take()
+        except OSError as error:
+            app.logger.error('The marker of the last start could not be read: %s', error)
+            return []
+        if marker is None:
+            return []
+        try:
+            last_event = event_log().last_event() or {}
+        except OSError as error:
+            app.logger.error('The last event of the activity log could not be read: %s', error)
+            last_event = {}
+        return [new_report('abnormal_stop', time=marker['time'] or UNKNOWN, **{
+            f'last_{cell}': str(last_event.get(cell) or UNKNOWN)[:MAX_CELL_LENGTH]
+            for cell in LAST_EVENT_CELLS })]
 
     @staticmethod
     def check(uri: str) -> dict:
         """ Return the check of the backend at the URI: its version and commit, and its reports """
         status = Backends.ask_status(uri)
         backend = {'uri': uri, 'online': status is not None, 'version': '', 'commit': '',
-            'limits': BackendCheck.reported_limits(status), 'reports': BackendCheck.compare(status)}
+            'limits': StartCheck.reported_limits(status), 'reports': StartCheck.compare(status)}
         for field in ('version', 'commit'):
             value = status.get(field) if status else None
             if isinstance(value, str):
@@ -158,20 +206,21 @@ class BackendCheck:
     def lines(check: dict) -> list:
         """ Return the lines of the reports of the check, in English, for the standard error """
         with force_locale('en'):
-            return [f'{report_severity(report)}: backend {backend["uri"]}: '
-                f'{report_text(report)}' for backend in check['backends']
-                for report in backend['reports']]
+            return [f'{report_severity(report)}: frontend: {report_text(report)}'
+                for report in check['frontend']['reports']] + [
+                f'{report_severity(report)}: backend {backend["uri"]}: {report_text(report)}'
+                for backend in check['backends'] for report in backend['reports']]
 
     @staticmethod
     def path() -> str:
         """ Return the path of the file of the check """
-        return os.path.join(app.config['DATA_FOLDER'], REPORTS_FOLDER, BACKENDS_REPORT)
+        return os.path.join(app.config['DATA_FOLDER'], REPORTS_FOLDER, START_REPORT)
 
     @staticmethod
     def save(check: dict):
         """ Write the check to its file, replacing the one of the last start. Raise OSError if it
         cannot be written """
-        path = BackendCheck.path()
+        path = StartCheck.path()
         os.makedirs(os.path.dirname(path), exist_ok=True)
         # A page that reads the file meanwhile gets the old one or the new one, never a part. Its
         # empty lists and texts are kept, which vyg.to_json() would omit
@@ -183,30 +232,33 @@ class BackendCheck:
     @staticmethod
     def load() -> dict:
         """ Return the check of the last start of the frontend. Without its file, or with one that
-        is not valid, e.g. edited by hand, it has no backends and a report that tells it """
+        is not valid, e.g. edited by hand, it has no reports of the frontend nor backends, and a
+        report that tells it """
         try:
-            with open(BackendCheck.path(), 'rb') as file:
+            with open(StartCheck.path(), 'rb') as file:
                 data = file.read(MAX_REPORT_BYTES + 1)
             check = vyg.from_json(data) if len(data) <= MAX_REPORT_BYTES else None
         except FileNotFoundError:
-            return {'time': '', 'reports': [new_report('not_checked')], 'backends': []}
+            return StartCheck.empty('not_checked')
         except (OSError, ValueError):
             check = None
-        if not BackendCheck.is_valid(check):
-            return {'time': '', 'reports': [new_report('invalid_report')], 'backends': []}
+        if not StartCheck.is_valid(check):
+            return StartCheck.empty('invalid_report')
         return check
 
     @staticmethod
     def is_valid(check) -> bool:
         """ True if the check read from its file has the fields and types that the page shows """
         return (isinstance(check, dict) and isinstance(check.get('time'), str)
-            and BackendCheck.are_reports(check.get('reports'))
+            and StartCheck.are_reports(check.get('reports'))
+            and isinstance(check.get('frontend'), dict)
+            and StartCheck.are_reports(check['frontend'].get('reports'))
             and isinstance(check.get('backends'), list)
             and all(isinstance(backend, dict) and isinstance(backend.get('online'), bool)
                 and all(isinstance(backend.get(field), str)
                     for field in ('uri', 'version', 'commit'))
-                and BackendCheck.are_limits(backend.get('limits'))
-                and BackendCheck.are_reports(backend.get('reports'))
+                and StartCheck.are_limits(backend.get('limits'))
+                and StartCheck.are_reports(backend.get('reports'))
                 for backend in check['backends']))
 
     @staticmethod
@@ -226,12 +278,14 @@ class BackendCheck:
 
     @staticmethod
     def log_start(check: dict):
-        """ Log the start of the frontend in the activity log: its version and commit, the limits
-        of its config.py, and the check of each backend with its limits, so the log keeps how the
-        administrators changed them """
+        """ Log the start of the frontend in the activity log: its version and commit, whether the
+        frontend did not stop in order before it, the limits of its config.py, and the check of
+        each backend with its limits, so the log keeps how the administrators changed them """
         log_event('start', {
             'version': os.environ.get('VYGOJ_VERSION', ''),
             'commit': os.environ.get('VYGOJ_COMMIT', ''),
+            'abnormal_stop': any(report['code'] == 'abnormal_stop'
+                for report in check['frontend']['reports']),
             'limits': Limits.settings(),
             'backends': [{ field: backend[field]
                 for field in ('uri', 'online', 'version', 'commit', 'limits') }
@@ -241,24 +295,25 @@ class BackendCheck:
     @staticmethod
     def severities(check: dict) -> list:
         """ Return the severity of each report of the check """
-        return [report_severity(report) for report in check['reports'] + [
+        return [report_severity(report) for report in check['reports']
+            + check['frontend']['reports'] + [
             report for backend in check['backends'] for report in backend['reports']]]
 
     @staticmethod
     def severity(check: dict) -> str:
         """ Return the worst severity of the reports of the check """
-        return worst_severity(BackendCheck.severities(check))
+        return worst_severity(StartCheck.severities(check))
 
 
 class Reports:
-    """ The reports that the administrators see: the check of the backends and the disk """
+    """ The reports that the administrators see: the check of the start and the disk """
 
     @staticmethod
     def summary(disk_report: DiskReport) -> tuple:
-        """ Return the worst severity of the reports of the check of the backends and of the disk
+        """ Return the worst severity of the reports of the check of the start and of the disk
         report (ok, warning, or error), and how many reports there are, for the Reports tile of
         the home page """
-        severities = BackendCheck.severities(BackendCheck.load()) + disk_report.severities
+        severities = StartCheck.severities(StartCheck.load()) + disk_report.severities
         return worst_severity(severities), len(severities)
 
 
@@ -267,11 +322,11 @@ class ReportController:
 
     @staticmethod
     def show():
-        """ Show the reports of the check of the backends of the last start, with their texts in
-        the language of the user, and of the disk """
+        """ Show the reports of the check of the frontend and its backends of the last start, with
+        their texts in the language of the user, and of the disk """
         require_admin()
-        check = BackendCheck.load()
-        for item in [check] + check['backends']:
+        check = StartCheck.load()
+        for item in [check, check['frontend']] + check['backends']:
             item['texts'] = [(report_severity(report), report_text(report))
                 for report in item['reports']]
         return flask.render_template('reports.html', it={

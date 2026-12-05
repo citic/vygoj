@@ -17,6 +17,10 @@ MAX_CELL_LENGTH = 256
 # The data of an event is made by the server, but a problem with many test cases makes it long. A
 # longer data is replaced by an error, so a row is always written with a single system call
 MAX_DATA_LENGTH = 2**16
+# Bytes at the end of an events file that last_event() reads: more than the longest row, whose data
+# cell has up to MAX_DATA_LENGTH characters of up to 4 bytes in UTF-8, and its other cells up to
+# MAX_CELL_LENGTH characters each
+MAX_TAIL_BYTES = 4 * MAX_DATA_LENGTH + 2**16
 # Spreadsheets run the cells that start with these characters as formulas. A username typed in the
 # login could be a formula, so these cells start with an apostrophe, as spreadsheets expect
 FORMULA_STARTS = ('=', '+', '-', '@')
@@ -183,17 +187,45 @@ class TsvLog:
         parsed. Within a month, rows are in the order they were written, which is not always the
         order of their time cells (e.g. runs are written when they end, with the time they began).
         Rows that do not have the columns of the log are skipped """
-        pattern = os.path.join(glob.escape(self.folder), f'log-{"[0-9]" * 6}-{self.kind}.tsv')
-        for path in sorted(glob.glob(pattern)):
+        for path in self._month_files():
             with open(path, encoding='utf-8') as file:
                 next(file, None)
                 for line in file:
-                    cells = line.rstrip('\n').split('\t')
-                    if len(cells) != len(self.columns):
-                        continue
-                    event = dict(zip(self.columns, map(TsvLog.parse_cell, cells)))
-                    event['data'] = TsvLog.parse_data(event.get('data'))
-                    yield event
+                    event = self._parse_row(line.rstrip('\n'))
+                    if event:
+                        yield event
+
+    def last_event(self) -> dict | None:
+        """ Return the last event written in the log, as read() yields it, or None if the log has
+        no events. It reads only the end of the last files (MAX_TAIL_BYTES), so it takes the same
+        time with a large log, e.g. when a server starts """
+        for path in reversed(self._month_files()):
+            with open(path, 'rb') as file:
+                start = max(0, file.seek(0, os.SEEK_END) - MAX_TAIL_BYTES)
+                file.seek(start)
+                lines = file.read().decode('utf-8', errors='replace').split('\n')
+            # The first line is the columns, or a part of a row before the start, and the last one
+            # is empty, or a part of a row that was being written when its server stopped
+            for line in reversed(lines[1:-1]):
+                event = self._parse_row(line)
+                if event:
+                    return event
+        return None
+
+    def _month_files(self) -> list:
+        """ Return the paths of the events files of the log, from the oldest month to the newest """
+        pattern = os.path.join(glob.escape(self.folder), f'log-{"[0-9]" * 6}-{self.kind}.tsv')
+        return sorted(glob.glob(pattern))
+
+    def _parse_row(self, line: str) -> dict | None:
+        """ Return the event of a row of an events file, with its data parsed, or None if the row
+        does not have the columns of the log """
+        cells = line.split('\t')
+        if len(cells) != len(self.columns):
+            return None
+        event = dict(zip(self.columns, map(TsvLog.parse_cell, cells)))
+        event['data'] = TsvLog.parse_data(event.get('data'))
+        return event
 
     def read_code(self, time: str, src) -> dict | None:
         """ Return the files of a solution ({name: code}, in their order) that src, from the data

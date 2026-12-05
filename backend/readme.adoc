@@ -173,6 +173,8 @@ make stop                             # a server started with make server
 
 Before stopping a backend in production, remove it from `BACKENDS` of the frontend and restart the frontend, so no runs are sent to it.
 
+A stop or a restart waits for the runs in progress to end, so the students get their results, up to the time that the backend writes in its log when it starts (90 seconds with the default `MAX_TOTAL_DURATION`). The service waits up to 180 seconds (`TimeoutStopSec` of `vygoj-backend.service`): with a larger `MAX_TOTAL_DURATION`, raise it above the time of the log. The log of the solutions in `data/log/` has a `start` line when the backend starts and a `stop` line when it stops in order, so a `start` without a `stop` before it tells that the backend was killed (e.g. for lack of memory) or that its computer stopped.
+
 If the backend stops during a run, its container may remain. The service removes them when it stops; otherwise, remove them with:
 
 [source,sh]

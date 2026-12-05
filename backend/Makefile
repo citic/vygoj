@@ -11,6 +11,9 @@ WORKERS=2# Number of gunicorn workers
 THREADS=$(shell expr $(RUNS) + 1)
 # Send the print() output of the backend to the error log
 GUNICORN_FLAGS+=--capture-output
+# Settings and hooks of gunicorn (make server and make service): a stop waits for the runs in
+# progress, and the run log gets the start and stop events. The path is relative to src/
+GUNICORN_FLAGS+=--config gunicorn_conf.py
 TEST_DEPS=pytest~=9.0# Development tools, installed only by test, not needed to run the server
 # Lint also checks the tests, but not the solutions of tests/cases, which are data
 PYLINT_SRC+=$(wildcard tests/*.py)

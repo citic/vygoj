@@ -112,7 +112,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | Module | What it checks
 
 | `test_units.py`
-| Functions without database: limits of runs, the sanitizer of statements, configuration files of course repos (YAML without aliases nor tags, sizes, links), safe URLs, folders of users and repos, SSH URLs, codes of sections, and cells of the log.
+| Functions without database: limits of runs, the sanitizer of statements, configuration files of course repos (YAML without aliases nor tags, sizes, links), safe URLs, folders of users and repos, SSH URLs, codes of sections, cells of the log, and the check of the start (the limits of the backends, and its file).
 
 | `test_security.py`
 | Headers and CSP, HTTPS, the session cookie, the CSRF token of every POST route (it walks the routes of the application), the routes of each role, the files of course repos that are served, sizes of requests, and identifiers out of range.
@@ -121,7 +121,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | Login and logout, limits of failed logins, suspended and deleted users, sessions that end when their user changes, preferences with the change of the password, and the language of the interface.
 
 | `test_admin.py`
-| The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, and the forms of single sign-on providers.
+| The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, the forms of single sign-on providers, and the Reports page with its tile.
 
 | `test_sso.py`
 | Logins with a provider: who logs in, who is linked by email, who is created, and who is rejected.
@@ -136,7 +136,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The Repositories section: SSH keys, origins, the jobs of the student repo (one of them in its own process, as in the server), and the clones and pulls of professor repos.
 
 | `test_activity_log.py`
-| Events and cells written by clients, the archives of the log and of the submissions, and `manage.py`.
+| Events and cells written by clients, the archives of the log and of the submissions, the last event of the log, `manage.py`, and gunicorn: the `stop` event, and the marker of the running server, also of one that is killed.
 
 | `test_database.py`
 | The migrations both ways on another empty database, that the models need no new migration (`flask db check`), the names of the constraints, and the deletion of the data of users.

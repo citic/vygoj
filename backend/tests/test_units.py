@@ -8,20 +8,24 @@ import concurrent.futures
 import contextlib
 import json
 import math
+import os
 import time
 import unittest.mock
 
 import docker
+import gunicorn.app.base
 import pytest
 import vyg
 
 import cpu_meter
+import gunicorn_conf
 import main
 import run_log
 import run_slots
 import settings
 from bounded_output import MAX_OUTPUT_BYTES, TRUNCATED_MARK, BoundedOutput
 from container import KILLED_EXIT_CODE, TIMEOUT_EXIT_CODE, Container
+from deadline import DEADLINE_GRACE
 from errors import FailedSolution, InvalidSubmission
 from execution import Execution
 from language import ALECCI_STATUS, LANGUAGES
@@ -648,3 +652,49 @@ def test_runs_from_environment(monkeypatch, value:str, runs:int):
         assert stop.value.code == run_slots.INVALID_RUNS_STATUS
     else:
         assert run_slots.runs_from_environment() == runs
+
+def test_gunicorn_waits_for_the_runs(log_events, monkeypatch):
+    """ A stop of gunicorn waits for the runs in progress: their total time, the watchdog that
+    kills their container, and 10 seconds more, which gunicorn tells when it starts. The run log
+    gets the start event when gunicorn listens, with the limits and the slots of runs, and the
+    stop event when it stops in order, only after a start """
+    assert gunicorn_conf.graceful_timeout == math.ceil(MAX_TOTAL_DURATION) + DEADLINE_GRACE + 10
+    server = unittest.mock.Mock()
+    gunicorn_conf.on_starting(server)
+    server.log.info.assert_called_once_with('A stop waits up to %s seconds for the runs in '
+        'progress', gunicorn_conf.graceful_timeout)
+    monkeypatch.setitem(gunicorn_conf.STATE, 'started', False)
+    monkeypatch.setenv('VYGOJ_VERSION', '0.4.0')
+    monkeypatch.setenv('VYGOJ_RUNS', '3')
+    monkeypatch.delenv('VYGOJ_COMMIT', raising=False)
+    gunicorn_conf.on_exit(server)
+    assert not log_events()
+    gunicorn_conf.when_ready(server)
+    gunicorn_conf.on_exit(server)
+    start, stop = log_events()
+    assert (start['event'], start['frontend'], stop['event']) == ('start', '', 'stop')
+    assert start['data'] == {'version': '0.4.0', 'commit': '', 'runs': 3,
+        'limits': {name: config[name] for name in LIMITS}}
+    assert stop['data']['version'] == '0.4.0' and isinstance(stop['data']['uptime'], int)
+
+class GunicornConfig(gunicorn.app.base.Application):
+    """ The settings that gunicorn reads from gunicorn_conf.py, without the command line nor the
+    app, as make server and make service pass it """
+
+    def load_config(self):
+        """ Read the settings of gunicorn_conf.py, as gunicorn does with --config """
+        self.load_config_from_file(os.path.join(settings.APP_PATH, 'src', 'gunicorn_conf.py'))
+
+    def init(self, parser, opts, args):
+        """ The command line is not read """
+
+    def load(self):
+        """ The app is not loaded """
+
+def test_gunicorn_reads_its_settings():
+    """ gunicorn accepts gunicorn_conf.py: it reads as settings the names of the module that are
+    settings of gunicorn, which would stop it with an invalid value """
+    settings_ = GunicornConfig().cfg
+    assert settings_.graceful_timeout == gunicorn_conf.graceful_timeout
+    assert all(getattr(settings_, hook).__name__ == hook
+        for hook in ('on_starting', 'when_ready', 'on_exit'))

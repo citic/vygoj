@@ -18,17 +18,22 @@
 {%- block main %}
       <main class="reports">
         {#- Each section folds when its title is clicked, as the sections of the other pages. The
-            check of the backends when the frontend started (reports.py): the reports of the check
-            itself, and a row per backend with its version and the reports of its limits #}
+            check of the start of the frontend (reports.py): the reports of the check itself, and
+            whether the frontend stopped in order before the start #}
+        <details id="frontend_reports" open>
+          <summary><h2>{{ _('Frontend') }}</h2></summary>
+{%- if it.check.time %}
+          <p class="check_time">{{ _('Checked when the frontend started, on %(time)s. The reports remain until it starts again.', time=it.check.time.replace('T', ' ')) }}</p>
+{%- endif %}
+          <ul class="message_log">
+{{- report_items(it.check.texts + it.check.frontend.texts, _('No abnormal stop was found before this start.')) }}
+          </ul>
+        </details>
+        {#- A row per backend checked at the start, with its version and the reports of its limits #}
         <details id="backend_reports" open>
           <summary><h2>{{ _('Backends') }}</h2></summary>
 {%- if it.check.time %}
-          <p class="check_time">{{ _('Checked when the frontend started, on %(time)s. The reports remain until it starts again: give the frontend and the backends the same limits in their config.py, and start them again.', time=it.check.time.replace('T', ' ')) }}</p>
-{%- endif %}
-{%- if it.check.texts %}
-          <ul class="message_log">
-{{- report_items(it.check.texts) }}
-          </ul>
+          <p class="limits_advice">{{ _('Give the frontend and the backends the same limits in their config.py, and start them again.') }}</p>
 {%- endif %}
 {%- if it.check.backends %}
           <table class="data_table">

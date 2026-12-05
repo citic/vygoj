@@ -1,6 +1,7 @@
 """ Activity log: the events of the requests, cells that clients write, the archives of the log and
-of the submissions that administrators download, and the commands of manage.py. See "Activity log"
-in design/readme.adoc """
+of the submissions that administrators download, the last event of the log, the commands of
+manage.py, and gunicorn: the stop event, and the marker of the running server, which a start after
+a frontend that did not stop in order reports. See "Activity log" in design/readme.adoc """
 import datetime
 import io
 import json
@@ -17,12 +18,14 @@ import pytest
 
 import conftest
 import support
+import vyg
 import activity_log
 import gunicorn_conf
 import manage
 from db import db
 from limits import Limits
-from reports import OFFLINE_WAIT
+from reports import OFFLINE_WAIT, StartCheck
+from server_marker import MAX_MARKER_BYTES, ServerMarker
 from users import LoginAttempt, User
 
 app = conftest.app
@@ -223,8 +226,8 @@ def test_manage_check_backends(data_folder, log_events):
     assert process.returncode == 0, process.stderr
     assert process.stderr.splitlines()[-1] == ('error: backend http://backend.invalid:9090: The '
         'backend did not answer its status.')
-    assert 'manage: 1 backends checked: 1 errors, 0 warnings' in process.stdout
-    report = json.loads((data_folder / 'reports' / 'backends.json').read_text())
+    assert 'manage: frontend and 1 backends checked: 1 errors, 0 warnings' in process.stdout
+    report = json.loads((data_folder / 'reports' / 'start.json').read_text())
     assert [(backend['uri'], backend['online'], backend['reports']) for backend in
         report['backends']] == [('http://backend.invalid:9090', False, [{ 'code': 'offline' }])]
     start = log_events('start')[0]['data']
@@ -242,37 +245,124 @@ def test_manage_usage(database, monkeypatch, capsys, args):
     assert manage.main() == 2
     assert 'Usage' in capsys.readouterr().err
 
+def test_last_event_of_the_log(tmp_path):
+    """ The last event of the log is the last complete row of the newest month with events: a row
+    cut when its server stopped, and a month with only its columns, are skipped. A log without
+    events has none """
+    log = vyg.TsvLog(str(tmp_path), activity_log.COLUMNS)
+    assert log.last_event() is None
+    november = datetime.datetime(2026, 11, 30, 23, 59, tzinfo=datetime.timezone.utc)
+    log.write({ 'event': 'login', 'user': 'ann' }, november)
+    log.write({ 'event': 'run_new', 'user': 'ann', 'data': { 'language': 'C' } }, november)
+    with open(tmp_path / 'log-202611-events.tsv', 'a', encoding='utf-8') as file:
+        file.write('2026-11-30 23:59:59.000\tcut-guid\tann\ts')
+    (tmp_path / 'log-202612-events.tsv').write_text('\t'.join(activity_log.COLUMNS) + '\n')
+    last = log.last_event()
+    assert (last['event'], last['time'], last['data']) == (
+        'run_new', '2026-11-30 23:59:00.000', { 'language': 'C' })
+    log.write({ 'event': 'logout', 'user': 'ann', 'guid': 'the-guid' },
+        datetime.datetime(2026, 12, 1, tzinfo=datetime.timezone.utc))
+    assert log.last_event()['guid'] == 'the-guid'
+
+def test_last_event_reads_the_end_of_a_large_log(tmp_path, monkeypatch):
+    """ The last event is found in the end of a large file, whose first line there is a part of a
+    row """
+    monkeypatch.setattr('vyg.tsv_log.MAX_TAIL_BYTES', 300)
+    log = vyg.TsvLog(str(tmp_path), activity_log.COLUMNS)
+    for number in range(100):
+        log.write({ 'event': 'visit', 'path': f'/page/{number}' })
+    assert (tmp_path / os.listdir(tmp_path)[0]).stat().st_size > 3000
+    assert log.last_event()['path'] == '/page/99'
+
+def test_marker_of_the_running_server(data_folder):
+    """ The marker of a running server is locked while it runs: a check meanwhile does not take
+    it. A stop in order removes it, and the next start finds none """
+    marker = ServerMarker(str(data_folder))
+    assert marker.write('2026-12-04 10:00:00.000')
+    assert not ServerMarker(str(data_folder)).write('2026-12-04 10:05:00.000')
+    assert ServerMarker(str(data_folder)).take() is None
+    assert json.loads((data_folder / 'running.json').read_text()) == {
+        'time': '2026-12-04 10:00:00.000' }
+    marker.remove()
+    marker.remove()
+    assert not (data_folder / 'running.json').exists()
+    assert ServerMarker(str(data_folder)).take() is None
+
+def test_marker_of_a_server_that_did_not_stop(data_folder):
+    """ A marker without its lock is the start of a server that did not stop in order: the check
+    takes it once, and keeps the time of the start """
+    marker = ServerMarker(str(data_folder))
+    assert marker.write('2026-12-04 10:00:00.000')
+    # The system releases the lock when the process ends, as when it is killed
+    os.close(marker.descriptor)
+    assert ServerMarker(str(data_folder)).take() == { 'time': '2026-12-04 10:00:00.000' }
+    assert ServerMarker(str(data_folder)).take() is None
+
+@pytest.mark.parametrize('content', [b'', b'{"time": "2026-12', b'[]', b'{"time": 5}',
+    b'{"time": ""}' + b' ' * MAX_MARKER_BYTES, b'\xff'])
+def test_marker_cut_or_invalid(data_folder, content: bytes):
+    """ A marker that was cut, e.g. by a power failure while it was written, or edited by hand,
+    still tells that the server did not stop in order, without the time of its start """
+    data_folder.mkdir()
+    (data_folder / 'running.json').write_bytes(content)
+    assert ServerMarker(str(data_folder)).take() == { 'time': '' }
+    assert not (data_folder / 'running.json').exists()
+
+def test_previous_stop_reports_the_last_event(data_folder):
+    """ A start after a frontend that did not stop in order reports the time of its start, and the
+    last event of the activity log, where the administrators look for the cause; without events,
+    their cells are not known. A frontend that stopped in order gives no report """
+    with app.app_context():
+        assert not StartCheck.previous_stop()
+        data_folder.mkdir()
+        (data_folder / 'running.json').write_text('{"time": "2026-12-04 10:00:00.000"}')
+        [report] = StartCheck.previous_stop()
+        assert report == { 'code': 'abnormal_stop', 'time': '2026-12-04 10:00:00.000',
+            'last_time': '?', 'last_event': '?', 'last_guid': '?' }
+        activity_log.log_event('login', { 'source': 'password' }, user='ann')
+        activity_log.log_event('logout', user='ann', guid='the-last-guid')
+        (data_folder / 'running.json').write_text('{"time": "2026-12-04 11:00:00.000"}')
+        [report] = StartCheck.previous_stop()
+        assert (report['time'], report['last_event'], report['last_guid']) == (
+            '2026-12-04 11:00:00.000', 'logout', 'the-last-guid')
+        assert report['last_time'] == list(activity_log.read_events(
+            activity_log.log_folder()))[-1]['time']
+        assert not StartCheck.previous_stop()
+
 def free_port() -> int:
     """ Return a TCP port of this computer that no process listens to now """
     with socket.socket() as probe:
         probe.bind(('127.0.0.1', 0))
         return probe.getsockname()[1]
 
-def wait_for_port(port: int, timeout: float):
-    """ Wait until a process listens to the TCP port of this computer, or raise TimeoutError """
+def gunicorn_process(data_folder, **options) -> subprocess.Popen:
+    """ Start gunicorn with gunicorn_conf.py, as make server and make service do """
+    return subprocess.Popen([sys.executable, '-m', 'gunicorn', '-w', '1', '--bind',
+        f'127.0.0.1:{free_port()}', '--config', 'gunicorn_conf.py', 'main:app'],
+        cwd=conftest.SOURCE_FOLDER, stderr=subprocess.PIPE, text=True,
+        env={ **process_environment(data_folder), 'VYGOJ_VERSION': '0.9.1' }, **options)
+
+def wait_for_marker(data_folder, process: subprocess.Popen, timeout: float):
+    """ Wait until gunicorn wrote the marker of the running server, which it writes when it
+    listens, or raise TimeoutError """
     deadline = time.monotonic() + timeout
-    while True:
-        try:
-            with socket.create_connection(('127.0.0.1', port), timeout=1):
-                return
-        except OSError:
-            if time.monotonic() > deadline:
-                raise
-            time.sleep(0.1)
+    while not (data_folder / 'running.json').exists():
+        if time.monotonic() > deadline or process.poll() is not None:
+            raise TimeoutError('gunicorn did not start')
+        time.sleep(0.1)
 
 def test_gunicorn_logs_its_stop(data_folder, log_events):
     """ gunicorn reads gunicorn_conf.py, as make server and make service run it: it tells when it
-    starts how long a stop waits for the runs in progress, and a stop in order (SIGTERM, as make
-    stop and systemd send) logs the stop event """
+    starts how long a stop waits for the runs in progress, writes the marker of the running server,
+    and a stop in order (SIGTERM, as make stop and systemd send) logs the stop event and removes the
+    marker, so the next start reports nothing """
     with app.app_context():
         assert gunicorn_conf.graceful_timeout == math.ceil(Limits.max_backend_wait()) + 10
-    port = free_port()
-    with subprocess.Popen([sys.executable, '-m', 'gunicorn', '-w', '1', '--bind',
-            f'127.0.0.1:{port}', '--config', 'gunicorn_conf.py', 'main:app'],
-            cwd=conftest.SOURCE_FOLDER, stderr=subprocess.PIPE, text=True,
-            env={ **process_environment(data_folder), 'VYGOJ_VERSION': '0.9.1' }) as process:
+    with gunicorn_process(data_folder) as process:
         try:
-            wait_for_port(port, 30)
+            wait_for_marker(data_folder, process, 30)
+            with app.app_context():
+                assert not StartCheck.previous_stop()
             process.send_signal(signal.SIGTERM)
             errors = process.communicate(timeout=30)[1]
         finally:
@@ -282,6 +372,28 @@ def test_gunicorn_logs_its_stop(data_folder, log_events):
         in errors)
     [stop] = log_events('stop')
     assert stop['data']['version'] == '0.9.1' and isinstance(stop['data']['uptime'], int)
+    assert not (data_folder / 'running.json').exists()
+
+def test_gunicorn_killed_is_reported(data_folder, log_events):
+    """ A frontend that is killed (kill -9, out of memory) logs no stop, and its marker remains:
+    the next start reports it, with the time when it started """
+    with gunicorn_process(data_folder, start_new_session=True) as process:
+        try:
+            wait_for_marker(data_folder, process, 30)
+            started = json.loads((data_folder / 'running.json').read_text())['time']
+            # The master and its worker, as the out-of-memory killer or systemd would
+            os.killpg(process.pid, signal.SIGKILL)
+            process.communicate(timeout=30)
+        finally:
+            process.kill()
+    with app.app_context():
+        # The worker holds the lock of the marker until it ends, a moment after the master
+        deadline = time.monotonic() + 10
+        while not (reports := StartCheck.previous_stop()) and time.monotonic() < deadline:
+            time.sleep(0.1)
+    assert [(report['code'], report['time']) for report in reports] == [
+        ('abnormal_stop', started)]
+    assert not log_events('stop') and not (data_folder / 'running.json').exists()
 
 def test_runs_arrived_at_the_end_of_a_month(runs, monkeypatch, data_folder):
     """ A run is in the files of the month when it arrived, though its result comes later """

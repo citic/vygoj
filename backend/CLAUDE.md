@@ -51,8 +51,15 @@ JSON. It must assume that every submitted program is malicious.
   the `Makefile`, passed in `VYGOJ_RUNS`): a lock file per slot in `data/slots/` (`flock`),
   shared by the workers and their threads (see "Slots of runs" in `design/readme.adoc`).
 - `src/run_log.py`: log of every submission received and its verdict (`data/log/log-*-runs.tsv`, a
-  `vyg.TsvLog`), with the context the frontend sends (user, course, material, guid of its run).
+  `vyg.TsvLog`), with the context the frontend sends (user, course, material, guid of its run),
+  and the `start` and `stop` events of the server.
   Document new columns and data fields in the "Run log" section of `design/readme.adoc`.
+- `src/gunicorn_conf.py`: settings and hooks of gunicorn (`make server`, `make service`), run in
+  its master process before it forks the workers, so it imports no module that uses Docker:
+  `graceful_timeout`, so a stop waits for the runs in progress, and the `start` (`when_ready`)
+  and `stop` (`on_exit`) events of the run log. gunicorn reads every name of the module that is
+  one of its settings as that setting, so import modules, not names that may collide (e.g.
+  `config`): `import settings`, then `settings.config`.
 - `tests/`: automated tests with pytest (configured in `pytest.ini`), described in "Tests" of
   `design/readme.adoc`. `conftest.py` has the fixtures: `client` (Flask test client), `judge`
   (runs a solution through `/run` in a real container), and a temporary run log. `cases/` has a
@@ -64,7 +71,8 @@ JSON. It must assume that every submitted program is malicious.
 The common `make` rules (root `CLAUDE.md`) serve the backend on `0.0.0.0:9090`. This `Makefile`
 adds `docker` to `DEPS`, judges up to `RUNS` (8) runs at the same time, with 2 workers of
 `RUNS` + 1 threads (so each worker always answers `/status` and rejects the runs beyond `RUNS`),
-and appends `--capture-output` to `GUNICORN_FLAGS` so `print` output goes to `data/error.log`.
+and appends `--capture-output` to `GUNICORN_FLAGS` so `print` output goes to `data/error.log`,
+and `--config gunicorn_conf.py`.
 `make server` and `make service` first run `docker-check`, which imports `container.py` to stop
 before starting gunicorn without Docker.
 

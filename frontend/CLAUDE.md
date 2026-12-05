@@ -13,9 +13,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   the file of `VYGOJ_CONFIG`), for `main.py` and for `src/gunicorn_conf.py`.
 - `src/gunicorn_conf.py`: settings and hooks of gunicorn (`make server`, `make service`), run in
   its master process, which does not load the app: `graceful_timeout`, so a stop waits for the
-  runs in progress (`Limits.max_backend_wait()`), and the `stop` event of the activity log
+  runs in progress (`Limits.max_backend_wait()`), the marker of the running server
+  (`when_ready`), and the `stop` event of the activity log and the removal of the marker
   (`on_exit`). Keep it free of imports that open connections or start threads: its modules load
   before gunicorn forks the workers.
+- `src/server_marker.py`: `ServerMarker`, `DATA_FOLDER/running.json`, which gunicorn writes when
+  it listens and keeps locked with `flock` while it runs; a stop in order removes it. A marker
+  without its lock is a frontend that did not stop in order, which `manage.py check-backends`
+  takes and reports (see "Stops of the frontend" in `design/readme.adoc`).
 - `src/users.py`: users (`User`, their roles, `has_role()`, and the size of their student repo,
   stored after each run), their progress (`Progress`), the limits of login attempts
   (`LoginAttempt`), the language of the interface, and `require_login()`, which sends visitors
@@ -86,11 +91,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   whose defaults are the ones of the backends; see "Sizes" in `design/readme.adoc`.
 - `src/reports.py`: the reports of the administrators (`/admin/reports`, `ReportController`, and
   the Reports tile of the home page, colored by the worst one, with their count in a badge).
-  `BackendCheck` asks the backends for their status before the servers start
-  (`manage.py check-backends`, run by `make`), compares their limits with the settings of
-  `config.py` (`BACKEND_LIMITS`: a backend that accepts less is an error, more a warning), and
-  keeps the check in `DATA_FOLDER/reports/backends.json` until the next start; the page adds the
-  disk (`DiskReport`). See "Limits of the backends" in `design/readme.adoc`.
+  `StartCheck` runs before the servers start (`manage.py check-backends`, run by `make`): it
+  reports a frontend that did not stop in order after its last start (`abnormal_stop`, with the
+  last event of the activity log), asks the backends for their status, compares their limits
+  with the settings of `config.py` (`BACKEND_LIMITS`: a backend that accepts less is an error,
+  more a warning), and keeps the check in `DATA_FOLDER/reports/start.json` until the next start;
+  the page adds the disk (`DiskReport`). See "Limits of the backends" and "Stops of the frontend"
+  in `design/readme.adoc`.
 - `src/sso.py`: single sign-on with OpenID Connect providers (Authlib). `SsoProvider` model
   (`sso_providers` table, configured by administrators in `/admin/users`; client secrets are in
   `SSO_CLIENT_SECRETS` of `config.py`, never in the database), `UserIdentity` (`user_identities`:
@@ -212,10 +219,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`. `bare-repos`
   converts once the clones of professor repos made before they were bare, keeping the commits of
   their sections (to remove when every server converted them). `check-backends`
-  compares the limits of the backends with `config.py` (`reports.py`) and logs the `start` event
-  with both; `make` runs it before the servers start, and it returns 0 even with errors. Their
-  logic is in `users.py`, `activity_log.py`, `repo_jobs.py`, and `reports.py`, so the web
-  application can reuse it.
+  reports a frontend that did not stop in order, compares the limits of the backends with
+  `config.py` (`reports.py`), and logs the `start` event with both; `make` runs it before the
+  servers start, and it returns 0 even with errors. Their logic is in `users.py`,
+  `activity_log.py`, `repo_jobs.py`, and `reports.py`, so the web application can reuse it.
 - `templates/`: Jinja2 templates. `base.html` is the layout; pages extend it and fill blocks.
   Views pass data to templates in a single `it` object.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and
