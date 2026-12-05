@@ -14,8 +14,8 @@ from repos.student_repo import StudentRepo
 from reports import Reports
 from users import Progress, User, has_role
 
-# Versions of a course kept in the cache of each worker: the main branch of its repo and the
-# commits of its sections. The oldest one loaded is dropped first
+# Versions of a course kept in the cache of each worker: the last pull of the main branch of its
+# repo and the commits of its sections. The oldest one loaded is dropped first
 MAX_CACHED_VERSIONS = 8
 
 # The threads of a gunicorn worker share the cache of courses. The lock prevents two threads from
@@ -26,36 +26,31 @@ class CourseController:
     """ Manages the courses that professors prepare and that students enter. Each user sees a
     version of a course: its professor and administrators the main branch of its repo, and its
     students the commit of their section (section_controller.py) """
-    # Cache of the loaded courses, as {(name, folder, commit): vyg.Course}. Each gunicorn worker is
-    # a separate process with its own cache, so do not read it directly, use load_course(): the
+    # Cache of the loaded courses, as {(name, commit): vyg.Course}. Each gunicorn worker is a
+    # separate process with its own cache, so do not read it directly, use load_course(): the
     # commit of the course or of the section tells when a pull or an update in another process
-    # changed it. The folder is part of the key because problems load their files later from it:
-    # the clone has the main branch, and each snapshot the commit of some sections
+    # changed it. Problems load their files later from the same commit of the clone
     all_courses = {}
 
     @staticmethod
     def load_course(repo_course: RepoCourse, section: CourseSection = None) -> vyg.Course | None:
-        """ Return the course in the main branch of its clone, or in the snapshot of the commit of
-        the section, from the cache if it has it, with the commit and the repo of that version.
+        """ Return the course in the last pull of the main branch of its clone, or in the commit
+        of the section, from the cache if it has it, with the commit and the repo of that version.
         Return None if it cannot be loaded """
-        try:
-            if section is None:
-                commit, folder = repo_course.commit, repo_course.repo.clone().path
-            else:
-                commit = section.commit
-                folder = repo_course.repo.add_snapshot(commit)
-        except (CloneError, GitError, OSError, ValueError):
-            app.logger.exception('could not prepare the snapshot of %s', repo_course.name)
-            return None
-        key = (repo_course.name, folder, commit)
+        commit = repo_course.commit if section is None else section.commit
+        key = (repo_course.name, commit)
         cached = CourseController.all_courses.get(key)
         if cached:
             return cached
+        folder = repo_course.repo.clone().path
         try:
-            course = parse_courses(CourseRepo(folder).read_catalog(), folder)[0].get(
+            course = parse_courses(CourseRepo(folder).read_catalog(commit), folder)[0].get(
                 repo_course.name)
         except CloneError:
-            app.logger.warning('could not read the courses of %s', folder)
+            app.logger.warning('could not read the courses of %s in %s', folder, commit)
+            return None
+        except (GitError, ValueError):
+            app.logger.exception('could not read the courses of %s in %s', folder, commit)
             return None
         if course:
             course.commit = commit

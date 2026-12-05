@@ -19,7 +19,7 @@ from courses.repo_course import RepoCourse
 from db import db
 from repos import professor_repo, repo_jobs
 from repos.disk_space import RepoQuota, pack_student_repo
-from repos.git_repo import GitRepo, folder_size
+from repos.git_repo import GitRepo, folder_size, is_bare_repo
 from repos.professor_repo import ProfessorRepo
 from repos.repo_jobs import RepoJob
 from repos.student_repo import StudentRepo
@@ -439,7 +439,7 @@ def fixture_remote(tmp_path, professor, monkeypatch):
     support.git(str(path), 'add', '--all')
     support.git(str(path), 'commit', '--quiet', '-m', 'Courses')
     monkeypatch.setattr(professor_repo, 'REMOTE_OPTIONS', ('-c', 'protocol.allow=always',
-        '-c', 'core.symlinks=false', '-c', 'submodule.recurse=false'))
+        '-c', 'submodule.recurse=false'))
     with app.app_context():
         db.session.add(ProfessorRepo(user_id=professor.id, url=str(path), folder='courses'))
         db.session.commit()
@@ -451,27 +451,30 @@ def job_state(kind: str = 'pull', username: str = 'prof', repo_id: int = 1) -> d
         return RepoJob(username, kind, repo_id).state()
 
 def test_clone_and_pull(remote, run_job, data_folder):
-    """ A pull job clones the repo, finds its courses, and later pulls its changes as they are in
-    the remote. Symbolic links are checked out as plain files """
+    """ A pull job clones the repo as a bare repo, finds its courses, and later pulls its changes
+    as they are in the remote, also after a push with force. Nothing is checked out, so symbolic
+    links committed to the repo are never files of the server """
     assert repo_size() is None
     assert run_job('prof', 'pull', 1) == 0
     assert job_state() | { 'started': 0, 'finished': 0 } == { 'state': 'done', 'started': 0,
         'finished': 0, 'message': 'cloned', 'courses': 1, 'skipped': [], 'invalid': 0 }
     clone = data_folder / 'user' / 'prof' / 'courses'
-    assert (clone / 'intro' / 'sum' / 'problem.md').is_file()
+    assert is_bare_repo(str(clone)) and not (clone / 'intro').exists()
+    assert support.git(str(clone), 'show', 'main:intro/sum/problem.md') == \
+        support.SAMPLE_FILES['intro/sum/problem.md'].strip()
     size = repo_size()
     assert size == folder_size(str(clone)) > 0
     os.symlink('/etc/passwd', remote / 'passwd')
     (remote / 'vygoj.json').write_text('{"c": {"type": "course", "name": "CI0113",'
         ' "contents": []}}')
     support.git(str(remote), 'add', '--all')
-    support.git(str(remote), 'commit', '--quiet', '-m', 'Other course')
-    (clone / 'local.txt').write_text('a file that is not in the repo')
+    support.git(str(remote), 'commit', '--quiet', '--amend', '-m', 'Other course')
     assert run_job('prof', 'pull', 1) == 0
     assert job_state()['message'] == 'pulled'
     assert repo_size() == folder_size(str(clone)) > size
-    assert not (clone / 'passwd').is_symlink() and (clone / 'passwd').read_text() == '/etc/passwd'
-    assert not (clone / 'local.txt').exists()
+    assert support.git(str(clone), 'rev-parse', 'main') == support.git(str(remote), 'rev-parse',
+        'main')
+    assert not (clone / 'passwd').exists()
     with app.app_context():
         assert [course.name for course in RepoCourse.all_courses()] == ['CI0113']
 
@@ -524,10 +527,10 @@ def test_clone_does_not_follow_a_link(remote, run_job, data_folder, tmp_path):
     assert not list(elsewhere.iterdir())
 
 def test_git_runs_without_hooks_of_the_repo(remote, run_job, data_folder, tmp_path):
-    """ Hooks of a clone never run """
+    """ Hooks of a clone never run, e.g. the one of the refs that a pull changes """
     run_job('prof', 'pull', 1)
     marker = tmp_path / 'hook_ran'
-    hook = data_folder / 'user' / 'prof' / 'courses' / '.git' / 'hooks' / 'post-checkout'
+    hook = data_folder / 'user' / 'prof' / 'courses' / 'hooks' / 'reference-transaction'
     hook.parent.mkdir(exist_ok=True)
     hook.write_text(f'#!/bin/sh\ntouch {marker}\n')
     hook.chmod(0o755)

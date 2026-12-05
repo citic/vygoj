@@ -97,7 +97,8 @@ These are the limits of a run, and constants of each layer control them (<<tbl_s
 | —
 | `MAX_EXCERPT_SIZE` (16 KiB per file) +
 `MAX_PAGE_TESTS_SIZE` (1 MiB of excerpts) +
-the statement and the initial code of ①
+the statement and the initial code of ① +
+`MAX_MEDIA_FILE_SIZE` (16 MiB per image or video of the statement)
 | —
 | —
 

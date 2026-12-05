@@ -3,7 +3,6 @@ cookie, the CSRF token of every POST request, the pages of each role, the files 
 that are served, the size of requests, and identifiers out of range. See "Security" in
 design/readme.adoc """
 import json
-import os
 
 import pytest
 from werkzeug.routing import IntegerConverter, PathConverter
@@ -203,16 +202,33 @@ def test_problem_files_are_images_and_videos(enrolled):
             url = f'/problem/CI0112/{problem}/files/{path}'
             assert enrolled.get(url).status_code == 404, url
 
-def test_problem_files_follow_links_only_inside_the_problem(enrolled, course_repo, tmp_path):
-    """ A symbolic link committed to a repo that points out of the folder of the problem is not
-    served, even to another problem of the course """
+def test_problem_files_never_follow_links(enrolled, course_repo, tmp_path):
+    """ A symbolic link committed to a repo is never served, whether it points out of the repo,
+    to another problem of the course, or to a file of the same problem """
     secret = tmp_path / 'secret.png'
     secret.write_bytes(b'secret')
-    os.symlink(secret, os.path.join(course_repo.path, 'intro/picture/img/out.png'))
-    os.symlink(os.path.join(course_repo.path, 'img/course.svg'),
-        os.path.join(course_repo.path, 'intro/picture/img/course.svg'))
-    assert enrolled.get('/problem/CI0112/picture/files/img/out.png').status_code == 404
-    assert enrolled.get('/problem/CI0112/picture/files/img/course.svg').status_code == 404
+    course_repo.commit({}, links={ 'intro/picture/img/out.png': str(secret),
+        'intro/picture/img/course.svg': '../../../img/course.svg',
+        'intro/picture/img/b.png': 'a.png' })
+    for name in ('out.png', 'course.svg', 'b.png'):
+        assert enrolled.get(f'/problem/CI0112/picture/files/img/{name}').status_code == 404, name
+    assert enrolled.get('/course/CI0112/files/intro/picture/img/b.png').status_code == 404
+
+def test_files_are_read_from_git_into_memory(enrolled, course_repo, monkeypatch):
+    """ Files are served with the id of their object as ETag, so browsers ask for them again only
+    if they changed, and with ranges, so students can jump to any second of a video. Files larger
+    than MAX_MEDIA_FILE_SIZE are not served """
+    url = '/problem/CI0112/picture/files/img/a.png'
+    response = enrolled.get(url)
+    etag = response.headers['ETag']
+    assert response.status_code == 200 and response.data == b'\xc2\x89PNG fake image'
+    assert etag.strip('"') == support.git(course_repo.path, 'rev-parse',
+        'main:intro/picture/img/a.png')
+    assert enrolled.get(url, headers={ 'If-None-Match': etag }).status_code == 304
+    response = enrolled.get(url, headers={ 'Range': 'bytes=2-4' })
+    assert response.status_code == 206 and response.data == b'PNG'
+    monkeypatch.setitem(conftest.app.config, 'MAX_MEDIA_FILE_SIZE', 10)
+    assert enrolled.get(url).status_code == 404
 
 def test_course_files_are_images(enrolled):
     """ Only images of the course repo are served, with a strict CSP """

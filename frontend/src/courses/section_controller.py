@@ -21,7 +21,6 @@ from courses.repo_course import RepoCourse
 from db import db
 from forms import choices
 from repos.git_repo import GitError
-from repos.professor_repo import CloneError
 from users import MAX_PASSWORD_LENGTH, LoginAttempt, User, has_role
 
 # Numbers of the sections that the form of a new section offers at once, with up to 3 digits and
@@ -285,7 +284,7 @@ class SectionController:
     @staticmethod
     def update(section_id: int):
         """ Make the section show the last version of its course, the commit of the last pull of
-        its repo, and delete the snapshot of its old commit if no other section shows it """
+        its repo, and release its old commit if no other section shows it """
         section = SectionController.own_section(section_id)
         repo_course = section.course
         old_commit, new_commit = section.commit, repo_course.commit
@@ -298,7 +297,7 @@ class SectionController:
         elif SectionController.prepare(repo_course, new_commit):
             section.commit = new_commit
             db.session.commit()
-            SectionController.drop_snapshot(repo_course, old_commit)
+            SectionController.release(repo_course, old_commit)
             log_event('section_update', { 'section_id': section.id,
                 'commit': [old_commit, new_commit] }, course=repo_course.name)
             flask.flash(gettext('Section %(number)s of %(name)s updated.',
@@ -360,27 +359,28 @@ class SectionController:
 
     @staticmethod
     def prepare(repo_course: RepoCourse, commit: str) -> bool:
-        """ Check out the snapshot of the commit, so the students of the section see it. Return
-        False, with a message, if it could not be done """
+        """ Keep the commit in the clone of the repo of the course (CourseRepo.keep_commit()), so
+        the students of the section see it even after a pull that drops it. Return False, with a
+        message, if it could not be done """
         try:
-            repo_course.repo.add_snapshot(commit)
+            repo_course.repo.clone().keep_commit(commit)
             return True
-        except (CloneError, GitError, OSError, ValueError):
-            app.logger.exception('could not prepare the snapshot of %s', repo_course.name)
+        except (GitError, ValueError):
+            app.logger.exception('could not keep the commit %s of %s', commit, repo_course.name)
             flask.flash(gettext('The version of the course could not be prepared. Pull the'
                 ' repository and try again.'), 'error')
             return False
 
     @staticmethod
-    def drop_snapshot(repo_course: RepoCourse, commit: str):
-        """ Delete the snapshot of the commit if no section of the repo shows it anymore. A
-        failure is logged, and the snapshot stays on the disk """
+    def release(repo_course: RepoCourse, commit: str):
+        """ Release the commit if no section of the repo shows it anymore, so a pull may drop it
+        (CourseRepo.release_commit()). A failure is logged, and the clone keeps the commit """
         if CourseSection.shows_commit(repo_course.repo_id, commit):
             return
         try:
-            repo_course.repo.remove_snapshot(commit)
-        except (GitError, OSError, ValueError):
-            app.logger.exception('could not remove the snapshot %s of %s', commit,
+            repo_course.repo.clone().release_commit(commit)
+        except (GitError, ValueError):
+            app.logger.exception('could not release the commit %s of %s', commit,
                 repo_course.name)
 
     @staticmethod

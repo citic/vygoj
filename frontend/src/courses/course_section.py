@@ -75,8 +75,8 @@ NO_SECTION_CODE = '0000x00000'
 MAX_INSTITUTION_LENGTH = 128
 MAX_CAMPUS_LENGTH = 64
 MAX_COST = 10 ** 10 - 1
-# Sections that a course may have, so a professor cannot fill the database nor the disk with
-# snapshots of commits (repos/professor_repo.py)
+# Sections that a course may have, so a professor cannot fill the database nor the clone with refs
+# of commits (repos/professor_repo.py)
 MAX_SECTIONS_PER_COURSE = 100
 
 class CourseSection(db.Model):
@@ -194,7 +194,7 @@ class CourseSection(db.Model):
 
     @staticmethod
     def shows_commit(repo_id: int, commit: str) -> bool:
-        """ True if a section of a course of the repo shows the commit, so its snapshot is kept """
+        """ True if a section of a course of the repo shows the commit, so its clone keeps it """
         return db.session.scalar(db.select(CourseSection.id).join(RepoCourse)
             .where(RepoCourse.repo_id == repo_id, CourseSection.commit == commit)
             .limit(1)) is not None
@@ -282,6 +282,11 @@ def taken_numbers(section: CourseSection, numbers: list) -> list:
 SECTION_FIELDS = ('duration', 'weeks', 'year', 'term', 'start_date', 'end_date', 'archive_date',
     'institution', 'campus', 'campus_code', 'number', 'modality', 'self_enroll', 'manual_enroll',
     'cost', 'currency')
+
+def repo_commits(repo_id: int) -> list:
+    """ Return the commits that the sections of the courses of the repo show, sorted """
+    return db.session.scalars(db.select(CourseSection.commit).join(RepoCourse)
+        .where(RepoCourse.repo_id == repo_id).distinct().order_by(CourseSection.commit)).all()
 
 class Enrollment(db.Model):
     """ A student enrolled in a section. A user enrolls in only one section of each course, so the

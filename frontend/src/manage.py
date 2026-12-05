@@ -5,6 +5,7 @@
     python manage.py submissions output.zip              # the code of the runs, by submission
     python manage.py repo-job kind username [repo_id]    # a background job of a repo of a user
     python manage.py check-backends                      # the limits of the backends, at start
+    python manage.py bare-repos                          # convert the old clones, once
 
 admin creates an administrator, or resets the password of a user and makes it administrator. It
 runs in the server, so the first administrator, and one who lost their password, never depend on
@@ -16,8 +17,10 @@ the student repo of a user (solutions, history, or push), or on one of their pro
 given by its id (pull); the web application starts it in the background (see repo_jobs.py).
 check-backends compares the limits of the backends with config.py before the servers start (make
 runs it): it logs the start event with the limits of both, writes the errors and warnings to the
-standard error, and keeps them for the Reports page of the administrators. Their logic lives in
-users.py, activity_log.py, repo_jobs.py, and reports.py, so the web application may reuse it """
+standard error, and keeps them for the Reports page of the administrators. bare-repos converts the
+clones of professor repos made before clones were bare, once, when that version is deployed. Their
+logic lives in users.py, activity_log.py, repo_jobs.py, reports.py, and professor_repo.py, so the
+web application may reuse it """
 import getpass
 import sys
 
@@ -26,14 +29,17 @@ from werkzeug.security import generate_password_hash
 from db import db
 from activity_log import write_archive, log_event
 from courses.course_controller import CourseController
+from courses.course_section import repo_commits
 from main import app
+from repos.git_repo import GitError
+from repos.professor_repo import ProfessorRepo
 from repos.repo_jobs import RepoJob
 from reports import BackendCheck
 from users import (MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_LENGTH,
     LoginAttempt, User, sorted_roles)
 
 USAGE = ('Usage: python manage.py admin [username] | log output.zip'
-    ' | submissions output.zip | repo-job kind username [repo_id] | check-backends')
+    ' | submissions output.zip | repo-job kind username [repo_id] | check-backends | bare-repos')
 
 # Administrators ----------------------------------------------------------------------------------
 
@@ -113,6 +119,20 @@ def run_repo_job(kind: str = None, username: str = None, repo_id: str = None) ->
         return 2
     return job.run()
 
+def convert_repos() -> int:
+    """ Convert the clones of the professor repos made before clones were bare, keeping the
+    commits of their sections (ProfessorRepo.convert_clone()). Return the exit status: 1 if a clone
+    could not be converted """
+    # TODO(jhc): remove after every server converted its clones
+    status = 0
+    for repo in db.session.scalars(db.select(ProfessorRepo).order_by(ProfessorRepo.id)).all():
+        try:
+            result = repo.convert_clone(repo_commits(repo.id))
+        except (GitError, OSError) as error:
+            result, status = f'failed: {error}', 1
+        print(f'manage: {repo.user.username}/{repo.folder}: {result}')
+    return status
+
 # Backends ----------------------------------------------------------------------------------------
 
 def check_backends() -> int:
@@ -144,8 +164,9 @@ COMMANDS = {
     'submissions': lambda output=None: export_archive('submissions', output),
     'repo-job': run_repo_job,
     'check-backends': check_backends,
+    'bare-repos': convert_repos,
 }
-MAX_ARGUMENTS = { 'repo-job': 3, 'check-backends': 0 }
+MAX_ARGUMENTS = { 'repo-job': 3, 'check-backends': 0, 'bare-repos': 0 }
 
 def main() -> int:
     """ Run the subcommand of the command line. Return the exit status: 0 on success """

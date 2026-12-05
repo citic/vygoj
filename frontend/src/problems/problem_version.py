@@ -16,8 +16,8 @@ import os
 from flask import current_app as app
 
 import vyg
-from problems.problem_loader import ProblemLoader
-from repos.git_repo import COMMIT_PATTERN, USERS_FOLDER, GitError, GitRepo
+from problems.problem_loader import material_path
+from repos.git_repo import COMMIT_PATTERN, USERS_FOLDER, GitError, GitRepo, is_bare_repo
 
 # Longest problem_folder. The folders of course repos are untrusted and may be long, and a data too
 # long would replace the whole data of the event in the log
@@ -33,24 +33,11 @@ def problem_version(problem: vyg.Problem) -> dict:
         'course_commit': problem.get_course().commit, 'problem_commit': problem_commit(problem) }
     return { field: value for field, value in version.items() if value }
 
-def problem_path(problem: vyg.Problem) -> str | None:
-    """ Return the path of the problem folder relative to the root of its course repo, the same in
-    the clone and in the snapshots of sections (e.g. 1.5_pointer_arrays/median, or empty for the
-    root), or None if it is out of the repo. Repos may be symbolic links in development (e.g.
-    vygdata/user/jhc/pexercises), so real paths are compared """
-    if not ProblemLoader.is_inside_course(problem, problem.get_path()):
-        return None
-    path = os.path.relpath(os.path.realpath(problem.get_path()),
-        os.path.realpath(problem.get_course().folder))
-    if path.startswith('..') or os.path.isabs(path):
-        return None
-    return '' if path == '.' else path
-
 def problem_folder(problem: vyg.Problem) -> str | None:
     """ Return the folder of the problem as <user folder>/<repo>/<path>, or None if its course has
     no repo, the problem is out of it, or the folder is longer than MAX_PROBLEM_FOLDER """
     course = problem.get_course()
-    path = problem_path(problem)
+    path = material_path(problem)
     if not course.repo or path is None:
         return None
     folder = f'{course.repo}/{path}' if path else course.repo
@@ -64,7 +51,7 @@ def problem_commit(problem: vyg.Problem) -> str | None:
     """ Return the last commit that changed the folder of the problem, up to the commit of the
     version of its course, or None if it is not known """
     course = problem.get_course()
-    path = problem_path(problem)
+    path = material_path(problem)
     if path is None or not COMMIT_PATTERN.fullmatch(course.commit):
         return None
     return last_commit(os.path.realpath(course.folder), course.commit, path)
@@ -88,15 +75,16 @@ def problem_location(folder) -> tuple[str, str] | None:
     problem_folder read from the log, or None if it is not valid. Logs may be edited by hand, so
     it is checked as untrusted data: no part is empty, . or .., nor has a null character, the
     folders of the user and of the repo are not hidden, so the clone stays in its folder of
-    DATA_FOLDER/user, and the clone has a working tree (.git), so it is never a bare repo, such as
-    a student repo """
+    DATA_FOLDER/user, and the clone is a bare repo (is_bare_repo()) that is not the student repo of
+    the user, which is bare too (professor repos never take its name) """
     if not isinstance(folder, str) or len(folder) > MAX_PROBLEM_FOLDER or '\0' in folder:
         return None
     parts = folder.split('/')
     if (len(parts) < 2 or any(part in ('', '.', '..') for part in parts)
-            or parts[0].startswith('.') or parts[1].startswith('.')):
+            or parts[0].startswith('.') or parts[1].startswith('.')
+            or parts[1] == app.config['STUDENT_REPO_NAME']):
         return None
     clone = os.path.join(app.config['DATA_FOLDER'], USERS_FOLDER, parts[0], parts[1])
-    if not os.path.isdir(os.path.join(clone, '.git')):
+    if not is_bare_repo(clone):
         return None
     return clone, '/'.join(parts[2:])

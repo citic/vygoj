@@ -47,6 +47,12 @@ msgstr ""
 " en la carpeta tests"
 
 #, python-format
+msgid "%(file)s is a symbolic link, so it was ignored: commit the file instead"
+msgstr ""
+"Se ignoró %(file)s porque es un enlace simbólico: haga commit del archivo en su"
+" lugar"
+
+#, python-format
 msgid "%(file)s is larger than %(size)s bytes, so it was ignored"
 msgstr "Se ignoró %(file)s porque tiene más de %(size)s bytes"
 
@@ -61,10 +67,6 @@ msgstr ""
 #, python-format
 msgid "%(file)s is not valid, so it was ignored: %(error)s"
 msgstr "Se ignoró %(file)s porque no es válido: %(error)s"
-
-#, python-format
-msgid "%(file)s is out of the repository, so it was ignored"
-msgstr "Se ignoró %(file)s porque está fuera del repositorio"
 
 #, python-format
 msgid "%(file)s must be an object of fields, so it was ignored"
@@ -2542,4 +2544,7 @@ msgstr ""
 
 #~ msgid "an object of texts"
 #~ msgstr "un objeto de textos"
+
+#~ msgid "%(file)s is out of the repository, so it was ignored"
+#~ msgstr "Se ignoró %(file)s porque está fuera del repositorio"
 

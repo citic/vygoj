@@ -1,5 +1,4 @@
 """ Base class of all educational materials """
-import os
 from abc import ABC as abstract
 
 from vyg.constants import LANGUAGE_NAMES
@@ -32,9 +31,11 @@ class Material(abstract):
         # no needed for the memory objects because the type is inferred from the class. It is kept
         # for the JSON representation of the object.
         self.type = json_dict.get('type', '')
-        # The folder where this material is stored. Materials can be nested, and folders are
-        # concatenated to form a path. For example, a problem in a section of a course may be
-        # 'data/user@email.edu/repo/course/section/problem_name'.
+        # The folder where this material is stored, relative to the folder of its parent.
+        # Materials can be nested, and folders are joined to form the path of the material in the
+        # repo of its course, e.g. 'section/problem_name' (the frontend joins them in
+        # material_path() of frontend/src/problems/problem_loader.py). The folder of a course is
+        # its clone instead.
         self.folder = json_dict.get('folder', '')
         # An identification name, such as 'CI0117', 'c_hello_world'. It must be unique within the
         # course. If no name is specified, use the folder as the identification name.
@@ -110,12 +111,6 @@ class Material(abstract):
         """ Returns the material that contains this one, e.g. its section, or None if it is the
         course """
         return self._parent
-
-    def get_path(self) -> str:
-        """ Returns the path where this material is stored, e.g:
-        data/user/jhc/pexercises/1.1_io/hello/ """
-        # My path is the concatenation of all parent materials and my folder
-        return os.path.join(self._parent.get_path(), self.folder) if self._parent else self.folder
 
     def build_url(self) -> str:
         """ Returns the URL to access this material in the web application """

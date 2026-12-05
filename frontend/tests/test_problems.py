@@ -5,7 +5,6 @@ versions of the student repo, and the keys of the language server. See "Code run
 configuration", "Problem statements", and "Student repos" in design/readme.adoc """
 import datetime
 import json
-import os
 import shutil
 import subprocess
 
@@ -20,6 +19,8 @@ import vyg
 import backends
 from db import db
 from problems.problem_loader import ProblemCache
+from repos.git_repo import GitError
+from repos.git_tree import GitTree
 from runs import Run
 from users import Progress
 
@@ -197,14 +198,39 @@ def test_problem_folder_out_of_the_repo(teaching, course_repo):
     assert response.status_code == 200
     assert fetch(teaching, 'escape').get('tests') is None
 
-def test_statement_link_out_of_the_repo(teaching, course_repo, tmp_path):
-    """ A statement that is a symbolic link out of the repo is not shown """
+def test_problems_that_git_cannot_read(teaching, monkeypatch):
+    """ A problem whose files git cannot read (e.g. it takes too long) answers 503, without the
+    details of git, and is not kept: the next request loads it """
+    def fail(*_args, **_kwargs):
+        raise GitError('git failed', stderr='fatal: /secret/path')
+    # The course is loaded, but not its problems
+    assert teaching.get('/course/CI0112').status_code == 200
+    ProblemCache.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(GitTree, 'entries', fail)
+        page = teaching.get('/problem/CI0112/sum')
+    assert page.status_code == 503 and '/secret/path' not in page.text
+    assert teaching.get('/problem/CI0112/sum').status_code == 200
+
+def test_symbolic_links_are_not_read(teaching, course_repo, tmp_path):
+    """ Symbolic links committed to a repo are never followed, also to files of the repo: a
+    statement, test case, or initial code that is a link is skipped with a warning for the
+    professor """
     secret = tmp_path / 'secret.md'
     secret.write_text('# The secret of the server')
-    course_repo.commit({ 'intro/echo/problem.md': '' })
-    os.symlink(secret, f'{course_repo.path}/intro/echo/a.md')
-    os.remove(f'{course_repo.path}/intro/echo/problem.md')
-    assert 'secret of the server' not in teaching.get('/problem/CI0112/echo').text
+    course_repo.commit({}, removed=('intro/echo/problem.md', 'intro/sum/initial/solution.c'),
+        links={ 'intro/echo/a.md': str(secret), 'intro/sum/tests/input003.txt': str(secret),
+        'intro/sum/tests/output003.txt': '../../echo/a.md',
+        'intro/sum/initial/solution.c': '../solutions/solution.c' })
+    page = teaching.get('/problem/CI0112/echo').text
+    assert 'secret of the server' not in page and 'a.md is a symbolic link' in page
+    page = teaching.get('/problem/CI0112/sum').text
+    for file in ('tests/input003.txt', 'tests/output003.txt', 'initial/solution.c'):
+        assert f'{file} is a symbolic link' in page, file
+    problem = fetch(teaching)
+    # The test case 002 is hidden, so the page does not get its files
+    assert [test.get('stdin', '') for test in problem['tests']] == ['1 2\n', '', '']
+    assert 'professor' not in json.dumps(problem)
 
 def test_test_case_without_output_file(teaching, course_repo):
     """ A test case without its output file is skipped, with a warning for the professor, and
@@ -236,6 +262,20 @@ def test_line_endings_of_files(teaching, course_repo):
 ASCIIDOCTOR = shutil.which('asciidoctor')
 
 @pytest.mark.skipif(not ASCIIDOCTOR, reason='asciidoctor is not installed')
+def test_asciidoc_statements_include_files_of_their_folder(teaching, course_repo, tmp_path):
+    """ An Asciidoc statement includes files of its problem folder, e.g. a test case, read from
+    the repo, but never files out of the folder, nor through symbolic links """
+    secret = tmp_path / 'secret.txt'
+    secret.write_text('The secret of the server')
+    course_repo.commit({ 'intro/echo/problem.adoc': '= Echo\n\n----\ninclude::tests/input000.txt[]'
+        '\n----\n\ninclude::../sum/problem.md[]\n\ninclude::link.txt[]\n',
+        'intro/echo/tests/input000.txt': 'Included text\n' },
+        removed=('intro/echo/problem.md',), links={ 'intro/echo/link.txt': str(secret) })
+    statement = fetch(teaching, 'echo')['statement']
+    assert 'Included text' in statement
+    assert 'Write the sum' not in statement and 'secret of the server' not in statement
+
+@pytest.mark.skipif(not ASCIIDOCTOR, reason='asciidoctor is not installed')
 def test_statements_in_asciidoc(teaching, course_repo):
     """ Asciidoc statements are converted to HTML. One that Asciidoctor cannot convert, e.g. not
     UTF-8, leaves the problem without statement, with a warning for the professor that has no
@@ -252,7 +292,10 @@ def test_statements_that_take_too_long(teaching, course_repo, monkeypatch):
     """ A statement that Asciidoctor does not convert in time, or an Asciidoctor that is missing,
     leaves the problem without statement, with a warning for the professor (#180) """
     def timeout(command, **kwargs):
-        raise subprocess.TimeoutExpired(command, kwargs.get('timeout'))
+        if command[0] == 'asciidoctor':
+            raise subprocess.TimeoutExpired(command, kwargs.get('timeout'))
+        return run_process(command, check=kwargs.pop('check', False), **kwargs)
+    run_process = subprocess.run
     course_repo.commit({ 'intro/echo/problem.adoc': '= Echo\n' },
         removed=('intro/echo/problem.md',))
     monkeypatch.setattr('problems.problem_loader.subprocess.run', timeout)

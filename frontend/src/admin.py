@@ -51,7 +51,7 @@ def with_role(role: str):
     """ Return the SQL condition of the users who have the role """
     return db.literal(role) == db.any_(User.roles)
 
-# Bytes of the professor repos of each user with their snapshots, or None if none was measured.
+# Bytes of the clones of the professor repos of each user, or None if none was measured.
 # PostgreSQL sums big integers as numeric, so the sum is cast back to an integer
 REPOS_SIZE = db.cast(db.select(db.func.sum(ProfessorRepo.repo_size))
     .where(ProfessorRepo.user_id == User.id).scalar_subquery(), db.BigInteger)
@@ -105,7 +105,7 @@ class UserAdminForm(flask_wtf.FlaskForm):
 class DiskUsage:
     """ The disk that a user takes, and how much of the limit of their role it is: the size limit
     of a professor repo for professors, and the one of a student repo for the rest. Those limits
-    are per repo, so professors with several repos or snapshots may take more than 100% """
+    are per repo, so professors with several repos may take more than 100% """
 
     def __init__(self, size: int, roles: list):
         # Bytes of the student repo and the professor repos of the user

@@ -13,6 +13,7 @@ import sys
 
 import vyg
 from config_file import ConfigFile
+from repos.git_tree import GitTree
 
 def _text(value):
     """ Return the value if it is a string. Raise ValueError otherwise """
@@ -153,8 +154,9 @@ TEST_NUMBER = re.compile(r'[0-9]{1,9}')
 class ProblemConfig(ConfigFile):
     """ The configuration file of a problem folder """
 
-    def __init__(self, root: str):
-        super().__init__(root)
+    def __init__(self, tree: GitTree):
+        """ tree has the files of the commit of the repo of the problem """
+        super().__init__(tree)
         # Fields of the test cases of the tests folder, by their number, e.g. {'004': {...}}, and
         # the ones of all of them in DEFAULT_TEST
         self.test_settings = {}

@@ -5,15 +5,19 @@ last pull, and the enrollment of students. See "Professor repositories and cours
 import datetime
 import json
 import os
+import shutil
 
 import pytest
 
 import conftest
 import support
+import manage
+from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse
 from db import db
-from repos.git_repo import folder_size
+from problems.problem_loader import ProblemCache
+from repos.git_repo import is_bare_repo
 from repos.professor_repo import ProfessorRepo
 from users import LoginAttempt
 
@@ -154,7 +158,8 @@ def test_who_enters_a_course(client, make_user, course_repo, user):
 def test_students_see_the_version_of_their_section(client, professor, student, course_repo,
         data_folder):
     """ Students see the commit of their section until the professor updates it, and the
-    professor sees the last pull """
+    professor sees the last pull. Both are read from the bare clone, without working trees, and
+    the clone keeps the commit of the section with its ref """
     section_id = support.add_section(app)
     old_commit = course_repo.head()
     support.enroll(app, student, section_id)
@@ -162,8 +167,7 @@ def test_students_see_the_version_of_their_section(client, professor, student, c
     client.login(student)
     page = client.get('/course/CI0112').text
     assert 'Sum of two numbers' in page and 'Sum version 2' not in page
-    snapshots = data_folder / 'user' / 'prof' / 'snapshots' / 'courses'
-    assert os.listdir(snapshots) == [old_commit]
+    assert course_repo.section_commits() == [old_commit]
     client.login(professor)
     assert 'Sum version 2' in client.get('/course/CI0112').text
     response = client.post(f'/section/{section_id}/update')
@@ -171,7 +175,8 @@ def test_students_see_the_version_of_their_section(client, professor, student, c
     assert sections()[0].commit == course_repo.head()
     client.login(student)
     assert 'Sum version 2' in client.get('/course/CI0112').text
-    assert os.listdir(snapshots) == [course_repo.head()]
+    assert course_repo.section_commits() == [course_repo.head()]
+    assert os.listdir(data_folder / 'user' / 'prof') == ['courses']
 
 def test_every_student_sees_the_problems_of_the_course(client, make_user, course_repo):
     """ Students see every problem of their course as a link, also the ones named as the
@@ -208,39 +213,101 @@ def test_update_section(client, professor, course_repo, log_events):
     assert ('error', 'The repository of CI0112 does not have the course anymore.') in \
         client.flashes()
 
-def test_snapshot_shared_by_sections(client, professor, course_repo, data_folder):
-    """ The snapshot of a commit stays while a section shows it """
+def test_commit_kept_while_a_section_shows_it(client, professor, course_repo):
+    """ The clone keeps the commit of a section while a section shows it """
     first = support.add_section(app, number=1)
-    support.add_section(app, number=2)
+    second = support.add_section(app, number=2)
     client.login(professor)
-    client.get('/')
     old_commit = course_repo.head()
     change_title(course_repo, 'New')
-    snapshots = data_folder / 'user' / 'prof' / 'snapshots' / 'courses'
     client.post(f'/section/{first}/update')
-    assert sorted(os.listdir(snapshots)) == sorted([old_commit, course_repo.head()])
+    assert course_repo.section_commits() == sorted([old_commit, course_repo.head()])
+    client.post(f'/section/{second}/update')
+    assert course_repo.section_commits() == [course_repo.head()]
 
-def test_snapshots_store_the_size_of_the_repo(client, professor, course_repo, data_folder):
-    """ Adding or removing a snapshot stores the size of the clone with its snapshots """
-    def stored_size() -> int | None:
-        with app.app_context():
-            return db.session.get(ProfessorRepo, course_repo.repo_id).repo_size
-    def measured_size() -> int:
-        return folder_size(course_repo.path) + folder_size(str(snapshots))
-    snapshots = data_folder / 'user' / 'prof' / 'snapshots' / 'courses'
+def test_sections_survive_a_push_with_force(client, student, course_repo):
+    """ A section shows its commit after a push with force dropped it from the main branch and
+    git deleted the objects that nothing refers to, and its problems still load. The commit of
+    the last pull before it, which no section showed, is deleted """
     section_id = support.add_section(app)
-    assert stored_size() is None
-    client.login(professor)
-    client.get('/')
-    one = stored_size()
-    assert one == measured_size() > folder_size(course_repo.path)
-    change_title(course_repo, 'New')
-    client.post(f'/section/{section_id}/update')
-    assert len(os.listdir(snapshots)) == 1 and stored_size() == measured_size()
-    change_title(course_repo, 'Newer')
-    support.add_section(app, number=2)
-    client.get('/')
-    assert len(os.listdir(snapshots)) == 2 and stored_size() == measured_size() > one
+    section_commit = course_repo.head()
+    support.enroll(app, student, section_id)
+    dropped = change_title(course_repo, 'Sum version 2')
+    # The professor rewrites the history of main, without both commits, and pushes it with force
+    support.git(course_repo.work, 'reset', '--quiet', '--hard', 'HEAD~1')
+    support.git(course_repo.work, 'commit', '--quiet', '--amend', '-m', 'The new history')
+    course_repo.commit({ 'intro/sum/problem.md': '# Sum\n\nThe new history.\n' })
+    support.git(course_repo.path, 'reflog', 'expire', '--expire=now', '--all')
+    support.git(course_repo.path, 'gc', '--quiet', '--prune=now')
+    for commit, kept in ((section_commit, True), (dropped, False)):
+        objects = support.git(course_repo.path, 'cat-file', '--batch-check', stdin=commit)
+        assert objects.endswith('missing') != kept, commit
+    # Another worker, which has not loaded the course yet
+    CourseController.all_courses.clear()
+    ProblemCache.clear()
+    client.login(student)
+    assert 'Sum of two numbers' in client.get('/course/CI0112').text
+    page = client.get('/problem/CI0112/sum')
+    assert page.status_code == 200 and 'Write the sum of two numbers.' in page.text
+
+def bare_repos(monkeypatch, capsys) -> str:
+    """ Run manage.py bare-repos, check that it succeeds, and return its output """
+    # TODO(jhc): remove with manage.py bare-repos
+    monkeypatch.setattr('sys.argv', ['manage.py', 'bare-repos'])
+    assert manage.main() == 0
+    return capsys.readouterr().out
+
+def test_old_clones_become_bare(client, student, course_repo, monkeypatch, capsys):
+    """ manage.py bare-repos converts a clone made before clones were bare, with main in its
+    working tree and the commit of its section in a snapshot, into a bare clone that keeps that
+    commit with its ref, also after git deletes the objects that nothing refers to, and deletes
+    its snapshots. A second run leaves it as it is """
+    # TODO(jhc): remove with manage.py bare-repos
+    section_id = support.add_section(app)
+    section_commit = course_repo.head()
+    support.enroll(app, student, section_id)
+    # The clone as the old pulls left it, after a push with force that dropped the commit of the
+    # section from main: only its snapshot, a working tree of the clone, refers to it
+    user_folder = os.path.dirname(course_repo.path)
+    shutil.rmtree(course_repo.path)
+    support.git(user_folder, 'clone', '--quiet', '--single-branch', '--branch=main',
+        course_repo.work, course_repo.path)
+    support.git(course_repo.path, 'worktree', 'add', '--quiet', '--detach',
+        os.path.join(user_folder, 'snapshots', 'courses', section_commit), section_commit)
+    support.write_files(user_folder, { 'snapshots/courses.lock': '' })
+    support.write_files(course_repo.work, { 'intro/sum/problem.md': '# Sum\n\nThe new history.\n' })
+    support.git(course_repo.work, 'commit', '--quiet', '--all', '--amend', '-m', 'New history')
+    support.git(course_repo.path, 'fetch', '--quiet', 'origin',
+        '+refs/heads/main:refs/remotes/origin/main')
+    support.git(course_repo.path, 'checkout', '--quiet', '--force', '-B', 'main', 'origin/main')
+    course_repo.sync()
+    assert (f'manage: {course_repo.username}/courses: converted, 1 of 1 commits of sections kept'
+        in bare_repos(monkeypatch, capsys))
+    assert is_bare_repo(course_repo.path) and os.listdir(user_folder) == ['courses']
+    assert support.git(course_repo.path, 'for-each-ref', '--format=%(refname)').split() == [
+        'refs/heads/main', f'refs/sections/{section_commit}']
+    support.git(course_repo.path, 'reflog', 'expire', '--expire=now', '--all')
+    support.git(course_repo.path, 'gc', '--quiet', '--prune=now')
+    with app.app_context():
+        assert db.session.get(ProfessorRepo, course_repo.repo_id).repo_size > 0
+    CourseController.all_courses.clear()
+    ProblemCache.clear()
+    client.login(student)
+    assert 'Write the sum of two numbers.' in client.get('/problem/CI0112/sum').text
+    client.login(course_repo.professor)
+    assert 'The new history.' in client.get('/problem/CI0112/sum').text
+    assert 'courses: already bare' in bare_repos(monkeypatch, capsys)
+
+def test_repos_named_as_old_snapshots(professor, course_repo, make_repo, monkeypatch, capsys):
+    """ Since clones are bare, a repo may be named snapshots, the folder of the old snapshots, and
+    another one as a folder of its clone (objects): manage.py bare-repos leaves them as they are """
+    # TODO(jhc): remove with manage.py bare-repos
+    assert course_repo
+    snapshots = make_repo(professor, { 'vygoj.json': '{}' }, 'snapshots')
+    make_repo(professor, { 'vygoj.json': '{}' }, 'objects')
+    assert bare_repos(monkeypatch, capsys).count(': already bare') == 3
+    assert is_bare_repo(snapshots.path)
+    support.git(snapshots.path, 'fsck', '--no-progress')
 
 # Form of the sections -----------------------------------------------------------------------------
 
@@ -261,9 +328,9 @@ def fixture_teaching(client, professor, course_repo):
     client.login(professor)
     return client
 
-def test_offer_sections(teaching, course_repo, log_events, data_folder):
+def test_offer_sections(teaching, course_repo, log_events):
     """ The professor offers the course in several sections at once, which show the commit of
-    the last pull, with a snapshot """
+    the last pull, which the clone keeps """
     assert teaching.get('/course/CI0112/section/new').status_code == 200
     response = offer(teaching, number=' 1 3  005 ', new_password='secret')
     assert response.status_code == 302
@@ -275,7 +342,7 @@ def test_offer_sections(teaching, course_repo, log_events, data_folder):
     assert [event['data']['section_code'] for event in events] == ['2026b11001', '2026b11003',
         '2026b11005']
     assert events[0]['data']['password'] is True and 'secret' not in str(log_events())
-    assert (data_folder / 'user' / 'prof' / 'snapshots' / 'courses' / course_repo.head()).is_dir()
+    assert course_repo.section_commits() == [course_repo.head()]
 
 @pytest.mark.parametrize('fields', [{ 'weeks': '' }, { 'weeks': '61' }, { 'weeks': 'x' },
     { 'year': '1999' }, { 'year': '2101' }, { 'term': 'IV' }, { 'duration': 'forever' },

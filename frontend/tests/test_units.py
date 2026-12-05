@@ -28,9 +28,11 @@ from limits import Limits
 from problems.problem_config import ProblemConfig
 from problems.problem_controller import (ProblemController, choose_lang_server, excerpt_sizes,
     lang_server_http_url)
-from problems.problem_loader import ProblemCache, ProblemLoader, memory_size
+from problems.problem_loader import ProblemCache, ProblemLoader, material_path, memory_size
 from problems.problem_version import problem_location
-from repos.git_repo import GitRepo, check_ssh_url, folder_size, user_folder
+from repos import git_tree
+from repos.git_repo import GitError, GitRepo, check_ssh_url, folder_size, user_folder
+from repos.git_tree import GitTree, normal_path
 from repos.professor_repo import folder_of
 from repos.student_repo import check_tests, commit_message
 from reports import BACKEND_LIMITS, MAX_REPORT_BYTES, BackendCheck, report_severity, report_text
@@ -464,33 +466,46 @@ def test_parse_rejects_unsafe_or_invalid_files(text, filename, code):
         parse(text, filename)
     assert error.value.code == code
 
+def commit_files(folder: str, files: dict, links: dict = None) -> str:
+    """ Make a repo in the folder with the files ({path: text or bytes}) and the symbolic links
+    ({path: target}) in a commit, and return the commit """
+    os.makedirs(folder, exist_ok=True)
+    support.write_files(folder, files)
+    for path, target in (links or {}).items():
+        os.makedirs(os.path.dirname(os.path.join(folder, path)), exist_ok=True)
+        os.symlink(target, os.path.join(folder, path))
+    support.git(folder, 'init', '--quiet', '--initial-branch=main')
+    support.git(folder, 'add', '--all')
+    support.git(folder, 'commit', '--quiet', '-m', 'Files')
+    return support.git(folder, 'rev-parse', 'HEAD')
+
 def test_config_file_read_limits(tmp_path):
-    """ Configuration files out of the repo (symbolic links), too big, or not UTF-8 are not
-    read """
-    repo = tmp_path / 'repo'
-    (repo / 'big').mkdir(parents=True)
-    (repo / 'big' / 'vygoj.json').write_text('{"a": "' + 'x' * MAX_SIZE + '"}')
-    (repo / 'latin').mkdir()
-    (repo / 'latin' / 'vygoj.json').write_bytes('{"title": "Canción"}'.encode('latin-1'))
-    (tmp_path / 'secret').mkdir()
-    (tmp_path / 'secret' / 'vygoj.json').write_text('{"title": "secret"}')
-    (repo / 'link').symlink_to(tmp_path / 'secret')
+    """ Configuration files too big or not UTF-8 are not read, and a folder that is a symbolic
+    link has none, even if it points to a folder of the repo """
+    repo = str(tmp_path / 'repo')
+    tree = GitTree(repo, commit_files(repo, {
+        'big/vygoj.json': '{"a": "' + 'x' * MAX_SIZE + '"}',
+        'latin/vygoj.json': '{"title": "Canción"}'.encode('latin-1'),
+        'secret/vygoj.json': '{"title": "secret"}' }, links={ 'link': 'secret' }))
     codes = {}
-    for folder in ('big', 'latin', 'link'):
+    for folder in ('big', 'latin'):
         with pytest.raises(ConfigError) as error:
-            ProblemConfig(str(repo)).load(str(repo / folder))
+            ProblemConfig(tree).load(folder)
         codes[folder] = error.value.code
-    assert codes == { 'big': 'too_big', 'latin': 'invalid_file', 'link': 'outside_repo' }
+    assert codes == { 'big': 'too_big', 'latin': 'invalid_file' }
+    assert ProblemConfig(tree).load('link') is None
+    assert ProblemConfig(tree).load('secret') == { 'title': 'secret' }
 
 def test_config_file_ignores_symbolic_links(tmp_path):
     """ A configuration file that is a symbolic link is not a configuration file """
-    (tmp_path / 'other.json').write_text('{"title": "Other"}')
-    (tmp_path / 'vygoj.json').symlink_to(tmp_path / 'other.json')
-    assert ProblemConfig(str(tmp_path)).load(str(tmp_path)) is None
+    repo = str(tmp_path / 'repo')
+    commit = commit_files(repo, { 'other.json': '{"title": "Other"}' },
+        links={ 'vygoj.json': 'other.json' })
+    assert ProblemConfig(GitTree(repo, commit)).load('') is None
 
 def test_problem_config_skips_invalid_values():
     """ Values of the wrong type are skipped with a warning, and the others are used """
-    config = ProblemConfig('/repo')
+    config = ProblemConfig(None)
     config.filename = 'vygoj.json'
     fields = config.interpret({ 'title': 'Sum', 'maxDuration': 'long', 'minDuration': math.nan,
         'name': 'other', 'tools': ['helgrind', 'lint'], 'languages': ['c', 'rust'],
@@ -505,7 +520,7 @@ def test_problem_config_skips_invalid_values():
 
 def test_problem_config_list_of_tests():
     """ A list of complete test cases replaces the files of the tests folder """
-    config = ProblemConfig('/repo')
+    config = ProblemConfig(None)
     fields = config.interpret({ 'tests': [{ 'stdin': '1', 'stdout': '1', 'points': 3,
         'description': 'ignored' }, 'not an object'] })
     assert fields == { 'tests': [{ 'stdin': '1', 'stdout': '1', 'points': 3 }] }
@@ -658,9 +673,79 @@ def test_folder_of_professor_repos():
     assert folder_of('git@github.com:ann/courses.git') == 'courses'
     assert folder_of('ssh://git@github.com/ann/pexercises/') == 'pexercises'
     for url in ('git@github.com:ann/student_repo.git', 'git@github.com:ann/ssh',
-            'git@github.com:ann/jobs.git', 'git@github.com:ann/snapshots', 'git@github.com:a/.git'):
+            'git@github.com:ann/jobs.git', 'git@github.com:a/.git'):
         with pytest.raises(ValueError):
             folder_of(url)
+
+# Files of commits of repos ------------------------------------------------------------------------
+
+def test_git_tree_lists_and_reads_files(tmp_path):
+    """ A tree lists the folders of a commit with the kind and size of each entry, finds names
+    with spaces and characters of patterns, reads files one by one or many at once, and never
+    follows symbolic links """
+    repo = str(tmp_path / 'repo')
+    commit = commit_files(repo, { 'a b/c:d/x*.txt': 'hi\n', 'big.bin': b'\0' * 1000,
+        'f.txt': 'f\n' }, links={ 'link': '/etc/passwd' })
+    with pytest.raises(ValueError):
+        GitTree(repo, 'main')
+    tree = GitTree(repo, commit)
+    root = tree.entries('')
+    assert list(root) == ['a b', 'big.bin', 'f.txt', 'link']
+    assert [entry.kind for entry in root.values()] == ['folder', 'file', 'file', 'link']
+    assert root['big.bin'].size == 1000 and root['link'].size == len('/etc/passwd')
+    entry = tree.entry('a b/c:d/x*.txt')
+    assert entry.kind == 'file' and tree.read(entry) == b'hi\n'
+    assert tree.entries('missing') == tree.entries('f.txt') == tree.entries('link') == {}
+    assert tree.entry('a b/missing') is None and tree.entry('a b/c:d/x?.txt') is None
+    tree.prefetch([root['f.txt'], root['big.bin'], root['link']])
+    # The files read at once need no git, but links are never read with them
+    tree.repo = GitRepo(str(tmp_path / 'gone'))
+    assert tree.read(root['f.txt']) == b'f\n' and tree.read(root['big.bin']) == b'\0' * 1000
+    with pytest.raises(GitError):
+        tree.read(root['link'])
+
+def test_git_tree_bounds_folders(tmp_path, monkeypatch):
+    """ A folder whose tree is larger than MAX_TREE_SIZE is not listed, and names that a crafted
+    tree may have, such as .., are skipped """
+    repo = str(tmp_path / 'repo')
+    commit = commit_files(repo, { f'many/{number}.txt': '' for number in range(100) })
+    monkeypatch.setattr(git_tree, 'MAX_TREE_SIZE', 1000)
+    tree = GitTree(repo, commit)
+    assert tree.entries('many') == {} and list(tree.entries('')) == ['many']
+    blob = support.git(repo, 'hash-object', '-w', '--stdin', stdin='secret\n')
+    crafted = support.git(repo, 'mktree', stdin=f'100644 blob {blob}\t..\n'
+        f'100644 blob {blob}\tok.txt\n')
+    commit = support.git(repo, 'commit-tree', crafted, '-m', 'Crafted')
+    assert list(GitTree(repo, commit).entries('')) == ['ok.txt']
+
+def test_git_tree_extracts_regular_files(tmp_path):
+    """ The files of a folder are written to the disk with their paths, bounded, without
+    symbolic links """
+    repo = str(tmp_path / 'repo')
+    commit = commit_files(repo, { 'p/a.adoc': 'a', 'p/tests/input000.txt': '1 2\n',
+        'p/big.txt': 'x' * 100, 'p/sub/deep/z.txt': 'z', 'other.txt': 'o' },
+        links={ 'p/link.txt': '/etc/passwd' })
+    target = tmp_path / 'target'
+    GitTree(repo, commit).extract('p', str(target), 50, 1000)
+    assert sorted(str(path.relative_to(target)) for path in target.rglob('*')
+        if not path.is_dir()) == ['a.adoc', 'sub/deep/z.txt', 'tests/input000.txt']
+
+@pytest.mark.parametrize('path, expected', [('', ''), ('.', ''), ('a/./b/', 'a/b'),
+    ('a//b', 'a/b'), ('a/../b', 'b'), ('a b/c:d', 'a b/c:d'), ('..', None), ('a/../..', None),
+    ('../a', None), ('/etc', None), ('a\0b', None), ('a\nb', None), (None, None), (42, None)])
+def test_normal_path(path, expected):
+    """ Paths of repos are relative to their root, without . nor .., and never go out of it """
+    assert normal_path(path) == expected
+
+@pytest.mark.parametrize('folder, expected', [('sum', 'intro/sum'), ('./sum/', 'intro/sum'),
+    ('', 'intro'), ('..', ''), ('../..', None), ('/etc', None), (42, None)])
+def test_material_path(folder, expected):
+    """ The folder of a material joins the folders of the materials that contain it, inside the
+    repo of its course """
+    courses, _ = parse_courses({ 'c': course([{ 'type': 'section', 'name': 'intro',
+        'folder': 'intro', 'contents': [{ 'type': 'problem', 'name': 'p', 'folder': folder }] }])
+        }, '/repo')
+    assert material_path(courses['CI0112'].find_symbol('p')) == expected
 
 @pytest.mark.parametrize('sizes, each, total, expected', [
     ([], 10, 100, []),
@@ -704,6 +789,18 @@ def test_commit_message_sanitizes_section_names():
 def test_problem_location_rejects_invalid_folders(folder):
     """ Folders of problems read from the log are checked before they become paths """
     assert problem_location(folder) is None
+
+def test_problem_location_of_bare_clones(data_folder):
+    """ A problem folder of the log is in a bare clone of a professor repo, never in a student
+    repo, which is bare too, nor in other folders """
+    user = data_folder / 'user' / 'jhc'
+    user.mkdir(parents=True)
+    for name in ('repo', 'student_repo'):
+        support.git(str(user), 'init', '--quiet', '--bare', name)
+    support.git(str(user), 'init', '--quiet', 'work')
+    assert problem_location('jhc/repo/intro/sum') == (str(user / 'repo'), 'intro/sum')
+    for folder in ('jhc/student_repo/x', 'jhc/work/x', 'jhc/missing/x'):
+        assert problem_location(folder) is None, folder
 
 # Single sign-on -----------------------------------------------------------------------------------
 

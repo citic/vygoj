@@ -213,12 +213,12 @@ SAMPLE_FILES = {
 }
 SAMPLE_COURSE = 'CI0112'
 
-def git(folder: str, *args) -> str:
-    """ Run a git command of the tests in the folder, without the git config of the developer, and
-    return its output """
-    process = subprocess.run(['git', '-C', folder, *args], capture_output=True, text=True,
-        check=True, timeout=GIT_TIMEOUT, env={ **os.environ, 'GIT_CONFIG_GLOBAL': os.devnull,
-        'GIT_CONFIG_NOSYSTEM': '1', 'GIT_AUTHOR_NAME': 'Professor',
+def git(folder: str, *args, stdin: str = None) -> str:
+    """ Run a git command of the tests in the folder, with the given standard input, without the
+    git config of the developer, and return its output """
+    process = subprocess.run(['git', '-C', folder, *args], input=stdin, capture_output=True,
+        text=True, check=True, timeout=GIT_TIMEOUT, env={ **os.environ,
+        'GIT_CONFIG_GLOBAL': os.devnull, 'GIT_CONFIG_NOSYSTEM': '1', 'GIT_AUTHOR_NAME': 'Professor',
         'GIT_AUTHOR_EMAIL': 'professor@example.com', 'GIT_COMMITTER_NAME': 'Professor',
         'GIT_COMMITTER_EMAIL': 'professor@example.com' })
     return process.stdout.strip()
@@ -235,9 +235,10 @@ def write_files(folder: str, files: dict):
 
 class CourseRepoBuilder:
     """ A professor repo whose clone is made in the data folder of the test, as a pull job leaves
-    it, without SSH nor a Git host: the repo, its clone with the files, and the prepared courses
-    of its configuration file. Each method uses an app context of its own, so tests call them
-    out of app contexts, as the requests of their clients """
+    it, without SSH nor a Git host: the repo, a working repo out of the data folder where tests
+    commit, as its professor does in their computer, its bare clone, which gets each commit as a
+    pull does, and the prepared courses of its configuration file. Each method uses an app context
+    of its own, so tests call them out of app contexts, as the requests of their clients """
 
     def __init__(self, app: flask.Flask, professor: TestUser, files: dict,
             folder: str = 'courses'):
@@ -251,19 +252,34 @@ class CourseRepoBuilder:
             db.session.commit()
             self.repo_id = repo.id
             self.path = os.path.join(user_folder(professor.username), folder)
+            self.work = os.path.join(os.path.dirname(app.config['DATA_FOLDER']), 'work',
+                professor.username, folder)
         self.username = professor.username
-        os.makedirs(self.path)
-        git(self.path, 'init', '--quiet', '--initial-branch=main')
+        os.makedirs(self.work)
+        git(self.work, 'init', '--quiet', '--initial-branch=main')
+        os.makedirs(os.path.dirname(self.path), exist_ok=True)
+        git(os.path.dirname(self.path), 'init', '--quiet', '--bare', '--initial-branch=main',
+            self.path)
         self.commit(files)
 
-    def commit(self, files: dict, removed: tuple = ()) -> str:
-        """ Commit the files ({path: text}) and remove the removed paths, then sync the courses as
-        a pull does. Return the new commit """
-        write_files(self.path, files)
+    def commit(self, files: dict, removed: tuple = (), links: dict = None) -> str:
+        """ Remove the removed paths, and commit the files ({path: text or bytes}) and the
+        symbolic links ({path: target}), which may replace removed files, then pull the commit to
+        the clone and sync the courses as a pull job does. Return the new commit """
         for path in removed:
-            git(self.path, 'rm', '--quiet', '-r', '--', path)
-        git(self.path, 'add', '--all')
-        git(self.path, 'commit', '--quiet', '--allow-empty', '-m', 'Change the courses')
+            git(self.work, 'rm', '--quiet', '-r', '--', path)
+        write_files(self.work, files)
+        for path, target in (links or {}).items():
+            os.makedirs(os.path.dirname(os.path.join(self.work, path)), exist_ok=True)
+            os.symlink(target, os.path.join(self.work, path))
+        git(self.work, 'add', '--all')
+        git(self.work, 'commit', '--quiet', '--allow-empty', '-m', 'Change the courses')
+        return self.pull()
+
+    def pull(self) -> str:
+        """ Bring the main branch of the working repo to the clone, also after a commit that
+        rewrote its history (a push with force), and sync the courses. Return the new commit """
+        git(self.path, 'fetch', '--quiet', self.work, '+refs/heads/main:refs/heads/main')
         self.sync()
         return self.head()
 
@@ -273,22 +289,29 @@ class CourseRepoBuilder:
         with self.app.app_context():
             repo = db.session.get(ProfessorRepo, self.repo_id)
             clone = repo.clone()
-            courses, _ = parse_courses(clone.read_catalog(), clone.path)
-            return sync_courses(repo, list(courses), clone.head())
+            head = clone.head()
+            courses, _ = parse_courses(clone.read_catalog(head), clone.path)
+            return sync_courses(repo, list(courses), head)
 
     def head(self) -> str:
-        """ Return the last commit of the clone """
-        return git(self.path, 'rev-parse', 'HEAD')
+        """ Return the last commit of the main branch of the clone """
+        return git(self.path, 'rev-parse', 'refs/heads/main')
+
+    def section_commits(self) -> list:
+        """ Return the commits that the clone keeps for sections (refs/sections/), sorted """
+        return sorted(ref.rpartition('/')[2] for ref in
+            git(self.path, 'for-each-ref', '--format=%(refname)', 'refs/sections/').split())
 
 def add_section(app: flask.Flask, course: str = SAMPLE_COURSE, **fields) -> int:
     """ Add a section of the prepared course, in the commit of its last pull, with the given
-    fields, as the form of the professor does, and return its id. The snapshot of its commit is
-    made when a student needs it """
+    fields, as the form of the professor does, which keeps that commit in the clone, and return
+    its id """
     with app.app_context():
         repo_course = RepoCourse.find(course)
         section = CourseSection(course_id=repo_course.id, **{ 'duration': 'semester', 'weeks': 16,
             'year': 2026, 'term': 'II', 'campus_code': 0, 'number': 1, 'modality': 'regular',
             'currency': 'USD', 'commit': repo_course.commit, **fields })
+        repo_course.repo.clone().keep_commit(section.commit)
         db.session.add(section)
         db.session.commit()
         return section.id

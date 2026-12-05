@@ -127,7 +127,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | Logins with a provider: who logs in, who is linked by email, who is created, and who is rejected.
 
 | `test_courses.py`
-| Courses of professor repos, the lists of the home page, who enters a course and in which version, the form of the sections, their update with snapshots, and enrollments.
+| Courses of professor repos, the lists of the home page, who enters a course and in which version, the form of the sections, their update and the refs of their commits in the bare clone, the conversion of old clones (`manage.py bare-repos`), and enrollments.
 
 | `test_problems.py`
 | The problem page, the problem that the browser gets, the files of problem folders, and runs: the submission that the backend receives, grades, repeated runs, limits, failures of the backend, the test cases of users, versions, and the keys of the language server.

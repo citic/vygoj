@@ -22,17 +22,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   without session who open a page of a course to the login.
 - `src/config_file.py`: `ConfigFile`, the base class of the configuration files of course repos:
   `load()` finds the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` in a
-  folder, reads it bounded and inside the repo, parses it as JSON or as YAML without aliases
-  (only JSON values), and gives the object to `interpret()`, which each subclass implements; the
-  values it skips are kept in `warnings`. Questions will get their own subclass.
+  folder of a commit (`GitTree`), reads it bounded, only if it is a regular file, parses it as
+  JSON or as YAML without aliases (only JSON values), and gives the object to `interpret()`,
+  which each subclass implements; the values it skips are kept in `warnings`. Questions will get
+  their own subclass.
 - `src/courses/`: package with the courses (imported as `courses.repo_course`...).
   - `course_controller.py`: `CourseController` lists the courses of the home page (prepared,
     taught sections, enrolled, available), lets only the professor, students, and administrators
     enter a course (`find_course()`) in the version that each one sees (the professor the main
     branch, students the commit of their section), with the code of the section of their
     solutions (`find_course_version()`: the one of their section, or `NO_SECTION_CODE`), and
-    caches each version by name, folder, and commit, with its commit and repo in the `commit` and
-    `repo` of the `vyg.Course`.
+    caches each version by name and commit, read from that commit of the clone
+    (`CourseRepo.read_catalog()`), with its commit and repo in the `commit` and `repo` of the
+    `vyg.Course`.
   - `repo_course.py`: courses are in version control, and the database has the courses found in
     the repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
     hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
@@ -59,12 +61,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`problem_version()`): its folder in its professor repo (`problem_folder`), the commit of the
     course (`course_commit`), and the last commit that changed the problem (`problem_commit`, git
     memoized per worker), and `problem_location()`, which checks a `problem_folder` of the log
-    before it becomes a path.
-  - `problem_loader.py`: fills a `vyg.Problem` from its folder in a course repo (configuration
-    file, statement rendered from HTML, Asciidoc with `asciidoctor`, or Markdown, the files of the
-    initial code of each language, the main file first, and test cases). `ProblemLoader.load()` returns a loaded copy of a problem of a course from
-    `ProblemCache`, the loaded problems of each worker, which drops the least recently used ones
-    beyond `MAX_LOADED_PROBLEMS_SIZE` bytes; copies are never changed after their load.
+    before it becomes a path, and that its clone is a bare repo.
+  - `problem_loader.py`: fills a `vyg.Problem` from its folder in the commit of its course
+    (`ProblemFolder`, which reads it through `GitTree`, with the warnings `too_big` and
+    `symbolic_link`): configuration file, statement rendered from HTML, Asciidoc with
+    `asciidoctor` in a temporary folder with the files of the problem, or Markdown, the files of
+    the initial code of each language, the main file first, and test cases.
+    `ProblemLoader.load()` returns a loaded copy of a problem of a course from `ProblemCache`, the
+    loaded problems of each worker, which drops the least recently used ones beyond
+    `MAX_LOADED_PROBLEMS_SIZE` bytes; copies are never changed after their load.
   - `problem_config.py`: `ProblemConfig(ConfigFile)`, the file of a problem folder: checked fields
     of `vyg.Problem`, settings of the test cases of files, and languages, combined with the ones of
     the course by `ProblemLoader.choose_languages()`. The problem page shows the warnings
@@ -108,8 +113,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     branches, copy with a working tree, push over SSH only, and `pack()` of the loose objects
     with `git gc --auto`, with the lowest priority), `check_ssh_url()` for the remotes of
     users, `user_folder()`, the folder `DATA_FOLDER/user/<username>` with the repos of each
-    user, `jobs_pattern()`, the files of the jobs of every user, and `folder_size()`, the bytes
-    of the files of a folder, without following symbolic links.
+    user, `jobs_pattern()`, the files of the jobs of every user, `is_bare_repo()`, and
+    `folder_size()`, the bytes of the files of a folder, without following symbolic links.
+  - `git_tree.py`: `GitTree`, the files of a commit of a repo read from its objects, without a
+    working tree: folders listed with `cat-file --batch-check` and `ls-tree` (bounded by
+    `MAX_TREE_SIZE`, names checked), entries by their mode (`TreeEntry`: file, folder, link, or
+    other; only regular files are read), files read in one process (`prefetch()`), and a folder
+    extracted to the disk, bounded (`extract()`, for `asciidoctor`); and `normal_path()`, which
+    refuses paths that go out of the repo. Courses, problems, and their media files are read
+    with it (see "Versions of courses" in `design/readme.adoc`).
   - `disk_space.py`: the disk that the users take: `RepoQuota`, the part of
     `STUDENT_REPO_MAX_SIZE` that a student repo takes, from its size stored after each run (a
     full repo gets no more commits), `pack_student_repo()`, which packs and measures it after
@@ -132,13 +144,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     "Student repos"
     in `design/readme.adoc`).
   - `professor_repo.py`: `ProfessorRepo` (`professor_repos` table: URL and folder of each repo of
-    a professor) and `CourseRepo(GitRepo)`, its clone in `DATA_FOLDER/user/<username>/<repo>`
-    with `main` in its working tree, which the judge only reads: clone and pull over SSH only,
-    without the git config of the server, symbolic links as plain files, and its
-    configuration file bounded. The commits that sections show have snapshots, working trees of
-    the clone (`git worktree`) in `DATA_FOLDER/user/<username>/snapshots/<repo>/<commit>`
-    (`add_snapshot()`, `remove_snapshot()`). `store_size()` stores the bytes of the clone with its
-    snapshots (`repo_size`) after each clone or pull and each change of its snapshots.
+    a professor) and `CourseRepo(GitRepo)`, its clone in `DATA_FOLDER/user/<username>/<repo>`, a
+    bare repo that the judge only reads: clone and pull of `main` over SSH only, without the git
+    config of the server, and its configuration file bounded (`read_catalog()` of a commit).
+    The commits that sections show have refs, `refs/sections/<commit>` (`keep_commit()`,
+    `release_commit()`), so a push with force and `git gc` never delete them. `store_size()`
+    stores the bytes of the clone (`repo_size`) after each clone or pull. `convert_clone()`
+    converts the clones made before they were bare (`manage.py bare-repos`, to remove later).
   - `repo_controller.py`: `RepoController`, the routes of the Repositories section of the home
     page (`/user/repo...`, script `static/js/user/repos.js`), the professor repos only for
     professors.
@@ -197,7 +209,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   before `make admin` and the servers start. Administrators import users from CSV or TSV files in
   `/admin/users` (`admin.py`).
   `log output.zip` and `submissions output.zip` write the archives of the activity log.
-  `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`. `check-backends`
+  `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`. `bare-repos`
+  converts once the clones of professor repos made before they were bare, keeping the commits of
+  their sections (to remove when every server converted them). `check-backends`
   compares the limits of the backends with `config.py` (`reports.py`) and logs the `start` event
   with both; `make` runs it before the servers start, and it returns 0 even with errors. Their
   logic is in `users.py`, `activity_log.py`, `repo_jobs.py`, and `reports.py`, so the web
@@ -288,15 +302,17 @@ to the general rules in the root `CLAUDE.md`:
 - Jinja2 autoescaping must stay on. Use `|safe` only on content the server generated or sanitized
   (e.g. statements, which `sanitize_html()` cleans), never on raw user input.
 - `/problem/<course>/<problem>/files/` serves only images, videos, and subtitles (`FILE_TYPES`)
-  inside the problem folder, with a strict CSP. Never widen it to other extensions: test cases and
+  that are regular files inside the problem folder, of up to `MAX_MEDIA_FILE_SIZE`, read from git
+  into memory, with a strict CSP. Never widen it to other extensions: test cases and
   solutions live there.
 - `CSRFProtect` checks every POST: forms carry the token with `form.hidden_tag()`, and `fetch()`
   calls send it in the `X-CSRFToken` header (see `data-csrf-token` in `problem.html`). New
   state-changing endpoints must be POST. Never change state on GET (e.g. `/logout` is POST).
 - Keep Talisman enabled. If a new CDN is needed, add only that host to the CSP in `main.py`. The
   CSP forbids inline scripts, so templates have no `<script>` blocks.
-- Course repos are untrusted: read problem files only through `ProblemLoader.read_file()`, which
-  keeps them inside the course repo. Answer errors with generic messages and log the details.
+- Course repos are untrusted: read their files only through `GitTree` (`src/repos/git_tree.py`),
+  from the objects of the clone by commit, with paths checked by `normal_path()` and sizes checked
+  in their entries before reading them: never from the disk, never following symbolic links. Answer errors with generic messages and log the details.
 - The "Security" section of `design/readme.adoc` explains these controls; update it when they
   change.
 - Keep `SESSION_COOKIE_SECURE` and `SESSION_COOKIE_HTTPONLY`. Store only minimal data in the

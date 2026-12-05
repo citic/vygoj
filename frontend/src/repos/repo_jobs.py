@@ -284,14 +284,15 @@ class RepoJob:
             repo.store_size()
             raise RepoJobError(TOO_BIG)
         repo.store_size(size)
+        head = clone.head()
         try:
-            courses, invalid = parse_courses(clone.read_catalog(), clone.path)
+            courses, invalid = parse_courses(clone.read_catalog(head), clone.path)
         except CloneError:
             # Without a valid configuration file, the repo has no courses: the ones with sections
             # are hidden
-            sync_courses(repo, [], clone.head())
+            sync_courses(repo, [], head)
             raise
-        skipped = sync_courses(repo, list(courses), clone.head())
+        skipped = sync_courses(repo, list(courses), head)
         self.result.update(courses=len(courses) - len(skipped), skipped=skipped, invalid=invalid)
         return PULLED if old_commit else CLONED
 

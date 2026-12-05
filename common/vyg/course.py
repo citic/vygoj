@@ -34,8 +34,8 @@ class Course(Resource):
         # A table of symbols that maps the material names to their objects
         self._symbols = {}
         super().__init__(json_dict, None)
-        # Override the folder with the repository folder where courses are stored, e.g:
-        # data/user/jhc/pexercises
+        # Override the folder with the folder of the clone of the repo where courses are stored,
+        # e.g. data/user/jhc/pexercises, a bare repo whose commits have the versions of the course
         self.folder = folder
         # Version of the course that was loaded, set by the frontend: the commit of its repo, and
         # the repo as <folder of the user>/<folder of the repo>, e.g. jhc/pexercises. The activity

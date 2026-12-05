@@ -1,8 +1,9 @@
 """ Problem management module """
 import datetime
 import hashlib
+import io
 import json
-import os
+import posixpath
 import re
 import requests
 import flask
@@ -11,7 +12,6 @@ from flask_babel import force_locale, gettext, lazy_gettext
 from itsdangerous import URLSafeTimedSerializer
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
-from werkzeug.security import safe_join
 
 import vyg
 from activity_log import append_code, log_event, log_run, role_letters
@@ -20,9 +20,10 @@ from courses.course_controller import CourseController
 from db import db
 from repos.disk_space import RepoQuota, disk_low, pack_student_repo
 from repos.git_repo import GitError
+from repos.git_tree import join_path, normal_path
 from repos.student_repo import NAME_PATTERN, StudentRepo, check_tests, solution_folder
 from limits import CONSTRAINED_FIELDS, Limits
-from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
+from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader, course_tree, material_path
 from problems.problem_version import problem_version
 from runs import JudgeBusy, Run, RunRejected
 from users import Progress
@@ -81,7 +82,6 @@ WARNING_TEXTS = {
     'not_object': lazy_gettext('%(file)s must be an object of fields, so it was ignored'),
     'not_utf8': lazy_gettext('%(file)s is not in UTF-8, so its invalid characters were replaced: '
         'save it in UTF-8'),
-    'outside_repo': lazy_gettext('%(file)s is out of the repository, so it was ignored'),
     'several_main_files': lazy_gettext('The initial code of %(language)s has several files that '
         'may be the main one, the one that runs, so it is %(file)s, the first by name: name the '
         'main file %(main)s, or write the entry point of the program (e.g. main) in only one of '
@@ -90,6 +90,8 @@ WARNING_TEXTS = {
         'solutions have only the files that their language takes (e.g. .c and .h in C, and one '
         '.ale file in Alecci), named with letters without accents, digits, _, and -, and no '
         'folders'),
+    'symbolic_link': lazy_gettext('%(file)s is a symbolic link, so it was ignored: commit the '
+        'file instead'),
     'statement_failed': lazy_gettext('%(file)s could not be converted to HTML, so the problem has '
         'no statement: check that it is valid Asciidoc in UTF-8'),
     'tests_too_big': lazy_gettext('The test cases have more than %(size)s bytes together, so '
@@ -138,7 +140,8 @@ def warning_texts(problem: vyg.Problem) -> list:
 
 # Files of a problem folder that browsers may get, by extension, with their media type. They are
 # the images, videos, and subtitles of the statements. Other files, such as test cases or
-# solutions, are never served
+# solutions, are never served. They are read from the version of the course in its professor repo
+# into memory, up to MAX_MEDIA_FILE_SIZE bytes each (send_repo_file())
 FILE_TYPES = {
     'avif': 'image/avif',
     'gif': 'image/gif',
@@ -221,20 +224,10 @@ class ProblemController:
 
     @staticmethod
     def get_file(course_name: str, problem_name: str, filename: str):
-        """ Send an image or video of the problem folder, e.g. img/diagram.svg of the statement """
+        """ Send an image, video, or subtitles of the problem folder, e.g. img/diagram.svg of the
+        statement """
         problem = ProblemController.fetch_problem(course_name, problem_name)
-        folder = problem.get_path()
-        # safe_join rejects absolute paths and ../ that go out of the folder. is_inside() also
-        # rejects symbolic links to other folders, even to other problems of the course. Files are
-        # streamed, not loaded in memory, so large videos are allowed
-        path = safe_join(folder, filename)
-        file_type = FILE_TYPES.get(os.path.splitext(filename)[1][1:].lower())
-        if (not path or not file_type or not os.path.isfile(path)
-                or not ProblemLoader.is_inside_course(problem, path)
-                or not ProblemLoader.is_inside(folder, path)):
-            flask.abort(404)
-        # send_file answers range requests, so students can jump to any second of a video
-        return flask.send_file(os.path.realpath(path), mimetype=file_type, max_age=FILE_MAX_AGE)
+        return send_repo_file(problem.get_course(), material_path(problem), filename)
 
     @staticmethod
     def get_course_file(course_name: str, filename: str):
@@ -244,19 +237,15 @@ class ProblemController:
         course = CourseController.find_course(course_name, to_enter=False)
         if not course:
             flask.abort(404)
-        path = safe_join(course.folder, filename)
-        file_type = FILE_TYPES.get(os.path.splitext(filename)[1][1:].lower(), '')
-        if (not path or not file_type.startswith('image/') or not os.path.isfile(path)
-                or not ProblemLoader.is_inside(course.folder, path)):
-            flask.abort(404)
-        return flask.send_file(os.path.realpath(path), mimetype=file_type, max_age=FILE_MAX_AGE)
+        return send_repo_file(course, '', filename, images_only=True)
 
     @staticmethod
     def post_problem(course_name: str, problem_name: str):
         """ Client JavaScript asked for an action: fetch a problem, run user solution,
         save user code, ... All communication is made with JSON objects """
         # The log of a run has the time when it arrived, before the problem is loaded, which may
-        # take a moment (e.g. a snapshot of a course repo), so it is in the files of that month
+        # take a moment (e.g. reading its files from its course repo), so it is in the files of
+        # that month
         arrived = vyg.TsvLog.now()
         message = ProblemController.parse_message()
         if message is None:
@@ -673,14 +662,50 @@ def excerpt_sizes(sizes: list, each: int, total: int) -> list:
 def fetch_problem_version(course_name: str, problem_name: str) -> tuple:
     """ Return the problem in the version of its course that the logged user sees, with its files
     loaded, and the code of the section of the solutions of the user in their student repo (see
-    CourseController.find_course_version()), or abort with 404 """
+    CourseController.find_course_version()), or abort with 404, or with 503 if git fails (e.g. it
+    takes too long), which is not kept: the next request loads the problem again """
     course, section_code = CourseController.find_course_version(course_name)
     if not course:
         flask.abort(404)
     problem = course.find_symbol(problem_name)
     if not problem or not isinstance(problem, vyg.Problem):
         flask.abort(404)
-    return ProblemLoader.load(problem), section_code
+    try:
+        return ProblemLoader.load(problem), section_code
+    except GitError:
+        app.logger.exception('could not load the problem %s of %s', problem_name, course_name)
+        flask.abort(503)
+
+def send_repo_file(course: vyg.Course, folder: str | None, filename: str,
+        images_only: bool = False):
+    """ Send the file of the given name, a path from the URL relative to the given folder of the
+    repo of the course (a normal path, None if out of the repo), in the version of the course: an
+    image, video, or subtitles (FILE_TYPES), only an image if images_only. It must be a regular
+    file inside the folder, so symbolic links are never followed, not even to another file of the
+    folder, of up to MAX_MEDIA_FILE_SIZE bytes, which is read from git into memory. Otherwise abort
+    with 404, or with 503 if git fails """
+    relative = normal_path(filename)
+    file_type = FILE_TYPES.get(posixpath.splitext(relative or '')[1][1:].lower(), '')
+    if (folder is None or not relative or not file_type
+            or (images_only and not file_type.startswith('image/'))):
+        flask.abort(404)
+    path = join_path(folder, relative)
+    tree = course_tree(course)
+    try:
+        entry = tree.entry(path)
+        if entry is None or entry.kind != 'file':
+            flask.abort(404)
+        if entry.size > app.config['MAX_MEDIA_FILE_SIZE']:
+            app.logger.warning('%s of %s is larger than MAX_MEDIA_FILE_SIZE', path, course.name)
+            flask.abort(404)
+        content = tree.read(entry)
+    except GitError:
+        app.logger.exception('could not read %s of %s', path, course.name)
+        flask.abort(503)
+    # The id of the object of the file is its ETag: another content has another id. send_file
+    # answers range requests, so students can jump to any second of a video
+    return flask.send_file(io.BytesIO(content), mimetype=file_type, etag=entry.oid,
+        max_age=FILE_MAX_AGE)
 
 def store_grade(problem: vyg.Problem, backend_json: str) -> str:
     """ Return the ExecutionResult in JSON that the backend answered for a run of the problem,

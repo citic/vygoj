@@ -295,6 +295,14 @@ def user_folder(username: str) -> str:
         folder = '%2E' + folder[1:]
     return os.path.join(app.config['DATA_FOLDER'], USERS_FOLDER, folder)
 
+def is_bare_repo(path: str) -> bool:
+    """ True if the folder has a bare repo, as the server makes them: it has HEAD and objects, but
+    no .git folder of a working tree, and it is not a symbolic link, so git never changes files out
+    of the folder of a user """
+    return (not os.path.islink(path) and os.path.isfile(os.path.join(path, 'HEAD'))
+        and os.path.isdir(os.path.join(path, 'objects'))
+        and not os.path.lexists(os.path.join(path, '.git')))
+
 def jobs_pattern(extension: str) -> str:
     """ Return the glob pattern of the files of the background jobs of every user with the
     extension (see repo_jobs.py) """

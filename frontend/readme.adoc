@@ -129,6 +129,8 @@ Other settings limit the sizes of problems and solutions, in bytes of UTF-8 (eac
 
 `MAX_LOADED_PROBLEMS_SIZE` (256 MiB by default) bounds the memory of the problems that each worker of the server keeps loaded, with their statements and test cases, so that the problems run and open faster. When they take more, the problems used least recently are dropped, and read again from their folders the next time somebody opens or runs them. The memory of the frontend grows up to this value times the number of workers (4 by default, `WORKERS` in the `Makefile`).
 
+`MAX_MEDIA_FILE_SIZE` (16 MiB by default) bounds each image, video, or subtitles file of a course repository that the frontend serves, e.g. the images of statements. The frontend reads each one into memory to send it, so a larger file is not shown, and a worker takes up to this value for each of those files that it sends at once. Long videos do not fit: in the future, a media server will be the recommended place for them, and repositories will keep links to them.
+
 
 [[running]]
 == Running the server
@@ -177,6 +179,13 @@ Get the new code and install the dependencies again, both with `make update`, th
 ----
 sudo -iu vygoj-frontend make -C vygoj/frontend update
 sudo systemctl restart vygoj-frontend
+----
+
+The first update that keeps the copies of the repositories of professors without their files (bare clones) needs a step more, once, before the restart: it converts the old copies and deletes the files of the versions of their sections, which took most of their disk:
+
+[source,sh]
+----
+sudo -iu vygoj-frontend sh -c 'cd vygoj/frontend/src && ../.venv/bin/python manage.py bare-repos'
 ----
 
 Back up the database (`pg_dump vygoj`) and the `DATA_FOLDER` regularly, and before an update.
@@ -392,7 +401,7 @@ Administrators manage the users in the users page, the _Users_ link of the home 
 
 The list of users can be filtered by any words, e.g. a name, and by column, e.g. `role:professor`. Clicking the name of a column sorts the users by it, and its pin keeps it as the first sort key.
 
-The _Disk_ column shows how much disk each user takes with their repositories: their solutions, and for professors the repositories of their courses with the versions that their sections show. Its color goes from dark blue (empty) to dark red (the limit of their role: 1 GiB for professors and 100 MiB for the rest, the settings `PROFESSOR_REPO_MAX_SIZE` and `STUDENT_REPO_MAX_SIZE`), over a faint bar as long as their part of that limit, and pointing at it shows the percent. Professors with several repositories may go beyond 100%: their bar fills the cell. It is updated when the user runs a solution, and when a professor clones or pulls a repository or a section starts or stops showing a version of a course; users who have not done any of these yet show a dash. Sorting by it, e.g. from the largest, finds the users that take the most disk.
+The _Disk_ column shows how much disk each user takes with their repositories: their solutions, and for professors the repositories of their courses, with their history compressed by git. Its color goes from dark blue (empty) to dark red (the limit of their role: 1 GiB for professors and 100 MiB for the rest, the settings `PROFESSOR_REPO_MAX_SIZE` and `STUDENT_REPO_MAX_SIZE`), over a faint bar as long as their part of that limit, and pointing at it shows the percent. Professors with several repositories may go beyond 100%: their bar fills the cell. It is updated when the user runs a solution, and when a professor clones or pulls a repository; users who have not done any of these yet show a dash. Sorting by it, e.g. from the largest, finds the users that take the most disk.
 
 Above the table, and in the _Administration_ section of the home page, the frontend warns when student repositories reach 90% of their space (`STUDENT_REPO_MAX_SIZE`) or are full, with a link that sorts the users by their disk, and when the disk of `DATA_FOLDER` has less free space than `DATA_FOLDER_MIN_FREE`; the users page also tells that free space. The log of the server (`data/error.log`, or the journal of systemd) tells when the repository of a user gets near full and full. If students make good use of the judge, raise `STUDENT_REPO_MAX_SIZE` in `config.py` and restart the frontend; a user who fills their repository on purpose, e.g. with runs of random data, can be suspended. Until then, the runs of a full repository are judged, but not saved.
 
@@ -524,7 +533,7 @@ Only the professor of a course, its students, and administrators enter it. Stude
 
 Each problem is a folder of the course repository with its statement, the initial code of each language, and its test cases. Its name, or the name of its folder, has up to 64 letters without accents, digits, `_`, `+`, and `-`, e.g. `collatz_3n+1`; nobody can run a problem with another name, and its page tells its professor:
 
-* The statement is a file `.html`, `.adoc` (Asciidoc), or `.md` (Markdown) of up to 1 MiB. It may have formulas, images, and videos of the folder of the problem. Scripts, and frames and videos of other sites, such as YouTube, are removed.
+* The statement is a file `.html`, `.adoc` (Asciidoc), or `.md` (Markdown) of up to 1 MiB. It may have formulas, and images and videos of the folder of the problem of up to 16 MiB each (<<sizes>>). Scripts, and frames and videos of other sites, such as YouTube, are removed.
 * The initial code is in its `initial/` folder: the files that start the solutions of students, who change them as their own, e.g. `solution.c` and `tree.h` for C, and `Solution.java` and `Tree.java` for Java. Each file goes to the language of its extension, and the files of a language are a solution of up to 32 files of up to 16 KiB each (<<student_solutions>>), with 1 MiB for the initial code of all the languages. The main file, the one that runs, is the one named as the default code of its language (`solution.c`, `solution.cpp`, `Solution.java`, `solution.py`, or `solution.ale`), or else the only one with the extension of the language (`.c` for C, not `.h`), or else the only one of those with the start of the program (e.g. `main` in C), or else the first of those by name, with a warning. Other files, such as a `readme.adoc` or a `Makefile`, and subfolders are skipped with a warning: students do not get them. Without initial code, students start from the default code of the language.
 * The test cases are in its `tests/` folder: `input001.txt` with the standard input of the first test case, `output001.txt` with its expected output, `error001.txt` with its expected standard error, and `args001.txt` with its command line arguments (up to 16 KiB). A problem has up to 64 test cases of 16 MiB together; one of more than 1 MiB gets a warning, because it slows down every run. The problem page shows up to 16 KiB of each file of the visible test cases, followed by `(end of excerpt)`, and the judge runs them whole.
 
@@ -541,7 +550,7 @@ tests:
   004: {points: 5, hidden: true}   # the one of tests/input004.txt
 ----
 
-Hidden test cases are not shown to students. The limits of time and output are explained in <<limits>>, the sizes in <<sizes>>, and every field in the link:design/readme.adoc#problem_config[design document]. The problem page shows the professor, and nobody else, what the judge skipped of the configuration file and of the folder. A problem beyond the sizes, e.g. with more than 64 test cases, loads, but nobody can run it until its professor fixes it.
+Hidden test cases are not shown to students. The limits of time and output are explained in <<limits>>, the sizes in <<sizes>>, and every field in the link:design/readme.adoc#problem_config[design document]. The problem page shows the professor, and nobody else, what the judge skipped of the configuration file and of the folder, e.g. symbolic links, which are never read: commit the files themselves. A problem beyond the sizes, e.g. with more than 64 test cases, loads, but nobody can run it until its professor fixes it.
 
 [[student_repos]]
 [[student_solutions]]
