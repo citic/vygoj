@@ -7,7 +7,8 @@ import threading
 import docker
 
 from bounded_output import MAX_OUTPUT_BYTES, BoundedOutput
-from submission import MAX_DURATION, THREAD_PROOF_EXTRA
+from settings import config
+from submission import THREAD_PROOF_EXTRA
 
 logger = logging.getLogger(__name__)
 
@@ -23,8 +24,10 @@ KILL_GRACE = 1 # seconds
 # Extra seconds a command may last after its timeout before the backend kills all student processes
 # in the container. Background processes may keep the output pipe open after `timeout` ends
 HANG_GRACE = 3 # seconds
-# Read timeout for each call to the Docker API, longer than any command run in the container
-DOCKER_TIMEOUT = MAX_DURATION + THREAD_PROOF_EXTRA + KILL_GRACE + HANG_GRACE + 10 # seconds
+# Read timeout for each call to the Docker API, longer than any command run in the container: the
+# longest test case (MAX_RUN_DURATION of config.py) and its count of threads, or a compilation
+DOCKER_TIMEOUT = (config['MAX_RUN_DURATION'] + THREAD_PROOF_EXTRA + KILL_GRACE + HANG_GRACE
+    + 10) # seconds
 
 # Resource limits of the container. Threads count as processes in pids_limit
 CONTAINER_MEMORY = '512m'

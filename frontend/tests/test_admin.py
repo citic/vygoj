@@ -15,6 +15,7 @@ from admin import MAX_IMPORT_ROWS
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse
 from db import db
+from reports import BackendCheck
 from repos.professor_repo import ProfessorRepo
 from runs import Run
 from sso import SsoProvider, UserIdentity
@@ -183,6 +184,82 @@ def test_users_page_search_while_typing_is_not_a_visit(users, log_events):
     users.get('/admin/users', query_string={ 'q': 'a' }, headers={ 'Sec-Fetch-Dest': 'empty' })
     users.get('/admin/users')
     assert len(log_events('visit')) == 1
+
+# Reports ------------------------------------------------------------------------------------------
+
+def check_backends(backend: support.FakeBackend, **limits):
+    """ Check the fake backends with the given changes of their limits, as make does before the
+    servers start """
+    backend.limits = limits
+    with app.app_context():
+        BackendCheck.save(BackendCheck.run())
+
+def reports_tile(client) -> tuple:
+    """ Return the severity of the Reports tile of the home page, and the number of its badge, 0
+    without one. Minified pages omit the quotes of some attributes """
+    tile = re.search(r'<a href="?/admin/reports"? data-severity="?(\w+).*?</a>',
+        client.get('/').text)
+    badge = re.search(r'<span class="?badge"?[^>]*>(\d+)</span>', tile[0])
+    return tile[1], int(badge[1]) if badge else 0
+
+def test_reports_page(users, backend, monkeypatch):
+    """ The Reports page shows the check of the backends of the last start. The Reports tile of the
+    home page, after the Users tile, takes the color of the worst report, and a badge with how many
+    there are: a warning before the first check, none when the backends have the limits of
+    config.py, and an error when one accepts less """
+    links = re.search(r'<ul id="?admin_links.*?</ul>', users.get('/').text, re.DOTALL)[0]
+    assert re.findall(r'<a href="?([^" >]+)', links)[:2] == ['/admin/users', '/admin/reports']
+    assert reports_tile(users) == ('warning', 1)
+    assert 'The backends were not checked' in users.get('/admin/reports').text
+    check_backends(backend)
+    assert reports_tile(users) == ('ok', 0)
+    page = users.get('/admin/reports').text
+    assert 'The backend has the same limits as config.py.' in page
+    assert 'backend.invalid:9090' in page and 'disk_warnings' in page
+    check_backends(backend, MAX_SOLUTION_TESTS=64)
+    assert reports_tile(users) == ('warning', 1)
+    check_backends(backend, MAX_PROBLEM_SIZE=1024, MAX_RUN_DURATION=None)
+    assert reports_tile(users) == ('error', 2)
+    assert 'aria-label="2 reports"' in users.get('/').text
+    page = users.get('/admin/reports').text
+    assert ('MAX_PROBLEM_SIZE of config.py is 16777216, but the backend accepts 1024 '
+        '(MAX_PROBLEM_SIZE of its config.py)') in page
+    assert 'The backend reported an invalid MAX_RUN_DURATION.' in page
+    # A stopped backend, without the wait for the ones that start
+    monkeypatch.setattr('reports.OFFLINE_WAIT', 0)
+    backend.down.add(app.config['BACKENDS'][0])
+    check_backends(backend)
+    assert 'The backend did not answer its status.' in users.get('/admin/reports').text
+
+def test_check_waits_for_the_backends_that_start(backend, monkeypatch):
+    """ The check asks again the backends that did not answer, since they may start at the same
+    time as the frontend: one that answers a second later is online, without reports """
+    uri = app.config['BACKENDS'][0]
+    backend.down.add(uri)
+    monkeypatch.setattr('reports.time.sleep', lambda seconds: backend.down.discard(uri))
+    check_backends(backend)
+    with app.app_context():
+        assert [(checked['online'], checked['reports']) for checked in
+            BackendCheck.load()['backends']] == [(True, [])]
+
+def test_reports_of_the_disk(measured, backend):
+    """ The disk counts in the Reports tile: a full student repo is an error, though the backends
+    have the limits of config.py, and a repo near full a warning """
+    check_backends(backend)
+    assert reports_tile(measured) == ('error', 1)
+    assert 'Student repositories at 90% or more' in measured.get('/admin/reports').text
+    with app.app_context():
+        db.session.execute(db.update(User).filter_by(username='ana.mora')
+            .values(student_repo_size=95 * 2**20))
+        db.session.commit()
+    assert reports_tile(measured) == ('warning', 1)
+
+def test_reports_are_for_administrators(client, make_user):
+    """ Other users get neither the Reports page nor its tile """
+    for role in ('student', 'professor', 'director'):
+        client.login(make_user(f'user_{role}', roles=(role,)))
+        assert client.get('/admin/reports').status_code == 403
+        assert 'data-severity' not in client.get('/').text
 
 # Form of a user -----------------------------------------------------------------------------------
 

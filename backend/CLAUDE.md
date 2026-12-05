@@ -8,17 +8,27 @@ JSON. It must assume that every submitted program is malicious.
 ## Layout
 
 - `src/main.py`: Flask app and endpoints: `GET /status` (health, the runs in progress `jobs`,
-  and `slots`) and `POST /run` (JSON body with `problem`, which has the test cases of the
-  professor, `solution`, which has the files and the test cases or the input of the student, and
-  an optional `context` that is only logged). The problem carries the effective limits chosen by
-  the frontend (`maxDuration`, `maxTotalDuration`, `maxOutputSize`); the backend clamps them to
-  its own ranges in `submission.py`. Each valid run holds a slot of runs while it is judged, or
-  gets HTTP 503 at once if all of them are taken.
+  `slots`, and the `limits` of the runs of `config.py`, which the frontend compares with its own)
+  and `POST /run` (JSON body with `problem`, which has the test cases of the professor,
+  `solution`, which has the files and the test cases or the input of the student, and an optional
+  `context` that is only logged). The problem carries the effective limits chosen by the frontend
+  (`maxDuration`, `maxTotalDuration`, `maxOutputSize`); the backend clamps them to its own ranges
+  in `submission.py`. Each valid run holds a slot of runs while it is judged, or gets HTTP 503 at
+  once if all of them are taken.
+- `config/defaults.py`: default value and explanation of every setting: the limits of the runs
+  (sizes of problems and solutions with the names of the frontend, the largest output shown, and
+  the time ranges). `src/settings.py` loads it when the backend starts, and then `config/config.py`
+  (or the file of the `VYGOJ_CONFIG` environment variable, which the tests point to an empty
+  file): local, git-ignored settings that replace only the defaults that differ. The backend does
+  not start if a limit is not valid (`limits_error()` of `submission.py`). Add new settings to
+  `defaults.py` and read them from `settings.config`, without fallback values; keep the defaults
+  of the limits equal to the ones of the frontend (`frontend/tests/test_consistency.py`).
 - Each class of the judge is in its own module of `src/`, named after it in snake_case, with the
   constants that it uses (see "Classes" in `design/readme.adoc`):
   - `submission.py`: `Submission`, the problem and the solution of a request, checked (types,
-    sizes, languages), with the test cases to run and the limits of the run clamped to the ranges
-    of the backend. `main.py` builds it, and runs `Execution(submission).execute()`.
+    sizes, languages) with the limits of `config.py` (`LIMITS`), with the test cases to run and the
+    limits of the run clamped to the ranges of the backend. `main.py` builds it, and runs
+    `Execution(submission).execute()`.
   - `language.py`: `Language`, how the solutions in a language compile, run, and lint, and
     `LANGUAGES`, with the default main file (a solution may rename it), compiler, run command,
     and lint flags of each language (C, C++, Java, Python, Alecci).

@@ -19,23 +19,31 @@ import cpu_meter
 import main
 import run_log
 import run_slots
+import settings
 from bounded_output import MAX_OUTPUT_BYTES, TRUNCATED_MARK, BoundedOutput
 from container import KILLED_EXIT_CODE, TIMEOUT_EXIT_CODE, Container
 from errors import FailedSolution, InvalidSubmission
 from execution import Execution
 from language import ALECCI_STATUS, LANGUAGES
 from run_slots import RunSlots
-from submission import (DEFAULT_DURATION, DEFAULT_TOTAL_DURATION, MAX_DURATION,
-    MAX_SHOWN_OUTPUT_BYTES, MAX_TOTAL_DURATION, MIN_DURATION, Submission)
+from settings import config
+from submission import (DEFAULT_DURATION, DEFAULT_TOTAL_DURATION, LIMITS, MIN_DURATION,
+    Submission, limits_error)
 from testcase_meter import TestCaseMeter
 from testcase_runner import TestCaseRunner
+
+# Limits of the runs: the ones of config/defaults.py, since the tests do not read
+# config/config.py (conftest.py)
+MAX_SHOWN_OUTPUT_SIZE = config['MAX_SHOWN_OUTPUT_SIZE']
+MAX_RUN_DURATION = config['MAX_RUN_DURATION']
+MAX_TOTAL_DURATION = config['MAX_TOTAL_DURATION']
 
 def new_submission(language:str = 'C', tests:list = None, **problem) -> Submission:
     """ Return the Submission of an empty solution in the language, with the given test cases (one
     by default) and fields of the problem """
     files = {LANGUAGES[language].source_file: ''}
     return Submission({'languages': [language], 'tests': tests or [{}], **problem},
-        {'language': language, 'files': files})
+        {'language': language, 'files': files}, config)
 
 def new_execution(language:str = 'C', tests:list = None, **problem) -> Execution:
     """ Return the Execution of new_submission() """
@@ -195,7 +203,7 @@ def test_split_args_rejects_unbalanced_quotes(args:str):
     ('maxDuration', None, DEFAULT_DURATION),
     ('maxDuration', 0, DEFAULT_DURATION),
     ('maxDuration', 1.5, 1.5),
-    ('maxDuration', 10**6, MAX_DURATION),
+    ('maxDuration', 10**6, MAX_RUN_DURATION),
     ('maxDuration', 1e-20, MIN_DURATION),
     ('maxDuration', -3, MIN_DURATION),
     ('maxDuration', math.nan, DEFAULT_DURATION),
@@ -226,14 +234,58 @@ def test_total_limit(value, expected:float):
     assert submission.total_limit() == expected
 
 @pytest.mark.parametrize('value, expected', [
-    (None, 0), (1000, 1000), (-5, 0), (10**9, MAX_SHOWN_OUTPUT_BYTES), (math.inf, 0),
+    (None, 0), (1000, 1000), (-5, 0), (10**9, MAX_SHOWN_OUTPUT_SIZE), (math.inf, 0),
     (2.7, 2),
 ])
 def test_output_limit(value, expected:int):
-    """ The bytes of the outputs sent back are clamped to MAX_SHOWN_OUTPUT_BYTES. The frontend
+    """ The bytes of the outputs sent back are clamped to MAX_SHOWN_OUTPUT_SIZE. The frontend
     always sends them, and 0 sends no output """
     submission = new_submission(**({'maxOutputSize': value} if value is not None else {}))
     assert submission.output_limit == expected
+
+def test_time_limits_of_config(monkeypatch):
+    """ The time limits of config.py bound the ones of the problem, and the defaults too """
+    monkeypatch.setitem(config, 'MAX_RUN_DURATION', 1.5)
+    monkeypatch.setitem(config, 'MAX_TOTAL_DURATION', 20)
+    submission = new_submission(tests=[{'maxDuration': 5, 'minDuration': 4}, {}])
+    assert [submission.wall_time_limit(test) for test in submission.problem.tests] == [1.5, 1.5]
+    assert submission.min_duration(submission.problem.tests[0]) == 1.5
+    assert submission.total_limit() == 20
+    assert new_submission(maxTotalDuration=45).total_limit() == 20
+
+@pytest.mark.parametrize('settings_, error', [
+    ({}, ''),
+    ({'MAX_RUN_DURATION': 0.5, 'MAX_SOLUTION_TESTS': 10**6}, ''),
+    ({'MAX_PROBLEM_TESTS': 0}, 'MAX_PROBLEM_TESTS must be an integer greater than 0'),
+    ({'MAX_PROBLEM_SIZE': -1}, 'MAX_PROBLEM_SIZE must be an integer greater than 0'),
+    ({'MAX_SOLUTION_FILES': True}, 'MAX_SOLUTION_FILES must be an integer greater than 0'),
+    ({'MAX_SOLUTION_SIZE': 1.5}, 'MAX_SOLUTION_SIZE must be an integer greater than 0'),
+    ({'MAX_SHOWN_OUTPUT_SIZE': '16 KiB'},
+        'MAX_SHOWN_OUTPUT_SIZE must be an integer greater than 0'),
+    ({'MAX_RUN_DURATION': 0}, 'MAX_RUN_DURATION must be a number greater than 0'),
+    ({'MAX_RUN_DURATION': 1e-12}, 'MAX_RUN_DURATION must be a number greater than 0'),
+    ({'MAX_TOTAL_DURATION': math.inf}, 'MAX_TOTAL_DURATION must be a number greater than 0'),
+    ({'MAX_TOTAL_DURATION': math.nan}, 'MAX_TOTAL_DURATION must be a number greater than 0'),
+    ({'MAX_TOTAL_DURATION': '60'}, 'MAX_TOTAL_DURATION must be a number greater than 0'),
+    ({'MAX_TOTAL_DURATION': None}, 'MAX_TOTAL_DURATION must be a number greater than 0'),
+])
+def test_limits_error(settings_:dict, error:str):
+    """ The limits of config.py are sizes and counts, integers greater than 0, and seconds,
+    numbers greater than 0 (MIN_DURATION at least, so `timeout` gets a limit) """
+    assert limits_error({**{name: config[name] for name in LIMITS}, **settings_}) == error
+
+def test_settings_of_the_server(tmp_path, monkeypatch):
+    """ The settings of config.py of the server replace the defaults, and the backend does not
+    start if a limit is not valid """
+    path = tmp_path / 'config.py'
+    path.write_text('MAX_PROBLEM_TESTS = 100\nMAX_RUN_DURATION = 4.5\n', encoding='utf-8')
+    monkeypatch.setenv('VYGOJ_CONFIG', str(path))
+    loaded = settings.load_config()
+    assert (loaded['MAX_PROBLEM_TESTS'], loaded['MAX_RUN_DURATION']) == (100, 4.5)
+    assert loaded['MAX_PROBLEM_SIZE'] == config['MAX_PROBLEM_SIZE']
+    path.write_text('MAX_SOLUTION_FILES = 0\n', encoding='utf-8')
+    with pytest.raises(RuntimeError, match=f'MAX_SOLUTION_FILES must be .* in {path}'):
+        settings.load_config()
 
 # Statistics written by /usr/bin/time -v, with the lines that the backend reads
 TIME_OUTPUT = '''\tCommand being timed: "timeout -k 1 2.000000000 ./solution"

@@ -80,7 +80,7 @@ make install
 [[configuration]]
 == Configuration
 
-The backend has no configuration file. These values are in its `Makefile`, and can be changed in the command line, e.g. `make service HOST=10.0.0.4`:
+These values are in its `Makefile`, and can be changed in the command line, e.g. `make service HOST=10.0.0.4`:
 
 [cols="1,1,3",options="header"]
 |===
@@ -101,6 +101,32 @@ The frontend reads `RUNS` from the backends, so changing it here is enough: it s
 The backend has no passwords: whoever reaches its port can run code in it. It must not be reachable from the Internet, only from the frontend. Let it listen on a private address, and let the firewall accept only the frontend (see the configuration in several computers of the link:../readme.adoc#configuration[root readme]).
 
 The frontend finds its backends in the `BACKENDS` setting of `frontend/config/config.py`, e.g. `BACKENDS = ['http://10.0.0.4:9090', 'http://10.0.0.5:9090']`.
+
+[[limits]]
+The limits of the solutions that the backend runs are in `config/config.py`, which only needs the settings that differ from `config/defaults.py`, where each one is explained. The file does not exist until you create it, e.g. to raise `MAX_PROBLEM_SIZE`:
+
+[source,python]
+----
+# Settings of this backend that differ from config/defaults.py
+MAX_PROBLEM_SIZE = 32 * 1024 * 1024
+----
+
+[cols="2,3,1",options="header"]
+|===
+| Setting | What it limits | Default
+
+| `MAX_PROBLEM_TESTS` | Test cases of a problem | 64
+| `MAX_PROBLEM_SIZE` | Files of the test cases of a problem together | 16 MiB
+| `MAX_SOLUTION_FILES` | Files of a solution | 32
+| `MAX_SOLUTION_FILE_SIZE` | Each file of a solution, and each argument, input, and expected output of the test cases of a student | 16 KiB
+| `MAX_SOLUTION_SIZE` | A solution with its input and the test cases of its student | 1 MiB
+| `MAX_SOLUTION_TESTS` | Test cases that a student adds to the ones of a problem | 32
+| `MAX_SHOWN_OUTPUT_SIZE` | Each output of a test case sent back to the student | 16 KiB
+| `MAX_RUN_DURATION` | Seconds of each test case | 10
+| `MAX_TOTAL_DURATION` | Seconds of a whole solution, with all its test cases | 60
+|===
+
+The frontend has the same settings (`ABS_MAX_OUTPUT_SIZE`, `ABS_MAX_RUN_DURATION`, and `ABS_MAX_TOTAL_DURATION` are the names of the last three), with the same defaults, and its administrator may change them (see the link:../frontend/readme.adoc#sizes[frontend readme]). Give every backend the values of the frontend: the backend rejects the solutions larger than its sizes, and cuts the outputs and times to its other limits, so students would get errors in runs that the frontend accepted. When the frontend starts, it compares its settings with the limits of each backend, and shows its administrators an error for each backend that accepts less, and a warning for each one that accepts more (see the link:../frontend/readme.adoc#reports[Reports page]). Larger limits take more memory, network, and time of the backend: the data of a run may take up to twice `MAX_PROBLEM_SIZE` and `MAX_SOLUTION_SIZE` while it arrives. The backend does not start if a limit is not a number greater than 0 (an integer for the sizes). Restart the backend after changing the file, and then the frontend, so it checks the backend again.
 
 
 [[running]]

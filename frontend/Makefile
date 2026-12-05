@@ -25,6 +25,11 @@ run release server service admin: database
 # The servers show the interface in the languages of translations/, compiled from their .po files
 run release server service: translations
 
+# Compare the limits of the runs of the backends with config.py before the servers start
+# (manage.py check-backends): the errors and warnings go to the standard error, and to the Reports
+# page of the administrators until the next start. The servers start anyway
+run release server service: backends-check
+
 # Folder with a subfolder for each language of the interface, e.g. translations/es/LC_MESSAGES
 TRANSLATIONS=translations
 
@@ -37,7 +42,7 @@ TEST_BROWSER=chromium
 # Lint also checks the tests
 PYLINT_SRC+=$(wildcard tests/*.py tests/browser/*.py)
 
-.PHONY: admin browser config database lint-static migration test test-browser test-quick \
+.PHONY: admin backends-check browser config database lint-static migration test test-browser test-quick \
 	translations update-translations
 
 # Add the missing secrets to config/config.py with random values (common/make_config.py), so the
@@ -45,6 +50,11 @@ PYLINT_SRC+=$(wildcard tests/*.py tests/browser/*.py)
 install: config
 config:
 	$(PY) $(SHARED)/make_config.py frontend
+
+# Ask the backends of BACKENDS for their status and compare their limits with config.py. A backend
+# that does not answer takes up to 10 seconds
+backends-check: install
+	$(ACT) && cd $(SRC) && python manage.py check-backends
 
 # Apply the migrations of migrations/ that the database lacks, in order. A new database gets every
 # table; one up to date is not changed

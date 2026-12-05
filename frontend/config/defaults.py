@@ -97,9 +97,9 @@ ABS_MAX_TOTAL_DURATION = 60
 DEF_MAX_TOTAL_DURATION = 30
 # Bytes of the standard output and error of each visible test case, and of the compiler output,
 # shown to students (maxOutputSize). Longer outputs end with "(truncated)". Outputs are compared
-# complete, and the output of hidden test cases is never sent. The backends send up to 16 KiB
-# (MAX_SHOWN_OUTPUT_BYTES of backend/src/submission.py). Problems with many visible test cases show
-# less of each output, so their results fit in MAX_RESULT_SIZE
+# complete, and the output of hidden test cases is never sent. The backends send up to the
+# MAX_SHOWN_OUTPUT_SIZE of their config.py (16 KiB by default). Problems with many visible test
+# cases show less of each output, so their results fit in MAX_RESULT_SIZE
 ABS_MIN_OUTPUT_SIZE = 0
 ABS_MAX_OUTPUT_SIZE = 16 * 1024
 DEF_MAX_OUTPUT_SIZE = 16 * 1024
@@ -118,9 +118,10 @@ MAX_RUNS_PER_HOUR = 120
 FAIR_SHARE_WINDOW = 10 * 60
 FAIR_SHARE_LOAD = 50
 # Sizes of problems, solutions, and results, in bytes of UTF-8. Larger ones would take the memory
-# of the servers, the network, and the disks of the repos and the logs. The backends accept these
-# values (MAX_* of backend/src/submission.py and of common/vyg/constants.py), so larger ones need
-# them changed there too. Each one must be an integer greater than 0
+# of the servers, the network, and the disks of the repos and the logs. The backends accept up to
+# the values of their config.py, which have the same names: a backend with a smaller one rejects
+# some runs, so larger ones need them changed there too (the frontend reports the differences when
+# it starts, see /admin/reports). Each one must be an integer greater than 0
 # Test cases of a problem: how many, and their files together (arguments, input, and expected
 # output and error). A problem with more cannot run, and its professor sees a warning. A test case
 # larger than TEST_SIZE_WARNING only gets a warning: smaller ones make faster runs and pages

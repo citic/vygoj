@@ -203,3 +203,20 @@
     color: var(--error-text);
   }
 }
+
+/* Reports of the administrators: the backends checked when the frontend started, whose addresses
+   have no spaces and break anywhere to fit narrow screens, with the commit of their version muted,
+   and the address of the ones that did not answer in red */
+.reports {
+  & .backend .uri {
+    overflow-wrap: anywhere;
+  }
+
+  & .backend .commit {
+    color: var(--muted-text);
+  }
+
+  & .backend[data-status="offline"] .uri {
+    color: var(--error-text);
+  }
+}

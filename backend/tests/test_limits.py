@@ -9,11 +9,20 @@ import pytest
 import vyg
 
 from bounded_output import MAX_OUTPUT_BYTES, TRUNCATED_MARK
-from submission import (MAX_PROBLEM_BYTES, MAX_PROBLEM_TESTS, MAX_SHOWN_OUTPUT_BYTES,
-    MAX_TOTAL_DURATION)
+from settings import config
+
+# Limits of the runs: the ones of config/defaults.py, since the tests do not read
+# config/config.py (conftest.py)
+MAX_PROBLEM_TESTS = config['MAX_PROBLEM_TESTS']
+MAX_PROBLEM_SIZE = config['MAX_PROBLEM_SIZE']
+MAX_SOLUTION_FILES = config['MAX_SOLUTION_FILES']
+MAX_SOLUTION_FILE_SIZE = config['MAX_SOLUTION_FILE_SIZE']
+MAX_SOLUTION_TESTS = config['MAX_SOLUTION_TESTS']
+MAX_SHOWN_OUTPUT_SIZE = config['MAX_SHOWN_OUTPUT_SIZE']
+MAX_TOTAL_DURATION = config['MAX_TOTAL_DURATION']
 
 # Bytes of the test cases of a problem (MAX_PROBLEM_SIZE of the config.py of the frontend)
-PROBLEM_BYTES = MAX_PROBLEM_BYTES
+PROBLEM_BYTES = MAX_PROBLEM_SIZE
 
 def test_largest_code(judge):
     """ A file of almost MAX_SOLUTION_FILE_BYTES is copied, compiled, and run """
@@ -23,7 +32,7 @@ def test_largest_code(judge):
         'int main(void) {\n  long sum = 0;\n'
         f'  for (int index = 0; index < {count}; ++index) {{\n    sum += numbers[index];\n  }}\n'
         '  printf("%ld\\n", sum);\n  return 0;\n}\n')
-    assert vyg.MAX_SOLUTION_FILE_BYTES - 4 * 1024 < len(code) <= vyg.MAX_SOLUTION_FILE_BYTES
+    assert MAX_SOLUTION_FILE_SIZE - 4 * 1024 < len(code) <= MAX_SOLUTION_FILE_SIZE
     result = judge(code, tests=[{'stdout': str(count * (count - 1) // 2)}])
     assert result.status == vyg.Status.PASSED
 
@@ -31,8 +40,8 @@ def test_largest_solution(judge):
     """ A solution of MAX_SOLUTION_FILES files of almost MAX_SOLUTION_FILE_BYTES each is copied,
     compiled, and run """
     header = '// ' + 'x' * 76 + '\n'
-    headers = {f'file{index}.h': header * (vyg.MAX_SOLUTION_FILE_BYTES // len(header))
-        for index in range(1, vyg.MAX_SOLUTION_FILES)}
+    headers = {f'file{index}.h': header * (MAX_SOLUTION_FILE_SIZE // len(header))
+        for index in range(1, MAX_SOLUTION_FILES)}
     code = (''.join(f'#include "{name}"\n' for name in headers)
         + '#include <stdio.h>\n\nint main(void) {\n  puts("ok");\n}\n')
     result = judge({'solution.c': code, **headers}, tests=[{'stdout': 'ok'}])
@@ -57,10 +66,10 @@ def test_most_test_cases(judge):
     tests = [{'args': str(index), 'stdout': str(index), 'points': 1}
         for index in range(MAX_PROBLEM_TESTS)]
     own_tests = [{'args': str(index), 'stdout': str(index)} for index in range(
-        vyg.MAX_SOLUTION_TESTS)]
+        MAX_SOLUTION_TESTS)]
     result = judge(code, tests=tests, student={'tests': own_tests},
         maxTotalDuration=MAX_TOTAL_DURATION)
-    count = MAX_PROBLEM_TESTS + vyg.MAX_SOLUTION_TESTS
+    count = MAX_PROBLEM_TESTS + MAX_SOLUTION_TESTS
     assert (result.status, result.passedTestCount, len(result.results), result.points) == (
         vyg.Status.PASSED, count, count, MAX_PROBLEM_TESTS)
 
@@ -138,7 +147,7 @@ def test_output_longer_than_kept(judge, rest:str):
     its output is shown truncated """
     size = 1000
     result = judge(PRINT_AS, tests=[{'args': f'{size + MAX_OUTPUT_BYTES} {rest}',
-        'stdout': 'a' * size}], maxOutputSize=MAX_SHOWN_OUTPUT_BYTES)
+        'stdout': 'a' * size}], maxOutputSize=MAX_SHOWN_OUTPUT_SIZE)
     assert (result.status, result.results[0].message) == (vyg.Status.WRONG, 'Wrong stdout')
-    assert result.results[0].stdout == ('a' * MAX_SHOWN_OUTPUT_BYTES
+    assert result.results[0].stdout == ('a' * MAX_SHOWN_OUTPUT_SIZE
         + TRUNCATED_MARK)

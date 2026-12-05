@@ -145,3 +145,10 @@ class DiskReport:
     def warns(self) -> bool:
         """ True if the administrators should be warned """
         return bool(self.near_full) or self.low
+
+    @property
+    def severities(self) -> list:
+        """ Return the severity of each warning of the report, for the Reports tile of the home
+        page: the repos near full, an error if some are full, and the low disk, an error """
+        return ((['error' if self.full else 'warning'] if self.near_full else [])
+            + (['error'] if self.low else []))

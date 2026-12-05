@@ -5,6 +5,7 @@ other tests run without it (make test-quick). See "Tests" in design/readme.adoc 
 import contextlib
 import functools
 import json
+import os
 import unittest.mock
 
 import docker
@@ -25,6 +26,10 @@ def docker_client():
         return None
 
 DOCKER = docker_client()
+
+# The backend reads its settings from this empty file instead of config/config.py, so the tests
+# have the limits of config/defaults.py, whatever the settings of this computer
+os.environ['VYGOJ_CONFIG'] = os.devnull
 
 # container.py connects to Docker when it is imported, and exits if Docker is not running. Without
 # Docker, a fake client lets the tests that run no solution import it

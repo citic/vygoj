@@ -7,6 +7,7 @@ import re
 import subprocess
 import sys
 
+import flask
 import pytest
 from babel.messages.pofile import read_po
 
@@ -15,10 +16,13 @@ import vyg
 from vyg.utils import SOLUTION_FILE_PATTERN
 from problems.problem_loader import ProblemLoader
 from repos.student_repo import solution_extensions
+from reports import BACKEND_LIMITS
 
 FRONTEND_FOLDER = os.path.dirname(conftest.SOURCE_FOLDER)
 VYG_JS = os.path.join(FRONTEND_FOLDER, 'static', 'js', 'vyg.js')
 TRANSLATIONS_FOLDER = os.path.join(FRONTEND_FOLDER, 'translations')
+BACKEND_DEFAULTS = os.path.join(os.path.dirname(FRONTEND_FOLDER), 'backend', 'config',
+    'defaults.py')
 
 def js_object(name: str, path: str = VYG_JS) -> dict:
     """ Return the object literal of a constant of a script (vyg.js by default), e.g. MAIN_FILES, as
@@ -59,6 +63,16 @@ def test_limits_of_solutions():
     with open(VYG_JS, encoding='utf-8') as file:
         js_pattern = re.search(r'SOLUTION_FILE_PATTERN = /\^(.*)\$/;', file.read())[1]
     assert js_pattern == SOLUTION_FILE_PATTERN.pattern
+
+def test_limits_of_the_backends():
+    """ The default limits of the runs of the backends (backend/config/defaults.py) are the default
+    settings of the frontend that they bound, so a new installation has no reports of its
+    backends """
+    backend = flask.Config(os.path.dirname(BACKEND_DEFAULTS))
+    backend.from_pyfile(BACKEND_DEFAULTS)
+    defaults = conftest.app.config
+    assert { setting: defaults[setting] for setting in BACKEND_LIMITS } == {
+        setting: backend[limit] for setting, limit in BACKEND_LIMITS.items() }
 
 def test_main_files_have_the_extension_of_their_language():
     """ The default main file of each language has its extension, as the default code """

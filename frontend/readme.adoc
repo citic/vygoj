@@ -88,6 +88,8 @@ The settings `*_RUN_DURATION`, `*_TOTAL_DURATION`, and `*_OUTPUT_SIZE` limit the
 | `maxOutputSize` | Bytes of output of each test case shown to students. Problems with many visible test cases show less of each one | 0 to 16 KiB | 16 KiB
 |===
 
+The backends have the upper ends of these ranges in their `config.py` (`MAX_RUN_DURATION`, `MAX_TOTAL_DURATION`, and `MAX_SHOWN_OUTPUT_SIZE`, see the link:../backend/readme.adoc#limits[backend]), and lower the values above them, so raise them in the backends too (<<reports>>).
+
 A run takes up to the `maxTotalDuration` of its problem: the test cases of the student run after the ones of the problem, in the time that remains. Students wait for its answer up to that time plus 55 seconds, and 15 more for each other backend in `BACKENDS`, and the backend judges no other run in its place meanwhile.
 
 [[run_limits]]
@@ -106,7 +108,7 @@ Other settings limit the runs of each user, so a user or a robot cannot take the
 The capacity of the judge is the runs that its backends judge at the same time, which each backend tells (`RUNS` of the link:../backend/readme.adoc#configuration[backend], 8 by default). When all of them are busy, a new run waits a few seconds. While runs take half the capacity or more, a user whose runs of the last 10 minutes took more than their fair share waits until their oldest runs leave those 10 minutes. The fair share is the capacity during those minutes divided among the users who ran code in them, e.g. 8 runs during 600 seconds among 40 students give 120 seconds of judge to each one. So the users within their share always have the other half of the capacity, and nobody waits while the judge is not busy. If students wait often, add backends, or raise `RUNS` in the backends that have spare processors and memory.
 
 [[sizes]]
-Other settings limit the sizes of problems and solutions, in bytes of UTF-8 (each character takes 1 to 4 bytes). The backends accept these values, so do not raise them unless the backends are changed too (see the link:design/readme.adoc#sizes[design document]):
+Other settings limit the sizes of problems and solutions, in bytes of UTF-8 (each character takes 1 to 4 bytes). The backends have the settings of the problems and solutions in their `config.py` too, with the same defaults: change them in every backend at the same time (see the link:../backend/readme.adoc#limits[backend readme]), because a backend rejects the runs larger than its limits. When the frontend starts, it tells the backends with other limits (<<reports>>). See the link:design/readme.adoc#sizes[design document] for details:
 
 [cols="2,3,1",options="header"]
 |===
@@ -149,7 +151,7 @@ make release    # without debug messages; Ctrl+C stops it
 make server     # in the background, keeps running after logging out
 ----
 
-The frontend listens on port 8080: open http://localhost:8080 in a browser. The backend must be running to run code. The service writes its log in the journal of systemd (`journalctl -u vygoj-frontend -f`), and `make server` in the `data/` folder.
+The frontend listens on port 8080: open http://localhost:8080 in a browser. The backend must be running to run code. Before the server starts, `make` asks each backend of `BACKENDS` for its status and compares its limits with `config.py` (it waits up to 10 seconds for the answer of each backend, and asks again for 5 seconds the backends that did not answer, which may be starting): it writes the errors and warnings in the terminal, or in the journal of systemd, and in the Reports page (<<reports>>), and the server starts anyway. The service writes its log in the journal of systemd (`journalctl -u vygoj-frontend -f`), and `make server` in the `data/` folder.
 
 
 [[stopping]]
@@ -441,6 +443,14 @@ SSO_CLIENT_SECRETS = {'ucr': 'the secret given by the SSO team'}
 . Fill the Client ID, set the status to _Testing_, and log in from the login URL that the form shows. When it works, set it to _Active_.
 
 At their first login with a provider, users with that email in VygOJ are linked to their account, and may log in with their password or with the provider from then on. Other users get a new account if the provider creates accounts, or are asked to contact their professor. Administrators never get linked by email: an administrator logs in with their password until they link their account.
+
+[[reports]]
+=== Reports
+
+The _Reports_ link of the _Administration_ section of the home page, after _Users_, shows what the administrators should fix. Without reports, its tile looks like the others. With reports, it is light orange if they are only warnings, and light red if any is an error, and a red badge in its corner shows how many there are, like the notifications of the apps of a phone:
+
+* *Backends*: when the frontend starts (`make`, `make server`, or its service), it asks each backend for its status and compares the limits of its `config.py` (see the link:../backend/readme.adoc#limits[backend readme]) with the settings of the frontend that they bound (<<limits>>, <<sizes>>). A backend that did not answer, or that accepts less than the frontend, is an error: it would reject or cut runs that the frontend accepted, e.g. a problem whose test cases have more bytes than its `MAX_PROBLEM_SIZE`. A backend that accepts more is a warning: give the frontend and the backends the same values, the best configuration. Each report names the setting of the frontend, the limit of the backend, and their values. These reports remain until the frontend starts again, so after fixing the `config.py` of the frontend or of a backend, restart the backend and then the frontend. A frontend started without `make` (e.g. `flask run`) does not check them, and warns about it.
+* *Disk*: the student repositories near full or full, and the free space of the disk of `DATA_FOLDER`, as in the users page (<<users>>).
 
 [[activity_log]]
 === Activity log

@@ -70,8 +70,8 @@ include::run_sizes.mmd[]
 These are the limits of a run, and constants of each layer control them (<<tbl_sizes>>):
 
 * The frontend takes them from its `config.py`, where the administrator may change them: the sizes of problems, solutions, and results (`SIZE_SETTINGS` in `frontend/src/limits.py`, explained in `frontend/config/defaults.py` and in the link:../frontend/design/readme.adoc#sizes[frontend design]), and the sizes of the repos. The browser gets the limits of a solution in the `data-max-solution-*` attributes of the problem page, so its code fixes none: it checks a run before sending it (`solutionError()` in `frontend/static/js/problem/problem.js`), and the frontend checks it again.
-* The backend and the language server use constants of their code, with the same values as the defaults of the frontend, so a backend accepts the runs of a frontend with the default settings, and a frontend with larger values needs its backends changed too (link:https://github.com/citic/vygoj/issues/187[#187] will make the backends report their limits). The language server only bounds the messages of LSP, the one of the editor in its `config.py` (`MAX_MESSAGE_SIZE`).
-* The shared `vyg` package checks a solution in the frontend and in the backend with the same function, `vyg.solution_error()`, whose default limits are the ones of the backend (`vyg.MAX_SOLUTION_*`), and bounds the cells of both logs (`vyg.TsvLog`, with `MAX_CELL_LENGTH` and `MAX_DATA_LENGTH` of `common/vyg/tsv_log.py`).
+* The backend takes the limits of the problems and solutions that it accepts from its own `config.py`, with the same defaults as the frontend (`backend/config/defaults.py`, explained in the link:../backend/readme.adoc#limits[backend readme]), and its other limits from constants of its code. Each backend reports its limits in `GET /status`, and the frontend compares them with its settings before its servers start (`manage.py check-backends`): a backend that accepts less than the frontend would reject or cut runs that the frontend accepted, so the administrators see an error in their Reports page, and a backend that accepts more, a warning (see the link:../frontend/design/readme.adoc#backend_limits[frontend design]). The frontend never sends limits to the backends, which do not authenticate their callers. The language server only bounds the messages of LSP, the one of the editor in its `config.py` (`MAX_MESSAGE_SIZE`).
+* The shared `vyg` package checks a solution in the frontend and in the backend with the same function, `vyg.solution_error()`, each one with the limits of its `config.py` (`vyg.MAX_SOLUTION_*` are their defaults, and bound the code files of the logs), and bounds the cells of both logs (`vyg.TsvLog`, with `MAX_CELL_LENGTH` and `MAX_DATA_LENGTH` of `common/vyg/tsv_log.py`).
 * Some limits follow from others. JSON escapes new lines, quotes, and backslashes, so the body of a request takes up to twice its data and 1 MiB more: 3 MiB for a solution of 1 MiB in ⑤, and 35 MiB for the 17 MiB of a problem and a solution in ⑦. A result may take 6 bytes of JSON for each byte of its outputs (a control character, `\u0000`), so the frontend reads up to 7 MiB of it in ⑩.
 * The student repo gets no more commits in ⑥ when it reached `STUDENT_REPO_MAX_SIZE`: the run is judged, but its code and the test cases of the student are not saved. Each commit is measured after its answer, so the next run checks that size without measuring the repo again, and a repo passes the limit by one run at most. Below `DATA_FOLDER_MIN_FREE` of free disk, ⑥ keeps neither the commit nor the code of the run in the activity log. The problem pages warn the student from 90% of the limit, and the home page warns the administrators (see the link:../frontend/design/readme.adoc#student_repos[frontend design]).
 
@@ -138,11 +138,11 @@ versions as saved in ⑥
 | —
 | the problem bounded in ①, and the solution in ⑤
 | —
-| `MAX_REQUEST_BYTES` (35 MiB of body, from `MAX_DATA_BYTES`, 17 MiB) +
+| `MAX_CONTENT_LENGTH` (35 MiB of body, from `MAX_PROBLEM_SIZE` and `MAX_SOLUTION_SIZE`, 17 MiB) +
 `MAX_PROBLEM_TESTS` (64) +
-`MAX_PROBLEM_BYTES` (16 MiB) +
-`MAX_ARGS_BYTES` (16 KiB) +
-`vyg.MAX_SOLUTION_FILES`, `vyg.MAX_SOLUTION_FILE_BYTES`, `vyg.MAX_SOLUTION_BYTES`, and `vyg.MAX_SOLUTION_TESTS`, as in ⑤
+`MAX_PROBLEM_SIZE` (16 MiB) +
+`MAX_SOLUTION_FILE_SIZE` (16 KiB of arguments) +
+`MAX_SOLUTION_FILES`, `MAX_SOLUTION_SIZE`, and `MAX_SOLUTION_TESTS`, as in ⑤, the settings of its `config.py`
 
 | ⑧ Compile and run the test cases
 | —
@@ -164,11 +164,11 @@ versions as saved in ⑥
 | `DEF_MAX_OUTPUT_SIZE` (16 KiB, at most `ABS_MAX_OUTPUT_SIZE`), cut so that the outputs fit in `MAX_RESULT_SIZE` (1 MiB) +
 7 MiB of JSON read (`Limits.max_result_json()`)
 | —
-| `MAX_SHOWN_OUTPUT_BYTES` (16 KiB per output) +
+| `MAX_SHOWN_OUTPUT_SIZE` (16 KiB per output) +
 no outputs of hidden test cases
 |===
 
-The constants of the frontend are settings of its `config.py`, with their defaults in `frontend/config/defaults.py`, except `MAX_CONTENT_LENGTH`, which `frontend/src/main.py` computes. The ones of the backend are in `backend/src/submission.py`, `bounded_output.py`, `container.py`, and `main.py`. `MAX_MESSAGE_SIZE` is a setting of the `config.py` of the language server (`frontend/langserv/config/defaults.py`), and `MAX_SERVER_MESSAGE_SIZE` a constant of `frontend/langserv/src/main.py`. The ones of `vyg` are in `common/vyg/constants.py` and `tsv_log.py`.
+The constants of the frontend are settings of its `config.py`, with their defaults in `frontend/config/defaults.py`, except `MAX_CONTENT_LENGTH`, which `frontend/src/main.py` computes. The limits of the problems, solutions, outputs, and times of the backend are settings of its `config.py`, with their defaults in `backend/config/defaults.py`, and the others are constants of `backend/src/bounded_output.py` and `container.py`; `backend/src/main.py` computes its `MAX_CONTENT_LENGTH`. `MAX_MESSAGE_SIZE` is a setting of the `config.py` of the language server (`frontend/langserv/config/defaults.py`), and `MAX_SERVER_MESSAGE_SIZE` a constant of `frontend/langserv/src/main.py`. The ones of `vyg` are in `common/vyg/constants.py` and `tsv_log.py`.
 
 
 [[shared_model]]

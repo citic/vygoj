@@ -3,9 +3,11 @@ of the submissions that administrators download, and the commands of manage.py. 
 in design/readme.adoc """
 import datetime
 import io
+import json
 import os
 import subprocess
 import sys
+import time
 import zipfile
 
 import pytest
@@ -15,6 +17,7 @@ import support
 import activity_log
 import manage
 from db import db
+from reports import OFFLINE_WAIT
 from users import LoginAttempt, User
 
 app = conftest.app
@@ -187,9 +190,24 @@ def test_manage_archives(runs, data_folder, tmp_path):
         assert process.returncode == 0, process.stderr
         assert zipfile.is_zipfile(output)
 
+def test_manage_check_backends(data_folder):
+    """ make checks the backends before the servers start: their errors and warnings go to the
+    standard error, and to the Reports page until the next start, and the servers start anyway.
+    The backend of the tests never exists, so it does not answer, though the check waits for it """
+    start = time.monotonic()
+    process = manage_command(data_folder, 'check-backends')
+    assert time.monotonic() - start >= OFFLINE_WAIT
+    assert process.returncode == 0, process.stderr
+    assert process.stderr.splitlines()[-1] == ('error: backend http://backend.invalid:9090: The '
+        'backend did not answer its status.')
+    assert 'manage: 1 backends checked: 1 errors, 0 warnings' in process.stdout
+    report = json.loads((data_folder / 'reports' / 'backends.json').read_text())
+    assert [(backend['uri'], backend['online'], backend['reports']) for backend in
+        report['backends']] == [('http://backend.invalid:9090', False, [{ 'code': 'offline' }])]
+
 @pytest.mark.parametrize('args', [(), ('unknown',), ('log',), ('log', 'a', 'b'),
     ('repo-job', 'hack', 'ann'), ('repo-job', 'pull', 'ann'), ('repo-job', 'solutions'),
-    ('repo-job', 'pull', 'ann', 'x'), ('admin', 'a', 'b')])
+    ('repo-job', 'pull', 'ann', 'x'), ('admin', 'a', 'b'), ('check-backends', 'x')])
 def test_manage_usage(database, monkeypatch, capsys, args):
     """ Wrong commands show the usage and fail with exit status 2 """
     assert database

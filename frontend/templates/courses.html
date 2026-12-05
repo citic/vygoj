@@ -11,6 +11,13 @@
           <summary><h2>{{ _('Administration') }}</h2></summary>
           <ul id="admin_links" class="admin_links">
             <li><a href="{{ url_for('get_users_admin') }}"><span class="icon material-symbols-outlined" aria-hidden="true">manage_accounts</span><span class="caption">{{ _('Users') }}</span></a></li>
+            {#- The reports of the check of the backends and of the disk (reports.py), with the icon
+                of the worst of them (ok, warning, or error), and with warnings or errors, their
+                color and a badge with how many reports there are #}
+{%- set severity_icons = {'ok': ('check_circle', _('No reports')), 'warning': ('warning', _('Warnings')), 'error': ('error', _('Errors'))} %}
+{%- set icon, label = severity_icons[it.report_severity] %}
+{%- set count_label = ngettext('%(num)d report', '%(num)d reports', it.report_count) %}
+            <li><a href="{{ url_for('get_reports') }}" data-severity="{{ it.report_severity }}"><span class="icon material-symbols-outlined" role="img" aria-label="{{ label }}" title="{{ label }}">{{ icon }}</span><span class="caption">{{ _('Reports') }}</span>{% if it.report_count %}<span class="badge" role="img" aria-label="{{ count_label }}" title="{{ count_label }}">{{ it.report_count }}</span>{% endif %}</a></li>
             {#- Zip files made from the activity log: the log with tables to analyze it, and the code
                 of the runs in a folder per user, course, material, and submission #}
             <li><a href="{{ url_for('get_log') }}" download><span class="icon material-symbols-outlined" aria-hidden="true">receipt_long</span><span class="caption">{{ _('Activity log') }}</span></a></li>

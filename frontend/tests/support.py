@@ -9,6 +9,7 @@ import re
 import secrets
 import subprocess
 
+import flask
 import flask.testing
 import itsdangerous
 import requests
@@ -20,6 +21,7 @@ from courses.repo_course import RepoCourse, parse_courses, sync_courses
 from db import db
 from repos.git_repo import user_folder
 from repos.professor_repo import ProfessorRepo
+from reports import BACKEND_LIMITS
 from users import password_stamp
 
 # Address of the frontend in the requests of the tests. HTTPS, as in production: Talisman redirects
@@ -112,7 +114,9 @@ class FakeBackend:
     broken backend), or a tuple of an HTTP status and a text (e.g. a rejection), or raises an
     exception, e.g. requests.ConnectionError for a backend that broke while judging it. Each
     backend has the given slots, the ones in busy have them all taken: they answer every run with
-    503, and the ones in down refuse the connections of runs and status requests """
+    503, and the ones in down refuse the connections of runs and status requests. Their status
+    reports the limits of the runs of config.py of the frontend, with the changes in limits, e.g.
+    { 'MAX_PROBLEM_SIZE': 1024 }, where None removes a limit """
 
     def __init__(self):
         self.submissions = []
@@ -121,6 +125,7 @@ class FakeBackend:
         self.slots = 8
         self.busy = set()
         self.down = set()
+        self.limits = {}
 
     def post(self, uri: str, data: bytes = None, headers: dict = None, timeout=None,
             stream: bool = False):
@@ -144,8 +149,12 @@ class FakeBackend:
         if uri.removesuffix('/status') in self.down:
             raise refused_connection(uri)
         busy = uri.removesuffix('/status') in self.busy
+        limits = { limit: flask.current_app.config[setting]
+            for setting, limit in BACKEND_LIMITS.items() }
+        limits.update(self.limits)
         return fake_response(200, json.dumps({ 'status': 'online', 'version': 'test',
-            'commit': 'test', 'jobs': self.slots if busy else 0, 'slots': self.slots }))
+            'commit': 'test', 'jobs': self.slots if busy else 0, 'slots': self.slots,
+            'limits': { name: value for name, value in limits.items() if value is not None } }))
 
 def refused_connection(uri: str) -> requests.ConnectionError:
     """ Return the error that requests raises when a backend refuses the connection to the URI:
@@ -308,7 +317,8 @@ PAGES = {
     'professor': ['/', '/user', '/course/CI0112', '/problem/CI0112/sum', '/problem/CI0112/echo',
         '/problem/CI0112/picture', '/course/CI0112/section/new', '/section/{section_id}'],
     'admin': ['/', '/user', '/admin/users', '/admin/users/1', '/admin/users?q=role:student',
-        '/admin/sso/new', '/admin/sso/ucr', '/course/CI0112', '/problem/CI0112/sum'],
+        '/admin/sso/new', '/admin/sso/ucr', '/admin/reports', '/course/CI0112',
+        '/problem/CI0112/sum'],
 }
 
 def page_language(response) -> str | None:

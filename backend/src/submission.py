@@ -8,33 +8,39 @@ from errors import InvalidSubmission
 from language import LANGUAGES, Language
 
 # The frontend sends the effective time limits in the problem (maxDuration of each test case, and
-# maxTotalDuration), chosen by its administrator and professors. The backend clamps them to these
-# ranges, which must contain the ranges of the frontends (ABS_*_DURATION in their config.py)
+# maxTotalDuration), chosen by its administrator and professors. The backend clamps them to its
+# ranges, from MIN_DURATION to MAX_RUN_DURATION and MAX_TOTAL_DURATION of its config.py
 # MIN_DURATION is the smallest maxDuration: a limit near 0 s, but never 0, because `timeout 0` does
 # not limit the command. minDuration may be 0
 MIN_DURATION = 1e-9 # seconds
-MAX_DURATION = 30 # seconds
-MAX_TOTAL_DURATION = 120 # seconds
-# Limits used when the problem does not send them. Compact JSON omits zeros, and vyg.Problem reads
-# a missing limit as 0, so a limit of 0 is a missing one
+# Limits used when the problem does not send them, lowered to the ranges. Compact JSON omits zeros,
+# and vyg.Problem reads a missing limit as 0, so a limit of 0 is a missing one
 DEFAULT_DURATION = 2 # seconds
 DEFAULT_TOTAL_DURATION = 30 # seconds
 # Seconds that the gdb run that counts the threads may last beyond the limit of the test case
 THREAD_PROOF_EXTRA = 2 # seconds
 
-# Bounds for the data received from the frontend, which is untrusted, besides the solution, which
-# vyg.solution_error() checks with its test cases. They follow the defaults of the frontend (its
-# config.py), so a frontend with larger values needs them changed here too: the test cases of a
-# problem, and their arguments, inputs, and expected outputs together (MAX_PROBLEM_TESTS and
-# MAX_PROBLEM_SIZE of the frontend), whose arguments have the bytes of a file of a solution. The
-# data of a run adds the solution (vyg.MAX_SOLUTION_BYTES). Bytes are counted in UTF-8
-MAX_PROBLEM_TESTS = 64
-MAX_PROBLEM_BYTES = 16 * 1024 * 1024
-MAX_ARGS_BYTES = vyg.MAX_SOLUTION_FILE_BYTES
-MAX_DATA_BYTES = MAX_PROBLEM_BYTES + vyg.MAX_SOLUTION_BYTES
-# Largest maxOutputSize: the bytes of the stdout and stderr of each visible test case, and of the
-# compiler output, sent to the frontend. Outputs are compared before truncating them to it
-MAX_SHOWN_OUTPUT_BYTES = 16 * 1024
+# Settings of config.py with the limits of the runs, explained in config/defaults.py, which /status
+# reports: sizes in bytes of UTF-8 and counts, integers greater than 0, and seconds, numbers greater
+# than 0. The data received from the frontend is untrusted: the test cases of a problem, and their
+# arguments, inputs, and expected outputs together, whose arguments have the bytes of a file of a
+# solution, and the solution, which vyg.solution_error() checks with its test cases
+SIZE_LIMITS = ('MAX_PROBLEM_TESTS', 'MAX_PROBLEM_SIZE', 'MAX_SOLUTION_FILES',
+    'MAX_SOLUTION_FILE_SIZE', 'MAX_SOLUTION_SIZE', 'MAX_SOLUTION_TESTS', 'MAX_SHOWN_OUTPUT_SIZE')
+TIME_LIMITS = ('MAX_RUN_DURATION', 'MAX_TOTAL_DURATION')
+LIMITS = SIZE_LIMITS + TIME_LIMITS
+
+def limits_error(config:dict) -> str:
+    """ Return why a limit of the runs in the configuration is not valid, or an empty text if all
+        of them are valid """
+    for name in SIZE_LIMITS:
+        value = config.get(name)
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            return f'{name} must be an integer greater than 0'
+    for name in TIME_LIMITS:
+        if Submission.bounded_number(config.get(name), 0, 0, math.inf) < MIN_DURATION:
+            return f'{name} must be a number greater than 0'
+    return ''
 
 class Submission:
     """ The problem and the solution that the frontend sends to run. The problem has the test cases
@@ -42,9 +48,11 @@ class Submission:
         solution has the files, and the test cases or the input of the student. Both are
         untrusted: the constructor checks their types and sizes """
 
-    def __init__(self, problem_json:dict, solution_json:dict):
-        """ Parse and check the problem and the solution. Raise InvalidSubmission if they are
-            malformed or exceed a limit """
+    def __init__(self, problem_json:dict, solution_json:dict, limits:dict):
+        """ Parse and check the problem and the solution with the limits of config.py (LIMITS).
+            Raise InvalidSubmission if they are malformed or exceed a limit """
+        # The limits of the runs of the backend
+        self.limits = limits
         try:
             # The problem to be solved, sent by VygOJ frontend
             self.problem = vyg.Problem(problem_json, None)
@@ -64,7 +72,7 @@ class Submission:
         self.tools = self.language.supported_tools(self.problem.tools.split())
         # Bytes of the outputs sent back for each visible test case. The frontend omits 0
         self.output_limit = int(Submission.bounded_number(self.problem.maxOutputSize, 0, 0,
-                MAX_SHOWN_OUTPUT_BYTES))
+                limits['MAX_SHOWN_OUTPUT_SIZE']))
 
     @property
     def file_names(self) -> list:
@@ -73,18 +81,20 @@ class Submission:
 
     def total_limit(self) -> float:
         """ Return the seconds for the whole submission """
+        high = self.limits['MAX_TOTAL_DURATION']
         return Submission.bounded_number(self.problem.maxTotalDuration or None,
-                DEFAULT_TOTAL_DURATION, MIN_DURATION, MAX_TOTAL_DURATION)
+                min(DEFAULT_TOTAL_DURATION, high), MIN_DURATION, high)
 
     def wall_time_limit(self, test_case:vyg.TestCase) -> float:
         """ Return the seconds that the solution may run the test case """
+        high = self.limits['MAX_RUN_DURATION']
         return Submission.bounded_number(test_case.maxDuration or self.problem.maxDuration or None,
-                DEFAULT_DURATION, MIN_DURATION, MAX_DURATION)
+                min(DEFAULT_DURATION, high), MIN_DURATION, high)
 
     def min_duration(self, test_case:vyg.TestCase) -> float:
         """ Return the seconds that the solution must at least run the test case, or 0 """
         return Submission.bounded_number(test_case.minDuration or self.problem.minDuration, 0.0,
-                0.0, MAX_DURATION)
+                0.0, self.limits['MAX_RUN_DURATION'])
 
     def thread_range(self, test_case:vyg.TestCase) -> tuple:
         """ Return the minimum and the maximum number of threads that the solution must create in
@@ -136,7 +146,10 @@ class Submission:
             raise InvalidSubmission('Invalid language')
         if language not in LANGUAGES:
             raise InvalidSubmission(f'Not supported language by backend: {language[:64]}')
-        error = vyg.solution_error(self.solution)
+        limits = self.limits
+        error = vyg.solution_error(self.solution, limits['MAX_SOLUTION_FILES'],
+                limits['MAX_SOLUTION_FILE_SIZE'], limits['MAX_SOLUTION_SIZE'],
+                limits['MAX_SOLUTION_TESTS'])
         if error:
             raise InvalidSubmission(error)
         if not isinstance(self.problem.languages, list):
@@ -145,11 +158,14 @@ class Submission:
             raise InvalidSubmission('Invalid problem mustContain')
         if not isinstance(self.problem.tools, str):
             raise InvalidSubmission('Invalid problem tools')
-        if len(self.problem.tests) > MAX_PROBLEM_TESTS:
-            raise InvalidSubmission(f'Problem has more than {MAX_PROBLEM_TESTS} test cases')
-        size = sum(Submission._validate_test_case(test) for test in self.problem.tests)
-        if size > MAX_PROBLEM_BYTES:
-            raise InvalidSubmission(f'Test cases of the problem exceed {MAX_PROBLEM_BYTES} bytes')
+        if len(self.problem.tests) > limits['MAX_PROBLEM_TESTS']:
+            raise InvalidSubmission(
+                f'Problem has more than {limits["MAX_PROBLEM_TESTS"]} test cases')
+        size = sum(Submission._validate_test_case(test, limits['MAX_SOLUTION_FILE_SIZE'])
+                for test in self.problem.tests)
+        if size > limits['MAX_PROBLEM_SIZE']:
+            raise InvalidSubmission(
+                f'Test cases of the problem exceed {limits["MAX_PROBLEM_SIZE"]} bytes')
 
     def _tests_to_run(self) -> list:
         """ Return the test cases of the problem, or else one with the input and arguments of the
@@ -169,14 +185,14 @@ class Submission:
         return isinstance(texts, list) and all(vyg.utf8_size(text) is not None for text in texts)
 
     @staticmethod
-    def _validate_test_case(test:vyg.TestCase) -> int:
-        """ Check types and sizes of the fields of a test case. Return its bytes in UTF-8: its
-            arguments, input, and expected outputs """
+    def _validate_test_case(test:vyg.TestCase, max_args:int) -> int:
+        """ Check types and sizes of the fields of a test case, whose arguments have up to max_args
+            bytes. Return its bytes in UTF-8: its arguments, input, and expected outputs """
         sizes = [vyg.utf8_size(text) for text in (test.args, test.stdin, test.stdout, test.stderr)]
         if None in sizes:
             raise InvalidSubmission('Invalid test case')
-        if sizes[0] > MAX_ARGS_BYTES:
-            raise InvalidSubmission(f'Test case arguments exceed {MAX_ARGS_BYTES} bytes')
+        if sizes[0] > max_args:
+            raise InvalidSubmission(f'Test case arguments exceed {max_args} bytes')
         # Raises InvalidSubmission if the arguments cannot be split, e.g: unbalanced quotes
         Submission.split_args(test)
         if Submission.bounded_number(test.points, None, -math.inf, math.inf) is None or (

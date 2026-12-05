@@ -71,7 +71,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   a default per limit (per language if a dictionary), professors choose values in the problem,
   and `Limits` computes the effective values sent to the backend and the timeouts that follow. It
   also checks the sizes of problems, solutions, and results (`SIZE_SETTINGS`, in bytes of UTF-8),
-  whose defaults are the limits of the backends; see "Sizes" in `design/readme.adoc`.
+  whose defaults are the ones of the backends; see "Sizes" in `design/readme.adoc`.
+- `src/reports.py`: the reports of the administrators (`/admin/reports`, `ReportController`, and
+  the Reports tile of the home page, colored by the worst one, with their count in a badge).
+  `BackendCheck` asks the backends for their status before the servers start
+  (`manage.py check-backends`, run by `make`), compares their limits with the settings of
+  `config.py` (`BACKEND_LIMITS`: a backend that accepts less is an error, more a warning), and
+  keeps the check in `DATA_FOLDER/reports/backends.json` until the next start; the page adds the
+  disk (`DiskReport`). See "Limits of the backends" in `design/readme.adoc`.
 - `src/sso.py`: single sign-on with OpenID Connect providers (Authlib). `SsoProvider` model
   (`sso_providers` table, configured by administrators in `/admin/users`; client secrets are in
   `SSO_CLIENT_SECRETS` of `config.py`, never in the database), `UserIdentity` (`user_identities`:
@@ -181,8 +188,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   before `make admin` and the servers start. Administrators import users from CSV or TSV files in
   `/admin/users` (`admin.py`).
   `log output.zip` and `submissions output.zip` write the archives of the activity log.
-  `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`. Their logic is in
-  `users.py`, `activity_log.py`, and `repo_jobs.py`, so the web application can reuse it.
+  `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`. `check-backends`
+  compares the limits of the backends with `config.py` (`reports.py`); `make` runs it before the
+  servers start, and it returns 0 even with errors. Their logic is in `users.py`,
+  `activity_log.py`, `repo_jobs.py`, and `reports.py`, so the web application can reuse it.
 - `templates/`: Jinja2 templates. `base.html` is the layout; pages extend it and fill blocks.
   Views pass data to templates in a single `it` object.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and
@@ -218,6 +227,8 @@ make lint      # Pylint (see root CLAUDE.md), then ESLint and Stylelint on stati
 make admin     # create an administrator or reset its password (make admin ADMIN=name)
 make database  # apply the pending migrations to the database (make, release, server, service,
                # and admin run it first)
+make backends-check  # compare the limits of the backends with config.py (make, release,
+               # server, and service run it first; the reports go to /admin/reports)
 make migration MSG="add the nickname of users"   # write the migration of the changed models
 make test      # all the tests: PostgreSQL running, and its user may create databases
 make test-quick # only the tests that need no database nor browser, in a few seconds

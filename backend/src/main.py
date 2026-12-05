@@ -10,12 +10,8 @@ from errors import InvalidSubmission
 from execution import Execution
 from run_log import log_run, log_submission, parse_context
 from run_slots import RunSlots
-from submission import MAX_DATA_BYTES, Submission
-
-# Maximum size of a /run request body. Larger requests are rejected with 413. JSON escapes new
-# lines, quotes, and backslashes, so the data of a run (MAX_DATA_BYTES) takes up to twice its
-# bytes, and the rest of the problem, the context, and the names of the fields fit in 1 MiB
-MAX_REQUEST_BYTES = 2 * MAX_DATA_BYTES + 1024 * 1024
+from settings import config
+from submission import LIMITS, Submission
 
 class Backend:
     """ Backend general controller object """
@@ -27,20 +23,26 @@ class Backend:
     @staticmethod
     def status():
         """ Return a dictionary with the status and statistics of the backend: the runs that it
-        judges now in all its workers (jobs), and how many it judges at the same time (slots) """
+        judges now in all its workers (jobs), how many it judges at the same time (slots), and
+        the limits of the runs of its config.py (limits), which the frontend compares with its
+        own """
         return {
             'status': 'online',
             'version': Backend.VERSION,
             'commit': Backend.COMMIT,
             'jobs': RunSlots.taken(),
             'slots': RunSlots.count,
+            'limits': {name: config[name] for name in LIMITS},
         }
 
 
 # Flask web application instance requires the name of the application (this filename)
 app = flask.Flask(__name__)
-# Flask rejects larger request bodies before reading them
-app.config['MAX_CONTENT_LENGTH'] = MAX_REQUEST_BYTES
+# Flask rejects larger request bodies (413) before reading them. JSON escapes new lines, quotes, and
+# backslashes, so the data of a run, the test cases of a problem and a solution, takes up to twice
+# its bytes, and the rest of the problem, the context, and the names of the fields fit in 1 MiB
+app.config['MAX_CONTENT_LENGTH'] = 2 * (config['MAX_PROBLEM_SIZE'] + config['MAX_SOLUTION_SIZE']
+    ) + 2**20
 logging.basicConfig(level=logging.INFO)
 
 # @app.route decorator calls the view function index() each time we receive an http request asking
@@ -76,7 +78,7 @@ def run_solution():
         reject_submission({}, 'context must be an object of up to 32 short texts or numbers',
             arrived)
     try:
-        job = Execution(Submission(body['problem'], body['solution']))
+        job = Execution(Submission(body['problem'], body['solution'], config))
     except InvalidSubmission as error:
         # The message of InvalidSubmission is written by the backend and does not reveal details
         reject_submission(context, str(error), arrived)

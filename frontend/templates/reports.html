@@ -1,0 +1,64 @@
+{% import 'macros.html' as macros %}
+{% extends 'base.html' %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+{%- endblock %}
+{#- Reports as items of a message log (site.css), with the icon of their severity: warning or
+    error, or a success message without reports #}
+{%- macro report_items(texts, success) %}
+{%- for severity, text in texts %}
+{%-   set label = _('Error') if severity == 'error' else _('Warning') %}
+                    <li data-category="{{ severity }}"><span class="icon" role="img" aria-label="{{ label }}" title="{{ label }}">{{ severity }}</span><p>{{ text }}</p></li>
+{%- else %}
+{%-   if success %}
+                    <li data-category="success"><span class="icon" role="img" aria-label="{{ _('Success') }}" title="{{ _('Success') }}">check_circle</span><p>{{ success }}</p></li>
+{%-   endif %}
+{%- endfor %}
+{%- endmacro %}
+{%- block main %}
+      <main class="reports">
+        {#- Each section folds when its title is clicked, as the sections of the other pages. The
+            check of the backends when the frontend started (reports.py): the reports of the check
+            itself, and a row per backend with its version and the reports of its limits #}
+        <details id="backend_reports" open>
+          <summary><h2>{{ _('Backends') }}</h2></summary>
+{%- if it.check.time %}
+          <p class="check_time">{{ _('Checked when the frontend started, on %(time)s. The reports remain until it starts again: give the frontend and the backends the same limits in their config.py, and start them again.', time=it.check.time.replace('T', ' ')) }}</p>
+{%- endif %}
+{%- if it.check.texts %}
+          <ul class="message_log">
+{{- report_items(it.check.texts) }}
+          </ul>
+{%- endif %}
+{%- if it.check.backends %}
+          <table class="data_table">
+            <thead>
+              <tr>
+                <th scope="col">{{ _('Backend') }}</th>
+                <th scope="col">{{ _('Version') }}</th>
+                <th scope="col">{{ _('Reports') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+{%-   for backend in it.check.backends %}
+              <tr class="backend" data-status="{{ 'online' if backend.online else 'offline' }}">
+                <th scope="row" class="uri"><code>{{ backend.uri }}</code></th>
+                <td class="version">{{ backend.version or '—' }}{% if backend.commit %} <small class="commit">{{ backend.commit }}</small>{% endif %}</td>
+                <td class="backend_reports">
+                  <ul class="message_log">
+{{- report_items(backend.texts, _('The backend has the same limits as config.py.')) }}
+                  </ul>
+                </td>
+              </tr>
+{%-   endfor %}
+            </tbody>
+          </table>
+{%- endif %}
+        </details>
+        {#- The student repos near full and the free space of the disk of the data folder #}
+        <details id="disk_reports" open>
+          <summary><h2>{{ _('Disk') }}</h2></summary>
+{{- macros.disk_warnings(it.disk_report, free=true) }}
+        </details>
+      </main>
+{%- endblock %}

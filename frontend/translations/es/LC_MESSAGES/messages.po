@@ -125,6 +125,12 @@ msgid "%(jobs)s running"
 msgstr "%(jobs)s en ejecución"
 
 #, python-format
+msgid "%(num)d report"
+msgid_plural "%(num)d reports"
+msgstr[0] "%(num)d reporte"
+msgstr[1] "%(num)d reportes"
+
+#, python-format
 msgid "%(num)d section"
 msgid_plural "%(num)d sections"
 msgstr[0] "%(num)d grupo"
@@ -157,6 +163,26 @@ msgstr "%(percent)d %% de %(limit)s"
 #, python-format
 msgid "%(provider)s did not send your email. Ask the administrator."
 msgstr "%(provider)s no envió su correo. Consulte al administrador."
+
+#, python-format
+msgid ""
+"%(setting)s of config.py is %(value)s, and the backend accepts "
+"%(backend_value)s (%(limit)s of its config.py). Use the same value in "
+"both."
+msgstr ""
+"%(setting)s de config.py es %(value)s, y el backend acepta "
+"%(backend_value)s (%(limit)s de su config.py). Use el mismo valor en "
+"ambos."
+
+#, python-format
+msgid ""
+"%(setting)s of config.py is %(value)s, but the backend accepts "
+"%(backend_value)s (%(limit)s of its config.py), so it rejects or cuts the"
+" runs beyond it. Use the same value in both."
+msgstr ""
+"%(setting)s de config.py es %(value)s, pero el backend acepta "
+"%(backend_value)s (%(limit)s de su config.py), así que rechaza o recorta "
+"las ejecuciones que lo superan. Use el mismo valor en ambos."
 
 msgid "(hidden test case)"
 msgstr "(caso de prueba oculto)"
@@ -319,6 +345,9 @@ msgstr "Cursos disponibles"
 msgid "Backend"
 msgstr "Backend"
 
+msgid "Backends"
+msgstr "Backends"
+
 msgid ""
 "By pressing the button below you are accepting the use of cookies in this"
 " site to keep your session active."
@@ -346,6 +375,16 @@ msgstr "Suficiencia (ya domina las nociones y hace examen)"
 
 msgid "Change password"
 msgstr "Cambiar contraseña"
+
+#, python-format
+msgid ""
+"Checked when the frontend started, on %(time)s. The reports remain until "
+"it starts again: give the frontend and the backends the same limits in "
+"their config.py, and start them again."
+msgstr ""
+"Revisado cuando el frontend arrancó, el %(time)s. Los reportes permanecen"
+" hasta que arranque de nuevo: dé al frontend y a los backends los mismos "
+"límites en su config.py, y arránquelos de nuevo."
 
 msgid "Choose at least one method of enrollment."
 msgstr "Elija al menos un método de inscripción."
@@ -629,6 +668,9 @@ msgstr "Entrar"
 msgid "Error"
 msgstr "Error"
 
+msgid "Errors"
+msgstr "Errores"
+
 msgid "Estimate the end and archive dates"
 msgstr "Estimar las fechas de finalización y archivado"
 
@@ -882,6 +924,9 @@ msgstr "Sin conexión a la red"
 msgid "No prepared courses yet: clone a professor repository with courses."
 msgstr "Aún no hay cursos preparados: clone un repositorio de docente con cursos."
 
+msgid "No reports"
+msgstr "Sin reportes"
+
 msgid ""
 "No solutions yet: each run of a problem saves a version in this "
 "repository."
@@ -1111,6 +1156,9 @@ msgstr "Rechazado"
 
 msgid "Remove the password"
 msgstr "Quitar la contraseña"
+
+msgid "Reports"
+msgstr "Reportes"
 
 msgid "Repositories"
 msgstr "Repositorios"
@@ -1396,6 +1444,30 @@ msgstr ""
 "Los argumentos del caso de prueba %(test)s tienen más de %(size)s bytes, "
 "así que nadie puede ejecutar el problema"
 
+msgid "The backend did not answer its status."
+msgstr "El backend no respondió su estado."
+
+msgid ""
+"The backend did not report the limits of its runs: update it to the "
+"version of the frontend."
+msgstr ""
+"El backend no reportó los límites de sus ejecuciones: actualícelo a la "
+"versión del frontend."
+
+msgid "The backend has the same limits as config.py."
+msgstr "El backend tiene los mismos límites que config.py."
+
+#, python-format
+msgid "The backend reported an invalid %(limit)s."
+msgstr "El backend reportó un %(limit)s inválido."
+
+msgid ""
+"The backends were not checked when the frontend started: start it with "
+"make, which checks them first."
+msgstr ""
+"Los backends no se revisaron cuando el frontend arrancó: arránquelo con "
+"make, que los revisa primero."
+
 msgid "The browser blocked the clipboard. Use Ctrl+X, Ctrl+C or Ctrl+V."
 msgstr "El navegador bloqueó el portapapeles. Use Ctrl+X, Ctrl+C o Ctrl+V."
 
@@ -1591,6 +1663,13 @@ msgid ""
 msgstr ""
 "El docente proveerá luego los correos de sus estudiantes, en un "
 "formulario o con un archivo CSV o TSV."
+
+msgid ""
+"The report of the backends could not be read: start the frontend again "
+"with make."
+msgstr ""
+"El reporte de los backends no se pudo leer: arranque el frontend de nuevo"
+" con make."
 
 msgid "The repository does not have the course anymore"
 msgstr "El repositorio ya no tiene el curso"
@@ -1827,6 +1906,9 @@ msgstr[1] "Espere %(num)d segundos antes de ejecutar de nuevo."
 
 msgid "Warning"
 msgstr "Advertencia"
+
+msgid "Warnings"
+msgstr "Advertencias"
 
 msgid "Weeks"
 msgstr "Semanas"

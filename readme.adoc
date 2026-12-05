@@ -334,7 +334,7 @@ sudo firewall-cmd --reload
 
 The backend has no passwords: whoever reaches its port can run code in it. So it listens only on its private address, and the firewall accepts only the frontend. Follow these steps in 10.0.0.4, and then in 10.0.0.5 with its own address.
 
-First, install the backend with its user, `vygoj-backend`: the image of the engine and `make install` (see link:backend/readme.adoc[its document]). Then, with an administrator user, let the firewall accept only the frontend:
+First, install the backend with its user, `vygoj-backend`: the image of the engine and `make install` (see link:backend/readme.adoc[its document]). Its limits of problems and solutions have the defaults of the frontend; if the frontend changes them, give each backend the same values in its `config/config.py` (see the link:backend/readme.adoc#limits[limits of the backend]). Then, with an administrator user, let the firewall accept only the frontend:
 
 [source,sh]
 ----
@@ -457,6 +457,8 @@ curl http://10.0.0.4:9090/status
 curl http://10.0.0.5:9090/status
 cd ~/vygoj/frontend && make database
 ----
+
+Each time the frontend starts, it asks the backends for their status again and compares their limits with its own, so start the backends first, or at most a few seconds later: it asks again for 5 seconds the ones that did not answer. Its administrators see the backends that did not answer, or that have other limits, in the Reports page, until the frontend starts again (see the link:frontend/readme.adoc#reports[frontend document]).
 
 Then, with an administrator user, let the firewall accept the Internet only in the ports of the reverse proxy:
 

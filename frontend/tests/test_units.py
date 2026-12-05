@@ -33,6 +33,7 @@ from problems.problem_version import problem_location
 from repos.git_repo import GitRepo, check_ssh_url, folder_size, user_folder
 from repos.professor_repo import folder_of
 from repos.student_repo import check_tests, commit_message
+from reports import BACKEND_LIMITS, MAX_REPORT_BYTES, BackendCheck, report_severity, report_text
 from runs import Run
 from sanitize import sanitize_html
 from sso import claim, discovery_url, full_name
@@ -284,6 +285,100 @@ def test_backends_never_reached():
     assert not Backends.never_reached(dropped.value)
     assert not Backends.never_reached(requests.ReadTimeout('timed out'))
     assert not Backends.never_reached(requests.ConnectionError())
+
+# Reports ------------------------------------------------------------------------------------------
+
+def backend_limits(**changes) -> dict:
+    """ Return the limits of the status of a backend: the ones of config.py, with the changes,
+    where None removes a limit """
+    limits = { limit: conftest.app.config[setting] for setting, limit in BACKEND_LIMITS.items() }
+    limits.update(changes)
+    return { name: value for name, value in limits.items() if value is not None }
+
+def test_backend_check_compares_the_limits():
+    """ A backend that accepts less than a setting of config.py rejects or cuts the runs that the
+    frontend accepts: an error. One that accepts more is a warning, and the same values, also of
+    another numeric type, give no report. The ranges of the frontend are compared with the limits
+    of the backend that bound them """
+    assert not BackendCheck.compare({ 'limits': backend_limits(MAX_RUN_DURATION=10.0) })
+    reports = BackendCheck.compare({ 'limits': backend_limits(MAX_PROBLEM_SIZE=2**20,
+        MAX_SOLUTION_TESTS=64, MAX_TOTAL_DURATION=120) })
+    assert reports == [
+        { 'code': 'backend_smaller', 'setting': 'MAX_PROBLEM_SIZE', 'value': 16 * 2**20,
+            'limit': 'MAX_PROBLEM_SIZE', 'backend_value': 2**20 },
+        { 'code': 'backend_larger', 'setting': 'MAX_SOLUTION_TESTS', 'value': 32,
+            'limit': 'MAX_SOLUTION_TESTS', 'backend_value': 64 },
+        { 'code': 'backend_larger', 'setting': 'ABS_MAX_TOTAL_DURATION', 'value': 60,
+            'limit': 'MAX_TOTAL_DURATION', 'backend_value': 120 },
+    ]
+    assert [report_severity(report) for report in reports] == ['error', 'warning', 'warning']
+    assert report_text(reports[0]) == ('MAX_PROBLEM_SIZE of config.py is 16777216, but the '
+        'backend accepts 1048576 (MAX_PROBLEM_SIZE of its config.py), so it rejects or cuts the '
+        'runs beyond it. Use the same value in both.')
+
+@pytest.mark.parametrize('status, reports', [
+    (None, [{ 'code': 'offline' }]),
+    ({ 'status': 'online', 'slots': 8 }, [{ 'code': 'no_limits' }]),
+    ({ 'limits': [64] }, [{ 'code': 'no_limits' }]),
+    ({ 'limits': 'MAX_PROBLEM_TESTS' }, [{ 'code': 'no_limits' }]),
+])
+def test_backend_check_without_limits(status, reports: list):
+    """ A backend that did not answer, or that did not report its limits, e.g. an old version, is
+    an error """
+    assert BackendCheck.compare(status) == reports
+    assert all(report_severity(report) == 'error' for report in reports)
+
+@pytest.mark.parametrize('value', [None, True, '64', -1, math.inf, math.nan, [64], 10**400])
+def test_backend_check_invalid_limit(value):
+    """ The status of a backend is untrusted: a missing limit, or one that is not a finite number
+    from 0, is an error """
+    assert BackendCheck.compare({ 'limits': backend_limits(MAX_PROBLEM_TESTS=value) }) == [
+        { 'code': 'invalid_limit', 'limit': 'MAX_PROBLEM_TESTS' }]
+
+def test_backend_check_is_kept_until_the_next_start(data_folder):
+    """ The check of the backends when the frontend started is kept in its data folder, and read
+    by the pages until the next start. Its lines for the standard error are in English, also in a
+    request in another language. Without its file, the backends were not checked """
+    missing = BackendCheck.load()
+    assert missing['reports'] == [{ 'code': 'not_checked' }] and missing['backends'] == []
+    assert BackendCheck.severity(missing) == 'warning'
+    check = { 'time': '2026-12-04T10:00:00-06:00', 'reports': [], 'backends': [
+        { 'uri': 'http://10.0.0.4:9090', 'online': True, 'version': '0.3.0',
+            'commit': 'abc1234 2026-12-01', 'reports': [] },
+        { 'uri': 'http://10.0.0.5:9090', 'online': False, 'version': '', 'commit': '',
+            'reports': [{ 'code': 'offline' }] }] }
+    BackendCheck.save(check)
+    assert (data_folder / 'reports' / 'backends.json').is_file()
+    assert BackendCheck.load() == check and BackendCheck.severity(check) == 'error'
+    check['backends'][1]['reports'] = []
+    BackendCheck.save(check)
+    assert BackendCheck.severity(BackendCheck.load()) == 'ok'
+    check['backends'][0]['reports'] = [{ 'code': 'backend_larger', 'setting': 'MAX_SOLUTION_TESTS',
+        'value': 32, 'limit': 'MAX_SOLUTION_TESTS', 'backend_value': 64 }, { 'code': 'offline' }]
+    with conftest.app.test_request_context(headers={ 'Accept-Language': 'es' }):
+        assert BackendCheck.lines(check) == [
+            'warning: backend http://10.0.0.4:9090: MAX_SOLUTION_TESTS of config.py is 32, and the '
+            'backend accepts 64 (MAX_SOLUTION_TESTS of its config.py). Use the same value in both.',
+            'error: backend http://10.0.0.4:9090: The backend did not answer its status.']
+        assert report_text({ 'code': 'offline' }) != 'The backend did not answer its status.'
+
+@pytest.mark.parametrize('content', [
+    b'{', b'[]', b'{"time": 1, "reports": [], "backends": []}',
+    b'{"time": "", "reports": [{"code": "unknown"}], "backends": []}',
+    b'{"time": "", "reports": [], "backends": [{"uri": "u", "online": 1, "version": "",'
+        b' "commit": "", "reports": []}]}',
+    b'{"time": "", "reports": [{"code": "invalid_limit", "limit": 5}], "backends": []}',
+    b'{"time": "", "reports": [{"code": "backend_larger", "value": true}], "backends": []}',
+    b'{"time": "", "reports": [], "backends": []' + b' ' * MAX_REPORT_BYTES + b'}',
+], ids=['unfinished', 'array', 'time', 'code', 'online', 'limit', 'value', 'too large'])
+def test_invalid_backend_check(data_folder, content: bytes):
+    """ A file of the check that is not valid, e.g. edited by hand, is an error of the check,
+    without backends """
+    (data_folder / 'reports').mkdir(parents=True)
+    (data_folder / 'reports' / 'backends.json').write_bytes(content)
+    check = BackendCheck.load()
+    assert check['reports'] == [{ 'code': 'invalid_report' }] and check['backends'] == []
+    assert BackendCheck.severity(check) == 'error'
 
 # Sanitizer ----------------------------------------------------------------------------------------
 

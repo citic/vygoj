@@ -17,6 +17,7 @@ from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES
 from courses.section_controller import SectionController
 from limits import Limits
+from reports import ReportController
 from problems.problem_controller import (ProblemController, lang_server_http_url,
     lang_server_status_url, user_tests)
 from repos.repo_controller import RepoController
@@ -435,6 +436,12 @@ def get_log():
 def get_submissions():
     """ Administrator asked for the code of the runs, a folder per submission, as a zip file """
     return LogController.download('submissions', CourseController.load_all_courses)
+
+@app.route('/admin/reports')
+def get_reports():
+    """ Administrator asked for the reports: the check of the backends and the disk """
+    log_visit()
+    return ReportController.show()
 
 # Misc --------------------------------------------------------------------------------------------
 

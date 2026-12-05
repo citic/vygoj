@@ -4,6 +4,7 @@
     python manage.py log output.zip                      # the activity log and its analysis tables
     python manage.py submissions output.zip              # the code of the runs, by submission
     python manage.py repo-job kind username [repo_id]    # a background job of a repo of a user
+    python manage.py check-backends                      # the limits of the backends, at start
 
 admin creates an administrator, or resets the password of a user and makes it administrator. It
 runs in the server, so the first administrator, and one who lost their password, never depend on
@@ -12,8 +13,11 @@ users from files. The tables of the database are not made here: make database ap
 migrations of the migrations/ folder before admin and the servers start. log and submissions
 write the archives that administrators download from the web application. repo-job runs a job on
 the student repo of a user (solutions, history, or push), or on one of their professor repos,
-given by its id (pull); the web application starts it in the background (see repo_jobs.py). Their
-logic lives in users.py, activity_log.py, and repo_jobs.py, so the web application may reuse it """
+given by its id (pull); the web application starts it in the background (see repo_jobs.py).
+check-backends compares the limits of the backends with config.py before the servers start (make
+runs it): it writes the errors and warnings to the standard error, and keeps them for the Reports
+page of the administrators. Their logic lives in users.py, activity_log.py, repo_jobs.py, and
+reports.py, so the web application may reuse it """
 import getpass
 import sys
 
@@ -24,11 +28,12 @@ from activity_log import write_archive, log_event
 from courses.course_controller import CourseController
 from main import app
 from repos.repo_jobs import RepoJob
+from reports import BackendCheck
 from users import (MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_LENGTH,
     LoginAttempt, User, sorted_roles)
 
 USAGE = ('Usage: python manage.py admin [username] | log output.zip'
-    ' | submissions output.zip | repo-job kind username [repo_id]')
+    ' | submissions output.zip | repo-job kind username [repo_id] | check-backends')
 
 # Administrators ----------------------------------------------------------------------------------
 
@@ -108,6 +113,25 @@ def run_repo_job(kind: str = None, username: str = None, repo_id: str = None) ->
         return 2
     return job.run()
 
+# Backends ----------------------------------------------------------------------------------------
+
+def check_backends() -> int:
+    """ Ask the backends for their status, write the errors and warnings of their limits to the
+    standard error, and keep them for the Reports page. Return 0 even with errors, so the server
+    starts anyway: a backend may start later, and the others judge meanwhile """
+    check = BackendCheck.run()
+    lines = BackendCheck.lines(check)
+    for line in lines:
+        print(line, file=sys.stderr)
+    try:
+        BackendCheck.save(check)
+    except OSError as error:
+        print(f'error: the report of the backends could not be written: {error}', file=sys.stderr)
+    errors = sum(line.startswith('error:') for line in lines)
+    print(f'manage: {len(check["backends"])} backends checked: {errors} errors, '
+        f'{len(lines) - errors} warnings, see /admin/reports')
+    return 0
+
 # Main --------------------------------------------------------------------------------------------
 
 # Subcommands and the functions that run them with optional arguments: one, or the number in
@@ -117,8 +141,9 @@ COMMANDS = {
     'log': lambda output=None: export_archive('log', output),
     'submissions': lambda output=None: export_archive('submissions', output),
     'repo-job': run_repo_job,
+    'check-backends': check_backends,
 }
-MAX_ARGUMENTS = { 'repo-job': 3 }
+MAX_ARGUMENTS = { 'repo-job': 3, 'check-backends': 0 }
 
 def main() -> int:
     """ Run the subcommand of the command line. Return the exit status: 0 on success """
