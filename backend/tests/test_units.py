@@ -119,13 +119,27 @@ def test_utf8_size(text, expected):
     assert vyg.utf8_size(text) == expected
 
 def test_solution_files_error_bounds_the_files_together():
-    """ The files of a solution have up to max_bytes together, in UTF-8. With the defaults, the
-    most files of the most bytes each fit """
+    """ The files of a solution have up to max_bytes together, in UTF-8. With the defaults of
+    config/defaults.py, the most files of the most bytes each fit """
     files = {'solution.c': 'ñ' * 3, 'tree.h': 'x' * 4}
-    assert vyg.solution_files_error(files, 'C', max_bytes=10) == ''
-    assert vyg.solution_files_error(files, 'C', max_bytes=9) == 'Source code exceeds 9 bytes'
-    assert vyg.solution_files_error(files, 'C', max_file_bytes=5) == 'solution.c exceeds 5 bytes'
-    assert vyg.MAX_SOLUTION_FILES * vyg.MAX_SOLUTION_FILE_BYTES <= vyg.MAX_SOLUTION_BYTES
+    assert vyg.solution_files_error(files, 'C', 2, 6, 10) == ''
+    assert vyg.solution_files_error(files, 'C', 2, 6, 9) == 'Source code exceeds 9 bytes'
+    assert vyg.solution_files_error(files, 'C', 2, 5, 10) == 'solution.c exceeds 5 bytes'
+    assert vyg.solution_files_error(files, 'C', 1, 6, 10) == 'A solution has at most 1 files'
+    assert (config['MAX_SOLUTION_FILES'] * config['MAX_SOLUTION_FILE_SIZE']
+        <= config['MAX_SOLUTION_SIZE'])
+
+@pytest.mark.parametrize('files, expected', [
+    ({'solution.c': 'x' * 2**20, 'tree.h': ''}, ''),
+    ({'tree.h': ''}, 'Invalid file name for C: tree.h'),
+    ({'solution.c': '', '../tree.h': ''}, 'Invalid file name for C: ../tree.h'),
+    ({'solution.c': '', 'Tree.h': '', 'tree.h': ''}, 'Two files have the same name'),
+])
+def test_solution_names_error(files, expected):
+    """ The names of the files of a solution are checked whatever their sizes, e.g. for the code
+    of the log, which was checked with the limits of its time: the main file first, extensions of
+    the language, and names that are safe files of a folder """
+    assert vyg.solution_names_error(files, 'C') == expected
 
 @pytest.mark.parametrize('name, language', [
     ('solution.c', 'C'), ('tree.h', 'C'), ('Map.hpp', 'C++'), ('main.cc', ''),

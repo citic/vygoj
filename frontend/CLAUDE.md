@@ -171,6 +171,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   and time, with the statement, initial code, and test cases of the problem taken from its
   professor repo by the `problem_folder` and `course_commit` of each run (`git archive`,
   `ProblemFiles`). `LogController` serves them to administrators (`/admin/log`, `/admin/submissions`).
+  The archive reads the code of each run without checking its sizes again, only its names: they
+  were checked with the limits of `config.py` when it arrived, which the `start` events keep.
 - `src/db.py`: SQLAlchemy instance (PostgreSQL, URI in `SQLALCHEMY_DATABASE_URI` of
   `config/config.py`), with the `NAMING_CONVENTION` of the constraints and indexes that the models
   do not name (the names PostgreSQL gives them), and `is_id()`, which the `find()` of the models
@@ -189,9 +191,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `/admin/users` (`admin.py`).
   `log output.zip` and `submissions output.zip` write the archives of the activity log.
   `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`. `check-backends`
-  compares the limits of the backends with `config.py` (`reports.py`); `make` runs it before the
-  servers start, and it returns 0 even with errors. Their logic is in `users.py`,
-  `activity_log.py`, `repo_jobs.py`, and `reports.py`, so the web application can reuse it.
+  compares the limits of the backends with `config.py` (`reports.py`) and logs the `start` event
+  with both; `make` runs it before the servers start, and it returns 0 even with errors. Their
+  logic is in `users.py`, `activity_log.py`, `repo_jobs.py`, and `reports.py`, so the web
+  application can reuse it.
 - `templates/`: Jinja2 templates. `base.html` is the layout; pages extend it and fill blocks.
   Views pass data to templates in a single `it` object.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and

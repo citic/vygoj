@@ -53,6 +53,15 @@ class Limits:
         return app.config[name]
 
     @staticmethod
+    def settings() -> dict:
+        """ Return the limits of config.py by their names: the absolute range and the default of
+        each field of problems that they bound, and the sizes """
+        ranges = [f'ABS_{side}_{range_name}'
+            for range_name in dict.fromkeys(CONSTRAINED_FIELDS.values()) for side in ('MIN', 'MAX')]
+        defaults = [Limits.default_name(field) for field in CONSTRAINED_FIELDS]
+        return { name: Limits.setting(name) for name in [*ranges, *defaults, *SIZE_SETTINGS] }
+
+    @staticmethod
     def check_config(config: dict):
         """ Raise RuntimeError if a limit in config.py is not valid, so the server does not start
         with limits that would fail every run """

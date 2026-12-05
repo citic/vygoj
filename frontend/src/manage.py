@@ -15,9 +15,9 @@ write the archives that administrators download from the web application. repo-j
 the student repo of a user (solutions, history, or push), or on one of their professor repos,
 given by its id (pull); the web application starts it in the background (see repo_jobs.py).
 check-backends compares the limits of the backends with config.py before the servers start (make
-runs it): it writes the errors and warnings to the standard error, and keeps them for the Reports
-page of the administrators. Their logic lives in users.py, activity_log.py, repo_jobs.py, and
-reports.py, so the web application may reuse it """
+runs it): it logs the start event with the limits of both, writes the errors and warnings to the
+standard error, and keeps them for the Reports page of the administrators. Their logic lives in
+users.py, activity_log.py, repo_jobs.py, and reports.py, so the web application may reuse it """
 import getpass
 import sys
 
@@ -116,10 +116,12 @@ def run_repo_job(kind: str = None, username: str = None, repo_id: str = None) ->
 # Backends ----------------------------------------------------------------------------------------
 
 def check_backends() -> int:
-    """ Ask the backends for their status, write the errors and warnings of their limits to the
-    standard error, and keep them for the Reports page. Return 0 even with errors, so the server
-    starts anyway: a backend may start later, and the others judge meanwhile """
+    """ Ask the backends for their status, log the start of the frontend with the limits of
+    config.py and of the backends (the start event), write the errors and warnings of their limits
+    to the standard error, and keep them for the Reports page. Return 0 even with errors, so the
+    server starts anyway: a backend may start later, and the others judge meanwhile """
     check = BackendCheck.run()
+    BackendCheck.log_start(check)
     lines = BackendCheck.lines(check)
     for line in lines:
         print(line, file=sys.stderr)

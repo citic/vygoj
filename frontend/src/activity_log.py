@@ -73,7 +73,7 @@ EVENTS = ('visit', 'login', 'login_failed', 'login_blocked', 'logout', 'preferen
     'user_create', 'user_admin', 'run_new', 'run_repeated', 'run_rejected', 'run_failed',
     'log_download', 'sso_provider', 'user_update', 'user_suspend', 'user_activate', 'user_delete',
     'repo_job', 'repo_origin', 'professor_repo', 'section_create', 'section_edit',
-    'section_update', 'course_enroll', 'course_enroll_failed')
+    'section_update', 'course_enroll', 'course_enroll_failed', 'start')
 
 # Letters of the roles of users in the role column, from the lowest to the highest as users.ROLES,
 # which checks that both have the same roles. users.py imports this module, so it cannot be the
@@ -322,16 +322,18 @@ def write_submission(zip_file: zipfile.ZipFile, folder: str, submission: str, ev
     and the verdict of each test case in its folder of the archive """
     data = event['data']
     files = event_log(folder).read_code(event['time'], data['src'])
-    language = data.get('language')
-    # The code is checked as the judge checks a submission, so a name never leaves the folder of
-    # the submission in the archive
-    error = (vyg.solution_files_error(files, language) if isinstance(language, str)
-        else 'invalid language')
-    if files is not None and not error:
-        for name, code in files.items():
-            zip_file.writestr(f'{submission}/{name}', code)
-    elif files is not None:
-        app.logger.warning('invalid code of the event %s in the log: %s', event['guid'], error)
+    if files is not None:
+        language = data.get('language')
+        # The names are checked as the judge checks a submission, so a name never leaves the
+        # folder of the submission in the archive. The sizes are not: they were checked with the
+        # limits of config.py when the run arrived, which may have changed since
+        error = (vyg.solution_names_error(files, language) if isinstance(language, str)
+            else 'invalid language')
+        if error:
+            app.logger.warning('invalid code of the event %s in the log: %s', event['guid'], error)
+        else:
+            for name, code in files.items():
+                zip_file.writestr(f'{submission}/{name}', code)
     tests = [{ 'test': number, 'status': test.get('status'), 'wall_time': test.get('wallTime') }
         for number, test in enumerate(run_tests(data), 1)]
     if tests:

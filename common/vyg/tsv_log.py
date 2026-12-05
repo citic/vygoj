@@ -8,7 +8,6 @@ import re
 import secrets
 import tempfile
 
-from vyg.constants import MAX_SOLUTION_BYTES, MAX_SOLUTION_FILES
 from vyg.utils import take_lock
 
 logger = logging.getLogger(__name__)
@@ -24,7 +23,7 @@ FORMULA_STARTS = ('=', '+', '-', '@')
 # Name of the monthly file with the code of the runs, e.g. log-202611-code.txt
 CODE_FILE_PATTERN = re.compile(r'log-[0-9]{6}-code\.txt')
 # Seconds that a process waits for the lock of a code file, and seconds between its tries. A
-# process holds it only while it appends a solution (up to MAX_SOLUTION_BYTES), so it is rarely busy
+# process holds it only while it appends the files of a solution, so it is rarely busy
 CODE_LOCK_WAIT = 2
 CODE_LOCK_INTERVAL = 0.01
 # Year and month at the start of a time cell, e.g. 2026-11 of 2026-11-29 14:30:00.250
@@ -201,8 +200,10 @@ class TsvLog:
         of an event (see append_code()), finds in the code file of the month of time, the time cell
         of the event. Return None if src is not valid or points out of the file, the file does not
         exist or is a symbolic link, or a file is not UTF-8. Logs may be edited by hand, so src is
-        checked as untrusted data: up to MAX_SOLUTION_FILES files of MAX_SOLUTION_BYTES in all. The
-        caller checks the names and the code (vyg.solution_files_error()) """
+        checked as untrusted data (is_valid_src()), and its files must be inside the code file,
+        which bounds what is read. Their sizes are not checked again: the layer that wrote them
+        checked them with the limits of its config.py at that time, which may have changed since.
+        The caller checks the names (vyg.solution_names_error()) """
         month = TsvLog.month_of_time(time)
         if not month or not TsvLog.is_valid_src(src):
             return None
@@ -223,17 +224,15 @@ class TsvLog:
 
     @staticmethod
     def is_valid_src(src) -> bool:
-        """ True if src is a list of up to MAX_SOLUTION_FILES objects with different names, and
-        starts and sizes that are integers from 0, whose sizes add up to MAX_SOLUTION_BYTES at
-        most """
-        if not isinstance(src, list) or not 0 < len(src) <= MAX_SOLUTION_FILES:
+        """ True if src is a non-empty list of objects with different names, and starts and sizes
+        that are integers from 0. The sizes are not bounded (see read_code()) """
+        if not isinstance(src, list) or not src:
             return False
         if not all(isinstance(entry, dict) and isinstance(entry.get('name'), str)
                 and TsvLog._is_count(entry.get('start')) and TsvLog._is_count(entry.get('size'))
                 for entry in src):
             return False
-        return (len({ entry['name'] for entry in src }) == len(src)
-            and sum(entry['size'] for entry in src) <= MAX_SOLUTION_BYTES)
+        return len({ entry['name'] for entry in src }) == len(src)
 
     @staticmethod
     def _is_count(value) -> bool:

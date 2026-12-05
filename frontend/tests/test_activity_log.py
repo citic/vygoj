@@ -123,6 +123,19 @@ def test_submissions_archive(runs, course_repo):
     assert not any('solutions/' in name or name.endswith('vygoj.json') for name in files)
     assert index[0]['course_commit'] == course_repo.head()
 
+def test_submissions_keep_the_code_of_older_limits(runs, monkeypatch):
+    """ The submissions archive has the code of each run as it arrived: its sizes were checked with
+    the limits of config.py of that time, so lower limits later do not leave it out. The
+    administrator runs a file larger than the default MAX_SOLUTION_FILE_SIZE """
+    large = { 'solution.c': '// ' + 'x' * 20_000 + '\n' }
+    monkeypatch.setitem(app.config, 'MAX_SOLUTION_FILE_SIZE', 64 * 1024)
+    assert runs.post_json('/problem/CI0112/sum', { 'action': 'run', 'language': 'C',
+        'files': large }).status_code == 200
+    monkeypatch.setitem(app.config, 'MAX_SOLUTION_FILE_SIZE', 16 * 1024)
+    files = zip_files(runs.get('/admin/submissions'))
+    codes = [files.get(f'{row["folder"]}/solution.c') for row in table(files['submissions.tsv'])]
+    assert codes == [SOLUTION['solution.c'], large['solution.c']]
+
 def test_archives_of_an_empty_log(client, admin):
     """ The archives work before anything was logged """
     client.login(admin)
@@ -190,7 +203,7 @@ def test_manage_archives(runs, data_folder, tmp_path):
         assert process.returncode == 0, process.stderr
         assert zipfile.is_zipfile(output)
 
-def test_manage_check_backends(data_folder):
+def test_manage_check_backends(data_folder, log_events):
     """ make checks the backends before the servers start: their errors and warnings go to the
     standard error, and to the Reports page until the next start, and the servers start anyway.
     The backend of the tests never exists, so it does not answer, though the check waits for it """
@@ -204,6 +217,10 @@ def test_manage_check_backends(data_folder):
     report = json.loads((data_folder / 'reports' / 'backends.json').read_text())
     assert [(backend['uri'], backend['online'], backend['reports']) for backend in
         report['backends']] == [('http://backend.invalid:9090', False, [{ 'code': 'offline' }])]
+    start = log_events('start')[0]['data']
+    assert start['limits']['MAX_SOLUTION_FILE_SIZE'] == app.config['MAX_SOLUTION_FILE_SIZE']
+    assert start['backends'] == [{ 'uri': 'http://backend.invalid:9090', 'online': False,
+        'version': '', 'commit': '', 'limits': {} }]
 
 @pytest.mark.parametrize('args', [(), ('unknown',), ('log',), ('log', 'a', 'b'),
     ('repo-job', 'hack', 'ann'), ('repo-job', 'pull', 'ann'), ('repo-job', 'solutions'),

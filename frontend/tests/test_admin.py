@@ -242,6 +242,21 @@ def test_check_waits_for_the_backends_that_start(backend, monkeypatch):
         assert [(checked['online'], checked['reports']) for checked in
             BackendCheck.load()['backends']] == [(True, [])]
 
+def test_start_is_logged_with_the_limits(backend, log_events):
+    """ The check logs the start of the frontend with the limits of config.py and the ones that
+    each backend reported, so the log keeps how the administrators changed them """
+    check_backends(backend, MAX_SOLUTION_TESTS=64, MAX_RUN_DURATION='10')
+    with app.app_context():
+        BackendCheck.log_start(BackendCheck.load())
+    start = log_events('start')[0]['data']
+    assert set(start) == { 'version', 'commit', 'limits', 'backends' }
+    assert start['limits']['MAX_SOLUTION_TESTS'] == app.config['MAX_SOLUTION_TESTS']
+    assert start['limits']['ABS_MAX_RUN_DURATION'] == app.config['ABS_MAX_RUN_DURATION']
+    [checked] = start['backends']
+    assert (checked['uri'], checked['online']) == (app.config['BACKENDS'][0], True)
+    assert checked['limits']['MAX_SOLUTION_TESTS'] == 64
+    assert 'MAX_RUN_DURATION' not in checked['limits']
+
 def test_reports_of_the_disk(measured, backend):
     """ The disk counts in the Reports tile: a full student repo is an error, though the backends
     have the limits of config.py, and a repo near full a warning """

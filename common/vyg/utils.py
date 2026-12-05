@@ -6,7 +6,6 @@ import shlex
 import time
 
 from vyg.constants import (EXTENSION_LANGUAGES, LANGUAGE_EXTENSIONS, MAX_JSON_DEPTH,
-    MAX_SOLUTION_BYTES, MAX_SOLUTION_FILE_BYTES, MAX_SOLUTION_FILES, MAX_SOLUTION_TESTS,
     SOLUTION_EXTENSIONS, SOLUTION_TEST_FIELDS, Status)
 
 # Names of the files of a solution: no folders, spaces, or dots but the one of the extension, so
@@ -59,33 +58,43 @@ def utf8_size(text) -> int | None:
     except UnicodeEncodeError:
         return None
 
-def solution_files_error(files, language: str, max_files: int = MAX_SOLUTION_FILES,
-        max_file_bytes: int = MAX_SOLUTION_FILE_BYTES, max_bytes: int = MAX_SOLUTION_BYTES) -> str:
+def solution_files_error(files, language: str, max_files: int, max_file_bytes: int,
+        max_bytes: int) -> str:
     """ Return why the files of a solution, {name: code} as they come in JSON, are not valid for
-    the language, or an empty text if they are valid: up to max_files files, of up to
-    max_file_bytes each and max_bytes together in UTF-8. The first file is the main file, which the
-    student names, with the extension of the language (e.g. tree.c) """
+    the language, or an empty text if they are valid: up to max_files files with valid names
+    (solution_names_error()), of up to max_file_bytes each and max_bytes together in UTF-8. Each
+    layer passes the limits of its config.py """
     if not isinstance(files, dict) or not files:
         return 'Missing source code'
     if len(files) > max_files:
         return f'A solution has at most {max_files} files'
-    extensions = SOLUTION_EXTENSIONS.get(language, ())
+    error = solution_names_error(files, language)
+    if error:
+        return error
     size = 0
-    for index, (name, code) in enumerate(files.items()):
-        match = SOLUTION_FILE_PATTERN.fullmatch(name)
-        if not match or (match[1] != EXTENSION_LANGUAGES.get(language) if index == 0
-                else match[1] not in extensions):
-            return f'Invalid file name for {language}: {name[:64]}'
+    for name, code in files.items():
         file_size = utf8_size(code)
         if file_size is None:
             return 'Invalid source code'
         if file_size > max_file_bytes:
             return f'{name} exceeds {max_file_bytes} bytes'
         size += file_size
+    return f'Source code exceeds {max_bytes} bytes' if size > max_bytes else ''
+
+def solution_names_error(files, language: str) -> str:
+    """ Return why the names of the files of a solution, {name: code}, are not valid for the
+    language, or an empty text if they are valid, whatever their sizes. The first file is the main
+    file, which the student names, with the extension of the language (e.g. tree.c), and the
+    others have extensions of the language. The names are safe as files of a folder """
+    extensions = SOLUTION_EXTENSIONS.get(language, ())
+    for index, name in enumerate(files):
+        match = SOLUTION_FILE_PATTERN.fullmatch(name) if isinstance(name, str) else None
+        if not match or (match[1] != EXTENSION_LANGUAGES.get(language) if index == 0
+                else match[1] not in extensions):
+            return f'Invalid file name for {language}: {str(name)[:64]}'
     # Names that differ only in case would be the same file in zips opened in Windows or macOS
     same_names = len({name.lower() for name in files}) < len(files)
-    return ('Two files have the same name' if same_names
-        else f'Source code exceeds {max_bytes} bytes' if size > max_bytes else '')
+    return 'Two files have the same name' if same_names else ''
 
 def solution_file_language(name) -> str:
     """ Return the language whose solutions may have a file of the given name, e.g. 'C' for
@@ -94,14 +103,14 @@ def solution_file_language(name) -> str:
     match = SOLUTION_FILE_PATTERN.fullmatch(name) if isinstance(name, str) else None
     return FILE_LANGUAGES.get(match[1], '') if match else ''
 
-def solution_error(solution, max_files: int = MAX_SOLUTION_FILES,
-        max_file_bytes: int = MAX_SOLUTION_FILE_BYTES, max_bytes: int = MAX_SOLUTION_BYTES,
-        max_tests: int = MAX_SOLUTION_TESTS) -> str:
+def solution_error(solution, max_files: int, max_file_bytes: int, max_bytes: int,
+        max_tests: int) -> str:
     """ Return why a solution, the Message with what its student wrote as it comes in JSON, is not
     valid, or an empty text if it is valid: its files for its language (solution_files_error()),
     its input and arguments (for problems without test cases) of up to max_file_bytes each in
     UTF-8, as a file, that split_args() splits, its test cases (solution_tests_error()), and
-    max_bytes together """
+    max_bytes together. Each layer passes the limits of its config.py (MAX_SOLUTION_FILES,
+    MAX_SOLUTION_FILE_SIZE, MAX_SOLUTION_SIZE, and MAX_SOLUTION_TESTS) """
     error = solution_files_error(solution.files, solution.language, max_files, max_file_bytes,
         max_bytes)
     if error:
@@ -123,8 +132,7 @@ def solution_error(solution, max_files: int = MAX_SOLUTION_FILES,
     return (f'The solution and its test cases exceed {max_bytes} bytes' if sum(sizes) > max_bytes
         else '')
 
-def solution_tests_error(tests, max_tests: int = MAX_SOLUTION_TESTS,
-        max_file_bytes: int = MAX_SOLUTION_FILE_BYTES) -> str:
+def solution_tests_error(tests, max_tests: int, max_file_bytes: int) -> str:
     """ Return why the test cases that a student wrote, [{args, stdin, stdout}, ...] as they come
     in JSON, are not valid, or an empty text if they are valid: up to max_tests objects, whose
     fields of SOLUTION_TEST_FIELDS are texts of up to max_file_bytes each in UTF-8, and whose

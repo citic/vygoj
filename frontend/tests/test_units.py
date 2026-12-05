@@ -344,9 +344,9 @@ def test_backend_check_is_kept_until_the_next_start(data_folder):
     assert BackendCheck.severity(missing) == 'warning'
     check = { 'time': '2026-12-04T10:00:00-06:00', 'reports': [], 'backends': [
         { 'uri': 'http://10.0.0.4:9090', 'online': True, 'version': '0.3.0',
-            'commit': 'abc1234 2026-12-01', 'reports': [] },
+            'commit': 'abc1234 2026-12-01', 'limits': { 'MAX_RUN_DURATION': 10 }, 'reports': [] },
         { 'uri': 'http://10.0.0.5:9090', 'online': False, 'version': '', 'commit': '',
-            'reports': [{ 'code': 'offline' }] }] }
+            'limits': {}, 'reports': [{ 'code': 'offline' }] }] }
     BackendCheck.save(check)
     assert (data_folder / 'reports' / 'backends.json').is_file()
     assert BackendCheck.load() == check and BackendCheck.severity(check) == 'error'
@@ -366,11 +366,14 @@ def test_backend_check_is_kept_until_the_next_start(data_folder):
     b'{', b'[]', b'{"time": 1, "reports": [], "backends": []}',
     b'{"time": "", "reports": [{"code": "unknown"}], "backends": []}',
     b'{"time": "", "reports": [], "backends": [{"uri": "u", "online": 1, "version": "",'
-        b' "commit": "", "reports": []}]}',
+        b' "commit": "", "limits": {}, "reports": []}]}',
+    b'{"time": "", "reports": [], "backends": [{"uri": "u", "online": true, "version": "",'
+        b' "commit": "", "limits": {"MAX_RUN_DURATION": "10"}, "reports": []}]}',
     b'{"time": "", "reports": [{"code": "invalid_limit", "limit": 5}], "backends": []}',
     b'{"time": "", "reports": [{"code": "backend_larger", "value": true}], "backends": []}',
     b'{"time": "", "reports": [], "backends": []' + b' ' * MAX_REPORT_BYTES + b'}',
-], ids=['unfinished', 'array', 'time', 'code', 'online', 'limit', 'value', 'too large'])
+], ids=['unfinished', 'array', 'time', 'code', 'online', 'limits', 'limit', 'value',
+    'too large'])
 def test_invalid_backend_check(data_folder, content: bytes):
     """ A file of the check that is not valid, e.g. edited by hand, is an error of the check,
     without backends """

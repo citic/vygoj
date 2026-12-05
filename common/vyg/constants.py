@@ -45,17 +45,6 @@ SOLUTION_EXTENSIONS = {
     'Java': ('java',),
     'Python': ('py',),
 }
-# Default limits of the solutions of students: most files of a solution, most bytes of each file
-# in UTF-8 (also of the input and the arguments of a run, and of each field of their test cases),
-# most bytes of a whole solution, its files with its input, arguments, and test cases, and most
-# test cases that a student writes. The frontend and the backend may change them in their
-# config.py (MAX_SOLUTION_FILES, MAX_SOLUTION_FILE_SIZE, MAX_SOLUTION_SIZE, and
-# MAX_SOLUTION_TESTS), and pass their values to solution_error(); the code files of the log use
-# these ones, so larger values need them changed here too
-MAX_SOLUTION_FILES = 32
-MAX_SOLUTION_FILE_BYTES = 16 * 1024
-MAX_SOLUTION_BYTES = 1024 * 1024
-MAX_SOLUTION_TESTS = 32
 # Fields of the test cases that students write: arguments, input, and expected output. They give no
 # points, and their output is compared only if they have one
 SOLUTION_TEST_FIELDS = ('args', 'stdin', 'stdout')

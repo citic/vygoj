@@ -17,6 +17,7 @@ from flask import current_app as app
 from flask_babel import force_locale, gettext, lazy_gettext
 
 import vyg
+from activity_log import log_event
 from backends import Backends
 from limits import Limits
 from repos.disk_space import DiskReport
@@ -93,7 +94,8 @@ def worst_severity(severities) -> str:
 class BackendCheck:
     """ The check of the backends when the frontend starts: {'time': the ISO time of the check,
     'reports': the reports of the check itself, 'backends': [{'uri', 'online', 'version', 'commit',
-    'reports'}, ...]}, kept in DATA_FOLDER/reports/backends.json """
+    'limits', 'reports'}, ...]}, kept in DATA_FOLDER/reports/backends.json. The limits are the ones
+    of BACKEND_LIMITS that the backend reported as numbers """
 
     @staticmethod
     def run() -> dict:
@@ -114,12 +116,22 @@ class BackendCheck:
         """ Return the check of the backend at the URI: its version and commit, and its reports """
         status = Backends.ask_status(uri)
         backend = {'uri': uri, 'online': status is not None, 'version': '', 'commit': '',
-            'reports': BackendCheck.compare(status)}
+            'limits': BackendCheck.reported_limits(status), 'reports': BackendCheck.compare(status)}
         for field in ('version', 'commit'):
             value = status.get(field) if status else None
             if isinstance(value, str):
                 backend[field] = value[:MAX_VERSION_LENGTH]
         return backend
+
+    @staticmethod
+    def reported_limits(status: dict | None) -> dict:
+        """ Return the limits of BACKEND_LIMITS that the status of a backend reports as numbers, or
+        an empty dictionary if it did not answer """
+        limits = status.get('limits') if status else None
+        if not isinstance(limits, dict):
+            return {}
+        return { limit: limits[limit] for limit in BACKEND_LIMITS.values()
+            if Limits.is_number(limits.get(limit)) }
 
     @staticmethod
     def compare(status: dict | None) -> list:
@@ -193,8 +205,15 @@ class BackendCheck:
             and all(isinstance(backend, dict) and isinstance(backend.get('online'), bool)
                 and all(isinstance(backend.get(field), str)
                     for field in ('uri', 'version', 'commit'))
+                and BackendCheck.are_limits(backend.get('limits'))
                 and BackendCheck.are_reports(backend.get('reports'))
                 for backend in check['backends']))
+
+    @staticmethod
+    def are_limits(limits) -> bool:
+        """ True if limits is a dictionary of limits of BACKEND_LIMITS with numbers """
+        return isinstance(limits, dict) and all(limit in BACKEND_LIMITS.values()
+            and Limits.is_number(value) for limit, value in limits.items())
 
     @staticmethod
     def are_reports(reports) -> bool:
@@ -204,6 +223,20 @@ class BackendCheck:
             and all(isinstance(report[field], kind) and not isinstance(report[field], bool)
                 for field, kind in REPORT_FIELDS.items() if field in report)
             for report in reports)
+
+    @staticmethod
+    def log_start(check: dict):
+        """ Log the start of the frontend in the activity log: its version and commit, the limits
+        of its config.py, and the check of each backend with its limits, so the log keeps how the
+        administrators changed them """
+        log_event('start', {
+            'version': os.environ.get('VYGOJ_VERSION', ''),
+            'commit': os.environ.get('VYGOJ_COMMIT', ''),
+            'limits': Limits.settings(),
+            'backends': [{ field: backend[field]
+                for field in ('uri', 'online', 'version', 'commit', 'limits') }
+                for backend in check['backends']],
+        })
 
     @staticmethod
     def severities(check: dict) -> list:

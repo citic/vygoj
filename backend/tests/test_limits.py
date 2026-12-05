@@ -25,7 +25,7 @@ MAX_TOTAL_DURATION = config['MAX_TOTAL_DURATION']
 PROBLEM_BYTES = MAX_PROBLEM_SIZE
 
 def test_largest_code(judge):
-    """ A file of almost MAX_SOLUTION_FILE_BYTES is copied, compiled, and run """
+    """ A file of almost MAX_SOLUTION_FILE_SIZE is copied, compiled, and run """
     count = 2_700
     numbers = ','.join(str(index) for index in range(count))
     code = (f'#include <stdio.h>\n\nstatic const int numbers[] = {{{numbers}}};\n\n'
@@ -37,7 +37,7 @@ def test_largest_code(judge):
     assert result.status == vyg.Status.PASSED
 
 def test_largest_solution(judge):
-    """ A solution of MAX_SOLUTION_FILES files of almost MAX_SOLUTION_FILE_BYTES each is copied,
+    """ A solution of MAX_SOLUTION_FILES files of almost MAX_SOLUTION_FILE_SIZE each is copied,
     compiled, and run """
     header = '// ' + 'x' * 76 + '\n'
     headers = {f'file{index}.h': header * (MAX_SOLUTION_FILE_SIZE // len(header))
