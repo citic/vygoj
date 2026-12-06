@@ -375,6 +375,11 @@ editor-toolbar {
 /* Test cases: a title that folds them, and a tab control with a tab for each one */
 .test_cases {
   margin-bottom: 0.75rem;
+
+  /* The test cases that the student must write */
+  & > .required_tests {
+    margin: 0 0 0.5rem;
+  }
 }
 
 /* Tab control (tab-control.js): the tabs in a row on the top border of the panel, the selected one

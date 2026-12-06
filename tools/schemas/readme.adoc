@@ -21,7 +21,7 @@ https://json-schema.org/[JSON Schemas] (version 2020-12) of the files that profe
 The fields of the configuration file of a problem are of three kinds:
 
 Fields of the judge::
-`title`, `statement`, `languages`, `initialCodeFor`, `minThreads`, `maxThreads`, `allowIndeterminism`, `mustContain`, `minDuration`, `maxDuration`, `maxTotalDuration`, `maxOutputSize`, `tools`, `start`, `finish`, `weight`, `overdue_policy`, and `tests`, with the fields of each test case: `args`, `stdin`, `stdout`, `stderr`, `points`, `hidden`, `minThreads`, `maxThreads`, `minDuration`, and `maxDuration`. They have the names of the fields of `vyg.Problem` and `vyg.TestCase`, in camel case. The judge uses them as "Problem configuration" in link:../../frontend/design/readme.adoc[the design of the frontend] explains.
+`title`, `statement`, `languages`, `initialCodeFor`, `minThreads`, `maxThreads`, `allowIndeterminism`, `mustContain`, `minDuration`, `maxDuration`, `maxTotalDuration`, `maxOutputSize`, `tools`, `start`, `finish`, `weight`, `overdue_policy`, `minSolutionTests`, `maxSolutionTests`, `solutionTestPoints`, and `tests`, with the fields of each test case: `args`, `stdin`, `stdout`, `stderr`, `points`, `hidden`, `minThreads`, `maxThreads`, `minDuration`, and `maxDuration`. They have the names of the fields of `vyg.Problem` and `vyg.TestCase`, in camel case. The judge uses them as "Problem configuration" in link:../../frontend/design/readme.adoc[the design of the frontend] explains.
 
 Metadata::
 Data of the problem for its authors and for other tools, which the judge ignores. Their names are in snake case. Each one has a description that starts with `Metadata:` in the schema:
@@ -59,6 +59,7 @@ Fields that the judge will use, written already by course repos, which the judge
 
 * Unknown fields are errors, e.g. `autors` or `descr`, and so are the fields that the course sets (`type`, `folder`, `name`, and `contents`). The judge ignores the former and skips the latter with a warning.
 * `languages` and the keys of `initialCodeFor` are the extensions and names of the languages of VygOJ in lowercase, or their names as VygOJ writes them (`C++`). The judge accepts them in any case.
+* `maxSolutionTests` is from 1, because the judge reads 0 as its default, and `solutionTestPoints` is more than 0. The judge takes at most its limit (`MAX_SOLUTION_TESTS`, 32 by default) and requires no more than that, with a warning.
 * `tools` are the ones that the backend runs: `asan`, `tsan`, `ubsan`, `memcheck`, `helgrind`, and `lint`, in a list or in a text separated by spaces. The backend ignores other words.
 * The keys of `tests` are `default` or the number of a test case, which is better written in quotes (`"004"`): YAML 1.1 reads `004` as the integer 4 and `008` as a text (the judge reads both as texts). A complete test case, in a list of `tests`, needs its `stdout`.
 
@@ -83,6 +84,7 @@ tests:
     points: 5
     hidden: true
     description: Five philosophers
+minSolutionTests: 2   # test cases that each student must write
 ----
 
 [[editors]]

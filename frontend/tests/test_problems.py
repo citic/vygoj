@@ -5,6 +5,7 @@ versions of the student repo, and the keys of the language server. See "Code run
 configuration", "Problem statements", and "Student repos" in design/readme.adoc """
 import datetime
 import json
+import re
 import shutil
 import subprocess
 
@@ -189,14 +190,16 @@ def test_warnings_only_for_the_professor(client, professor, admin, course_repo):
     assert 'ignored the field maxDuration' not in page
 
 def test_problem_folder_out_of_the_repo(teaching, course_repo):
-    """ A folder of a problem out of its repo is not read """
+    """ A folder of a problem out of its repo is not read, and the fields of the catalog that its
+    configuration file would check are checked too """
     catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
     catalog['progra1']['contents'][0]['contents'].append({ 'type': 'problem', 'name': 'escape',
-        'folder': '../../../../..' })
+        'folder': '../../../../..', 'minSolutionTests': 'two' })
     course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
     response = teaching.get('/problem/CI0112/escape')
     assert response.status_code == 200
-    assert fetch(teaching, 'escape').get('tests') is None
+    problem = fetch(teaching, 'escape')
+    assert problem.get('tests') is None and 'minSolutionTests' not in problem
 
 def test_problems_that_git_cannot_read(teaching, monkeypatch):
     """ A problem whose files git cannot read (e.g. it takes too long) answers 503, without the
@@ -864,6 +867,51 @@ def test_test_cases_of_users_do_not_count_in_the_grade(teaching, backend):
     run(teaching, tests=[{ 'stdin': '1', 'stdout': '2' }])
     with app.app_context():
         assert db.session.scalar(db.select(Progress.grade)) == 100
+
+def grade_of_run(client, **fields) -> float:
+    """ Return the grade of the problem sum that a run with the given fields stored """
+    assert run(client, **fields).status_code == 200
+    with app.app_context():
+        return db.session.scalar(db.select(Progress.grade))
+
+def test_required_test_cases_of_users(teaching, backend, course_repo):
+    """ A problem may require test cases of its students, whose points add to the ones of the
+    problem: sum has 2 and 4 points, and requires 2 test cases of 2 points (its default), 10 in
+    all. Each one that fails takes off the points of one, and the ones without expected output do
+    not count. A run repeated after a change of them is graded again """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 2,
+        'tests': { 'default': { 'points': 2 }, '002': { 'hidden': True, 'points': 4 } } }) })
+    page = teaching.get('/problem/CI0112/sum').text
+    assert 'Write at least 2 test cases of yours' in page
+    assert re.search(r'id="?total_points"?>10<', page)
+    backend.answer = lambda submission: { 'results': [{ 'status': status }
+        for status in ('passed', 'passed', 'passed', 'wrong', 'wrong')] }
+    tests = [{ 'stdin': '7 8', 'stdout': '15\n' }, { 'stdin': '1 1', 'stdout': '3\n' },
+        { 'stdin': 'only run' }]
+    assert grade_of_run(teaching, tests=tests) == 80
+    assert support.cells(teaching.get('/course/CI0112'), 'points') == ['', '10', '0', '1']
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 1,
+        'tests': { 'default': { 'points': 2 }, '002': { 'hidden': True, 'points': 4 } } }) })
+    age_runs()
+    assert grade_of_run(teaching, tests=tests) == 75
+    assert len(backend.submissions) == 2
+
+def test_most_test_cases_of_users(teaching, backend, course_repo):
+    """ A problem takes up to its maxSolutionTests test cases of each user, and its professor
+    is told when it takes more than MAX_SOLUTION_TESTS, or requires more than it takes """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'maxSolutionTests': 2 }) })
+    response = run(teaching, tests=[{ 'stdin': str(number) } for number in range(3)])
+    assert response.status_code == 400 and 'at most 2 test cases' in response.get_json()['error']
+    assert fetch(teaching)['maxSolutionTests'] == 2
+    assert run(teaching, tests=[{ 'stdin': '1' }, { 'stdin': '2' }]).status_code == 200
+    assert len(backend.submissions) == 1
+    limit = app.config['MAX_SOLUTION_TESTS']
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'maxSolutionTests': limit + 1,
+        'minSolutionTests': limit + 1 }) })
+    page = teaching.get('/problem/CI0112/sum').text
+    assert 'maxSolutionTests is more than' in page and 'minSolutionTests is more than' in page
+    assert (fetch(teaching)['maxSolutionTests'], fetch(teaching)['minSolutionTests']) == (limit,
+        limit)
 
 # Versions -----------------------------------------------------------------------------------------
 

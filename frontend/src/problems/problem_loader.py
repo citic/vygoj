@@ -20,7 +20,8 @@ from flask import current_app as app
 
 import vyg
 from config_file import MAX_SIZE as MAX_CONFIG_SIZE, ConfigError, find as find_config
-from problems.problem_config import PROBLEM_FIELDS, ProblemConfig
+from problems.problem_config import (DEFAULT_TEST, PROBLEM_FIELDS, SOLUTION_TEST_FIELDS,
+    ProblemConfig, is_valid)
 from repos.git_tree import GitTree, TreeEntry, join_path, normal_path
 from repos.student_repo import NAME_PATTERN
 from sanitize import sanitize_html
@@ -272,6 +273,7 @@ class ProblemLoader:
             ProblemLoader.load_initial_code(problem, folder)
             ProblemLoader.load_test_cases(problem, folder, config)
             ProblemLoader.choose_languages(problem, course_languages, config)
+            ProblemLoader.choose_solution_tests(problem, config, bool(problem.tests))
             for code, params in config.warnings:
                 problem.add_warning(code, params)
             # The configuration file may set test cases and initial code too
@@ -279,6 +281,8 @@ class ProblemLoader:
             ProblemLoader.check_sizes(problem)
         else:
             logger.warning('problem %s: folder out of its course repo', problem.name)
+            # The catalog of the course may set them, unchecked
+            ProblemLoader.choose_solution_tests(problem, ProblemConfig(None), bool(problem.tests))
         # Runs, grades, and student repos keep problems by name, so its professor is told that
         # students cannot run it (problem_error() of problem_controller.py)
         if not NAME_PATTERN.fullmatch(problem.name):
@@ -534,10 +538,37 @@ class ProblemLoader:
         copied = copy.deepcopy(problem, {id(parent): parent})
         folder = ProblemFolder(copied, tree or course_tree(copied.get_course()), path)
         config = ProblemLoader.load_config(copied, folder)
-        if copied.tests:
-            return copied.calculate_total_points()
-        return sum(settings.get('points', DEFAULT_TEST_POINTS)
-            for settings, _ in ProblemLoader.choose_test_files(copied, folder, config))
+        tests = [] if copied.tests else ProblemLoader.choose_test_files(copied, folder, config)
+        ProblemLoader.choose_solution_tests(copied, config, bool(copied.tests or tests))
+        return copied.calculate_total_points() + sum(settings.get('points', DEFAULT_TEST_POINTS)
+            for settings, _ in tests)
+
+    @staticmethod
+    def choose_solution_tests(problem: vyg.Problem, config: ProblemConfig, has_tests: bool):
+        """ Set the effective number of test cases that the students of the problem must write
+        (minSolutionTests) and may write (maxSolutionTests), and the points of each required one
+        (solutionTestPoints), with a warning in the configuration file for the values that cannot
+        be used: students may write up to MAX_SOLUTION_TESTS, they must write no more than they
+        may, and only in problems with test cases (has_tests), whose page has the buttons of
+        their test cases. The points are by default the ones of the default test case of the
+        problem, if more than 0, or else DEFAULT_TEST_POINTS """
+        # The catalog of the course may set them too, without the checks of the configuration file
+        for field in SOLUTION_TEST_FIELDS:
+            if getattr(problem, field) and not is_valid(field, getattr(problem, field)):
+                setattr(problem, field, 0)
+        limit = app.config['MAX_SOLUTION_TESTS']
+        if problem.maxSolutionTests > limit:
+            config.warn('too_many_solution_tests', count=limit)
+        problem.maxSolutionTests = min(problem.maxSolutionTests or limit, limit)
+        if problem.minSolutionTests and not has_tests:
+            config.warn('solution_tests_without_tests')
+            problem.minSolutionTests = 0
+        if problem.minSolutionTests > problem.maxSolutionTests:
+            config.warn('required_solution_tests', count=problem.maxSolutionTests)
+            problem.minSolutionTests = problem.maxSolutionTests
+        if not problem.solutionTestPoints:
+            default = config.test_settings.get(DEFAULT_TEST, {}).get('points', 0)
+            problem.solutionTestPoints = default if default > 0 else DEFAULT_TEST_POINTS
 
     @staticmethod
     def load_test_cases(problem: vyg.Problem, folder: ProblemFolder, config: ProblemConfig):

@@ -2,6 +2,8 @@
 fake backend and their results, failures, the input of problems without test cases, the files and
 languages of a solution, the test cases of the student, the versions, and the code kept in the
 browser """
+import json
+
 import pytest
 import requests
 from playwright.sync_api import Page, expect
@@ -231,6 +233,33 @@ def test_most_test_cases_of_the_student(problem_page: Page, backend):
         add.click()
     expect(problem_page.locator('.test_cases [role="tab"]')).to_have_count(34)
     expect(add).to_be_disabled()
+
+def test_required_test_cases_of_the_student(page: Page, professor, course_repo, backend):
+    """ A problem that requires test cases of the student tells it, takes up to its most, and
+    its score counts the ones of the student: sum has 3 points, and requires 2 test cases of 1
+    point, of which one passes and one fails, so they earn 1 point """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 2,
+        'maxSolutionTests': 2, 'tests': { '002': { 'hidden': True, 'points': 2 } } }) })
+    backend.answer = lambda submission: { 'status': 'wrong', 'points': 3, 'results': [
+        { 'status': status, 'wallTime': 0.1 } for status in ('passed', 'passed', 'passed',
+        'wrong')] }
+    log_in(page, professor)
+    page.goto('/problem/CI0112/sum')
+    editor_code(page)
+    expect(page.locator('.test_cases .required_tests')).to_contain_text(
+        'Write at least 2 test cases of yours')
+    add = page.locator('#add_test')
+    for test_input in ('5 6\n', '1 1\n'):
+        add.click()
+        set_editor_code(page, test_input, 'active_test_input')
+        set_editor_code(page, '11\n', 'active_test_expected_output')
+    expect(add).to_be_disabled()
+    set_editor_code(page, CODE)
+    run(page)
+    assert len(backend.submissions[0]['solution']['tests']) == 2
+    expect(page.locator('#solution_test_credit')).to_have_text('1')
+    expect(page.locator('#user_points')).to_have_text('4')
+    expect(page.locator('#total_points')).to_have_text('5')
 
 @pytest.mark.parametrize('code, test_input, message', [
     ('x' * (16 * 1024 + 1), '', 'The file solution.c is too long: at most 16.0 KiB'),

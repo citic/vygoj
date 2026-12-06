@@ -78,7 +78,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `ProblemLoader.points()` counts the points of a problem without loading it: only its
     configuration file and the names of its test files (`choose_test_files()`, shared with the
     load), from the files of the version of the course shared by its problems (`points_tree()`,
-    three git processes for the whole course).
+    three git processes for the whole course). `choose_solution_tests()` sets the effective
+    test cases that students must and may write (`minSolutionTests`, `maxSolutionTests`) and
+    their points, which `grade()` and `solution_test_credit()` of `problem_controller.py` count
+    (mirrored by `solutionTestCredit()` of `problem.js`).
   - `problem_points.py`: the points of the problems of each version of a course
     (`course_points()`, kept while the cache of courses keeps the version), which the course page
     shows, and `weighted_progress()`, the progress weighed by them, as `course.js` computes it

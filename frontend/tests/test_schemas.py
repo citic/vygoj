@@ -76,9 +76,12 @@ def test_choices():
                 check('other')
 
 def test_points():
-    """ The schema bounds the points of a test case as the judge """
+    """ The schema bounds the points of a test case, and of the ones that students must write,
+    as the judge """
     points = SCHEMA['$defs']['test']['properties']['points']
     assert (points['minimum'], points['maximum']) == (-vyg.MAX_POINTS, vyg.MAX_POINTS)
+    points = SCHEMA['properties']['solutionTestPoints']
+    assert (points['exclusiveMinimum'], points['maximum']) == (0, vyg.MAX_POINTS)
 
 def test_languages():
     """ The schema has the extensions and names of the languages of VygOJ that the judge accepts """
@@ -104,6 +107,8 @@ def test_tools():
     { 'initial': { 'Solution.java': { 'editable': '41:46' } } },
     { 'initial': { 'solution.c': { 'editable': '0,1,10:15,88,97:99' } } },
     { 'initial': { 'solution.c': { 'editable': '3, 10 : 12' } } },
+    { 'minSolutionTests': 2, 'maxSolutionTests': 5, 'solutionTestPoints': 2.5 },
+    { 'minSolutionTests': 0 },
 ])
 def test_valid_problems(fields):
     """ Configurations with the fields of the judge and the metadata are valid """
@@ -135,6 +140,12 @@ def test_valid_problems(fields):
     { 'initial': { 'Solution.java': { 'editable': '1:2:3' } } },
     { 'initial': { 'Solution.java': { 'editable': '-1:3' } } },
     { 'initial': { 'Solution.java': { 'readonly': '1:3' } } },
+    { 'minSolutionTests': -1 },
+    { 'minSolutionTests': 1.5 },
+    { 'maxSolutionTests': 0 },
+    { 'solutionTestPoints': 0 },
+    { 'solutionTestPoints': '10' },
+    { 'solution': { 'tests': { 'min_cases': 2 } } },
 ])
 def test_invalid_problems(fields):
     """ Unknown fields, typos, and values of other types or formats are not valid """

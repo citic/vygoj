@@ -38,6 +38,18 @@ def _integer(value):
         raise ValueError(value)
     return value
 
+def _count(value):
+    """ Return the value if it is an integer from 0. Raise ValueError otherwise """
+    if _integer(value) < 0:
+        raise ValueError(value)
+    return value
+
+def _positive_count(value):
+    """ Return the value if it is an integer from 1. Raise ValueError otherwise """
+    if _integer(value) < 1:
+        raise ValueError(value)
+    return value
+
 def _number(value):
     """ Return the value if it is a finite integer or real number. Raise ValueError otherwise """
     # JSON of Python and YAML accept NaN and the infinities, and integers too large for a float.
@@ -52,6 +64,13 @@ def _points(value):
     MAX_POINTS. Raise ValueError otherwise """
     # NaN fails every comparison, so it is rejected too
     if not -vyg.MAX_POINTS <= _number(value) <= vyg.MAX_POINTS:
+        raise ValueError(value)
+    return value
+
+def _positive_points(value):
+    """ Return the value if it is a number of points more than 0, up to MAX_POINTS. Raise
+    ValueError otherwise """
+    if not 0 < _points(value):
         raise ValueError(value)
     return value
 
@@ -130,6 +149,10 @@ PROBLEM_FIELDS = {
     'finish': ('date', _date),
     'weight': ('number', _number),
     'overdue_policy': ('overdue_policy', _choice('hidden', 'disabled', 'half')),
+    # Test cases that students write (ProblemLoader.choose_solution_tests())
+    'minSolutionTests': ('count', _count),
+    'maxSolutionTests': ('positive_count', _positive_count),
+    'solutionTestPoints': ('positive_points', _positive_points),
 }
 
 # Fields of a test case that the configuration file may set, as PROBLEM_FIELDS
@@ -146,6 +169,9 @@ TEST_FIELDS = {
     'maxDuration': ('number', _number),
 }
 
+# Fields of the test cases that students write
+SOLUTION_TEST_FIELDS = ('minSolutionTests', 'maxSolutionTests', 'solutionTestPoints')
+
 # Fields that the course sets: the folder of a problem cannot change its name, place, or type
 FIXED_FIELDS = ('type', 'folder', 'name', 'contents')
 
@@ -154,6 +180,15 @@ DEFAULT_TEST = 'default'
 # Number of a test case in tests, as in its files, e.g. 004 for input004.txt. ASCII digits only,
 # and a few of them, so int() never fails
 TEST_NUMBER = re.compile(r'[0-9]{1,9}')
+
+def is_valid(field: str, value) -> bool:
+    """ True if the value is valid for the field of PROBLEM_FIELDS, e.g. for values that the
+    catalog of the course sets, which this file does not check """
+    try:
+        PROBLEM_FIELDS[field][1](value)
+        return True
+    except ValueError:
+        return False
 
 class ProblemConfig(ConfigFile):
     """ The configuration file of a problem folder """

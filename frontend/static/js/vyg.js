@@ -136,6 +136,12 @@ export class Problem {
     this.statement = json?.statement || '';
     // Convert json test cases to TestCase objects
     this.tests = (json?.tests || []).map((test) => new TestCase(test));
+    // Test cases that the student must write, with their expected output, which weigh on the
+    // grade, and the most that they may write: 0 means the limit of the judge
+    // (limit('maxSolutionTests')). The points of each required one
+    this.minSolutionTests = json?.minSolutionTests || 0;
+    this.maxSolutionTests = json?.maxSolutionTests || 0;
+    this.solutionTestPoints = json?.solutionTestPoints || 0;
     // Allowed programming languages for this problem
     this.languages = json?.languages || [];
     // Initial code of each language, the files that start a solution: { language: { name: code } },

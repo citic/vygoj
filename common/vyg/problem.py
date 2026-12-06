@@ -18,6 +18,14 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         self.statement = json_dict.get('statement', '')
         # An array of test cases
         self.tests = Problem.load_tests(json_dict.get('tests', []))
+        # Test cases that the student must write, with their expected output, which weigh on the
+        # grade, and the most that they may write: 0 means the limit of the judge
+        # (MAX_SOLUTION_TESTS of the frontend). The points of each required one: 0 means the
+        # default points of the test cases of the problem. The frontend sets the effective values
+        # when it loads the problem
+        self.minSolutionTests = json_dict.get('minSolutionTests', 0)
+        self.maxSolutionTests = json_dict.get('maxSolutionTests', 0)
+        self.solutionTestPoints = json_dict.get('solutionTestPoints', 0)
         # Initial code of each language, the files that start the solutions of students, which
         # they change as their own: {language: {name: code}}, the main file first, as the files
         # of a solution (Message.files)
@@ -60,12 +68,10 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         return tests
 
     def calculate_total_points(self):
-        """ Calculates the total amount of points from the test cases """
-        total = 0
-        for test in self.tests:
-            # If test has no a points property, we use 0
-            total += test.points
-        return total
+        """ Return the points of the problem: the sum of the points of its test cases, and of the
+        ones that students must write (minSolutionTests of solutionTestPoints each) """
+        return (sum(test.points for test in self.tests)
+            + self.minSolutionTests * self.solutionTestPoints)
 
     def has_proofs(self):
         """ Returns true if this problem requires the solution to pass extra proofs """

@@ -82,10 +82,14 @@ WARNING_TEXTS = {
     'not_object': lazy_gettext('%(file)s must be an object of fields, so it was ignored'),
     'not_utf8': lazy_gettext('%(file)s is not in UTF-8, so its invalid characters were replaced: '
         'save it in UTF-8'),
+    'required_solution_tests': lazy_gettext('%(file)s: minSolutionTests is more than the '
+        '%(count)s test cases that students may write, so they must write %(count)s'),
     'several_main_files': lazy_gettext('The initial code of %(language)s has several files that '
         'may be the main one, the one that runs, so it is %(file)s, the first by name: name the '
         'main file %(main)s, or write the entry point of the program (e.g. main) in only one of '
         'them'),
+    'solution_tests_without_tests': lazy_gettext('%(file)s: ignored minSolutionTests, because '
+        'students write test cases only in problems with test cases'),
     'skipped_initial_file': lazy_gettext('Students do not get %(file)s of the initial code: '
         'solutions have only the files that their language takes (e.g. .c and .h in C, and one '
         '.ale file in Alecci), named with letters without accents, digits, _, and -, and no '
@@ -101,6 +105,8 @@ WARNING_TEXTS = {
         'so nobody can run the problem'),
     'too_many_initial_files': lazy_gettext('The initial code of %(language)s has more than '
         '%(count)s files, the most of a solution, so nobody can run the problem'),
+    'too_many_solution_tests': lazy_gettext('%(file)s: maxSolutionTests is more than the '
+        '%(count)s test cases that students may write in the judge, so they may write %(count)s'),
     'too_many_tests': lazy_gettext('The problem has more than %(count)s test cases, so nobody can '
         'run it'),
     'unknown_languages': lazy_gettext('%(file)s: ignored the languages %(languages)s, which VygOJ '
@@ -111,6 +117,7 @@ WARNING_TEXTS = {
 
 # Kinds of values that the warnings of WARNING_TEXTS expect
 KIND_TEXTS = {
+    'count': lazy_gettext('an integer from 0'),
     'date': lazy_gettext('a text or a number of weeks'),
     'flag': lazy_gettext('true or false'),
     'initial_code': lazy_gettext('an object with the files of each language, an object of names '
@@ -121,6 +128,8 @@ KIND_TEXTS = {
     'overdue_policy': lazy_gettext('"hidden", "disabled", or "half"'),
     # The range of MAX_POINTS of vyg
     'points': lazy_gettext('a number from -1000000 to 1000000'),
+    'positive_count': lazy_gettext('an integer from 1'),
+    'positive_points': lazy_gettext('a number more than 0, up to 1000000'),
     'tests': lazy_gettext('a list of test cases or an object of settings'),
     'text': lazy_gettext('a text'),
     'texts': lazy_gettext('a list of texts'),
@@ -297,6 +306,11 @@ class ProblemController:
             app.config['MAX_SOLUTION_TESTS']) or problem_error(problem)
         if error:
             return ProblemController.error_response(error, 400)
+        # The page lets students write no more test cases than the problem takes
+        most = max_solution_tests(problem)
+        if isinstance(message.tests, list) and len(message.tests) > most:
+            return ProblemController.error_response(gettext('This problem takes at most '
+                '%(count)s test cases of yours', count=most), 400)
         # Only the fields of the test cases that the student repo keeps and the backend runs
         if message.tests is not None:
             message.tests = check_tests(message.tests)
@@ -365,7 +379,8 @@ class ProblemController:
         course_name = problem.get_course().name
         submission = { 'problem': ProblemController.backend_problem(problem, message),
             'solution': backend_solution(problem, message) }
-        code_hash = Run.submission_hash(submission['problem'], submission['solution'])
+        code_hash = Run.submission_hash(graded_problem(problem, submission['problem']),
+            submission['solution'])
         # Cells and data of the activity log of this run
         log_cells = { 'course': course_name, 'material': problem.name, 'type': problem.type }
         run_data = { 'language': message.language }
@@ -396,7 +411,7 @@ class ProblemController:
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
             result_json = store_grade(problem, ProblemController.run_solution(submission,
-                ProblemController.run_context(run_guid, log_cells, run_data)))
+                ProblemController.run_context(run_guid, log_cells, run_data)), message.tests)
             return ProblemController.json_response(result_json)
         except JudgeBusy as rejection:
             # Every backend had all its slots taken. The log tells these runs from the ones that
@@ -494,24 +509,25 @@ class ProblemController:
         return StudentRepo(user['email']), problem, language, section_code
 
     @staticmethod
-    def grade(result_json: str, points: list) -> float:
-        """ Return the grade of the ExecutionResult in JSON, which the course page shows: the
-        percentage of the points of the test cases of the problem (given in order) that its passed
-        ones earned, from 0 to 100, or 0 if their points do not sum more than 0. The results of the
-        test cases of the problem come first, and the ones that the user wrote come after them
-        and are not graded; a test case without a result did not pass. Raises ValueError if it is
-        not a JSON object """
+    def grade(result_json: str, problem: vyg.Problem, tests: list = None) -> float:
+        """ Return the grade of the ExecutionResult in JSON of a run of the problem, which the
+        course page shows: the percentage of the points of the problem (calculate_total_points())
+        that the run earned, from 0 to 100, or 0 if they do not sum more than 0. The results of
+        the test cases of the problem come first, and each one that passed earns its points; the
+        ones of the test cases that the user wrote (tests) come after them, and earn the points of
+        the ones that the problem requires (solution_test_credit()). A test case without a result
+        did not pass. Raises ValueError if it is not a JSON object """
         result = vyg.from_json(result_json)
         if not isinstance(result, dict):
             raise ValueError('the backend did not answer an ExecutionResult object')
         results = result.get('results')
-        total = sum(points)
+        total = problem.calculate_total_points()
         if not isinstance(results, list) or total <= 0:
             return 0
-        # A result without status passed, as the readers of vyg take it (vyg.TestCaseResult)
-        earned = sum(test_points for test_points, test in zip(points, results)
-            if isinstance(test, dict)
-            and test.get('status', vyg.Status.PASSED.value) == vyg.Status.PASSED)
+        earned = sum(test.points for test, test_result in zip(problem.tests, results)
+            if passed(test_result))
+        earned += problem.solutionTestPoints * solution_test_credit(problem, tests or [],
+            results[len(problem.tests):])
         # Test cases with negative points could take it out of the range
         return min(max(100 * earned / total, 0), 100)
 
@@ -709,17 +725,72 @@ def send_repo_file(course: vyg.Course, folder: str | None, filename: str,
     return flask.send_file(io.BytesIO(content), mimetype=file_type, etag=entry.oid,
         max_age=FILE_MAX_AGE)
 
-def store_grade(problem: vyg.Problem, backend_json: str) -> str:
-    """ Return the ExecutionResult in JSON that the backend answered for a run of the problem,
-    after storing the grade of the logged user (Progress). Problems whose points do not sum more
-    than 0, such as the ones without test cases, whose runs take the input of the user, are not
-    graded, but grade() also checks that the backend answered a result. Raise ValueError if it is
-    not a JSON object """
-    points = [test.points for test in problem.tests]
-    grade = ProblemController.grade(backend_json, points)
-    if sum(points) > 0:
+def store_grade(problem: vyg.Problem, backend_json: str, tests: list = None) -> str:
+    """ Return the ExecutionResult in JSON that the backend answered for a run of the problem
+    with the test cases that the user wrote (tests), after storing the grade of the logged user
+    (Progress). Problems whose points do not sum more than 0, such as the ones without test cases,
+    whose runs take the input of the user, are not graded, but grade() also checks that the
+    backend answered a result. Raise ValueError if it is not a JSON object """
+    grade = ProblemController.grade(backend_json, problem, tests)
+    if problem.calculate_total_points() > 0:
         Progress.store(problem.get_course().name, problem.name, grade)
     return backend_json
+
+def passed(test_result) -> bool:
+    """ True if the result of a test case, as it came in JSON, passed. A result without status
+    passed, as the readers of vyg take it (vyg.TestCaseResult), and a missing one did not """
+    return (isinstance(test_result, dict)
+        and test_result.get('status', vyg.Status.PASSED.value) == vyg.Status.PASSED)
+
+def max_solution_tests(problem: vyg.Problem) -> int:
+    """ Return the most test cases that a student may write for the problem: the effective one
+    of its load (ProblemLoader.choose_solution_tests()), or the limit of the judge """
+    return problem.maxSolutionTests or app.config['MAX_SOLUTION_TESTS']
+
+def solution_test_credit(problem: vyg.Problem, tests: list, results: list) -> int:
+    """ Return how many of the test cases that the students of the problem must write
+    (minSolutionTests) earn their points, given the ones that a student wrote, as
+    [{args, stdin, stdout}, ...] (check_tests()), and their results in the same order: the ones
+    that count (counted_tests()) up to the minimum, less one for each of them that failed, down
+    to 0. A test case without a result failed. static/js/problem/problem.js computes the same for
+    the score of the problem page """
+    if problem.minSolutionTests <= 0:
+        return 0
+    counted = counted_tests(problem, tests)
+    failed = sum(1 for index in counted
+        if not passed(results[index] if index < len(results) else None))
+    return max(min(len(counted), problem.minSolutionTests) - failed, 0)
+
+def counted_tests(problem: vyg.Problem, tests: list) -> list:
+    """ Return the indexes of the test cases that a student wrote that count for the ones that
+    the problem requires: the ones with an expected output, which the backend compares, whose
+    input (input_key()) differs from the ones of the visible test cases of the problem, which the
+    student could copy, and of the ones before them that count """
+    inputs = { input_key(test.args, test.stdin) for test in problem.tests if not test.hidden }
+    counted = []
+    for index, test in enumerate(tests):
+        key = input_key(test.get('args', ''), test.get('stdin', ''))
+        if test.get('stdout') and key not in inputs:
+            counted.append(index)
+            inputs.add(key)
+    return counted
+
+def input_key(args: str, stdin: str) -> tuple:
+    """ Return the input of a test case to compare it with others: its arguments with each run of
+    white space as one space, and its standard input with \\n as line ending, without spaces and
+    tabs at the end of its lines, nor new lines at its end """
+    args = re.sub(r'[ \t\r\n]+', ' ', args).strip(' ')
+    lines = stdin.replace('\r\n', '\n').replace('\r', '\n').split('\n')
+    return args, '\n'.join(line.rstrip(' \t') for line in lines).rstrip('\n')
+
+def graded_problem(problem: vyg.Problem, problem_dict: dict) -> dict:
+    """ Return the fields of the problem that the backend gets (problem_dict) with the ones that
+    grade a run without the backend, the test cases that students must write, so a run repeated
+    after a change of them is graded again (Run.submission_hash()) """
+    if problem.minSolutionTests <= 0:
+        return problem_dict
+    return { **problem_dict, 'minSolutionTests': problem.minSolutionTests,
+        'solutionTestPoints': problem.solutionTestPoints }
 
 def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
         arrived: datetime.datetime, section_code: str):

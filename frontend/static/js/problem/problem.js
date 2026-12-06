@@ -128,6 +128,42 @@ function quoteLines(text) {
     .map((line) => `'${line.replaceAll("'", "'\\''")}'`).join(' ');
 }
 
+// Returns the input of a test case to compare it with others: its arguments with each run of white
+// space as one space, and its standard input with \n as line ending, without spaces and tabs at the
+// end of its lines, nor new lines at its end, as input_key() of problem_controller.py
+function inputKey(args, stdin) {
+  const lines = stdin.replace(/\r\n?/g, '\n').split('\n').map((line) => line.replace(/[ \t]+$/, ''));
+  return JSON.stringify([args.replace(/[ \t\r\n]+/g, ' ').replace(/^ | $/g, ''),
+    lines.join('\n').replace(/\n+$/, '')]);
+}
+
+// Returns how many of the test cases that the problem requires of the student (minSolutionTests)
+// earn their points, given the ones that the student wrote (tests) and their results in the same
+// order: the ones that count, up to the minimum, less one for each of them that failed, down to 0.
+// The ones that count have an expected output, and an input different from the visible test cases
+// of the problem and from the ones before them that count. A test case without a result failed.
+// The server grades with solution_test_credit() of problem_controller.py, which does the same
+function solutionTestCredit(problem, tests, results) {
+  if (problem.minSolutionTests <= 0) {
+    return 0;
+  }
+  const inputs = new Set(problem.tests.filter((test) => !test.hidden)
+    .map((test) => inputKey(test.args, test.stdin)));
+  let counted = 0;
+  let failed = 0;
+  tests.forEach((test, index) => {
+    const key = inputKey(test.args ?? '', test.stdin ?? '');
+    if (test.stdout && !inputs.has(key)) {
+      inputs.add(key);
+      counted += 1;
+      if (results[index]?.status !== Status.PASSED) {
+        failed += 1;
+      }
+    }
+  });
+  return Math.max(Math.min(counted, problem.minSolutionTests) - failed, 0);
+}
+
 function hideElement(id) {
   const element = document.getElementById(id);
   console.assert(element);
@@ -1132,7 +1168,13 @@ class ProblemManager {
       this.updateTestCases();
     }
     // The test cases of the user do not take the place of the ones of the problem
-    document.getElementById('add_test').disabled = this.userTests.length >= limit('maxSolutionTests');
+    document.getElementById('add_test').disabled = this.userTests.length >= this.maxUserTests();
+  }
+
+  // Returns the most test cases that the user may write: the ones that the problem takes, up to
+  // the limit of the judge
+  maxUserTests() {
+    return Math.min(this.problem.maxSolutionTests || Infinity, limit('maxSolutionTests'));
   }
 
   // Returns the test case of the problem or of the user at the index of its tab
@@ -1425,6 +1467,9 @@ class ProblemManager {
       return _('The input and the arguments are too long: at most %(size)s each', formatted);
     }
     const tests = this.userTests ?? [];
+    if (tests.length > this.maxUserTests()) {
+      return _('This problem takes at most %(count)s test cases of yours: delete some', { count: this.maxUserTests() });
+    }
     const index = tests.findIndex((test) => Object.values(test)
       .some((text) => utf8Size(text) > fileSize));
     if (index >= 0) {
@@ -1538,9 +1583,17 @@ class ProblemManager {
     console.log(`${this.problem.name} := ${score}`);
     console.dir(this.problem);
 
+    // The test cases that the problem requires of the user earn points too
+    const userResults = this.result.results.slice(this.problem.tests.length);
+    const credit = solutionTestCredit(this.problem, this.userTests ?? [], userResults);
+    const creditElement = document.getElementById('solution_test_credit');
+    if (creditElement) {
+      creditElement.textContent = String(credit);
+    }
+    const points = this.result.points + credit * this.problem.solutionTestPoints;
     const totalPointsElement = document.getElementById('user_points');
     console.assert(totalPointsElement);
-    totalPointsElement.textContent = String(this.result.points);
+    totalPointsElement.textContent = String(Math.round(points * 100) / 100);
     // The score takes the place of the hint to press Run. Runs with the input of the user
     // (problems without test cases) are not graded, so they keep the hint
     if (this.problem.tests.length > 0) {

@@ -128,6 +128,22 @@
         { "type": "null" }
       ]
     },
+    "minSolutionTests": {
+      "description": "Test cases that each student must write, with their expected output, different from the visible test cases of the problem: each one that their solution passes adds solutionTestPoints to the problem, and each one that fails takes one off, down to none. 0 by default.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "maxSolutionTests": {
+      "description": "Most test cases that each student may write. By default, and at most, the limit of the judge (MAX_SOLUTION_TESTS, 32 by default).",
+      "type": "integer",
+      "minimum": 1
+    },
+    "solutionTestPoints": {
+      "description": "Points of each test case that students must write (minSolutionTests). By default, the points of the default test case of tests, or 1.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1000000
+    },
 
     "authors": {
       "description": "Metadata: full names of the authors of the problem.",

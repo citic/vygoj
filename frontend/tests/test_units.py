@@ -25,8 +25,8 @@ from data_table import Column, fold, join_keys
 from db import is_id
 from limits import Limits
 from problems.problem_config import ProblemConfig
-from problems.problem_controller import (ProblemController, choose_lang_server, excerpt_sizes,
-    lang_server_http_url)
+from problems.problem_controller import (ProblemController, choose_lang_server, counted_tests,
+    excerpt_sizes, lang_server_http_url, solution_test_credit)
 from problems.problem_loader import ProblemCache, ProblemLoader, material_path, memory_size
 from problems.problem_points import (earned_points, normal_points, total_points,
     weighted_progress)
@@ -757,34 +757,126 @@ def result(*statuses) -> str:
     """ Return the JSON of an ExecutionResult with test cases of the given statuses """
     return json.dumps({ 'results': [{ 'status': status } for status in statuses] })
 
+def grade(result_json: str, points: list, tests: list = None, **fields) -> float:
+    """ Return the grade of the result of a run with the test cases of the user (tests) in a
+    problem whose test cases have the given points, and the given fields """
+    problem = vyg.Problem({ 'tests': [{ 'stdin': f'{index}\n', 'points': value }
+        for index, value in enumerate(points)], **fields }, None)
+    return ProblemController.grade(result_json, problem, tests)
+
 def test_grade_weighs_the_points_of_the_test_cases():
     """ The grade is the percentage of the points of the test cases of the problem that the passed
     ones earned, and the test cases of the user after them do not count """
-    assert ProblemController.grade(result('passed', 'wrong'), [1, 1]) == 50
-    assert ProblemController.grade(result('passed', 'wrong'), [1, 3]) == 25
-    assert ProblemController.grade(result('wrong', 'passed'), [1, 3]) == 75
-    assert ProblemController.grade(result('passed', 'passed', 'wrong'), [2, 2]) == 100
-    assert ProblemController.grade(result('passed', 'wrong', 'wrong'), [1, 1, 1]) == (
+    assert grade(result('passed', 'wrong'), [1, 1]) == 50
+    assert grade(result('passed', 'wrong'), [1, 3]) == 25
+    assert grade(result('wrong', 'passed'), [1, 3]) == 75
+    assert grade(result('passed', 'passed', 'wrong'), [2, 2]) == 100
+    assert grade(result('passed', 'wrong', 'wrong'), [1, 1, 1]) == (
         pytest.approx(100 / 3))
-    assert ProblemController.grade(result('passed', 'wrong'), [0.5, 1.5]) == 25
+    assert grade(result('passed', 'wrong'), [0.5, 1.5]) == 25
     # A test case without a result, e.g. not run before the time limit, did not pass
-    assert ProblemController.grade(result('passed'), [1, 1]) == 50
-    assert ProblemController.grade('{"status": "compilerError"}', [1, 1, 1]) == 0
+    assert grade(result('passed'), [1, 1]) == 50
+    assert grade('{"status": "compilerError"}', [1, 1, 1]) == 0
     # A test case without status passed, as the readers of vyg take it (#184)
-    assert ProblemController.grade('{"results": [{}, {"status": "wrong"}]}', [1, 1]) == 50
+    assert grade('{"results": [{}, {"status": "wrong"}]}', [1, 1]) == 50
     with pytest.raises(ValueError):
-        ProblemController.grade('[]', [1])
+        grade('[]', [1])
     with pytest.raises(ValueError):
-        ProblemController.grade('not json', [1])
+        grade('not json', [1])
 
 def test_grade_without_points():
     """ A problem whose points do not sum more than 0 gets 0, and negative points never take the
     grade out of the range from 0 to 100 """
-    assert ProblemController.grade(result('passed'), []) == 0
-    assert ProblemController.grade(result('passed', 'passed'), [0, 0]) == 0
-    assert ProblemController.grade(result('passed', 'passed'), [-2, 1]) == 0
-    assert ProblemController.grade(result('passed', 'wrong'), [-1, 3]) == 0
-    assert ProblemController.grade(result('wrong', 'passed'), [-1, 3]) == 100
+    assert grade(result('passed'), []) == 0
+    assert grade(result('passed', 'passed'), [0, 0]) == 0
+    assert grade(result('passed', 'passed'), [-2, 1]) == 0
+    assert grade(result('passed', 'wrong'), [-1, 3]) == 0
+    assert grade(result('wrong', 'passed'), [-1, 3]) == 100
+
+def mine(*inputs: str, stdout: str = '1\n') -> list:
+    """ Return test cases of a user with the given inputs and expected output """
+    return [{ 'args': '', 'stdin': stdin, 'stdout': stdout } for stdin in inputs]
+
+@pytest.mark.parametrize('statuses, expected', [
+    ([], 80), (['passed'], 90), (['passed'] * 2, 100), (['passed'] * 5, 100),
+    (['wrong'], 80), (['passed', 'wrong'], 90), (['wrong'] + ['passed'] * 4, 90),
+    (['wrong', 'passed', 'wrong', 'passed', 'passed'], 80), (['wrong'] * 3 + ['passed'] * 2, 80),
+])
+def test_grade_with_required_test_cases_of_the_user(statuses, expected):
+    """ A problem of 8 test cases of 10 points that requires 2 test cases of the user of 10 points
+    each: passing the ones of the problem earns 80%, each test case of the user that passes earns
+    10 points up to 2 of them, and each one that fails takes off the points of one, down to
+    none """
+    tests = mine(*(f'{index} mine' for index in range(len(statuses))))
+    assert grade(result(*['passed'] * 8, *statuses), [10] * 8, tests, minSolutionTests=2,
+        solutionTestPoints=10) == pytest.approx(expected)
+    # Without required test cases, the ones of the user never take points off
+    assert grade(result(*['passed'] * 8, *statuses), [10] * 8, tests) == 100
+
+def test_test_cases_of_the_user_that_count():
+    """ The test cases of the user that count for the required ones have an expected output, and
+    an input different from the visible test cases of the problem, which the user could copy, and
+    from the ones before them that count. The ones that do not count never take points off """
+    problem = vyg.Problem({ 'tests': [{ 'args': '-n  5', 'stdin': '1 2\n', 'points': 1 },
+        { 'stdin': 'secret\n', 'hidden': True, 'points': 1 }], 'minSolutionTests': 3,
+        'solutionTestPoints': 1 }, None)
+    tests = [
+        { 'args': ' -n 5', 'stdin': '1 2  \r\n\n', 'stdout': '3\n' },
+        { 'args': '', 'stdin': 'secret', 'stdout': 'x\n' },
+        { 'args': '', 'stdin': '7\n', 'stdout': '' },
+        { 'args': '', 'stdin': 'secret\n\n', 'stdout': 'y\n' },
+        { 'args': '', 'stdin': '8\n', 'stdout': '8\n' },
+    ]
+    assert counted_tests(problem, tests) == [1, 4]
+    results = [{ 'status': 'wrong' }, {}, { 'status': 'runtimeError' }, { 'status': 'wrong' }, {}]
+    assert solution_test_credit(problem, tests, results) == 2
+    # A test case without a result failed
+    assert solution_test_credit(problem, tests, results[:2]) == 1
+    problem.minSolutionTests = 0
+    assert solution_test_credit(problem, tests, results) == 0
+
+LIMIT = conftest.app.config['MAX_SOLUTION_TESTS']
+
+@pytest.mark.parametrize('fields, default, has_tests, expected, codes', [
+    ({}, {}, True, (0, LIMIT, 1), []),
+    ({ 'minSolutionTests': 2, 'maxSolutionTests': 5 }, { 'points': 10 }, True, (2, 5, 10), []),
+    ({ 'minSolutionTests': 2, 'solutionTestPoints': 2.5 }, { 'points': 10 }, True,
+        (2, LIMIT, 2.5), []),
+    ({ 'minSolutionTests': 2 }, { 'points': -1 }, True, (2, LIMIT, 1), []),
+    ({ 'maxSolutionTests': LIMIT + 1 }, {}, True, (0, LIMIT, 1), ['too_many_solution_tests']),
+    ({ 'minSolutionTests': 6, 'maxSolutionTests': 5 }, {}, True, (5, 5, 1),
+        ['required_solution_tests']),
+    ({ 'minSolutionTests': 2 }, {}, False, (0, LIMIT, 1), ['solution_tests_without_tests']),
+    # The catalog of the course may set them without checks
+    ({ 'minSolutionTests': '2', 'maxSolutionTests': -1, 'solutionTestPoints': [1] }, {}, True,
+        (0, LIMIT, 1), []),
+])
+def test_choose_solution_tests(fields, default, has_tests, expected, codes):
+    """ A problem takes up to MAX_SOLUTION_TESTS test cases of each user, requires no more than it
+    takes, and only if it has test cases, and each required one has the points of its default
+    test case, if more than 0, or else 1. Values that cannot be used get a warning """
+    config = ProblemConfig(None)
+    config.filename = 'info.yaml'
+    if default:
+        config.test_settings['default'] = default
+    problem = vyg.Problem(fields, None)
+    with conftest.app.app_context():
+        ProblemLoader.choose_solution_tests(problem, config, has_tests)
+    assert (problem.minSolutionTests, problem.maxSolutionTests,
+        problem.solutionTestPoints) == expected
+    assert [code for code, _ in config.warnings] == codes
+
+def test_problem_config_of_solution_test_cases():
+    """ The fields of the test cases of the users are integers from 0, from 1 for the most, and
+    points more than 0 """
+    config = ProblemConfig(None)
+    assert config.interpret({ 'minSolutionTests': 2, 'maxSolutionTests': 5,
+        'solutionTestPoints': 0.5 }) == { 'minSolutionTests': 2, 'maxSolutionTests': 5,
+        'solutionTestPoints': 0.5 }
+    assert not config.interpret({ 'minSolutionTests': -1, 'maxSolutionTests': 0,
+        'solutionTestPoints': 0 })
+    assert [params['kind'] for _, params in config.warnings] == ['count', 'positive_count',
+        'positive_points']
 
 def test_weighted_progress():
     """ The progress is the percentage of the points of the problems that their grades earned:

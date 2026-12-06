@@ -86,6 +86,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"%(file)s: ignored minSolutionTests, because students write test cases "
+"only in problems with test cases"
+msgstr ""
+"%(file)s: se ignoró minSolutionTests, porque los estudiantes escriben "
+"casos de prueba solo en problemas con casos de prueba"
+
+#, python-format
+msgid ""
 "%(file)s: ignored the field %(field)s of the test case %(test)s, which "
 "must be %(kind)s"
 msgstr ""
@@ -117,6 +125,23 @@ msgid "%(file)s: ignored the test case %(test)s of tests, which must be an objec
 msgstr ""
 "%(file)s: se ignoró el caso de prueba %(test)s de tests, que debe ser un "
 "objeto"
+
+#, python-format
+msgid ""
+"%(file)s: maxSolutionTests is more than the %(count)s test cases that "
+"students may write in the judge, so they may write %(count)s"
+msgstr ""
+"%(file)s: maxSolutionTests es más que los %(count)s casos de prueba que "
+"los estudiantes pueden escribir en el juez, así que pueden escribir "
+"%(count)s"
+
+#, python-format
+msgid ""
+"%(file)s: minSolutionTests is more than the %(count)s test cases that "
+"students may write, so they must write %(count)s"
+msgstr ""
+"%(file)s: minSolutionTests es más que los %(count)s casos de prueba que "
+"los estudiantes pueden escribir, así que deben escribir %(count)s"
 
 #, python-format
 msgid ""
@@ -161,6 +186,10 @@ msgstr "%(number)s de %(count)s, %(time)s"
 #, python-format
 msgid "%(passed)s test cases passed (%(points)s points)"
 msgstr "%(passed)s casos de prueba aprobados (%(points)s puntos)"
+
+#, python-format
+msgid "%(passed)s test cases passed, and %(mine)s of yours (%(points)s points)"
+msgstr "%(passed)s casos de prueba aprobados, y %(mine)s de los tuyos (%(points)s puntos)"
 
 #, python-format
 msgid "%(percent)d%% of %(limit)s"
@@ -1803,6 +1832,14 @@ msgstr ""
 msgid "This problem cannot be run because its name is not valid"
 msgstr "Este problema no se puede ejecutar porque su nombre no es válido"
 
+#, python-format
+msgid "This problem takes at most %(count)s test cases of yours"
+msgstr "Este problema admite a lo sumo %(count)s casos de prueba tuyos"
+
+#, python-format
+msgid "This problem takes at most %(count)s test cases of yours: delete some"
+msgstr "Este problema admite a lo sumo %(count)s casos de prueba tuyos: elimina algunos"
+
 msgid "Too many failed attempts. Try again later."
 msgstr "Demasiados intentos fallidos. Intente más tarde."
 
@@ -1961,6 +1998,24 @@ msgstr "Escriba un correo válido, o déjelo vacío"
 
 msgid "Write an https:// URL"
 msgstr "Escriba un URL https://"
+
+#, python-format
+msgid ""
+"Write at least %(num)d test case of yours with its expected output, "
+"different from the visible ones. It adds %(points)s points, and each test"
+" case of yours that fails takes them off."
+msgid_plural ""
+"Write at least %(num)d test cases of yours with their expected output, "
+"different from the visible ones. Each one adds %(points)s points, and "
+"each test case of yours that fails takes them off."
+msgstr[0] ""
+"Escribe al menos %(num)d caso de prueba tuyo con su salida esperada, "
+"distinto de los visibles. Suma %(points)s puntos, y cada caso de prueba "
+"tuyo que falle los resta."
+msgstr[1] ""
+"Escribe al menos %(num)d casos de prueba tuyos con su salida esperada, "
+"distintos de los visibles. Cada uno suma %(points)s puntos, y cada caso "
+"de prueba tuyo que falle los resta."
 
 #, python-format
 msgid "Write at most %(num)d section numbers."
@@ -2123,6 +2178,9 @@ msgstr "un número"
 msgid "a number from -1000000 to 1000000"
 msgstr "un número de -1000000 a 1000000"
 
+msgid "a number more than 0, up to 1000000"
+msgstr "un número mayor que 0, hasta 1000000"
+
 msgid "a text"
 msgstr "un texto"
 
@@ -2137,6 +2195,12 @@ msgstr "ocurrió un error, intente de nuevo más tarde"
 
 msgid "an integer"
 msgstr "un entero"
+
+msgid "an integer from 0"
+msgstr "un entero desde 0"
+
+msgid "an integer from 1"
+msgstr "un entero desde 1"
 
 msgid "an integer or \"stdin\""
 msgstr "un entero o \"stdin\""
