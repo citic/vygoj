@@ -28,6 +28,8 @@ from sanitize import sanitize_html
 
 # Maximum seconds that asciidoctor may spend converting a problem statement to HTML
 ASCIIDOCTOR_TIMEOUT = 30
+# Asciidoctor extension that keeps the [mermaid] blocks of statements, drawn by the problem page
+MERMAID_EXTENSION = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mermaid_block.rb')
 
 # Warnings about a problem that stop it from running (problem_error() of problem_controller.py): its
 # name is not valid, or its test cases or its initial code exceed the sizes of config.py, which the
@@ -377,7 +379,8 @@ class ProblemLoader:
         # took. Course repos are untrusted, so the safe mode restricts include:: to that folder,
         # otherwise a statement could include any readable file of the server. A timeout prevents
         # a malformed statement from blocking the request forever. showtitle keeps the title
-        # (= Title), which the embedded output (-e) leaves out
+        # (= Title), which the embedded output (-e) leaves out, and the extension (-r) marks the
+        # [mermaid] blocks, which the problem page draws (mermaid_block.rb)
         try:
             with tempfile.TemporaryDirectory() as temporary:
                 folder.tree.extract(folder.path, temporary, app.config['MAX_STATEMENT_SIZE'],
@@ -386,8 +389,8 @@ class ProblemLoader:
                 with open(statement, 'wb') as file:
                     file.write(folder.tree.read(folder.entry(name)))
                 process = subprocess.run(['asciidoctor', '-S', 'safe', '-a', 'showtitle',
-                    statement, '-e', '-o', '-'], capture_output=True, encoding='utf-8',
-                    errors='replace', timeout=ASCIIDOCTOR_TIMEOUT, check=False)
+                    '-r', MERMAID_EXTENSION, statement, '-e', '-o', '-'], capture_output=True,
+                    encoding='utf-8', errors='replace', timeout=ASCIIDOCTOR_TIMEOUT, check=False)
         except (OSError, subprocess.SubprocessError) as error:
             logger.warning('problem %s: asciidoctor failed on %s: %s', problem.name, name,
                 type(error).__name__)

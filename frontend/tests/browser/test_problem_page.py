@@ -411,6 +411,33 @@ def test_versions(problem_page: Page, backend):
     slider.fill('1')
     wait_for_code(problem_page, '// second\n')
 
+def test_mermaid_diagrams_of_the_statement(page: Page, professor, course_repo):
+    """ The Mermaid diagrams of a statement are drawn, and a wrong one keeps its source """
+    course_repo.commit({ 'intro/picture/problem.html': '<h1>Picture</h1>'
+        '<pre class="mermaid">graph LR\n  A --&gt; B</pre>'
+        '<pre class="mermaid">graph wrong {</pre>' })
+    log_in(page, professor)
+    page.goto('/problem/CI0112/picture')
+    diagrams = page.locator('.statement pre.mermaid')
+    expect(diagrams.first.locator('svg')).to_be_visible()
+    expect(diagrams.last).to_have_text('graph wrong {')
+
+@pytest.mark.browser_errors
+def test_mermaid_diagrams_cannot_run_scripts(page: Page, professor, course_repo):
+    """ The labels of Mermaid diagrams never run scripts: securityLevel strict sanitizes their
+    HTML with DOMPurify. Chrome reports the handler that DOMPurify parses in its inert document as
+    a violation of the CSP, and the image left without handler is not found """
+    dialogs = []
+    page.on('dialog', lambda dialog: (dialogs.append(dialog.message), dialog.dismiss()))
+    course_repo.commit({ 'intro/picture/problem.html': '<h1>Picture</h1><pre class="mermaid">'
+        'graph LR\n  A["&lt;img src=x onerror=alert(1)&gt;"] --&gt; B["&lt;script&gt;alert(2)'
+        '&lt;/script&gt;"]</pre>' })
+    log_in(page, professor)
+    page.goto('/problem/CI0112/picture')
+    expect(page.locator('.statement pre.mermaid svg')).to_be_visible()
+    expect(page.locator('.statement [onerror], .statement svg script')).to_have_count(0)
+    assert not dialogs
+
 def test_statements_cannot_run_scripts(page: Page, professor, course_repo):
     """ Scripts and handlers of a statement never run, and its links open in a new tab """
     assert course_repo

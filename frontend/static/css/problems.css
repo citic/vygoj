@@ -132,6 +132,15 @@ label {
     overflow-wrap: break-word; /* break long words such as URIs */
   }
 
+  /* Mermaid diagrams (js/problem/diagrams.js) replace their source with an SVG inside its <pre>,
+     which then loses the look of code. Mermaid limits the width of the SVG to the statement */
+  & pre:has(> svg) {
+    background-color: transparent;
+    border: none;
+    padding: 0;
+    text-align: center;
+  }
+
   /* Videos are as wide as the statement, up to their usual width */
   & video {
     width: 100%;

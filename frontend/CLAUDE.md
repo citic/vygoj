@@ -70,8 +70,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `problem_loader.py`: fills a `vyg.Problem` from its folder in the commit of its course
     (`ProblemFolder`, which reads it through `GitTree`, with the warnings `too_big` and
     `symbolic_link`): configuration file, statement rendered from HTML, Asciidoc with
-    `asciidoctor` in a temporary folder with the files of the problem, or Markdown, the files of
-    the initial code of each language, the main file first, and test cases.
+    `asciidoctor` in a temporary folder with the files of the problem (with the extension
+    `mermaid_block.rb`, which keeps the `[mermaid]` blocks for the browser), or Markdown, the
+    files of the initial code of each language, the main file first, and test cases.
     `ProblemLoader.load()` returns a loaded copy of a problem of a course from `ProblemCache`, the
     loaded problems of each worker, which drops the least recently used ones beyond
     `MAX_LOADED_PROBLEMS_SIZE` bytes; copies are never changed after their load.

@@ -291,6 +291,20 @@ def test_statements_in_asciidoc(teaching, course_repo):
     assert page.status_code == 200 and 'problem.adoc could not be converted' in page.text
     assert course_repo.path not in page.text and 'invalid byte' not in page.text
 
+@pytest.mark.skipif(not ASCIIDOCTOR, reason='asciidoctor is not installed')
+def test_mermaid_diagrams_in_asciidoc(teaching, course_repo):
+    """ The [mermaid] blocks of Asciidoc statements keep their source, escaped and without
+    callouts, in a listing with the mermaid role, which the problem page draws """
+    course_repo.commit({ 'intro/echo/problem.adoc': '= Echo\n\n.Design\n[mermaid]\n----\n'
+        'include::img/design.mmd[]\n----\n\n[mermaid]\n....\ngraph LR\n  b --> c <1>\n....\n',
+        'intro/echo/img/design.mmd': 'graph LR\n  a --> b\n' },
+        removed=('intro/echo/problem.md',))
+    statement = fetch(teaching, 'echo')['statement']
+    assert statement.count('<div class="listingblock mermaid">') == 2
+    assert '<div class="title">Design</div>' in statement
+    assert '<pre>graph LR\n  a --&gt; b</pre>' in statement
+    assert '<pre>graph LR\n  b --&gt; c &lt;1&gt;</pre>' in statement
+
 def test_statements_that_take_too_long(teaching, course_repo, monkeypatch):
     """ A statement that Asciidoctor does not convert in time, or an Asciidoctor that is missing,
     leaves the problem without statement, with a warning for the professor (#180) """

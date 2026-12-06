@@ -228,6 +228,7 @@ class ProblemController:
                 '<script src="/js/problem/mathjax-config.js" defer="defer"></script>',
                 '<script src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"'
                     ' defer="defer"></script>',
+                '<script src="/js/problem/diagrams.js" type="module" async="async"></script>',
                 '<script src="/js/problem/problem.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>',
             ],

@@ -495,7 +495,7 @@ The session cookie is also `Secure`, `HttpOnly`, and `SameSite=Lax`.
 [[csp]]
 === Content security policy (CSP)
 
-Problem statements come from course repositories and are shown as HTML. Talisman (the `flask-talisman` package) sends a `Content-Security-Policy` header (`cdn` in `src/main.py`) where scripts may only come from files of this site and from the CDNs the pages use (jsDelivr, cdnjs, esm.sh). Inline scripts, event handler attributes (`onclick`), and `javascript:` URLs do not run, so templates must not have them: put behavior in `static/js/`. Styles allow `'unsafe-inline'` because Monaco and MathJax inject `<style>` elements. The policy also forbids plugins (`object-src`), foreign `<base>` elements, forms that post to other sites, and being embedded by other sites.
+Problem statements come from course repositories and are shown as HTML. Talisman (the `flask-talisman` package) sends a `Content-Security-Policy` header (`cdn` in `src/main.py`) where scripts may only come from files of this site and from the CDNs the pages use (jsDelivr, cdnjs, esm.sh). Inline scripts, event handler attributes (`onclick`), and `javascript:` URLs do not run, so templates must not have them: put behavior in `static/js/`. Styles allow `'unsafe-inline'` because Monaco, MathJax, and Mermaid inject `<style>` elements. The SVG of Mermaid diagrams is made in the browser, outside of the sanitizer (<<diagrams>>). The policy also forbids plugins (`object-src`), foreign `<base>` elements, forms that post to other sites, and being embedded by other sites.
 
 Talisman also redirects HTTP to HTTPS (except in debug mode) and sends `Strict-Transport-Security`, `Referrer-Policy: strict-origin` (other sites only see that links came from VygOJ, not from which page), and `Permissions-Policy`, which disables the camera, the microphone, and the geolocation. `set_headers()` in `src/main.py` adds the `Cross-Origin-*` headers that Talisman does not send. Configure in Talisman the headers it sends, because it sets them after `set_headers()` and would replace them.
 
@@ -556,6 +556,26 @@ A `<h1>` or `<h2>` heading that starts a statement, such as `= Title` in Asciido
 The problem page uses `<h1>` for the name of the site and `<h2>` for the title of the statement and for _Your solution_, so the other headings of a statement are renumbered from `<h3>` by `renumber_headings()` in `src/problems/problem_loader.py`: each level that the statement uses becomes the next one by rank, keeping their order, whatever levels its author chose (e.g. `<h1>`, `<h4>`, and `<h6>` become `<h3>`, `<h4>`, and `<h5>`), and levels beyond `<h6>` stay `<h6>`.
 
 Formulas (`stem`) are kept as text, and MathJax typesets them in the browser. To show an SVG image, use `image::` (an `<img>` element), because inline SVG is removed.
+
+[[diagrams]]
+=== Diagrams
+
+Statements may have Mermaid diagrams, which the browser draws. In Asciidoc, they are blocks with the `mermaid` style, as asciidoctor-diagram writes them, whose source is in the block or in a file of the folder of the problem:
+
+[source,asciidoc]
+----
+.Design of the solution
+[mermaid]
+....
+include::img/design.mmd[]
+....
+----
+
+Asciidoctor drops the styles that it does not know, so `asciidoctor` loads an extension of the frontend, `src/problems/mermaid_block.rb` (`-r`), which turns the listing and literal blocks with the `mermaid` style into listings with the `mermaid` role: `<div class="listingblock mermaid">`, with the source in a `<pre>`, escaped, and without callouts. The diagrams are not drawn on the server, because that needs asciidoctor-diagram and mermaid-cli, which runs a headless Chromium for each conversion, and the sanitizer removes the inline SVG that it writes. HTML statements write `<pre class="mermaid">`; Markdown statements have no diagrams, because the frontend converts them without the extension of fenced code blocks.
+
+The problem page loads `static/js/problem/diagrams.js`, which imports Mermaid 11 from jsDelivr only when the statement has diagrams, and draws each one in place of its source. A diagram that Mermaid cannot draw keeps its source, and the error goes to the console of the browser. The diagram follows the color scheme of the system (`dark` theme of Mermaid).
+
+The SVG of a diagram is made in the browser from the untrusted text of the statement, so it does not pass through the sanitizer of the server. Mermaid runs with `securityLevel: 'strict'`, which the directives of the diagrams (`%%{init: ...}%%`) cannot change: it sanitizes the HTML of the labels with DOMPurify, which removes scripts and event handlers but keeps harmless tags such as `<b>` or `<img>`, and disables the clicks of the nodes (callbacks and links). The CSP of the page is the second barrier: no inline scripts run, and images may only come from this site. Chrome reports the event handlers that DOMPurify parses, in a document that never runs them, as violations of the CSP in the console (`test_mermaid_diagrams_cannot_run_scripts`).
 
 [[videos]]
 === Videos

@@ -66,8 +66,9 @@ squeeze = Squeeze(app)
 # Provide security headers to mitigate attacks. Problem statements come from course repos and are
 # shown as HTML, so the policy must stop the scripts they could carry. Scripts may only come from
 # files of this site and the CDNs that the pages use (no 'unsafe-inline', so no <script> blocks,
-# onclick attributes, or javascript: URLs run). Styles keep 'unsafe-inline' because Monaco and
-# MathJax inject <style> elements. Other resources (frames, images...) follow default-src
+# onclick attributes, or javascript: URLs run). Styles keep 'unsafe-inline' because Monaco,
+# MathJax, and Mermaid inject <style> elements. Other resources (frames, images...) follow
+# default-src
 cdn = {
     'default-src': ("'self'"
                     ' *.google-analytics.com'
