@@ -3,15 +3,18 @@ of professor repos are bare (professor_repo.py), and each version of a course is
 clone: the last pull (main) or the commit of a section. GitTree lists the folders of a commit and
 reads its files, so the loaders of courses and problems (config_file.py,
 problems/problem_loader.py) and the routes of their images and videos need no files on the disk.
+Each folder is listed when it is first needed, or many at once with list_trees(), e.g. the folders
+of the problems of a course, whose points are counted without loading them.
 
 Paths are relative to the root of the repo, with / between their parts (e.g. intro/sum/vygoj.json),
 and '' is the root. They come from configuration files written by professors and from URLs, so
 normal_path() normalizes them and refuses the ones that go out of the repo. Each entry of a folder
 has the mode that git keeps: only regular files are read, and symbolic links (whose content is the
 path where they point) and submodules are never followed. Repos are untrusted, so a folder whose
-tree is larger than MAX_TREE_SIZE is not listed, names that are not names of files (., .., or with
-a slash, which a crafted tree may have) are skipped, and callers check the size of each file in its
-entry before reading it """
+tree is larger than MAX_TREE_SIZE is not listed, nor folders whose listing together is larger
+than MAX_LISTING_SIZE, names that are not names of files (., .., or with a slash, which a crafted
+tree may have) are skipped, and callers check the size of each file in its entry before reading
+it """
 
 import dataclasses
 import logging
@@ -23,6 +26,13 @@ from repos.git_repo import COMMIT_PATTERN, GitRepo
 # Bytes of the tree of a folder that is listed, about 20000 entries with names of 20 characters,
 # far more than the files of a problem (MAX_PROBLEM_TESTS, MAX_INITIAL_ENTRIES)
 MAX_TREE_SIZE = 1024 * 1024
+# Bytes of the listing of the folders of list_trees() with every folder inside them, about 80000
+# entries, the folders of the problems of a course. A larger listing is skipped, and its folders are
+# listed one by one when they are needed
+MAX_LISTING_SIZE = 8 * 1024 * 1024
+# Bytes of the paths of the folders of list_trees(), which go to git as arguments, and systems
+# bound those
+MAX_LISTED_PATHS_SIZE = 64 * 1024
 # Folders that extract() lists, so a deep tree of folders cannot keep a request busy
 MAX_EXTRACTED_FOLDERS = 32
 # Kinds of the entries of a folder by their mode in git. Others (e.g. 160000, a submodule) are
@@ -52,6 +62,9 @@ class GitTree:
         self.commit = commit
         # Entries of the folders listed, as {folder: {name: entry}}
         self._folders = {}
+        # Folders listed by list_trees() with every folder inside them, so a folder inside one of
+        # them that was not listed does not exist
+        self._deep_folders = set()
         # Files read in advance, as {object id: content}
         self._contents = {}
 
@@ -60,8 +73,81 @@ class GitTree:
         dictionary if it does not exist, it is not a folder, or its tree is larger than
         MAX_TREE_SIZE. Raise GitError if git fails """
         if folder not in self._folders:
-            self._folders[folder] = self._list(folder)
+            parent = folder.rpartition('/')[0]
+            self._folders[folder] = {} if parent in self._deep_folders else self._list(folder)
         return self._folders[folder]
+
+    def list_trees(self, folders: list):
+        """ List the folders and every folder inside them with a single git process, so entries()
+        returns them without starting one for each, e.g. the folders of the problems of a course
+        and their tests folders. Each folder gets the entries that entries() would list on its own,
+        also when it does not exist or its tree is larger than MAX_TREE_SIZE. Folders listed
+        already, the root (''), and paths with a new line are left to entries(), and so are all
+        the folders, with a warning in the log, if their paths are longer than
+        MAX_LISTED_PATHS_SIZE together, or their listing is larger than MAX_LISTING_SIZE. Raise
+        GitError if git fails """
+        folders = sorted({ folder for folder in folders if folder and '\n' not in folder }
+            - self._folders.keys())
+        if not folders:
+            return
+        if sum(len(folder.encode()) + 1 for folder in folders) > MAX_LISTED_PATHS_SIZE:
+            logger.warning('paths of %d folders of commit %s of %s are too long to be listed at '
+                'once', len(folders), self.commit, self.repo.path)
+            return
+        # -t lists the folders too, also the ones of the paths and the given ones, and
+        # GIT_LITERAL_PATHSPECS takes paths as they are, not as patterns, so * or : match
+        # themselves
+        listing = self.repo.bounded_git('ls-tree', '-r', '-t', '-l', '-z', self.commit, '--',
+            *folders, max_output=MAX_LISTING_SIZE, env={ 'GIT_LITERAL_PATHSPECS': '1' })
+        if listing is None:
+            logger.warning('%d folders of commit %s of %s are too large to be listed at once',
+                len(folders), self.commit, self.repo.path)
+            return
+        self._store_trees(folders, listing)
+
+    def _store_trees(self, folders: list, listing: bytes):
+        """ Keep the entries of the folders and of every folder inside them from their listing
+        by ls-tree -r -t (list_trees()). Folders that are not trees have no entries, as in
+        _list() """
+        # Paths are listed in the order of the tree, so a folder comes before its entries. Entries
+        # of the folders of the paths (e.g. intro for intro/sum) are only some of theirs
+        deep_folders = set(folders)
+        trees, found = {}, { folder: {} for folder in folders }
+        for path, entry in listed_entries(listing):
+            folder, _, name = path.rpartition('/')
+            if entry.kind == 'folder':
+                trees[path] = entry.oid
+            if folder in deep_folders and is_name(name):
+                found[folder][name] = entry
+                if entry.kind == 'folder':
+                    deep_folders.add(path)
+                    found[path] = {}
+        sizes = self._object_sizes(trees[folder] for folder in deep_folders if folder in trees)
+        for folder in deep_folders:
+            if folder not in trees:
+                found[folder] = {}
+            elif sizes.get(trees[folder], MAX_TREE_SIZE + 1) > MAX_TREE_SIZE:
+                logger.warning('folder %s of commit %s of %s is too large to be listed', folder,
+                    self.commit, self.repo.path)
+                found[folder] = {}
+        self._folders.update(found)
+        self._deep_folders |= deep_folders
+
+    def _object_sizes(self, oids) -> dict:
+        """ Return the sizes of the objects of the repo with the given ids, as {oid: bytes}, read
+        by a single git process. Missing objects are not returned. Raise GitError if git fails """
+        oids = sorted(set(oids))
+        if not oids:
+            return {}
+        output = self.repo.git('cat-file', '--batch-check',
+            stdin=''.join(f'{oid}\n' for oid in oids))
+        # Each line is '<oid> <type> <size>', or '<oid> missing'
+        sizes = {}
+        for line in output.splitlines():
+            parts = line.split()
+            if len(parts) == 3 and parts[2].isdigit():
+                sizes[parts[0]] = int(parts[2])
+        return sizes
 
     def entry(self, path: str) -> TreeEntry | None:
         """ Return the entry of the path, or None if it does not exist """
@@ -140,18 +226,21 @@ class GitTree:
             logger.warning('folder %s of commit %s of %s is too large to be listed', folder,
                 self.commit, self.repo.path)
             return {}
-        # Each entry is '<mode> <type> <oid> <size>\t<name>', ended by a null character. The size
-        # is - for folders
-        entries = {}
-        for item in self.repo.git('ls-tree', '-l', '-z', parts[0], output='bytes').split(b'\0'):
-            fields, _, name = item.partition(b'\t')
-            fields = fields.decode(errors='replace').split()
-            name = name.decode(errors='replace')
-            if len(fields) == 4 and is_name(name):
-                mode, _, oid, size = fields
-                kind = KINDS.get(mode, 'other')
-                entries[name] = TreeEntry(kind, int(size) if kind in ('file', 'link') else 0, oid)
-        return entries
+        listing = self.repo.git('ls-tree', '-l', '-z', parts[0], output='bytes')
+        return { name: entry for name, entry in listed_entries(listing) if is_name(name) }
+
+def listed_entries(listing: bytes):
+    """ Yield the path and the TreeEntry of each item of the listing of ls-tree -l -z: '<mode>
+    <type> <oid> <size>\t<path>', ended by a null character, whose size is - for folders. Paths
+    are the names in the tree of a folder, or the paths from the root with -r """
+    for item in listing.split(b'\0'):
+        fields, _, path = item.partition(b'\t')
+        fields = fields.decode(errors='replace').split()
+        if len(fields) == 4:
+            mode, _, oid, size = fields
+            kind = KINDS.get(mode, 'other')
+            yield path.decode(errors='replace'), TreeEntry(kind,
+                int(size) if kind in ('file', 'link') else 0, oid)
 
 def is_name(name: str) -> bool:
     """ True if the text may be the name of a file of a folder: not empty, . nor .., and without

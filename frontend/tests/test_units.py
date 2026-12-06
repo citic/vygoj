@@ -1,7 +1,6 @@
 """ Functions of the frontend that need no database nor requests: limits of the runs, the sanitizer
 of statements, the configuration files of course repos, URLs, names, and folders of users and
 repos, codes of sections, and the cells of the activity log """
-import hashlib
 import json
 import math
 import os
@@ -32,9 +31,8 @@ from problems.problem_loader import ProblemCache, ProblemLoader, material_path, 
 from problems.problem_points import (earned_points, normal_points, total_points,
     weighted_progress)
 from problems.problem_version import problem_location
-from repos import git_tree
-from repos.git_repo import GitError, GitRepo, check_ssh_url, folder_size, user_folder
-from repos.git_tree import GitTree, normal_path
+from repos.git_repo import check_ssh_url, folder_size, user_folder
+from repos.git_tree import GitTree
 from repos.professor_repo import folder_of
 from repos.student_repo import check_tests, commit_message
 from reports import BACKEND_LIMITS, MAX_REPORT_BYTES, StartCheck, report_severity, report_text
@@ -492,24 +490,11 @@ def test_parse_rejects_unsafe_or_invalid_files(text, filename, code):
         parse(text, filename)
     assert error.value.code == code
 
-def commit_files(folder: str, files: dict, links: dict = None) -> str:
-    """ Make a repo in the folder with the files ({path: text or bytes}) and the symbolic links
-    ({path: target}) in a commit, and return the commit """
-    os.makedirs(folder, exist_ok=True)
-    support.write_files(folder, files)
-    for path, target in (links or {}).items():
-        os.makedirs(os.path.dirname(os.path.join(folder, path)), exist_ok=True)
-        os.symlink(target, os.path.join(folder, path))
-    support.git(folder, 'init', '--quiet', '--initial-branch=main')
-    support.git(folder, 'add', '--all')
-    support.git(folder, 'commit', '--quiet', '-m', 'Files')
-    return support.git(folder, 'rev-parse', 'HEAD')
-
 def test_config_file_read_limits(tmp_path):
     """ Configuration files too big or not UTF-8 are not read, and a folder that is a symbolic
     link has none, even if it points to a folder of the repo """
     repo = str(tmp_path / 'repo')
-    tree = GitTree(repo, commit_files(repo, {
+    tree = GitTree(repo, support.commit_files(repo, {
         'big/vygoj.json': '{"a": "' + 'x' * MAX_SIZE + '"}',
         'latin/vygoj.json': '{"title": "Canción"}'.encode('latin-1'),
         'secret/vygoj.json': '{"title": "secret"}' }, links={ 'link': 'secret' }))
@@ -525,7 +510,7 @@ def test_config_file_read_limits(tmp_path):
 def test_config_file_ignores_symbolic_links(tmp_path):
     """ A configuration file that is a symbolic link is not a configuration file """
     repo = str(tmp_path / 'repo')
-    commit = commit_files(repo, { 'other.json': '{"title": "Other"}' },
+    commit = support.commit_files(repo, { 'other.json': '{"title": "Other"}' },
         links={ 'vygoj.json': 'other.json' })
     assert ProblemConfig(GitTree(repo, commit)).load('') is None
 
@@ -647,35 +632,6 @@ def test_folder_size(tmp_path):
     assert folder_size(str(tmp_path / 'missing')) == 0
     assert folder_size(str(outside / 'big')) == 0
 
-def blob_texts(prefix: str, count: int) -> list:
-    """ Return texts whose blobs of git have ids that start with the prefix, the name of their
-    folder of loose objects """
-    texts, number = [], 0
-    while len(texts) < count:
-        data = f'version {number}\n'.encode()
-        if hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest().startswith(prefix):
-            texts.append(data.decode())
-        number += 1
-    return texts
-
-def loose_objects(repo: GitRepo) -> int:
-    """ Return the number of loose objects of the repo """
-    counts = dict(line.split(': ') for line in repo.git('count-objects', '-v').splitlines())
-    return int(counts['count'])
-
-def test_pack_loose_objects(tmp_path):
-    """ git packs the loose objects of a repo when they are more than the given number, which it
-    estimates from their folder 17 (more than number / 256 there), and leaves them loose before """
-    repo = GitRepo(str(tmp_path / 'repo'))
-    repo.create()
-    for number, text in enumerate(blob_texts('17', 2)):
-        repo.commit_files('refs/heads/main', { f'file{number}.txt': text }, [], 'Add a file')
-    repo.pack(6700)
-    assert loose_objects(repo) > 0
-    repo.pack(1)
-    assert loose_objects(repo) == 0
-    assert repo.read_file(repo.last_commit('refs/heads/main'), 'file1.txt').startswith('version')
-
 HOSTS = ['github.com', 'gitlab.com']
 
 @pytest.mark.parametrize('url', ['git@github.com:ann/repo.git', 'ssh://git@github.com/ann/repo',
@@ -704,64 +660,6 @@ def test_folder_of_professor_repos():
             folder_of(url)
 
 # Files of commits of repos ------------------------------------------------------------------------
-
-def test_git_tree_lists_and_reads_files(tmp_path):
-    """ A tree lists the folders of a commit with the kind and size of each entry, finds names
-    with spaces and characters of patterns, reads files one by one or many at once, and never
-    follows symbolic links """
-    repo = str(tmp_path / 'repo')
-    commit = commit_files(repo, { 'a b/c:d/x*.txt': 'hi\n', 'big.bin': b'\0' * 1000,
-        'f.txt': 'f\n' }, links={ 'link': '/etc/passwd' })
-    with pytest.raises(ValueError):
-        GitTree(repo, 'main')
-    tree = GitTree(repo, commit)
-    root = tree.entries('')
-    assert list(root) == ['a b', 'big.bin', 'f.txt', 'link']
-    assert [entry.kind for entry in root.values()] == ['folder', 'file', 'file', 'link']
-    assert root['big.bin'].size == 1000 and root['link'].size == len('/etc/passwd')
-    entry = tree.entry('a b/c:d/x*.txt')
-    assert entry.kind == 'file' and tree.read(entry) == b'hi\n'
-    assert tree.entries('missing') == tree.entries('f.txt') == tree.entries('link') == {}
-    assert tree.entry('a b/missing') is None and tree.entry('a b/c:d/x?.txt') is None
-    tree.prefetch([root['f.txt'], root['big.bin'], root['link']])
-    # The files read at once need no git, but links are never read with them
-    tree.repo = GitRepo(str(tmp_path / 'gone'))
-    assert tree.read(root['f.txt']) == b'f\n' and tree.read(root['big.bin']) == b'\0' * 1000
-    with pytest.raises(GitError):
-        tree.read(root['link'])
-
-def test_git_tree_bounds_folders(tmp_path, monkeypatch):
-    """ A folder whose tree is larger than MAX_TREE_SIZE is not listed, and names that a crafted
-    tree may have, such as .., are skipped """
-    repo = str(tmp_path / 'repo')
-    commit = commit_files(repo, { f'many/{number}.txt': '' for number in range(100) })
-    monkeypatch.setattr(git_tree, 'MAX_TREE_SIZE', 1000)
-    tree = GitTree(repo, commit)
-    assert tree.entries('many') == {} and list(tree.entries('')) == ['many']
-    blob = support.git(repo, 'hash-object', '-w', '--stdin', stdin='secret\n')
-    crafted = support.git(repo, 'mktree', stdin=f'100644 blob {blob}\t..\n'
-        f'100644 blob {blob}\tok.txt\n')
-    commit = support.git(repo, 'commit-tree', crafted, '-m', 'Crafted')
-    assert list(GitTree(repo, commit).entries('')) == ['ok.txt']
-
-def test_git_tree_extracts_regular_files(tmp_path):
-    """ The files of a folder are written to the disk with their paths, bounded, without
-    symbolic links """
-    repo = str(tmp_path / 'repo')
-    commit = commit_files(repo, { 'p/a.adoc': 'a', 'p/tests/input000.txt': '1 2\n',
-        'p/big.txt': 'x' * 100, 'p/sub/deep/z.txt': 'z', 'other.txt': 'o' },
-        links={ 'p/link.txt': '/etc/passwd' })
-    target = tmp_path / 'target'
-    GitTree(repo, commit).extract('p', str(target), 50, 1000)
-    assert sorted(str(path.relative_to(target)) for path in target.rglob('*')
-        if not path.is_dir()) == ['a.adoc', 'sub/deep/z.txt', 'tests/input000.txt']
-
-@pytest.mark.parametrize('path, expected', [('', ''), ('.', ''), ('a/./b/', 'a/b'),
-    ('a//b', 'a/b'), ('a/../b', 'b'), ('a b/c:d', 'a b/c:d'), ('..', None), ('a/../..', None),
-    ('../a', None), ('/etc', None), ('a\0b', None), ('a\nb', None), (None, None), (42, None)])
-def test_normal_path(path, expected):
-    """ Paths of repos are relative to their root, without . nor .., and never go out of it """
-    assert normal_path(path) == expected
 
 @pytest.mark.parametrize('folder, expected', [('sum', 'intro/sum'), ('./sum/', 'intro/sum'),
     ('', 'intro'), ('..', ''), ('../..', None), ('/etc', None), (42, None)])

@@ -18,7 +18,8 @@ from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse
 from db import db
 from problems.problem_loader import ProblemCache, ProblemLoader
-from repos.git_repo import is_bare_repo
+from problems.problem_points import find_points
+from repos.git_repo import GitRepo, is_bare_repo
 from repos.professor_repo import ProfessorRepo
 from users import LoginAttempt, Progress
 
@@ -225,6 +226,29 @@ def test_points_of_the_problems(client, professor, course_repo):
         assert all(ProblemCache.get(problem) is None for problem in problems)
         assert points == { problem.name: ProblemLoader.load(problem).calculate_total_points()
             for problem in problems }
+
+def test_points_are_counted_with_three_git_processes(course_repo, monkeypatch):
+    """ The points of the problems of a course are counted with three git processes in all, not
+    a few for each problem: one lists their folders, one finds the sizes of their trees, and one
+    reads their configuration files (#202) """
+    assert course_repo
+    commands = []
+    def counted(method):
+        """ Return the method of GitRepo that keeps the commands that it runs """
+        def run(repo, *args, **options):
+            commands.append(args)
+            return method(repo, *args, **options)
+        return run
+    monkeypatch.setattr(GitRepo, 'git', counted(GitRepo.git))
+    monkeypatch.setattr(GitRepo, 'bounded_git', counted(GitRepo.bounded_git))
+    with app.test_request_context():
+        ProblemCache.clear()
+        course = CourseController.load_course(db.session.scalar(db.select(RepoCourse)
+            .filter_by(name=support.SAMPLE_COURSE)))
+        problems = [problem for _, problem in CourseController.list_problems(course.contents)]
+        commands.clear()
+        assert find_points(course, problems) == { 'sum': 3, 'echo': 0, 'picture': 1 }
+    assert [args[0] for args in commands] == ['ls-tree', 'cat-file', 'cat-file']
 
 def test_progress_weighs_the_points_of_the_problems(client, student, course_repo):
     """ The progress of a course is the percentage of the points of its problems that the grades

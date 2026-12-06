@@ -19,7 +19,7 @@ import markdown
 from flask import current_app as app
 
 import vyg
-from config_file import ConfigError
+from config_file import MAX_SIZE as MAX_CONFIG_SIZE, ConfigError, find as find_config
 from problems.problem_config import PROBLEM_FIELDS, ProblemConfig
 from repos.git_tree import GitTree, TreeEntry, join_path, normal_path
 from repos.student_repo import NAME_PATTERN
@@ -502,10 +502,26 @@ class ProblemLoader:
         return codes
 
     @staticmethod
-    def points(problem: vyg.Problem) -> int | float:
+    def points_tree(course: vyg.Course, problems: list) -> GitTree:
+        """ Return the files of the version of the course, ready to count the points of the given
+        problems of it (points()) with three git processes in all, instead of a few for each
+        problem: their folders are listed at once with their tests folders
+        (GitTree.list_trees()), and their configuration files are read at once. Raise GitError if
+        git fails, or ValueError if the course has no commit """
+        tree = course_tree(course)
+        paths = [path for path in map(material_path, problems) if path is not None]
+        tree.list_trees(paths)
+        configs = [found[1] for found in (find_config(tree, path) for path in paths) if found]
+        # Larger files are not read (ConfigFile.read())
+        tree.prefetch([entry for entry in configs if entry.size <= MAX_CONFIG_SIZE])
+        return tree
+
+    @staticmethod
+    def points(problem: vyg.Problem, tree: GitTree = None) -> int | float:
         """ Return the points of the problem of a course, the sum of the points of its test cases,
         as load() loads them, without loading it: only its configuration file is read, and the
-        names and sizes of the files of its tests folder. The problem is not changed. Raise
+        names and sizes of the files of its tests folder, from the given files of the version of
+        its course (points_tree()), or else from new ones. The problem is not changed. Raise
         GitError if git fails, or ValueError if its course has no commit """
         loaded = ProblemCache.get(problem)
         if loaded:
@@ -516,7 +532,7 @@ class ProblemLoader:
         # The copy gets the fields of the configuration file and the warnings, as load() does
         parent = problem.get_parent()
         copied = copy.deepcopy(problem, {id(parent): parent})
-        folder = ProblemFolder(copied, course_tree(copied.get_course()), path)
+        folder = ProblemFolder(copied, tree or course_tree(copied.get_course()), path)
         config = ProblemLoader.load_config(copied, folder)
         if copied.tests:
             return copied.calculate_total_points()

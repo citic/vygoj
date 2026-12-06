@@ -1,7 +1,8 @@
 """ Points of the problems of a course, which the course page shows and weighs the grades with: the
 sum of the points of the test cases of each problem (ProblemLoader.points()). They are found
-without loading the problems, once for each version of a course in each worker, and kept while
-the cache of courses keeps that version (see "Grades and progress" in design/readme.adoc) """
+without loading the problems, with the files of the version of the course read at once for all
+of them (ProblemLoader.points_tree()), once for each version of a course in each worker, and kept
+while the cache of courses keeps that version (see "Grades and progress" in design/readme.adoc) """
 import logging
 import threading
 import weakref
@@ -9,6 +10,7 @@ import weakref
 import vyg
 from problems.problem_loader import ProblemLoader
 from repos.git_repo import GitError
+from repos.git_tree import GitTree
 
 logger = logging.getLogger(__name__)
 
@@ -26,17 +28,29 @@ def course_points(course: vyg.Course, problems: list) -> dict:
     if missing:
         # Found without the lock, so a slow repo does not stop the other courses. Two threads may
         # find the same points, which are equal
-        found = { problem.name: problem_points(problem) for problem in missing }
+        found = find_points(course, missing)
         with _points_lock:
             known = { **_course_points.get(course, {}), **found }
             _course_points[course] = known
     return { problem.name: known[problem.name] for problem in problems }
 
-def problem_points(problem: vyg.Problem) -> int | float:
-    """ Return the points of a problem of a course (normal_points()), or 0 with a warning in the
-    log if its folder cannot be read """
+def find_points(course: vyg.Course, problems: list) -> dict:
+    """ Return the points of the given problems of the course, as {name: points}, counted with
+    the files of the version of the course read at once for all of them. If they cannot be read
+    at once, each problem reads its own """
     try:
-        return normal_points(ProblemLoader.points(problem))
+        tree = ProblemLoader.points_tree(course, problems)
+    except (GitError, ValueError):
+        logger.exception('course %s: could not list the folders of its problems', course.name)
+        tree = None
+    return { problem.name: problem_points(problem, tree) for problem in problems }
+
+def problem_points(problem: vyg.Problem, tree: GitTree = None) -> int | float:
+    """ Return the points of a problem of a course (normal_points()), counted with the given
+    files of the version of its course, or else with new ones, or 0 with a warning in the log if
+    its folder cannot be read """
+    try:
+        return normal_points(ProblemLoader.points(problem, tree))
     except (GitError, ValueError):
         logger.exception('problem %s: could not count its points', problem.name)
         return 0

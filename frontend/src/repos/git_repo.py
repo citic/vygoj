@@ -17,8 +17,10 @@ import glob
 import hashlib
 import os
 import re
+import selectors
 import subprocess
 import tempfile
+import time
 import urllib.parse
 
 from flask import current_app as app
@@ -140,10 +142,10 @@ class GitRepo:
     def archive(self, refs_prefix: str) -> bytes:
         """ Return a zip archive with the files of the last commits of the branches whose refs
         start with the prefix (e.g. refs/heads/problems/) """
-        return self.git('archive', '--format=zip', self.union_tree(self.refs(refs_prefix)),
+        return self.git('archive', '--format=zip', self._union_tree(self.refs(refs_prefix)),
             output='bytes')
 
-    def union_tree(self, branches: list) -> str:
+    def _union_tree(self, branches: list) -> str:
         """ Return the tree with the files of the last commits of the branches. Their trees must
         have different paths: a temporary index joins them, and no working tree is needed """
         with tempfile.TemporaryDirectory() as folder:
@@ -170,7 +172,7 @@ class GitRepo:
         branches = self.refs(refs_prefix, old_commit)
         if not branches:
             return old_commit
-        tree = self.union_tree(self.refs(refs_prefix))
+        tree = self._union_tree(self.refs(refs_prefix))
         parents = [old_commit] if old_commit else []
         parents += [self.git('rev-parse', branch) for branch in branches]
         commit = self.git('commit-tree', tree, *(arg for parent in parents
@@ -194,9 +196,9 @@ class GitRepo:
     def last_commit_time(self, refs_prefix: str) -> int | None:
         """ Return the time of the newest commit of the branches of the prefix, in seconds since
         the epoch, or None if there are no branches """
-        time = self.git('for-each-ref', '--sort=-committerdate', '--count=1',
+        seconds = self.git('for-each-ref', '--sort=-committerdate', '--count=1',
             '--format=%(committerdate:unix)', refs_prefix)
-        return int(time) if time else None
+        return int(seconds) if seconds else None
 
     def size(self) -> int:
         """ Return the bytes of the files of the repo (folder_size()) """
@@ -260,26 +262,84 @@ class GitRepo:
         newline (line), as text as it is (text), so files keep their line endings, or as bytes
         (bytes). With lowest_priority, it runs with NICENESS. Raise GitError if it fails or takes
         more than the timeout in seconds """
-        # Name of the command for the errors: the first argument that is not an option of git
-        command = next((arg for arg in args if not arg.startswith('-') and '=' not in arg), '')
         # The nice command, not os.nice() in the child: workers have threads, which a function
         # run between fork and exec may block
         nice = ('nice', '-n', str(NICENESS)) if lowest_priority else ()
-        try:
-            process = subprocess.run([*nice, 'git', *GIT_OPTIONS, '-C', self.path, *args],
-                input=stdin.encode() if stdin is not None else None, capture_output=True,
-                timeout=timeout, check=False, env={ **os.environ, **GIT_ENV, **(env or {}) })
-        except subprocess.TimeoutExpired as error:
-            raise GitError(f'git {command} timed out', timed_out=True) from error
-        except OSError as error:
-            raise GitError(f'git {command} failed') from error
-        if process.returncode != 0:
-            stderr = process.stderr.decode(errors='replace')
-            raise GitError(f'git {command} failed: {stderr}', stderr)
+        process = self._run(args, env, lambda arguments, environment: subprocess.run(
+            [*nice, *arguments], input=stdin.encode() if stdin is not None else None,
+            capture_output=True, timeout=timeout, check=False, env=environment))
         if output == 'bytes':
             return process.stdout
         text = process.stdout.decode(errors='replace')
         return text.rstrip('\n') if output == 'line' else text
+
+    def bounded_git(self, *args, max_output: int, env: dict = None) -> bytes | None:
+        """ Run the git command in the repo as git() does, and return its output as bytes, or None
+        if it writes more than max_output bytes: git is killed then, so a large repo cannot fill
+        the memory of the server. Raise GitError if it fails or takes more than GIT_TIMEOUT
+        seconds """
+        process = self._run(args, env, lambda arguments, environment: run_bounded(arguments,
+            environment, GIT_TIMEOUT, max_output))
+        return process.stdout if process else None
+
+    def _run(self, args: tuple, env: dict, run) -> subprocess.CompletedProcess | None:
+        """ Return what run(arguments, environment) returns for the git command of the given
+        arguments in the repo, with GIT_OPTIONS, GIT_ENV, and the given variables of the
+        environment (env). Raise GitError if git fails, cannot start, or takes too long """
+        # Name of the command for the errors: the first argument that is not an option of git
+        command = next((arg for arg in args if not arg.startswith('-') and '=' not in arg), '')
+        try:
+            process = run(['git', *GIT_OPTIONS, '-C', self.path, *args],
+                { **os.environ, **GIT_ENV, **(env or {}) })
+        except subprocess.TimeoutExpired as error:
+            raise GitError(f'git {command} timed out', timed_out=True) from error
+        except OSError as error:
+            raise GitError(f'git {command} failed') from error
+        if process is not None and process.returncode != 0:
+            stderr = process.stderr.decode(errors='replace')
+            raise GitError(f'git {command} failed: {stderr}', stderr)
+        return process
+
+def run_bounded(arguments: list, env: dict, timeout: float,
+        max_output: int) -> subprocess.CompletedProcess | None:
+    """ Run the command as subprocess.run() with capture_output does, and return its result, or
+    None if it writes more than max_output bytes to its output or its error: it is killed then.
+    Raise subprocess.TimeoutExpired if it takes more than the timeout in seconds, or OSError if it
+    cannot start """
+    deadline = time.monotonic() + timeout
+    with subprocess.Popen(arguments, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE, env=env) as process:
+        try:
+            outputs = read_bounded(process, max_output, deadline)
+            if outputs is None:
+                return None
+            process.wait(timeout=max(deadline - time.monotonic(), 0))
+        finally:
+            if process.returncode is None:
+                process.kill()
+    return subprocess.CompletedProcess(arguments, process.returncode, *outputs)
+
+def read_bounded(process: subprocess.Popen, max_output: int, deadline: float) -> tuple | None:
+    """ Return the standard output and error of the process, as bytes, when both end, or None if
+    one of them gets more than max_output bytes. Both are read at once, so a process that fills
+    one of them while the other is read never blocks. Raise subprocess.TimeoutExpired if the
+    deadline (of time.monotonic()) passes """
+    outputs = { process.stdout.fileno(): bytearray(), process.stderr.fileno(): bytearray() }
+    with selectors.DefaultSelector() as selector:
+        selector.register(process.stdout, selectors.EVENT_READ)
+        selector.register(process.stderr, selectors.EVENT_READ)
+        while selector.get_map():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise subprocess.TimeoutExpired(process.args, 0)
+            for key, _ in selector.select(remaining):
+                chunk = os.read(key.fd, 64 * 1024)
+                if not chunk:
+                    selector.unregister(key.fileobj)
+                outputs[key.fd].extend(chunk)
+                if len(outputs[key.fd]) > max_output:
+                    return None
+    return bytes(outputs[process.stdout.fileno()]), bytes(outputs[process.stderr.fileno()])
 
 def user_folder(username: str) -> str:
     """ Return the folder of the user, with their repos: DATA_FOLDER/user/<username>, e.g.

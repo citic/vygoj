@@ -114,6 +114,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_units.py`
 | Functions without database: limits of runs, the sanitizer of statements, configuration files of course repos (YAML without aliases nor tags, sizes, links), safe URLs, folders of users and repos, SSH URLs, codes of sections, cells of the log, and the check of the start (the limits of the backends, and its file).
 
+| `test_git.py`
+| Git repos and the files of their commits, without database: the packing of loose objects, the output of git bounded in size, and `GitTree`: folders listed one by one or many at once, with the same entries, their bounds, names of crafted trees, files read at once, extraction to the disk, and normal paths.
+
 | `test_security.py`
 | Headers and CSP, HTTPS, the session cookie, the CSRF token of every POST route (it walks the routes of the application), the routes of each role, the files of course repos that are served, sizes of requests, and identifiers out of range.
 

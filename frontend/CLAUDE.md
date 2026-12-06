@@ -77,7 +77,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `MAX_LOADED_PROBLEMS_SIZE` bytes; copies are never changed after their load.
     `ProblemLoader.points()` counts the points of a problem without loading it: only its
     configuration file and the names of its test files (`choose_test_files()`, shared with the
-    load).
+    load), from the files of the version of the course shared by its problems (`points_tree()`,
+    three git processes for the whole course).
   - `problem_points.py`: the points of the problems of each version of a course
     (`course_points()`, kept while the cache of courses keeps the version), which the course page
     shows, and `weighted_progress()`, the progress weighed by them, as `course.js` computes it
@@ -126,17 +127,20 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge
     branches, copy with a working tree, push over SSH only, and `pack()` of the loose objects
-    with `git gc --auto`, with the lowest priority), `check_ssh_url()` for the remotes of
-    users, `user_folder()`, the folder `DATA_FOLDER/user/<username>` with the repos of each
-    user, `jobs_pattern()`, the files of the jobs of every user, `is_bare_repo()`, and
+    with `git gc --auto`, with the lowest priority), `bounded_git()`, which kills git beyond a
+    size of its output (`run_bounded()`), `check_ssh_url()` for the remotes of users,
+    `user_folder()`, the folder `DATA_FOLDER/user/<username>` with the repos of each user,
+    `jobs_pattern()`, the files of the jobs of every user, `is_bare_repo()`, and
     `folder_size()`, the bytes of the files of a folder, without following symbolic links.
   - `git_tree.py`: `GitTree`, the files of a commit of a repo read from its objects, without a
     working tree: folders listed with `cat-file --batch-check` and `ls-tree` (bounded by
-    `MAX_TREE_SIZE`, names checked), entries by their mode (`TreeEntry`: file, folder, link, or
-    other; only regular files are read), files read in one process (`prefetch()`), and a folder
-    extracted to the disk, bounded (`extract()`, for `asciidoctor`); and `normal_path()`, which
-    refuses paths that go out of the repo. Courses, problems, and their media files are read
-    with it (see "Versions of courses" in `design/readme.adoc`).
+    `MAX_TREE_SIZE`, names checked), or many at once with every folder inside them
+    (`list_trees()`, one `ls-tree -r` bounded by `MAX_LISTING_SIZE`), entries by their mode
+    (`TreeEntry`: file, folder, link, or other; only regular files are read), files read in one
+    process (`prefetch()`), and a folder extracted to the disk, bounded (`extract()`, for
+    `asciidoctor`); and `normal_path()`, which refuses paths that go out of the repo. Courses,
+    problems, and their media files are read with it (see "Versions of courses" in
+    `design/readme.adoc`).
   - `disk_space.py`: the disk that the users take: `RepoQuota`, the part of
     `STUDENT_REPO_MAX_SIZE` that a student repo takes, from its size stored after each run (a
     full repo gets no more commits), `pack_student_repo()`, which packs and measures it after

@@ -233,6 +233,19 @@ def write_files(folder: str, files: dict):
                 else { 'encoding': 'utf-8' })) as file:
             file.write(content)
 
+def commit_files(folder: str, files: dict, links: dict = None) -> str:
+    """ Make a repo in the folder with the files ({path: text or bytes}) and the symbolic links
+    ({path: target}) in a commit, and return the commit """
+    os.makedirs(folder, exist_ok=True)
+    write_files(folder, files)
+    for path, target in (links or {}).items():
+        os.makedirs(os.path.dirname(os.path.join(folder, path)), exist_ok=True)
+        os.symlink(target, os.path.join(folder, path))
+    git(folder, 'init', '--quiet', '--initial-branch=main')
+    git(folder, 'add', '--all')
+    git(folder, 'commit', '--quiet', '-m', 'Files')
+    return git(folder, 'rev-parse', 'HEAD')
+
 class CourseRepoBuilder:
     """ A professor repo whose clone is made in the data folder of the test, as a pull job leaves
     it, without SSH nor a Git host: the repo, a working repo out of the data folder where tests
