@@ -648,6 +648,14 @@ msgstr "¿Desea borrar todo el código de este archivo?"
 msgid "Do you want to close %(file)s? Its code will be deleted."
 msgstr "¿Desea cerrar %(file)s? Su código se borrará."
 
+#, python-format
+msgid ""
+"Do you want to delete the test case %(number)s? Its arguments, input, and"
+" expected output will be lost."
+msgstr ""
+"¿Desea eliminar el caso de prueba %(number)s? Se perderán sus argumentos, "
+"su entrada y su salida esperada."
+
 msgid "Do you want to revert to the initial code?"
 msgstr "¿Desea volver al código inicial?"
 
@@ -676,8 +684,8 @@ msgid ""
 "Each one needs its expected output, and an input different from the "
 "visible test cases and from your other ones"
 msgstr ""
-"Cada uno necesita su salida esperada, y una entrada distinta de los casos "
-"de prueba visibles y de tus otros casos"
+"Cada uno necesita su salida esperada, y una entrada distinta de los casos"
+" de prueba visibles y de tus otros casos"
 
 msgid "Edit"
 msgstr "Editar"

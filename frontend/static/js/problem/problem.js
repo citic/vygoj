@@ -1173,16 +1173,7 @@ class ProblemManager {
         document.querySelector('.test_cases tab-control').tabs[this.activeTestCaseIndex].focus();
       }
     });
-    document.getElementById('delete_test').addEventListener('click', () => {
-      const index = this.activeTestCaseIndex;
-      this.userTests.splice(index - this.problem.tests.length, 1);
-      // The results of the last run go on matching their test cases
-      this.result?.results.splice(index, 1);
-      const last = this.problem.tests.length + this.userTests.length - 1;
-      this.activeTestCaseIndex = Math.min(index, last);
-      this.showUserTabs();
-      this.showTestCase(this.activeTestCaseIndex);
-    });
+    document.getElementById('delete_test').addEventListener('click', () => this.deleteUserTest());
     this.showUserTabs();
     const last = this.problem.tests.length + this.userTests.length - 1;
     if (selected >= this.problem.tests.length && selected <= last
@@ -1199,6 +1190,30 @@ class ProblemManager {
     this.userTests.push({ args: '', stdin: '', stdout: '' });
     this.showUserTabs();
     this.showTestCase(this.problem.tests.length + this.userTests.length - 1);
+  }
+
+  // Deletes the selected test case of the user, after asking if any of its parts has text, and
+  // selects the next one, or else the one before it
+  deleteUserTest() {
+    const index = this.activeTestCaseIndex;
+    const test = this.userTests[index - this.problem.tests.length];
+    if (!test) {
+      return;
+    }
+    const question = _('Do you want to delete the test case %(number)s? Its arguments, input, and expected output will be lost.', { number: index + 1 });
+    const parts = ['args', 'stdin', 'stdout'];
+    // The native dialogs of the browser are enough for a simple confirmation
+    // eslint-disable-next-line no-alert
+    if (parts.some((part) => String(test[part] ?? '').trim()) && !window.confirm(question)) {
+      return;
+    }
+    this.userTests.splice(index - this.problem.tests.length, 1);
+    // The results of the last run go on matching their test cases
+    this.result?.results.splice(index, 1);
+    const last = this.problem.tests.length + this.userTests.length - 1;
+    this.activeTestCaseIndex = Math.min(index, last);
+    this.showUserTabs();
+    this.showTestCase(this.activeTestCaseIndex);
   }
 
   // Shows a tab for each test case of the user, after the ones of the problem, with the next

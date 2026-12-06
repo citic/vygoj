@@ -228,6 +228,34 @@ def test_test_cases_of_the_student(problem_page: Page, backend):
     expect(problem_page.locator('.test_cases .mine')).to_have_attribute('aria-selected', 'true')
     assert editor_code(problem_page, 'active_test_input') == '5 6\n'
 
+def test_deleting_test_cases_of_the_student(problem_page: Page):
+    """ The − button deletes the selected test case of the student, after asking only if any of
+    its parts has text: dismissing the question keeps it """
+    questions, answers = [], [False, True]
+    def answer(dialog):
+        questions.append(dialog.message)
+        if answers.pop(0):
+            dialog.accept()
+        else:
+            dialog.dismiss()
+    problem_page.on('dialog', answer)
+    tabs = problem_page.locator('.test_cases [role="tab"]')
+    remove = problem_page.locator('#delete_test')
+    problem_page.click('#add_test')
+    set_editor_code(problem_page, ' \n', 'active_test_input')
+    remove.click()
+    expect(tabs).to_have_count(2)
+    assert not questions
+    problem_page.click('#add_test')
+    set_editor_code(problem_page, '5 6\n', 'active_test_input')
+    remove.click()
+    expect(tabs).to_have_count(3)
+    assert questions == ['Do you want to delete the test case 3? Its arguments, input, and '
+        'expected output will be lost.']
+    remove.click()
+    expect(tabs).to_have_count(2)
+    assert len(questions) == 2
+
 def test_expected_output_of_the_student_in_the_diff(problem_page: Page, backend):
     """ After a run, the diff takes the place of the expected output, and the student edits the
     one of their test case in its side, but not the ones of the problem """
