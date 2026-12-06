@@ -1,0 +1,120 @@
+= VygOJ schemas
+:nofooter:
+:source-highlighter: pygments
+:sectnums:
+:toc:
+:xrefstyle: short
+
+https://json-schema.org/[JSON Schemas] (version 2020-12) of the files that professors write in their course repos, for professors and for developers. A schema tells the fields that a file may have, their types and formats, and the required ones, so editors validate and complete the files while professors write them, and validators check whole repos. JSON Schemas check YAML files too: VygOJ reads YAML as JSON values (see "Problem configuration" in link:../../frontend/design/readme.adoc[the design of the frontend]).
+
+[cols="1,3"]
+|===
+|Schema |File
+
+|link:problem.schema.json[`problem.schema.json`]
+|The configuration file of the folder of a problem: the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` that it has.
+|===
+
+[[problem]]
+== Configuration of a problem
+
+The fields of the configuration file of a problem are of three kinds:
+
+Fields of the judge::
+`title`, `statement`, `languages`, `initialCodeFor`, `minThreads`, `maxThreads`, `allowIndeterminism`, `mustContain`, `minDuration`, `maxDuration`, `maxTotalDuration`, `maxOutputSize`, `tools`, `start`, `finish`, `weight`, `overdue_policy`, and `tests`, with the fields of each test case: `args`, `stdin`, `stdout`, `stderr`, `points`, `hidden`, `minThreads`, `maxThreads`, `minDuration`, and `maxDuration`. They have the names of the fields of `vyg.Problem` and `vyg.TestCase`, in camel case. The judge uses them as "Problem configuration" in link:../../frontend/design/readme.adoc[the design of the frontend] explains.
+
+Metadata::
+Data of the problem for its authors and for other tools, which the judge ignores. Their names are in snake case. Each one has a description that starts with `Metadata:` in the schema:
++
+[cols="1,1,3"]
+|===
+|Field |Type |Meaning
+
+|`authors` |list of texts |Full names of the authors of the problem. Required, with one author at least.
+|`concepts` |list of texts |Concepts that the problem practices. Required, may be empty.
+|`creation_date` |text |Date when the problem was written, `YYYY-MM-DD`, e.g. `"2026-12-05"`. Required.
+|`recommended_time` |text |Time that a student should take to solve it, e.g. `"1h 30m 0s"`. Omitted when unknown.
+|`average_time` |text |Time that students took on average, in the same format.
+|`hackerrank_id` |integer |Id of the problem in HackerRank, from 1. Omitted when it has none.
+|`copies` |list of objects |Copies of the problem that others made in HackerRank, each one with its `hackerrank_id` (required), `authors`, `creation_date`, and `title`.
+|`courses` |list of texts |Courses that use the problem.
+|`exposed` |list of texts |Assignments and exams where the problem was given to students, e.g. `Progra1-26b-Exam01`: its statement and solutions may have spread, and students may find them on the web, so it is a risk to use it again in an evaluation.
+|`status` |text |`draft` for a problem that is not finished.
+|`notes`, `future`, `todo` |list of texts |Notes and comments for the authors (e.g. links to tools that made its files), ideas for future versions, and pending work.
+|`difficulty` (of a test case) |text |`easy`, `medium`, or `hard`.
+|`description` (of a test case) |text |What the test case checks.
+|===
+
+Pending fields::
+Fields that the judge will use, written already by course repos, which the judge ignores until then. Each one has a description that starts with `Pending` and its issue in the schema:
++
+[cols="1,1,3"]
+|===
+|Field |Type |Meaning
+
+|`initial` |object |Settings of the files of the initial code, by name: the files of the `initial/` folder of the problem, or else the default code of the judge (`frontend/static/initial/`, e.g. `Solution.java`). `editable` has the lines that students may edit, counted from 1, as integer ranges, and the other lines of the file are read only (https://github.com/citic/vygoj/issues/201[#201]), e.g. `initial: {Solution.java: {editable: "41:46"}}`. Integer ranges are integers separated by commas, each one alone or as a range `first:last`, both included: `"0,1,10:15,88,97:99"` is 0, 1, 10 to 15, 88, and 97 to 99. They go in quotes: YAML 1.1 reads `41:46` as a number in base 60.
+|===
+
+`languages` is required too. The schema is stricter than the judge, so a file that it accepts works in the judge, and a typo is found before a pull:
+
+* Unknown fields are errors, e.g. `autors` or `descr`, and so are the fields that the course sets (`type`, `folder`, `name`, and `contents`). The judge ignores the former and skips the latter with a warning.
+* `languages` and the keys of `initialCodeFor` are the extensions and names of the languages of VygOJ in lowercase, or their names as VygOJ writes them (`C++`). The judge accepts them in any case.
+* `tools` are the ones that the backend runs: `asan`, `tsan`, `ubsan`, `memcheck`, `helgrind`, and `lint`, in a list or in a text separated by spaces. The backend ignores other words.
+* The keys of `tests` are `default` or the number of a test case, which is better written in quotes (`"004"`): YAML 1.1 reads `004` as the integer 4 and `008` as a text (the judge reads both as texts). A complete test case, in a list of `tests`, needs its `stdout`.
+
+For example, in YAML:
+
+[source,yaml]
+----
+authors:
+  - Ada Lovelace
+concepts:
+  - threads
+  - mutual exclusion
+creation_date: "2026-12-05"
+languages: [c, cpp]
+maxDuration: 2.0
+tools: [helgrind, lint]
+tests:
+  default:
+    points: 2
+    difficulty: easy
+  "004":
+    points: 5
+    hidden: true
+    description: Five philosophers
+----
+
+[[editors]]
+== Validation in editors
+
+Editors that understand JSON Schema validate and complete the files while they are written. In Visual Studio Code, with the https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml[YAML extension of Red Hat], the `.vscode/settings.json` of a course repo associates the schema with the configuration files of its problems:
+
+[source,json]
+----
+{
+  "yaml.schemas": {
+    "https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/problem.schema.json": "**/info.yaml"
+  },
+  "json.schemas": [{
+    "url": "https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/problem.schema.json",
+    "fileMatch": ["**/info.json"]
+  }]
+}
+----
+
+A single file can name its schema in its first line instead: `# yaml-language-server: $schema=https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/problem.schema.json`.
+
+[[validators]]
+== Validators
+
+Any validator of JSON Schema 2020-12 checks a whole repo, e.g. the package https://pypi.org/project/jsonschema/[jsonschema] of Python. To read YAML as the judge does, a validator reads dates and numbers with leading zeros as texts (see `_SafeYamlLoader` in `frontend/src/config_file.py`).
+
+[[development]]
+== Development
+
+The judge does not read the schemas, nor depends on `jsonschema`: `frontend/src/problems/problem_config.py` checks each field of a configuration file on its own, and skips only the wrong ones with a warning, so a mistake never breaks a problem. The schemas repeat its rules, so a change of the fields of the judge changes them too:
+
+* A new field of the judge, or a new option of a field, goes to `problem.schema.json` in the same change, with a description. A new field of metadata goes there too, and to the table of <<problem>>, and so does a pending field, whose description starts with `Pending (` and its issue; when the judge uses it, its description loses that start.
+* `frontend/tests/test_schemas.py` (`make test-quick` in `frontend/`, with `jsonschema` in its `TEST_DEPS`) checks that the schema has the fields of the judge (`PROBLEM_FIELDS` and `TEST_FIELDS`) and no other besides the metadata and the pending fields, their options, the bounds of the points (`vyg.MAX_POINTS`), the languages of VygOJ, and the tools of the backend, and that it accepts and rejects a few examples.
+* Editors and validators read the schema of the `main` branch by its URL (its `$id`), so a change reaches them when it is pushed to `main`.

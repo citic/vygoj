@@ -18,8 +18,8 @@ inside a disposable engine container and returns an `ExecutionResult`. The code 
 problem page connects with a WebSocket to a language server (`LANG_SERVERS`, port 7070 by
 default), which runs a language server such as `clangd` in a container for each editor (see
 `frontend/langserv/design/readme.adoc`). Other folders: `common/`
-(shared `Makefile` and `vyg` Python package), `docs/` (analysis and design, in Spanish), `cli/`
-(legacy Node.js tool).
+(shared `Makefile` and `vyg` Python package), `docs/` (analysis and design, in Spanish), and `tools/`
+(JSON Schemas of the files of course repos, `tools/schemas/readme.adoc`).
 
 ## Development phase
 

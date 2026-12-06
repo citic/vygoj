@@ -509,7 +509,7 @@ The columns of the log and the fields of each event are described in the link:de
 [[professor_repos]]
 === Courses of professors
 
-Professors write their courses in git repositories of their own, with their editor and a Git host such as GitHub or GitLab, and VygOJ reads them. A repository may have one course or several, listed in a configuration file of its root: `vygoj.json`, `vygoj.yaml`, `info.json`, or `info.yaml`.
+Professors write their courses in git repositories of their own, with their editor and a Git host such as GitHub or GitLab, and VygOJ reads them. A repository may have one course or several, listed in a configuration file of its root: `vygoj.json`, `vygoj.yaml`, `info.json`, or `info.yaml`. The folder of each problem may have a configuration file too, whose fields are in link:../tools/schemas/readme.adoc[the schema of problems]: editors such as Visual Studio Code check these files with it while they are written.
 
 In the _Repositories_ section of the home page, professors add the SSH address of each repository (e.g. `git@github.com:ann/courses.git`), and give read access to the SSH key that the section shows. _Clone_ copies the repository to VygOJ, and _Pull_ brings its changes later. The messages of the section tell the courses found, or what is wrong.
 

@@ -6,7 +6,11 @@ other fields are ignored: they are data of other tools, e.g. authors or concepts
 
 tests may be a list of complete test cases, or an object that sets fields of the test cases of the
 files of the tests folder: 'default' for all of them, and the number of a test case for its own,
-e.g. {"default": {"points": 1}, "004": {"points": 3, "hidden": true}} """
+e.g. {"default": {"points": 1}, "004": {"points": 3, "hidden": true}}
+
+tools/schemas/problem.schema.json specifies these fields and the metadata for editors and
+validators of course repos: a change of PROBLEM_FIELDS or TEST_FIELDS changes it too
+(tests/test_schemas.py) """
 
 import re
 import sys

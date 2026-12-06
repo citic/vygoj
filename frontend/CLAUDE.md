@@ -78,7 +78,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `problem_config.py`: `ProblemConfig(ConfigFile)`, the file of a problem folder: checked fields
     of `vyg.Problem`, settings of the test cases of files, and languages, combined with the ones of
     the course by `ProblemLoader.choose_languages()`. The problem page shows the warnings
-    (`Material.get_warnings()`) only to the professor who owns the repo.
+    (`Material.get_warnings()`) only to the professor who owns the repo. A change of its fields
+    changes `tools/schemas/problem.schema.json` too (`tests/test_schemas.py`).
 - `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
 - `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements, and content pages
@@ -292,8 +293,9 @@ browser. Pages that run code also need the backend and the engine image (see the
 - Tests never touch the database nor the `DATA_FOLDER` of `config/config.py`, nor contact backends
   or language servers: they use their own settings (`VYGOJ_CONFIG`), a temporary database, a data
   folder per test, and the `backend` fixture.
-- pytest and Playwright are tools of development: `TEST_DEPS` of the `Makefile`, installed only by
-  the rules of the tests and lint, never in `DEPS`.
+- pytest, Playwright, and jsonschema are tools of development: `TEST_DEPS` of the `Makefile`,
+  installed only by the rules of the tests and lint (again after a change of the `Makefile`),
+  never in `DEPS`.
 
 ## Security
 

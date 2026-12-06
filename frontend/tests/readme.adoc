@@ -11,7 +11,7 @@ The automated tests of the frontend, for developers. They check the frontend fro
 [[running]]
 == Running the tests
 
-The tests use https://pytest.org[pytest] (configured in `../pytest.ini`), and the ones of the client use https://playwright.dev/python/[Playwright] with its plugin of pytest (<<browser>>). The first run installs them in the virtual environment, as Pylint: they are tools of development, never in `DEPS`, so servers in production do not have them. Run the tests in the `frontend/` folder:
+The tests use https://pytest.org[pytest] (configured in `../pytest.ini`), and the ones of the client use https://playwright.dev/python/[Playwright] with its plugin of pytest (<<browser>>). The first run installs them in the virtual environment, as Pylint, with https://pypi.org/project/jsonschema/[jsonschema], which checks the schemas of `tools/schemas/` (`test_schemas.py`), and the first run after a change of the `Makefile` installs them again (`TEST_TOOLS`, the list installed): they are tools of development, never in `DEPS`, so servers in production do not have them. Run the tests in the `frontend/` folder:
 
 [source,bash]
 ----

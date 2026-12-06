@@ -37,8 +37,10 @@ run release server service: backends-check
 TRANSLATIONS=translations
 
 # Development tools, installed only by the rules of the tests, never needed to run the server:
-# pytest, and Playwright with its plugin of pytest, which drive a browser (tests/browser/)
-TEST_DEPS=pytest~=9.0 pytest-playwright~=0.10.0 playwright~=1.0
+# pytest, Playwright with its plugin of pytest, which drive a browser (tests/browser/), and
+# jsonschema, which checks the schemas of tools/schemas/. TEST_TOOLS keeps the list installed
+TEST_DEPS=pytest~=9.0 pytest-playwright~=0.10.0 playwright~=1.0 jsonschema~=4.0
+TEST_TOOLS=$(VENV)/test-deps.txt
 # Browser of the tests, which Playwright downloads to a cache of the user, once. Where Playwright
 # has none (e.g. macOS 13), the tests use the Google Chrome of the system
 TEST_BROWSER=chromium
@@ -95,32 +97,33 @@ update-translations: install
 # the PostgreSQL server of VYGOJ_TEST_DATABASE (this computer by default) and drop at the end, and
 # a temporary data folder: they never touch the database nor the DATA_FOLDER of config/config.py.
 # ARGS passes options to pytest, e.g. make test ARGS='-k login -x'
-test: translations $(VENV)/bin/playwright browser
+test: translations $(TEST_TOOLS) browser
 	$(ACT) && python3 -m pytest $(ARGS)
 
 # Run only the tests that need no database nor browser, in a few seconds
-test-quick: translations $(VENV)/bin/playwright
+test-quick: translations $(TEST_TOOLS)
 	$(ACT) && python3 -m pytest -m 'not database and not browser' $(ARGS)
 
 # Run only the tests of the client in a browser. ARGS='--headed --slowmo 500' shows the browser
-test-browser: translations $(VENV)/bin/playwright browser
+test-browser: translations $(TEST_TOOLS) browser
 	$(ACT) && python3 -m pytest tests/browser $(ARGS)
 
 # The tools of the tests are installed the first time they run, so servers in production do not
-# need them
-$(VENV)/bin/playwright: | $(VENV)
+# need them, and again after a change of the Makefile, e.g. a new tool in TEST_DEPS
+$(TEST_TOOLS): Makefile | $(VENV)
 	$(ACT) && pip install $(TEST_DEPS)
+	echo '$(TEST_DEPS)' > $@
 
 # Download the browser of the tests if it is missing or old. Its failure does not stop the tests,
 # which use the Google Chrome of the system then, or are skipped without browser
-browser: $(VENV)/bin/playwright
+browser: $(TEST_TOOLS)
 	@$(ACT) && playwright install $(TEST_BROWSER) || echo 'Playwright has no' \
 		'$(TEST_BROWSER) for this system: the browser tests use the Google Chrome installed, if any'
 
 # Pylint reads the tests, which import pytest, Playwright, the modules of src/, and the helpers of
 # tests/, as pytest.ini does
 pylint: export PYTHONPATH=$(SRC):tests
-pylint: $(VENV)/bin/playwright
+pylint: $(TEST_TOOLS)
 
 node_modules:
 	npm i

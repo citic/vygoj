@@ -40,18 +40,6 @@ Optional. It gives the code editor suggestions and parameter hints as the studen
 Database::
 A PostgreSQL server, in the computer of the frontend or in another one.
 
-////
-TODO(jhc): Migrate the cli tool to Python and document it
-
-A command-line interface tool named `vyg` is provided to do some batch operations, such as, extract logs to analyzable data, and help building courses, compound of programming problems. This tools is in `cli/` folder. To install it globally do:
-
-[source,sh]
-----
-cd cli/
-sudo npm i -g
-----
-////
-
 
 [[requirements]]
 == Requirements

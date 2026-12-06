@@ -1,0 +1,276 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/problem.schema.json",
+  "title": "VygOJ problem configuration",
+  "description": "Configuration file of the folder of a programming problem in a course repo: vygoj.json, vygoj.yaml, info.json, or info.yaml. The judge uses its fields, and ignores the metadata, which other tools use. See tools/schemas/readme.adoc.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["authors", "concepts", "creation_date", "languages"],
+  "properties": {
+    "title": {
+      "description": "Title of the problem, shown instead of the heading of its statement.",
+      "type": "string"
+    },
+    "statement": {
+      "description": "Statement of the problem, instead of the statement file of its folder.",
+      "type": "string"
+    },
+    "languages": {
+      "description": "Languages that the problem supports, by extension or name. The judge combines them with the ones of the course.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/language" }
+    },
+    "initialCodeFor": {
+      "description": "Initial code of each language, {file name: code}, instead of the initial/ folder.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/language" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "type": "string" }
+      }
+    },
+    "initial": {
+      "description": "Pending (citic/vygoj#201): settings of the files of the initial code, by name: the files of its initial/ folder, or else the default code of the judge (e.g. Solution.java).",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "editable": {
+            "description": "Lines that students may edit, counted from 1, as integer ranges, e.g. '41:46' or '3,10:15,20': the other lines of the file are read only. Write them in quotes: YAML 1.1 reads 41:46 as a number in base 60.",
+            "$ref": "#/$defs/integerRanges"
+          }
+        }
+      }
+    },
+    "minThreads": {
+      "description": "Minimum number of threads that a solution must create, or 'stdin' if the number is the first value of the standard input.",
+      "oneOf": [
+        { "type": "integer" },
+        { "const": "stdin" }
+      ]
+    },
+    "maxThreads": {
+      "description": "Maximum number of threads that a solution may create.",
+      "type": "integer"
+    },
+    "allowIndeterminism": {
+      "description": "Outputs that may differ from the expected ones: 'none', or 'lines' in any order.",
+      "enum": ["none", "lines"]
+    },
+    "mustContain": {
+      "description": "Texts that the code of a solution must contain.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "minDuration": {
+      "description": "Minimum seconds that each test case must take.",
+      "type": "number"
+    },
+    "maxDuration": {
+      "description": "Maximum seconds that each test case may take.",
+      "type": "number"
+    },
+    "maxTotalDuration": {
+      "description": "Maximum seconds that all the test cases together may take.",
+      "type": "number"
+    },
+    "maxOutputSize": {
+      "description": "Maximum bytes of the outputs of a test case.",
+      "type": "number"
+    },
+    "tools": {
+      "description": "Tools that check the solutions: a list, or a text of words separated by spaces.",
+      "oneOf": [
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/tool" }
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*((asan|tsan|ubsan|memcheck|helgrind|lint)(\\s+|$))*$"
+        }
+      ]
+    },
+    "start": {
+      "description": "Date when the problem opens: a date, or a number of weeks from the start of the section.",
+      "type": ["string", "number"]
+    },
+    "finish": {
+      "description": "Date when the problem closes: a date, or a number of weeks from the start of the section.",
+      "type": ["string", "number"]
+    },
+    "weight": {
+      "description": "Weight of the problem in the grade.",
+      "type": "number"
+    },
+    "overdue_policy": {
+      "description": "What happens to the problem after its finish date.",
+      "enum": ["hidden", "disabled", "half"]
+    },
+    "tests": {
+      "description": "A list of complete test cases, which replace the files of the tests folder, or an object with fields of those files: 'default' for all of them, and the number of a test case for its own (\"004\" for input004.txt).",
+      "oneOf": [
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/completeTest" }
+        },
+        {
+          "type": "object",
+          "propertyNames": { "pattern": "^(default|[0-9]{1,9})$" },
+          "additionalProperties": {
+            "oneOf": [
+              { "$ref": "#/$defs/test" },
+              { "type": "null" }
+            ]
+          }
+        },
+        { "type": "null" }
+      ]
+    },
+
+    "authors": {
+      "description": "Metadata: full names of the authors of the problem.",
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "concepts": {
+      "description": "Metadata: concepts that the problem practices.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "creation_date": {
+      "description": "Metadata: date when the problem was written, YYYY-MM-DD.",
+      "$ref": "#/$defs/date"
+    },
+    "recommended_time": {
+      "description": "Metadata: time that a student should take to solve the problem, e.g. '1h 30m 0s'.",
+      "$ref": "#/$defs/duration"
+    },
+    "average_time": {
+      "description": "Metadata: time that students took on average to solve the problem.",
+      "$ref": "#/$defs/duration"
+    },
+    "hackerrank_id": {
+      "description": "Metadata: id of the problem in HackerRank.",
+      "$ref": "#/$defs/hackerrankId"
+    },
+    "copies": {
+      "description": "Metadata: copies of the problem that others made in HackerRank.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["hackerrank_id"],
+        "properties": {
+          "hackerrank_id": { "$ref": "#/$defs/hackerrankId" },
+          "authors": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "creation_date": { "$ref": "#/$defs/date" },
+          "title": { "type": "string" }
+        }
+      }
+    },
+    "courses": {
+      "description": "Metadata: courses that use the problem.",
+      "$ref": "#/$defs/texts"
+    },
+    "exposed": {
+      "description": "Metadata: assignments and exams where the problem was given to students, so its statement and solutions may have spread and be found on the web, e.g. 'Progra1-26b-Exam01'.",
+      "$ref": "#/$defs/texts"
+    },
+    "status": {
+      "description": "Metadata: 'draft' for a problem that is not finished.",
+      "enum": ["draft"]
+    },
+    "notes": {
+      "description": "Metadata: notes and comments for the authors, e.g. links to tools that made its files.",
+      "$ref": "#/$defs/texts"
+    },
+    "future": {
+      "description": "Metadata: ideas for future versions of the problem.",
+      "$ref": "#/$defs/texts"
+    },
+    "todo": {
+      "description": "Metadata: pending work on the problem.",
+      "$ref": "#/$defs/texts"
+    }
+  },
+
+  "$defs": {
+    "language": {
+      "description": "Extension or name of a language of VygOJ.",
+      "enum": ["ale", "alecci", "Alecci", "c", "C", "cpp", "c++", "C++", "java", "Java",
+        "py", "python", "Python"]
+    },
+    "tool": {
+      "description": "A sanitizer (asan, tsan, ubsan), a tool of Valgrind (memcheck, helgrind), or the linter (lint).",
+      "enum": ["asan", "tsan", "ubsan", "memcheck", "helgrind", "lint"]
+    },
+    "test": {
+      "description": "Fields of a test case.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "args": {
+          "description": "Command line arguments, split as a shell does.",
+          "type": "string"
+        },
+        "stdin": { "description": "Standard input.", "type": "string" },
+        "stdout": { "description": "Expected standard output.", "type": "string" },
+        "stderr": { "description": "Expected standard error.", "type": "string" },
+        "points": {
+          "description": "Points of the test case (1 by default).",
+          "type": "number",
+          "minimum": -1000000,
+          "maximum": 1000000
+        },
+        "hidden": {
+          "description": "Whether students cannot see the test case.",
+          "type": "boolean"
+        },
+        "minThreads": { "type": "integer" },
+        "maxThreads": { "type": "integer" },
+        "minDuration": { "type": "number" },
+        "maxDuration": { "type": "number" },
+        "difficulty": {
+          "description": "Metadata: difficulty of the test case.",
+          "enum": ["easy", "medium", "hard"]
+        },
+        "description": {
+          "description": "Metadata: what the test case checks.",
+          "type": "string"
+        }
+      }
+    },
+    "completeTest": {
+      "description": "A test case with its expected output.",
+      "$ref": "#/$defs/test",
+      "required": ["stdout"]
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^[0-9]+h [0-5]?[0-9]m [0-5]?[0-9]s$"
+    },
+    "integerRanges": {
+      "description": "Integers separated by commas, each one alone or as a range first:last, both included, e.g. '0,1,10:15,88,97:99' is 0, 1, 10 to 15, 88, and 97 to 99.",
+      "type": "string",
+      "pattern": "^ *[0-9]+( *: *[0-9]+)?( *, *[0-9]+( *: *[0-9]+)?)* *$"
+    },
+    "hackerrankId": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "texts": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}
