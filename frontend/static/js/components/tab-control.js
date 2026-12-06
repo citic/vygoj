@@ -5,8 +5,10 @@
 //     <div id="active_test" role="tabpanel">...</div>
 //   </tab-control>
 // The tabs share the panel: the page fills it when the tab control sends a change event, whose
-// detail is the index of the selected tab. Arrows, Home, and End move between the tabs. The page
-// may add or remove buttons of the tab list, and then calls update()
+// detail is the index of the selected tab. The change events of the fields inside it bubble to it
+// too (e.g. the text area of an editor of the panel in Firefox), so listeners check that their
+// target is the tab control. Arrows, Home, and End move between the tabs. The page may add or
+// remove buttons of the tab list, and then calls update()
 class TabControl extends HTMLElement {
   connectedCallback() {
     // A window of files moves in the page (problem.js) and keeps its listeners

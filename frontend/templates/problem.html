@@ -102,6 +102,13 @@
               the solution #}
           <footer class="run_bar">
             <button id="run_button" class="button action" disabled="disabled" title="{{ _('Run my solution against the test cases') }}">{{ _('Run') }}</button>
+{%- if it.problem.calculate_total_points() > 0 %}
+            {#- The grade of the user in the problem, rounded half up as the course page shows it
+                (Math.round() of course.js), and full only when its two decimals are 100. problem.js
+                updates it after each run, and shows it after the first one #}
+            {%- set grade = it.grade if it.grade is not none else 0 %}
+            <output id="grade" for="run_button" title="{{ _('My grade in this problem') }}"{% if it.grade is none %} hidden{% endif %} data-full="{{ 'true' if grade >= 100 else 'false' }}">{{ (grade + 0.5)|round(0, 'floor')|int }}%</output>
+{%- endif %}
 {%- if it.problem.tests %}
             {#- problem.js shows the score instead after the first run #}
             <p id="run_hint">{{ _('Press Run to check your solution') }}</p>
@@ -147,6 +154,11 @@
                 <button type="button" title="{{ _('Test case %(number)d', number=loop.index) }}">{{ loop.index }}</button>
   {%- endfor %}
               </div>
+{%- endif %}
+{%- if tests and it.problem.minSolutionTests and it.user %}
+              {#- problem.js adds a button after the tabs for each test case that the problem
+                  requires of the user and they have not written yet, which adds it #}
+              <div class="missing_tests" role="group" aria-label="{{ _('Test cases of mine that are missing') }}" hidden></div>
 {%- endif %}
               {#- Groups of buttons as the groups of parts below: (group, name, buttons), and each
                   button is (part, short text, title, pressed by default). problem.js remembers

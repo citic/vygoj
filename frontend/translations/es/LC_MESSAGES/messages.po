@@ -189,7 +189,9 @@ msgstr "%(passed)s casos de prueba aprobados (%(points)s puntos)"
 
 #, python-format
 msgid "%(passed)s test cases passed, and %(mine)s of yours (%(points)s points)"
-msgstr "%(passed)s casos de prueba aprobados, y %(mine)s de los tuyos (%(points)s puntos)"
+msgstr ""
+"%(passed)s casos de prueba aprobados, y %(mine)s de los tuyos (%(points)s"
+" puntos)"
 
 #, python-format
 msgid "%(percent)d%% of %(limit)s"
@@ -670,6 +672,13 @@ msgstr ""
 msgid "Duration"
 msgstr "Duración"
 
+msgid ""
+"Each one needs its expected output, and an input different from the "
+"visible test cases and from your other ones"
+msgstr ""
+"Cada uno necesita su salida esperada, y una entrada distinta de los casos "
+"de prueba visibles y de tus otros casos"
+
 msgid "Edit"
 msgstr "Editar"
 
@@ -830,6 +839,17 @@ msgstr "Intensivo o corto"
 msgid "Invalid user or password"
 msgstr "Usuario o contraseña inválidos"
 
+msgid "It does not count for the required test cases: it has no expected output"
+msgstr "No cuenta para los casos de prueba requeridos: no tiene salida esperada"
+
+#, python-format
+msgid ""
+"It does not count for the required test cases: it repeats the input of "
+"test case %(number)s"
+msgstr ""
+"No cuenta para los casos de prueba requeridos: repite la entrada del caso"
+" de prueba %(number)s"
+
 #, python-format
 msgid "It takes %(size)s of its %(limit)s."
 msgstr "Ocupa %(size)s de sus %(limit)s."
@@ -908,6 +928,9 @@ msgstr "Mensual"
 
 msgid "My enrolled courses"
 msgstr "Mis cursos matriculados"
+
+msgid "My grade in this problem"
+msgstr "Mi calificación en este problema"
 
 msgid "My prepared courses"
 msgstr "Mis cursos preparados"
@@ -1212,6 +1235,13 @@ msgstr "Repositorios"
 msgid "Repository"
 msgstr "Repositorio"
 
+msgid "Required test case of mine: click to write it"
+msgstr "Caso de prueba mío requerido: clic para escribirlo"
+
+#, python-format
+msgid "Required test cases of yours that are missing: %(missing)s of %(required)s"
+msgstr "Casos de prueba tuyos requeridos que faltan: %(missing)s de %(required)s"
+
 msgid "Result"
 msgstr "Resultado"
 
@@ -1466,6 +1496,23 @@ msgstr "Veredicto del caso de prueba %(number)s: %(status)s"
 
 msgid "Test cases"
 msgstr "Casos de prueba"
+
+msgid "Test cases of mine that are missing"
+msgstr "Casos de prueba míos que faltan"
+
+#, python-format
+msgid "Test cases of yours that do not count: %(count)s. Select them to see why"
+msgstr ""
+"Casos de prueba tuyos que no cuentan: %(count)s. Selecciónalos para ver "
+"por qué"
+
+#, python-format
+msgid ""
+"Test cases of yours that failed: %(count)s. Your solution must pass them,"
+" and each one takes off %(points)s points"
+msgstr ""
+"Casos de prueba tuyos que fallaron: %(count)s. Tu solución debe pasarlos,"
+" y cada uno resta %(points)s puntos"
 
 msgid "Testing"
 msgstr "Prueba"
@@ -1838,7 +1885,9 @@ msgstr "Este problema admite a lo sumo %(count)s casos de prueba tuyos"
 
 #, python-format
 msgid "This problem takes at most %(count)s test cases of yours: delete some"
-msgstr "Este problema admite a lo sumo %(count)s casos de prueba tuyos: elimina algunos"
+msgstr ""
+"Este problema admite a lo sumo %(count)s casos de prueba tuyos: elimina "
+"algunos"
 
 msgid "Too many failed attempts. Try again later."
 msgstr "Demasiados intentos fallidos. Intente más tarde."

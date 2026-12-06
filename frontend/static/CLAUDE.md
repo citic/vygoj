@@ -76,12 +76,16 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the Material Symbols font.
 - The `<tab-control>` element in `js/components/tab-control.js` is a row of tabs (the buttons of
   its `role="tablist"` child) and the panel of the selected one (its `role="tabpanel"` child),
-  which the page fills on its `change` event; after adding or removing buttons of the tab list,
-  the page calls its `update()`, which finds the tabs again. `problem.html` shows the test cases
-  as its tabs, and `problem.js` adds the ones of the user after them. `problem.html` also shows
-  the files of the solution above the code editor, and the windows of the tabs dragged out of it,
-  tab controls with the tabs of all the files, floating or in splits with the code editor (see
-  "Files of a solution" in `design/readme.adoc`). The icons of the files are in `img/files/`.
+  which the page fills on its `change` event (the change events of the fields inside it bubble
+  to it too, so its listeners check that the `target` is the tab control); after adding or
+  removing buttons of the tab list, the page calls its `update()`, which finds the tabs again.
+  `problem.html` shows the test cases as its tabs, and `problem.js` adds the ones of the user
+  after them, with the purple border of `--user-test`, and the buttons of the required ones that
+  are missing next to the tab list (`missing_tests`), outside it: a tab list has only tabs.
+  `problem.html` also shows the files of the solution above the code editor, and the windows of
+  the tabs dragged out of it, tab controls with the tabs of all the files, floating or in splits
+  with the code editor (see "Files of a solution" in `design/readme.adoc`). The icons of the
+  files are in `img/files/`.
 
 ## Commands
 

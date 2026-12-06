@@ -1,11 +1,11 @@
 """ Problems: the problem page and the problem that the browser gets, the files of problem folders
 written by professors, and the runs of solutions, with a fake backend: what the backend receives,
-the answers, grades, limits of runs, failures of the backend, the test cases of users, the
-versions of the student repo, and the keys of the language server. See "Code runs", "Problem
-configuration", "Problem statements", and "Student repos" in design/readme.adoc """
+the answers, limits of runs, failures of the backend, the test cases of users, the versions of
+the student repo, and the keys of the language server. Grades are in test_grades.py, which uses
+the helpers of runs of this module. See "Code runs", "Problem configuration", "Problem
+statements", and "Student repos" in design/readme.adoc """
 import datetime
 import json
-import re
 import shutil
 import subprocess
 
@@ -363,19 +363,6 @@ def test_run_of_a_student(studying, backend, log_events):
     files = studying.get(f'/problem/CI0112/sum/versions/{versions[0][0]}?language=C')
     assert files.get_json() == SOLUTION
     assert 'immutable' in files.headers['Cache-Control']
-
-@pytest.mark.parametrize('statuses, grade', [
-    (('passed', 'wrong'), 100 / 3),
-    (('wrong', 'passed'), 200 / 3),
-])
-def test_grade_weighs_the_points_of_passed_test_cases(teaching, backend, statuses, grade):
-    """ The grade is the percentage of the points of the problem that its passed test cases
-    earned: the first test case of sum has 1 point, and the second one 2 """
-    backend.answer = lambda submission: { 'status': 'wrong', 'results': [
-        { 'status': status } for status in statuses] }
-    run(teaching)
-    with app.app_context():
-        assert db.session.scalar(db.select(Progress.grade)) == pytest.approx(grade)
 
 def test_runs_without_test_cases(teaching, backend):
     """ A problem without test cases sends the input and arguments of the student in the
@@ -859,42 +846,6 @@ def test_users_add_test_cases_to_the_ones_of_the_problem(teaching, backend, cour
     submission = backend.submissions[0]
     assert (len(submission['problem']['tests']), len(submission['solution']['tests'])) == (64, 32)
     assert len(support.passed_result(submission)['results']) == 96
-
-def test_test_cases_of_users_do_not_count_in_the_grade(teaching, backend):
-    """ The grade counts the test cases of the problem only """
-    backend.answer = lambda submission: { 'results': [{ 'status': 'passed' },
-        { 'status': 'passed' }, { 'status': 'wrong' }] }
-    run(teaching, tests=[{ 'stdin': '1', 'stdout': '2' }])
-    with app.app_context():
-        assert db.session.scalar(db.select(Progress.grade)) == 100
-
-def grade_of_run(client, **fields) -> float:
-    """ Return the grade of the problem sum that a run with the given fields stored """
-    assert run(client, **fields).status_code == 200
-    with app.app_context():
-        return db.session.scalar(db.select(Progress.grade))
-
-def test_required_test_cases_of_users(teaching, backend, course_repo):
-    """ A problem may require test cases of its students, whose points add to the ones of the
-    problem: sum has 2 and 4 points, and requires 2 test cases of 2 points (its default), 10 in
-    all. Each one that fails takes off the points of one, and the ones without expected output do
-    not count. A run repeated after a change of them is graded again """
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 2,
-        'tests': { 'default': { 'points': 2 }, '002': { 'hidden': True, 'points': 4 } } }) })
-    page = teaching.get('/problem/CI0112/sum').text
-    assert 'Write at least 2 test cases of yours' in page
-    assert re.search(r'id="?total_points"?>10<', page)
-    backend.answer = lambda submission: { 'results': [{ 'status': status }
-        for status in ('passed', 'passed', 'passed', 'wrong', 'wrong')] }
-    tests = [{ 'stdin': '7 8', 'stdout': '15\n' }, { 'stdin': '1 1', 'stdout': '3\n' },
-        { 'stdin': 'only run' }]
-    assert grade_of_run(teaching, tests=tests) == 80
-    assert support.cells(teaching.get('/course/CI0112'), 'points') == ['', '10', '0', '1']
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 1,
-        'tests': { 'default': { 'points': 2 }, '002': { 'hidden': True, 'points': 4 } } }) })
-    age_runs()
-    assert grade_of_run(teaching, tests=tests) == 75
-    assert len(backend.submissions) == 2
 
 def test_most_test_cases_of_users(teaching, backend, course_repo):
     """ A problem takes up to its maxSolutionTests test cases of each user, and its professor

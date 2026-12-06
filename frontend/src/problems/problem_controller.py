@@ -222,6 +222,8 @@ class ProblemController:
             # The quota of the student repo of the logged user, which the page warns about when it
             # is near full or full, so they know that their runs will not be saved
             'quota': RepoQuota.of_user(user.get('email')) if user else None,
+            # The grade of the logged user in the problem, next to the Run button
+            'grade': problem_grade(problem),
             'scripts': [
                 '<script src="/js/problem/mathjax-config.js" defer="defer"></script>',
                 '<script src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"'
@@ -735,6 +737,14 @@ def store_grade(problem: vyg.Problem, backend_json: str, tests: list = None) -> 
     if problem.calculate_total_points() > 0:
         Progress.store(problem.get_course().name, problem.name, grade)
     return backend_json
+
+def problem_grade(problem: vyg.Problem) -> float | None:
+    """ Return the grade of the logged user in the problem with two decimals, as the course page
+    gets it (Progress.load()), or None if they have none, or if the problem is not graded (its
+    points do not sum more than 0) """
+    if problem.calculate_total_points() <= 0:
+        return None
+    return Progress.load_grade(problem.get_course().name, problem.name)
 
 def passed(test_result) -> bool:
     """ True if the result of a test case, as it came in JSON, passed. A result without status

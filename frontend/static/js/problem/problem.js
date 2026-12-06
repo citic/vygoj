@@ -137,31 +137,47 @@ function inputKey(args, stdin) {
     lines.join('\n').replace(/\n+$/, '')]);
 }
 
-// Returns how many of the test cases that the problem requires of the student (minSolutionTests)
-// earn their points, given the ones that the student wrote (tests) and their results in the same
-// order: the ones that count, up to the minimum, less one for each of them that failed, down to 0.
-// The ones that count have an expected output, and an input different from the visible test cases
-// of the problem and from the ones before them that count. A test case without a result failed.
-// The server grades with solution_test_credit() of problem_controller.py, which does the same
-function solutionTestCredit(problem, tests, results) {
+// Returns the test cases that the student wrote (tests) for the ones that the problem requires
+// (minSolutionTests), given their results in the same order, as { reasons, counted, failed,
+// credit }. The ones that count have an expected output, and an input different from the visible
+// test cases of the problem and from the ones before them that count. reasons has why each one
+// does not count: null if it counts, 'output' if it has no expected output, or the number of the
+// tab of the test case whose input it repeats. counted and failed are how many count, and how many
+// of them failed: a test case without a result failed. credit is how many earn their points: the
+// ones that count, up to the minimum, less one for each of them that failed, down to 0. The server
+// grades with solution_test_credit() of problem_controller.py, which does the same
+function requiredTests(problem, tests, results) {
   if (problem.minSolutionTests <= 0) {
-    return 0;
+    return {
+      reasons: tests.map(() => null), counted: 0, failed: 0, credit: 0,
+    };
   }
-  const inputs = new Set(problem.tests.filter((test) => !test.hidden)
-    .map((test) => inputKey(test.args, test.stdin)));
-  let counted = 0;
-  let failed = 0;
-  tests.forEach((test, index) => {
-    const key = inputKey(test.args ?? '', test.stdin ?? '');
-    if (test.stdout && !inputs.has(key)) {
-      inputs.add(key);
-      counted += 1;
-      if (results[index]?.status !== Status.PASSED) {
-        failed += 1;
-      }
+  // The number of the tab of each input that the test cases of the student may not repeat
+  const inputs = new Map();
+  problem.tests.forEach((test, index) => {
+    const key = inputKey(test.args, test.stdin);
+    if (!test.hidden && !inputs.has(key)) {
+      inputs.set(key, index + 1);
     }
   });
-  return Math.max(Math.min(counted, problem.minSolutionTests) - failed, 0);
+  const reasons = tests.map((test, index) => {
+    const key = inputKey(test.args ?? '', test.stdin ?? '');
+    if (!test.stdout) {
+      return 'output';
+    }
+    if (inputs.has(key)) {
+      return inputs.get(key);
+    }
+    inputs.set(key, problem.tests.length + index + 1);
+    return null;
+  });
+  const counted = reasons.filter((reason) => reason === null).length;
+  const failed = reasons.filter((reason, index) => reason === null
+    && results[index]?.status !== Status.PASSED).length;
+  const credit = Math.max(Math.min(counted, problem.minSolutionTests) - failed, 0);
+  return {
+    reasons, counted, failed, credit,
+  };
 }
 
 function hideElement(id) {
@@ -1082,14 +1098,18 @@ class ProblemManager {
     const tabControl = document.querySelector('.test_cases tab-control');
     const { length } = tabControl.tabs;
     console.assert(length === this.problem.tests.length);
-    tabControl.addEventListener('change', ({ detail: index }) => this.showTestCase(index));
+    // The change events of the editors of the panel also reach it, e.g. Firefox sends one when an
+    // editor loses the focus after the user typed in it
+    tabControl.addEventListener('change', ({ target, detail }) => target === tabControl
+      && this.showTestCase(detail));
     // Make the last selected test case (in local storage) as the active one. localStorage can
-    // be edited by anyone, and problems may have fewer test cases now, so check the index
+    // be edited by anyone, and problems may have fewer test cases now, so check the index. A test
+    // case of the user is selected again when they are loaded
     if (length > 0) {
       const index = parseInt(loadConfig('test') || '0', 10);
       this.activeTestCaseIndex = index >= 0 && index < length ? index : 0;
       this.showTestCase(this.activeTestCaseIndex);
-      this.loadUserTests();
+      this.loadUserTests(index);
     } else {
       // Without test cases, the arguments and the input of the user are kept as the code is
       const { editor: args } = document.getElementById('args');
@@ -1101,13 +1121,15 @@ class ProblemManager {
   }
 
   // Loads the test cases that the user wrote from their student repo, and lets them add, edit, and
-  // delete them. Only logged users have the buttons. If they cannot be loaded, the buttons stay
-  // disabled, and runs do not send them, so the stored ones are kept
-  async loadUserTests() {
+  // delete them, and selects the one at the index of its tab (selected), if any, unless the user
+  // selected another one meanwhile. Only logged users have the buttons. If they cannot be loaded,
+  // the buttons stay disabled, and runs do not send them, so the stored ones are kept
+  async loadUserTests(selected) {
     const add = document.getElementById('add_test');
     if (!add) {
       return;
     }
+    const shown = this.activeTestCaseIndex;
     try {
       const url = `${window.location.pathname}/tests`;
       const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
@@ -1131,10 +1153,25 @@ class ProblemManager {
         }
       });
     });
-    add.addEventListener('click', () => {
-      this.userTests.push({ args: '', stdin: '', stdout: '' });
-      this.showUserTabs();
-      this.showTestCase(this.problem.tests.length + this.userTests.length - 1);
+    // After a run, the diff takes the place of the expected output, and the user edits the one of
+    // their test case in its side (showTestCase() lets them), which goes to the editor of the
+    // expected output. Not when the page shows the result of a run in it (a flush)
+    const { editor: diff } = document.getElementById('output_diff');
+    const expected = diff.getOriginalEditor();
+    expected.onDidChangeModelContent(({ isFlush }) => {
+      if (!isFlush && this.activeTestCaseIndex >= this.problem.tests.length) {
+        this.editors[2].setValue(expected.getValue());
+      }
+    });
+    add.addEventListener('click', () => this.addUserTest());
+    // A button of a test case that the problem requires adds one too, which takes its place, so
+    // the new tab gets the focus
+    const missing = document.querySelector('.test_cases .missing_tests');
+    missing?.addEventListener('click', ({ target }) => {
+      if (target.closest('button')) {
+        this.addUserTest();
+        document.querySelector('.test_cases tab-control').tabs[this.activeTestCaseIndex].focus();
+      }
     });
     document.getElementById('delete_test').addEventListener('click', () => {
       const index = this.activeTestCaseIndex;
@@ -1147,10 +1184,25 @@ class ProblemManager {
       this.showTestCase(this.activeTestCaseIndex);
     });
     this.showUserTabs();
+    const last = this.problem.tests.length + this.userTests.length - 1;
+    if (selected >= this.problem.tests.length && selected <= last
+      && this.activeTestCaseIndex === shown) {
+      this.showTestCase(selected);
+    }
+  }
+
+  // Adds an empty test case of the user after the others, and selects it
+  addUserTest() {
+    if (this.userTests.length >= this.maxUserTests()) {
+      return;
+    }
+    this.userTests.push({ args: '', stdin: '', stdout: '' });
+    this.showUserTabs();
+    this.showTestCase(this.problem.tests.length + this.userTests.length - 1);
   }
 
   // Shows a tab for each test case of the user, after the ones of the problem, with the next
-  // numbers
+  // numbers, and a button for each one that the problem requires and they have not written yet
   showUserTabs() {
     const tabControl = document.querySelector('.test_cases tab-control');
     const list = tabControl.querySelector('[role="tablist"]');
@@ -1164,11 +1216,31 @@ class ProblemManager {
       return tab;
     }));
     tabControl.update();
+    this.showMissingTests();
     if (this.result) {
       this.updateTestCases();
     }
     // The test cases of the user do not take the place of the ones of the problem
     document.getElementById('add_test').disabled = this.userTests.length >= this.maxUserTests();
+  }
+
+  // Shows a button after the tabs for each test case that the problem requires of the user and
+  // they have not written yet, with the next numbers. Each one adds a test case, as + does
+  showMissingTests() {
+    const group = document.querySelector('.test_cases .missing_tests');
+    if (!group) {
+      return;
+    }
+    const first = this.problem.tests.length + this.userTests.length + 1;
+    const count = Math.max(this.problem.minSolutionTests - this.userTests.length, 0);
+    group.replaceChildren(...Array.from({ length: count }, (empty, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = String(first + index);
+      button.title = _('Required test case of mine: click to write it');
+      return button;
+    }));
+    group.hidden = count === 0;
   }
 
   // Returns the most test cases that the user may write: the ones that the problem takes, up to
@@ -1200,6 +1272,7 @@ class ProblemManager {
     const mine = index >= this.problem.tests.length;
     [args, this.editors[1], this.editors[2]]
       .forEach((editor) => editor.updateOptions({ readOnly: !mine }));
+    document.getElementById('output_diff').editor.updateOptions({ originalEditable: mine });
     const remove = document.getElementById('delete_test');
     if (remove) {
       remove.disabled = !mine;
@@ -1219,7 +1292,8 @@ class ProblemManager {
       this.editors[3].setValue(test?.stdout || hidden);
       this.editors[5].setValue(test?.stderr || hidden);
       // The diffs compare the expected output and error (left) with the ones of the user (right).
-      // The backend trims both before comparing them, so a final newline is not a difference
+      // The backend trims both before comparing them, so a final newline is not a difference, and
+      // an expected output of the user edited in the diff stays trimmed
       [['output_diff', 2, 3], ['error_diff', 4, 5]].forEach(([id, expected, user]) => {
         const { editor } = document.getElementById(id);
         editor.getOriginalEditor().setValue(this.editors[expected].getValue().trim());
@@ -1584,8 +1658,7 @@ class ProblemManager {
     console.dir(this.problem);
 
     // The test cases that the problem requires of the user earn points too
-    const userResults = this.result.results.slice(this.problem.tests.length);
-    const credit = solutionTestCredit(this.problem, this.userTests ?? [], userResults);
+    const { credit } = this.requiredTestsOfRun();
     const creditElement = document.getElementById('solution_test_credit');
     if (creditElement) {
       creditElement.textContent = String(credit);
@@ -1600,6 +1673,30 @@ class ProblemManager {
       document.getElementById('score').hidden = false;
       document.getElementById('run_hint').hidden = true;
     }
+    this.updateGrade(points);
+  }
+
+  // Returns the test cases of the user for the ones that the problem requires, with the results
+  // of the last run, which come after the ones of the test cases of the problem (requiredTests())
+  requiredTestsOfRun() {
+    const userResults = this.result.results.slice(this.problem.tests.length);
+    return requiredTests(this.problem, this.userTests ?? [], userResults);
+  }
+
+  // Shows the grade of the user in the problem after a run that earned the given points, as the
+  // course page shows it: the percentage of the points of the problem, from 0 to 100 and with two
+  // decimals as the server stores it (ProblemController.grade()), rounded half up. It is full
+  // only without decimals below 100. Problems whose points are not more than 0 have no grade
+  updateGrade(points) {
+    const element = document.getElementById('grade');
+    const total = this.problem.calculateTotalPoints();
+    if (!element || total <= 0) {
+      return;
+    }
+    const grade = Math.round(Math.min(Math.max((100 * points) / total, 0), 100) * 100) / 100;
+    element.textContent = `${Math.round(grade)}%`;
+    element.dataset.full = String(grade >= 100);
+    element.hidden = false;
   }
 
   // Shows the diagnostics of the judge and the compiler (warnings or errors), if any
@@ -1607,9 +1704,10 @@ class ProblemManager {
     // The compiler output text
     let compileOutput = message;
     // If no message was provided, get the message of the judge for the whole run (e.g. a missing
-    // word in the code, linter errors, or the total time limit) and the compiler output
+    // word in the code, linter errors, or the total time limit), the compiler output, and what
+    // the test cases that the problem requires of the user lack
     if (message === null && this.result) {
-      compileOutput = [this.result.message, this.result.compileOutput]
+      compileOutput = [this.result.message, this.result.compileOutput, this.requiredTestsMessage()]
         .filter((text) => text).join('\n\n');
     }
     // Without diagnostics, the code editor underlines nothing
@@ -1620,6 +1718,38 @@ class ProblemManager {
     } else {
       hideElement('diagnostics_wrapper');
     }
+  }
+
+  // Returns the message about the test cases that the problem requires of the user after a run, if
+  // they did not earn all their points: how many are missing, and of the ones that the user wrote,
+  // how many do not count, and how many failed (only if the solution ran: a compiler error is
+  // the message then). Otherwise null. The texts take the count after a colon, so they read the
+  // same for one and for many
+  requiredTestsMessage() {
+    const required = this.problem.minSolutionTests;
+    if (required <= 0 || !this.userTests) {
+      return null;
+    }
+    const {
+      reasons, counted, failed, credit,
+    } = this.requiredTestsOfRun();
+    if (credit >= required) {
+      return null;
+    }
+    const lines = [];
+    if (counted < required) {
+      lines.push(_('Required test cases of yours that are missing: %(missing)s of %(required)s', { missing: required - counted, required }));
+      lines.push(_('Each one needs its expected output, and an input different from the visible test cases and from your other ones'));
+      const ignored = reasons.filter((reason) => reason !== null).length;
+      if (ignored > 0) {
+        lines.push(_('Test cases of yours that do not count: %(count)s. Select them to see why', { count: ignored }));
+      }
+    }
+    if (failed > 0 && this.result.results.length > 0) {
+      const points = Math.round(this.problem.solutionTestPoints * 100) / 100;
+      lines.push(_('Test cases of yours that failed: %(count)s. Your solution must pass them, and each one takes off %(points)s points', { count: failed, points }));
+    }
+    return lines.join('\n');
   }
 
   // Shows the text of the diagnostics. Its lines about a line of a file of the solution are
@@ -1746,6 +1876,10 @@ class ProblemManager {
       if (test.exitCode) {
         verdict += _(', and exited with code %(code)s', { code: test.exitCode });
       }
+      const reason = this.uncountedReason(index);
+      if (reason) {
+        verdict += `. ${reason}`;
+      }
     }
     // If there is output text, show it
     if (verdict && verdict.length > 0) {
@@ -1753,6 +1887,24 @@ class ProblemManager {
     } else {
       verdictElement.textContent = '';
     }
+  }
+
+  // Returns why the test case at the index of its tab does not count for the ones that the problem
+  // requires of the user, or null if it counts, if the user did not write it, or if the problem
+  // requires none
+  uncountedReason(index) {
+    const position = index - this.problem.tests.length;
+    if (position < 0 || this.problem.minSolutionTests <= 0 || !this.userTests) {
+      return null;
+    }
+    const reason = this.requiredTestsOfRun().reasons[position];
+    if (reason === 'output') {
+      return _('It does not count for the required test cases: it has no expected output');
+    }
+    if (typeof reason === 'number') {
+      return _('It does not count for the required test cases: it repeats the input of test case %(number)s', { number: reason });
+    }
+    return null;
   }
 }
 

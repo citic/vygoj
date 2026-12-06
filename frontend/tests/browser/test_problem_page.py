@@ -8,6 +8,7 @@ import pytest
 import requests
 from playwright.sync_api import Page, expect
 
+import support
 from browser.helpers import editor_code, log_in, set_editor_code, wait_for_code
 
 CODE = 'int main() { return 0; }\n'
@@ -211,7 +212,7 @@ def test_menus_of_the_editor(page: Page, course_repo, menu, option, way):
 
 def test_test_cases_of_the_student(problem_page: Page, backend):
     """ The + button of the test cases adds one of the student, which runs send and the server
-    keeps for the next visit """
+    keeps for the next visit, which selects it again """
     expect(problem_page.locator('#add_test')).to_be_enabled()
     problem_page.click('#add_test')
     tabs = problem_page.locator('.test_cases [role="tab"]')
@@ -224,6 +225,46 @@ def test_test_cases_of_the_student(problem_page: Page, backend):
     problem_page.reload()
     editor_code(problem_page)
     expect(problem_page.locator('.test_cases [role="tab"]')).to_have_count(3)
+    expect(problem_page.locator('.test_cases .mine')).to_have_attribute('aria-selected', 'true')
+    assert editor_code(problem_page, 'active_test_input') == '5 6\n'
+
+def test_expected_output_of_the_student_in_the_diff(problem_page: Page, backend):
+    """ After a run, the diff takes the place of the expected output, and the student edits the
+    one of their test case in its side, but not the ones of the problem """
+    assert backend
+    problem_page.click('#add_test')
+    set_editor_code(problem_page, '5 6\n', 'active_test_input')
+    set_editor_code(problem_page, '11\n', 'active_test_expected_output')
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    expect(problem_page.locator('#output_diff_wrapper')).to_be_visible()
+    expected = '#output_diff .original .view-lines'
+    problem_page.click(expected)
+    problem_page.keyboard.press('End')
+    problem_page.keyboard.type('2')
+    assert editor_code(problem_page, 'active_test_expected_output') == '112'
+    problem_page.locator('.test_cases [role="tab"]').first.click()
+    problem_page.click(expected)
+    problem_page.keyboard.type('9')
+    assert editor_code(problem_page, 'active_test_expected_output') == '3\n'
+    assert problem_page.evaluate(
+        'document.getElementById("output_diff").editor.getOriginalEditor().getValue()') == '3'
+
+def test_typing_a_test_case_of_the_student(problem_page: Page, backend):
+    """ The student types the input and the expected output of a test case of theirs, and runs
+    it. Firefox sends a change event from the text area of an editor that loses the focus after
+    the user typed in it, which reaches the tab control of the test cases, but does not select
+    another test case. Chrome does not send it, so the test does """
+    problem_page.click('#add_test')
+    for editor, text in (('active_test_input', '5 6'), ('active_test_expected_output', '11')):
+        problem_page.click(f'#{editor} .view-lines')
+        problem_page.keyboard.type(text)
+        problem_page.locator(f'#{editor} textarea').dispatch_event('change')
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    assert backend.submissions[0]['solution']['tests'] == [{ 'stdin': '5 6', 'stdout': '11' }]
+    expect(problem_page.locator('#test_verdict')).to_contain_text('Test case 3 verdict: passed')
+    expect(problem_page.locator('#diagnostics_wrapper')).to_be_hidden()
 
 def test_most_test_cases_of_the_student(problem_page: Page, backend):
     """ The student adds up to MAX_SOLUTION_TESTS test cases, besides the ones of the problem """
@@ -236,8 +277,9 @@ def test_most_test_cases_of_the_student(problem_page: Page, backend):
 
 def test_required_test_cases_of_the_student(page: Page, professor, course_repo, backend):
     """ A problem that requires test cases of the student tells it, takes up to its most, and
-    its score counts the ones of the student: sum has 3 points, and requires 2 test cases of 1
-    point, of which one passes and one fails, so they earn 1 point """
+    its score and grade count the ones of the student: sum has 3 points, and requires 2 test
+    cases of 1 point, of which one passes and one fails, so they earn 1 point, and the
+    diagnostics tell the failed one """
     course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 2,
         'maxSolutionTests': 2, 'tests': { '002': { 'hidden': True, 'points': 2 } } }) })
     backend.answer = lambda submission: { 'status': 'wrong', 'points': 3, 'results': [
@@ -248,18 +290,67 @@ def test_required_test_cases_of_the_student(page: Page, professor, course_repo, 
     editor_code(page)
     expect(page.locator('.test_cases .required_tests')).to_contain_text(
         'Write at least 2 test cases of yours')
+    missing = page.locator('.test_cases .missing_tests button')
+    expect(missing).to_have_text(['3', '4'])
     add = page.locator('#add_test')
     for test_input in ('5 6\n', '1 1\n'):
         add.click()
         set_editor_code(page, test_input, 'active_test_input')
         set_editor_code(page, '11\n', 'active_test_expected_output')
     expect(add).to_be_disabled()
+    expect(missing).to_have_count(0)
+    expect(page.locator('.test_cases .missing_tests')).to_be_hidden()
     set_editor_code(page, CODE)
     run(page)
     assert len(backend.submissions[0]['solution']['tests']) == 2
     expect(page.locator('#solution_test_credit')).to_have_text('1')
     expect(page.locator('#user_points')).to_have_text('4')
     expect(page.locator('#total_points')).to_have_text('5')
+    expect(page.locator('#grade')).to_have_text('80%')
+    expect(page.locator('#grade')).to_have_attribute('data-full', 'false')
+    diagnostics = page.locator('#diagnostics')
+    expect(diagnostics).to_contain_text('Test cases of yours that failed: 1. Your solution must '
+        'pass them, and each one takes off 1 points')
+    expect(diagnostics).not_to_contain_text('missing')
+
+def test_missing_test_cases_of_the_student(page: Page, professor, course_repo, backend):
+    """ A problem that requires test cases of the student shows a button after the tabs for each
+    one that is missing, which adds it. After a run, the diagnostics tell how many are missing,
+    the verdict of a test case of the student that does not count tells why, and the grade
+    next to the Run button, which the page shows again after a reload, counts them: sum has 3
+    points, and requires 2 test cases of 1 point, and the one of the student repeats the input of
+    the test case 1, so the run earns 3 of 5 points """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 2,
+        'tests': { '002': { 'hidden': True, 'points': 2 } } }) })
+    backend.answer = lambda submission: { **support.passed_result(submission), 'points': 3 }
+    log_in(page, professor)
+    page.goto('/problem/CI0112/sum')
+    editor_code(page)
+    grade = page.locator('#grade')
+    expect(grade).to_be_hidden()
+    missing = page.locator('.test_cases .missing_tests button')
+    missing.first.click()
+    mine = page.locator('.test_cases [role="tab"].mine')
+    expect(mine).to_have_text(['3'])
+    expect(mine).to_have_attribute('aria-selected', 'true')
+    expect(mine).to_be_focused()
+    expect(missing).to_have_text(['4'])
+    set_editor_code(page, '1 2 \n\n', 'active_test_input')
+    set_editor_code(page, '3\n', 'active_test_expected_output')
+    set_editor_code(page, CODE)
+    run(page)
+    expect(grade).to_have_text('60%')
+    diagnostics = page.locator('#diagnostics')
+    expect(diagnostics).to_contain_text(
+        'Required test cases of yours that are missing: 2 of 2')
+    expect(diagnostics).to_contain_text('Test cases of yours that do not count: 1')
+    expect(page.locator('#test_verdict')).to_contain_text(
+        'It does not count for the required test cases: it repeats the input of test case 1')
+    page.reload()
+    editor_code(page)
+    expect(grade).to_have_text('60%')
+    expect(grade).to_have_attribute('data-full', 'false')
+    expect(missing).to_have_text(['4'])
 
 @pytest.mark.parametrize('code, test_input, message', [
     ('x' * (16 * 1024 + 1), '', 'The file solution.c is too long: at most 16.0 KiB'),

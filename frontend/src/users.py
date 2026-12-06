@@ -227,6 +227,18 @@ class Progress(db.Model):
             .filter(User.username == user['email'], Progress.course == course))
         return {evaluation: round(grade, 2) for evaluation, grade in rows}
 
+    @staticmethod
+    def load_grade(course: str, evaluation: str) -> float | None:
+        """ Return the grade of the logged user in an evaluation of the given course with two
+        decimals, as load() does, or None if they have none, which the problem page shows """
+        user = flask.session.get('user')
+        if not user:
+            return None
+        grade = db.session.scalar(db.select(Progress.grade).join(User)
+            .filter(User.username == user['email'], Progress.course == course,
+                Progress.evaluation == evaluation))
+        return round(grade, 2) if grade is not None else None
+
 # Failed logins are counted during this time. When a limit is reached, logins are rejected until
 # the oldest failures are older than this
 LOGIN_WINDOW = datetime.timedelta(minutes=15)

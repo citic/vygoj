@@ -176,6 +176,14 @@ export class Problem {
       }
     });
   }
+
+  // Returns the points of the problem: the sum of the points of its test cases, and of the ones
+  // that students must write (minSolutionTests of solutionTestPoints each), as
+  // calculate_total_points() of vyg/problem.py
+  calculateTotalPoints() {
+    return this.tests.reduce((sum, test) => sum + test.points, 0)
+      + this.minSolutionTests * this.solutionTestPoints;
+  }
 }
 
 /// Result of running a test case
