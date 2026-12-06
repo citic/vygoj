@@ -53,8 +53,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of the Material Symbols font (`<span class="material-symbols-outlined">person</span>`), which
   `base.html` loads in every page with one subset of the icons that the site uses: two subsets in
   a page would hide the icons of each other, so pages do not load their own. Add new icons to
-  its `icon_names`, in alphabetical order. The user link of the header shows the highest role of the
-  user (`data-role`) with its icon and color.
+  its `icon_names`, in alphabetical order. The user link of the header shows the full name of
+  the user (or their username), and their highest role (`data-role`) with its icon and color.
 - `initial/`: default code of each language (`solution.c`, `Solution.java`...). The server reads
   it (`ProblemLoader.default_code()`) and sends it in the `initialCodeFor` of problems without
   initial code for an enabled language. `initialCodeFor` has the files of each language,

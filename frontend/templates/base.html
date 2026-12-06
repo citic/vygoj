@@ -32,15 +32,18 @@
           <h1>VygOJ</h1>
           <p class="motto">{{ _('Vygotsky Online Judge') }}</p>
         </hgroup>
-        {#- The icon and its color tell the highest role of the logged user (site.css), or that
-            nobody is logged #}
-        {%- set role = ((it.user.roles|select('in', ROLES)|list or ['student'])|last if it.user else 'visitor') %}
+        {#- The roles of the logged user, from the lowest to the highest as ROLES. The icon and its
+            color tell the highest one (site.css), or that nobody is logged #}
+        {%- set roles = (ROLES|select('in', it.user.roles)|list or ['student']) if it.user else [] %}
+        {%- set role = roles|last if it.user else 'visitor' %}
         {%- set icon = {'visitor': 'person_alert', 'student': 'person', 'assistant': 'group',
           'professor': 'contact_emergency', 'director': 'supervisor_account',
           'admin': 'engineering'}[role] %}
-        <a class="icon_control" href="/user" data-role="{{ role }}"{% if it.user %} title="{{ ROLES[role] }}"{% endif %}>
+        {#- The caption is the full name of the user, or their username if they have none; the
+            title tells their roles and their username, which identifies them #}
+        <a class="icon_control" href="/user" data-role="{{ role }}"{% if it.user %} title="{% for name in roles %}{{ ROLES[name] }}{{ ', ' if not loop.last }}{% endfor %} · {{ it.user.email }}"{% endif %}>
           <span class="icon material-symbols-outlined" aria-hidden="true">{{ icon }}</span>
-          <span class="caption">{{ (it.user and it.user.email) or _('Login') }}</span>
+          <span class="caption">{{ (it.user and (it.user.fullname or it.user.email)) or _('Login') }}</span>
         </a>
       </div>
       <nav class="breadcrumbs">

@@ -3,7 +3,9 @@ that end when their user changes, the preferences with the change of the passwor
 language of the interface. See "Users", "Login attempts", and "Administrators" in
 design/readme.adoc """
 import datetime
+import html
 import os
+import re
 
 import pytest
 
@@ -68,6 +70,33 @@ def test_login_is_not_a_visit(client, student, log_events):
     preferences(client, student, fullname='Ann Li')
     assert [(event['event'], event['path']) for event in log_events()] == [('visit', '/user'),
         ('login', '/user'), ('visit', '/'), ('preferences', '/user')]
+
+def header_user(response) -> tuple:
+    """ Return the title and the caption of the user link of the header of the page, unescaped,
+    the title None if it has none """
+    match = re.search(r'<a class="?icon_control"?([^>]*)>.*?<span class="?caption"?>(.*?)</span>',
+        response.text, re.DOTALL)
+    assert match, 'the header has no user link'
+    title = re.search(r'\stitle="([^"]*)"', match[1])
+    return html.unescape(title[1]) if title else None, html.unescape(match[2]).strip()
+
+def test_header_shows_the_full_name_of_the_user(client, make_user):
+    """ The header shows the full name of the user, and its title their roles, from the lowest to
+    the highest, and their username """
+    user = make_user('ann@example.com', roles=('admin', 'student'), fullname='Ann Li O\'Neil')
+    client.login(user)
+    assert header_user(client.get('/')) == ('Student, Administrator · ann@example.com',
+        'Ann Li O\'Neil')
+
+def test_header_shows_the_username_of_a_user_without_name(client, make_user):
+    """ A user without full name, or without roles, is shown by their username as a student """
+    user = make_user('bob', roles=(), fullname='')
+    client.login(user)
+    assert header_user(client.get('/')) == ('Student · bob', 'bob')
+
+def test_header_of_visitors(client):
+    """ Visitors see the link to log in, without title """
+    assert header_user(client.get('/user')) == (None, 'Login')
 
 @pytest.mark.parametrize('next_url, location', [('/problem/CI0112/sum', '/problem/CI0112/sum'),
     ('https://evil.com', '/'), ('//evil.com', '/'), ('/\\evil.com', '/')])

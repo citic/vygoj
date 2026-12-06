@@ -335,6 +335,11 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   justify-content: flex-end;
   align-items: center;
 
+  /* The underline of links would cross the icon; the pointer is enough to tell it is a link */
+  &:hover {
+    text-decoration: none;
+  }
+
   &:is([data-role="professor"], [data-role="assistant"]) {
     --role-color: light-dark(var(--confirm-bg), var(--info));
   }
@@ -355,6 +360,15 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
     font-size: 2.75rem;
     line-height: 1;
     color: var(--role-color);
+  }
+
+  /* A long name of the user ends with an ellipsis, so it does not push the title of the site;
+     the title attribute tells the username */
+  & .caption {
+    max-width: min(16rem, 30vw);
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
   }
 }
 
