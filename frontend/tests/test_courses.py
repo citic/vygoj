@@ -5,6 +5,7 @@ last pull, and the enrollment of students. See "Professor repositories and cours
 import datetime
 import json
 import os
+import re
 import shutil
 
 import pytest
@@ -16,10 +17,10 @@ from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse
 from db import db
-from problems.problem_loader import ProblemCache
+from problems.problem_loader import ProblemCache, ProblemLoader
 from repos.git_repo import is_bare_repo
 from repos.professor_repo import ProfessorRepo
-from users import LoginAttempt
+from users import LoginAttempt, Progress
 
 app = conftest.app
 TODAY = datetime.date.today()
@@ -195,6 +196,63 @@ def test_every_student_sees_the_problems_of_the_course(client, make_user, course
             # The HTML is minified, without the quotes of the attributes
             link = f'/problem/CI0112/{problem}'
             assert f'href={link}>' in page or f'href="{link}"' in page, (username, problem)
+
+def course_points(page) -> str | None:
+    """ Return the text of the points of the course in its page, which may be minified, or None
+    if it has none """
+    match = re.search(r'id="?course_points"?>([^<]*)<', page.text)
+    return match[1] if match else None
+
+def test_points_of_the_problems(client, professor, course_repo):
+    """ The course page shows the points of each problem, the sum of the points of its test
+    cases (the two of sum have 1 and 2, echo has none, and picture 1), and their total, counted
+    without loading the problems, as their pages load them """
+    client.login(professor)
+    page = client.get('/course/CI0112')
+    assert support.cells(page, 'points') == ['', '3', '0', '1']
+    assert course_points(page) == '0/4 points'
+    # A test case of its own has priority over the default of the configuration file
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'tests': {
+        'default': { 'points': 2.5 }, '002': { 'points': 4 } } }) })
+    page = client.get('/course/CI0112')
+    assert support.cells(page, 'points') == ['', '6.5', '0', '1']
+    assert course_points(page) == '0/7.5 points'
+    with app.test_request_context():
+        ProblemCache.clear()
+        course = CourseController.load_course(repo_course())
+        points = CourseController.problem_points(course)
+        problems = [problem for _, problem in CourseController.list_problems(course.contents)]
+        assert all(ProblemCache.get(problem) is None for problem in problems)
+        assert points == { problem.name: ProblemLoader.load(problem).calculate_total_points()
+            for problem in problems }
+
+def test_progress_weighs_the_points_of_the_problems(client, student, course_repo):
+    """ The progress of a course is the percentage of the points of its problems that the grades
+    earned: half of the 3 points of sum are 1.5 of the 4 points of the course (38%), and echo,
+    without test cases, weighs nothing """
+    assert course_repo
+    support.enroll(app, student, support.add_section(app))
+    with app.app_context():
+        db.session.add_all([Progress(user_id=student.id, course='CI0112', evaluation='sum',
+            grade=50), Progress(user_id=student.id, course='CI0112', evaluation='echo',
+            grade=100)])
+        db.session.commit()
+    client.login(student)
+    home = support.course_lists(client.get('/'))['enrolled_courses']
+    assert '38%' in home
+    page = client.get('/course/CI0112')
+    assert re.search(r'data-problem="?sum"? data-points="?3"? data-grade="?50.0"?', page.text)
+    assert course_points(page) == '1.5/4 points'
+
+def test_course_without_points(client, professor, course_repo):
+    """ A course whose problems have no points does not show its points """
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    catalog['progra1']['contents'][0]['contents'] = [{ 'type': 'problem', 'folder': 'echo' }]
+    course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
+    client.login(professor)
+    page = client.get('/course/CI0112')
+    assert support.cells(page, 'points') == ['', '0']
+    assert course_points(page) is None
 
 def test_update_section(client, professor, course_repo, log_events):
     """ Updating a section that shows the last pull changes nothing, and a hidden course cannot

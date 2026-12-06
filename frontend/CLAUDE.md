@@ -75,6 +75,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `ProblemLoader.load()` returns a loaded copy of a problem of a course from `ProblemCache`, the
     loaded problems of each worker, which drops the least recently used ones beyond
     `MAX_LOADED_PROBLEMS_SIZE` bytes; copies are never changed after their load.
+    `ProblemLoader.points()` counts the points of a problem without loading it: only its
+    configuration file and the names of its test files (`choose_test_files()`, shared with the
+    load).
+  - `problem_points.py`: the points of the problems of each version of a course
+    (`course_points()`, kept while the cache of courses keeps the version), which the course page
+    shows, and `weighted_progress()`, the progress weighed by them, as `course.js` computes it
+    (see "Grades and progress" in `design/readme.adoc`).
   - `problem_config.py`: `ProblemConfig(ConfigFile)`, the file of a problem folder: checked fields
     of `vyg.Problem`, settings of the test cases of files, and languages, combined with the ones of
     the course by `ProblemLoader.choose_languages()`. The problem page shows the warnings

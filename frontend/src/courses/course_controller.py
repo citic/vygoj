@@ -7,6 +7,8 @@ from flask import current_app as app
 import vyg
 from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, section_code
 from courses.repo_course import RepoCourse, parse_courses
+from problems.problem_points import (course_points, earned_points, total_points,
+    weighted_progress)
 from repos.disk_space import DiskReport
 from repos.git_repo import GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
@@ -216,15 +218,20 @@ class CourseController:
 
     @staticmethod
     def total_progress(course) -> int:
-        ''' Return the average grade of the logged user in the problems of the course, the same
-        total that the course page shows '''
-        grades = Progress.load(course.name)
-        problems = CourseController.list_problems(course.contents)
-        if not problems:
-            return 0
-        # Problems without a grade count as 0. Rounded half up, as Math.round() in course.js
-        average = sum(grades.get(problem.name, 0) for _, problem in problems) / len(problems)
-        return math.floor(average + 0.5)
+        ''' Return the progress of the logged user in the course, the same total that the course
+        page shows: the percentage of the points of its problems that their grades earned, or 0
+        if its problems have no points '''
+        progress = weighted_progress(Progress.load(course.name),
+            CourseController.problem_points(course))
+        # Rounded half up, as Math.round() in course.js
+        return math.floor(progress + 0.5) if progress is not None else 0
+
+    @staticmethod
+    def problem_points(course) -> dict:
+        ''' Return the points of the problems of the course that the course page lists, as
+        {name: points} '''
+        return course_points(course,
+            [problem for _, problem in CourseController.list_problems(course.contents)])
 
     @staticmethod
     def list_problems(contents, prefix='') -> list:
@@ -260,6 +267,8 @@ class CourseController:
         course, code = CourseController.find_course_version(course_name)
         if not course: # TODO(i): and user logged in
             flask.abort(404)
+        points = CourseController.problem_points(course)
+        grades = Progress.load(course.name)
         it = {
             'user': flask.session.get('user'),
             'breadcrumbs': [
@@ -270,7 +279,13 @@ class CourseController:
                 '<script src="/js/course/course.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>',
             ],
-            'progress': Progress.load(course.name),
+            'progress': grades,
+            # The points of each problem, which weigh its grade in the progress
+            'points': points,
+            # The points of the course, the ones of its problems that weigh something, and the
+            # ones that the grades of the logged user earned
+            'total_points': total_points(points),
+            'earned_points': earned_points(grades, points),
             # The problem where the user ran new code last, where the course page scrolls to
             'last_problem': CourseController.last_problem(course.name, code),
         }

@@ -1,6 +1,6 @@
 """ Behavior of the pages in a browser, besides the problem page: the login, the searches while
-typing and the filters of lists, the confirmations of actions, the form of the sections, the
-enrollment with a password, and the Repositories section of the home page """
+typing and the filters of lists, the progress of a course, the confirmations of actions, the form
+of the sections, the enrollment with a password, and the Repositories section of the home page """
 import datetime
 import re
 
@@ -12,7 +12,7 @@ from browser.helpers import log_in
 from courses.course_section import CourseSection
 from db import db
 from repos.student_repo import StudentRepo
-from users import User
+from users import Progress, User
 
 app = conftest.app
 
@@ -97,6 +97,29 @@ def test_course_contents_filter(page: Page, professor, course_repo):
     expect(sum_link).to_be_hidden()
     page.fill('form[aria-controls="contents_rows"] input[type="search"]', 'nothing like this')
     expect(page.locator('#contents_empty')).to_be_visible()
+
+def test_course_progress_weighs_points(page: Page, student, course_repo):
+    """ The course page sums the points of the problems of each section, and weighs the grade of
+    each problem by its points in the progress of its sections and of the course: half of the 3
+    points of sum are 38% of the 4 points of the course. echo, without test cases, weighs nothing
+    and shows no progress """
+    assert course_repo
+    support.enroll(app, student, support.add_section(app))
+    with app.app_context():
+        db.session.add(Progress(user_id=student.id, course='CI0112', evaluation='sum', grade=50))
+        db.session.commit()
+    log_in(page, student)
+    page.goto('/course/CI0112')
+    section = page.locator('.contents tr[data-type="section"]')
+    expect(section.locator('.points')).to_have_text('4')
+    expect(section.locator('.progress')).to_have_text('38%')
+    expect(page.locator('#course_progress')).to_have_text('38%')
+    expect(page.locator('#course_points')).to_have_text('1.5/4 points')
+    expect(page.locator('.progress[data-problem="sum"]')).to_have_text('50%')
+    expect(page.locator('.progress[data-problem="picture"]')).to_have_text('0%')
+    echo = page.locator('.progress[data-problem="echo"]')
+    expect(echo).to_have_text('—')
+    expect(echo).to_have_attribute('data-graded', 'false')
 
 def test_lists_of_courses_filter(page: Page, student, course_repo):
     """ The filter of a list of courses of the home page keeps the courses that contain its

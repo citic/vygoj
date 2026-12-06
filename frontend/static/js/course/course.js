@@ -1,11 +1,15 @@
 import { fold, searchWords, setupPageFilter } from '../filter.js';
 
 // Shows the progress of each problem as a percentage and a bar: the grade of the last run of the
-// logged user in this course, stored in the database, or 0. Sections and the whole course show the
-// average of the problems they contain
+// logged user in this course, stored in the database, or 0, which is the percentage of the points
+// of the problem that its passed test cases earned. Sections show the sum of the points of their
+// problems, and sections and the whole course show the percentage of those points that their
+// grades earned: each grade weighs the points of its problem. Problems whose points are not more
+// than 0 (e.g. without test cases) weigh nothing and show no progress, as weighted_progress() of
+// src/problems/problem_points.py computes the total of the home page
 class CourseManager {
   static main() {
-    const course = { element: document.getElementById('course_progress'), level: 1, scores: [] };
+    const course = { element: document.getElementById('course_progress'), level: 1, problems: [] };
     const groups = [course];
     // Sections that contain the current row, from the course to the innermost one
     const open = [course];
@@ -18,18 +22,28 @@ class CourseManager {
       row.style.setProperty('--depth', Math.min(level, 6) - 3);
       const element = row.querySelector('.progress');
       if (row.dataset.type === 'section') {
-        const section = { element, level, scores: [] };
+        const section = {
+          element, points: row.querySelector('.points'), level, problems: [],
+        };
         groups.push(section);
         open.push(section);
       } else if (element.dataset.problem) {
-        const score = Number(element.dataset.grade ?? 0);
-        open.forEach((group) => group.scores.push(score));
-        CourseManager.show(element, score);
+        const problem = {
+          grade: Number(element.dataset.grade ?? 0), points: Number(element.dataset.points ?? 0),
+        };
+        open.forEach((group) => group.problems.push(problem));
+        CourseManager.show(element, problem.points > 0 ? problem.grade : null);
       }
     });
-    groups.forEach(({ element, scores }) => {
-      const sum = scores.reduce((total, score) => total + score, 0);
-      CourseManager.show(element, scores.length ? Math.round(sum / scores.length) : 0);
+    groups.forEach(({ element, points, problems }) => {
+      const weighing = problems.filter((problem) => problem.points > 0);
+      const total = weighing.reduce((sum, problem) => sum + problem.points, 0);
+      const earned = weighing.reduce((sum, problem) => sum + problem.grade * problem.points, 0);
+      if (points) {
+        // Points may have decimals, and their sum must not show the errors of floating point
+        points.textContent = String(Math.round(total * 100) / 100);
+      }
+      CourseManager.show(element, total > 0 ? earned / total : null);
     });
     CourseManager.restore();
     CourseManager.scrollToProblem();
@@ -203,9 +217,14 @@ class CourseManager {
     return `${document.querySelector('.course .contents').dataset.course}/collapsed`;
   }
 
+  // Shows a percentage rounded half up, as the home page does, with its bar, or a dash without
+  // bar when nothing is graded (null)
   static show(element, score) {
-    element.textContent = `${score}%`;
-    element.style.setProperty('--progress', `${score}%`);
+    const graded = score !== null;
+    const percentage = Math.round(score ?? 0);
+    element.dataset.graded = graded;
+    element.textContent = graded ? `${percentage}%` : '—';
+    element.style.setProperty('--progress', `${percentage}%`);
   }
 }
 

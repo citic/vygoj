@@ -41,6 +41,8 @@ INITIAL_FOLDER = 'initial'
 # Folder of a problem with the files of its test cases: input<number>.txt, output<number>.txt, and
 # the optional args<number>.txt and error<number>.txt
 TESTS_FOLDER = 'tests'
+# Points of a test case of files whose configuration file sets none
+DEFAULT_TEST_POINTS = 1
 # Most entries of the initial folder, far more than the files of solutions in every language. A
 # folder with more is not read, so its entries cannot fill the memory of the server with warnings
 MAX_INITIAL_ENTRIES = 256
@@ -500,20 +502,53 @@ class ProblemLoader:
         return codes
 
     @staticmethod
+    def points(problem: vyg.Problem) -> int | float:
+        """ Return the points of the problem of a course, the sum of the points of its test cases,
+        as load() loads them, without loading it: only its configuration file is read, and the
+        names and sizes of the files of its tests folder. The problem is not changed. Raise
+        GitError if git fails, or ValueError if its course has no commit """
+        loaded = ProblemCache.get(problem)
+        if loaded:
+            return loaded.calculate_total_points()
+        path = material_path(problem)
+        if path is None:
+            return 0
+        # The copy gets the fields of the configuration file and the warnings, as load() does
+        parent = problem.get_parent()
+        copied = copy.deepcopy(problem, {id(parent): parent})
+        folder = ProblemFolder(copied, course_tree(copied.get_course()), path)
+        config = ProblemLoader.load_config(copied, folder)
+        if copied.tests:
+            return copied.calculate_total_points()
+        return sum(settings.get('points', DEFAULT_TEST_POINTS)
+            for settings, _ in ProblemLoader.choose_test_files(copied, folder, config))
+
+    @staticmethod
     def load_test_cases(problem: vyg.Problem, folder: ProblemFolder, config: ProblemConfig):
         """ Load the test cases from the problem folder, with the settings of the configuration
-        file for each one. Files are not read beyond MAX_PROBLEM_SIZE together, nor beyond one
-        test case more than MAX_PROBLEM_TESTS, and the problem cannot run (check_sizes()) """
+        file for each one (choose_test_files()) """
         if len(problem.tests) > 0:
             return  # Test cases are already loaded
+        tests = ProblemLoader.choose_test_files(problem, folder, config)
+        folder.prefetch([path for _, paths in tests for path in paths])
+        problem.tests.extend(ProblemLoader.read_test(folder, settings, paths)
+            for settings, paths in tests)
+
+    @staticmethod
+    def choose_test_files(problem: vyg.Problem, folder: ProblemFolder,
+            config: ProblemConfig) -> list:
+        """ Return the test cases of files of the problem folder to read, as (settings, paths of
+        the input, output, arguments, and error), with the settings of the configuration file for
+        each one, chosen by the names and sizes of the files before they are read, so points()
+        counts the same test cases as load_test_cases(). Files are not read beyond
+        MAX_PROBLEM_SIZE together, nor beyond one test case more than MAX_PROBLEM_TESTS, and the
+        problem cannot run (check_sizes()) """
         # TODO(jhc): implement test case generators
-        # For each file tests/input<number>.txt read its entire contents, read the content of its
-        # correspondent tests/output<number>.txt file, and the optional args<number>.txt and
-        # error<number>.txt files, and append a test case {'args', 'stdin', 'stdout', 'stderr'}
+        # Each file tests/input<number>.txt with its tests/output<number>.txt file, and the
+        # optional args<number>.txt and error<number>.txt files, is a test case {'args', 'stdin',
+        # 'stdout', 'stderr'}
         entries = folder.entries(TESTS_FOLDER)
         room = app.config['MAX_PROBLEM_SIZE']
-        # (settings, paths of the input, output, arguments, and error) of each test case to read,
-        # chosen by the sizes of its files before they are read
         tests = []
         for name in sorted(name for name in entries if fnmatch.fnmatchcase(name, 'input*.txt')):
             if len(tests) > app.config['MAX_PROBLEM_TESTS']:
@@ -538,9 +573,7 @@ class ProblemLoader:
         else:
             # The settings of the test cases that were not read are not unknown
             config.warn_unused_tests()
-        folder.prefetch([path for _, paths in tests for path in paths])
-        problem.tests.extend(ProblemLoader.read_test(folder, settings, paths)
-            for settings, paths in tests)
+        return tests
 
     @staticmethod
     def read_test(folder: ProblemFolder, settings: dict, paths: list) -> vyg.TestCase:
@@ -555,7 +588,7 @@ class ProblemLoader:
             'stdin': input_content,
             'stdout': output_content,
             'stderr': error_content,
-            'points': 1,
+            'points': DEFAULT_TEST_POINTS,
             **settings,
         })
 

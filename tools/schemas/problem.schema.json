@@ -101,7 +101,7 @@
       "type": ["string", "number"]
     },
     "weight": {
-      "description": "Weight of the problem in the grade.",
+      "description": "Weight of the problem in the grade, not used yet: the progress weighs the points of the test cases.",
       "type": "number"
     },
     "overdue_policy": {

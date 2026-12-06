@@ -361,13 +361,18 @@ def test_run_of_a_student(studying, backend, log_events):
     assert files.get_json() == SOLUTION
     assert 'immutable' in files.headers['Cache-Control']
 
-def test_grade_counts_passed_test_cases(teaching, backend):
-    """ The grade is the percentage of passed test cases of the problem """
+@pytest.mark.parametrize('statuses, grade', [
+    (('passed', 'wrong'), 100 / 3),
+    (('wrong', 'passed'), 200 / 3),
+])
+def test_grade_weighs_the_points_of_passed_test_cases(teaching, backend, statuses, grade):
+    """ The grade is the percentage of the points of the problem that its passed test cases
+    earned: the first test case of sum has 1 point, and the second one 2 """
     backend.answer = lambda submission: { 'status': 'wrong', 'results': [
-        { 'status': 'passed' }, { 'status': 'wrong' }] }
+        { 'status': status } for status in statuses] }
     run(teaching)
     with app.app_context():
-        assert db.session.scalar(db.select(Progress.grade)) == 50
+        assert db.session.scalar(db.select(Progress.grade)) == pytest.approx(grade)
 
 def test_runs_without_test_cases(teaching, backend):
     """ A problem without test cases sends the input and arguments of the student in the

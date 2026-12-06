@@ -741,6 +741,13 @@
       font-size: clamp(1.75rem, 1.25rem + 1.5vw, 2.5rem);
       font-weight: bolder;
     }
+
+    /* Points earned of the points of the course, below the percentage */
+    & dd.points {
+      font-size: 0.9rem;
+      font-weight: normal;
+      white-space: nowrap;
+    }
   }
 
   & > .picture {
@@ -754,8 +761,8 @@
   }
 }
 
-/* Contents of the course: a row for each section, problem, or page, with its deadline and
-   progress. course.js sets --depth and --progress */
+/* Contents of the course: a row for each section, problem, or page, with its deadline, points,
+   and progress. course.js sets --depth and --progress, and data-graded on the progress cells */
 .course .contents {
   --indent: 1.25rem;
 
@@ -845,15 +852,20 @@
     mask-image: var(--arrow-collapsed);
   }
 
-  /* Deadline and progress columns take only the width of their contents */
-  & :is(.deadline, .progress) {
+  /* Deadline, points, and progress columns take only the width of their contents */
+  & :is(.deadline, .points, .progress) {
     width: 1%;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 
-  /* Progress bar before the percentage */
-  & td.progress:not(:empty)::before {
+  /* Points are numbers, aligned by their units, under their title */
+  & .points {
+    text-align: end;
+  }
+
+  /* Progress bar before the percentage of what is graded */
+  & td.progress[data-graded="true"]::before {
     content: '';
     display: inline-block;
     width: clamp(4rem, 12vw, 14rem);
@@ -897,7 +909,7 @@
       padding-inline: 0.25rem;
     }
 
-    & td.progress:not(:empty)::before {
+    & td.progress[data-graded="true"]::before {
       display: none;
     }
 

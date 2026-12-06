@@ -196,7 +196,8 @@ class Progress(db.Model):
     course = db.Column(db.String(64), nullable=False)
     # The name of the evaluation solved
     evaluation = db.Column(db.String(64), nullable=False)
-    # The grade obtained
+    # The grade obtained: the percentage of the points of the problem that its last run earned,
+    # from 0 to 100 (ProblemController.grade())
     grade = db.Column(db.Float(), nullable=False)
 
     @staticmethod
@@ -217,13 +218,14 @@ class Progress(db.Model):
 
     @staticmethod
     def load(course: str) -> dict:
-        """ Return the grades of the logged user in the given course as {evaluation: grade} """
+        """ Return the grades of the logged user in the given course as {evaluation: grade}, with
+        two decimals, which the progress weighs by the points of each problem """
         user = flask.session.get('user')
         if not user:
             return {}
         rows = db.session.execute(db.select(Progress.evaluation, Progress.grade).join(User)
             .filter(User.username == user['email'], Progress.course == course))
-        return {evaluation: round(grade) for evaluation, grade in rows}
+        return {evaluation: round(grade, 2) for evaluation, grade in rows}
 
 # Failed logins are counted during this time. When a limit is reached, logins are rejected until
 # the oldest failures are older than this

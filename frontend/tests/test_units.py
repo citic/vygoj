@@ -29,6 +29,8 @@ from problems.problem_config import ProblemConfig
 from problems.problem_controller import (ProblemController, choose_lang_server, excerpt_sizes,
     lang_server_http_url)
 from problems.problem_loader import ProblemCache, ProblemLoader, material_path, memory_size
+from problems.problem_points import (earned_points, normal_points, total_points,
+    weighted_progress)
 from problems.problem_version import problem_location
 from repos import git_tree
 from repos.git_repo import GitError, GitRepo, check_ssh_url, folder_size, user_folder
@@ -857,21 +859,64 @@ def result(*statuses) -> str:
     """ Return the JSON of an ExecutionResult with test cases of the given statuses """
     return json.dumps({ 'results': [{ 'status': status } for status in statuses] })
 
-def test_grade_counts_the_test_cases_of_the_problem():
-    """ The grade is the percentage of passed test cases of the problem, rounded half up, and the
-    test cases of the user after them do not count """
-    assert ProblemController.grade(result('passed', 'wrong'), 2) == 50
-    assert ProblemController.grade(result('passed', 'passed', 'wrong'), 2) == 100
-    assert ProblemController.grade(result('passed', 'wrong', 'wrong', 'wrong', 'wrong',
-        'wrong', 'wrong', 'wrong'), 8) == 13
-    assert ProblemController.grade(result('passed'), 0) == 0
-    assert ProblemController.grade('{"status": "compilerError"}', 3) == 0
+def test_grade_weighs_the_points_of_the_test_cases():
+    """ The grade is the percentage of the points of the test cases of the problem that the passed
+    ones earned, and the test cases of the user after them do not count """
+    assert ProblemController.grade(result('passed', 'wrong'), [1, 1]) == 50
+    assert ProblemController.grade(result('passed', 'wrong'), [1, 3]) == 25
+    assert ProblemController.grade(result('wrong', 'passed'), [1, 3]) == 75
+    assert ProblemController.grade(result('passed', 'passed', 'wrong'), [2, 2]) == 100
+    assert ProblemController.grade(result('passed', 'wrong', 'wrong'), [1, 1, 1]) == (
+        pytest.approx(100 / 3))
+    assert ProblemController.grade(result('passed', 'wrong'), [0.5, 1.5]) == 25
+    # A test case without a result, e.g. not run before the time limit, did not pass
+    assert ProblemController.grade(result('passed'), [1, 1]) == 50
+    assert ProblemController.grade('{"status": "compilerError"}', [1, 1, 1]) == 0
     # A test case without status passed, as the readers of vyg take it (#184)
-    assert ProblemController.grade('{"results": [{}, {"status": "wrong"}]}', 2) == 50
+    assert ProblemController.grade('{"results": [{}, {"status": "wrong"}]}', [1, 1]) == 50
     with pytest.raises(ValueError):
-        ProblemController.grade('[]', 1)
+        ProblemController.grade('[]', [1])
     with pytest.raises(ValueError):
-        ProblemController.grade('not json', 1)
+        ProblemController.grade('not json', [1])
+
+def test_grade_without_points():
+    """ A problem whose points do not sum more than 0 gets 0, and negative points never take the
+    grade out of the range from 0 to 100 """
+    assert ProblemController.grade(result('passed'), []) == 0
+    assert ProblemController.grade(result('passed', 'passed'), [0, 0]) == 0
+    assert ProblemController.grade(result('passed', 'passed'), [-2, 1]) == 0
+    assert ProblemController.grade(result('passed', 'wrong'), [-1, 3]) == 0
+    assert ProblemController.grade(result('wrong', 'passed'), [-1, 3]) == 100
+
+def test_weighted_progress():
+    """ The progress is the percentage of the points of the problems that their grades earned:
+    problems without a grade count as 0, and problems whose points are not more than 0 weigh
+    nothing """
+    points = { 'sum': 3, 'echo': 0, 'picture': 1, 'penalty': -2 }
+    assert weighted_progress({}, points) == 0
+    assert weighted_progress({ 'sum': 100 }, points) == 75
+    assert weighted_progress({ 'picture': 100 }, points) == 25
+    assert weighted_progress({ 'sum': 50, 'picture': 100, 'echo': 100, 'penalty': 100 },
+        points) == 62.5
+    assert weighted_progress({ 'echo': 100 }, { 'echo': 0 }) is None
+    assert weighted_progress({}, {}) is None
+
+def test_points_as_the_course_page_shows_them():
+    """ Points are integers when they are one, with two decimals at most, and the total of a
+    course sums the problems that weigh something """
+    assert normal_points(3.0) == 3 and isinstance(normal_points(3.0), int)
+    assert normal_points(2.5) == 2.5
+    assert normal_points(0.1 + 0.2) == 0.3
+    assert total_points({ 'sum': 3, 'echo': 0, 'picture': 1.5, 'penalty': -2 }) == 4.5
+
+def test_earned_points():
+    """ The earned points are the grades of the problems that weigh something times their points,
+    the same proportion of the total as the progress """
+    points = { 'sum': 3, 'echo': 0, 'picture': 1, 'penalty': -2 }
+    assert earned_points({}, points) == 0
+    assert earned_points({ 'sum': 50, 'echo': 100, 'penalty': 100 }, points) == 1.5
+    assert earned_points({ 'sum': 100, 'picture': 100 }, points) == 4
+    assert earned_points({ 'sum': 100 / 3 }, points) == 1
 
 def test_language_servers():
     """ Each user always gets the same language server, and its HTTP address """

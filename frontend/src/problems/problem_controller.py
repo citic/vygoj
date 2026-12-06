@@ -494,24 +494,26 @@ class ProblemController:
         return StudentRepo(user['email']), problem, language, section_code
 
     @staticmethod
-    def grade(result_json: str, tests: int) -> int:
-        """ Return the score of the ExecutionResult in JSON, which the course page shows: the
-        percentage of passed test cases among the results of the first tests ones, the test cases
-        of the problem. The ones that the user wrote come after them and are not graded. Raises
-        ValueError if it is not a JSON object """
+    def grade(result_json: str, points: list) -> float:
+        """ Return the grade of the ExecutionResult in JSON, which the course page shows: the
+        percentage of the points of the test cases of the problem (given in order) that its passed
+        ones earned, from 0 to 100, or 0 if their points do not sum more than 0. The results of the
+        test cases of the problem come first, and the ones that the user wrote come after them
+        and are not graded; a test case without a result did not pass. Raises ValueError if it is
+        not a JSON object """
         result = vyg.from_json(result_json)
         if not isinstance(result, dict):
             raise ValueError('the backend did not answer an ExecutionResult object')
         results = result.get('results')
-        if not isinstance(results, list) or not results[:tests]:
+        total = sum(points)
+        if not isinstance(results, list) or total <= 0:
             return 0
-        results = results[:tests]
         # A result without status passed, as the readers of vyg take it (vyg.TestCaseResult)
-        passed = sum(isinstance(test, dict)
-            and test.get('status', vyg.Status.PASSED.value) == vyg.Status.PASSED
-            for test in results)
-        # Adding 0.5 rounds halves up as JavaScript Math.round does (Python round() goes to even)
-        return int(100 * passed / len(results) + 0.5)
+        earned = sum(test_points for test_points, test in zip(points, results)
+            if isinstance(test, dict)
+            and test.get('status', vyg.Status.PASSED.value) == vyg.Status.PASSED)
+        # Test cases with negative points could take it out of the range
+        return min(max(100 * earned / total, 0), 100)
 
     @staticmethod
     def backend_problem(problem: vyg.Problem, message: vyg.Message) -> dict:
@@ -709,14 +711,14 @@ def send_repo_file(course: vyg.Course, folder: str | None, filename: str,
 
 def store_grade(problem: vyg.Problem, backend_json: str) -> str:
     """ Return the ExecutionResult in JSON that the backend answered for a run of the problem,
-    after storing the grade of the logged user (Progress). Runs with the input of the user
-    (problems without test cases) are not graded, but grade() also checks that the backend
-    answered a result. Raise ValueError if it is not a JSON object """
-    if problem.tests:
-        Progress.store(problem.get_course().name, problem.name,
-            ProblemController.grade(backend_json, len(problem.tests)))
-    else:
-        ProblemController.grade(backend_json, 0)
+    after storing the grade of the logged user (Progress). Problems whose points do not sum more
+    than 0, such as the ones without test cases, whose runs take the input of the user, are not
+    graded, but grade() also checks that the backend answered a result. Raise ValueError if it is
+    not a JSON object """
+    points = [test.points for test in problem.tests]
+    grade = ProblemController.grade(backend_json, points)
+    if sum(points) > 0:
+        Progress.store(problem.get_course().name, problem.name, grade)
     return backend_json
 
 def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,

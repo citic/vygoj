@@ -31,6 +31,10 @@ msgid "%(commits)s versions of %(problems)s problems, the last one on %(time)s."
 msgstr "%(commits)s versiones de %(problems)s problemas, la última el %(time)s."
 
 #, python-format
+msgid "%(earned)s/%(total)s points"
+msgstr "%(earned)s/%(total)s puntos"
+
+#, python-format
 msgid ""
 "%(file)s could not be converted to HTML, so the problem has no statement:"
 " check that it is valid Asciidoc in UTF-8"
@@ -49,8 +53,8 @@ msgstr ""
 #, python-format
 msgid "%(file)s is a symbolic link, so it was ignored: commit the file instead"
 msgstr ""
-"Se ignoró %(file)s porque es un enlace simbólico: haga commit del archivo en su"
-" lugar"
+"Se ignoró %(file)s porque es un enlace simbólico: haga commit del archivo"
+" en su lugar"
 
 #, python-format
 msgid "%(file)s is larger than %(size)s bytes, so it was ignored"
@@ -1072,6 +1076,9 @@ msgstr "Fijar %(column)s"
 msgid "Please login to see your courses."
 msgstr "Inicie sesión para ver sus cursos."
 
+msgid "Points"
+msgstr "Puntos"
+
 #, python-format
 msgid "Preferences for %(role)s user %(email)s"
 msgstr "Preferencias del usuario %(role)s %(email)s"
@@ -1577,8 +1584,8 @@ msgstr ""
 "las ejecuciones en curso se perdieron. El último evento de la bitácora de"
 " actividad es %(last_event)s del %(last_time)s UTC, con guid "
 "%(last_guid)s. La bitácora del servidor puede indicar la causa: "
-"journalctl -u vygoj-frontend, o data/error.log en la carpeta del "
-"frontend si corrió con make server."
+"journalctl -u vygoj-frontend, o data/error.log en la carpeta del frontend"
+" si corrió con make server."
 
 #, python-format
 msgid ""
@@ -1695,8 +1702,8 @@ msgid ""
 "The report of the start could not be read: start the frontend again with "
 "make."
 msgstr ""
-"El reporte del arranque no se pudo leer: arranque el frontend de nuevo con"
-" make."
+"El reporte del arranque no se pudo leer: arranque el frontend de nuevo "
+"con make."
 
 msgid "The repository does not have the course anymore"
 msgstr "El repositorio ya no tiene el curso"
