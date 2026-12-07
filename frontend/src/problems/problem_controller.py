@@ -69,7 +69,7 @@ WARNING_TEXTS = {
     'invalid_test_field': lazy_gettext('%(file)s: ignored the field %(field)s of the test case '
         '%(test)s, which must be %(kind)s'),
     'invalid_test_key': lazy_gettext('%(file)s: ignored %(test)s of tests, which must be default '
-        'or the number of a test case'),
+        'or numbers of test cases, e.g. "004" or "2,4,10:15,20:"'),
     'long_args': lazy_gettext('The arguments of the test case %(test)s have more than %(size)s '
         'bytes, so nobody can run the problem'),
     'long_initial_code': lazy_gettext('The file %(file)s of the initial code of %(language)s has '
@@ -111,8 +111,8 @@ WARNING_TEXTS = {
         'run it'),
     'unknown_languages': lazy_gettext('%(file)s: ignored the languages %(languages)s, which VygOJ '
         'does not have'),
-    'unknown_test': lazy_gettext('%(file)s: ignored the test case %(test)s of tests, which has no '
-        'input file in the tests folder'),
+    'unknown_test': lazy_gettext('%(file)s: ignored %(test)s of tests: no input file of the tests '
+        'folder has its numbers'),
 }
 
 # Kinds of values that the warnings of WARNING_TEXTS expect

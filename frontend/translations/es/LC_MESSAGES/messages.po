@@ -78,11 +78,19 @@ msgstr "Se ignoró %(file)s porque debe ser un objeto de campos"
 
 #, python-format
 msgid ""
-"%(file)s: ignored %(test)s of tests, which must be default or the number "
-"of a test case"
+"%(file)s: ignored %(test)s of tests, which must be default or numbers of "
+"test cases, e.g. \"004\" or \"2,4,10:15,20:\""
 msgstr ""
-"%(file)s: se ignoró %(test)s de tests, que debe ser default o el número "
-"de un caso de prueba"
+"%(file)s: se ignoró %(test)s de tests, que debe ser default o números de "
+"casos de prueba, p. ej. \"004\" o \"2,4,10:15,20:\""
+
+#, python-format
+msgid ""
+"%(file)s: ignored %(test)s of tests: no input file of the tests folder "
+"has its numbers"
+msgstr ""
+"%(file)s: se ignoró %(test)s de tests: ningún archivo de entrada de la "
+"carpeta tests tiene sus números"
 
 #, python-format
 msgid ""
@@ -111,14 +119,6 @@ msgstr "%(file)s: se ignoró el campo %(field)s, que lo define el curso"
 #, python-format
 msgid "%(file)s: ignored the languages %(languages)s, which VygOJ does not have"
 msgstr "%(file)s: se ignoraron los lenguajes %(languages)s, que VygOJ no tiene"
-
-#, python-format
-msgid ""
-"%(file)s: ignored the test case %(test)s of tests, which has no input "
-"file in the tests folder"
-msgstr ""
-"%(file)s: se ignoró el caso de prueba %(test)s de tests, que no tiene "
-"archivo de entrada en la carpeta tests"
 
 #, python-format
 msgid "%(file)s: ignored the test case %(test)s of tests, which must be an object"

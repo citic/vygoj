@@ -114,6 +114,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_units.py`
 | Functions without database: limits of runs, the sanitizer of statements, configuration files of course repos (YAML without aliases nor tags, sizes, links), safe URLs, folders of users and repos, SSH URLs, codes of sections, cells of the log, and the check of the start (the limits of the backends, and its file).
 
+| `test_integer_ranges.py`
+| Integer ranges (`"2,4,10:15,20:"`) and their bounds, and the keys of `tests` in the configuration file of a problem: the order in which they apply, and the warnings of invalid and unused keys.
+
 | `test_git.py`
 | Git repos and the files of their commits, without database: the packing of loose objects, the output of git bounded in size, and `GitTree`: folders listed one by one or many at once, with the same entries, their bounds, names of crafted trees, files read at once, extraction to the disk, and normal paths.
 

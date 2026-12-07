@@ -48,7 +48,7 @@ In the schema, the descriptions of the fields that the judge ignores start with 
 |`minSolutionTests` |integer |[blue]#supported# |Test cases that each student must write, with their expected output, different from the visible test cases of the problem: each one that their solution passes adds `solutionTestPoints` to the problem, and each one that fails takes one off, down to none. 0 by default.
 |`maxSolutionTests` |integer |[blue]#supported# |Most test cases that each student may write. By default, and at most, the limit of the judge (`MAX_SOLUTION_TESTS`, 32 by default).
 |`solutionTestPoints` |number |[blue]#supported# |Points of each test case that students must write. By default, the points of the `default` test case of `tests`, or 1.
-|`tests` |list or object |[blue]#supported# |A list of complete test cases, which replace the files of the `tests` folder, or an object with fields of those files: `default` for all of them, and the number of a test case for its own (`"004"` for `input004.txt`).
+|`tests` |list or object |[blue]#supported# |A list of complete test cases, which replace the files of the `tests` folder, or an object with fields of those files: `default` for all of them, and the numbers of test cases as integer ranges for their own, e.g. `"004"` for `input004.txt`, or `"2,4,10:15,20:"`. A test case takes the fields of `default`, and then the ones of each key that has its number, in the order of the file, so the last one wins.
 |`args` (of a test case) |text |[blue]#supported# |Command line arguments, split as a shell does.
 |`stdin`, `stdout`, `stderr` (of a test case) |text |[blue]#supported# |Standard input, and expected standard output and error.
 |`points` (of a test case) |number |[blue]#supported# |Points of the test case, 1 by default.
@@ -57,7 +57,7 @@ In the schema, the descriptions of the fields that the judge ignores start with 
 |`start`, `finish` |text or number |[darkorange]#pending# {issues}/47[#47] |Dates when the problem opens and closes: a date, or a number of weeks from the start of the section. The judge checks them, but does not apply them yet.
 |`overdue_policy` |text |[darkorange]#pending# {issues}/47[#47] |What happens to the problem after its `finish` date: `hidden`, `disabled` (the default), or `half` of its points. The judge checks it, but does not apply it yet.
 |`weight` |number |[darkorange]#pending# {issues}/47[#47] |Weight of the problem in the grade. The judge checks it, but does not use it yet: the progress weighs the points of the test cases.
-|`initial` |object |[darkorange]#pending# {issues}/201[#201] |Settings of the files of the initial code, by name: the files of the `initial/` folder of the problem, or else the default code of the judge (`frontend/static/initial/`, e.g. `Solution.java`). `editable` has the lines that students may edit, counted from 1, as integer ranges, and the other lines of the file are read only, e.g. `initial: {Solution.java: {editable: "41:46"}}`. Integer ranges are integers separated by commas, each one alone or as a range `first:last`, both included: `"0,1,10:15,88,97:99"` is 0, 1, 10 to 15, 88, and 97 to 99. They go in quotes: YAML 1.1 reads `41:46` as a number in base 60.
+|`initial` |object |[darkorange]#pending# {issues}/201[#201] |Settings of the files of the initial code, by name: the files of the `initial/` folder of the problem, or else the default code of the judge (`frontend/static/initial/`, e.g. `Solution.java`). `editable` has the lines that students may edit, counted from 1, as integer ranges, and the other lines of the file are read only, e.g. `initial: {Solution.java: {editable: "41:46"}}`. `editable` takes integer ranges, as the keys of `tests`.
 |`authors` |list of texts |[darkorange]#pending# {issues}/206[#206] |Full names of the authors of the problem, for its information panel. Required, with one author at least.
 |`concepts` |list of texts |[darkorange]#pending# {issues}/206[#206], {issues}/207[#207] |Concepts that the problem practices, for its information panel and to filter the contents of the course by concept. Required, may be empty.
 |`creation_date` |text |[darkorange]#pending# {issues}/206[#206] |Date when the problem was written, `YYYY-MM-DD`, e.g. `"2026-12-05"`, for its information panel. Required.
@@ -79,7 +79,7 @@ In the schema, the descriptions of the fields that the judge ignores start with 
 * `languages` and the keys of `initialCodeFor` are the extensions and names of the languages of VygOJ in lowercase, or their names as VygOJ writes them (`C++`). The judge accepts them in any case.
 * `maxSolutionTests` is from 1, because the judge reads 0 as its default, and `solutionTestPoints` is more than 0. The judge takes at most its limit (`MAX_SOLUTION_TESTS`, 32 by default) and requires no more than that, with a warning.
 * `tools` are the ones that the backend runs: `asan`, `tsan`, `ubsan`, `memcheck`, `helgrind`, and `lint`, in a list or in a text separated by spaces. The backend ignores other words.
-* The keys of `tests` are `default` or the number of a test case, which is better written in quotes (`"004"`): YAML 1.1 reads `004` as the integer 4 and `008` as a text (the judge reads both as texts). A complete test case, in a list of `tests`, needs its `stdout`.
+* The keys of `tests` are `default` or integer ranges of the numbers of test cases: integers of up to 9 digits separated by commas, each one alone, as a range `first:last`, both included, or as `first:` to the end, up to 1000 characters. `"0,1,10:15,88,97:"` is 0, 1, 10 to 15, 88, and from 97 on. They are better written in quotes (`"004"`, `"10:15"`): YAML 1.1 reads `004` as the integer 4, `008` as a text, and `10:15` as a number in base 60 (the judge reads them all as texts). The schema cannot tell a range that ends before it starts (`9:5`), which the judge skips with a warning. A complete test case, in a list of `tests`, needs its `stdout`.
 
 For example, in YAML:
 
@@ -100,8 +100,9 @@ tests:
     difficulty: easy
   "004":
     points: 5
-    hidden: true
     description: Five philosophers
+  "2,4,10:":                # 2, 4, and from 10 on
+    hidden: true
 minSolutionTests: 2   # test cases that each student must write
 ----
 

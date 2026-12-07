@@ -5,18 +5,19 @@ Fields that set what the problem is in its course (FIXED_FIELDS) are skipped wit
 other fields are ignored: they are data of other tools, e.g. authors or concepts.
 
 tests may be a list of complete test cases, or an object that sets fields of the test cases of the
-files of the tests folder: 'default' for all of them, and the number of a test case for its own,
-e.g. {"default": {"points": 1}, "004": {"points": 3, "hidden": true}}
+files of the tests folder: 'default' for all of them, and the numbers of test cases as integer
+ranges for their own, applied in the order of the file, so the last key that has a test case wins,
+e.g. {"default": {"points": 1}, "004": {"points": 3}, "2,4,10:": {"hidden": true}}
 
 tools/schemas/problem.schema.json specifies these fields and the metadata for editors and
 validators of course repos: a change of PROBLEM_FIELDS or TEST_FIELDS changes it too
 (tests/test_schemas.py) """
 
-import re
 import sys
 
 import vyg
 from config_file import ConfigFile
+from problems.integer_ranges import IntegerRanges
 from repos.git_tree import GitTree
 
 def _text(value):
@@ -177,9 +178,6 @@ FIXED_FIELDS = ('type', 'folder', 'name', 'contents')
 
 # Key of tests with the fields of all the test cases of the files of the tests folder
 DEFAULT_TEST = 'default'
-# Number of a test case in tests, as in its files, e.g. 004 for input004.txt. ASCII digits only,
-# and a few of them, so int() never fails
-TEST_NUMBER = re.compile(r'[0-9]{1,9}')
 
 def is_valid(field: str, value) -> bool:
     """ True if the value is valid for the field of PROBLEM_FIELDS, e.g. for values that the
@@ -196,11 +194,13 @@ class ProblemConfig(ConfigFile):
     def __init__(self, tree: GitTree):
         """ tree has the files of the commit of the repo of the problem """
         super().__init__(tree)
-        # Fields of the test cases of the tests folder, by their number, e.g. {'004': {...}}, and
-        # the ones of all of them in DEFAULT_TEST
+        # Fields of the test cases of the tests folder, by their key in the file, e.g.
+        # {'004': {...}, '2,4,10:': {...}}, and the ones of all of them in DEFAULT_TEST
         self.test_settings = {}
-        # Numbers of test_settings whose test case was found by test_fields()
-        self.used_numbers = set()
+        # Numbers of the test cases of each key of test_settings but DEFAULT_TEST
+        self.test_numbers = {}
+        # Keys of test_settings that have a test case found by test_fields()
+        self.used_keys = set()
         # Languages that the problem supports, which the problem loader combines with the ones of
         # the course, or empty if the file has none
         self.languages = []
@@ -250,16 +250,25 @@ class ProblemConfig(ConfigFile):
             checked = (self.check_test(test, str(index)) for index, test in enumerate(tests, 1))
             fields['tests'] = [test for test in checked if test is not None]
         elif isinstance(tests, dict):
-            for number, test in tests.items():
-                if number != DEFAULT_TEST and not TEST_NUMBER.fullmatch(number):
-                    self.warn('invalid_test_key', test=number)
+            for key, test in tests.items():
+                if key != DEFAULT_TEST and not self.add_test_numbers(key):
                     continue
-                # A number without fields (004: in YAML) changes nothing
-                checked = self.check_test({} if test is None else test, number)
+                # A key without fields (004: in YAML) changes nothing
+                checked = self.check_test({} if test is None else test, key)
                 if checked is not None:
-                    self.test_settings[number] = checked
+                    self.test_settings[key] = checked
         else:
             self.warn('invalid_field', field='tests', kind='tests')
+
+    def add_test_numbers(self, key: str) -> bool:
+        """ Keep the numbers of test cases of the key of tests, integer ranges such as '004' or
+        '2,4,10:', and return True, or else return False with a warning """
+        try:
+            self.test_numbers[key] = IntegerRanges(key)
+            return True
+        except ValueError:
+            self.warn('invalid_test_key', test=key)
+            return False
 
     def check_test(self, test, number: str) -> dict | None:
         """ Return the valid fields of the test case, or None with a warning if it is not an
@@ -277,16 +286,17 @@ class ProblemConfig(ConfigFile):
 
     def test_fields(self, number: str) -> dict:
         """ Return the settings of the test case of the given number of its files (e.g. '004'):
-        the default ones, replaced by its own. Numbers are compared as integers, so '4' is '004' """
+        the default ones, replaced by the ones of each key that has its number, in the order of the
+        file. Numbers are compared as integers, so '4' is '004' """
         fields = dict(self.test_settings.get(DEFAULT_TEST, {}))
         for key, settings in self.test_settings.items():
-            if key != DEFAULT_TEST and int(key) == int(number):
+            if key != DEFAULT_TEST and int(number) in self.test_numbers[key]:
                 fields.update(settings)
-                self.used_numbers.add(key)
+                self.used_keys.add(key)
         return fields
 
     def warn_unused_tests(self):
         """ Warn about the settings of test cases whose files test_fields() did not find """
         for key in self.test_settings:
-            if key != DEFAULT_TEST and key not in self.used_numbers:
+            if key != DEFAULT_TEST and key not in self.used_keys:
                 self.warn('unknown_test', test=key)

@@ -109,7 +109,7 @@
       "enum": ["hidden", "disabled", "half"]
     },
     "tests": {
-      "description": "A list of complete test cases, which replace the files of the tests folder, or an object with fields of those files: 'default' for all of them, and the number of a test case for its own (\"004\" for input004.txt).",
+      "description": "A list of complete test cases, which replace the files of the tests folder, or an object with fields of those files: 'default' for all of them, and the numbers of test cases as integer ranges for their own, e.g. \"004\" for input004.txt, or \"2,4,10:15,20:\". Keys apply in the order of the file, so the last one that has a test case wins.",
       "oneOf": [
         {
           "type": "array",
@@ -117,7 +117,12 @@
         },
         {
           "type": "object",
-          "propertyNames": { "pattern": "^(default|[0-9]{1,9})$" },
+          "propertyNames": {
+            "anyOf": [
+              { "const": "default" },
+              { "$ref": "#/$defs/integerRanges" }
+            ]
+          },
           "additionalProperties": {
             "oneOf": [
               { "$ref": "#/$defs/test" },
@@ -276,9 +281,10 @@
       "pattern": "^[0-9]+h [0-5]?[0-9]m [0-5]?[0-9]s$"
     },
     "integerRanges": {
-      "description": "Integers separated by commas, each one alone or as a range first:last, both included, e.g. '0,1,10:15,88,97:99' is 0, 1, 10 to 15, 88, and 97 to 99.",
+      "description": "Integers of up to 9 digits separated by commas, each one alone, as a range first:last, both included, or as first: to the end, e.g. '0,1,10:15,88,97:' is 0, 1, 10 to 15, 88, and from 97 on. Up to 1000 characters, in quotes: YAML 1.1 reads 10:15 as a number in base 60.",
       "type": "string",
-      "pattern": "^ *[0-9]+( *: *[0-9]+)?( *, *[0-9]+( *: *[0-9]+)?)* *$"
+      "maxLength": 1000,
+      "pattern": "^ *[0-9]{1,9} *(: *([0-9]{1,9} *)?)?(, *[0-9]{1,9} *(: *([0-9]{1,9} *)?)?)*$"
     },
     "hackerrankId": {
       "type": "integer",

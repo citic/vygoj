@@ -92,6 +92,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the course by `ProblemLoader.choose_languages()`. The problem page shows the warnings
     (`Material.get_warnings()`) only to the professor who owns the repo. A change of its fields
     changes `tools/schemas/problem.schema.json` too (`tests/test_schemas.py`).
+  - `integer_ranges.py`: `IntegerRanges`, sets of integers written as `"2,4,10:15,20:"`, the
+    keys of `tests` in the configuration file of a problem (and the editable lines of #201).
 - `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
 - `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements, and content pages

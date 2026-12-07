@@ -11,6 +11,7 @@ import pytest
 
 import conftest
 import vyg
+from problems.integer_ranges import MAX_LENGTH, IntegerRanges
 from problems.problem_config import PROBLEM_FIELDS, TEST_FIELDS
 
 ROOT_FOLDER = os.path.dirname(os.path.dirname(conftest.SOURCE_FOLDER))
@@ -100,6 +101,7 @@ def test_tools():
     { 'tests': { 'default': { 'points': 2, 'difficulty': 'easy' }, '004': None,
         '008': { 'points': 5, 'hidden': True, 'description': 'Empty input' } } },
     { 'tests': [{ 'stdin': '1 2\n', 'stdout': '3\n' }] },
+    { 'tests': { '2,4,6,8,10:98': { 'hidden': True }, '11:': { 'points': 2 }, ' 3 : 5 ': None } },
     { 'initialCodeFor': { 'c': { 'solution.c': 'int main() {}' } } },
     { 'copies': [{ 'hackerrank_id': 2025477, 'authors': ['Alan Turing'],
         'creation_date': '2025-03-27' }], 'recommended_time': '1h 30m 0s', 'todo': ['Review'],
@@ -128,6 +130,9 @@ def test_valid_problems(fields):
     { 'hackerrank_id': 0 },
     { 'folder': 'other' },
     { 'tests': { 'leading': { 'points': 10 } } },
+    { 'tests': { '2,4,': { 'hidden': True } } },
+    { 'tests': { '1234567890': { 'hidden': True } } },
+    { 'tests': { ':5': { 'hidden': True } } },
     { 'tests': { 'default': { 'difficulty': 'Easy' } } },
     { 'tests': { 'default': { 'descr': 'Empty' } } },
     { 'tests': { 'default': { 'points': 2_000_000 } } },
@@ -150,6 +155,19 @@ def test_valid_problems(fields):
 def test_invalid_problems(fields):
     """ Unknown fields, typos, and values of other types or formats are not valid """
     assert not VALIDATOR.is_valid(valid_problem(**fields))
+
+@pytest.mark.parametrize('text', ['4', '004', '2,4,10:15', '20:', ' 1 , 3 : 5 ,8: ', '', ' ',
+    'default', '-1', '1:2:3', '3,,5', ':5', '1,', '1234567890', '1.5', '1,' * MAX_LENGTH + '1'])
+def test_integer_ranges(text):
+    """ The schema accepts the integer ranges that the judge accepts (except ranges that end
+    before they start, such as 9:5, which a pattern cannot compare), and only them """
+    try:
+        IntegerRanges(text)
+        accepted = True
+    except ValueError:
+        accepted = False
+    ranges = jsonschema.Draft202012Validator(SCHEMA['$defs']['integerRanges'])
+    assert ranges.is_valid(text) == accepted
 
 @pytest.mark.parametrize('field', ['authors', 'concepts', 'creation_date', 'languages'])
 def test_required_fields(field):
