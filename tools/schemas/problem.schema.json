@@ -16,7 +16,7 @@
       "type": "string"
     },
     "languages": {
-      "description": "Languages that the problem supports, by extension or name. The judge combines them with the ones of the course.",
+      "description": "Languages that the problem supports, by extension or name. The judge combines them with the ones of the course. citic/vygoj#210 will make them the languages in which the problem was tested.",
       "type": "array",
       "items": { "$ref": "#/$defs/language" }
     },
@@ -93,19 +93,19 @@
       ]
     },
     "start": {
-      "description": "Date when the problem opens: a date, or a number of weeks from the start of the section.",
+      "description": "Date when the problem opens: a date, or a number of weeks from the start of the section. Checked, but not applied yet (citic/vygoj#47).",
       "type": ["string", "number"]
     },
     "finish": {
-      "description": "Date when the problem closes: a date, or a number of weeks from the start of the section.",
+      "description": "Date when the problem closes: a date, or a number of weeks from the start of the section. Checked, but not applied yet (citic/vygoj#47).",
       "type": ["string", "number"]
     },
     "weight": {
-      "description": "Weight of the problem in the grade, not used yet: the progress weighs the points of the test cases.",
+      "description": "Weight of the problem in the grade, not used yet (citic/vygoj#47): the progress weighs the points of the test cases.",
       "type": "number"
     },
     "overdue_policy": {
-      "description": "What happens to the problem after its finish date.",
+      "description": "What happens to the problem after its finish date: hidden, disabled (the default), or half of its points. Checked, but not applied yet (citic/vygoj#47).",
       "enum": ["hidden", "disabled", "half"]
     },
     "tests": {
@@ -146,34 +146,34 @@
     },
 
     "authors": {
-      "description": "Metadata: full names of the authors of the problem.",
+      "description": "Pending (citic/vygoj#206): full names of the authors of the problem, for its information panel.",
       "type": "array",
       "minItems": 1,
       "items": { "type": "string", "minLength": 1 }
     },
     "concepts": {
-      "description": "Metadata: concepts that the problem practices.",
+      "description": "Pending (citic/vygoj#206, citic/vygoj#207): concepts that the problem practices, for its information panel and to filter the contents of the course by concept.",
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
     "creation_date": {
-      "description": "Metadata: date when the problem was written, YYYY-MM-DD.",
+      "description": "Pending (citic/vygoj#206): date when the problem was written, YYYY-MM-DD, for its information panel.",
       "$ref": "#/$defs/date"
     },
     "recommended_time": {
-      "description": "Metadata: time that a student should take to solve the problem, e.g. '1h 30m 0s'.",
+      "description": "Pending (citic/vygoj#206, citic/vygoj#208): time that a student should take to solve the problem, e.g. '1h 30m 0s', for its information panel.",
       "$ref": "#/$defs/duration"
     },
     "average_time": {
-      "description": "Metadata: time that students took on average to solve the problem.",
+      "description": "Pending (citic/vygoj#206, citic/vygoj#208): time that students took on average to solve the problem, for its information panel, until the judge measures it.",
       "$ref": "#/$defs/duration"
     },
     "hackerrank_id": {
-      "description": "Metadata: id of the problem in HackerRank.",
+      "description": "Metadata: id of the problem in HackerRank. A comment, which the judge ignores.",
       "$ref": "#/$defs/hackerrankId"
     },
     "copies": {
-      "description": "Metadata: copies of the problem that others made in HackerRank.",
+      "description": "Metadata: copies of the problem that others made in HackerRank. A comment, which the judge ignores.",
       "type": "array",
       "items": {
         "type": "object",
@@ -191,27 +191,27 @@
       }
     },
     "courses": {
-      "description": "Metadata: courses that use the problem.",
+      "description": "Pending (citic/vygoj#211): courses that have used the problem before, by name: the problem page will warn the professors of a course that is not in the list.",
       "$ref": "#/$defs/texts"
     },
     "exposed": {
-      "description": "Metadata: assignments and exams where the problem was given to students, so its statement and solutions may have spread and be found on the web, e.g. 'Progra1-26b-Exam01'.",
+      "description": "Pending (citic/vygoj#211): assignments and exams where the problem was given to students, so its statement and solutions may have spread and be found on the web, e.g. 'Progra1-26b-Exam01'. The problem page will warn its professors.",
       "$ref": "#/$defs/texts"
     },
     "status": {
-      "description": "Metadata: 'draft' for a problem that is not finished.",
+      "description": "Pending (citic/vygoj#209): 'draft' for a problem that is not finished, which students will not see.",
       "enum": ["draft"]
     },
     "notes": {
-      "description": "Metadata: notes and comments for the authors, e.g. links to tools that made its files.",
+      "description": "Metadata: notes and comments for the authors, e.g. links to tools that made its files. The judge ignores them.",
       "$ref": "#/$defs/texts"
     },
     "future": {
-      "description": "Metadata: ideas for future versions of the problem.",
+      "description": "Metadata: ideas for future versions of the problem. The judge ignores them.",
       "$ref": "#/$defs/texts"
     },
     "todo": {
-      "description": "Metadata: pending work on the problem.",
+      "description": "Metadata: pending work on the problem. The judge ignores it.",
       "$ref": "#/$defs/texts"
     }
   },
@@ -253,11 +253,11 @@
         "minDuration": { "type": "number" },
         "maxDuration": { "type": "number" },
         "difficulty": {
-          "description": "Metadata: difficulty of the test case.",
+          "description": "Pending (citic/vygoj#206): difficulty of the test case, for the difficulty in the information panel of the problem.",
           "enum": ["easy", "medium", "hard"]
         },
         "description": {
-          "description": "Metadata: what the test case checks.",
+          "description": "Pending (citic/vygoj#212): what the test case checks and why. Public: the problem page will show it to students.",
           "type": "string"
         }
       }

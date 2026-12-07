@@ -4,6 +4,8 @@
 :sectnums:
 :toc:
 :xrefstyle: short
+:docinfo: shared
+:issues: https://github.com/citic/vygoj/issues
 
 https://json-schema.org/[JSON Schemas] (version 2020-12) of the files that professors write in their course repos, for professors and for developers. A schema tells the fields that a file may have, their types and formats, and the required ones, so editors validate and complete the files while professors write them, and validators check whole repos. JSON Schemas check YAML files too: VygOJ reads YAML as JSON values (see "Problem configuration" in link:../../frontend/design/readme.adoc[the design of the frontend]).
 
@@ -18,44 +20,60 @@ https://json-schema.org/[JSON Schemas] (version 2020-12) of the files that profe
 [[problem]]
 == Configuration of a problem
 
-The fields of the configuration file of a problem are of three kinds:
+The configuration file of a problem has the fields of the table. Their status tells what the judge does with each one:
 
-Fields of the judge::
-`title`, `statement`, `languages`, `initialCodeFor`, `minThreads`, `maxThreads`, `allowIndeterminism`, `mustContain`, `minDuration`, `maxDuration`, `maxTotalDuration`, `maxOutputSize`, `tools`, `start`, `finish`, `weight`, `overdue_policy`, `minSolutionTests`, `maxSolutionTests`, `solutionTestPoints`, and `tests`, with the fields of each test case: `args`, `stdin`, `stdout`, `stderr`, `points`, `hidden`, `minThreads`, `maxThreads`, `minDuration`, and `maxDuration`. They have the names of the fields of `vyg.Problem` and `vyg.TestCase`, in camel case. The judge uses them as "Problem configuration" in link:../../frontend/design/readme.adoc[the design of the frontend] explains.
+* [blue]#supported#: the judge uses it. These are the fields of the judge, with the names of the fields of `vyg.Problem` and `vyg.TestCase`, which work as "Problem configuration" in link:../../frontend/design/readme.adoc[the design of the frontend] explains.
+* [darkorange]#pending#: the judge will use it when the issue of its status is done, and course repos may write it already. `start`, `finish`, `overdue_policy`, and `weight` are fields of the judge, which checks them but does not apply them yet; the judge ignores the others until then.
+* [gray]#ignored#: comments for the authors of the problem and for other tools, which the judge ignores, and always will.
+* [red]#unknown#: data of the problem that the judge ignores, and whose use has not been decided yet.
 
-Metadata::
-Data of the problem for its authors and for other tools, which the judge ignores. Their names are in snake case. Each one has a description that starts with `Metadata:` in the schema:
-+
-[cols="1,1,3"]
+In the schema, the descriptions of the fields that the judge ignores start with `Pending (` and their issues if they are pending, or with `Metadata:` if they are ignored or unknown; the fields of the judge have descriptions without those starts. Fields of the judge are in camel case, and the others in snake case, but `overdue_policy`.
+
+[cols="2,2,2,7"]
 |===
-|Field |Type |Meaning
+|Field |Type |Status |Meaning
 
-|`authors` |list of texts |Full names of the authors of the problem. Required, with one author at least.
-|`concepts` |list of texts |Concepts that the problem practices. Required, may be empty.
-|`creation_date` |text |Date when the problem was written, `YYYY-MM-DD`, e.g. `"2026-12-05"`. Required.
-|`recommended_time` |text |Time that a student should take to solve it, e.g. `"1h 30m 0s"`. Omitted when unknown.
-|`average_time` |text |Time that students took on average, in the same format.
-|`hackerrank_id` |integer |Id of the problem in HackerRank, from 1. Omitted when it has none.
-|`copies` |list of objects |Copies of the problem that others made in HackerRank, each one with its `hackerrank_id` (required), `authors`, `creation_date`, and `title`.
-|`courses` |list of texts |Courses that use the problem.
-|`exposed` |list of texts |Assignments and exams where the problem was given to students, e.g. `Progra1-26b-Exam01`: its statement and solutions may have spread, and students may find them on the web, so it is a risk to use it again in an evaluation.
-|`status` |text |`draft` for a problem that is not finished.
-|`notes`, `future`, `todo` |list of texts |Notes and comments for the authors (e.g. links to tools that made its files), ideas for future versions, and pending work.
-|`difficulty` (of a test case) |text |`easy`, `medium`, or `hard`.
-|`description` (of a test case) |text |What the test case checks.
+|`title` |text |[blue]#supported# |Title of the problem, shown instead of the heading of its statement.
+|`statement` |text |[blue]#supported# |Statement of the problem, instead of the statement file of its folder.
+|`languages` |list of texts |[blue]#supported# |Languages that the problem supports, by extension or name, e.g. `[c, cpp]`. The judge enables the ones of the course that the problem has too, or else the ones of the course, with a warning. Required. {issues}/210[#210] will make them the languages in which the problem was tested, with a warning for professors about the others.
+|`initialCodeFor` |object |[blue]#supported# |Initial code of each language, `{language: {file name: code}}`, instead of the `initial/` folder.
+|`minThreads` |integer or `stdin` |[blue]#supported# |Minimum number of threads that a solution must create, or `stdin` if the number is the first value of the standard input.
+|`maxThreads` |integer |[blue]#supported# |Maximum number of threads that a solution may create.
+|`allowIndeterminism` |text |[blue]#supported# |Outputs that may differ from the expected ones: `none`, or `lines` in any order.
+|`mustContain` |list of texts |[blue]#supported# |Texts that the code of a solution must contain.
+|`minDuration`, `maxDuration` |number |[blue]#supported# |Minimum and maximum seconds that each test case must take.
+|`maxTotalDuration` |number |[blue]#supported# |Maximum seconds that all the test cases together may take.
+|`maxOutputSize` |number |[blue]#supported# |Maximum bytes of the outputs of a test case.
+|`tools` |list of texts, or text |[blue]#supported# |Tools that check the solutions: the sanitizers `asan`, `tsan`, and `ubsan`, the tools of Valgrind `memcheck` and `helgrind`, and the linter `lint`.
+|`minSolutionTests` |integer |[blue]#supported# |Test cases that each student must write, with their expected output, different from the visible test cases of the problem: each one that their solution passes adds `solutionTestPoints` to the problem, and each one that fails takes one off, down to none. 0 by default.
+|`maxSolutionTests` |integer |[blue]#supported# |Most test cases that each student may write. By default, and at most, the limit of the judge (`MAX_SOLUTION_TESTS`, 32 by default).
+|`solutionTestPoints` |number |[blue]#supported# |Points of each test case that students must write. By default, the points of the `default` test case of `tests`, or 1.
+|`tests` |list or object |[blue]#supported# |A list of complete test cases, which replace the files of the `tests` folder, or an object with fields of those files: `default` for all of them, and the number of a test case for its own (`"004"` for `input004.txt`).
+|`args` (of a test case) |text |[blue]#supported# |Command line arguments, split as a shell does.
+|`stdin`, `stdout`, `stderr` (of a test case) |text |[blue]#supported# |Standard input, and expected standard output and error.
+|`points` (of a test case) |number |[blue]#supported# |Points of the test case, 1 by default.
+|`hidden` (of a test case) |boolean |[blue]#supported# |Whether students cannot see the test case.
+|`minThreads`, `maxThreads`, `minDuration`, `maxDuration` (of a test case) |integer, number |[blue]#supported# |The limits of the problem, for this test case only.
+|`start`, `finish` |text or number |[darkorange]#pending# {issues}/47[#47] |Dates when the problem opens and closes: a date, or a number of weeks from the start of the section. The judge checks them, but does not apply them yet.
+|`overdue_policy` |text |[darkorange]#pending# {issues}/47[#47] |What happens to the problem after its `finish` date: `hidden`, `disabled` (the default), or `half` of its points. The judge checks it, but does not apply it yet.
+|`weight` |number |[darkorange]#pending# {issues}/47[#47] |Weight of the problem in the grade. The judge checks it, but does not use it yet: the progress weighs the points of the test cases.
+|`initial` |object |[darkorange]#pending# {issues}/201[#201] |Settings of the files of the initial code, by name: the files of the `initial/` folder of the problem, or else the default code of the judge (`frontend/static/initial/`, e.g. `Solution.java`). `editable` has the lines that students may edit, counted from 1, as integer ranges, and the other lines of the file are read only, e.g. `initial: {Solution.java: {editable: "41:46"}}`. Integer ranges are integers separated by commas, each one alone or as a range `first:last`, both included: `"0,1,10:15,88,97:99"` is 0, 1, 10 to 15, 88, and 97 to 99. They go in quotes: YAML 1.1 reads `41:46` as a number in base 60.
+|`authors` |list of texts |[darkorange]#pending# {issues}/206[#206] |Full names of the authors of the problem, for its information panel. Required, with one author at least.
+|`concepts` |list of texts |[darkorange]#pending# {issues}/206[#206], {issues}/207[#207] |Concepts that the problem practices, for its information panel and to filter the contents of the course by concept. Required, may be empty.
+|`creation_date` |text |[darkorange]#pending# {issues}/206[#206] |Date when the problem was written, `YYYY-MM-DD`, e.g. `"2026-12-05"`, for its information panel. Required.
+|`recommended_time` |text |[darkorange]#pending# {issues}/206[#206], {issues}/208[#208] |Time that a student should take to solve it, e.g. `"1h 30m 0s"`, for its information panel. Omitted when unknown.
+|`average_time` |text |[darkorange]#pending# {issues}/206[#206], {issues}/208[#208] |Time that students took on average, in the same format, for its information panel, until the judge measures it.
+|`status` |text |[darkorange]#pending# {issues}/209[#209] |`draft` for a problem that is not finished, which students will not see.
+|`difficulty` (of a test case) |text |[darkorange]#pending# {issues}/206[#206] |`easy`, `medium`, or `hard`, for the difficulty in the information panel of the problem.
+|`courses` |list of texts |[darkorange]#pending# {issues}/211[#211] |Courses that have used the problem before, by name, e.g. `[CI0117, CI0112]`: the problem page will warn the professors of a course that is not in the list.
+|`exposed` |list of texts |[darkorange]#pending# {issues}/211[#211] |Assignments and exams where the problem was given to students, e.g. `Progra1-26b-Exam01`: its statement and solutions may have spread, and students may find them on the web, so it is a risk to use it again in an evaluation. The problem page will warn its professors.
+|`description` (of a test case) |text |[darkorange]#pending# {issues}/212[#212] |What the test case checks and why, so whoever changes it keeps its intention. It is public: the problem page will show it to the students who select the test case.
+|`hackerrank_id` |integer |[gray]#ignored# |Id of the problem in HackerRank, from 1. Omitted when it has none.
+|`copies` |list of objects |[gray]#ignored# |Copies of the problem that others made in HackerRank, each one with its `hackerrank_id` (required), `authors`, `creation_date`, and `title`.
+|`notes`, `future`, `todo` |list of texts |[gray]#ignored# |Notes and comments for the authors (e.g. links to tools that made its files), ideas for future versions, and pending work.
 |===
 
-Pending fields::
-Fields that the judge will use, written already by course repos, which the judge ignores until then. Each one has a description that starts with `Pending` and its issue in the schema:
-+
-[cols="1,1,3"]
-|===
-|Field |Type |Meaning
-
-|`initial` |object |Settings of the files of the initial code, by name: the files of the `initial/` folder of the problem, or else the default code of the judge (`frontend/static/initial/`, e.g. `Solution.java`). `editable` has the lines that students may edit, counted from 1, as integer ranges, and the other lines of the file are read only (https://github.com/citic/vygoj/issues/201[#201]), e.g. `initial: {Solution.java: {editable: "41:46"}}`. Integer ranges are integers separated by commas, each one alone or as a range `first:last`, both included: `"0,1,10:15,88,97:99"` is 0, 1, 10 to 15, 88, and 97 to 99. They go in quotes: YAML 1.1 reads `41:46` as a number in base 60.
-|===
-
-`languages` is required too. The schema is stricter than the judge, so a file that it accepts works in the judge, and a typo is found before a pull:
+`authors`, `concepts`, `creation_date`, and `languages` are required. The schema is stricter than the judge, so a file that it accepts works in the judge, and a typo is found before a pull:
 
 * Unknown fields are errors, e.g. `autors` or `descr`, and so are the fields that the course sets (`type`, `folder`, `name`, and `contents`). The judge ignores the former and skips the latter with a warning.
 * `languages` and the keys of `initialCodeFor` are the extensions and names of the languages of VygOJ in lowercase, or their names as VygOJ writes them (`C++`). The judge accepts them in any case.
@@ -117,6 +135,6 @@ Any validator of JSON Schema 2020-12 checks a whole repo, e.g. the package https
 
 The judge does not read the schemas, nor depends on `jsonschema`: `frontend/src/problems/problem_config.py` checks each field of a configuration file on its own, and skips only the wrong ones with a warning, so a mistake never breaks a problem. The schemas repeat its rules, so a change of the fields of the judge changes them too:
 
-* A new field of the judge, or a new option of a field, goes to `problem.schema.json` in the same change, with a description. A new field of metadata goes there too, and to the table of <<problem>>, and so does a pending field, whose description starts with `Pending (` and its issue; when the judge uses it, its description loses that start.
+* A new field, or a new option of a field, goes to `problem.schema.json` in the same change, with a description, and to the table of <<problem>> with its status. The description of a pending field that the judge ignores starts with `Pending (` and its issues, and the one of an ignored or unknown field with `Metadata:`. When the judge uses a field, its description loses that start, and its status becomes supported.
 * `frontend/tests/test_schemas.py` (`make test-quick` in `frontend/`, with `jsonschema` in its `TEST_DEPS`) checks that the schema has the fields of the judge (`PROBLEM_FIELDS` and `TEST_FIELDS`) and no other besides the metadata and the pending fields, their options, the bounds of the points (`vyg.MAX_POINTS`), the languages of VygOJ, and the tools of the backend, and that it accepts and rejects a few examples.
 * Editors and validators read the schema of the `main` branch by its URL (its `$id`), so a change reaches them when it is pushed to `main`.
