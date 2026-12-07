@@ -558,6 +558,21 @@ tab-control {
   &.mine[data-status] {
     border-color: var(--user-test);
   }
+
+  /* Hidden test cases have diagonal stripes of the color of their text over the color of their
+     result, so they keep it, and the size of the tabs does not change. After the rules of the
+     results, whose background shorthand would remove the stripes */
+  &[data-hidden] {
+    background-image: repeating-linear-gradient(135deg, transparent 0 4px,
+      color-mix(in srgb, currentcolor 18%, transparent) 4px 6px);
+  }
+
+  /* Forced colors remove the stripes, so the border is dotted instead */
+  @media (forced-colors: active) {
+    &[data-hidden] {
+      border-style: dotted;
+    }
+  }
 }
 
 /* The test cases that the problem requires of the user and they have not written yet: buttons

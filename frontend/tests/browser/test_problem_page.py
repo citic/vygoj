@@ -50,6 +50,28 @@ def test_run_shows_the_verdicts(problem_page: Page, backend):
         expect(tabs.nth(index)).to_have_attribute('data-status', 'passed')
     expect(problem_page.locator('#test_verdict')).to_contain_text('Test case 1 verdict: passed')
 
+def test_hidden_test_cases_are_striped(page: Page, professor, course_repo, backend):
+    """ The tab of a hidden test case has diagonal stripes over the color of its result, and its
+    title tells that it is hidden; the visible ones have neither """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({
+        'tests': { '2:': { 'hidden': True } } }) })
+    log_in(page, professor)
+    page.goto('/problem/CI0112/sum')
+    editor_code(page)
+    tabs = page.locator('.test_cases [role="tab"]')
+    expect(tabs.nth(0)).not_to_have_attribute('data-hidden', 'true')
+    expect(tabs.nth(0)).to_have_attribute('title', 'Test case 1')
+    expect(tabs.nth(1)).to_have_attribute('data-hidden', 'true')
+    expect(tabs.nth(1)).to_have_attribute('title', 'Hidden test case 2')
+    stripes = 'repeating-linear-gradient'
+    assert stripes not in tabs.nth(0).evaluate('tab => getComputedStyle(tab).backgroundImage')
+    assert stripes in tabs.nth(1).evaluate('tab => getComputedStyle(tab).backgroundImage')
+    set_editor_code(page, CODE)
+    run(page)
+    assert len(backend.submissions) == 1
+    expect(tabs.nth(1)).to_have_attribute('data-status', 'passed')
+    assert stripes in tabs.nth(1).evaluate('tab => getComputedStyle(tab).backgroundImage')
+
 def test_failed_test_cases(problem_page: Page, backend):
     """ A wrong test case is marked failed, with its output next to the expected one """
     backend.answer = lambda submission: { 'status': 'wrong', 'passedTestCount': 1, 'results': [

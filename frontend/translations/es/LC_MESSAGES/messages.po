@@ -802,6 +802,10 @@ msgstr "Lo entrega el equipo del proveedor"
 msgid "Help"
 msgstr "Ayuda"
 
+#, python-format
+msgid "Hidden test case %(number)d"
+msgstr "Caso de prueba oculto %(number)d"
+
 msgid "Hide the password"
 msgstr "Ocultar la contraseña"
 

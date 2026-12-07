@@ -151,7 +151,11 @@
 {%- if tests %}
               <div class="tabs" role="tablist" aria-label="{{ _('Test cases') }}">
   {%- for test in tests %}
+    {%- if test.hidden %}
+                <button type="button" data-hidden="true" title="{{ _('Hidden test case %(number)d', number=loop.index) }}">{{ loop.index }}</button>
+    {%- else %}
                 <button type="button" title="{{ _('Test case %(number)d', number=loop.index) }}">{{ loop.index }}</button>
+    {%- endif %}
   {%- endfor %}
               </div>
 {%- endif %}
