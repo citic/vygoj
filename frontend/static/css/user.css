@@ -1,20 +1,10 @@
 @import url('site.css');
 @import url('form.css');
 
-/* Preferences of a logged user */
-.user_preferences {
-  & ul {
-    list-style: none;
-  }
-
-  /* Each font is written in itself; site.css sets --font-family for its data-font */
-  & label[data-font] {
-    font-family: var(--font-family);
-  }
-
-  & .hint {
-    color: var(--muted-text);
-  }
+/* Preferences of a logged user: each font is written in itself (site.css sets --font-family for
+   its data-font) */
+.user_preferences label[data-font] {
+  font-family: var(--font-family);
 }
 
 /* Login form for visitors */

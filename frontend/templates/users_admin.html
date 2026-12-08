@@ -8,7 +8,7 @@
         {#- Each section folds when its title is clicked, as the sections of the other pages #}
         <details id="login_methods">
           <summary><h2>{{ _('SSO providers') }}</h2></summary>
-          <p class="add"><a class="button confirm small" href="{{ url_for('add_sso_provider') }}" aria-label="{{ _('Add SSO provider') }}">+ {{ _('Add') }}</a></p>
+          <p class="add"><a class="button outline confirm small" href="{{ url_for('add_sso_provider') }}" aria-label="{{ _('Add SSO provider') }}">+ {{ _('Add') }}</a></p>
 {%- if it.providers %}
           <table class="data_table">
             <thead>
@@ -26,11 +26,11 @@
                 <td class="alias"><code>{{ provider.alias }}</code></td>
                 <td class="status">{{ it.statuses[provider.status] }}</td>
                 <td class="actions">
-                  <a class="button small confirm" href="{{ url_for('edit_sso_provider', alias=provider.alias) }}">{{ _('Edit') }}</a>
+                  <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('edit_sso_provider', alias=provider.alias) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit %(provider)s', provider=provider.name) }}">edit</a>
                   {#- Deleting changes data, so it is a POST with the CSRF token, confirmed by admin.js #}
                   <form method="post" action="{{ url_for('delete_sso_provider', alias=provider.alias) }}" data-confirm="{{ _('Delete the provider %(provider)s? Its users will not be able to log in with it.', provider=provider.name) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit" class="button danger small">{{ _('Delete') }}</button>
+                    <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ _('Delete') }}" aria-label="{{ _('Delete %(provider)s', provider=provider.name) }}">delete</button>
                   </form>
                 </td>
               </tr>
@@ -55,8 +55,8 @@
               </p>
               <p class="hint" id="users_file_hint">{{ _('A CSV or TSV file in UTF-8 with a row per user and the columns username and email, and optionally fullname, password, role, status, language, and font. Choose it or drop it here.') }}</p>
               <p class="examples">
-                <a class="button action small" href="/examples/users.csv" download>{{ _('CSV example') }}</a>
-                <a class="button action small" href="/examples/users.tsv" download>{{ _('TSV example') }}</a>
+                <a class="button outline action small" href="/examples/users.csv" download>{{ _('CSV example') }}</a>
+                <a class="button outline action small" href="/examples/users.tsv" download>{{ _('TSV example') }}</a>
               </p>
             </fieldset>
           </form>

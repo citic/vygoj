@@ -53,7 +53,7 @@
 {%- call(entry) macros.course_panel('prepared_courses', it.prepared_courses, it.selected_list == 'prepared_courses', _('No prepared courses yet: clone a professor repository with courses.'), it.courses_per_page) %}
 {%- call macros.course_entry(entry) %}
                         <a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('offer_course', name=entry.course.name) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer %(name)s in new sections', name=entry.course.name) }}">add_circle</a>
-                        <a class="enter" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+                        <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}
             {#- The sections that the professor offered, in the card of their course. Each section
@@ -73,14 +73,14 @@
 {%- endcall %}
 {%- endset %}
 {%- call macros.course_entry(entry, sections=sections) %}
-                        <a class="enter" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+                        <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}
 {%- endif %}
             {#- The courses where the user is enrolled, each one with their section and progress #}
 {%- call(entry) macros.course_panel('enrolled_courses', it.enrolled_courses, it.selected_list == 'enrolled_courses', _('You are not enrolled in any course yet: enroll in one of the available courses.'), it.courses_per_page) %}
 {%- call macros.course_entry(entry, it.progress[entry.course.name], macros.section_name(entry.sections[0].section)) %}
-                        <a class="enter" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+                        <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}
 {%- if it.available_courses %}
@@ -114,23 +114,36 @@
         </details>
         {#- The repos of the user, after their courses. static/js/user/repos.js fills them from
             GET /user/repo, and runs their jobs in the background: the zips and the push of the
-            student repo, and the clones and pulls of the professor repos #}
+            student repo, and the clones and pulls of the professor repos. The SSH key, shared by
+            the repos, is a card above them. Professors see their two kinds of repos in tabs, which
+            remember the last one chosen; students see only their student repo #}
         <details id="repositories" class="repositories" open data-csrf-token="{{ csrf_token() }}" data-close="{{ _('Close') }}">
           <summary><h2>{{ _('Repositories') }}</h2></summary>
-          {#- The SSH key is shared by the student repo and the professor repos #}
-          <p id="ssh_key" class="repo_line">
-            <label for="repo_key">{{ _('SSH key') }}</label>
-            <input type="text" id="repo_key" class="repo_key" readonly>
-            {#- An icon: content_copy, and check for a moment after copying #}
-            <button type="button" class="button small neutral material-symbols-outlined" id="copy_key" title="{{ _('Copy the SSH key') }}" aria-label="{{ _('Copy the SSH key') }}" data-done="{{ _('Copied') }}" disabled>content_copy</button>
+          <section id="ssh_key" class="key_card">
+            <span class="symbol material-symbols-outlined" aria-hidden="true">key</span>
+            <h3><label for="repo_key">{{ _('SSH key') }}</label></h3>
+            <p class="repo_line">
+              <input type="text" id="repo_key" class="repo_key" readonly>
+              {#- An icon: content_copy, and check for a moment after copying #}
+              <button type="button" class="small quiet neutral material-symbols-outlined" id="copy_key" title="{{ _('Copy the SSH key') }}" aria-label="{{ _('Copy the SSH key') }}" data-done="{{ _('Copied') }}" disabled>content_copy</button>
+            </p>
 {%- if professor %}
-            <small>{{ _('Add this public key to your repositories in your Git host (e.g. a deploy key in GitHub): with write access to the origin of your student repository, and read access to your professor repositories.') }}</small>
+            <p class="hint">{{ _('Add this public key to your repositories in your Git host (e.g. a deploy key in GitHub): with write access to the origin of your student repository, and read access to your professor repositories.') }}</p>
 {%- else %}
-            <small>{{ _('Add this public key to the origin of your student repository in your Git host with write access (e.g. a deploy key in GitHub).') }}</small>
+            <p class="hint">{{ _('Add this public key to the origin of your student repository in your Git host with write access (e.g. a deploy key in GitHub).') }}</p>
 {%- endif %}
-          </p>
-          <fieldset id="student_repo" class="repo">
-            <legend>{{ _('Student repository') }}</legend>
+          </section>
+{%- if professor %}
+          <tab-control class="repo_tabs">
+            <div class="tabs" role="tablist" aria-label="{{ _('Kinds of repositories') }}">
+              <button type="button" id="student_repo_tab" role="tab" aria-controls="student_repo" aria-selected="true">{{ _('Student repository') }}</button>
+              <button type="button" id="professor_repos_tab" role="tab" aria-controls="professor_repos" aria-selected="false">{{ _('Professor repositories') }}</button>
+            </div>
+{%- endif %}
+          <section id="student_repo" class="repo"{% if professor %} role="tabpanel" aria-labelledby="student_repo_tab"{% else %} aria-labelledby="student_repo_title"{% endif %}>
+{%- if not professor %}
+            <h3 id="student_repo_title">{{ _('Student repository') }}</h3>
+{%- endif %}
             <p class="repo_line">
               <span id="repo_info" class="repo_info">{{ _('Loading...') }}</span>
               {#- A zip with the last version of each solution, and a zip with a copy of the repo
@@ -138,42 +151,42 @@
                   its zip, says Generating... meanwhile, and then downloads it, until it expires or
                   the repo gets a new version (data-state: generate, running, or download) #}
               <span class="repo_actions">
-                <button type="button" class="button confirm" data-job="solutions" data-running="{{ _('Generating...') }}" data-download="{{ _('Download last solutions') }}" data-url="{{ url_for('get_repo_zip', kind='solutions') }}" disabled>{{ _('Generate last solutions') }}</button>
-                <button type="button" class="button confirm" data-job="history" data-running="{{ _('Generating...') }}" data-download="{{ _('Download solution history') }}" data-url="{{ url_for('get_repo_zip', kind='history') }}" disabled>{{ _('Generate solution history') }}</button>
+                <button type="button" class="button outline confirm" data-job="solutions" data-running="{{ _('Generating...') }}" data-download="{{ _('Download last solutions') }}" data-url="{{ url_for('get_repo_zip', kind='solutions') }}" disabled>{{ _('Generate last solutions') }}</button>
+                <button type="button" class="button outline confirm" data-job="history" data-running="{{ _('Generating...') }}" data-download="{{ _('Download solution history') }}" data-url="{{ url_for('get_repo_zip', kind='history') }}" disabled>{{ _('Generate solution history') }}</button>
               </span>
             </p>
             <p class="repo_line">
               <label for="repo_origin">{{ _('Origin') }}</label>
               <input type="text" id="repo_origin" maxlength="256" placeholder="git@github.com:user/repo.git" spellcheck="false" autocomplete="off">
-              <button type="button" class="button confirm" id="set_origin" disabled>{{ _('Set origin') }}</button>
-              <button type="button" class="button action" data-job="push" data-running="{{ _('Pushing...') }}" disabled>{{ _('Push') }}</button>
-              <small>{{ _('Set the SSH URL of an empty repo of yours as origin, and press Push. Each Push sends your new solutions; nothing is brought from the origin.') }}</small>
+              <button type="button" class="button outline confirm" id="set_origin" disabled>{{ _('Set origin') }}</button>
+              <button type="button" class="button outline action" data-job="push" data-running="{{ _('Pushing...') }}" disabled>{{ _('Push') }}</button>
+              <small class="hint">{{ _('Set the SSH URL of an empty repo of yours as origin, and press Push. Each Push sends your new solutions; nothing is brought from the origin.') }}</small>
             </p>
             {#- Log of the repo: the state of its jobs and the result of the last action, each one
                 with an icon of its category (message_log of site.css) #}
             <ul id="repo_messages" class="message_log" role="status" aria-live="polite"></ul>
-          </fieldset>
+          </section>
 {%- if professor %}
           {#- The repos where the professor writes their courses, which the judge only reads. Each
               line has the URL of a repo and its button, Clone until the repo has a clone, and Pull
               then, which say Cloning... or Pulling... while their job runs. repos.js makes a line
               per repo from the template, and an empty one with Add repository #}
-          <fieldset id="professor_repos" class="repo">
-            <legend>{{ _('Professor repositories') }}</legend>
+          <section id="professor_repos" class="repo" role="tabpanel" aria-labelledby="professor_repos_tab" hidden>
             <ul id="professor_repo_list" class="repo_list"></ul>
             <template id="professor_repo_template">
               <li class="repo_line">
                 <label>{{ _('Repository') }}</label>
                 <input type="text" maxlength="256" placeholder="git@github.com:user/courses.git" spellcheck="false" autocomplete="off">
-                <button type="button" class="button action" data-clone="{{ _('Clone') }}" data-pull="{{ _('Pull') }}" data-cloning="{{ _('Cloning...') }}" data-pulling="{{ _('Pulling...') }}" disabled>{{ _('Clone') }}</button>
+                <button type="button" class="button outline action" data-clone="{{ _('Clone') }}" data-pull="{{ _('Pull') }}" data-cloning="{{ _('Cloning...') }}" data-pulling="{{ _('Pulling...') }}" disabled>{{ _('Clone') }}</button>
               </li>
             </template>
             <p class="repo_line">
-              <button type="button" class="button confirm small" id="add_repo">{{ _('Add repository') }}</button>
-              <small>{{ _('Write the SSH URL of each repository with courses, and press Clone. The judge reads the courses listed in the vygoj.json or vygoj.yaml file of its main branch, which appear in My prepared courses. After you change the repository, press Pull.') }}</small>
+              <button type="button" class="button outline confirm small" id="add_repo">{{ _('Add repository') }}</button>
+              <small class="hint">{{ _('Write the SSH URL of each repository with courses, and press Clone. The judge reads the courses listed in the vygoj.json or vygoj.yaml file of its main branch, which appear in My prepared courses. After you change the repository, press Pull.') }}</small>
             </p>
             <ul id="professor_messages" class="message_log" role="status" aria-live="polite"></ul>
-          </fieldset>
+          </section>
+          </tab-control>
 {%- endif %}
         </details>
 {%- else %}

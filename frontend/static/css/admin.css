@@ -1,17 +1,9 @@
 @import url('site.css');
 @import url('form.css');
 
-/* Forms of an SSO provider and of a user: hints and errors below their fields */
+/* Forms of an SSO provider and of a user (form.css): the registration data of a provider, the
+   colors of the statuses of a user, and the fields that cannot change in gray */
 :is(.sso_provider, .user_admin) {
-  & .hint {
-    color: gray;
-  }
-
-  & fieldset ul {
-    padding: 0;
-    list-style: none;
-  }
-
   & .checkbox {
     margin: 1rem 0 0;
   }
@@ -36,7 +28,7 @@
 
 /* SSO providers and users in tables of data (site.css). Aliases, usernames, and emails have no
    spaces, so they break anywhere to fit narrow screens. The status of each provider gets the
-   color of its data-status, and suspended users are grayed out. The actions of users are quiet
+   color of its data-status, and suspended users are grayed out. The actions are quiet
    icon buttons (form.css), on one line */
 .users_admin {
   & :is(.provider .alias, .user .username, .user .email) {
@@ -48,7 +40,7 @@
     margin: 0;
   }
 
-  & .user .actions {
+  & :is(.provider, .user) .actions {
     white-space: nowrap;
   }
 
@@ -125,10 +117,6 @@
 
     & p {
       margin: 0;
-    }
-
-    & .hint {
-      color: gray;
     }
 
     & .file {

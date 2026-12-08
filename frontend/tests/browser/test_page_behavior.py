@@ -278,6 +278,38 @@ def test_repositories_section(page: Page, student):
     with app.app_context():
         assert StudentRepo(student.username).origin() == 'git@github.com:ann/solutions.git'
 
+def test_repositories_of_a_professor_in_tabs(page: Page, professor, student):
+    """ A professor sees their student repo and their professor repos in tabs, which remember the
+    one chosen last; a student sees only their student repo, without tabs """
+    log_in(page, professor)
+    page.goto('/')
+    expect(page.locator('#ssh_key')).to_be_visible()
+    expect(page.locator('#student_repo')).to_be_visible()
+    expect(page.locator('#professor_repos')).to_be_hidden()
+    page.click('#professor_repos_tab')
+    expect(page.locator('#professor_repos')).to_be_visible()
+    expect(page.locator('#student_repo')).to_be_hidden()
+    page.reload()
+    expect(page.locator('#professor_repos')).to_be_visible()
+    expect(page.locator('#professor_repos_tab')).to_have_attribute('aria-selected', 'true')
+    page.context.clear_cookies()
+    log_in(page, student)
+    page.goto('/')
+    expect(page.locator('#repositories tab-control')).to_have_count(0)
+    expect(page.locator('#student_repo')).to_be_visible()
+    expect(page.locator('#student_repo h3')).to_have_text('Student repository')
+
+def test_selected_tab_keeps_its_border_under_the_pointer(page: Page, professor):
+    """ The tabs of the lists of courses and of the repos hide their border under the pointer,
+    but the selected one keeps it, open to its panel """
+    log_in(page, professor)
+    page.goto('/')
+    for tabs in ('#course_lists', '#repositories'):
+        tab = f'{tabs} [role="tab"][aria-selected="true"]'
+        page.hover(tab)
+        color = page.eval_on_selector(tab, 'tab => getComputedStyle(tab).borderTopColor')
+        assert color != 'rgba(0, 0, 0, 0)', tab
+
 def test_repositories_section_warns_about_a_full_repo(page: Page, student):
     """ The Repositories section warns the user whose student repo is near full that their runs
     will not be saved when it is full, and that they are not saved when it is full """

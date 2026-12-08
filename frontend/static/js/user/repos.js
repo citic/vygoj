@@ -5,6 +5,7 @@
 // they end, so a job that runs keeps its button disabled after a reload, or in other browsers.
 // Done zips are downloaded from their links
 
+import '../components/tab-control.js';
 import _ from '../i18n.js';
 import { formatBytes } from '../site.js';
 
@@ -237,23 +238,23 @@ class MessageLog {
 
 // The student repo: its info, the zips, the origin, and Push
 class StudentRepoPanel {
-  constructor(section, fieldset) {
+  constructor(section, panel) {
     // The section of the repos, which loads their state and sends the requests // RepoSection
     this.section = section;
     // Text with the versions of the repo // HTMLSpanElement
-    this.info = fieldset.querySelector('#repo_info');
+    this.info = panel.querySelector('#repo_info');
     // URL of the remote of the user // HTMLInputElement
-    this.origin = fieldset.querySelector('#repo_origin');
+    this.origin = panel.querySelector('#repo_origin');
     // Button that saves the origin // HTMLButtonElement
-    this.setOrigin = fieldset.querySelector('#set_origin');
+    this.setOrigin = panel.querySelector('#set_origin');
     // Messages of the jobs and of the last action // MessageLog
-    this.messages = new MessageLog(fieldset.querySelector('#repo_messages'), section.closeLabel);
+    this.messages = new MessageLog(panel.querySelector('#repo_messages'), section.closeLabel);
     // Origin stored in the repo, to tell whether the field changed // string
     this.savedOrigin = '';
     // Whether the repo has versions, which the zips need // boolean
     this.hasVersions = false;
     // Buttons that start the jobs, by their data-job // HTMLButtonElement[]
-    this.jobButtons = [...fieldset.querySelectorAll('[data-job]')];
+    this.jobButtons = [...panel.querySelectorAll('[data-job]')];
     // The labels of the buttons when idle, written by the template in the language of the page
     this.jobButtons.forEach((button) => { button.dataset.idle = button.textContent; });
     // Hosts that the server accepts in the origin, for the error message // string[]
@@ -396,17 +397,17 @@ class StudentRepoPanel {
 // The professor repos: a line per repo with its URL and its Clone or Pull button, and new lines
 // that Add repository makes, which become repos when their button is pressed
 class ProfessorRepoPanel {
-  constructor(section, fieldset) {
+  constructor(section, panel) {
     // The section of the repos, which loads their state and sends the requests // RepoSection
     this.section = section;
     // The lines of the repos // HTMLUListElement
-    this.list = fieldset.querySelector('#professor_repo_list');
+    this.list = panel.querySelector('#professor_repo_list');
     // Template of the line of a repo, with the texts in the language of the page
-    this.template = fieldset.querySelector('#professor_repo_template'); // HTMLTemplateElement
+    this.template = panel.querySelector('#professor_repo_template'); // HTMLTemplateElement
     // Button that adds an empty line for a new repo // HTMLButtonElement
-    this.addButton = fieldset.querySelector('#add_repo');
+    this.addButton = panel.querySelector('#add_repo');
     // Messages of the jobs and of the last action // MessageLog
-    this.messages = new MessageLog(fieldset.querySelector('#professor_messages'), section.closeLabel);
+    this.messages = new MessageLog(panel.querySelector('#professor_messages'), section.closeLabel);
     // Lines of the repos that the server has, by id // Map<number, {item, input, button, repo}>
     this.lines = new Map();
     // Ids of the repos whose job was running in the last state // Set<number>
@@ -605,7 +606,29 @@ class RepoSection {
   }
 }
 
+// Key of localStorage with the id of the panel of repos that the professor chose last
+const TAB_KEY = 'home:repos';
+
+// The tabs of the two kinds of repos of a professor start with the one chosen last, if any, and
+// remember the one that they choose
+function rememberRepoTab(tabControl) {
+  const chosen = window.localStorage.getItem(TAB_KEY);
+  const index = tabControl.panels.findIndex(({ id }) => id === chosen);
+  if (index >= 0) {
+    tabControl.selectedIndex = index;
+  }
+  tabControl.addEventListener('change', ({ target }) => {
+    if (target === tabControl) {
+      window.localStorage.setItem(TAB_KEY, tabControl.panelOf(tabControl.selectedIndex).id);
+    }
+  });
+}
+
 const details = document.getElementById('repositories');
 if (details) {
   new RepoSection(details).load();
+  const tabControl = details.querySelector('tab-control');
+  if (tabControl) {
+    rememberRepoTab(tabControl);
+  }
 }

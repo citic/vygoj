@@ -68,8 +68,11 @@
   }
 }
 
-/* Repositories section of the home page (static/js/user/repos.js): the SSH key of the user with
-   its Copy button, and the fieldsets of the repos. Lines wrap on narrow screens */
+/* Repositories section of the home page (static/js/user/repos.js): the SSH key of the user in a
+   card above the repos, and the repos, each one a card as the ones of the courses: the student
+   repo alone for students, or in tabs with the professor repos for professors (below the tabs of
+   the lists of courses). Their buttons are outlined (form.css), and their lines wrap on narrow
+   screens */
 .repositories {
   & .repo_line {
     display: flex;
@@ -105,37 +108,101 @@
     font-size: 0.85em;
   }
 
-  /* Icon buttons, e.g. copy the key. Buttons inherit the font of the page (form.css), the icons
-     need theirs */
-  & .material-symbols-outlined {
-    min-width: auto;
-    padding: 4px 6px;
-    font-family: "Material Symbols Outlined", sans-serif;
-    font-size: 1.25rem;
-    line-height: 1;
-  }
-
-  & small {
+  & .hint {
     flex: 1 1 100%;
-    color: var(--muted-text);
+    margin: 0;
   }
 
   /* A zip ready to download delivers a result, so its button takes the action color */
-  & button[data-state="download"] {
-    background-color: var(--action-bg);
-  }
-
-  & > .repo_line {
-    margin-bottom: 1rem;
+  & .repo_actions button[data-state="download"] {
+    --effect: var(--action-bg);
   }
 }
 
-/* A repo of the Repositories section: the student repo (a line with its info and the buttons of
-   its zips, a line with its origin and Push, and the messages of its jobs), or the professor repos
-   (a line per repo with its URL and its Clone or Pull button, the Add repository button, and the
-   messages of their jobs) */
+/* The SSH key of the user: the icon of a key at the left of the title, the key with its Copy
+   button, and what to do with it, below the icon on narrow screens, and at its right where the
+   window has room */
+.key_card {
+  display: grid;
+  grid-template:
+    "symbol title" auto
+    "key key" auto
+    "hint hint" auto / auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.375rem 0.875rem;
+  margin-bottom: 1rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+
+  & > .symbol {
+    grid-area: symbol;
+    align-self: start;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--label-color) 12%, transparent);
+    color: var(--label-color);
+    font-size: 1.75rem;
+  }
+
+  & h3 {
+    grid-area: title;
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font-size: 1.1rem;
+  }
+
+  & h3 label {
+    color: inherit;
+    font-weight: 600;
+  }
+
+  /* The key shortens, so Copy stays at its right */
+  & .repo_line {
+    grid-area: key;
+    flex-wrap: nowrap;
+  }
+
+  & .hint {
+    grid-area: hint;
+  }
+
+  & .repo_key {
+    flex: 1 1 auto;
+  }
+
+  @media (width >= 640px) {
+    grid-template:
+      "symbol title" auto
+      "symbol key" auto
+      "symbol hint" auto / auto minmax(0, 1fr);
+  }
+}
+
+/* A repo of the Repositories section, a card: the student repo (a line with its info and the
+   buttons of its zips, a line with its origin and Push, and the messages of its jobs), or the
+   professor repos (a line per repo with its URL and its Clone or Pull button, the Add repository
+   button, and the messages of their jobs). The student repo of a student has its title */
 .repo {
+  display: grid;
   gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+
+  &[hidden] {
+    display: none;
+  }
+
+  & h3 {
+    margin: 0;
+    padding: 0;
+    background: none;
+    color: inherit;
+    font-size: 1.1rem;
+  }
 
   & .repo_list {
     display: grid;
@@ -222,10 +289,6 @@
     & button[hidden] {
       display: none;
     }
-  }
-
-  & .hint {
-    color: gray;
   }
 
   & .actions {
@@ -614,15 +677,13 @@
     background-color: Canvas;
   }
 
+  /* Enter is an outline button (form.css) with the arrow of the pages, which looks hovered
+     while the pointer is on any part of the header */
   & .enter {
     display: inline-flex;
     align-items: center;
+    min-width: auto;
     padding: 0.25rem 0.25rem 0.25rem 0.75rem;
-    border: 1px solid var(--toolbar-border);
-    border-radius: 0.375rem;
-    background-color: Canvas;
-    color: var(--label-color);
-    font-weight: 600;
     white-space: nowrap;
 
     & .symbol {
@@ -631,11 +692,9 @@
     }
   }
 
-  & .enter:focus-visible,
   & > header:hover .enter {
-    border-color: var(--label-color);
-    background-color: color-mix(in srgb, var(--label-color) 8%, Canvas);
-    text-decoration: none;
+    border-color: currentcolor;
+    background: color-mix(in srgb, var(--effect) 8%, Canvas);
   }
 
   & .enter::after {
@@ -1003,7 +1062,7 @@
    courses, and the search of the selected list at the right of the tabs. The tabs are lighter
    than the ones of the problem page: only the selected one has a border, open to the line above
    the list */
-.course_lists tab-control {
+:is(.course_lists, .repositories) tab-control {
   & > [role="tablist"] {
     gap: 0.25rem;
     max-height: none;
@@ -1022,7 +1081,7 @@
     font-size: 0.95rem;
   }
 
-  & > [role="tablist"] > button:hover {
+  & > [role="tablist"] > button:hover:not([aria-selected="true"]) {
     border-color: transparent;
     color: var(--label-color);
   }
@@ -1060,6 +1119,33 @@
     border: none;
     border-top: 1px solid var(--toolbar-border);
     border-radius: 0;
+  }
+}
+
+/* The tabs of the repos of a professor open to the card of the selected repo. On narrow screens
+   they are smaller, so both fit in a row, and they scroll if they still do not */
+.repositories tab-control {
+  & > [role="tablist"] {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  @media (width < 640px) {
+    & [role="tab"] {
+      padding-inline: 0.5rem;
+      font-size: 0.875rem;
+    }
+  }
+
+  & [role="tab"][aria-selected="true"] {
+    border-color: var(--card-border);
+    border-bottom-color: Canvas;
+  }
+
+  & > [role="tabpanel"] {
+    padding: 1rem;
+    border: 1px solid var(--card-border);
+    border-radius: 0 0.5rem 0.5rem;
   }
 }
 

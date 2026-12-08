@@ -577,6 +577,10 @@ msgid "Delete"
 msgstr "Eliminar"
 
 #, python-format
+msgid "Delete %(provider)s"
+msgstr "Eliminar %(provider)s"
+
+#, python-format
 msgid "Delete %(username)s"
 msgstr "Eliminar a %(username)s"
 
@@ -683,6 +687,10 @@ msgstr ""
 
 msgid "Edit"
 msgstr "Editar"
+
+#, python-format
+msgid "Edit %(provider)s"
+msgstr "Editar %(provider)s"
 
 #, python-format
 msgid "Edit %(username)s"
@@ -871,6 +879,9 @@ msgstr "Ocupa %(size)s de sus %(limit)s."
 #, python-format
 msgid "It took %(seconds)s s"
 msgstr "Tardó %(seconds)s s"
+
+msgid "Kinds of repositories"
+msgstr "Tipos de repositorios"
 
 msgid "Language"
 msgstr "Idioma"

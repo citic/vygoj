@@ -26,11 +26,9 @@ Monospace:
   /* Colors as light-dark(light, dark), chosen by the color-scheme above */
   --surface: light-dark(rgb(248 248 248), rgb(38 38 38));
   --surface-alt: light-dark(rgb(228 227 227), rgb(58 58 58));
-  --form-bg: light-dark(#f3f3f3, rgb(30 30 30));
 
   /* Background of the fields that users cannot edit (readonly), so they look different */
   --readonly-bg: light-dark(rgb(228 228 228), rgb(55 55 55));
-  --form-shadow: light-dark(#ebebeb, transparent);
   --button-shadow: light-dark(#dadada, black);
 
   /* Shades over the background of buttons under the pointer and pressed (form.css). They darken
@@ -48,7 +46,7 @@ Monospace:
   --neutral-bg: #616161;
 
   /* Red of the texts of errors (--error is for borders and icons): darker in the light scheme and
-     lighter in the dark one, for a contrast of 5:1 at least on --surface and --form-bg */
+     lighter in the dark one, for a contrast of 5:1 at least on --surface and Canvas */
   --error-text: light-dark(color-mix(in srgb, var(--danger-bg) 85%, black),
     color-mix(in srgb, var(--error) 75%, white));
   --border: light-dark(black, gray);
@@ -544,19 +542,79 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
-/* Tables of data of the pages (format below): on narrow screens their cells wrap their text and
-   grow downward instead of widening the page, and their headers start at the same edge as their
-   data. Cells of long words without spaces (emails, codes) need overflow-wrap: anywhere */
+/* Versions of the processes, above the footer, in a monospace font that aligns their columns */
+.versions {
+  inset: auto 0 2.5rem;
+  margin: 0 auto;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+
+  /* The text of the footer is white, but the table is on the surface of the page */
+  color: var(--label-color);
+  background-color: var(--surface);
+  box-shadow: 0 3px 5px grey;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: smaller;
+
+  & caption {
+    font-weight: bold;
+    text-align: left;
+  }
+
+  & th, & td {
+    padding: 0 0.5rem 0 0;
+    text-align: left;
+    white-space: nowrap;
+  }
+}
+
+/* Tables of data of the pages, quiet as the sections of the courses of the home page: a thin
+   frame as the cards of the courses, light lines between the rows, which a light tint marks under
+   the pointer, the names of the columns in small gray capitals, and the headers of the rows
+   (e.g. the identifier of a user) in the color of the site. On narrow screens their cells wrap
+   their text and grow downward instead of widening the page. Cells of long words without spaces
+   (emails, codes) need overflow-wrap: anywhere */
 .data_table {
   max-width: 100%;
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
 
   /* Below a search, the table spans its width (see .list_search) */
   .list_search ~ & {
     width: 100%;
   }
 
-  & th {
+  & :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--toolbar-border) 70%, transparent);
     text-align: start;
+    vertical-align: middle;
+  }
+
+  & tbody > tr:last-child > * {
+    border-bottom: none;
+  }
+
+  & tbody > tr:hover {
+    background-color: color-mix(in srgb, var(--label-color) 4%, transparent);
+  }
+
+  & thead th {
+    padding-block: 0.625rem 0.5rem;
+    border-bottom-color: var(--toolbar-border);
+    color: var(--muted-text);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  & tbody th {
+    color: var(--label-color);
+    font-weight: 600;
   }
 
   /* Headers of the columns that sort the rows (macros.html), on one line where the screen has
@@ -629,38 +687,12 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
-/* Versions of the processes, above the footer, in a monospace font that aligns their columns */
-.versions {
-  inset: auto 0 2.5rem;
-  margin: 0 auto;
-  padding: 0.5rem 1rem;
-  border: 1px solid var(--border);
-
-  /* The text of the footer is white, but the table is on the surface of the page */
-  color: var(--label-color);
-  background-color: var(--surface);
-  box-shadow: 0 3px 5px grey;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: smaller;
-
-  & caption {
-    font-weight: bold;
-    text-align: left;
-  }
-
-  & th, & td {
-    padding: 0 0.5rem 0 0;
-    text-align: left;
-    white-space: nowrap;
-  }
-}
-
-/* Tables of data of every page: headers of columns with the color of the site, headers of rows on
-   a gray surface, and data rows that alternate their background, so the eye can follow a row.
-   Pages mark their tables with the data_table class; tables of problem statements, written by
-   course authors, have no such class, so they are selected inside the statement, except the ones
-   that Asciidoctor uses to lay out admonitions (NOTE, TIP...) and blocks (grid=none) */
-:is(.data_table, .statement table:not(.admonitionblock *, .grid-none)) {
+/* Tables of problem statements, written by course authors: a grid with the headers of the columns
+   in the color of the site, headers of rows on a gray surface, and data rows that alternate their
+   background, so the eye can follow a row in tables of any shape. They have no class, so they are
+   selected inside the statement, except the ones that Asciidoctor uses to lay out admonitions
+   (NOTE, TIP...) and blocks (grid=none) */
+.statement table:not(.admonitionblock *, .grid-none) {
   border-collapse: collapse;
 
   & :is(th, td) {

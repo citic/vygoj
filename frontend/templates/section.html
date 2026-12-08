@@ -77,7 +77,7 @@
           </fieldset>
           <p class="actions">
             {{ it.form.save(class="button confirm", value=_('Save') if it.section else _('Offer')) }}
-            <a class="cancel button reject" href="{{ url_for('get_index') }}" data-confirm="{{ _('Leave the form? The changes will be lost.') }}">{{ _('Cancel') }}</a>
+            <a class="cancel button outline reject" href="{{ url_for('get_index') }}" data-confirm="{{ _('Leave the form? The changes will be lost.') }}">{{ _('Cancel') }}</a>
           </p>
         </form>
       </main>

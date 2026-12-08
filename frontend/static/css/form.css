@@ -1,4 +1,11 @@
-/* Adapted from https://www.sanwebe.com/2014/08/css-html-forms-designs */
+/* Forms of the site, quiet as the cards of the courses of the home page: each fieldset is a card
+   with its title on its top border, its fields have thin borders, and the main action of the form
+   is the only filled button (the others are outline buttons, below) */
+
+/* The names of the fields, not the ones of their options (lists of radio buttons or checkboxes) */
+fieldset > label {
+  font-weight: 600;
+}
 
 /* Space between the fields of a form. Only in fieldsets: labels elsewhere, such as the ones of
    the editors in the problem page, are not form fields */
@@ -6,15 +13,29 @@ fieldset label:not(:first-of-type) {
   margin-top: 1rem;
 }
 
+/* Fields with the thin border of the frame of the cards, which a ring of the color of the site
+   marks while they have the focus of the keyboard */
 input,
 textarea,
-fieldset,
 fieldset select {
-  border: 1px solid #c2c2c2;
-  box-shadow: 1px 1px 4px var(--form-shadow);
-  border-radius: 3px;
   padding: 7px;
+  border: 1px solid var(--card-border);
+  border-radius: 0.375rem;
   font: inherit;
+}
+
+:is(input, textarea, select):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--label-color) 60%, transparent);
+}
+
+/* The button of file fields (e.g. Import users) in the font of the site, as the other buttons */
+input[type="file"]::file-selector-button {
+  font: inherit;
+}
+
+/* Radio buttons and checkboxes in the color of the site */
+input:is([type="radio"], [type="checkbox"]) {
+  accent-color: var(--label-color);
 }
 
 /* Fields of one line in fieldsets (text, number, date, and lists of options) are as high as a line
@@ -33,25 +54,40 @@ textarea[readonly] {
   background-color: var(--readonly-bg);
 }
 
+/* A fieldset is a card as the ones of the courses, and its lists of options (WTForms writes them
+   as lists) have no bullets */
 fieldset {
-  padding: 1rem;
-  margin: 1rem 0;
   display: flex;
   flex-direction: column;
-  background-color: var(--form-bg);
+  margin: 1rem 0;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+
+  & ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+/* Titles of the fieldsets, on their top border, with the color of the headings of the site
+   (--label-color is lighter in the dark scheme, so they stand out from the background) */
+legend {
+  padding: 0 0.25em;
+  color: var(--label-color);
+  font-weight: 600;
+}
+
+/* Hints of the forms, e.g. below a field (form_field of macros.html): smaller and gray */
+.hint {
+  color: var(--muted-text);
+  font-size: 0.85rem;
 }
 
 /* Errors below the fields of every form (form_field of macros.html), readable in both schemes */
 .field_error {
   color: var(--error-text);
-}
-
-/* Titles of the fieldsets, with the color of the headings of the site (--label-color is lighter
-   in the dark scheme, so they stand out from the background) */
-legend {
-  padding: 0 0.25em;
-  font-weight: bold;
-  color: var(--label-color);
 }
 
 /* Forms whose fieldsets of options (radio buttons or checkboxes) are narrow, e.g. the preferences of a user and
@@ -149,6 +185,37 @@ a.button {
   line-height: 1;
   vertical-align: middle;
 
+  /* The effect colors are dark, so they are lighter on the dark background */
+  &:is(:hover, :focus-visible):not([disabled]) {
+    background: color-mix(in srgb, var(--effect) 15%, transparent);
+    color: light-dark(var(--effect), color-mix(in srgb, var(--effect) 55%, white));
+  }
+}
+
+/* Outlined buttons: the surface of the page with a thin border, and their text in the color of
+   the effect of their action, as Enter of the cards of the courses. Under the pointer and the
+   keyboard focus, the border takes that color and the surface a light tint of it. For actions
+   with text that sit among other content, so they do not draw more attention than it, and the
+   secondary actions of forms (Cancel, Logout): Enter of the cards of the courses, the repos of the
+   home page */
+:is(button, .button).outline {
+  --effect: var(--label-color);
+
+  border: 1px solid var(--toolbar-border);
+  border-radius: 0.375rem;
+  box-shadow: none;
+  background: Canvas;
+  color: light-dark(var(--effect), color-mix(in srgb, var(--effect) 55%, white));
+  font-weight: 600;
+
+  &:is(:hover, :focus-visible):not([disabled]) {
+    border-color: currentcolor;
+    background: color-mix(in srgb, var(--effect) 8%, Canvas);
+  }
+}
+
+/* The colors of the effects of the actions of quiet and outline buttons (see the colors above) */
+:is(button, .button):is(.quiet, .outline) {
   &.confirm {
     --effect: var(--confirm-bg);
   }
@@ -163,12 +230,6 @@ a.button {
 
   &.danger {
     --effect: var(--danger-bg);
-  }
-
-  /* The effect colors are dark, so they are lighter on the dark background */
-  &:is(:hover, :focus-visible):not([disabled]) {
-    background: color-mix(in srgb, var(--effect) 15%, transparent);
-    color: light-dark(var(--effect), color-mix(in srgb, var(--effect) 55%, white));
   }
 }
 

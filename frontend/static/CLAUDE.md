@@ -14,9 +14,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `user/`).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
-  Tables of data take the `data_table` class of `site.css` (headers of columns with the color
-  of the site, headers of rows marked with `<th scope="row">`, rows of alternate background),
-  which problem statements share for the tables of their authors. Tables of data that are
+  Tables of data take the `data_table` class of `site.css` (a thin frame as the cards of the
+  courses, light lines between the rows, names of the columns in small gray capitals, and headers
+  of rows marked with `<th scope="row">` in the color of the site); the tables of the authors of
+  problem statements keep a grid with colored headers. Tables of data that are
   searched, sorted, and split in pages in the server (`src/data_table.py`) have the
   `list_search` form above them and the `list_pages` navigation below them (`site.css`, macros
   of `macros.html`). `ListSearch` of `site.js` searches while the user types: it fetches the
@@ -30,7 +31,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   split their items in pages too (`PagedList` of `js/paged-list.js`), in an empty `list_pages`
   navigation whose `data-size` is the size of the pages, which the server sets
   (`COURSES_PER_PAGE`, `SECTIONS_PER_PAGE`). Search in the server only what the server splits in
-  pages: each search there is a query. Forms take the
+  pages: each search there is a query. Each fieldset of a form is a card as the ones of the
+  courses, with its `legend` as its title on its top border, and fields with thin borders (`form.css`);
+  hints below the fields take the `hint` class, and only the main action of a form (Save, Log in)
+  is a filled button: the others (Cancel, Logout) are `outline` buttons. Forms take the
   `fieldset_columns` class of `form.css` to place their fieldsets of radio buttons or checkboxes
   side by side when the window has space for them (the preferences and the form of a user for
   administrators).
@@ -47,7 +51,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   administrators, the courses and sections of the home page) are `quiet` buttons: only an icon of
   the Material Symbols font (`material-symbols-outlined`), gray, which takes the color of its
   effect class under the pointer, with its name in `title` and `aria-label`, so they do not draw
-  more attention than the data.
+  more attention than the data. Buttons with text among other content (the repos of the home
+  page, Enter of the cards of the courses, and the secondary actions of forms) are `outline`
+  buttons: the surface of the page with a thin border, and their text in the color of their
+  effect.
   Messages that a script keeps showing in a page (the state of jobs, the result of the last
   action) go in a `message_log` list of `site.css`: each `li` has a `data-category` (`success`,
   `info`, `warning`, `error`) and an icon of its category before its text, which keeps the
@@ -198,7 +205,7 @@ behavior of a page, doing what the user does.
     `data-category="error"`.
   - The shared variants of buttons and the shared layouts `data_table`, `list_search`, and
     `list_pages` (`site.css`) and `fieldset_columns` (`form.css`) are the only extra classes. Variants of buttons: `button` (a
-    link that looks like a button), `small`, `quiet` (an icon without background), and the
+    link that looks like a button), `small`, `quiet` (an icon without background), `outline` (a thin border), and the
     colors `confirm`, `action`, `reject`, `danger`, and `neutral` (`form.css`).
   - Kebab-case only for classes of external libraries (`material-symbols-outlined`).
   - Avoid styling by `id` and avoid `!important`.
