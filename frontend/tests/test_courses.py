@@ -536,9 +536,11 @@ def fixture_studying(client, student, course_repo):
     return client
 
 def test_enroll(studying, student, log_events):
-    """ A student enrolls in an open section, and sees the course """
+    """ A student enrolls in an open section, sees the course, and goes back to the list of
+    their enrolled courses in the home page """
     section_id = support.add_section(app)
-    assert enroll(studying, section_id).status_code == 302
+    response = enroll(studying, section_id)
+    assert response.status_code == 302 and response.location.endswith('/#enrolled_courses')
     assert enrollments() == [(student.id, section_id)]
     assert log_events('course_enroll')[0]['data'] == { 'section_id': section_id }
     assert studying.get('/course/CI0112').status_code == 200
@@ -554,7 +556,8 @@ def test_enroll_with_password(studying, student, log_events):
         db.session.commit()
         section_id = section.id
     enroll(studying, section_id)
-    enroll(studying, section_id, 'wrong')
+    # A failed enrollment goes back to the list of the available courses
+    assert enroll(studying, section_id, 'wrong').location.endswith('/#available_courses')
     enroll(studying, section_id, 'x' * 100000)
     assert enrollments() == []
     assert len(log_events('course_enroll_failed')) == 3

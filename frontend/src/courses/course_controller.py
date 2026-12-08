@@ -19,6 +19,10 @@ from users import Progress, User, has_role
 # Versions of a course kept in the cache of each worker: the last pull of the main branch of its
 # repo and the commits of its sections. The oldest one loaded is dropped first
 MAX_CACHED_VERSIONS = 8
+# Courses in each page of a list of the home page, and sections of a course beyond which its card
+# splits them in pages of this size, with a search (static/js/courses/courses.js)
+COURSES_PER_PAGE = 10
+SECTIONS_PER_PAGE = 10
 
 # The threads of a gunicorn worker share the cache of courses. The lock prevents two threads from
 # changing it at once
@@ -185,6 +189,8 @@ class CourseController:
             available = CourseController.section_entries(CourseSection.available_to(user_id))
         disk_report = DiskReport() if user_id and has_role('admin') else None
         report_severity, report_count = Reports.summary(disk_report) if disk_report else (None, 0)
+        lists = { 'prepared_courses': prepared, 'taught_courses': taught,
+            'enrolled_courses': enrolled, 'available_courses': available }
         it = {
             'user': user if user_id else None,
             'breadcrumbs': [
@@ -200,6 +206,12 @@ class CourseController:
                 for entry in enrolled},
             # Cards of the courses with the open sections where the user may enroll
             'available_courses': available,
+            # The id of the list of courses whose tab is selected: the first one with courses. The
+            # script of the page selects another one if the URL or the browser tells it
+            'selected_list': next((name for name, entries in lists.items() if entries),
+                'enrolled_courses'),
+            'courses_per_page': COURSES_PER_PAGE,
+            'sections_per_page': SECTIONS_PER_PAGE,
             # The student repos near full and the free space of the disk, which administrators are
             # warned about, None for other users
             'disk_report': disk_report,

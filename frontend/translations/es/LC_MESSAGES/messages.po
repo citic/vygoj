@@ -373,9 +373,6 @@ msgstr "Asistente"
 msgid "At least %(length)d characters"
 msgstr "Al menos %(length)d caracteres"
 
-msgid "Author"
-msgstr "Autor"
-
 msgid "Available courses"
 msgstr "Cursos disponibles"
 
@@ -540,14 +537,14 @@ msgstr "No se pudo leer su repositorio de estudiante."
 msgid "Could not run the solution: %(error)s"
 msgstr "No se pudo ejecutar la solución: %(error)s"
 
-msgid "Course"
-msgstr "Curso"
-
 #, python-format
 msgid "Course %(name)s offered in section %(numbers)s."
 msgid_plural "Course %(name)s offered in sections %(numbers)s."
 msgstr[0] "Curso %(name)s ofrecido en el grupo %(numbers)s."
 msgstr[1] "Curso %(name)s ofrecido en los grupos %(numbers)s."
+
+msgid "Courses"
+msgstr "Cursos"
 
 msgid "Create an account for users who are not registered in VygOJ"
 msgstr "Crear una cuenta a los usuarios que no están registrados en VygOJ"
@@ -612,9 +609,6 @@ msgstr ""
 
 msgid "Deleted"
 msgstr "Eliminado"
-
-msgid "Description"
-msgstr "Descripción"
 
 msgid "Diagnostics"
 msgstr "Diagnósticos"
@@ -694,6 +688,10 @@ msgstr "Editar"
 msgid "Edit %(username)s"
 msgstr "Editar a %(username)s"
 
+#, python-format
+msgid "Edit section %(number)s"
+msgstr "Editar el grupo %(number)s"
+
 msgid "Email"
 msgstr "Correo"
 
@@ -705,6 +703,10 @@ msgstr "Fecha de finalización"
 
 msgid "Enroll"
 msgstr "Matricular"
+
+#, python-format
+msgid "Enroll in section %(number)s"
+msgstr "Matricularse en el grupo %(number)s"
 
 msgid "Enrollment"
 msgstr "Inscripción"
@@ -899,6 +901,9 @@ msgstr "Modo claro"
 msgid "Line"
 msgstr "Línea"
 
+msgid "Lists of courses"
+msgstr "Listas de cursos"
+
 msgid "Loading..."
 msgstr "Cargando..."
 
@@ -1005,6 +1010,9 @@ msgstr "Aún no hay cursos preparados: clone un repositorio de docente con curso
 msgid "No reports"
 msgstr "Sin reportes"
 
+msgid "No section matches the search."
+msgstr "Ningún grupo coincide con la búsqueda."
+
 msgid ""
 "No solutions yet: each run of a problem saves a version in this "
 "repository."
@@ -1043,6 +1051,10 @@ msgstr "Ofrecer"
 #, python-format
 msgid "Offer %(name)s in a new section"
 msgstr "Ofrecer %(name)s en un grupo nuevo"
+
+#, python-format
+msgid "Offer %(name)s in new sections"
+msgstr "Ofrecer %(name)s en grupos nuevos"
 
 msgid "Optional, e.g. for an indefinite section."
 msgstr "Opcional, p. ej. para un grupo indefinido."
@@ -1115,8 +1127,15 @@ msgstr "Salida"
 msgid "Page %(page)d of %(pages)d"
 msgstr "Página %(page)d de %(pages)d"
 
+#, python-format
+msgid "Page %(page)s of %(pages)s"
+msgstr "Página %(page)s de %(pages)s"
+
 msgid "Pages"
 msgstr "Páginas"
+
+msgid "Pages of the sections"
+msgstr "Páginas de los grupos"
 
 msgid "Parts of the test case"
 msgstr "Partes del caso de prueba"
@@ -1298,6 +1317,9 @@ msgstr "Ámbitos"
 msgid "Search courses, e.g. CI0112"
 msgstr "Buscar cursos, p. ej. CI0112"
 
+msgid "Search sections, e.g. 2026-II"
+msgstr "Buscar grupos, p. ej. 2026-II"
+
 msgid "Search the contents, e.g. 2.3"
 msgstr "Buscar en el contenido, p. ej. 2.3"
 
@@ -1336,6 +1358,10 @@ msgstr "Números de grupo"
 
 msgid "Section numbers go from 001 to 999."
 msgstr "Los números de grupo van de 001 a 999."
+
+#, python-format
+msgid "Sections of %(name)s"
+msgstr "Grupos de %(name)s"
 
 msgid "Self-enrollment"
 msgstr "Autoinscripción"
@@ -1383,6 +1409,10 @@ msgstr "Mostrar la contraseña"
 msgid "Showing %(first)d to %(last)d of %(total)d"
 msgstr "Mostrando %(first)d a %(last)d de %(total)d"
 
+#, python-format
+msgid "Showing %(first)s to %(last)s of %(total)s"
+msgstr "Mostrando %(first)s a %(last)s de %(total)s"
+
 msgid "Shown in the login button, e.g. Universidad de Costa Rica"
 msgstr "Se muestra en el botón de ingreso, p. ej. Universidad de Costa Rica"
 
@@ -1427,9 +1457,6 @@ msgstr "Enunciado a la derecha"
 
 msgid "Statement on top"
 msgstr "Enunciado arriba"
-
-msgid "Statistics"
-msgstr "Estadísticas"
 
 msgid "Status"
 msgstr "Estado"
@@ -1934,8 +1961,9 @@ msgstr "Deshacer"
 msgid "Unpin %(column)s"
 msgstr "Soltar %(column)s"
 
-msgid "Update"
-msgstr "Actualizar"
+#, python-format
+msgid "Update section %(number)s"
+msgstr "Actualizar el grupo %(number)s"
 
 #, python-format
 msgid ""
@@ -2737,4 +2765,19 @@ msgstr ""
 #~ "El reporte de los backends no se"
 #~ " pudo leer: arranque el frontend de"
 #~ " nuevo con make."
+
+#~ msgid "Author"
+#~ msgstr "Autor"
+
+#~ msgid "Course"
+#~ msgstr "Curso"
+
+#~ msgid "Description"
+#~ msgstr "Descripción"
+
+#~ msgid "Statistics"
+#~ msgstr "Estadísticas"
+
+#~ msgid "Update"
+#~ msgstr "Actualizar"
 

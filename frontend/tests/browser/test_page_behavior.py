@@ -1,7 +1,9 @@
 """ Behavior of the pages in a browser, besides the problem page: the login, the searches while
-typing and the filters of lists, the progress of a course, the confirmations of actions, the form
-of the sections, the enrollment with a password, and the Repositories section of the home page """
+typing and the filters of lists, the tabs and pages of the lists of courses of the home page, the
+progress of a course, the confirmations of actions, the form of the sections, the enrollment with a
+password, and the Repositories section of the home page """
 import datetime
+import json
 import re
 
 from playwright.sync_api import Page, expect
@@ -122,19 +124,92 @@ def test_course_progress_weighs_points(page: Page, student, course_repo):
     expect(echo).to_have_attribute('data-graded', 'false')
 
 def test_lists_of_courses_filter(page: Page, student, course_repo):
-    """ The filter of a list of courses of the home page keeps the courses that contain its
-    words, or says that none does """
+    """ The search of the lists of courses of the home page keeps the courses of the selected list
+    that contain its words, or says that none does """
     assert course_repo
     support.add_section(app)
     log_in(page, student)
     page.goto('/')
     available = page.locator('#available_courses')
     expect(available.locator('.course_list > li').first).to_be_visible()
-    available.locator('input[type="search"]').fill('programming')
+    page.fill('#courses_search', 'programming')
     expect(available.locator('.course_list > li').first).to_be_visible()
-    available.locator('input[type="search"]').fill('chemistry')
+    page.fill('#courses_search', 'chemistry')
     expect(available.locator('.course_list > li').first).to_be_hidden()
     expect(available.locator(':scope > .empty')).to_be_visible()
+
+def test_lists_of_courses_tabs(page: Page, student, course_repo):
+    """ The home page shows the list of courses of the selected tab: the first one with courses,
+    the one of the URL, or the last one that the user chose. The search shows only for lists with
+    courses, and a course with few sections shows them all, without a search of its own """
+    assert course_repo
+    support.add_section(app)
+    log_in(page, student)
+    page.goto('/')
+    expect(page.locator('#available_courses')).to_be_visible()
+    expect(page.locator('#enrolled_courses')).to_be_hidden()
+    expect(page.locator('#available_courses .sections .list_search')).to_have_count(0)
+    page.click('#enrolled_courses_tab')
+    expect(page.locator('#enrolled_courses')).to_be_visible()
+    expect(page.locator('#available_courses')).to_be_hidden()
+    expect(page.locator('#courses_search')).to_be_hidden()
+    expect(page).to_have_url(re.compile(r'/#enrolled_courses$'))
+    page.goto('/')
+    expect(page.locator('#enrolled_courses')).to_be_visible()
+    page.goto('/#available_courses')
+    expect(page.locator('#available_courses')).to_be_visible()
+    expect(page.locator('#courses_search')).to_be_visible()
+
+def catalog_files(count: int) -> dict:
+    """ Return the files of the sample repo with count courses more, CI0201, CI0202... """
+    catalog = dict(support.SAMPLE_CATALOG)
+    for number in range(1, count + 1):
+        catalog[f'course{number}'] = { 'type': 'course', 'name': f'CI02{number:02d}',
+            'title': f'Course {number}', 'description': 'A course of the tests',
+            'languages': ['c'], 'contents': [] }
+    return { **support.SAMPLE_FILES, 'vygoj.json': json.dumps(catalog) }
+
+def test_lists_of_courses_in_pages(page: Page, professor, student, make_repo):
+    """ A list of courses shows ten of them at a time, and its search looks into every page """
+    make_repo(professor, catalog_files(11))
+    for name in ['CI0112'] + [f'CI02{number:02d}' for number in range(1, 12)]:
+        support.add_section(app, name)
+    log_in(page, student)
+    page.goto('/')
+    available = page.locator('#available_courses')
+    pages = available.locator(':scope > .list_pages')
+    expect(available.locator('.course_list > li')).to_have_count(12)
+    expect(available.locator('.course_list > li:visible')).to_have_count(10)
+    expect(pages).to_contain_text('Showing 1 to 10 of 12')
+    expect(pages.locator('.previous')).to_be_disabled()
+    pages.locator('.next').click()
+    expect(available.locator('.course_list > li:visible')).to_have_count(2)
+    expect(pages).to_contain_text('Page 2 of 2')
+    expect(pages.locator('.next')).to_be_disabled()
+    page.fill('#courses_search', 'ci0201')
+    expect(available.locator('.course_list > li:visible')).to_have_count(1)
+    expect(pages).to_be_hidden()
+
+def test_sections_of_a_course_in_pages(page: Page, student, course_repo):
+    """ A course with more than ten sections shows ten of them at a time, with a search of its
+    sections """
+    assert course_repo
+    for number in range(1, 13):
+        support.add_section(app, number=number)
+    log_in(page, student)
+    page.goto('/')
+    sections = page.locator('#available_courses .sections')
+    rows = sections.locator('tbody > tr:visible')
+    expect(rows).to_have_count(10)
+    sections.locator('.list_pages .next').click()
+    expect(rows).to_have_count(2)
+    search = sections.locator('input[type="search"]')
+    search.fill('007')
+    expect(rows).to_have_count(1)
+    expect(rows.first.locator('.number')).to_have_text('007')
+    search.fill('chemistry')
+    expect(rows).to_have_count(0)
+    expect(sections.locator(':scope > .empty')).to_be_visible()
 
 def test_section_form(page: Page, professor, course_repo):
     """ The form of a section suggests the weeks of each duration, estimates the dates, pads the
@@ -159,6 +234,7 @@ def test_section_form(page: Page, professor, course_repo):
     expect(save).to_be_enabled()
     save.click()
     page.wait_for_url('**/#taught_courses')
+    expect(page.locator('#taught_courses')).to_be_visible()
     with app.app_context():
         numbers = db.session.scalars(db.select(CourseSection.number)).all()
     assert sorted(numbers) == [3, 5]
@@ -182,6 +258,8 @@ def test_enroll_with_password(page: Page, student, course_repo):
     expect(form.locator('input.password')).to_be_visible()
     form.locator('input.password').fill('the password')
     form.locator('button[type="submit"]').click()
+    page.wait_for_url('**/#enrolled_courses')
+    expect(page.locator('#enrolled_courses')).to_be_visible()
     expect(page.locator('#enrolled_courses')).to_contain_text('CI0112')
 
 def test_repositories_section(page: Page, student):

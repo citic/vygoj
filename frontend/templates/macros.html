@@ -1,34 +1,71 @@
-{#- Names of the columns of the courses, once above a list on wide screens #}
-{%- macro course_columns() %}
-          <p class="course_columns" aria-hidden="true"><span class="name">{{ _('Course') }}</span><span class="description">{{ _('Description') }}</span><span class="instructors">{{ _('Author') }}</span><span class="statistics">{{ _('Statistics') }}</span></p>
+{#- Tab of a list of courses of the home page, with the number of its courses, in the tab control
+    of the lists. name is the id of its panel (course_panel) #}
+{%- macro course_tab(name, title, entries, selected) %}
+              <button type="button" id="{{ name }}_tab" role="tab" aria-controls="{{ name }}" aria-selected="{{ 'true' if selected else 'false' }}">{{ title }}<span class="count">{{ entries|length }}</span></button>
 {%- endmacro %}
 
-{#- Card of a course in the lists of the home page. entry has the course and the number of its
-    students. The actions of the card, such as Enter or Offer, come from the call block, in the
-    actions part at its right. statistics replaces the number of students, e.g. with the section of
-    a student #}
-{%- macro course_entry(entry, progress=none, statistics=none) %}
-{%- set course = entry.course %}
-            <article class="course_item">
-{%- if course.banner %}
-              <img class="banner" src="{{ course.file_url(course.banner) }}" alt="">
-{%- endif %}
-              <img src="{{ course.file_url(course.image) }}" data-fallback="/img/logo2.svg" alt="{{ course.title }}" width="64" height="60">
-{%- if progress is not none %}
-              <p class="progress"><progress value="{{ progress }}" max="100" aria-hidden="true"></progress>{{ progress }}%</p>
-{%- endif %}
-              <h3><span class="code">{{ course.name }}</span> {{ course.title }}</h3>
-              <p class="description">{{ course.description }}</p>
-              <ul class="instructors">
-{%- for instructor in course.authors %}
-                <li><a href="/prof/{{ instructor }}">{{ instructor }}</a></li>
+{#- Panel of a list of courses of the home page, in the tab control of the lists: a card per
+    course, which the call block makes from its entry, or empty, why the list has no courses.
+    courses.js shows only the courses that match the search of the tab control, page_size at a time,
+    with the pages below them, and says when none matches #}
+{%- macro course_panel(name, entries, selected, empty, page_size) %}
+            <section id="{{ name }}" class="course_panel" role="tabpanel" aria-labelledby="{{ name }}_tab"{% if not selected %} hidden{% endif %}>
+{%- if entries %}
+              <ul class="course_list">
+{%- for entry in entries %}
+                <li>
+{{- caller(entry) }}
+                </li>
 {%- endfor %}
               </ul>
-              <p class="statistics">{{ statistics if statistics is not none else ngettext('%(num)d student', '%(num)d students', entry.students) }}</p>
-              <div class="actions">
+              <p class="empty" hidden>{{ _('No course matches the search.') }}</p>
+              <nav class="list_pages" data-size="{{ page_size }}" aria-label="{{ _('Pages') }}" aria-live="polite" hidden></nav>
+{%- else %}
+              <p class="empty">{{ empty }}</p>
+{%- endif %}
+            </section>
+{%- endmacro %}
+
+{#- Card of a course in the lists of the home page: a header with its image, code and title,
+    description, authors, and facts, and its sections below it (sections, made by section_table),
+    if the list has them. The header shows the progress of the user if given, and at its right the
+    actions of the call block, such as Offer and Enter, and the banner of the course, if any, which
+    fades into the card. entry has the course, the number of its students, and its sections, if
+    any. statistics replaces the numbers of sections and students, e.g. with the section of a
+    student #}
+{%- macro course_entry(entry, progress=none, statistics=none, sections=none) %}
+{%- set course = entry.course %}
+                  <article class="course_item">
+                    <header>
+{%- if course.banner %}
+                      <img class="banner" src="{{ course.file_url(course.banner) }}" alt="">
+{%- endif %}
+                      <img class="picture" src="{{ course.file_url(course.image) }}" data-fallback="/img/logo2.svg" alt="" width="64" height="60">
+                      <h3><span class="code">{{ course.name }}</span> {{ course.title }}</h3>
+                      <p class="description">{{ course.description }}</p>
+                      <ul class="facts">
+{%- if course.authors %}
+                        <li class="instructors"><span class="symbol material-symbols-outlined" aria-hidden="true">person</span>
+{%-   for instructor in course.authors %} <a class="instructor" href="/prof/{{ instructor }}">{{ instructor }}</a>{{ ',' if not loop.last }}{% endfor %}</li>
+{%- endif %}
+{%- if statistics is not none %}
+                        <li class="statistics">{{ statistics }}</li>
+{%- else %}
+{%-   if entry.sections %}
+                        <li class="section_count">{{ ngettext('%(num)d section', '%(num)d sections', entry.sections|length) }}</li>
+{%-   endif %}
+                        <li class="student_count">{{ ngettext('%(num)d student', '%(num)d students', entry.students) }}</li>
+{%- endif %}
+                      </ul>
+{%- if progress is not none %}
+                      <p class="progress" title="{{ _('Progress') }}"><progress value="{{ progress }}" max="100" aria-hidden="true"></progress>{{ progress }}%</p>
+{%- endif %}
+                      <div class="actions">
 {{- caller() }}
-              </div>
-            </article>
+                      </div>
+                    </header>
+{{- sections or '' }}
+                  </article>
 {%- endmacro %}
 
 {#- Number, year, and term of a section, e.g. 001 (2026-I), only the number without year nor term,
@@ -37,63 +74,72 @@
 {{ _('Section %(number)s (%(period)s)', number=section.padded_number(), period=section.period()) if section.period() else _('Section %(number)s', number=section.padded_number()) }}{% if section.place() %}, {{ section.place() }}{% endif %}
 {%- endmacro %}
 
-{#- Sections of a course below its card in the lists of the home page, which fold: a row per
-    section with its data, and its actions from the call block, which receives the row (the
-    section and its number of students). taught adds the columns of its professor: students and
-    the version of the course (the commit that the section shows). On narrow screens each row is a
-    card, and each cell shows the name of its column before it (data-label) #}
-{%- macro section_table(entry, taught=false) %}
-              <details class="sections" open>
-                <summary><h4>{{ ngettext('%(num)d section', '%(num)d sections', entry.sections|length) }}</h4></summary>
-                <table class="data_table">
-                  <thead>
-                    <tr>
-                      <th scope="col" class="number">{{ _('Section') }}</th>
-                      <th scope="col" class="period">{{ _('Period') }}</th>
-                      <th scope="col" class="campus">{{ _('Institution and campus') }}</th>
-                      <th scope="col" class="modality">{{ _('Modality') }}</th>
-                      <th scope="col" class="duration">{{ _('Duration') }}</th>
-                      <th scope="col" class="dates">{{ _('Dates') }}</th>
-                      <th scope="col" class="cost">{{ _('Cost') }}</th>
-{%- if taught %}
-                      <th scope="col" class="students">{{ _('Students') }}</th>
-                      <th scope="col" class="version">{{ _('Version') }}</th>
+{#- Sections of a course in its card in the lists of the home page: a row per section with its
+    data, and its actions from the call block, which receives the row (the section and its number
+    of students), as quiet icon buttons. taught adds the columns of its professor: students and
+    the version of the course (the commit that the section shows). On narrow cards each row is a
+    few lines of its data. Beyond page_size sections, a search above them keeps the ones that
+    match it, page_size at a time, with the pages below them (courses.js). name tells the list of
+    the card, so the ids of the search of each card are unique #}
+{%- macro section_table(entry, name, page_size, taught=false) %}
+{%- set paged = entry.sections|length > page_size %}
+                    <section class="sections" aria-label="{{ _('Sections of %(name)s', name=entry.course.name) }}">
+{%- if paged %}
+                      <form class="list_search" role="search" hidden>
+{{- search_field('', _('Search sections, e.g. 2026-II'), url_for('get_index'), name ~ '_' ~ entry.repo_course.id ~ '_sections') }}
+                      </form>
 {%- endif %}
-                      <th scope="col" class="actions">{{ _('Actions') }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col" class="number">{{ _('Section') }}</th>
+                            <th scope="col" class="period">{{ _('Period') }}</th>
+                            <th scope="col" class="campus">{{ _('Institution and campus') }}</th>
+                            <th scope="col" class="modality">{{ _('Modality') }}</th>
+                            <th scope="col" class="duration">{{ _('Duration') }}</th>
+                            <th scope="col" class="dates">{{ _('Dates') }}</th>
+                            <th scope="col" class="cost">{{ _('Cost') }}</th>
+{%- if taught %}
+                            <th scope="col" class="students">{{ _('Students') }}</th>
+                            <th scope="col" class="version">{{ _('Version') }}</th>
+{%- endif %}
+                            <th scope="col" class="actions">{{ _('Actions') }}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
 {%- for row in entry.sections %}
 {%- set section = row.section %}
-                    <tr>
-                      <th scope="row" class="number" data-label="{{ _('Section') }}">{{ section.padded_number() }}</th>
-                      <td class="period" data-label="{{ _('Period') }}">{{ section.period() }}</td>
-                      <td class="campus" data-label="{{ _('Institution and campus') }}">{% if section.institution %}<span class="institution">{{ section.institution }}</span> {% endif %}{{ section.campus }}</td>
-                      <td class="modality" data-label="{{ _('Modality') }}">{{ SECTION_MODALITIES[section.modality][0] }}</td>
-                      <td class="duration" data-label="{{ _('Duration') }}">{{ SECTION_DURATIONS[section.duration] }}{% if section.weeks %} <span class="weeks">({{ ngettext('%(num)d week', '%(num)d weeks', section.weeks) }})</span>{% endif %}</td>
-                      <td class="dates" data-label="{{ _('Dates') }}">
-{%- if section.start_date or section.end_date %}
-                        {% if section.start_date %}<time datetime="{{ section.start_date.isoformat() }}">{{ section.start_date.isoformat() }}</time>{% endif %} – {% if section.end_date %}<time datetime="{{ section.end_date.isoformat() }}">{{ section.end_date.isoformat() }}</time>{% endif %}
+                          <tr>
+                            <th scope="row" class="number">{{ section.padded_number() }}</th>
+                            <td class="period">{{ section.period() }}</td>
+                            <td class="campus">{% if section.institution %}<span class="institution">{{ section.institution }}</span>{% if section.campus %}, {% endif %}{% endif %}{{ section.campus }}</td>
+                            <td class="modality">{{ SECTION_MODALITIES[section.modality][0] }}</td>
+                            <td class="duration">{{ SECTION_DURATIONS[section.duration] }}{% if section.weeks %} <span class="weeks">({{ ngettext('%(num)d week', '%(num)d weeks', section.weeks) }})</span>{% endif %}</td>
+                            <td class="dates">
+{%- if section.start_date or section.end_date -%}
+                              {% if section.start_date %}<time datetime="{{ section.start_date.isoformat() }}">{{ section.start_date.isoformat() }}</time>{% endif %} – {% if section.end_date %}<time datetime="{{ section.end_date.isoformat() }}">{{ section.end_date.isoformat() }}</time>{% endif %}
 {%- endif %}
 {%- if taught and section.archive_date %}
-                        <small class="archive">{{ _('Archived on') }} <time datetime="{{ section.archive_date.isoformat() }}">{{ section.archive_date.isoformat() }}</time></small>
-{%- endif %}
-                      </td>
-                      <td class="cost" data-label="{{ _('Cost') }}">{% if section.cost %}{{ '%.2f'|format(section.cost) }} {{ section.currency }}{% else %}{{ _('Free') }}{% endif %}</td>
+                              <small class="archive">{{ _('Archived on') }} <time datetime="{{ section.archive_date.isoformat() }}">{{ section.archive_date.isoformat() }}</time></small>
+{%- endif -%}
+                            </td>
+                            <td class="cost">{% if section.cost %}{{ '%.2f'|format(section.cost) }} {{ section.currency }}{% else %}{{ _('Free') }}{% endif %}</td>
 {%- if taught %}
-                      <td class="students" data-label="{{ _('Students') }}">{{ row.students }}</td>
-                      <td class="version" data-label="{{ _('Version') }}"><code title="{{ section.commit }}">{{ section.commit[:7] }}</code></td>
+                            <td class="students" data-label="{{ _('Students') }}">{{ row.students }}</td>
+                            <td class="version" data-label="{{ _('Version') }}"><code title="{{ section.commit }}">{{ section.commit[:7] }}</code></td>
 {%- endif %}
-                      <td class="actions">
-                        <div class="row_actions">
+                            <td class="actions">
 {{- caller(row) }}
-                        </div>
-                      </td>
-                    </tr>
+                            </td>
+                          </tr>
 {%- endfor %}
-                  </tbody>
-                </table>
-              </details>
+                        </tbody>
+                      </table>
+{%- if paged %}
+                      <p class="empty" hidden>{{ _('No section matches the search.') }}</p>
+                      <nav class="list_pages" data-size="{{ page_size }}" aria-label="{{ _('Pages of the sections') }}" aria-live="polite" hidden></nav>
+{%- endif %}
+                    </section>
 {%- endmacro %}
 
 {#- Warnings of the disk for administrators (DiskReport of repos/disk_space.py): the student repos
@@ -142,13 +188,13 @@
             </p>
 {%- endmacro %}
 
-{#- Search below the title of a list of courses of the home page, which courses.js applies in the
-    page while the user types, and shows: the server does not filter the courses, so without
-    scripts it would do nothing. name tells the list (prepared, taught, enrolled, or available) #}
-{%- macro course_search(name) %}
-          <form class="list_search" role="search" hidden>
-{{- search_field('', _('Search courses, e.g. CI0112'), url_for('get_index'), name) }}
-          </form>
+{#- Search of the lists of courses of the home page, at the right of their tabs, which courses.js
+    applies to the list of the selected tab while the user types, and shows: the server does not
+    filter the courses, so without scripts it would do nothing #}
+{%- macro course_search() %}
+            <form class="list_search" role="search" hidden>
+{{- search_field('', _('Search courses, e.g. CI0112'), url_for('get_index'), 'courses') }}
+            </form>
 {%- endmacro %}
 
 {#- Controls above a data table of data_table.py: the rows per page and the search, a GET form to

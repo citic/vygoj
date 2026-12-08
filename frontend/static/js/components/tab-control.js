@@ -5,19 +5,31 @@
 //     <div id="active_test" role="tabpanel">...</div>
 //   </tab-control>
 // The tabs share the panel: the page fills it when the tab control sends a change event, whose
-// detail is the index of the selected tab. The change events of the fields inside it bubble to it
-// too (e.g. the text area of an editor of the panel in Firefox), so listeners check that their
-// target is the tab control. Arrows, Home, and End move between the tabs. The page may add or
-// remove buttons of the tab list, and then calls update()
+// detail is the index of the selected tab. Or each tab has a panel of its own, the panels in the
+// order of the tabs, and the tab control shows the one of the selected tab and hides the others,
+// e.g. the lists of courses of the home page:
+//   <tab-control>
+//     <div role="tablist" aria-label="Courses"><button>Mine</button><button>Others</button></div>
+//     <section id="enrolled" role="tabpanel">...</section>
+//     <section id="available" role="tabpanel" hidden>...</section>
+//   </tab-control>
+// The change events of the fields inside it bubble to it too (e.g. the text area of an editor of
+// the panel in Firefox), so listeners check that their target is the tab control. Arrows, Home,
+// and End move between the tabs. The page may add or remove buttons of the tab list, and then
+// calls update()
 class TabControl extends HTMLElement {
   connectedCallback() {
     // A window of files moves in the page (problem.js) and keeps its listeners
-    if (this.panel) {
+    if (this.panels) {
       return;
     }
-    // The panel that shows the selected tab, HTMLElement
-    this.panel = this.querySelector(':scope > [role="tabpanel"]');
+    // The panels, HTMLElement[]: one shared by the tabs, or one for each tab
+    this.panels = [...this.querySelectorAll(':scope > [role="tabpanel"]')];
     this.update();
+    // Panels of their own start with the tab that the server selected, or the first one
+    if (this.panels.length > 1) {
+      this.selectedIndex = Math.max(this.selectedIndex, 0);
+    }
     // The list takes the clicks and keys of its tabs, also of the ones added later
     const list = this.querySelector(':scope > [role="tablist"]');
     list?.addEventListener('click', ({ target }) => {
@@ -35,10 +47,16 @@ class TabControl extends HTMLElement {
     // The buttons of the tab list, HTMLButtonElement[]
     this.tabs = [...this.querySelectorAll(':scope > [role="tablist"] > button')];
     this.tabs.forEach((tab, index) => {
+      const panel = this.panelOf(index);
       tab.role = 'tab';
-      tab.id = `${this.panel.id}_tab_${index + 1}`;
-      tab.setAttribute('aria-controls', this.panel.id);
+      tab.id = this.panels.length > 1 ? `${panel.id}_tab` : `${panel.id}_tab_${index + 1}`;
+      tab.setAttribute('aria-controls', panel.id);
     });
+  }
+
+  // The panel of the tab at the index, HTMLElement: its own panel, or the shared one
+  panelOf(index) {
+    return this.panels.length > 1 ? this.panels[index] : this.panels[0];
   }
 
   // Index of the selected tab, or -1 if none is selected
@@ -46,14 +64,18 @@ class TabControl extends HTMLElement {
     return this.tabs.findIndex((tab) => tab.ariaSelected === 'true');
   }
 
-  // Selects the tab at the index without telling the page. Only the selected tab is in the order
-  // of the Tab key, and the arrows move between the others
+  // Selects the tab at the index without telling the page, and shows its panel if it has one of
+  // its own. Only the selected tab is in the order of the Tab key, and the arrows move between
+  // the others
   set selectedIndex(index) {
     this.tabs.forEach((tab, position) => {
       tab.ariaSelected = String(position === index);
       tab.tabIndex = position === index ? 0 : -1;
     });
-    this.panel.setAttribute('aria-labelledby', this.tabs[index].id);
+    if (this.panels.length > 1) {
+      this.panels.forEach((panel, position) => { panel.hidden = position !== index; });
+    }
+    this.panelOf(index).setAttribute('aria-labelledby', this.tabs[index].id);
     // A long tab list scrolls itself to show the selected tab in its middle, without scrolling
     // the page as scrollIntoView() would
     const list = this.tabs[index].parentElement;

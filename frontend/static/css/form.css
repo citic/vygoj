@@ -128,6 +128,50 @@ a.button {
   background-color: var(--neutral-bg);
 }
 
+/* Quiet buttons: only an icon of the Material Symbols font, without background nor shadow, in the
+   gray of the toolbars, which takes the color of the effect of its action under the pointer and
+   the keyboard focus. For the actions that repeat in every row of a list, so they do not draw
+   more attention than the data: the users of the administrators, the courses and sections of the
+   home page. a.button inherits the font of the page (above), the icon needs its own */
+:is(button, .button).quiet {
+  --effect: var(--toolbar-icon);
+
+  display: inline-block;
+  min-width: auto;
+  padding: 2px 4px;
+  border-radius: 0.25rem;
+  box-shadow: none;
+  background: none;
+  color: var(--toolbar-icon);
+  font-family: "Material Symbols Outlined", sans-serif;
+  font-size: 1.5rem;
+  font-weight: normal;
+  line-height: 1;
+  vertical-align: middle;
+
+  &.confirm {
+    --effect: var(--confirm-bg);
+  }
+
+  &.action {
+    --effect: var(--action-bg);
+  }
+
+  &.reject {
+    --effect: var(--reject-bg);
+  }
+
+  &.danger {
+    --effect: var(--danger-bg);
+  }
+
+  /* The effect colors are dark, so they are lighter on the dark background */
+  &:is(:hover, :focus-visible):not([disabled]) {
+    background: color-mix(in srgb, var(--effect) 15%, transparent);
+    color: light-dark(var(--effect), color-mix(in srgb, var(--effect) 55%, white));
+  }
+}
+
 /* Disabled buttons, also the submit inputs of forms built with WTForms (e.g. Offer) */
 :is(button, input[type="submit"], input[type="button"]):disabled {
   filter: opacity(0.5);

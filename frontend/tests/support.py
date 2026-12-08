@@ -374,13 +374,14 @@ def cells(response, name: str, tag: str = 'td') -> list:
 COURSE_LISTS = ('prepared_courses', 'taught_courses', 'enrolled_courses', 'available_courses')
 
 def course_lists(response) -> dict:
-    """ Return the HTML of each list of courses of the home page, as {id: HTML}, empty for the
-    lists that the page does not have """
+    """ Return the HTML of each list of courses of the home page (the panel of its tab), as
+    {id: HTML}, empty for the lists that the page does not have """
     text = response.text
     starts = { name: match.start() for name in COURSE_LISTS
-        if (match := re.search(rf'<details id="?{name}"?', text)) }
-    # Each list ends where the next one starts
+        if (match := re.search(rf'<section id="?{name}\b', text)) }
+    # Each list ends where the next one starts, and the last one with the tabs
+    last = text.find('</tab-control>')
     ends = { name: min((start for start in starts.values() if start > starts[name]),
-        default=len(text)) for name in starts }
+        default=last if last >= 0 else len(text)) for name in starts }
     return { name: text[starts[name]:ends[name]] if name in starts else ''
         for name in COURSE_LISTS }

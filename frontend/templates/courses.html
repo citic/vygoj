@@ -28,9 +28,93 @@
 {%- endif %}
 {%- if it.user %}
 {%- set professor = 'professor' in it.user.roles %}
-        {#- The repos of the user. static/js/user/repos.js fills them from GET /user/repo, and runs
-            their jobs in the background: the zips and the push of the student repo, and the
-            clones and pulls of the professor repos #}
+        {#- The lists of courses of the user, each one in a tab with the number of its courses: the
+            courses of the repos of the professor, the sections that they teach, the courses where
+            the user is enrolled, and the open sections where they may enroll. The first list with
+            courses is selected, or the one of the URL or the last one that the user chose
+            (courses.js). The search at the right of the tabs filters the selected list #}
+        <details id="course_lists" class="course_lists" open>
+          <summary><h2>{{ _('Courses') }}</h2></summary>
+          <tab-control>
+            <div class="tabs" role="tablist" aria-label="{{ _('Lists of courses') }}">
+{%- if it.prepared_courses is not none %}
+{{- macros.course_tab('prepared_courses', _('My prepared courses'), it.prepared_courses, it.selected_list == 'prepared_courses') }}
+{{- macros.course_tab('taught_courses', _('My taught sections'), it.taught_courses, it.selected_list == 'taught_courses') }}
+{%- endif %}
+{{- macros.course_tab('enrolled_courses', _('My enrolled courses'), it.enrolled_courses, it.selected_list == 'enrolled_courses') }}
+{%- if it.available_courses %}
+{{- macros.course_tab('available_courses', _('Available courses'), it.available_courses, it.selected_list == 'available_courses') }}
+{%- endif %}
+            </div>
+{{- macros.course_search() }}
+{%- if it.prepared_courses is not none %}
+            {#- The courses of the repos of the professor: only they see them. Offer opens the form
+                of a new section of the course, so a course may be offered in many sections #}
+{%- call(entry) macros.course_panel('prepared_courses', it.prepared_courses, it.selected_list == 'prepared_courses', _('No prepared courses yet: clone a professor repository with courses.'), it.courses_per_page) %}
+{%- call macros.course_entry(entry) %}
+                        <a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('offer_course', name=entry.course.name) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer %(name)s in new sections', name=entry.course.name) }}">add_circle</a>
+                        <a class="enter" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+{%- endcall %}
+{%- endcall %}
+            {#- The sections that the professor offered, in the card of their course. Each section
+                shows the commit of its course when it was offered or updated: Update (courses.js
+                asks for confirmation) makes it show the last pull, and Edit opens its form #}
+{%- call(entry) macros.course_panel('taught_courses', it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: offer one of your prepared courses.'), it.courses_per_page) %}
+{%- set sections %}
+{%- call(row) macros.section_table(entry, 'taught', it.sections_per_page, taught=true) %}
+{%- set section = row.section %}
+{%- set current = section.commit == entry.repo_course.commit and not entry.repo_course.hidden %}
+{%- set update_title = _('The repository does not have the course anymore') if entry.repo_course.hidden else _('The section shows the last version of the course') if current else _('Show the last version of the course') %}
+                              <form class="update" method="post" action="{{ url_for('update_section', section_id=section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=section.padded_number(), name=entry.course.name) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="small quiet action material-symbols-outlined"{% if current or entry.repo_course.hidden %} disabled{% endif %} title="{{ update_title }}" aria-label="{{ _('Update section %(number)s', number=section.padded_number()) }}">sync</button>
+                              </form>
+                              <a class="edit button small quiet confirm material-symbols-outlined" href="{{ url_for('edit_section', section_id=section.id) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit section %(number)s', number=section.padded_number()) }}">edit</a>
+{%- endcall %}
+{%- endset %}
+{%- call macros.course_entry(entry, sections=sections) %}
+                        <a class="enter" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+{%- endcall %}
+{%- endcall %}
+{%- endif %}
+            {#- The courses where the user is enrolled, each one with their section and progress #}
+{%- call(entry) macros.course_panel('enrolled_courses', it.enrolled_courses, it.selected_list == 'enrolled_courses', _('You are not enrolled in any course yet: enroll in one of the available courses.'), it.courses_per_page) %}
+{%- call macros.course_entry(entry, it.progress[entry.course.name], macros.section_name(entry.sections[0].section)) %}
+                        <a class="enter" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+{%- endcall %}
+{%- endcall %}
+{%- if it.available_courses %}
+            {#- Open sections of the courses where the user is not enrolled, in the card of their
+                course, each one with Enroll, and the field of its password if it has one #}
+{%- call(entry) macros.course_panel('available_courses', it.available_courses, it.selected_list == 'available_courses', '', it.courses_per_page) %}
+{%- set sections %}
+{%- call(row) macros.section_table(entry, 'available', it.sections_per_page) %}
+{%- set section = row.section %}
+                              <form class="enroll" method="post" action="{{ url_for('enroll_section', section_id=section.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{%- if section.password_hash and section.has_started() %}
+                                {#- courses.js hides it until the user presses Enroll the first time #}
+                                <input type="password" class="password" name="password" maxlength="256" required autocomplete="off" placeholder="{{ _('Password') }}" aria-label="{{ _('Enrollment password') }}">
+{%- endif %}
+{%- if section.has_started() %}
+                                <button type="submit" class="small quiet confirm material-symbols-outlined" title="{{ _('Enroll') }}" aria-label="{{ _('Enroll in section %(number)s', number=section.padded_number()) }}">how_to_reg</button>
+{%- else %}
+                                {#- Users enroll from the start date of the section #}
+                                <button type="submit" class="small quiet confirm material-symbols-outlined" disabled title="{{ _('From %(date)s', date=section.start_date.isoformat()) }}" aria-label="{{ _('Enroll in section %(number)s', number=section.padded_number()) }}">how_to_reg</button>
+                                <small class="opens">{{ _('From %(date)s', date=section.start_date.isoformat()) }}</small>
+{%- endif %}
+                              </form>
+{%- endcall %}
+{%- endset %}
+{%- call macros.course_entry(entry, sections=sections) %}
+{%- endcall %}
+{%- endcall %}
+{%- endif %}
+          </tab-control>
+        </details>
+        {#- The repos of the user, after their courses. static/js/user/repos.js fills them from
+            GET /user/repo, and runs their jobs in the background: the zips and the push of the
+            student repo, and the clones and pulls of the professor repos #}
         <details id="repositories" class="repositories" open data-csrf-token="{{ csrf_token() }}" data-close="{{ _('Close') }}">
           <summary><h2>{{ _('Repositories') }}</h2></summary>
           {#- The SSH key is shared by the student repo and the professor repos #}
@@ -92,117 +176,6 @@
           </fieldset>
 {%- endif %}
         </details>
-{%- if it.prepared_courses is not none %}
-        {#- The courses of the repos of the professor: only they see them. Offer opens the form of
-            a new section of the course, so a course may be offered in many sections #}
-        <details id="prepared_courses" open>
-          <summary><h2>{{ _('My prepared courses') }}</h2></summary>
-{%- if it.prepared_courses %}
-{{- macros.course_search('prepared') }}
-          {{ macros.course_columns() }}
-          <ul class="course_list">
-{%- for entry in it.prepared_courses %}
-            <li>
-{%- call macros.course_entry(entry) %}
-                <a class="enter" href="/course/{{ entry.course.name }}">{{ _('Enter') }} ›</a>
-                <a class="offer button action small" href="{{ url_for('offer_course', name=entry.course.name) }}">{{ _('Offer') }}</a>
-{%- endcall %}
-            </li>
-{%- endfor %}
-          </ul>
-          <p class="empty" hidden>{{ _('No course matches the search.') }}</p>
-{%- else %}
-          <p class="empty">{{ _('No prepared courses yet: clone a professor repository with courses.') }}</p>
-{%- endif %}
-        </details>
-{%- endif %}
-{%- if it.taught_courses is not none %}
-        {#- The sections that the professor offered, below the card of their course. Each section
-            shows the commit of its course when it was offered or updated: Update (courses.js asks
-            for confirmation) makes it show the last pull, and Edit opens its form #}
-        <details id="taught_courses" open>
-          <summary><h2>{{ _('My taught sections') }}</h2></summary>
-{%- if it.taught_courses %}
-{{- macros.course_search('taught') }}
-          {{ macros.course_columns() }}
-          <ul class="course_list">
-{%- for entry in it.taught_courses %}
-            <li>
-{%- call macros.course_entry(entry) %}
-                <a class="enter" href="/course/{{ entry.course.name }}">{{ _('Enter') }} ›</a>
-{%- endcall %}
-{%- call(row) macros.section_table(entry, taught=true) %}
-{%- set section = row.section %}
-{%- set current = section.commit == entry.repo_course.commit and not entry.repo_course.hidden %}
-                        <form class="update" method="post" action="{{ url_for('update_section', section_id=section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=section.padded_number(), name=entry.course.name) }}">
-                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                          <button type="submit" class="button action small"{% if current or entry.repo_course.hidden %} disabled{% endif %} title="{{ _('The repository does not have the course anymore') if entry.repo_course.hidden else _('The section shows the last version of the course') if current else _('Show the last version of the course') }}">{{ _('Update') }}</button>
-                        </form>
-                        <a class="edit button confirm small" href="{{ url_for('edit_section', section_id=section.id) }}">{{ _('Edit') }}</a>
-{%- endcall %}
-            </li>
-{%- endfor %}
-          </ul>
-          <p class="empty" hidden>{{ _('No course matches the search.') }}</p>
-{%- else %}
-          <p class="empty">{{ _('You do not teach any section yet: offer one of your prepared courses.') }}</p>
-{%- endif %}
-        </details>
-{%- endif %}
-        <details id="enrolled_courses" open>
-          <summary><h2>{{ _('My enrolled courses') }}</h2></summary>
-{%- if it.enrolled_courses %}
-{{- macros.course_search('enrolled') }}
-          {{ macros.course_columns() }}
-          <ul class="course_list">
-{%- for entry in it.enrolled_courses %}
-            <li>
-{%- call macros.course_entry(entry, it.progress[entry.course.name], macros.section_name(entry.sections[0].section)) %}
-                <a class="enter" href="/course/{{ entry.course.name }}">{{ _('Enter') }} ›</a>
-{%- endcall %}
-            </li>
-{%- endfor %}
-          </ul>
-          <p class="empty" hidden>{{ _('No course matches the search.') }}</p>
-{%- else %}
-          <p class="empty">{{ _('You are not enrolled in any course yet: enroll in one of the available courses.') }}</p>
-{%- endif %}
-        </details>
-{%- if it.available_courses %}
-        {#- Open sections of the courses where the user is not enrolled, below the card of their
-            course, each one with Enroll, and the field of its password if it has one #}
-        <details id="available_courses" open>
-          <summary><h2>{{ _('Available courses') }}</h2></summary>
-{{- macros.course_search('available') }}
-          {{ macros.course_columns() }}
-          <ul class="course_list">
-{%- for entry in it.available_courses %}
-            <li>
-{%- call macros.course_entry(entry) %}
-{%- endcall %}
-{%- call(row) macros.section_table(entry) %}
-{%- set section = row.section %}
-                        <form class="enroll" method="post" action="{{ url_for('enroll_section', section_id=section.id) }}">
-                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-{%- if section.password_hash and section.has_started() %}
-                          {#- courses.js hides it until the user presses Enroll the first time #}
-                          <input type="password" class="password" name="password" maxlength="256" required autocomplete="off" placeholder="{{ _('Password') }}" aria-label="{{ _('Enrollment password') }}">
-{%- endif %}
-{%- if section.has_started() %}
-                          <button type="submit" class="button confirm small">{{ _('Enroll') }}</button>
-{%- else %}
-                          {#- Users enroll from the start date of the section #}
-                          <button type="submit" class="button confirm small" disabled>{{ _('Enroll') }}</button>
-                          <small class="opens">{{ _('From %(date)s', date=section.start_date.isoformat()) }}</small>
-{%- endif %}
-                        </form>
-{%- endcall %}
-            </li>
-{%- endfor %}
-          </ul>
-          <p class="empty" hidden>{{ _('No course matches the search.') }}</p>
-        </details>
-{%- endif %}
 {%- else %}
         <p>{{ _('Please login to see your courses.') }}</p>
 {%- endif %}

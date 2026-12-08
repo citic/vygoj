@@ -9,6 +9,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/vyg.js`: client copy of the shared model (see "Shared model" in the root `CLAUDE.md`).
 - `js/site.js`: behavior common to all pages (loaded from `base.html`).
 - `js/filter.js`: searches that filter the rows of a list in the page, without asking the server.
+- `js/paged-list.js`: `PagedList`, the items of a list in the page that a search filters and splits
+  in pages, without asking the server (the lists of courses of the home page and their sections).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `user/`).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
@@ -22,9 +24,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the form), so scripts that set up those elements listen in the `document` (e.g. the
   confirmations of `admin.js`). A `list_search` without `action` filters the rows of the page
   instead, with `setupPageFilter()`, `searchWords()`, and `fold()` of `js/filter.js`, for lists
-  that the page has whole: the contents of a course (`course.js`) and each list of courses of the
-  home page (`courses.js`, `course_search` of `macros.html`). Search in the server only what is
-  split in pages: each search there is a query. Forms take the
+  that the page has whole: the contents of a course (`course.js`), the lists of courses of the
+  home page (one search at the right of their tabs, `course_search` of `macros.html`), and the
+  sections of a course with more than a page of them (`courses.js`). The ones of the home page
+  split their items in pages too (`PagedList` of `js/paged-list.js`), in an empty `list_pages`
+  navigation whose `data-size` is the size of the pages, which the server sets
+  (`COURSES_PER_PAGE`, `SECTIONS_PER_PAGE`). Search in the server only what the server splits in
+  pages: each search there is a query. Forms take the
   `fieldset_columns` class of `form.css` to place their fieldsets of radio buttons or checkboxes
   side by side when the window has space for them (the preferences and the form of a user for
   administrators).
@@ -37,7 +43,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   something that cannot be recovered, after asking (Delete); and `neutral` (gray) helps without
   changing data (Copy). A button whose action changes with its state changes its color with a
   `data-*` attribute (e.g. `data-state="download"`), not with classes. Buttons keep their color
-  when `disabled`, half transparent.
+  when `disabled`, half transparent. Actions that repeat in every row of a list (the users of the
+  administrators, the courses and sections of the home page) are `quiet` buttons: only an icon of
+  the Material Symbols font (`material-symbols-outlined`), gray, which takes the color of its
+  effect class under the pointer, with its name in `title` and `aria-label`, so they do not draw
+  more attention than the data.
   Messages that a script keeps showing in a page (the state of jobs, the result of the last
   action) go in a `message_log` list of `site.css`: each `li` has a `data-category` (`success`,
   `info`, `warning`, `error`) and an icon of its category before its text, which keeps the
@@ -81,6 +91,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   which the page fills on its `change` event (the change events of the fields inside it bubble
   to it too, so its listeners check that the `target` is the tab control); after adding or
   removing buttons of the tab list, the page calls its `update()`, which finds the tabs again.
+  With several `role="tabpanel"` children, each tab has the panel of its position instead
+  (`panelOf()`), which the tab control shows while the others are `hidden`: the lists of courses
+  of the home page (`courses.js`). Its styles are in `site.css`.
   `problem.html` shows the test cases as its tabs, and `problem.js` adds the ones of the user
   after them, with the purple border of `--user-test`, and the buttons of the required ones that
   are missing next to the tab list (`missing_tests`), outside it: a tab list has only tabs.
@@ -159,7 +172,10 @@ behavior of a page, doing what the user does.
   flexbox/grid that wraps, relative units (`rem`, `%`, `fr`, `ch`), and no fixed widths that
   overflow a phone screen. Images use `max-width: 100%`.
 - Reuse the custom properties declared in `:root` of `site.css` (`--success`, `--error`...)
-  instead of hard-coding colors; add new ones there.
+  instead of hard-coding colors; add new ones there. Colors that differ in the dark scheme are
+  `light-dark(light, dark)`; other values that differ, such as lengths, multiply by
+  `--dark-scheme` (1 in the dark scheme, 0 in the light one), never with their own
+  `prefers-color-scheme` queries, so they also follow the scheme chosen in the preferences.
 - Semantic HTML with native CSS nesting, without a naming methodology such as BEM:
   - Each component has one class in snake_case (`flash_messages`, `toolbar_menu`) or is a custom
     element (`editor-toolbar`). Its rules are nested in one block of its CSS file, with a comment
@@ -182,8 +198,8 @@ behavior of a page, doing what the user does.
     `data-category="error"`.
   - The shared variants of buttons and the shared layouts `data_table`, `list_search`, and
     `list_pages` (`site.css`) and `fieldset_columns` (`form.css`) are the only extra classes. Variants of buttons: `button` (a
-    link that looks like a button), `small`, and the colors `confirm`, `action`, `reject`,
-    `danger`, and `neutral` (`form.css`).
+    link that looks like a button), `small`, `quiet` (an icon without background), and the
+    colors `confirm`, `action`, `reject`, `danger`, and `neutral` (`form.css`).
   - Kebab-case only for classes of external libraries (`material-symbols-outlined`).
   - Avoid styling by `id` and avoid `!important`.
 - Stylelint (`no-descending-specificity`) asks for the less specific selectors first. When it

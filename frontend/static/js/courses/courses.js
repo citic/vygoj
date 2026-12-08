@@ -1,4 +1,6 @@
-import { fold, searchWords, setupPageFilter } from '../filter.js';
+import '../components/tab-control.js';
+import { searchWords, setupPageFilter } from '../filter.js';
+import PagedList from '../paged-list.js';
 
 // Lists of courses of the home page. Actions that cannot be undone from the page, such as updating
 // a section to the last version of its course, ask for confirmation first with the text of the
@@ -30,29 +32,120 @@ document.querySelectorAll('.courses form.enroll').forEach((form) => {
   });
 });
 
-// Shows only the courses of the list of the search form whose code, title, description, or authors
-// contain every word of its search, ignoring case and accents, or says that none does. The page has
-// every course of the lists, so it filters them without asking the server
-function filterCourses(form) {
+// Applies the search of the form to the paged list, which shows the first page of the items that
+// contain its words, and says when none does with the empty element
+function applySearch(form, list, empty) {
   const words = searchWords(form);
-  const list = form.closest('details');
-  let found = false;
-  list.querySelectorAll('.course_list > li').forEach((item) => {
-    const parts = item.querySelectorAll('.course_item > :is(h3, .description, .instructors)');
-    const text = fold([...parts].map((part) => part.textContent).join(' '));
-    item.hidden = !words.every((word) => text.includes(word));
-    found ||= !item.hidden;
-  });
-  list.querySelector(':scope > .empty').hidden = found;
+  empty.hidden = list.filter(words) > 0;
   form.querySelector('.clear').hidden = words.length === 0;
 }
 
-// Each list has its own search. The browser may restore the text of a field when the user goes
-// back to the page, so the lists start filtered by it
-document.querySelectorAll('.courses .list_search').forEach((form) => {
-  setupPageFilter(form, () => filterCourses(form));
-  filterCourses(form);
+// Sections of a course with more than a page of them (section_table of macros.html): their search
+// keeps the rows that contain every word of it, a page at a time
+document.querySelectorAll('.courses .sections:has(> .list_search)').forEach((sections) => {
+  const form = sections.querySelector(':scope > .list_search');
+  const rows = [...sections.querySelectorAll(':scope > table > tbody > tr')];
+  const nav = sections.querySelector(':scope > .list_pages');
+  const list = new PagedList(rows, nav, (row) => row.textContent);
+  const empty = sections.querySelector(':scope > .empty');
+  setupPageFilter(form, () => applySearch(form, list, empty));
+  applySearch(form, list, empty);
 });
+
+// Key of localStorage with the id of the list of courses that the user chose last
+const LIST_KEY = 'home:list';
+
+// The text that the search of the lists looks into: the code, title, description, and authors of
+// the course of the item
+function courseText(item) {
+  const parts = item.querySelectorAll('.course_item > header :is(h3, .description, .instructors)');
+  return [...parts].map((part) => part.textContent).join(' ');
+}
+
+// The lists of courses of the home page, a tab for each one, and a search at the right of the tabs
+// that keeps the courses of the selected list that contain every word of it, ignoring case and
+// accents, a page at a time. The page has every course of the lists, so it filters them without
+// asking the server
+class CourseLists {
+  constructor(tabControl) {
+    // The tabs of the lists and their panels, TabControl
+    this.tabControl = tabControl;
+    // The search of the lists, HTMLFormElement
+    this.form = tabControl.querySelector(':scope > .list_search');
+    // The courses of each list that has some, as Map(HTMLElement panel, PagedList)
+    this.lists = new Map();
+    tabControl.panels.forEach((panel) => {
+      const nav = panel.querySelector(':scope > .list_pages');
+      if (nav) {
+        const items = [...panel.querySelectorAll(':scope > .course_list > li')];
+        this.lists.set(panel, new PagedList(items, nav, courseText));
+      }
+    });
+  }
+
+  // Selects the initial list, and applies the search to the selected list while the user types
+  // and when they choose another list. The browser may restore the text of the search when the
+  // user goes back to the page, so the list starts filtered by it
+  start() {
+    setupPageFilter(this.form, () => this.filter());
+    this.selectInitialList();
+    this.tabControl.addEventListener('change', ({ target }) => {
+      if (target === this.tabControl) {
+        this.remember();
+        this.filter();
+      }
+    });
+    window.addEventListener('hashchange', () => {
+      this.selectList(window.location.hash.slice(1));
+      this.filter();
+    });
+    this.filter();
+  }
+
+  // The panel of the selected list, HTMLElement
+  get panel() {
+    return this.tabControl.panelOf(this.tabControl.selectedIndex);
+  }
+
+  // Selects the list of the URL (e.g. /#taught_courses, after saving a section), or else the
+  // one that the user chose last, if the page has it. The server selected the first list with
+  // courses
+  selectInitialList() {
+    if (!this.selectList(window.location.hash.slice(1))) {
+      this.selectList(window.localStorage.getItem(LIST_KEY));
+    }
+  }
+
+  // Selects the list with the id, if the page has it, and returns whether it has it
+  selectList(id) {
+    const index = this.tabControl.panels.findIndex((panel) => panel.id === id);
+    if (index >= 0) {
+      this.tabControl.selectedIndex = index;
+    }
+    return index >= 0;
+  }
+
+  // Keeps the list that the user chose, for their next visit, and in the URL, so a reload shows it
+  remember() {
+    const { id } = this.panel;
+    window.localStorage.setItem(LIST_KEY, id);
+    window.history.replaceState(null, '', `#${id}`);
+  }
+
+  // Applies the search to the selected list. The search shows only for lists with courses
+  filter() {
+    const list = this.lists.get(this.panel);
+    this.form.hidden = !list;
+    if (list) {
+      applySearch(this.form, list, this.panel.querySelector(':scope > .empty'));
+    }
+  }
+}
+
+const tabControl = document.querySelector('.course_lists tab-control');
+if (tabControl) {
+  new CourseLists(tabControl).start();
+}
 
 // Each section of the home page stays folded or unfolded as the user leaves it, by its id, because
 // its title changes with the language of the interface. Sections start unfolded, also when

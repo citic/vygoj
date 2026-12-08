@@ -318,7 +318,8 @@ class SectionController:
         password = flask.request.form.get('password', '')
         # Each section limits the attempts of each user, by their id, which is short
         key, address = f'section:{section.id}:{user_id}', flask.request.remote_addr
-        if CourseSection.of_student(section.course_id, user_id):
+        enrolled = CourseSection.of_student(section.course_id, user_id) is not None
+        if enrolled:
             flask.flash(gettext('You are enrolled in %(name)s already.', name=name), 'info')
         elif not section.has_started():
             flask.flash(gettext('The enrollment in %(name)s opens on %(date)s.', name=name,
@@ -332,11 +333,14 @@ class SectionController:
             log_event('course_enroll_failed', { 'section_id': section.id }, course=name)
             flask.flash(gettext('The enrollment password is not valid.'), 'error')
         elif section.enroll(user_id):
+            enrolled = True
             LoginAttempt.clear(key, address)
             log_event('course_enroll', { 'section_id': section.id }, course=name)
             flask.flash(gettext('You are enrolled in %(name)s, section %(number)s.', name=name,
                 number=section.padded_number()), 'success')
-        return flask.redirect(flask.url_for('get_index'))
+        # The home page shows the list of the course: enrolled, or still available
+        return flask.redirect(flask.url_for('get_index',
+            _anchor='enrolled_courses' if enrolled else 'available_courses'))
 
     @staticmethod
     def own_course(repo_course: RepoCourse | None) -> RepoCourse:

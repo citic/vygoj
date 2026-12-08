@@ -515,17 +515,19 @@ In the _Repositories_ section of the home page, professors add the SSH address o
 
 Professors offer a course in sections (groups): _Offer_ opens a form with the duration of the section (intensive, monthly, two months, quarter, four months, semester, annual, or indefinite) and its weeks (the longest of the duration is suggested, e.g. 20 for a semester, which may be changed to 16), its optional year and its term (I, II, III), optional start, end, and archive dates, its institution, campus, campus code (00 to 99, e.g. 11 for Sede Rodrigo Facio), and numbers (001 to 999; several numbers separated by spaces, such as `003 005 006`, offer several sections at once), its modality of study (regular, tutoring, challenge exam, adaptive, or self-paced), how students enroll (by themselves, with an optional password, or by the professor), and its cost and currency. Required fields have a red asterisk, and _Offer_ is enabled when they are filled. Students enroll from the start date; the end date is the end of the lessons (without it, the section is available forever), and the archive date closes the enrollment. The form estimates the end and archive dates from the start date and the weeks, and remembers its values in the browser for the next section. A course may be offered in many sections. Each section shows the version of the course of the last _Pull_ when it was offered: later changes reach its students only when the professor presses _Update_ in the section. _Edit_ opens the form of the section again, with its code: the year, term, campus code, and number together, e.g. `2026b11002` (section 002 of the second term of 2026 in campus 11), which names the folders of the solutions of its students. Once the section has students, its year, term, campus code, and number cannot change. Enrollment by the professor (a list of emails or a CSV file) and payments are not available yet.
 
-The home page shows four lists of courses, each section of a course in a row below its card:
+The home page shows four lists of courses in the _Courses_ section, each one in a tab with the number of its courses. The first list with courses is open, and the page remembers the last list that the user chose. Each course is a card with its image, code, title, description, and authors, its _Enter_ button, and its sections inside it, a row each, whose actions are small icons with their name in a tooltip. A list shows ten courses at a time, with arrows to its other pages, and the search at the right of the tabs finds the courses of the open list by their code, title, description, or authors. A course with more than ten sections shows them ten at a time too, with a search of its sections above them:
 
 [cols="1,4",options="header"]
 |===
 | List | Courses
 
-| My prepared courses | Only for professors: the courses of their repositories, which only they see, to review them. _Offer_ offers a course in a new section
-| My taught sections | Only for professors: the sections that they offered, with their students, and the buttons _Update_ and _Edit_
+| My prepared courses | Only for professors: the courses of their repositories, which only they see, to review them. _Offer_ (the plus icon) offers a course in a new section
+| My taught sections | Only for professors: the sections that they offered, with their students, and the icons _Update_ (two arrows) and _Edit_ (a pencil)
 | My enrolled courses | The courses where the user is enrolled, with their section and progress
-| Available courses | The sections where the user may enroll by themselves, from their start date until their end date. A user enrolls in one section of each course
+| Available courses | The sections where the user may enroll by themselves, from their start date until their end date, with the icon _Enroll_ (a person with a check). A user enrolls in one section of each course
 |===
+
+Each course of the configuration file may have an `image`, shown at the left of its title, and a `banner`, a wide image shown at the right of its card in the home page, where it fades into the card, and behind the summary of the course page. Their paths are relative to the root of the repository, e.g. `"image": "img/progra1.svg"`. A simple picture of 64 × 60 pixels with rounded corners works best as the image, since the cards show it small, and a banner of 1200 × 300 pixels with its motif at the right, away from its top and bottom edges, since its left part fades and wide cards may cut those edges. SVG files keep them sharp at any size.
 
 Only the professor of a course, its students, and administrators enter it. Students see the version of their section, and the professor and administrators the last _Pull_.
 

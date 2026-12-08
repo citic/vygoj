@@ -405,66 +405,6 @@ editor-toolbar {
   }
 }
 
-/* Tab control (tab-control.js): the tabs in a row on the top border of the panel, the selected one
-   open to it, and the other elements of the row (e.g. a toolbar) at its right end. Its rows wrap
-   upwards from the panel, which goes first, so an element that does not fit next to the tabs goes
-   above them, and the tabs stay on the panel */
-tab-control {
-  display: flex;
-  flex-wrap: wrap-reverse;
-  align-items: flex-start; /* The bottom of each row, as they wrap upwards */
-
-  & > :not([role="tablist"], [role="tabpanel"]) {
-    margin: 0 0 0.375rem auto;
-  }
-
-  /* Many tabs wrap in up to three rows, and the rest scroll inside the list, so the panel stays
-     close and all the tabs (e.g. the results of the test cases) can be seen at a glance */
-  & > [role="tablist"] {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 2px;
-    max-height: calc(3 * 1.75rem + 2 * 2px + 0.25rem); /* The selected tab is 0.25rem taller */
-    margin-bottom: -1px; /* The tabs cover the top border of the panel */
-    padding-left: 0.5rem;
-    overflow-y: auto;
-    scrollbar-width: thin;
-  }
-
-  & > [role="tabpanel"] {
-    flex-basis: 100%;
-    order: -1;
-    min-width: 0;
-    border: 1px solid var(--toolbar-border);
-    border-radius: 0.5rem;
-  }
-
-  & [role="tab"] {
-    min-width: 2rem;
-    height: 1.75rem;
-    padding: 0 0.375rem;
-    border: 1px solid var(--toolbar-border);
-    border-radius: 0.375rem 0.375rem 0 0;
-    box-shadow: none;
-    background: var(--surface-alt);
-    font-size: 0.8125rem;
-  }
-
-  /* The border marks the tab on hover; its background has no shade of form.css */
-  & > [role="tablist"] > button:hover {
-    border-color: var(--label-color);
-  }
-
-  /* Taller and bold, and open to the panel */
-  & [role="tab"][aria-selected="true"] {
-    height: 2rem;
-    border-bottom-color: Canvas;
-    background: Canvas;
-    font-weight: 600;
-  }
-}
-
 /* Files of the solution: tabs with the icon of their language, their name, and a cross that closes
    them, except the main file. The + button follows them. The tabs sit on the top border of the
    toolbar, so the panel has no border */
