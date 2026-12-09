@@ -52,13 +52,14 @@
                 of a new section of the course, so a course may be offered in many sections #}
 {%- call(entry) macros.course_panel('prepared_courses', it.prepared_courses, it.selected_list == 'prepared_courses', _('No prepared courses yet: clone a professor repository with courses.'), it.courses_per_page) %}
 {%- call macros.course_entry(entry) %}
-                        <a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('offer_course', name=entry.course.name) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer %(name)s in new sections', name=entry.course.name) }}">add_circle</a>
+{{- macros.course_offer(entry.course) }}
                         <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}
-            {#- The sections that the professor offered, in the card of their course. Each section
-                shows the commit of its course when it was offered or updated: Update (courses.js
-                asks for confirmation) makes it show the last pull, and Edit opens its form #}
+            {#- The sections that the professor offered, in the card of their course, with Offer
+                for more sections while the repo has the course. Each section shows the commit of
+                its course when it was offered or updated: Update (courses.js asks for
+                confirmation) makes it show the last pull, and Edit opens its form #}
 {%- call(entry) macros.course_panel('taught_courses', it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: offer one of your prepared courses.'), it.courses_per_page) %}
 {%- set sections %}
 {%- call(row) macros.section_table(entry, 'taught', it.sections_per_page, taught=true) %}
@@ -73,6 +74,9 @@
 {%- endcall %}
 {%- endset %}
 {%- call macros.course_entry(entry, sections=sections) %}
+{%-   if not entry.repo_course.hidden %}
+{{- macros.course_offer(entry.course) }}
+{%-   endif %}
                         <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}

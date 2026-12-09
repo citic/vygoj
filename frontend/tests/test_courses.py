@@ -510,6 +510,15 @@ def test_locked_fields_that_are_not_valid(teaching, student, fields):
     assert (section.year, section.term, section.campus_code, section.number, section.weeks) == (
         2026, 'II', 11, 1, 14)
 
+def test_taught_courses_offer_more_sections(teaching, course_repo):
+    """ The card of a taught course offers it in more sections, while its repo has it """
+    support.add_section(app)
+    offer_url = '/course/CI0112/section/new'
+    assert offer_url in support.course_lists(teaching.get('/'))['taught_courses']
+    course_repo.commit({ 'vygoj.json': '{}' })
+    taught = support.course_lists(teaching.get('/'))['taught_courses']
+    assert 'CI0112' in taught and offer_url not in taught
+
 def test_hidden_courses_cannot_be_offered(teaching, course_repo):
     """ A course that its repo does not have anymore is not offered again """
     support.add_section(app)

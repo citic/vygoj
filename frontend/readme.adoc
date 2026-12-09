@@ -522,7 +522,7 @@ The home page shows four lists of courses in the _Courses_ section, each one in 
 | List | Courses
 
 | My prepared courses | Only for professors: the courses of their repositories, which only they see, to review them. _Offer_ (the plus icon) offers a course in a new section
-| My taught sections | Only for professors: the sections that they offered, with their students, and the icons _Update_ (two arrows) and _Edit_ (a pencil)
+| My taught sections | Only for professors: the sections that they offered, with their students, and the icons _Update_ (two arrows) and _Edit_ (a pencil). _Offer_ (the plus icon) offers the course in more sections
 | My enrolled courses | The courses where the user is enrolled, with their section and progress
 | Available courses | The sections where the user may enroll by themselves, from their start date until their end date, with the icon _Enroll_ (a person with a check). A user enrolls in one section of each course
 |===

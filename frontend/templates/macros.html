@@ -68,6 +68,12 @@
                   </article>
 {%- endmacro %}
 
+{#- Offer, the quiet icon of a card of a course of a professor (prepared or taught), which opens the
+    form of a new section of the course #}
+{%- macro course_offer(course) %}
+                        <a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('offer_course', name=course.name) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer %(name)s in new sections', name=course.name) }}">add_circle</a>
+{%- endmacro %}
+
 {#- Number, year, and term of a section, e.g. 001 (2026-I), only the number without year nor term,
     and its institution and campus if any #}
 {%- macro section_name(section) -%}
