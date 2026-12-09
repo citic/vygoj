@@ -31,7 +31,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   split their items in pages too (`PagedList` of `js/paged-list.js`), in an empty `list_pages`
   navigation whose `data-size` is the size of the pages, which the server sets
   (`COURSES_PER_PAGE`, `SECTIONS_PER_PAGE`). Search in the server only what the server splits in
-  pages: each search there is a query. Each fieldset of a form is a card as the ones of the
+  pages: each search there is a query. Cards (courses, repos, fieldsets, tables of data) share
+  the frame and surface of `--card-border` and `--card-bg` of `site.css`, so they stand out from
+  the page. Each fieldset of a form is a card as the ones of the
   courses, with its `legend` as its title on its top border, and fields with thin borders (`form.css`);
   hints below the fields take the `hint` class, and only the main action of a form (Save, Log in)
   is a filled button: the others (Cancel, Logout) are `outline` buttons. Forms take the

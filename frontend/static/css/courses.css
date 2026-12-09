@@ -134,6 +134,7 @@
   padding: 0.875rem 1rem;
   border: 1px solid var(--card-border);
   border-radius: 0.5rem;
+  background-color: var(--card-bg);
 
   & > .symbol {
     grid-area: symbol;
@@ -191,6 +192,7 @@
   padding: 1rem;
   border: 1px solid var(--card-border);
   border-radius: 0.5rem;
+  background-color: var(--card-bg);
 
   &[hidden] {
     display: none;
@@ -518,7 +520,7 @@
   container: course / inline-size;
   border: 1px solid var(--card-border);
   border-radius: 0.5rem;
-  background-color: Canvas;
+  background-color: var(--card-bg);
 
   & > header {
     --banner-width: 0px;
@@ -674,7 +676,6 @@
   & .offer {
     position: relative;
     z-index: 1;
-    background-color: Canvas;
   }
 
   /* Enter is an outline button (form.css) with the arrow of the pages, which looks hovered
@@ -765,6 +766,7 @@
        the buttons of the cards, which stand out from dark banners */
     &:has(> .banner:not([hidden])) .offer {
       padding: 0.25rem;
+      background-color: Canvas;
       box-shadow:
         0 0 0 1px light-dark(var(--toolbar-icon), transparent),
         0 2px 6px light-dark(rgb(0 0 0 / 25%), transparent);
@@ -1139,7 +1141,8 @@
 
   & [role="tab"][aria-selected="true"] {
     border-color: var(--card-border);
-    border-bottom-color: Canvas;
+    border-bottom-color: var(--card-bg);
+    background: var(--card-bg);
   }
 
   & > [role="tabpanel"] {

@@ -63,6 +63,7 @@ fieldset {
   padding: 1rem 1.25rem;
   border: 1px solid var(--card-border);
   border-radius: 0.5rem;
+  background-color: var(--card-bg);
 
   & ul {
     margin: 0;

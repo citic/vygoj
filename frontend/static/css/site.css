@@ -27,8 +27,10 @@ Monospace:
   --surface: light-dark(rgb(248 248 248), rgb(38 38 38));
   --surface-alt: light-dark(rgb(228 227 227), rgb(58 58 58));
 
-  /* Background of the fields that users cannot edit (readonly), so they look different */
-  --readonly-bg: light-dark(rgb(228 228 228), rgb(55 55 55));
+  /* Background of the fields that users cannot edit (readonly), so they look different: grayer
+     than the white fields in the light scheme, and sunken, darker than the cards, in the dark
+     one, where the fields are lighter than the cards */
+  --readonly-bg: light-dark(rgb(228 228 228), rgb(20 21 24));
   --button-shadow: light-dark(#dadada, black);
 
   /* Shades over the background of buttons under the pointer and pressed (form.css). They darken
@@ -68,9 +70,13 @@ Monospace:
   --toolbar-icon: light-dark(#64748b, #94a3b8);
   --muted-text: light-dark(rgb(100 100 100), rgb(170 170 170));
 
-  /* Frame of the cards of the lists of courses (courses.css): darker than the borders of the
-     toolbars in the light scheme, so each course stands out on the white of the page */
+  /* Frame and surface of the cards: the courses and repos of the home page (courses.css), the
+     fieldsets of the forms (form.css), and the tables of data. The frame is darker than the
+     borders of the toolbars in the light scheme, and the surface a faint tint of it, lighter than
+     the page in the dark scheme, so each card stands out from the page, where it starts and
+     ends. Fields, buttons, and the selected tab stay on the color of the page */
   --card-border: light-dark(#94a3b8, #334155);
+  --card-bg: light-dark(#f4f6f9, rgb(28 30 34));
 
   /* Colors of the disk that a user takes in the users page (admin.css), from empty to the limit
      of their role: dark in the light scheme and light in the dark one, for contrast on the rows
@@ -580,6 +586,7 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   border-radius: 0.5rem;
   border-collapse: separate;
   border-spacing: 0;
+  background-color: var(--card-bg);
   font-size: 0.9rem;
 
   /* Below a search, the table spans its width (see .list_search) */
