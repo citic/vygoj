@@ -1,5 +1,6 @@
 """ Loads the pages of courses: the file of each one, converted to HTML, in the version of its
-course, a commit of its professor repo read from the objects of its clone (repos/git_tree.py) """
+course, a commit of its professor repo read from the objects of its clone (repos/git_tree.py),
+with its banks of questions (question_reader.py) """
 import posixpath
 import sys
 import urllib.parse
@@ -7,9 +8,11 @@ import urllib.parse
 from flask import current_app as app
 
 import vyg
-from content.document import FORMATS, convert_file, renumber_headings, take_title
+from content.document import (FORMATS, convert_file, heading_levels, renumber_headings,
+    take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
+from pages.question_reader import QUESTIONS_EXTENSION, QuestionReader, place_banks, split_output
 from repos.git_tree import normal_path
 from repos.student_repo import NAME_PATTERN
 from sanitize import sanitize_html
@@ -32,8 +35,23 @@ def file_path(page: vyg.Page) -> str | None:
     return path
 
 def memory_size(page: vyg.Page) -> int:
-    """ Return the bytes of memory of a loaded page, almost all of them its content """
-    return sys.getsizeof(page.content) + sys.getsizeof(page.content_title)
+    """ Return the bytes of memory of a loaded page, almost all of them its texts: its content and
+    its questions """
+    texts = [page.content_title, *page.content_parts]
+    for bank in page.banks:
+        texts += [bank.title, bank.intro]
+        for question in bank.questions:
+            texts += question_texts(question)
+    return sum(map(sys.getsizeof, texts))
+
+def question_texts(question: vyg.Question) -> list:
+    """ Return the texts of the question: its parts, options, and explanations """
+    texts = [part.get('html', '') for part in question.parts]
+    texts.append(question.get_feedback())
+    for name, variable in question.variables.items():
+        for position, option in enumerate(variable['options'], 1):
+            texts += [option['html'], option['blocks'], question.option_feedback(name, position)]
+    return texts
 
 class PageLoader:
     """ Fills a vyg.Page with the HTML of its file in the version of its course """
@@ -49,30 +67,60 @@ class PageLoader:
     @staticmethod
     def load_file(page: vyg.Page):
         """ Load the content of the page from its file, sanitized, with its first heading as its
-        title. A file that cannot be loaded leaves the page empty, with a warning for the
-        professor. Only load() calls it, on a copy that no other thread sees until it is loaded """
+        title, and its banks of questions. A file that cannot be loaded leaves the page empty,
+        with a warning for the professor. Only load() calls it, on a copy that no other thread
+        sees until it is loaded """
         path = file_path(page)
         if path is None:
             page.add_warning('page_out_of_repo' if page.file else 'no_page_file',
                 {'file': page.file})
-            content = ''
+            output = ''
         else:
-            content = PageLoader.convert(page, *posixpath.split(path))
-        # Answers and grades will keep pages by name, as runs keep problems
+            output = PageLoader.convert(page, *posixpath.split(path))
+        # Answers and grades keep pages by name, as runs keep problems
         if not NAME_PATTERN.fullmatch(page.name):
             page.add_warning('invalid_page_name', {'name': page.name})
-        page.content_title, content = take_title(sanitize_html(content,
-            f'{PageLoader.page_url(page)}/files/'))
-        page.content = renumber_headings(content)
+        # Only AsciiDoc has questions, in the output of its extension
+        token, json_text, content = '', '', output
+        if output and posixpath.splitext(path)[1] == '.adoc':
+            try:
+                token, json_text, content = split_output(output)
+            except ValueError:
+                app.logger.warning('page %s: asciidoctor gave no questions', page.name)
+                page.add_warning('page_failed', {'file': page.file})
+                content = ''
+        files_url = f'{PageLoader.page_url(page)}/files/'
+        page.content_title, content = take_title(sanitize_html(content, files_url))
+        # The headings of the questions are renumbered with the ones of the page, as one text
+        levels = heading_levels(content) | heading_levels(json_text)
+        banks = PageLoader.read_banks(page, json_text,
+            lambda html: renumber_headings(sanitize_html(html, files_url), levels))
+        page.content_parts, page.banks = place_banks(renumber_headings(content, levels), token,
+            banks)
         page.file_loaded = True
+
+    @staticmethod
+    def read_banks(page: vyg.Page, json_text: str, clean) -> list:
+        """ Return the banks of questions of the page in the given JSON of questions_block.rb,
+        with their HTML cleaned by the given function, or an empty list with a warning if the
+        JSON is not valid """
+        if not json_text:
+            return []
+        try:
+            return QuestionReader(page, clean).read_banks(json_text)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            app.logger.exception('page %s: its questions could not be read', page.name)
+            page.add_warning('page_failed', {'file': page.file})
+            return []
 
     @staticmethod
     def convert(page: vyg.Page, folder_path: str, name: str) -> str:
         """ Return the HTML of the file of the given name of the folder of the page (a normal path
-        in the repo of its course), not sanitized, or an empty text with a warning for the
-        professor if its format is not one of FORMATS, it does not exist, it cannot be loaded, or
-        asciidoctor cannot convert it. The files of its folder are its images, videos, and the
-        files that it includes. Raise GitError if git fails """
+        in the repo of its course), not sanitized, after its questions in AsciiDoc
+        (questions_block.rb), or an empty text with a warning for the professor if its format is
+        not one of FORMATS, it does not exist, it cannot be loaded, or asciidoctor cannot convert
+        it. The files of its folder are its images, videos, and the files that it includes. Raise
+        GitError if git fails """
         if posixpath.splitext(name)[1][1:] not in FORMATS:
             page.add_warning('unknown_page_format', {'file': page.file})
             return ''
@@ -85,7 +133,8 @@ class PageLoader:
         # A larger file or a symbolic link gets its own warning
         if not folder.loadable(name, max_size):
             return ''
-        content = convert_file(folder, name, max_size, app.config['MAX_PROBLEM_SIZE'])
+        content = convert_file(folder, name, max_size, app.config['MAX_PROBLEM_SIZE'],
+            (QUESTIONS_EXTENSION,))
         if content is None:
             page.add_warning('page_failed', {'file': page.file})
         return content or ''

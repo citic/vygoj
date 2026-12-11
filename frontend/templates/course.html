@@ -5,8 +5,9 @@
 {%- endblock %}
 
 {#- One table row per section, problem, or page; data-level indents it. course.js sums the points
-    of the problems of each section, and weighs their grades by their points in the progress. The
-    progress cell of each problem and page has its name, where Return to the course scrolls #}
+    of the problems and pages of each section, and weighs their grades by their points in the
+    progress. The progress cell of each problem and page has its name, where Return to the course
+    scrolls #}
 {%- macro course_rows(contents, level, prefix='') %}
   {%- for item in contents if not item.type.startswith('_') %}
     {%- set number = prefix ~ loop.index %}
@@ -28,7 +29,8 @@
       {%- endif -%}
               </td>
               <td class="deadline"></td>
-      {%- if item.type == 'problem' %}
+      {#- Pages without questions have no points #}
+      {%- if item.type == 'problem' or item.type == 'page' and it.points[item.name] > 0 %}
               <td class="points">{{ it.points[item.name] }}</td>
               <td class="progress" data-material="{{ item.name }}" data-points="{{ it.points[item.name] }}"
                 {%- if item.name in it.progress %} data-grade="{{ it.progress[item.name] }}"{% endif %}></td>

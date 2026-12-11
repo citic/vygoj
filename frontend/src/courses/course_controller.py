@@ -6,9 +6,9 @@ import flask
 from flask import current_app as app
 import vyg
 from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, section_code
-from courses.repo_course import RepoCourse, parse_courses
-from problems.problem_points import (course_points, earned_points, total_points,
+from courses.material_points import (course_points, earned_points, total_points,
     weighted_progress)
+from courses.repo_course import RepoCourse, parse_courses
 from repos.disk_space import DiskReport
 from repos.git_repo import GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
@@ -234,19 +234,19 @@ class CourseController:
     @staticmethod
     def total_progress(course) -> int:
         ''' Return the progress of the logged user in the course, the same total that the course
-        page shows: the percentage of the points of its problems that their grades earned, or 0
-        if its problems have no points '''
+        page shows: the percentage of the points of its problems and pages that their grades
+        earned, or 0 if they have no points '''
         progress = weighted_progress(Progress.load(course.name),
-            CourseController.problem_points(course))
+            CourseController.material_points(course))
         # Rounded half up, as Math.round() in course.js
         return math.floor(progress + 0.5) if progress is not None else 0
 
     @staticmethod
-    def problem_points(course) -> dict:
-        ''' Return the points of the problems of the course that the course page lists, as
-        {name: points} '''
+    def material_points(course) -> dict:
+        ''' Return the points of the problems and pages of the course that the course page lists,
+        as {name: points} '''
         return course_points(course, [material for _, material
-            in CourseController.list_materials(course.contents) if material.type == 'problem'])
+            in CourseController.list_materials(course.contents)])
 
     @staticmethod
     def list_materials(contents, prefix='') -> list:
@@ -282,7 +282,7 @@ class CourseController:
         course, code = CourseController.find_course_version(course_name)
         if not course: # TODO(i): and user logged in
             flask.abort(404)
-        points = CourseController.problem_points(course)
+        points = CourseController.material_points(course)
         grades = Progress.load(course.name)
         it = {
             'user': flask.session.get('user'),
@@ -295,9 +295,9 @@ class CourseController:
                 '<script src="/js/site.js" type="module" async="async"></script>',
             ],
             'progress': grades,
-            # The points of each problem, which weigh its grade in the progress
+            # The points of each problem and page, which weigh its grade in the progress
             'points': points,
-            # The points of the course, the ones of its problems that weigh something, and the
+            # The points of the course, the ones of its materials that weigh something, and the
             # ones that the grades of the logged user earned
             'total_points': total_points(points),
             'earned_points': earned_points(grades, points),

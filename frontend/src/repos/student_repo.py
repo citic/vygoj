@@ -1,5 +1,6 @@
-""" Student repos: the git repo of each user with the solutions to the questions and problems that
-they submit as students. Every user may be a student of courses made by other professors.
+""" Student repos: the git repo of each user with the solutions to the problems that they submit
+as students (their answers to the questions of pages are in the database, pages/answer.py). Every
+user may be a student of courses made by other professors.
 
 Each user has a bare repo, without working tree, in DATA_FOLDER/user/<username>/<STUDENT_REPO_NAME>
 (student_repo by default). The solution of a problem has this logical path, which does not exist

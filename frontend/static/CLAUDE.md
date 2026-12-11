@@ -12,7 +12,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/paged-list.js`: `PagedList`, the items of a list in the page that a search filters and splits
   in pages, without asking the server (the lists of courses of the home page and their sections).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
-  `user/`).
+  `page/` for the pages of courses, `user/`).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
   Tables of data take the `data_table` class of `site.css` (a thin frame as the cards of the
   courses, light lines between the rows, names of the columns in small gray capitals, and headers
@@ -93,6 +93,17 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   Both look in the `statement` element, the content written by course authors, whose styles,
   with the warnings for the professor and the links to the materials before and after it, are in
   `css/content.css`, which `problems.css` and `pages.css` (the pages of courses) import.
+- The `<question-form>` element in `js/components/question-form.js` is a question of a page of a
+  course (`templates/question.html`, styles in `pages.css`, which imports `form.css` for its `small`
+  `action` button, as high as the text beside it): it sends the form of its answer with `fetch()`,
+  so the page stays (e.g. its video keeps playing), and puts in its place the question in its new
+  state that the server answers as HTML, with the marks of the options (`data-status` of each `li`:
+  `right`, `wrong`, or `answer`) and the explanations (`aside class="explanation"`; the ones of the
+  options are inside their `li`, which hangs its radio button in its indentation, so they start
+  below the text of the option); then it sends an `answer` event, which `js/page/page.js` takes to
+  update the points of the page. Without scripts, the form posts and the server sends the page
+  again. A bank with several questions shows them in an ordered list (`ol class="questions"`),
+  numbered.
 - The `<editor-toolbar for="code_editor">` element in `js/components/editor-toolbar.js` adds the
   editor buttons (cut, copy, paste, undo, redo, clear, revert, fullscreen), and opens and closes
   its menus (`toolbar_menu`: a button and a form of radio buttons). `problem.html` places the
@@ -159,7 +170,11 @@ behavior of a page, doing what the user does.
 
 - Never insert untrusted strings with `innerHTML`, `outerHTML`, `insertAdjacentHTML`, or
   `document.write`. Use `textContent`, `createElement`, and attribute setters. Program output,
-  test case data, and anything from the server or `localStorage` count as untrusted.
+  test case data, and anything from the server or `localStorage` count as untrusted. The only
+  exception is a fragment of a page that the server renders with a template from content that it
+  sanitized, as the page itself: `question-form.js` parses the question that the server answers
+  with `DOMParser` (which runs no scripts, and the CSP blocks inline ones) and moves its element
+  into the page. Never build such HTML in the client, and never parse other answers this way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.
 - Send state-changing requests with POST and the CSRF token that the page provides (the

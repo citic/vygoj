@@ -4,6 +4,7 @@
 erDiagram
     users ||--o{ progress : "has"
     users ||--o{ runs : "starts"
+    users ||--o{ answers : "answers"
     users ||--o{ user_identities : "logs in with"
     users ||--o{ professor_repos : "owns"
     users ||--o{ enrollments : "enrolls in"
@@ -42,6 +43,19 @@ erDiagram
         datetime started
         datetime finished
         text result "last result, for repeated runs"
+    }
+    answers {
+        int id PK
+        int user_id FK
+        string course
+        string section_code "0000x00000 outside a section"
+        string page
+        string question "id in the page"
+        string variable
+        int attempt "from 1"
+        string value "position of the option in the page"
+        float score "0 to 1"
+        datetime time
     }
     login_attempts {
         int id PK

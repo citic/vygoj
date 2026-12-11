@@ -1,5 +1,5 @@
-""" Sanitizes the HTML written by course authors, such as problem statements and, in the future,
-content pages. Course repositories are untrusted, and their HTML is shown inside the pages of the
+""" Sanitizes the HTML written by course authors: problem statements, and the pages of courses with
+their questions. Course repositories are untrusted, and their HTML is shown inside the pages of the
 site. Sanitizing keeps the formatting that Asciidoctor, Markdown, and hand-written HTML produce,
 and the videos of the content folder, and removes everything that could run code in the site,
 change the page, or send data to other sites (scripts, event handlers, forms, javascript: URLs) """

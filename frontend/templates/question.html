@@ -1,0 +1,45 @@
+{#- A question of a page drawn for the user (question_view() of src/pages/questions.py): the form
+    that sends its answer, with its options in the order of the user, their marks, and the
+    explanations of the options chosen and of the question when it closes, and its attempts left
+    and points. page.html shows it in its bank, and the server answers each answer with it, which
+    question-form.js puts in the place of the old one. It has no answer keys while it is open #}
+          <question-form id="question_{{ question.name }}" data-status="{{ question.status }}">
+            <form method="post" action="{{ answer_url }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <input type="hidden" name="question" value="{{ question.name }}">
+{%- for part in question.parts %}
+{%-   if part.variable %}
+              <fieldset class="choice" aria-label="{{ _('Options') }}"{% if part.locked %} disabled{% endif %}>
+                <ul>
+{%-     for option in part.options %}
+                  <li{% if option.status %} data-status="{{ option.status }}"{% endif %}>
+                    <label><input type="radio" name="answer:{{ part.variable }}" value="{{ option.value }}" required{% if option.checked %} checked{% endif %}{% if option.disabled %} disabled{% endif %}>{{ option.html|safe }}</label>
+{%-       if option.status %}
+{%-         set label = {'right': _('Right'), 'wrong': _('Wrong'), 'answer': _('Right answer')}[option.status] %}
+                    <span class="mark material-symbols-outlined" role="img" aria-label="{{ label }}" title="{{ label }}">{{ 'close' if option.status == 'wrong' else 'check' }}</span>
+{%-       endif %}
+{{-       option.blocks|safe }}
+{%-       if option.feedback %}
+                    <aside class="explanation">{{ option.feedback|safe }}</aside>
+{%-       endif %}
+                  </li>
+{%-     endfor %}
+                </ul>
+              </fieldset>
+{%-   else %}
+{{-     part.html|safe }}
+{%-   endif %}
+{%- endfor %}
+{%- if question.feedback %}
+              <aside class="explanation">{{ question.feedback|safe }}</aside>
+{%- endif %}
+              <footer>
+{%- if question.status == 'open' %}
+                <button type="submit" class="button action small">{{ _('Answer') }}</button>
+                <p class="attempts">{{ ngettext('%(num)s attempt left', '%(num)s attempts left', question.attempts_left) }}</p>
+{%- endif %}
+                <p class="points">{{ _('%(earned)s/%(total)s points', earned=question.earned, total=question.points) }}</p>
+                <output></output>
+              </footer>
+            </form>
+          </question-form>

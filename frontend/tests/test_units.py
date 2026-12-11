@@ -23,6 +23,8 @@ from content.document import renumber_headings, take_title
 from content.material_cache import MaterialCache
 from content.material_folder import material_path
 from courses.course_section import NO_SECTION_CODE, CourseSection, section_code
+from courses.material_points import (earned_points, normal_points, total_points,
+    weighted_progress)
 from courses.repo_course import parse_courses
 from data_table import Column, fold, join_keys
 from db import is_id
@@ -31,8 +33,6 @@ from problems.problem_config import ProblemConfig
 from problems.problem_controller import (ProblemController, choose_lang_server, counted_tests,
     excerpt_sizes, lang_server_http_url, solution_test_credit)
 from problems.problem_loader import ProblemLoader, memory_size
-from problems.problem_points import (earned_points, normal_points, total_points,
-    weighted_progress)
 from problems.problem_version import problem_location
 from repos.git_repo import check_ssh_url, folder_size, user_folder
 from repos.git_tree import GitTree

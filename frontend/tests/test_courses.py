@@ -15,11 +15,11 @@ import support
 import manage
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment
+from courses.material_points import find_points
 from courses.repo_course import RepoCourse
 from db import db
 from content.material_cache import MaterialCache
 from problems.problem_loader import ProblemLoader
-from problems.problem_points import find_points
 from repos.git_repo import GitRepo, is_bare_repo
 from repos.professor_repo import ProfessorRepo
 from users import LoginAttempt, Progress
@@ -222,12 +222,13 @@ def test_points_of_the_problems(client, professor, course_repo):
     with app.test_request_context():
         MaterialCache.clear()
         course = CourseController.load_course(repo_course())
-        points = CourseController.problem_points(course)
+        points = CourseController.material_points(course)
         problems = [problem for _, problem in CourseController.list_materials(course.contents)
             if problem.type == "problem"]
         assert all(MaterialCache.get(problem) is None for problem in problems)
-        assert points == { problem.name: ProblemLoader.load(problem).calculate_total_points()
-            for problem in problems }
+        # The page of the course has no questions
+        assert points == { **{ problem.name: ProblemLoader.load(problem).calculate_total_points()
+            for problem in problems }, 'cursors': 0 }
 
 def test_points_are_counted_with_three_git_processes(course_repo, monkeypatch):
     """ The points of the problems of a course are counted with three git processes in all, not

@@ -206,6 +206,12 @@ msgstr[0] "%(num)d semana"
 msgstr[1] "%(num)d semanas"
 
 #, python-format
+msgid "%(num)s attempt left"
+msgid_plural "%(num)s attempts left"
+msgstr[0] "Queda %(num)s intento"
+msgstr[1] "Quedan %(num)s intentos"
+
+#, python-format
 msgid "%(number)s of %(count)s, %(time)s"
 msgstr "%(number)s de %(count)s, %(time)s"
 
@@ -383,6 +389,9 @@ msgstr ""
 msgid "Another user has this email"
 msgstr "Otro usuario tiene este correo"
 
+msgid "Answer"
+msgstr "Responder"
+
 msgid "Archive date"
 msgstr "Fecha de archivado"
 
@@ -443,6 +452,9 @@ msgid ""
 msgstr ""
 "Revisado cuando el frontend arrancó, el %(time)s. Los reportes permanecen"
 " hasta que arranque de nuevo."
+
+msgid "Choose an option of each question."
+msgstr "Elija una opción de cada pregunta."
 
 msgid "Choose at least one method of enrollment."
 msgstr "Elija al menos un método de inscripción."
@@ -1154,6 +1166,9 @@ msgstr ""
 "Opcional. Los estudiantes la escriben para inscribirse; sin ella, "
 "cualquier usuario se puede inscribir."
 
+msgid "Options"
+msgstr "Opciones"
+
 msgid "Origin"
 msgstr "Origen"
 
@@ -1297,6 +1312,12 @@ msgstr "Rechazado"
 msgid "Remove the password"
 msgstr "Quitar la contraseña"
 
+#, python-format
+msgid ""
+"Removed the banks of questions inside other banks (%(count)s): close each"
+" bank before the next one"
+msgstr "Se eliminaron los bancos de preguntas dentro de otros bancos (%(count)s): cierre cada banco antes del siguiente"
+
 msgid "Reports"
 msgstr "Reportes"
 
@@ -1321,6 +1342,12 @@ msgstr "Volver al curso"
 
 msgid "Revert to initial code"
 msgstr "Volver al código inicial"
+
+msgid "Right"
+msgstr "Correcta"
+
+msgid "Right answer"
+msgstr "Respuesta correcta"
 
 msgid "Roles"
 msgstr "Roles"
@@ -1603,6 +1630,9 @@ msgstr ""
 "Los proveedores en prueba no aparecen en la página de ingreso, pero "
 "cualquiera que conozca su URL de ingreso puede usarlos."
 
+msgid "The answer could not be sent, try again later"
+msgstr "No se pudo enviar la respuesta, intente más tarde"
+
 msgid "The archive date must not be before the start and end dates."
 msgstr ""
 "La fecha de archivado no puede ser anterior a las fechas de inicio y "
@@ -1632,6 +1662,24 @@ msgstr "El backend tiene los mismos límites que config.py."
 #, python-format
 msgid "The backend reported an invalid %(limit)s."
 msgstr "El backend reportó un %(limit)s inválido."
+
+#, python-format
+msgid ""
+"The bank of questions %(bank)s chooses %(choose)s questions, but it has "
+"%(count)s valid ones, so each student gets all of them"
+msgstr "El banco de preguntas %(bank)s elige %(choose)s preguntas, pero tiene %(count)s válidas, por eso cada estudiante recibe todas"
+
+#, python-format
+msgid ""
+"The bank of questions %(bank)s has no valid questions, so it was left "
+"out: start each question with a block with an id, e.g. [[cursor_count]]"
+msgstr "El banco de preguntas %(bank)s no tiene preguntas válidas, por eso se omitió: inicie cada pregunta con un bloque con id, p. ej. [[cursor_count]]"
+
+#, python-format
+msgid ""
+"The bank of questions %(bank)s: ignored %(name)s=%(value)s, which must be"
+" %(kind)s"
+msgstr "El banco de preguntas %(bank)s: se ignoró %(name)s=%(value)s, que debe ser %(kind)s"
 
 msgid "The browser blocked the clipboard. Use Ctrl+X, Ctrl+C or Ctrl+V."
 msgstr "El navegador bloqueó el portapapeles. Use Ctrl+X, Ctrl+C o Ctrl+V."
@@ -1870,6 +1918,60 @@ msgstr ""
 "El docente proveerá luego los correos de sus estudiantes, en un "
 "formulario o con un archivo CSV o TSV."
 
+#, python-format
+msgid ""
+"The question %(question)s was left out: another question of the page has "
+"its id"
+msgstr "Se omitió la pregunta %(question)s: otra pregunta de la página tiene su id"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: each list of options must have "
+"exactly one right option, marked (x)"
+msgstr "Se omitió la pregunta %(question)s: cada lista de opciones debe tener exactamente una opción correcta, marcada (x)"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: every option of its list must "
+"start with ( ) or (x)"
+msgstr "Se omitió la pregunta %(question)s: cada opción de su lista debe iniciar con ( ) o (x)"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: it has nothing to answer, e.g. a "
+"list of options that start with ( ) or (x)"
+msgstr "Se omitió la pregunta %(question)s: no tiene nada que responder, p. ej. una lista de opciones que inicien con ( ) o (x)"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: it has several lists of options "
+"named %(name)s"
+msgstr "Se omitió la pregunta %(question)s: tiene varias listas de opciones llamadas %(name)s"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: it has several lists of options, "
+"so each one needs a name, e.g. [name=moves] on the line before it"
+msgstr "Se omitió la pregunta %(question)s: tiene varias listas de opciones, por eso cada una necesita un nombre, p. ej. [name=moves] en la línea anterior"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: its id must have up to 64 letters"
+" without accents, digits, _, +, or -"
+msgstr "Se omitió la pregunta %(question)s: su id debe tener hasta 64 letras sin tildes, dígitos, _, + o -"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: the name %(name)s of a list of "
+"options must have up to 64 letters without accents, digits, _, +, or -"
+msgstr "Se omitió la pregunta %(question)s: el nombre %(name)s de una lista de opciones debe tener hasta 64 letras sin tildes, dígitos, _, + o -"
+
+#, python-format
+msgid ""
+"The question %(question)s: ignored its points, which its bank sets: put "
+"the questions of other points in another bank"
+msgstr "La pregunta %(question)s: se ignoraron sus puntos, que los define su banco: ponga las preguntas de otros puntos en otro banco"
+
 msgid ""
 "The report of the start could not be read: start the frontend again with "
 "make."
@@ -1965,6 +2067,9 @@ msgstr "No hay proveedores de SSO. Los usuarios ingresan con su contraseña."
 msgid "There is a file named %(file)s already"
 msgstr "Ya hay un archivo llamado %(file)s"
 
+msgid "This attempt was already answered: reload the page."
+msgstr "Este intento ya se respondió: recargue la página."
+
 msgid ""
 "This problem cannot be run because its files exceed the limits of the "
 "judge"
@@ -1984,6 +2089,12 @@ msgid "This problem takes at most %(count)s test cases of yours: delete some"
 msgstr ""
 "Este problema admite a lo sumo %(count)s casos de prueba tuyos: elimina "
 "algunos"
+
+msgid "This question is not in the page."
+msgstr "Esta pregunta no está en la página."
+
+msgid "This question takes no more answers."
+msgstr "Esta pregunta no admite más respuestas."
 
 msgid "Too many failed attempts. Try again later."
 msgstr "Demasiados intentos fallidos. Intente más tarde."
@@ -2192,6 +2303,9 @@ msgstr ""
 msgid "Write the weeks of the section."
 msgstr "Escriba las semanas del grupo."
 
+msgid "Wrong"
+msgstr "Incorrecta"
+
 msgid "Wrong password"
 msgstr "Contraseña incorrecta"
 
@@ -2347,6 +2461,9 @@ msgstr "un entero desde 0"
 
 msgid "an integer from 1"
 msgstr "un entero desde 1"
+
+msgid "an integer from 1 to 10"
+msgstr "un entero de 1 a 10"
 
 msgid "an integer or \"stdin\""
 msgstr "un entero o \"stdin\""

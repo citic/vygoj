@@ -29,8 +29,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `load()` finds the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` in a
   folder of a commit (`GitTree`), reads it bounded, only if it is a regular file, parses it as
   JSON or as YAML without aliases (only JSON values), and gives the object to `interpret()`,
-  which each subclass implements; the values it skips are kept in `warnings`. Questions will get
-  their own subclass.
+  which each subclass implements; the values it skips are kept in `warnings`. The questions of
+  pages are not in configuration files, but in AsciiDoc (`src/pages/question_reader.py`).
 - `src/courses/`: package with the courses (imported as `courses.repo_course`...).
   - `course_controller.py`: `CourseController` lists the courses of the home page (prepared,
     taught sections, enrolled, available), lets only the professor, students, and administrators
@@ -58,6 +58,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     as logins).
   - `course_config.py`: `CourseConfig(ConfigFile)`, the file of the root of a repo with its
     courses.
+  - `material_points.py`: the points of the problems and pages of each version of a course
+    (`course_points()`, kept while the cache of courses keeps the version), which the course page
+    shows, and `weighted_progress()`, the progress weighed by them, as `course.js` computes it
+    (see "Grades and progress" in `design/readme.adoc`). Problems are counted without loading
+    them, pages are loaded (`PageLoader.load()`).
 - `src/problems/`: package with the programming problems (imported as
   `problems.problem_loader`...).
   - `problem_controller.py`: `ProblemController`, the problem page: statement, runs of solutions
@@ -79,10 +84,6 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     test cases that students must and may write (`minSolutionTests`, `maxSolutionTests`) and
     their points, which `grade()` and `solution_test_credit()` of `problem_controller.py` count
     (mirrored by `requiredTests()` of `problem.js`).
-  - `problem_points.py`: the points of the problems of each version of a course
-    (`course_points()`, kept while the cache of courses keeps the version), which the course page
-    shows, and `weighted_progress()`, the progress weighed by them, as `course.js` computes it
-    (see "Grades and progress" in `design/readme.adoc`).
   - `problem_config.py`: `ProblemConfig(ConfigFile)`, the file of a problem folder: checked fields
     of `vyg.Problem`, settings of the test cases of files, and languages, combined with the ones of
     the course by `ProblemLoader.choose_languages()`. The problem page shows the warnings
@@ -96,19 +97,40 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `not_utf8`; `material_path()`, the folder of a material in its repo; and `course_tree()`.
   - `document.py`: `convert_file()`, the HTML of a file in AsciiDoc (`asciidoctor` in a temporary
     folder with the files of its folder, with the extension `mermaid_block.rb`, which keeps the
-    `[mermaid]` blocks for the browser), Markdown, or HTML; `take_title()` and
-    `renumber_headings()`; and `CONTENT_SCRIPTS`, the scripts of the pages that show it.
+    `[mermaid]` blocks for the browser, and the ones of the caller, e.g. `questions_block.rb` of
+    pages), Markdown, or HTML; `take_title()`, `heading_levels()`, and `renumber_headings()`; and
+    `CONTENT_SCRIPTS`, the scripts of the pages that show it.
   - `material_cache.py`: `MaterialCache`, the loaded problems and pages of each worker, which drops
     the least recently used ones beyond `MAX_LOADED_MATERIALS_SIZE` bytes.
   - `material_warnings.py`: the texts of the warnings of problems and pages for their professor.
   - `repo_files.py`: `send_repo_file()`, the images, videos, and subtitles of a folder of a course
     repo (`FILE_TYPES`), for statements, pages, and the cards of courses.
 - `src/pages/`: package with the pages of courses, e.g. lessons (`vyg.Page`, an entry
-  `{type: page, file: ...}` of the catalog, named after its file).
-  - `page_loader.py`: `PageLoader`, the file of a page converted to HTML and sanitized, from
-    `MaterialCache`, and `file_path()`, its file in the repo, which never leaves it.
-  - `page_controller.py`: `PageController`, the page of a page (`templates/page.html`) and the
-    files of its folder (`/page/<course>/<page>/files/`). Questions in pages come in #213.
+  `{type: page, file: ...}` of the catalog, named after its file), and their banks of questions
+  (`vyg.QuestionBank` of `vyg.Question`), which students answer (see "Questions of pages" in
+  `design/readme.adoc`).
+  - `page_loader.py`: `PageLoader`, the file of a page converted to HTML and sanitized, in parts
+    around its banks of questions, from `MaterialCache`, and `file_path()`, its file in the repo,
+    which never leaves it.
+  - `questions_block.rb`: the Asciidoctor extension that takes the banks of questions
+    (`[questions]` sidebars) out of a page, leaves a mark of a random token in their place, and
+    writes them in JSON before its HTML, with their answer keys.
+  - `question_reader.py`: `QuestionReader`, the banks of a page read from that JSON, with their
+    HTML sanitized and the answer keys in private attributes of `vyg.Question`, which never reach
+    the browser, and the warnings of their mistakes for the professor; `split_output()` and
+    `place_banks()`, the HTML of the page split at the marks.
+  - `questions.py`: `PageQuestions`, the questions of a page drawn for a student (seeded by the
+    user, course, page, and bank, the answered ones first), the order of their options
+    (`%shuffle`), the grading of their answers, the grade of the page, and the views of the
+    questions for `templates/question.html`, without answer keys while they are open.
+  - `answer.py`: `Answer` (`answers` table: a row per variable and attempt of a student, with the
+    code of their section) and `QuestionState`, the attempts, scores, grade, and locked and
+    failed values of a question for a student.
+  - `page_controller.py`: `PageController`, the page of a page (`templates/page.html`), the files
+    of its folder (`/page/<course>/<page>/files/`), and the answers to its questions
+    (`POST /page/<course>/<page>/answer`), which store a new attempt and the grade of the page in
+    `Progress`, log an `answer` event, and answer the question in its new state as HTML in JSON
+    for `question-form.js`, or with a redirect without scripts.
 - `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
 - `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements and pages) with
@@ -352,6 +374,11 @@ to the general rules in the root `CLAUDE.md`:
   state-changing endpoints must be POST. Never change state on GET (e.g. `/logout` is POST).
 - Keep Talisman enabled. If a new CDN is needed, add only that host to the CSP in `main.py`. The
   CSP forbids inline scripts, so templates have no `<script>` blocks.
+- The answer keys and explanations of the questions of pages never reach the browser before the
+  question closes: they are private attributes of `vyg.Question`, which `to_json()` skips, and
+  `templates/question.html` shows views without them (`question_view()` of
+  `src/pages/questions.py`). The server checks that a question was drawn for the student and is
+  open, and maps the options from the order of the student to the page.
 - Course repos are untrusted: read their files only through `GitTree` (`src/repos/git_tree.py`),
   from the objects of the clone by commit, with paths checked by `normal_path()` and sizes checked
   in their entries before reading them: never from the disk, never following symbolic links. Answer errors with generic messages and log the details.

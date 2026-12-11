@@ -1,8 +1,8 @@
 """ Behavior of the pages in a browser, besides the problem page: the login, the searches while
 typing and the filters of lists, the tabs and pages of the lists of courses of the home page, the
-progress of a course, the pages of a course among its materials, the confirmations of actions, the
-form of the sections, the enrollment with a password, and the Repositories section of the home
-page """
+progress of a course, the pages of a course among its materials and their questions, the
+confirmations of actions, the form of the sections, the enrollment with a password, and the
+Repositories section of the home page """
 import datetime
 import json
 import re
@@ -11,6 +11,7 @@ from playwright.sync_api import Page, expect
 
 import conftest
 import support
+from test_page_questions import QUIZ, commit_page
 from browser.helpers import log_in
 from courses.course_section import CourseSection
 from db import db
@@ -145,6 +146,34 @@ def test_pages_of_a_course_among_its_materials(page: Page, student, course_repo)
     expect(row).to_be_visible()
     expect(row).to_be_in_viewport()
     expect(row.locator('.name a')).to_have_text('1.4 cursors')
+
+def test_questions_of_a_page(page: Page, student, course_repo):
+    """ A student answers a question of a page without leaving it: a wrong option is marked and
+    disabled with its explanation, and the right one closes the question, whose explanation
+    appears, and updates the points of the page. The video of the page stays where it was """
+    commit_page(course_repo, 'quiz', QUIZ)
+    support.enroll(app, student, support.add_section(app))
+    log_in(page, student)
+    page.goto('/page/CI0112/quiz')
+    question = page.locator('#question_cursor_count')
+    expect(page.locator('#page_points')).to_have_text('0/5 points')
+    page.evaluate('document.body.dataset.marker = "kept"')
+    question.get_by_label('One').check()
+    question.get_by_role('button', name='Answer').click()
+    wrong = question.locator('li[data-status="wrong"]')
+    expect(wrong).to_contain_text('One')
+    expect(wrong.get_by_label('One')).to_be_disabled()
+    expect(question).to_contain_text('A file may be opened to read and write at once.')
+    expect(question.locator('.attempts')).to_have_text('1 attempt left')
+    question.get_by_label('Two').check()
+    question.get_by_role('button', name='Answer').click()
+    expect(question).to_have_attribute('data-status', 'solved')
+    expect(question.locator('li[data-status="right"]')).to_contain_text('Two')
+    expect(question).to_contain_text('A file has a cursor for reading and another for writing.')
+    expect(question.get_by_role('button', name='Answer')).to_have_count(0)
+    expect(page.locator('#page_points')).to_have_text('1/5 points')
+    # The page was not loaded again
+    expect(page.locator('body')).to_have_attribute('data-marker', 'kept')
 
 def test_lists_of_courses_filter(page: Page, student, course_repo):
     """ The search of the lists of courses of the home page keeps the courses of the selected list

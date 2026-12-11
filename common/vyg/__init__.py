@@ -10,6 +10,7 @@ from vyg.message import Message
 from vyg.page import Page
 from vyg.problem import Problem
 from vyg.question import Question
+from vyg.question_bank import QuestionBank
 from vyg.resource import Resource
 from vyg.section import Section
 from vyg.testcase import TestCase
@@ -21,7 +22,7 @@ from vyg.utils import (append, from_json, prepend, solution_error, solution_file
 
 __all__ = [
     'Activity', 'Course', 'ExecutionResult', 'Material', 'Message', 'Page', 'Problem', 'Question',
-    'Resource', 'Section', 'Status', 'TestCase', 'TestCaseResult', 'TsvLog',
+    'QuestionBank', 'Resource', 'Section', 'Status', 'TestCase', 'TestCaseResult', 'TsvLog',
     'EXTENSION_LANGUAGES', 'LANGUAGE_EXTENSIONS', 'LANGUAGE_NAMES', 'MAX_JSON_DEPTH',
     'MAX_POINTS', 'MAX_THREADS', 'SOLUTION_EXTENSIONS', 'SOLUTION_TEST_FIELDS',
     'append', 'from_json', 'prepend', 'solution_error', 'solution_file_language',

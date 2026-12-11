@@ -1,4 +1,5 @@
 @import url('site.css');
+@import url('form.css');
 @import url('content.css');
 
 /* Page of a course, e.g. a lesson: its title, the warnings about its file for the professor, its
@@ -6,4 +7,122 @@
    of its content (the cqw unit of the statement) and of the links */
 .course_page {
   container-type: inline-size;
+}
+
+/* The points of the questions of the page that the answers of the user earned, below its title */
+.course_page > .points {
+  margin-top: 0;
+  color: var(--muted-text);
+}
+
+/* Question of a page: its text, the options of its single choices, the explanations of the
+   options chosen and of the question when it closes, and the button that sends its answer with
+   its attempts left and points. Chosen options are marked green when right and red when wrong,
+   and the right answer is revealed in turquoise when the question closes without it */
+question-form {
+  display: block;
+  padding: 0.5rem 0;
+
+  /* The options are not a card as the fieldsets of the forms of the site (form.css) */
+  & .choice {
+    display: block;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background-color: transparent;
+  }
+
+  & .choice ul {
+    margin: 0.5rem 0;
+  }
+
+  /* Each option hangs its radio button in the indentation of its item, so its text, its blocks,
+     and its explanation start at the same margin, also the lines of a long text */
+  & .choice li {
+    margin: 0.25rem 0;
+    padding-left: 1.5em;
+  }
+
+  & .choice input {
+    width: 1em;
+    height: 1em;
+    margin: 0 0.5em 0 -1.5em;
+    padding: 0;
+    vertical-align: -0.125em;
+  }
+
+  & .choice li[data-status="right"] {
+    color: var(--grade-full);
+  }
+
+  & .choice li[data-status="wrong"] {
+    color: var(--error-text);
+  }
+
+  & .choice li[data-status="answer"] {
+    color: var(--accent);
+  }
+
+  & .mark {
+    margin-left: 0.25rem;
+    vertical-align: middle;
+    font-size: 1.25em;
+  }
+
+  & > form > footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    margin-top: 0.5rem;
+  }
+
+  & footer p {
+    margin: 0;
+    color: var(--muted-text);
+  }
+
+  & footer output {
+    color: var(--error-text);
+  }
+
+  /* Explanations are compact, smaller than the text of the question, on a thin bar */
+  & .explanation {
+    margin: 0.25rem 0;
+    padding: 0 0.5rem;
+    border-left: 3px solid var(--accent);
+    background-color: var(--surface-alt);
+    font-size: 0.9em;
+
+    /* The text of the page, not the color of the mark of its option */
+    color: canvastext;
+
+    & p {
+      margin: 0.25rem 0;
+    }
+  }
+}
+
+/* Bank of questions of a page, a card with its title and introduction, and the questions drawn
+   for the user (above), numbered when they are several, one below the other */
+.question_bank {
+  margin: 1rem 0;
+  padding: 0.25rem 1rem;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background-color: var(--card-bg);
+
+  & > header {
+    margin-top: 0.75rem;
+    font-weight: bold;
+  }
+
+  & > ol {
+    margin: 0;
+    padding-left: 1.5em;
+  }
+
+  & > ol > li + li {
+    border-top: 1px solid var(--card-border);
+  }
 }

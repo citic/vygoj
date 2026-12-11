@@ -336,6 +336,11 @@ def get_page_file(course_name, page_name, filename):
     """ Browser asked for an image, video, or subtitles of a page """
     return PageController.get_file(course_name, page_name, filename)
 
+@app.route('/page/<course_name>/<page_name>/answer', methods=['POST'])
+def post_answer(course_name, page_name):
+    """ User answered a question of a page (logged as an answer event) """
+    return PageController.post_answer(course_name, page_name)
+
 
 # Users -------------------------------------------------------------------------------------------
 

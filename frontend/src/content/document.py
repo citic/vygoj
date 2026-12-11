@@ -20,8 +20,8 @@ FORMATS = ('html', 'adoc', 'md')
 
 # Maximum seconds that asciidoctor may spend converting a file to HTML
 ASCIIDOCTOR_TIMEOUT = 30
-# Asciidoctor extensions of the frontend, in this folder, which asciidoctor loads (-r): the one
-# that keeps the [mermaid] blocks, which the pages draw
+# Asciidoctor extensions of the frontend, in this folder, which asciidoctor loads (-r) for every
+# file: the one that keeps the [mermaid] blocks, which the pages draw. Callers may add others
 ASCIIDOCTOR_EXTENSIONS = (os.path.join(os.path.dirname(os.path.abspath(__file__)),
     'mermaid_block.rb'),)
 
@@ -49,27 +49,29 @@ CONTENT_SCRIPTS = (
 
 logger = logging.getLogger(__name__)
 
-def convert_file(folder: MaterialFolder, name: str, max_size: int,
-        max_folder_size: int) -> str | None:
+def convert_file(folder: MaterialFolder, name: str, max_size: int, max_folder_size: int,
+        extensions: tuple = ()) -> str | None:
     """ Return the HTML of the file of the given name of the folder, by its extension (FORMATS),
     not sanitized, or None if its format is not one of them or asciidoctor cannot convert it
     (convert_asciidoc()). A file that cannot be loaded (MaterialFolder.loadable()) is empty. The
     folder is extracted for asciidoctor up to max_folder_size bytes, files of up to max_size
-    each. Raise GitError if git fails """
+    each. AsciiDoc is converted with the given paths of Asciidoctor extensions too. Raise
+    GitError if git fails """
     extension = posixpath.splitext(name)[1][1:]
     if extension == 'html':
         return folder.read_text(name, max_size)
     if extension == 'md':
         return markdown.markdown(folder.read_text(name, max_size))
     if extension == 'adoc':
-        return convert_asciidoc(folder, name, max_size, max_folder_size)
+        return convert_asciidoc(folder, name, max_size, max_folder_size, extensions)
     return None
 
-def convert_asciidoc(folder: MaterialFolder, name: str, max_size: int,
-        max_folder_size: int) -> str | None:
-    """ Convert the AsciiDoc file of the given name of the folder to embeddable HTML, or return
-    None if Asciidoctor cannot convert it (e.g. it is not UTF-8, or it takes too long); the error
-    goes to the log, because it has paths of the server. Raise GitError if git fails """
+def convert_asciidoc(folder: MaterialFolder, name: str, max_size: int, max_folder_size: int,
+        extensions: tuple = ()) -> str | None:
+    """ Convert the AsciiDoc file of the given name of the folder to embeddable HTML with
+    ASCIIDOCTOR_EXTENSIONS and the given ones, or return None if Asciidoctor cannot convert it
+    (e.g. it is not UTF-8, or it takes too long); the error goes to the log, because it has paths
+    of the server. Raise GitError if git fails """
     # Asciidoctor reads the file and the files that it includes (e.g.
     # include::tests/input000.txt[]) from the disk, so the files of the folder are written to a
     # temporary folder, bounded, and the file after them, whatever room they took. Images and
@@ -79,7 +81,8 @@ def convert_asciidoc(folder: MaterialFolder, name: str, max_size: int,
     # forever. showtitle keeps the title (= Title), which the embedded output (-e) leaves out, and
     # the extensions (-r) add the blocks of VygOJ, e.g. [mermaid] (mermaid_block.rb)
     material = folder.material
-    extensions = [argument for path in ASCIIDOCTOR_EXTENSIONS for argument in ('-r', path)]
+    requires = [argument for path in (*ASCIIDOCTOR_EXTENSIONS, *extensions)
+        for argument in ('-r', path)]
     try:
         with tempfile.TemporaryDirectory() as temporary:
             folder.tree.extract(folder.path, temporary, max_size, max_folder_size,
@@ -87,7 +90,7 @@ def convert_asciidoc(folder: MaterialFolder, name: str, max_size: int,
             path = os.path.join(temporary, name)
             with open(path, 'wb') as file:
                 file.write(folder.tree.read(folder.entry(name)))
-            process = subprocess.run(['asciidoctor', '-S', 'safe', '-a', 'showtitle', *extensions,
+            process = subprocess.run(['asciidoctor', '-S', 'safe', '-a', 'showtitle', *requires,
                 path, '-e', '-o', '-'], capture_output=True, encoding='utf-8',
                 errors='replace', timeout=ASCIIDOCTOR_TIMEOUT, check=False)
     except (OSError, subprocess.SubprocessError) as error:
@@ -110,12 +113,17 @@ def take_title(content: str) -> tuple:
     title = html.unescape(re.sub('<[^>]*>', '', match[3])).strip()
     return title, content[:match.start(1)] + content[match.end(1):]
 
-def renumber_headings(content: str) -> str:
+def heading_levels(content: str) -> set:
+    """ Return the levels of the headings of the HTML, e.g. {1, 4} for <h1> and <h4> """
+    return {int(level) for _, level in HEADING_TAG_PATTERN.findall(content)}
+
+def renumber_headings(content: str, levels: set = None) -> str:
     """ Return the sanitized HTML with its headings renumbered, so they follow the title of the
     content in its page without gaps. Authors may use any levels, e.g. <h1>, <h4>, and <h6>: each
     level used becomes the next one by rank from CONTENT_HEADING_LEVEL, <h3>, <h4>, and <h5>,
-    keeping their order. Levels beyond <h6> stay <h6> """
-    levels = sorted({int(level) for _, level in HEADING_TAG_PATTERN.findall(content)})
+    keeping their order. Levels beyond <h6> stay <h6>. The levels used are the ones of the
+    content and the given ones, e.g. of all the parts of a page (heading_levels()) """
+    levels = sorted(heading_levels(content) | (levels or set()))
     new_levels = {level: min(CONTENT_HEADING_LEVEL + rank, 6)
         for rank, level in enumerate(levels)}
     return HEADING_TAG_PATTERN.sub(

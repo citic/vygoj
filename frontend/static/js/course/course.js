@@ -1,12 +1,14 @@
 import { fold, searchWords, setupPageFilter } from '../filter.js';
 
-// Shows the progress of each problem as a percentage and a bar: the grade of the last run of the
-// logged user in this course, stored in the database, or 0, which is the percentage of the points
-// of the problem that its passed test cases earned. Sections show the sum of the points of their
-// problems, and sections and the whole course show the percentage of those points that their
-// grades earned: each grade weighs the points of its problem. Problems whose points are not more
-// than 0 (e.g. without test cases) weigh nothing and show no progress, as weighted_progress() of
-// src/problems/problem_points.py computes the total of the home page
+// Shows the progress of each problem and page as a percentage and a bar: the grade of the logged
+// user in this course, stored in the database, or 0, which is the percentage of the points of the
+// problem that the last run earned with its passed test cases, or of the points of the questions
+// of the page that the answers earned. Sections show the sum of the points of their problems and
+// pages, and sections and the whole course show the percentage of those points that their grades
+// earned: each grade weighs the points of its material. Problems whose points are not more than 0
+// (e.g. without test cases) weigh nothing and show no progress, and pages without questions have
+// no points, as weighted_progress() of src/courses/material_points.py computes the total of the
+// home page
 class CourseManager {
   static main() {
     const course = { element: document.getElementById('course_progress'), level: 1, problems: [] };

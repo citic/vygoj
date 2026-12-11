@@ -1,27 +1,37 @@
-""" The pages of courses (vyg.Page), e.g. lessons: their content, and the images, videos, and
-subtitles of their folders """
+""" The pages of courses (vyg.Page), e.g. lessons: their content, the questions that students answer
+in them, and the images, videos, and subtitles of their folders """
+import datetime
 import posixpath
 
 import flask
 from flask import current_app as app
+from flask_babel import gettext
+from sqlalchemy.exc import IntegrityError
 
 import vyg
+from activity_log import log_event
 from content.document import CONTENT_SCRIPTS
 from content.material_warnings import warning_texts
 from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
+from db import db
+from pages.answer import Answer
 from pages.page_loader import PageLoader, file_path
+from pages.questions import PageQuestions
 from repos.git_repo import GitError
+from users import Progress, User
 
 
 class PageController:
-    """ Shows the pages of courses: the content of the file of each one, converted to HTML, between
-    the links to the materials before and after it in the course """
+    """ Shows the pages of courses: the content of the file of each one, converted to HTML, with
+    the questions drawn for the user, between the links to the materials before and after it in
+    the course, and grades the answers to the questions """
 
     @staticmethod
     def get_page(course_name: str, page_name: str):
         """ User asked for a page of a course """
-        page = fetch_page(course_name, page_name)
+        page, section_code = fetch_page(course_name, page_name)
+        questions = page_questions(page, section_code)
         previous, following = CourseController.neighbors(page)
         return flask.render_template('page.html', it={
             'title': page.title or page.content_title or page.name,
@@ -31,12 +41,19 @@ class PageController:
                 { 'href': PageLoader.page_url(page), 'text': page.name },
             ],
             'page': page,
+            # The banks of the page with the questions drawn for the user, the points that they
+            # earned, and the points of the page
+            'banks': questions.bank_views(),
+            'earned_points': questions.earned_points(),
+            'points': page.calculate_total_points(),
+            'answer_url': answer_url(page),
             # Problems of the file of the page, only for the professor of the course
             'warnings': warning_texts(page) if CourseController.is_owner(course_name) else [],
             # (number, material) of the materials before and after this one in the course, or None
             'previous': previous,
             'next': following,
             'scripts': [*CONTENT_SCRIPTS,
+                '<script src="/js/page/page.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>'],
         })
 
@@ -44,23 +61,119 @@ class PageController:
     def get_file(course_name: str, page_name: str, filename: str):
         """ Send an image, video, or subtitles of the folder of the file of the page, e.g. the
         video file_concept.mp4 of the page _lessons/file_concept.adoc, which is in _lessons/ """
-        page = fetch_page(course_name, page_name)
+        page, _ = fetch_page(course_name, page_name)
         path = file_path(page)
         return send_repo_file(page.get_course(), posixpath.dirname(path) if path else None,
             filename)
 
-def fetch_page(course_name: str, page_name: str) -> vyg.Page:
+    @staticmethod
+    def post_answer(course_name: str, page_name: str):
+        """ User answered a question of a page (its form: question, and answer:<variable> for each
+        variable): store and grade a new attempt, and the grade of the page, and answer the
+        question in its new state, as HTML in JSON for the script of the page ({html,
+        page_points}, the text of the points of the page), or else with a redirect to the
+        question """
+        page, section_code = fetch_page(course_name, page_name)
+        questions = page_questions(page, section_code)
+        _, question = page.find_question(flask.request.form.get('question', ''))
+        if not question or not questions.is_drawn(question):
+            return answer_error(page, gettext('This question is not in the page.'), 404)
+        state = questions.state(question)
+        if state.closed():
+            return answer_error(page, gettext('This question takes no more answers.'), 409)
+        values = {}
+        for name in question.variables:
+            # A variable answered right is locked, so it keeps its right value
+            value = state.right.get(name) or questions.parse_value(question, name,
+                flask.request.form.get(f'answer:{name}'))
+            # The options that failed are disabled in the page
+            if value is None or value in state.wrong[name]:
+                return answer_error(page, gettext('Choose an option of each question.'), 400)
+            values[name] = value
+        number = state.next_attempt()
+        answers = store_answers(page, section_code, question, values, number)
+        if answers is None:
+            return answer_error(page,
+                gettext('This attempt was already answered: reload the page.'), 409)
+        questions.update(question, { **state.answers, number: answers })
+        grade = questions.grade()
+        Progress.store(page.get_course().name, page.name, grade)
+        log_event('answer', {
+            'section_code': section_code,
+            'course_commit': page.get_course().commit,
+            'question': question.name,
+            'attempt': number,
+            'values': values,
+            'scores': { name: score for name, (_, score) in answers.items() },
+            'grade': round(grade, 2),
+        }, course=course_name, material=page.name, type='page')
+        if not wants_json():
+            return flask.redirect(f'{PageLoader.page_url(page)}#question_{question.name}', 303)
+        return flask.jsonify({
+            'html': flask.render_template('question.html',
+                question=questions.question_view(question), answer_url=answer_url(page)),
+            'page_points': gettext('%(earned)s/%(total)s points',
+                earned=questions.earned_points(), total=page.calculate_total_points()),
+        })
+
+def fetch_page(course_name: str, page_name: str) -> tuple:
     """ Return the page in the version of its course that the logged user sees, with its file
-    loaded, or abort with 404, or with 503 if git fails (e.g. it takes too long), which is not
-    kept: the next request loads the page again """
-    course = CourseController.find_course(course_name)
+    loaded, and the code of the section of their answers (see
+    CourseController.find_course_version()), or abort with 404, or with 503 if git fails (e.g. it
+    takes too long), which is not kept: the next request loads the page again """
+    course, section_code = CourseController.find_course_version(course_name)
     if not course:
         flask.abort(404)
     page = course.find_symbol(page_name)
     if not page or not isinstance(page, vyg.Page):
         flask.abort(404)
     try:
-        return PageLoader.load(page)
+        return PageLoader.load(page), section_code
     except GitError:
         app.logger.exception('could not load the page %s of %s', page_name, course_name)
         flask.abort(503)
+
+def page_questions(page: vyg.Page, section_code: str) -> PageQuestions:
+    """ Return the questions of the page drawn for the logged user, with their answers in the
+    section of the given code """
+    answers = Answer.load(User.logged_id(), page.get_course().name, section_code,
+        page.name) if page.banks else {}
+    return PageQuestions(page, flask.session['user']['email'], answers)
+
+def store_answers(page: vyg.Page, section_code: str, question: vyg.Question, values: dict,
+        number: int) -> dict | None:
+    """ Store the given values of the variables of the question ({name: value}) of the page as
+    the attempt of the given number of the logged user, and return its answers as {name: (value,
+    score)}, or None if another request stored that attempt first. They are committed with the
+    grade of the page (Progress.store()) """
+    now = datetime.datetime.now(datetime.timezone.utc)
+    user_id = User.logged_id()
+    answers = { name: (value, PageQuestions.score(question, name, value))
+        for name, value in values.items() }
+    db.session.add_all(Answer(user_id=user_id, course=page.get_course().name,
+        section_code=section_code, page=page.name, question=question.name, variable=name,
+        attempt=number, value=value, score=score, time=now)
+        for name, (value, score) in answers.items())
+    try:
+        db.session.flush()
+    except IntegrityError:
+        db.session.rollback()
+        return None
+    return answers
+
+def answer_url(page: vyg.Page) -> str:
+    """ URL where the forms of the questions of the page send their answers """
+    return f'{PageLoader.page_url(page)}/answer'
+
+def answer_error(page: vyg.Page, message: str, status: int):
+    """ Answer an error of an answer to a question of the page: as JSON for the script of the
+    page ({error: message}), or else with the message and a redirect to the page """
+    if wants_json():
+        return flask.jsonify({ 'error': message }), status
+    flask.flash(message, 'warning')
+    return flask.redirect(PageLoader.page_url(page), 303)
+
+def wants_json() -> bool:
+    """ True if the request asks for JSON (the script of the page), not for a page """
+    return flask.request.accept_mimetypes.best_match(['text/html',
+        'application/json']) == 'application/json'

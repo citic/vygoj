@@ -1,8 +1,8 @@
 """ Configuration files of course repos: the file in the root of a repo that lists its courses
-(courses/course_config.py), and the file of each problem folder (problems/problem_config.py),
-later of questions too. Each one may be written in JSON or YAML, with any of the names of
-CONFIG_FILES. ConfigFile finds, reads, and parses them, and each subclass interprets the object of
-its kind of file.
+(courses/course_config.py), and the file of each problem folder (problems/problem_config.py).
+The questions of pages are written in AsciiDoc instead (pages/question_reader.py). Each one may be
+written in JSON or YAML, with any of the names of CONFIG_FILES. ConfigFile finds, reads, and
+parses them, and each subclass interprets the object of its kind of file.
 
 Files are read from a commit of the repo (repos/git_tree.py). Repos are written by professors,
 so the files are untrusted: only regular files are read (never symbolic links), up to MAX_SIZE,

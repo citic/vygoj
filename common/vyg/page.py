@@ -7,8 +7,9 @@ from vyg.resource import Resource
 
 class Page(Resource, material_type='page'):
     """ A page is a material written in a file of the course repo, in AsciiDoc, Markdown, or HTML:
-    text, images, and videos, e.g. a lesson. The contents of the course list it among the problems.
-    After its description, other materials can be nested """
+    text, images, videos, and in AsciiDoc banks of questions, which students answer for points,
+    e.g. a lesson. The contents of the course list it among the problems. After its description,
+    other materials can be nested """
     def __init__(self, json_dict: dict, parent: Material):
         """ Construct this object getting values from the given dictionary """
         super().__init__(json_dict, parent)
@@ -18,8 +19,12 @@ class Page(Resource, material_type='page'):
         # may share a folder
         self.file = Page.entry_file(json_dict)
         # The content of the page in HTML, which the frontend converts from its file when it loads
-        # the page
-        self.content = ''
+        # the page, in parts around its banks of questions: the HTML before the first bank, between
+        # each two banks, and after the last one. A page without banks has one part
+        self.content_parts = ['']
+        # The banks of questions of the page (vyg.QuestionBank), which the frontend reads from its
+        # file, in the order of the page
+        self.banks = []
         # Title in the heading that starts the content, which the frontend takes out of it when
         # it loads the page, e.g. 'Concepto de archivo'. Empty if the content has none
         self.content_title = ''
@@ -37,3 +42,16 @@ class Page(Resource, material_type='page'):
         is not a text is ignored """
         file = json_dict.get('file', '')
         return file if isinstance(file, str) else ''
+
+    def calculate_total_points(self) -> float:
+        """ Return the points of the page for each student: the ones of its banks of questions """
+        return sum(bank.calculate_total_points() for bank in self.banks)
+
+    def find_question(self, name: str) -> tuple:
+        """ Return the bank (vyg.QuestionBank) and the question (vyg.Question) of the given name
+        of the page, or (None, None) if it has none """
+        for bank in self.banks:
+            for question in bank.questions:
+                if question.name == name:
+                    return bank, question
+        return None, None

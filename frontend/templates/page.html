@@ -9,6 +9,10 @@
         {#- The title of the page in the configuration file of the course, or else the one at the
             start of its content #}
         <h2>{{ it.page.title or it.page.content_title or it.page.name }}</h2>
+{%- if it.points > 0 %}
+        {#- The points that the answers of the user earned, which question-form.js updates #}
+        <p class="points" id="page_points" aria-live="polite">{{ _('%(earned)s/%(total)s points', earned=it.earned_points, total=it.points) }}</p>
+{%- endif %}
 {%- if it.warnings %}
         {#- Only the professor of the course sees what the judge skipped of the file of the page #}
         <aside class="config_warnings" aria-label="{{ _('Problems of the file of this page') }}">
@@ -19,8 +23,39 @@
           </ul>
         </aside>
 {%- endif %}
-        {#- Written by the course authors and cleaned by the sanitizer (sanitize.py) #}
-        <article class="statement">{{ it.page.content|safe }}</article>
+        {#- Written by the course authors and cleaned by the sanitizer (sanitize.py), in parts around
+            the banks of questions, each one with the questions drawn for the user #}
+        <article class="statement">
+{%- for part in it.page.content_parts %}
+{{-   part|safe }}
+{%-   if loop.index0 < it.banks|length %}
+{%-     set bank = it.banks[loop.index0].bank %}
+{%-     set drawn = it.banks[loop.index0].questions %}
+          {#- Several questions of a bank are numbered for the student, in the order of the bank #}
+          <section class="question_bank">
+{%-     if bank.title %}
+            <header>{{ bank.title|safe }}</header>
+{%-     endif %}
+{{-     bank.intro|safe }}
+{%-     with answer_url = it.answer_url %}
+{%-       if drawn|length > 1 %}
+            <ol class="questions">
+{%-         for question in drawn %}
+              <li>
+{%-           include 'question.html' %}
+              </li>
+{%-         endfor %}
+            </ol>
+{%-       else %}
+{%-         for question in drawn %}
+{%-           include 'question.html' %}
+{%-         endfor %}
+{%-       endif %}
+{%-     endwith %}
+          </section>
+{%-   endif %}
+{%- endfor %}
+        </article>
 {{- macros.material_links(it.page, it.previous, it.next) }}
       </main>
 {%- endblock %}
