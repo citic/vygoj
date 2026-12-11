@@ -47,8 +47,8 @@ TEST_BROWSER=chromium
 # Lint also checks the tests
 PYLINT_SRC+=$(wildcard tests/*.py tests/browser/*.py)
 
-.PHONY: admin backends-check browser config database lint-static migration test test-browser test-quick \
-	translations update-translations
+.PHONY: admin backends-check browser config database lint-static migration pull test test-browser \
+	test-quick translations update-translations
 
 # Add the missing secrets to config/config.py with random values (common/make_config.py), so the
 # servers start with the minimal security. It never changes the settings that the file has
@@ -77,6 +77,13 @@ migration: install
 # username: make admin ADMIN=name (not USER, which make takes from the environment)
 admin: install
 	$(ACT) && cd $(SRC) && python manage.py admin $(ADMIN)
+
+# Clone or pull a professor repo now, in the foreground, as its button in the web does:
+# make pull REPO=username/repo. A local origin needs FLASK_DEBUG, which this rule never sets:
+# FLASK_DEBUG=1 make pull REPO=ann/pexercises (see "Local origins" in design/readme.adoc)
+pull: install
+	@case "$(REPO)" in */*) ;; *) echo 'Usage: make pull REPO=username/repo'; exit 2;; esac
+	$(ACT) && cd $(SRC) && repo='$(REPO)' && python manage.py pull "$${repo%/*}" "$${repo##*/}"
 
 # Compile the translations (.po files) to the .mo files that the servers read
 translations: install

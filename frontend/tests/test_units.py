@@ -41,6 +41,7 @@ from repos.student_repo import check_tests, commit_message
 from reports import BACKEND_LIMITS, MAX_REPORT_BYTES, StartCheck, report_severity, report_text
 from runs import Run
 from sanitize import sanitize_html
+from settings import SettingsError
 from sso import claim, discovery_url, full_name
 from users import (client_translations, font_url, password_stamp, safe_next_url,
     sorted_roles)
@@ -194,7 +195,7 @@ def test_limits_timeouts(monkeypatch):
 ])
 def test_limits_check_config_rejects_invalid_limits(changes):
     """ The server does not start with limits that would fail every run """
-    with pytest.raises(RuntimeError):
+    with pytest.raises(SettingsError):
         Limits.check_config({ **conftest.app.config, **changes })
 
 def test_limits_check_config_accepts_the_defaults():

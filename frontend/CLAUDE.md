@@ -10,7 +10,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 
 - `src/main.py`: Flask app, security headers (Talisman CSP), config, database setup, routes.
 - `src/settings.py`: `load_settings()` loads `config/defaults.py` and then `config/config.py` (or
-  the file of `VYGOJ_CONFIG`), for `main.py` and for `src/gunicorn_conf.py`.
+  the file of `VYGOJ_CONFIG`), for `main.py` and for `src/gunicorn_conf.py`. The checks of the
+  settings raise `SettingsError`, which stops the frontend with only its message
+  (`show_settings_errors()`, installed by `main.py`).
 - `src/gunicorn_conf.py`: settings and hooks of gunicorn (`make server`, `make service`), run in
   its master process, which does not load the app: `graceful_timeout`, so a stop waits for the
   runs in progress (`Limits.max_backend_wait()`), the marker of the running server
@@ -254,6 +256,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`cache_folder()`, `pages/page_cache.py`), deleted with the clone. `store_size()`
     stores the bytes of the clone (`repo_size`) after each clone or pull. `convert_clone()`
     converts the clones made before they were bare (`manage.py bare-repos`, to remove later).
+    In development only, with `FLASK_DEBUG` and folders in `REPO_LOCAL_ORIGINS`
+    (`local_origins_enabled()`), the URL may be the folder of a working copy (`local_origin()`):
+    its pull fetches its `HEAD` and commits its working tree to the clone
+    (`clone_from_folder()`, `pull_from_folder()`, `snapshot_folder()`), never writing to it
+    (see "Local origins" in `design/readme.adoc`).
   - `repo_controller.py`: `RepoController`, the routes of the Repositories section of the home
     page (`/user/repo...`, script `static/js/user/repos.js`), the professor repos only for
     professors.
@@ -261,9 +268,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     zip of a copy with history, push) and of each professor repo (`pull_<id>`: clone or pull,
     sync its courses, and convert their pages with the time left, `prepare_pages()`, which never
     fails the pull): started as `manage.py repo-job` processes with `nice` 19 and a time
-    limit, with their state in `DATA_FOLDER/user/<username>/jobs/` and a lock per job. They do
-    not check the size of the student repo, which the runs bound, and the ones that write do not
-    start when the disk is low.
+    limit, with their state in `DATA_FOLDER/user/<username>/jobs/` and a lock per job, a minute
+    apart (5 seconds for local origins), or in the foreground (`run_here()`, `manage.py pull`).
+    They do not check the size of the student repo, which the runs bound, and the ones that write
+    do not start when the disk is low.
   - `ssh_key.py`: `UserKey`, the SSH key pair of each user, never shared between users (see
     "Repositories section" in `design/readme.adoc`).
 - `src/data_table.py`: `DataTable`, a page of the rows of a SELECT searched, filtered
@@ -313,13 +321,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   before `make admin` and the servers start. Administrators import users from CSV or TSV files in
   `/admin/users` (`admin.py`).
   `log output.zip` and `submissions output.zip` write the archives of the activity log.
-  `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`. `bare-repos`
-  converts once the clones of professor repos made before they were bare, keeping the commits of
-  their sections (to remove when every server converted them). `check-backends`
-  reports a frontend that did not stop in order, compares the limits of the backends with
-  `config.py` (`reports.py`), and logs the `start` event with both; `make` runs it before the
-  servers start, and it returns 0 even with errors. Their logic is in `users.py`,
-  `activity_log.py`, `repo_jobs.py`, and `reports.py`, so the web application can reuse it.
+  `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`, and
+  `pull username repo` the pull of a professor repo in the foreground
+  (`make pull REPO=user/repo`). `bare-repos` converts once the clones of professor repos made
+  before they were bare, keeping the commits of their sections (to remove when every server
+  converted them). `check-backends` reports a frontend that did not stop in order, compares the
+  limits of the backends with `config.py` (`reports.py`), and logs the `start` event with both;
+  `make` runs it before the servers start, and it returns 0 even with errors. Their logic is in
+  `users.py`, `activity_log.py`, `repo_jobs.py`, and `reports.py`, so the web application can
+  reuse it.
 - `templates/`: Jinja2 templates. `base.html` is the layout; pages extend it and fill blocks.
   Views pass data to templates in a single `it` object.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and
@@ -427,7 +437,10 @@ to the general rules in the root `CLAUDE.md`:
   `ANONYMOUS_MIN_ANSWERS` answers (`src/pages/survey_results.py`).
 - Course repos are untrusted: read their files only through `GitTree` (`src/repos/git_tree.py`),
   from the objects of the clone by commit, with paths checked by `normal_path()` and sizes checked
-  in their entries before reading them: never from the disk, never following symbolic links. Answer errors with generic messages and log the details.
+  in their entries before reading them: never from the disk, never following symbolic links. The
+  only exception is a local origin of development, whose working tree a pull commits to the
+  clone first; keep it behind `local_origins_enabled()`. Answer errors with generic messages and
+  log the details.
 - The "Security" section of `design/readme.adoc` explains these controls; update it when they
   change.
 - Keep `SESSION_COOKIE_SECURE` and `SESSION_COOKIE_HTTPONLY`. Store only minimal data in the

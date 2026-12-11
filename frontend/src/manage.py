@@ -4,6 +4,7 @@
     python manage.py log output.zip                      # the activity log and its analysis tables
     python manage.py submissions output.zip              # the code of the runs, by submission
     python manage.py repo-job kind username [repo_id]    # a background job of a repo of a user
+    python manage.py pull username repo                  # clone or pull a professor repo now
     python manage.py check-backends                      # the last stop and the backends, at start
     python manage.py bare-repos                          # convert the old clones, once
 
@@ -15,6 +16,9 @@ migrations of the migrations/ folder before admin and the servers start. log and
 write the archives that administrators download from the web application. repo-job runs a job on
 the student repo of a user (solutions, history, or push), or on one of their professor repos,
 given by its id (pull); the web application starts it in the background (see repo_jobs.py).
+pull runs the pull job of the professor repo of the user in the given folder (e.g. pexercises) in
+the foreground, as its button in the web does, so a developer may pull their local origin after
+each change, e.g. from their editor (see "Local origins" in design/readme.adoc).
 check-backends runs before the servers start (make runs it): it checks whether the frontend stopped
 in order after its last start, and compares the limits of the backends with config.py; it logs the
 start event with the limits of both, writes the errors and warnings to the standard error, and
@@ -34,13 +38,14 @@ from courses.course_section import repo_commits
 from main import app
 from repos.git_repo import GitError
 from repos.professor_repo import ProfessorRepo
-from repos.repo_jobs import RepoJob
+from repos.repo_jobs import RepoJob, RepoJobError
 from reports import StartCheck
 from users import (MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_LENGTH,
     LoginAttempt, User, sorted_roles)
 
 USAGE = ('Usage: python manage.py admin [username] | log output.zip'
-    ' | submissions output.zip | repo-job kind username [repo_id] | check-backends | bare-repos')
+    ' | submissions output.zip | repo-job kind username [repo_id] | pull username repo'
+    ' | check-backends | bare-repos')
 
 # Administrators ----------------------------------------------------------------------------------
 
@@ -120,6 +125,28 @@ def run_repo_job(kind: str = None, username: str = None, repo_id: str = None) ->
         return 2
     return job.run()
 
+def pull_repo(username: str = None, folder: str = None) -> int:
+    """ Run the pull job of the professor repo of the user whose clone is in the folder, in this
+    process, and print its result. Return the exit status: 0 if it was done """
+    if not username or not folder:
+        print(USAGE, file=sys.stderr)
+        return 2
+    repo = ProfessorRepo.of_folder(username, folder)
+    if not repo:
+        print(f'manage: {username} has no professor repo {folder}', file=sys.stderr)
+        return 1
+    job = RepoJob(username, 'pull', repo.id)
+    try:
+        status = job.run_here()
+    except RepoJobError as error:
+        print(f'manage: pull of {username}/{folder} did not start: {error.code}', file=sys.stderr)
+        return 1
+    state = job.state()
+    courses = f', {state["courses"]} courses' if 'courses' in state else ''
+    print(f'manage: pull of {username}/{folder}: {state["state"]}, {state.get("message")}'
+        f'{courses}', file=sys.stderr if status else sys.stdout)
+    return status
+
 def convert_repos() -> int:
     """ Convert the clones of the professor repos made before clones were bare, keeping the
     commits of their sections (ProfessorRepo.convert_clone()). Return the exit status: 1 if a clone
@@ -165,10 +192,11 @@ COMMANDS = {
     'log': lambda output=None: export_archive('log', output),
     'submissions': lambda output=None: export_archive('submissions', output),
     'repo-job': run_repo_job,
+    'pull': pull_repo,
     'check-backends': check_backends,
     'bare-repos': convert_repos,
 }
-MAX_ARGUMENTS = { 'repo-job': 3, 'check-backends': 0, 'bare-repos': 0 }
+MAX_ARGUMENTS = { 'repo-job': 3, 'pull': 2, 'check-backends': 0, 'bare-repos': 0 }
 
 def main() -> int:
     """ Run the subcommand of the command line. Return the exit status: 0 on success """

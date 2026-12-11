@@ -1439,6 +1439,16 @@ msgstr "Enviando..."
 msgid "Quarter"
 msgstr "Trimestral"
 
+msgid ""
+"REPO_LOCAL_ORIGINS of config.py has folders, but the frontend runs "
+"without FLASK_DEBUG, so professor repos in local folders are off. That "
+"setting is only for development: remove it from config.py in production."
+msgstr ""
+"REPO_LOCAL_ORIGINS de config.py tiene carpetas, pero el frontend corre sin "
+"FLASK_DEBUG, así que los repositorios de profesor en carpetas locales están "
+"apagados. Ese ajuste es solo para desarrollo: quítelo de config.py en "
+"producción."
+
 msgid "Redirect URI (callback) to register in the provider"
 msgstr "Redirect URI (callback) que se registra en el proveedor"
 
@@ -2332,6 +2342,14 @@ msgstr ""
 " git@github.com:usuario/cursos.git"
 
 #, python-format
+msgid ""
+"The repository must be the SSH URL of a repo in %(hosts)s, or the folder "
+"of a working copy of a git repo in %(folders)s"
+msgstr ""
+"El repositorio debe ser el URL SSH de un repositorio en %(hosts)s, o la "
+"carpeta de una copia de trabajo de un repositorio de git en %(folders)s"
+
+#, python-format
 msgid "The repository of %(name)s does not have the course anymore."
 msgstr "El repositorio de %(name)s ya no tiene el curso."
 
@@ -2926,6 +2944,9 @@ msgstr "establezca primero el origen"
 
 msgid "that job is running already"
 msgstr "esa tarea ya se está ejecutando"
+
+msgid "the URL of the repository is not valid anymore: change it"
+msgstr "el URL del repositorio ya no es válido: cámbielo"
 
 msgid ""
 "the configuration file of the repository is not a valid JSON or YAML "

@@ -13,7 +13,7 @@ from flask import current_app as app
 
 from activity_log import log_event
 from repos.git_repo import GitError
-from repos.professor_repo import ProfessorRepo
+from repos.professor_repo import ProfessorRepo, is_local_url, local_origins_enabled
 from repos.disk_space import RepoQuota
 from repos.repo_jobs import (BUSY, DISK_FULL, PROFESSOR_KINDS, JOB_KINDS, ZIP_KINDS, RepoJob,
     RepoJobError)
@@ -50,6 +50,9 @@ class RepoController:
             'origin': origin,
             'publicKey': public_key,
             'originHosts': app.config['REPO_ORIGIN_HOSTS'],
+            # Only in development, for the message of invalid URLs of professor repos
+            **({ 'localOrigins': app.config['REPO_LOCAL_ORIGINS'] }
+                if local_origins_enabled() and has_role('professor') else {}),
             'retention': app.config['REPO_ZIP_RETENTION'],
             'jobs': { kind: RepoJob(username, kind).state() for kind in JOB_KINDS
                 if kind not in PROFESSOR_KINDS },
@@ -191,8 +194,10 @@ class RepoController:
         return text if isinstance(text, str) else None
 
 def origin_host(url: str) -> str:
-    """ Return the host of an SSH URL (ssh://user@host/path or user@host:path), or an empty
-    string for an empty URL """
+    """ Return the host of an SSH URL (ssh://user@host/path or user@host:path), local for the
+    path of a local origin (in development), or an empty string for an empty URL """
+    if is_local_url(url):
+        return 'local'
     if url.startswith('ssh://'):
         return urllib.parse.urlsplit(url).hostname or ''
     return url.partition('@')[2].partition(':')[0]

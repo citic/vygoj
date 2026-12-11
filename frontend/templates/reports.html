@@ -18,8 +18,9 @@
 {%- block main %}
       <main class="reports">
         {#- Each section folds when its title is clicked, as the sections of the other pages. The
-            check of the start of the frontend (reports.py): the reports of the check itself, and
-            whether the frontend stopped in order before the start #}
+            check of the start of the frontend (reports.py): the reports of the check itself,
+            whether the frontend stopped in order before the start, and settings only for
+            development that it has #}
         <details id="frontend_reports" open>
           <summary><h2>{{ _('Frontend') }}</h2></summary>
 {%- if it.check.time %}

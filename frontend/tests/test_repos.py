@@ -6,6 +6,7 @@ repos", "Repositories section", and "Professor repositories and courses" in desi
 import datetime
 import io
 import os
+import pathlib
 import shutil
 import signal
 import stat
@@ -18,6 +19,7 @@ import conftest
 import support
 from courses.repo_course import RepoCourse
 from db import db
+import manage
 from repos import professor_repo, repo_jobs
 from repos.disk_space import RepoQuota, pack_student_repo
 from repos.git_repo import GitRepo, folder_size, is_bare_repo
@@ -433,7 +435,8 @@ def test_pull_professor_repos(client, professor, make_user, fake_processes, log_
 @pytest.fixture(name='remote')
 def fixture_remote(tmp_path, professor, monkeypatch):
     """ A local repo with the sample course, as the remote of a professor repo, which pulls may
-    clone in the tests: the file protocol is allowed, instead of SSH only """
+    clone in the tests: the file protocol is allowed, instead of SSH only. Its URL is a file://
+    URL, not a path, which would be a local origin (see test_pull_of_a_local_origin) """
     path = tmp_path / 'remote'
     path.mkdir()
     support.write_files(str(path), support.SAMPLE_FILES)
@@ -443,7 +446,8 @@ def fixture_remote(tmp_path, professor, monkeypatch):
     monkeypatch.setattr(professor_repo, 'REMOTE_OPTIONS', ('-c', 'protocol.allow=always',
         '-c', 'submodule.recurse=false'))
     with app.app_context():
-        db.session.add(ProfessorRepo(user_id=professor.id, url=str(path), folder='courses'))
+        db.session.add(ProfessorRepo(user_id=professor.id, url=f'file://{path}',
+            folder='courses'))
         db.session.commit()
     return path
 
@@ -575,3 +579,168 @@ def test_jobs_of_other_users_folders(client, student, run_job, data_folder):
             with pytest.raises(ValueError):
                 RepoJob('ann', kind, repo_id)
     assert not (data_folder / 'x').exists()
+
+# Local origins (development) ----------------------------------------------------------------------
+
+def working_copy(path, files: dict = None) -> str:
+    """ Make a working copy of a git repo in the folder, as a professor has in their computer,
+    with the files committed (the sample course by default), and return its real path """
+    path.mkdir(parents=True)
+    support.write_files(str(path), support.SAMPLE_FILES if files is None else files)
+    support.git(str(path), 'init', '--quiet', '--initial-branch=main')
+    support.git(str(path), 'add', '--all')
+    support.git(str(path), 'commit', '--quiet', '-m', 'Courses')
+    return os.path.realpath(path)
+
+@pytest.fixture(name='local_origins')
+def fixture_local_origins(tmp_path, monkeypatch, data_folder):
+    """ Local origins on, as in development: FLASK_DEBUG and a folder of REPO_LOCAL_ORIGINS out of
+    the data folder, with a working copy of the sample course, courses, whose real path it
+    returns. Its .gitignore leaves out secret.txt """
+    assert data_folder
+    root = tmp_path / 'dev'
+    monkeypatch.setenv('FLASK_DEBUG', '1')
+    monkeypatch.setitem(app.config, 'REPO_LOCAL_ORIGINS', [str(root)])
+    return working_copy(root / 'courses', { **support.SAMPLE_FILES, '.gitignore': 'secret.txt\n' })
+
+def add_local_repo(professor, url: str):
+    """ Add the professor repo courses with the URL, as the page does with a valid one """
+    with app.app_context():
+        db.session.add(ProfessorRepo(user_id=professor.id, url=url, folder='courses'))
+        db.session.commit()
+
+def git_state(path: str) -> dict:
+    """ Return what git keeps of a working copy: its refs, objects, index, config, and status """
+    files = ('index', 'config', 'HEAD')
+    return {
+        'refs': support.git(path, 'for-each-ref'),
+        'objects': sorted(str(file) for file in (pathlib.Path(path) / '.git' / 'objects')
+            .rglob('*')),
+        **{ name: (pathlib.Path(path) / '.git' / name).read_bytes() for name in files },
+        'status': support.git(path, 'status', '--porcelain', '--ignored'),
+    }
+
+def test_local_origin_urls(client, professor, local_origins, monkeypatch, log_events):
+    """ In development, the URL of a professor repo may be the folder of a working copy inside a
+    folder of REPO_LOCAL_ORIGINS, kept as its real path; the page gets those folders, and the log
+    tells that the repo is local, never its path. Paths out of them, through links or .., without
+    git, or in the data folder are invalid, and so is any path without FLASK_DEBUG or folders """
+    # Clones do not start: the state of the repos runs git, which fake processes would replace
+    monkeypatch.setattr(RepoJob, 'start', lambda job: None)
+    client.login(professor)
+    root = pathlib.Path(app.config['REPO_LOCAL_ORIGINS'][0])
+    tmp_path = root.parent
+    response = client.post_json('/user/repo/professor', { 'url': f' {root}/./courses/ ' })
+    assert response.status_code == 201
+    assert professor_repos() == [(local_origins, 'courses')]
+    assert log_events('professor_repo')[0]['data'] == { 'repo_id': 1, 'host': 'local' }
+    assert state(client)['localOrigins'] == [str(root)]
+    outside = working_copy(tmp_path / 'outside')
+    (root / 'plain').mkdir()
+    os.symlink(outside, root / 'link')
+    inside_data = working_copy(tmp_path / 'data' / 'inside')
+    control = working_copy(root / 'new\nline')
+    monkeypatch.setitem(app.config, 'REPO_LOCAL_ORIGINS', [str(root), str(tmp_path / 'data')])
+    for url in (outside, f'{root}/../outside', str(root / 'link'), str(root / 'plain'),
+            str(root / 'missing'), 'dev/courses', control, inside_data):
+        response = client.post_json('/user/repo/professor', { 'url': url })
+        assert response.get_json() == { 'error': 'invalid_url' }, url
+    working_copy(root / 'other')
+    monkeypatch.delenv('FLASK_DEBUG')
+    assert client.post_json('/user/repo/professor', { 'url': str(root / 'other') }) \
+        .get_json() == { 'error': 'invalid_url' }
+    assert 'localOrigins' not in state(client)
+    monkeypatch.setenv('FLASK_DEBUG', '1')
+    monkeypatch.setitem(app.config, 'REPO_LOCAL_ORIGINS', [])
+    assert client.post_json('/user/repo/professor', { 'url': str(root / 'other') }) \
+        .get_json() == { 'error': 'invalid_url' }
+    assert professor_repos() == [(local_origins, 'courses')]
+
+def test_pull_of_a_local_origin(professor, local_origins, run_job, data_folder):
+    """ A pull of a local origin brings the branch checked out in the working copy, and commits
+    its working tree to the clone, with the changes that are not committed yet: the new files,
+    but not the ignored ones, and links as links. The working copy never changes, and the same
+    files make the same commit, so its pages are not converted again """
+    add_local_repo(professor, local_origins)
+    assert run_job('prof', 'pull', 1) == 0
+    assert job_state()['message'] == 'cloned'
+    clone = str(data_folder / 'user' / 'prof' / 'courses')
+    assert is_bare_repo(clone)
+    head = support.git(local_origins, 'rev-parse', 'HEAD')
+    assert support.git(clone, 'rev-parse', 'main') == head
+    work = pathlib.Path(local_origins)
+    support.git(local_origins, 'checkout', '--quiet', '-b', 'draft')
+    (work / 'intro' / 'sum' / 'problem.md').write_text('# Sum, changed\n')
+    (work / 'notes.txt').write_text('New\n')
+    (work / 'secret.txt').write_text('Ignored\n')
+    (work / 'excluded.txt').write_text('Excluded\n')
+    (work / '.git' / 'info').mkdir(exist_ok=True)
+    (work / '.git' / 'info' / 'exclude').write_text('excluded.txt\n')
+    os.symlink('/etc/passwd', work / 'passwd')
+    before = git_state(local_origins)
+    assert run_job('prof', 'pull', 1) == 0
+    assert job_state()['message'] == 'pulled'
+    assert git_state(local_origins) == before
+    snapshot = support.git(clone, 'rev-parse', 'main')
+    assert support.git(clone, 'rev-parse', 'main^') == head
+    assert support.git(clone, 'show', 'main:intro/sum/problem.md') == '# Sum, changed'
+    assert support.git(clone, 'show', 'main:notes.txt') == 'New'
+    assert support.git(clone, 'ls-tree', '--name-only', 'main', 'secret.txt', 'excluded.txt') == ''
+    assert support.git(clone, 'ls-tree', 'main', 'passwd').startswith('120000 blob ')
+    assert not os.path.exists(os.path.join(clone, 'passwd'))
+    with app.app_context():
+        assert [course.commit for course in RepoCourse.all_courses()] == [snapshot]
+    assert run_job('prof', 'pull', 1) == 0
+    assert support.git(clone, 'rev-parse', 'main') == snapshot
+    # A commit of every change leaves nothing else in the working tree
+    support.git(local_origins, 'add', '--all')
+    support.git(local_origins, 'commit', '--quiet', '-m', 'Draft')
+    assert run_job('prof', 'pull', 1) == 0
+    assert support.git(clone, 'rev-parse', 'main') == support.git(local_origins, 'rev-parse',
+        'HEAD')
+
+@pytest.mark.parametrize('change', ['debug', 'folders'])
+def test_local_origins_off_stop_their_pulls(professor, local_origins, run_job, monkeypatch,
+        change):
+    """ A stored URL of a local origin is not pulled without FLASK_DEBUG or REPO_LOCAL_ORIGINS,
+    e.g. in production, and the clone stays as it was """
+    add_local_repo(professor, local_origins)
+    assert run_job('prof', 'pull', 1) == 0
+    clone = os.path.join(app.config['DATA_FOLDER'], 'user', 'prof', 'courses')
+    before = support.git(clone, 'rev-parse', 'main')
+    (pathlib.Path(local_origins) / 'notes.txt').write_text('New\n')
+    if change == 'debug':
+        monkeypatch.delenv('FLASK_DEBUG')
+    else:
+        monkeypatch.setitem(app.config, 'REPO_LOCAL_ORIGINS', [])
+    assert run_job('prof', 'pull', 1) == 1
+    assert job_state()['message'] == 'invalid_url'
+    assert support.git(clone, 'rev-parse', 'main') == before
+
+def test_pulls_of_local_origins_are_closer(client, professor, local_origins, fake_processes):
+    """ A local origin may be pulled 5 seconds after its last pull, instead of a minute """
+    assert fake_processes is not None
+    client.login(professor)
+    client.post_json('/user/repo/professor', { 'url': local_origins })
+    client.post_json('/user/repo/professor', { 'url': 'git@github.com:prof/c.git' })
+    for repo_id in (1, 2):
+        with app.app_context():
+            RepoJob('prof', 'pull', repo_id).write_state(state='done',
+                started=int(time.time()) - 10)
+    url = { 1: local_origins, 2: 'git@github.com:prof/c.git' }
+    assert client.post_json('/user/repo/professor/1', { 'url': url[1] }).status_code == 202
+    response = client.post_json('/user/repo/professor/2', { 'url': url[2] })
+    assert response.status_code == 409 and response.get_json() == { 'error': 'too_soon' }
+
+def test_pull_from_the_command_line(professor, local_origins, run_job, capsys):
+    """ manage.py pull runs the pull of a repo of a user, given by its folder, in its own process,
+    and tells its result """
+    # run_job keeps the priority of the tests and the handler of their alarms
+    assert run_job
+    add_local_repo(professor, local_origins)
+    with app.app_context():
+        assert manage.pull_repo('prof', 'courses') == 0
+        assert 'pull of prof/courses: done, cloned, 1 courses' in capsys.readouterr().out
+        assert manage.pull_repo('prof', 'other') == 1
+        assert manage.pull_repo('prof') == 2
+    assert job_state()['message'] == 'cloned'

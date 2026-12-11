@@ -48,6 +48,14 @@ PROFESSOR_REPO_MAX_SIZE = 1024 * 1024 * 1024
 # (e.g. git@github.com:user/repo.git). Other hosts are refused, so users cannot make the server
 # connect to other computers
 REPO_ORIGIN_HOSTS = ['github.com', 'gitlab.com', 'ssh.bitbucket.org', 'git.ucr.ac.cr']
+# Only for development, forbidden in production: folders of this computer (absolute paths, e.g.
+# ['/home/user/dev']) where professors may have the working copies of their repos, so a professor
+# repo may have the path of one as URL, and its pulls bring its working tree, also the changes that
+# are not committed yet. They are used only while the frontend runs with FLASK_DEBUG (make in
+# development), and then the frontend does not start if one of them does not exist; without it,
+# the start reports this setting as an error, and paths are not valid URLs. Empty, no professor
+# repo is a local folder
+REPO_LOCAL_ORIGINS = []
 # Currencies of the cost of the sections of courses, as ISO 4217 codes, the first one by default.
 # Payments are not implemented yet
 SECTION_CURRENCIES = ['USD', 'CRC', 'EUR']

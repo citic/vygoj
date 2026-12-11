@@ -14,8 +14,10 @@ workers. A job of a professor repo is named <kind>_<repo id> (e.g. pull_7):
     user/<username>/jobs/<name>.zip     # the zip made by the job, kept for REPO_ZIP_RETENTION,
                                         # or until the repo gets a new version
 
-A user runs one job of each name at a time, a minute after the last start of that name at least,
-and the server at most REPO_MAX_JOBS """
+A user runs one job of each name at a time, a minute after the last start of that name at least
+(5 seconds for the pulls of a local origin, only in development, see professor_repo.py), and the
+server at most REPO_MAX_JOBS. The command line runs a pull in its own process at any time
+(manage.py pull, run_here()) """
 
 import fcntl
 import glob
@@ -29,15 +31,18 @@ import time
 import zipfile
 
 from flask import current_app as app
+from flask.helpers import get_debug_flag
 
 import vyg
 from courses.repo_course import parse_courses, sync_courses
 from pages.page_conversion import prepare_pages
 from repos.disk_space import delete_expired_zips, disk_low
 from repos.git_repo import JOBS_FOLDER, NICENESS, GitError, jobs_pattern, user_folder
-from repos.professor_repo import CloneError, CourseRepo, ProfessorRepo
+from repos.professor_repo import (CloneError, CourseRepo, ProfessorRepo, is_local_url,
+    local_origin)
 from repos.ssh_key import UserKey
 from repos.student_repo import StudentRepo
+from settings import SettingsError
 
 # Kinds of jobs, the ones that make a zip, the ones of a professor repo, which need its id, and
 # the ones that write in DATA_FOLDER, which do not start when its disk is low (disk_low())
@@ -48,8 +53,10 @@ DISK_KINDS = ('solutions', 'history', 'pull')
 # Seconds that a new process may take to take its lock. Until then a job without lock is starting;
 # after it, a job without lock that did not finish was interrupted (e.g. the server restarted)
 STARTUP_GRACE = 30
-# Seconds between two starts of a job of a user, so they cannot keep the server busy with jobs
+# Seconds between two starts of a job of a user, so they cannot keep the server busy with jobs,
+# and between two pulls of a local origin, which only run in development (professor_repo.py)
 JOB_INTERVAL = 60
+LOCAL_JOB_INTERVAL = 5
 # Seconds of the time limit of a pull that the conversion of its pages leaves for the cleanup of
 # the converted pages and the end of the job
 PAGES_MARGIN = 10
@@ -64,8 +71,8 @@ MANAGE_SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__f
 # results of the jobs, and causes of their failures
 RUNNING, BUSY, TOO_SOON, DISK_FULL = 'running', 'busy', 'too_soon', 'disk_full'
 UP_TO_DATE, PUSHED, CLONED, PULLED = 'up_to_date', 'pushed', 'cloned', 'pulled'
-EMPTY, TOO_BIG, NO_ORIGIN, TIMEOUT, INTERRUPTED, FAILED = (
-    'empty', 'too_big', 'no_origin', 'timeout', 'interrupted', 'failed')
+EMPTY, TOO_BIG, NO_ORIGIN, INVALID_URL, TIMEOUT, INTERRUPTED, FAILED = (
+    'empty', 'too_big', 'no_origin', 'invalid_url', 'timeout', 'interrupted', 'failed')
 # Fields of the state of a done job that the page receives, besides its times and message: the
 # expiration of a zip, and the courses found by a pull, with the names that other repos have and
 # the number of courses that are not valid
@@ -170,14 +177,14 @@ class RepoJob:
 
     def start(self):
         """ Start the job as a separate process. Raise RepoJobError if this job is running or
-        started less than JOB_INTERVAL seconds ago, the server runs REPO_MAX_JOBS jobs, or the job
+        started less than interval() seconds ago, the server runs REPO_MAX_JOBS jobs, or the job
         writes in DATA_FOLDER and its disk is low """
         reap_children()
         delete_expired_zips()
         state = read_state(self.files['json'])
         if is_running(self.files, state):
             raise RepoJobError(RUNNING)
-        if time.time() - state.get('started', 0) < JOB_INTERVAL:
+        if time.time() - state.get('started', 0) < self.interval():
             raise RepoJobError(TOO_SOON)
         if count_running() >= app.config['REPO_MAX_JOBS']:
             raise RepoJobError(BUSY)
@@ -197,6 +204,26 @@ class RepoJob:
         except OSError:
             self.write_state(state='failed', finished=int(time.time()), message=FAILED)
             raise
+
+    def interval(self) -> int:
+        """ Return the seconds between two starts of the job: fewer for the pulls of a local
+        origin, so a professor tests their changes in development without waiting """
+        if self.kind == 'pull':
+            repo = self.professor_repo()
+            if repo and is_local_url(repo.url):
+                return LOCAL_JOB_INTERVAL
+        return JOB_INTERVAL
+
+    def run_here(self) -> int:
+        """ Run the job in this process, as the command line does (manage.py pull), at any
+        interval from its last start. Return the exit status: 0 if it was done. Raise RepoJobError
+        if it is running, or it writes in DATA_FOLDER and its disk is low """
+        if is_running(self.files, read_state(self.files['json'])):
+            raise RepoJobError(RUNNING)
+        if self.kind in DISK_KINDS and disk_low():
+            raise RepoJobError(DISK_FULL)
+        self.write_state(state='running', started=int(time.time()))
+        return self.run()
 
     # Run (in the process of the job) --------------------------------------------------------------
 
@@ -275,14 +302,8 @@ class RepoJob:
         repo = self.professor_repo()
         if not repo:
             raise RepoJobError(FAILED)
-        clone = repo.clone()
-        ssh_command, timeout = UserKey(self.username).ssh_command(), self.time_limit()
-        # The commit before the pull, or None for a new clone
-        old_commit = None
-        if clone.is_clone():
-            old_commit = clone.pull_from(repo.url, ssh_command, timeout)
-        else:
-            clone.clone_from(repo.url, ssh_command, timeout)
+        clone, timeout = repo.clone(), self.time_limit()
+        old_commit = self.fetch(repo, clone, timeout)
         size = clone.size()
         if size > app.config['PROFESSOR_REPO_MAX_SIZE']:
             if old_commit:
@@ -305,6 +326,26 @@ class RepoJob:
         self.result.update(courses=len(courses) - len(skipped), skipped=skipped, invalid=invalid)
         self.convert_pages(clone, head, list(courses.values()))
         return PULLED if old_commit else CLONED
+
+    def fetch(self, repo: ProfessorRepo, clone: CourseRepo, timeout: float) -> str | None:
+        """ Clone the professor repo, or pull its changes if it has a clone, from its Git host
+        over SSH, or from its local origin in development. Return the commit before the pull, or
+        None for a new clone. Raise RepoJobError if its URL is a local origin that is not accepted
+        anymore, e.g. local origins are off """
+        if is_local_url(repo.url):
+            try:
+                folder = local_origin(repo.url)
+            except ValueError as error:
+                raise RepoJobError(INVALID_URL) from error
+            if clone.is_clone():
+                return clone.pull_from_folder(folder, timeout)
+            clone.clone_from_folder(folder, timeout)
+            return None
+        ssh_command = UserKey(self.username).ssh_command()
+        if clone.is_clone():
+            return clone.pull_from(repo.url, ssh_command, timeout)
+        clone.clone_from(repo.url, ssh_command, timeout)
+        return None
 
     def convert_pages(self, clone: CourseRepo, head: str, courses: list):
         """ Convert the pages of the courses of the new commit with the time left to the job
@@ -433,18 +474,30 @@ def zip_folder(folder: str, path: str):
                     archive.write(file, os.path.relpath(file, folder))
 
 def check_config(config: dict):
-    """ Raise RuntimeError if a setting of the repo jobs in config.py is not valid """
+    """ Raise SettingsError if a setting of the repo jobs in config.py is not valid, or with
+    FLASK_DEBUG a folder of REPO_LOCAL_ORIGINS does not exist """
     for name in ('REPO_JOB_TIMEOUT', 'REPO_MAX_JOBS', 'REPO_ZIP_RETENTION',
             'STUDENT_REPO_MAX_SIZE', 'STUDENT_REPO_GC_OBJECTS', 'STUDENT_REPO_FULL_GC_OBJECTS',
             'DATA_FOLDER_MIN_FREE', 'PROFESSOR_REPO_CLONE_TIMEOUT', 'PROFESSOR_REPO_PULL_TIMEOUT',
             'PROFESSOR_REPO_MAX_SIZE'):
         value = config[name]
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-            raise RuntimeError(f'{name} in config.py must be an integer greater than 0')
+            raise SettingsError(f'{name} in config.py must be an integer greater than 0')
     percent = config['STUDENT_REPO_WARNING_PERCENT']
     if isinstance(percent, bool) or not isinstance(percent, int) or not 0 < percent <= 100:
-        raise RuntimeError('STUDENT_REPO_WARNING_PERCENT in config.py must be an integer from 1 '
+        raise SettingsError('STUDENT_REPO_WARNING_PERCENT in config.py must be an integer from 1 '
             'to 100')
     hosts = config['REPO_ORIGIN_HOSTS']
     if not isinstance(hosts, list) or not all(isinstance(host, str) for host in hosts):
-        raise RuntimeError('REPO_ORIGIN_HOSTS in config.py must be a list of host names')
+        raise SettingsError('REPO_ORIGIN_HOSTS in config.py must be a list of host names')
+    folders = config['REPO_LOCAL_ORIGINS']
+    if not isinstance(folders, list) or not all(isinstance(folder, str) and os.path.isabs(folder)
+            for folder in folders):
+        raise SettingsError('REPO_LOCAL_ORIGINS in config.py must be a list of absolute paths')
+    # Only in development, where local origins are on: a folder that does not exist (e.g. a home
+    # folder of another system) would make every local origin an invalid URL, without telling why
+    if get_debug_flag():
+        missing = [folder for folder in folders if not os.path.isdir(folder)]
+        if missing:
+            raise SettingsError(f'REPO_LOCAL_ORIGINS in config.py has folders that do not exist: '
+                f'{", ".join(missing)}')

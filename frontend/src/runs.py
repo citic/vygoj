@@ -11,6 +11,7 @@ from flask_babel import lazy_gettext, lazy_ngettext
 
 from db import db
 from limits import Limits
+from settings import SettingsError
 from users import User
 
 # Runs of a user that are counted to limit them (MAX_RUNS_PER_HOUR)
@@ -25,14 +26,14 @@ RUNS_KEPT = datetime.timedelta(days=1)
 RUN_SETTINGS = ('MIN_RUN_INTERVAL', 'MAX_RUNS_PER_HOUR', 'FAIR_SHARE_WINDOW')
 
 def check_config(config: dict):
-    """ Raise RuntimeError if a limit of the runs in config.py is not valid """
+    """ Raise SettingsError if a limit of the runs in config.py is not valid """
     for name in RUN_SETTINGS:
         value = config[name]
         if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-            raise RuntimeError(f'{name} in config.py must be an integer greater than 0')
+            raise SettingsError(f'{name} in config.py must be an integer greater than 0')
     load = config['FAIR_SHARE_LOAD']
     if isinstance(load, bool) or not isinstance(load, int) or not 0 <= load <= 100:
-        raise RuntimeError('FAIR_SHARE_LOAD in config.py must be an integer from 0 to 100')
+        raise SettingsError('FAIR_SHARE_LOAD in config.py must be an integer from 0 to 100')
 
 def seconds_setting(name: str) -> datetime.timedelta:
     """ Return the setting of config.py with the given name, in seconds, as a time interval """

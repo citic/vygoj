@@ -8,7 +8,9 @@ and warnings to the standard error, and keeps them in DATA_FOLDER/reports/start.
 start, so they remain until the administrators configure the layers alike and start them again. A
 backend that accepts less than a setting rejects or cuts the runs that the frontend accepted: an
 error. One that accepts more is a warning, since the same values in every layer are the best. The
-home page shows the worst severity of the reports in the color of its Reports tile """
+home page shows the worst severity of the reports in the color of its Reports tile. The check
+also reports REPO_LOCAL_ORIGINS set in a frontend that runs without FLASK_DEBUG, a setting only for
+development """
 import datetime
 import json
 import os
@@ -16,6 +18,7 @@ import time
 
 import flask
 from flask import current_app as app
+from flask.helpers import get_debug_flag
 from flask_babel import force_locale, gettext, lazy_gettext
 
 import vyg
@@ -70,6 +73,9 @@ REPORT_TEXTS = {
         '%(last_time)s UTC, with guid %(last_guid)s. The log of the server may tell the cause: '
         'journalctl -u vygoj-frontend, or data/error.log in the folder of the frontend if it ran '
         'with make server.')),
+    'local_origins': ('error', lazy_gettext('REPO_LOCAL_ORIGINS of config.py has folders, but the '
+        'frontend runs without FLASK_DEBUG, so professor repos in local folders are off. That '
+        'setting is only for development: remove it from config.py in production.')),
     'offline': ('error', lazy_gettext('The backend did not answer its status.')),
     'no_limits': ('error', lazy_gettext('The backend did not report the limits of its runs: '
         'update it to the version of the frontend.')),
@@ -123,7 +129,7 @@ class StartCheck:
         status at most """
         check_time = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
         # Before the start event of this start, which would be the last event of the log
-        frontend = {'reports': StartCheck.previous_stop()}
+        frontend = {'reports': StartCheck.previous_stop() + StartCheck.local_origins()}
         backends = [StartCheck.check(uri) for uri in app.config['BACKENDS']]
         deadline = time.monotonic() + OFFLINE_WAIT
         while not all(backend['online'] for backend in backends) and time.monotonic() < deadline:
@@ -158,6 +164,14 @@ class StartCheck:
         return [new_report('abnormal_stop', time=marker['time'] or UNKNOWN, **{
             f'last_{cell}': str(last_event.get(cell) or UNKNOWN)[:MAX_CELL_LENGTH]
             for cell in LAST_EVENT_CELLS })]
+
+    @staticmethod
+    def local_origins() -> list:
+        """ Return the report of REPO_LOCAL_ORIGINS set without FLASK_DEBUG, a setting only for
+        development, which is off then (professor_repo.py), or none """
+        if app.config['REPO_LOCAL_ORIGINS'] and not get_debug_flag():
+            return [new_report('local_origins')]
+        return []
 
     @staticmethod
     def check(uri: str) -> dict:

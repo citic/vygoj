@@ -267,6 +267,21 @@ def test_abnormal_stop_is_reported(users, backend, data_folder, log_events):
     check_backends(backend)
     assert reports_tile(users) == ('ok', 0)
 
+def test_local_origins_without_debug_are_reported(users, backend, monkeypatch):
+    """ REPO_LOCAL_ORIGINS, only for development, is an error of the start when the frontend runs
+    without FLASK_DEBUG, e.g. in production, where local origins are off. In development, with
+    FLASK_DEBUG (make), it is not reported """
+    monkeypatch.setitem(app.config, 'REPO_LOCAL_ORIGINS', ['/home/user/dev'])
+    monkeypatch.delenv('FLASK_DEBUG', raising=False)
+    check_backends(backend)
+    assert reports_tile(users) == ('error', 1)
+    section = re.search(r'<details id="?frontend_reports.*?</details>',
+        users.get('/admin/reports').text, re.DOTALL)[0]
+    assert 'REPO_LOCAL_ORIGINS of config.py has folders, but the frontend runs without' in section
+    monkeypatch.setenv('FLASK_DEBUG', '1')
+    check_backends(backend)
+    assert reports_tile(users) == ('ok', 0)
+
 def test_start_is_logged_with_the_limits(backend, log_events):
     """ The check logs the start of the frontend with the limits of config.py and the ones that
     each backend reported, so the log keeps how the administrators changed them """

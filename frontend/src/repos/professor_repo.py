@@ -15,7 +15,14 @@ The sections (groups) of a course show the commit of the clone when they were of
 (courses/course_section.py), while the professor goes on changing the main branch. Every version
 of a course, the main branch or the commit of a section, is read from the objects of the clone
 (repos/git_tree.py), so a section takes no space of its own: only a ref, refs/sections/<commit>,
-which keeps its commit from being deleted by a pull that drops it (a push with force) """
+which keeps its commit from being deleted by a pull that drops it (a push with force).
+
+In development, a professor may test the changes of their repo before committing them: its URL may
+be the folder of its working copy in this computer, inside a folder of REPO_LOCAL_ORIGINS, only
+while the server runs with FLASK_DEBUG (local_origins_enabled()). A pull of such a local origin
+fetches the branch checked out there, and commits its working tree to the clone
+(CourseRepo.snapshot_folder()), never to the working copy. Without both, paths are invalid URLs,
+and nothing reads local folders """
 
 import glob
 import os
@@ -24,6 +31,7 @@ import shutil
 import tempfile
 
 from flask import current_app as app
+from flask.helpers import get_debug_flag
 from sqlalchemy.exc import IntegrityError
 
 from config_file import ConfigError
@@ -52,6 +60,10 @@ CLONE_PREFIX = '.clone-'
 # the server
 REMOTE_OPTIONS = ('-c', 'protocol.allow=never', '-c', 'protocol.ssh.allow=always',
     '-c', 'submodule.recurse=false')
+# Commands that fetch from a local origin (a folder of REPO_LOCAL_ORIGINS, only in development):
+# only the file protocol of the local folders, and no submodules
+LOCAL_OPTIONS = ('-c', 'protocol.allow=never', '-c', 'protocol.file.allow=always',
+    '-c', 'submodule.recurse=false')
 # Folder of the user where the clones made before they were bare kept a working tree of each
 # commit that sections showed. convert_clone() deletes it
 OLD_SNAPSHOTS_FOLDER = 'snapshots'
@@ -75,7 +87,8 @@ class ProfessorRepo(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'),
         nullable=False)
-    # SSH URL of the repo in a Git host of REPO_ORIGIN_HOSTS, which the professor may change
+    # SSH URL of the repo in a Git host of REPO_ORIGIN_HOSTS, which the professor may change, or in
+    # development the folder of a local origin (local_origin())
     url = db.Column(db.String(MAX_URL_LENGTH), nullable=False)
     # Folder of the clone in the folder of the user, taken from the first URL. It never changes,
     # so the courses keep their files when the URL changes (e.g. the repo was renamed)
@@ -99,6 +112,12 @@ class ProfessorRepo(db.Model):
             return None
         return db.session.scalar(db.select(ProfessorRepo).join(ProfessorRepo.user)
             .where(User.username == username, ProfessorRepo.id == repo_id))
+
+    @staticmethod
+    def of_folder(username: str, folder: str) -> 'ProfessorRepo | None':
+        """ Return the repo of the user whose clone is in the given folder, or None """
+        return next((repo for repo in ProfessorRepo.of_user(username) if repo.folder == folder),
+            None)
 
     @staticmethod
     def add(username: str, url: str) -> 'ProfessorRepo':
@@ -201,6 +220,17 @@ class CourseRepo(GitRepo):
         """ Clone the main branch of the repo of the URL into the folder, which must not exist.
         The clone is made in a temporary folder and then moved, so a failed clone leaves nothing.
         Raise CloneError if the folder exists, or GitError if git fails """
+        # Bare, so nothing is checked out. No template: hooks and other files of the template of
+        # the server are not copied
+        self._make_clone(lambda target: GitRepo(os.path.dirname(target)).git(*REMOTE_OPTIONS,
+            'clone', '--quiet', '--bare', '--no-tags', '--single-branch', f'--branch={MAIN_BRANCH}',
+            '--no-recurse-submodules', '--template=', '--', url, target,
+            env={ **REMOTE_ENV, 'GIT_SSH_COMMAND': ssh_command }, timeout=timeout))
+
+    def _make_clone(self, clone):
+        """ Make the clone with the function clone(target), which makes it in the target folder, a
+        temporary one that is then moved to the folder of the clone, so a failed clone leaves
+        nothing. Raise CloneError if the folder exists """
         if os.path.lexists(self.path):
             raise CloneError('folder_exists')
         parent, name = os.path.split(self.path)
@@ -211,12 +241,7 @@ class CourseRepo(GitRepo):
             shutil.rmtree(stale, ignore_errors=True)
         with tempfile.TemporaryDirectory(dir=parent, prefix=f'{CLONE_PREFIX}{name}-') as folder:
             target = os.path.join(folder, name)
-            # Bare, so nothing is checked out. No template: hooks and other files of the template
-            # of the server are not copied
-            GitRepo(folder).git(*REMOTE_OPTIONS, 'clone', '--quiet', '--bare', '--no-tags',
-                '--single-branch', f'--branch={MAIN_BRANCH}', '--no-recurse-submodules',
-                '--template=', '--', url, target,
-                env={ **REMOTE_ENV, 'GIT_SSH_COMMAND': ssh_command }, timeout=timeout)
+            clone(target)
             os.rename(target, self.path)
 
     def pull_from(self, url: str, ssh_command: str, timeout: float) -> str:
@@ -240,6 +265,63 @@ class CourseRepo(GitRepo):
         self.git('update-ref', MAIN_REF, commit, timeout=timeout)
         self.git('reflog', 'expire', '--expire=now', '--all', timeout=timeout)
         self.git('gc', '--quiet', '--prune=now', timeout=timeout)
+
+    def clone_from_folder(self, folder: str, timeout: float):
+        """ Clone the branch checked out in the working copy of the folder, a local origin
+        (local_origin()), as the main branch, with the files of its working tree
+        (snapshot_folder()). Nothing is written to the folder. Raise CloneError if the clone
+        exists, or GitError if git fails """
+        def clone(target: str):
+            os.makedirs(target)
+            repo = CourseRepo(target)
+            # No template: hooks and other files of the template of the server are not copied
+            repo.git('init', '--quiet', '--bare', '--template=', f'--initial-branch={MAIN_BRANCH}')
+            repo.fetch_folder(folder, timeout)
+        self._make_clone(clone)
+
+    def pull_from_folder(self, folder: str, timeout: float) -> str:
+        """ Bring the branch checked out in the working copy of the folder, a local origin, as the
+        main branch, with the files of its working tree (snapshot_folder()), and return the commit
+        before the pull. Nothing is written to the folder. Raise CloneError if the folder of the
+        clone is not a clone, or GitError if git fails """
+        if not self.is_clone():
+            raise CloneError('folder_exists')
+        old_commit = self.head()
+        self.fetch_folder(folder, timeout)
+        return old_commit
+
+    def fetch_folder(self, folder: str, timeout: float):
+        """ Make the main branch the branch checked out in the working copy of the folder (its
+        HEAD), with its working tree committed (snapshot_folder()) """
+        # HEAD, so the professor tests the branch that they edit. The folder is an absolute path,
+        # never read as an option
+        self.git(*LOCAL_OPTIONS, 'fetch', '--quiet', '--no-tags', '--no-recurse-submodules', '--',
+            folder, f'+HEAD:{MAIN_REF}', env=REMOTE_ENV, timeout=timeout)
+        self.snapshot_folder(folder, timeout)
+
+    def snapshot_folder(self, folder: str, timeout: float):
+        """ Commit the files of the working tree of the folder, as git add --all sees them (the
+        ignored ones are left out), on top of the main branch, which must be its HEAD. Its objects
+        are written to the clone, with a temporary index, so the working copy never changes. The
+        commit has the dates of its parent, so the same files make the same commit, and a working
+        tree without changes makes none. Symbolic links are committed as links, never followed """
+        head = self.head()
+        exclude = os.path.join(folder, '.git', 'info', 'exclude')
+        # Without the config of the server (REMOTE_ENV), so filters of .gitattributes never run;
+        # the excludes of the working copy apply, as in its own git status
+        excludes = ('-c', f'core.excludesFile={exclude}') if os.path.isfile(exclude) else ()
+        with tempfile.TemporaryDirectory() as temporary:
+            env = { **REMOTE_ENV, 'GIT_INDEX_FILE': os.path.join(temporary, 'index'),
+                'GIT_WORK_TREE': folder }
+            self.git('read-tree', head, env=env, timeout=timeout)
+            self.git(*excludes, 'add', '--all', env=env, timeout=timeout)
+            tree = self.git('write-tree', env=env, timeout=timeout)
+        if tree == self.git('rev-parse', f'{head}^{{tree}}'):
+            return
+        date = self.git('log', '-1', '--format=%cd', '--date=raw', head)
+        commit = self.git('commit-tree', tree, '-p', head, '-m', f'Working tree on {head}',
+            env={ 'GIT_AUTHOR_DATE': date, 'GIT_COMMITTER_DATE': date })
+        self.git('update-ref', MAIN_REF, commit, head)
 
     def keep_commit(self, commit: str, missing_ok: bool = False) -> bool:
         """ Keep the commit, which a section shows, with its ref (refs/sections/<commit>), so a
@@ -296,8 +378,11 @@ class CourseRepo(GitRepo):
         return catalog
 
 def check_url(url: str) -> str:
-    """ Return the URL of a professor repo without surrounding spaces. Raise ValueError if it is
-    not an SSH URL of the hosts of REPO_ORIGIN_HOSTS """
+    """ Return the URL of a professor repo without surrounding spaces, or the real path of a local
+    origin (local_origin()). Raise ValueError if it is neither an SSH URL of the hosts of
+    REPO_ORIGIN_HOSTS nor a local origin """
+    if is_local_url(url):
+        return local_origin(url.strip())
     try:
         return check_ssh_url(url, app.config['REPO_ORIGIN_HOSTS'])
     except ValueError as error:
@@ -314,3 +399,36 @@ def folder_of(url: str) -> str:
     if folder in (app.config['STUDENT_REPO_NAME'], SSH_FOLDER, JOBS_FOLDER, CACHE_FOLDER):
         raise ValueError('reserved_name')
     return folder
+
+def local_origins_enabled() -> bool:
+    """ True if professor repos may be local folders: only in development, when the server runs
+    with FLASK_DEBUG and REPO_LOCAL_ORIGINS has folders. Both are forbidden in production, so
+    servers never read local folders there. The jobs, processes started by the server, inherit its
+    FLASK_DEBUG """
+    return bool(get_debug_flag() and app.config['REPO_LOCAL_ORIGINS'])
+
+def is_local_url(url) -> bool:
+    """ True if the URL of a professor repo is a path, the URL of a local origin, which SSH URLs
+    never are """
+    return isinstance(url, str) and url.strip().startswith('/')
+
+def local_origin(path: str) -> str:
+    """ Return the real path of a local origin: the folder of a working copy of a git repo (it has
+    .git) inside a folder of REPO_LOCAL_ORIGINS, or one of them, and out of DATA_FOLDER, while
+    local_origins_enabled(). The real path has no links, so a link cannot take it out of those
+    folders. Raise ValueError (invalid_url) otherwise """
+    if (not local_origins_enabled() or len(path) > MAX_URL_LENGTH or not path.isprintable()
+            or not os.path.isabs(path)):
+        raise ValueError('invalid_url')
+    real = os.path.realpath(path)
+    roots = [os.path.realpath(root) for root in app.config['REPO_LOCAL_ORIGINS']]
+    if (len(real) > MAX_URL_LENGTH or not os.path.isdir(real)
+            or not os.path.lexists(os.path.join(real, '.git'))
+            or not any(inside_folder(root, real) for root in roots)
+            or inside_folder(os.path.realpath(app.config['DATA_FOLDER']), real)):
+        raise ValueError('invalid_url')
+    return real
+
+def inside_folder(folder: str, path: str) -> bool:
+    """ True if the path is the folder or is inside it, both real absolute paths """
+    return os.path.commonpath([folder, path]) == folder

@@ -24,7 +24,8 @@ from problems.problem_controller import (ProblemController, lang_server_http_url
 from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
 from runs import check_config as check_runs_config
-from settings import config_file as settings_file, load_settings
+from settings import (SettingsError, config_file as settings_file, load_settings,
+    show_settings_errors)
 from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
@@ -121,7 +122,9 @@ FILE_CSP = {
     'sandbox': '',
 }
 
-# The defaults, replaced by the settings of this server, if any (settings.py)
+# The defaults, replaced by the settings of this server, if any (settings.py). A setting that is
+# not valid stops the server with its message, without traceback
+show_settings_errors()
 load_settings(app.config)
 config_file = settings_file()
 
@@ -135,7 +138,7 @@ def check_secret_key(secret_key):
     """ Stop the server if the session key is missing, the one of the example file, or short """
     if (not isinstance(secret_key, str) or secret_key == EXAMPLE_SECRET_KEY
             or len(secret_key) < MIN_SECRET_KEY_LENGTH):
-        raise RuntimeError(f'SECRET_KEY in {config_file} must be a random string of at least '
+        raise SettingsError(f'SECRET_KEY in {config_file} must be a random string of at least '
             f'{MIN_SECRET_KEY_LENGTH} characters, make config adds one')
 
 check_secret_key(app.config['SECRET_KEY'])
@@ -151,7 +154,7 @@ check_runs_config(app.config)
 # it. With 0 (clients connect directly) the header is ignored, because clients could fake it
 trusted_proxies = app.config['TRUSTED_PROXIES']
 if not isinstance(trusted_proxies, int) or trusted_proxies < 0:
-    raise RuntimeError(f'TRUSTED_PROXIES in {config_file} must be an integer >= 0')
+    raise SettingsError(f'TRUSTED_PROXIES in {config_file} must be an integer >= 0')
 if trusted_proxies:
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=trusted_proxies)
 
@@ -159,7 +162,7 @@ if trusted_proxies:
 backends = app.config['BACKENDS']
 if (not isinstance(backends, list) or not backends
         or not all(isinstance(uri, str) for uri in backends)):
-    raise RuntimeError(f'BACKENDS in {config_file} must be a list of at least one URI')
+    raise SettingsError(f'BACKENDS in {config_file} must be a list of at least one URI')
 
 # The code editor connects to a language server with keys signed with the secret shared with them,
 # so the secret must be hard to guess, and the pages may connect to their addresses, besides the
@@ -169,20 +172,20 @@ if (not isinstance(backends, list) or not backends
 lang_servers = app.config['LANG_SERVERS']
 if (not isinstance(lang_servers, list) or not all(
         isinstance(url, str) and url and not re.search(r'[\s,;]', url) for url in lang_servers)):
-    raise RuntimeError(f'LANG_SERVERS in {config_file} must be a list of addresses')
+    raise SettingsError(f'LANG_SERVERS in {config_file} must be a list of addresses')
 if lang_servers:
     if (not isinstance(app.config['LANG_SERVER_SECRET'], str)
             or len(app.config['LANG_SERVER_SECRET']) < MIN_SECRET_KEY_LENGTH):
-        raise RuntimeError(f'LANG_SERVER_SECRET in {config_file} must be a random string of at '
+        raise SettingsError(f'LANG_SERVER_SECRET in {config_file} must be a random string of at '
             f'least {MIN_SECRET_KEY_LENGTH} characters, the same of the language servers')
     talisman.content_security_policy['connect-src'] = ' '.join([cdn['default-src'], *lang_servers,
         *map(lang_server_http_url, lang_servers)])
 
 # Single sign-on providers send users back to callback URLs of SITE_URL, and use their secrets
 if not isinstance(app.config['SITE_URL'], str):
-    raise RuntimeError(f'SITE_URL in {config_file} must be a string')
+    raise SettingsError(f'SITE_URL in {config_file} must be a string')
 if not isinstance(app.config['SSO_CLIENT_SECRETS'], dict):
-    raise RuntimeError(f'SSO_CLIENT_SECRETS in {config_file} must be a dictionary')
+    raise SettingsError(f'SSO_CLIENT_SECRETS in {config_file} must be a dictionary')
 
 # Database ----------------------------------------------------------------------------------------
 

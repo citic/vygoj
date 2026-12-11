@@ -9,6 +9,7 @@ import sys
 from flask import current_app as app
 
 import vyg
+from settings import SettingsError
 
 # Fields of problems bounded by the limits, and the name of their range in config.py. The default
 # of a field is DEF_ with MIN or MAX (its prefix) and the range, e.g: DEF_MAX_RUN_DURATION
@@ -64,31 +65,31 @@ class Limits:
 
     @staticmethod
     def check_config(config: dict):
-        """ Raise RuntimeError if a limit in config.py is not valid, so the server does not start
+        """ Raise SettingsError if a limit in config.py is not valid, so the server does not start
         with limits that would fail every run """
         for range_name in set(CONSTRAINED_FIELDS.values()):
             low = config[f'ABS_MIN_{range_name}']
             high = config[f'ABS_MAX_{range_name}']
             if not Limits.is_number(low) or not Limits.is_number(high) or not 0 <= low <= high:
-                raise RuntimeError(f'ABS_MIN_{range_name} and ABS_MAX_{range_name} in config.py '
+                raise SettingsError(f'ABS_MIN_{range_name} and ABS_MAX_{range_name} in config.py '
                     'must be numbers with 0 <= min <= max')
         for field in CONSTRAINED_FIELDS:
             name = Limits.default_name(field)
             default = config[name]
             values = default.values() if isinstance(default, dict) else [default]
             if not all(Limits.is_number(value) and value >= 0 for value in values):
-                raise RuntimeError(f'{name} in config.py must be a number >= 0, or a dictionary '
+                raise SettingsError(f'{name} in config.py must be a number >= 0, or a dictionary '
                     'with a number >= 0 for each language')
         # Every run has a total time, which the timeouts of the frontend follow
         default_total = config['DEF_MAX_TOTAL_DURATION']
         if config['ABS_MAX_TOTAL_DURATION'] <= 0 or not all(value > 0 for value in (
                 default_total.values() if isinstance(default_total, dict) else [default_total])):
-            raise RuntimeError('ABS_MAX_TOTAL_DURATION and DEF_MAX_TOTAL_DURATION in config.py '
+            raise SettingsError('ABS_MAX_TOTAL_DURATION and DEF_MAX_TOTAL_DURATION in config.py '
                 'must be greater than 0')
         for name in SIZE_SETTINGS:
             if isinstance(config[name], bool) or not isinstance(config[name], int) or (
                     config[name] <= 0):
-                raise RuntimeError(f'{name} in config.py must be an integer greater than 0')
+                raise SettingsError(f'{name} in config.py must be an integer greater than 0')
 
     @staticmethod
     def is_number(value) -> bool:

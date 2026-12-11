@@ -53,6 +53,7 @@ const PROFESSOR_REASONS = {
   not_found: _('the repository does not exist, or the SSH key cannot access it'),
   connect: _('could not connect to the host of the repository'),
   no_main: _('the repository has no main branch'),
+  invalid_url: _('the URL of the repository is not valid anymore: change it'),
   no_catalog: _('the repository has no vygoj.json, vygoj.yaml, info.json, or info.yaml file in its root'),
   invalid_catalog: _('the configuration file of the repository is not a valid JSON or YAML object'),
   folder_exists: _('the judge has a folder with the name of the repository that is not a clone: ask the administrator'),
@@ -416,13 +417,16 @@ class ProfessorRepoPanel {
     this.nextLine = 0;
     // Hosts that the server accepts in the URLs, for the error message // string[]
     this.hosts = [];
+    // Folders of the local origins that the server accepts, only in development // string[]
+    this.localOrigins = [];
     this.addButton.addEventListener('click', () => this.addLine(null).input.focus());
   }
 
   // Show the state of the repos. Return whether a job runs. A job that ends while the page shows
   // it reloads the page, so the lists of courses show what it found
-  show(repos, hosts) {
+  show(repos, hosts, localOrigins) {
     this.hosts = hosts;
+    this.localOrigins = localOrigins;
     const ended = [...this.running].some((id) => {
       const job = repos.find((repo) => repo.id === id)?.job;
       return job?.state === 'done';
@@ -477,6 +481,16 @@ class ProfessorRepoPanel {
     return line;
   }
 
+  // Return the text of a URL that the server refused: the hosts that it accepts, and in
+  // development the folders of the local origins
+  invalidUrlText() {
+    const hosts = this.hosts.join(', ');
+    if (this.localOrigins.length) {
+      return _('The repository must be the SSH URL of a repo in %(hosts)s, or the folder of a working copy of a git repo in %(folders)s', { hosts, folders: this.localOrigins.join(', ') });
+    }
+    return _('The repository must be the SSH URL of a repo in %(hosts)s, e.g. git@github.com:user/courses.git', { hosts });
+  }
+
   // The button is enabled when the field has a URL, and the job of the repo does not run
   static updateButton(line) {
     line.button.disabled = !line.input.value.trim() || line.button.dataset.state === 'running';
@@ -522,9 +536,7 @@ class ProfessorRepoPanel {
         await this.section.post(`/user/repo/professor/${line.id}`, { url });
       }
     } catch (error) {
-      const text = error.code === 'invalid_url'
-        ? _('The repository must be the SSH URL of a repo in %(hosts)s, e.g. git@github.com:user/courses.git', { hosts: this.hosts.join(', ') })
-        : error.text(PROFESSOR_REASONS);
+      const text = error.code === 'invalid_url' ? this.invalidUrlText() : error.text(PROFESSOR_REASONS);
       const failure = line.repo?.cloned ? PULL_FAILURES.pull : PULL_FAILURES.clone;
       const repo = line.repo?.folder ?? url.trim();
       this.messages.notify({ text: _(failure, { repo, reason: text }), category: 'error' });
@@ -573,7 +585,9 @@ class RepoSection {
     this.copyKey.disabled = !this.key.value;
     const studentRunning = this.student.show(state);
     const hosts = state.originHosts || [];
-    const professorRunning = Boolean(this.professor?.show(state.professorRepos || [], hosts));
+    const professorRepos = state.professorRepos || [];
+    const localOrigins = state.localOrigins || [];
+    const professorRunning = Boolean(this.professor?.show(professorRepos, hosts, localOrigins));
     if (studentRunning || professorRunning) {
       this.timer = setTimeout(() => this.load(), POLL_INTERVAL);
     }

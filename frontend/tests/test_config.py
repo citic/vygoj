@@ -11,21 +11,22 @@ import pytest
 
 import conftest
 from main import EXAMPLE_SECRET_KEY, check_secret_key
+from settings import SettingsError
 
-def start(tmp_path, **settings) -> subprocess.CompletedProcess:
+def start(tmp_path, env: dict = None, **settings) -> subprocess.CompletedProcess:
     """ Import the frontend in a new process, as a server starts, with the settings of the tests
-    and the given ones. Return the process """
+    and the given ones, and the given variables of the environment. Return the process """
     config = tmp_path / 'config.py'
     conftest.write_config(str(config), { **conftest.SETTINGS, **settings })
     code = 'import main; print(main.app.config["DATA_FOLDER"])'
     return subprocess.run([sys.executable, '-c', code], cwd=conftest.SOURCE_FOLDER,
         capture_output=True, text=True, timeout=60, check=False,
-        env={ **os.environ, 'VYGOJ_CONFIG': str(config) })
+        env={ **os.environ, 'VYGOJ_CONFIG': str(config), **(env or {}) })
 
 @pytest.mark.parametrize('key', ['', None, 42, 'short', EXAMPLE_SECRET_KEY, 'x' * 31])
 def test_unsafe_secret_keys(key):
     """ Missing, short, or public session keys stop the server """
-    with pytest.raises(RuntimeError):
+    with pytest.raises(SettingsError):
         check_secret_key(key)
 
 def test_safe_secret_key():
@@ -56,6 +57,8 @@ INVALID_SETTINGS = [
     ({ 'REPO_MAX_JOBS': 0 }, 'REPO_MAX_JOBS'),
     ({ 'REPO_JOB_TIMEOUT': True }, 'REPO_JOB_TIMEOUT'),
     ({ 'REPO_ORIGIN_HOSTS': 'github.com' }, 'REPO_ORIGIN_HOSTS'),
+    ({ 'REPO_LOCAL_ORIGINS': '/home/user/dev' }, 'REPO_LOCAL_ORIGINS'),
+    ({ 'REPO_LOCAL_ORIGINS': ['dev'] }, 'REPO_LOCAL_ORIGINS'),
     ({ 'STUDENT_REPO_WARNING_PERCENT': 101 }, 'STUDENT_REPO_WARNING_PERCENT'),
     ({ 'STUDENT_REPO_FULL_GC_OBJECTS': 0 }, 'STUDENT_REPO_FULL_GC_OBJECTS'),
     ({ 'DATA_FOLDER_MIN_FREE': '1 GiB' }, 'DATA_FOLDER_MIN_FREE'),
@@ -69,8 +72,9 @@ INVALID_SETTINGS = [
 ]
 
 def test_invalid_settings_stop_the_server(tmp_path):
-    """ The server does not start with settings that are not valid, and says which one. Each
-    case starts in its own process, all of them at once """
+    """ The server does not start with settings that are not valid, and says which one, without a
+    traceback that would hide the message. Each case starts in its own process, all of them at
+    once """
     def start_case(number: int):
         folder = tmp_path / str(number)
         folder.mkdir()
@@ -78,8 +82,22 @@ def test_invalid_settings_stop_the_server(tmp_path):
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
         processes = list(pool.map(start_case, range(len(INVALID_SETTINGS))))
     failures = [settings for (settings, message), process in zip(INVALID_SETTINGS, processes)
-        if process.returncode == 0 or message not in process.stderr]
+        if process.returncode == 0 or message not in process.stderr
+        or 'Traceback' in process.stderr]
     assert not failures, f'The server started, or did not tell why, with {failures}'
+
+def test_local_origins_must_exist_in_development(tmp_path):
+    """ With FLASK_DEBUG, the server does not start if a folder of REPO_LOCAL_ORIGINS does not
+    exist, and says which one. Without it, local origins are off, and the check of the start
+    reports the setting instead (test_admin.py) """
+    missing = str(tmp_path / 'missing')
+    process = start(tmp_path, { 'FLASK_DEBUG': '1' }, REPO_LOCAL_ORIGINS=[str(tmp_path), missing])
+    assert process.returncode == 1 and process.stderr == (f'error: REPO_LOCAL_ORIGINS in '
+        f'config.py has folders that do not exist: {missing}\n')
+    process = start(tmp_path, { 'FLASK_DEBUG': '1' }, REPO_LOCAL_ORIGINS=[str(tmp_path)])
+    assert process.returncode == 0, process.stderr
+    process = start(tmp_path, { 'FLASK_DEBUG': '0' }, REPO_LOCAL_ORIGINS=[missing])
+    assert process.returncode == 0, process.stderr
 
 def test_language_servers_are_optional(tmp_path):
     """ Without language servers, their secret is not needed """

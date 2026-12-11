@@ -71,6 +71,7 @@ The frontend loads its default settings from `config/defaults.py`, which explain
 | `SITE_URL` | Address of the site as users type it, e.g. `https://vygoj.citic.ucr.ac.cr`. Needed for single sign-on behind a reverse proxy
 | `TRUSTED_PROXIES` | `1` behind a reverse proxy (<<reverse_proxy>>), `0` otherwise
 | `REPO_ORIGIN_HOSTS` | Git hosts where users may keep their repositories, e.g. GitHub and GitLab. Add the Git host of the institution if it has one
+| `REPO_LOCAL_ORIGINS` | Only for development, never in production: folders of the computer where professors keep their repositories, e.g. `['/home/ann/dev']`, to test their changes before committing them (<<local_repositories>>). Empty by default
 | `SSO_CLIENT_SECRETS` | Secrets of the single sign-on providers (<<sso>>)
 | `SECTION_CURRENCIES` | Currencies that professors choose for the cost of their sections (<<professor_repos>>), e.g. `['CRC', 'USD']`, the first one by default
 | `SECRET_KEY`, `LANG_SERVER_SECRET` | Secrets written by `make install`. Changing `SECRET_KEY` logs out all users
@@ -462,7 +463,7 @@ At their first login with a provider, users with that email in VygOJ are linked 
 
 The _Reports_ link of the _Administration_ section of the home page, after _Users_, shows what the administrators should fix. Without reports, its tile looks like the others. With reports, it is light orange if they are only warnings, and light red if any is an error, and a red badge in its corner shows how many there are, like the notifications of the apps of a phone:
 
-* *Frontend*: when the frontend starts, it tells whether the last server stopped in order (<<stopping>>). One that was killed (e.g. with `kill -9`, or for lack of memory), or whose computer stopped (e.g. a power failure), lost the runs in progress, and its service started again without notice: a warning gives the time of the start that did not end, and the last event of the activity log before the failure, with its time and guid (<<activity_log>>). Look for that time in the log of the server, which may tell the cause: `journalctl -u vygoj-frontend`, or `data/error.log` if it ran with `make server`. The warning remains until the frontend starts again. Only the servers of `make server` and of the service are watched, not the ones of `make` and `make release`, for development.
+* *Frontend*: when the frontend starts, it tells whether the last server stopped in order (<<stopping>>). One that was killed (e.g. with `kill -9`, or for lack of memory), or whose computer stopped (e.g. a power failure), lost the runs in progress, and its service started again without notice: a warning gives the time of the start that did not end, and the last event of the activity log before the failure, with its time and guid (<<activity_log>>). Look for that time in the log of the server, which may tell the cause: `journalctl -u vygoj-frontend`, or `data/error.log` if it ran with `make server`. The warning remains until the frontend starts again. Only the servers of `make server` and of the service are watched, not the ones of `make` and `make release`, for development. An error tells that `REPO_LOCAL_ORIGINS`, a setting only for development (<<local_repositories>>), is set in a frontend that runs without the debug mode, e.g. in production: remove it from `config.py`.
 * *Backends*: when the frontend starts (`make`, `make server`, or its service), it asks each backend for its status and compares the limits of its `config.py` (see the link:../backend/readme.adoc#limits[backend readme]) with the settings of the frontend that they bound (<<limits>>, <<sizes>>). A backend that did not answer, or that accepts less than the frontend, is an error: it would reject or cut runs that the frontend accepted, e.g. a problem whose test cases have more bytes than its `MAX_PROBLEM_SIZE`. A backend that accepts more is a warning: give the frontend and the backends the same values, the best configuration. Each report names the setting of the frontend, the limit of the backend, and their values. These reports remain until the frontend starts again, so after fixing the `config.py` of the frontend or of a backend, restart the backend and then the frontend. A frontend started without `make` (e.g. `flask run`) does not check them, and warns about it.
 * *Disk*: the student repositories near full or full, and the free space of the disk of `DATA_FOLDER`, as in the users page (<<users>>).
 
@@ -532,6 +533,18 @@ The home page shows four lists of courses in the _Courses_ section, each one in 
 Each course of the configuration file may have an `image`, shown at the left of its title, and a `banner`, a wide image shown at the right of its card in the home page, where it fades into the card, and behind the summary of the course page. Their paths are relative to the root of the repository, e.g. `"image": "img/progra1.svg"`. A simple picture of 64 × 60 pixels with rounded corners works best as the image, since the cards show it small, and a banner of 1200 × 300 pixels with its motif at the right, away from its top and bottom edges, since its left part fades and wide cards may cut those edges. SVG files keep them sharp at any size.
 
 Only the professor of a course, its students, and administrators enter it. Students see the version of their section, and the professor and administrators the last _Pull_.
+
+[[local_repositories]]
+==== Local repositories in development
+
+A developer who writes courses may see their changes in a VygOJ of their own computer before committing them. In its `config.py`, `REPO_LOCAL_ORIGINS` lists the folders where they keep their repositories, e.g. `REPO_LOCAL_ORIGINS = ['/home/ann/dev']`, and then the address of a repository may be its folder, e.g. `/home/ann/dev/pexercises`. _Pull_ brings the branch that is checked out there with every change of its files, also the ones not committed yet, except the ignored ones, and never changes the folder. A pull may follow another one 5 seconds later. To pull from the command line, e.g. from the editor after saving a file:
+
+[source,sh]
+----
+FLASK_DEBUG=1 make pull REPO=ann/pexercises
+----
+
+This works only with the debug server (`make`), which runs with `FLASK_DEBUG`, and does not start if a folder of `REPO_LOCAL_ORIGINS` does not exist (in macOS, home folders are in `/Users`, e.g. `/Users/ann/dev`). Never set `REPO_LOCAL_ORIGINS` in production: there, the frontend ignores it, and the Reports page shows it as an error (<<reports>>). See "Local origins" in the link:design/readme.adoc#local_origins[design].
 
 [[problems]]
 === Problems
