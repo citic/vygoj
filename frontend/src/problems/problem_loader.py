@@ -1,35 +1,27 @@
 """ Loads programming problems from their folders in the version of their course: a commit of its
 professor repo, read from the objects of its clone (repos/git_tree.py) """
-import collections
 import copy
 import fnmatch
 import functools
-import html
 import logging
 import os
 import posixpath
 import re
-import subprocess
 import sys
-import tempfile
-import threading
 import urllib.parse
 
-import markdown
 from flask import current_app as app
 
 import vyg
 from config_file import MAX_SIZE as MAX_CONFIG_SIZE, ConfigError, find as find_config
+from content.document import FORMATS, convert_file, renumber_headings, take_title
+from content.material_cache import MaterialCache
+from content.material_folder import MaterialFolder, course_tree, material_path
 from problems.problem_config import (DEFAULT_TEST, PROBLEM_FIELDS, SOLUTION_TEST_FIELDS,
     ProblemConfig, is_valid)
-from repos.git_tree import GitTree, TreeEntry, join_path, normal_path
+from repos.git_tree import GitTree, join_path
 from repos.student_repo import NAME_PATTERN
 from sanitize import sanitize_html
-
-# Maximum seconds that asciidoctor may spend converting a problem statement to HTML
-ASCIIDOCTOR_TIMEOUT = 30
-# Asciidoctor extension that keeps the [mermaid] blocks of statements, drawn by the problem page
-MERMAID_EXTENSION = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'mermaid_block.rb')
 
 # Warnings about a problem that stop it from running (problem_error() of problem_controller.py): its
 # name is not valid, or its test cases or its initial code exceed the sizes of config.py, which the
@@ -66,71 +58,7 @@ DEFAULT_CODE_FOLDER = os.path.join(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))),
     'static', 'initial')
 
-# The heading that starts a statement, which is its title, after the tags that open before it,
-# e.g. <h1>Formateador de fecha</h1>, or <div><h2>Enunciado</h2> in HTML statements. A heading
-# after text, such as a section, is not a title
-TITLE_PATTERN = re.compile(r'\s*(?:<[a-z][^>]*>\s*)*(<(h[12])\b[^>]*>(.*?)</\2>)',
-    re.IGNORECASE | re.DOTALL)
-
-# Level of the first headings of a statement inside the problem page, where <h1> is the name of the
-# site and <h2> is the title of the statement (templates/problem.html)
-STATEMENT_HEADING_LEVEL = 3
-
-# Opening or closing tag of a heading, e.g. <h4 id="x"> or </h4>. It is applied to sanitized HTML,
-# where '<' only starts tags (nh3 escapes it in texts and attribute values)
-HEADING_TAG_PATTERN = re.compile(r'<(/?)h([1-6])\b', re.IGNORECASE)
-
 logger = logging.getLogger(__name__)
-
-# Problems are shared by the threads of a gunicorn worker. The load lock prevents two threads from
-# loading the same problem at once, which would take its memory twice. The cache lock guards the
-# cache of loaded problems, so the threads that use a loaded problem do not wait for a slow load
-_load_lock = threading.Lock()
-_cache_lock = threading.Lock()
-
-class ProblemCache:
-    """ The problems that a worker loaded, with the files of their folders, up to
-    MAX_LOADED_PROBLEMS_SIZE bytes of memory together: the least recently used ones are dropped
-    first, and loaded again from their folders when they are used. Courses keep their problems as
-    their configuration files give them, and the cache keeps a loaded copy of each one, so a dropped
-    copy stays whole for the requests that still use it """
-    # Loaded copies by the problem of the course, as {problem: (copy, bytes)}, the least recently
-    # used first. Each gunicorn worker is a separate process with its own cache
-    loaded = collections.OrderedDict()
-    # Bytes of the loaded copies together
-    size = 0
-
-    @staticmethod
-    def get(problem: vyg.Problem) -> vyg.Problem | None:
-        """ Return the loaded copy of the problem of a course, which becomes the most recently
-        used, or None if the cache does not have it """
-        with _cache_lock:
-            entry = ProblemCache.loaded.get(problem)
-            if entry is None:
-                return None
-            ProblemCache.loaded.move_to_end(problem)
-            return entry[0]
-
-    @staticmethod
-    def put(problem: vyg.Problem, loaded: vyg.Problem):
-        """ Keep the loaded copy of the problem of a course, and drop the least recently used
-        ones beyond MAX_LOADED_PROBLEMS_SIZE. The newest one stays, even if it is larger """
-        size = memory_size(loaded)
-        limit = app.config['MAX_LOADED_PROBLEMS_SIZE']
-        with _cache_lock:
-            old = ProblemCache.loaded.pop(problem, None)
-            ProblemCache.size += size - (old[1] if old else 0)
-            ProblemCache.loaded[problem] = (loaded, size)
-            while ProblemCache.size > limit and len(ProblemCache.loaded) > 1:
-                _, (_, dropped) = ProblemCache.loaded.popitem(last=False)
-                ProblemCache.size -= dropped
-
-    @staticmethod
-    def clear():
-        """ Drop every loaded problem, e.g. between tests """
-        with _cache_lock:
-            ProblemCache.loaded.clear()
-            ProblemCache.size = 0
 
 def memory_size(problem: vyg.Problem) -> int:
     """ Return the bytes of memory of the texts of a loaded problem, which take almost all of it:
@@ -141,79 +69,6 @@ def memory_size(problem: vyg.Problem) -> int:
         for text in (test.args, test.stdin, test.stdout, test.stderr)]
     # Values of configuration files may have any JSON type
     return sum(sys.getsizeof(text) for text in texts if isinstance(text, str))
-
-def material_path(material: vyg.Material) -> str | None:
-    """ Return the folder of the material relative to the root of the repo of its course, joining
-    the folders of the materials that contain it (e.g. intro/sum, or '' for the root), or None if it
-    goes out of the repo or a folder is not a text. Folders come from the configuration file of the
-    repo, written by its professor, so a folder such as ../.. or /etc never leaves the repo """
-    folders = []
-    while material.get_parent() is not None:
-        if not isinstance(material.folder, str):
-            return None
-        folders.append(material.folder)
-        material = material.get_parent()
-    return normal_path(posixpath.join('', *reversed(folders)))
-
-def course_tree(course: vyg.Course) -> GitTree:
-    """ Return the files of the version of the course that was loaded: the commit of its professor
-    repo, in the clone of its folder. Raise ValueError if the course has no commit """
-    return GitTree(course.folder, course.commit)
-
-class ProblemFolder:
-    """ The files of the folder of a problem in the version of its course. Paths given to its
-    methods are relative to the folder, e.g. tests/input001.txt, as the warnings of the professor
-    show them """
-
-    def __init__(self, problem: vyg.Problem, tree: GitTree, path: str):
-        """ The folder of the problem is the normal path in the tree (material_path()) """
-        self.problem = problem
-        self.tree = tree
-        self.path = path
-
-    def entries(self, folder: str = '') -> dict:
-        """ Return the entries of the folder, as {name: TreeEntry} (GitTree.entries()) """
-        return self.tree.entries(join_path(self.path, folder))
-
-    def entry(self, path: str) -> TreeEntry | None:
-        """ Return the entry of the path, or None if it does not exist """
-        return self.tree.entry(join_path(self.path, path))
-
-    def loadable(self, path: str, max_size: int) -> TreeEntry | None:
-        """ Return the entry of the path if it is a regular file of up to max_size bytes, or else
-        None. A symbolic link or a larger file gets a warning for the professor; a missing file or
-        a folder does not """
-        entry = self.entry(path)
-        if entry is None or entry.kind not in ('file', 'link'):
-            return None
-        if entry.kind == 'link':
-            self.problem.add_warning('symbolic_link', {'file': path})
-            return None
-        if entry.size > max_size:
-            self.problem.add_warning('too_big', {'file': path, 'size': max_size})
-            return None
-        return entry
-
-    def read_text(self, path: str, max_size: int) -> str:
-        """ Return the text of a file of the folder, or an empty string if it cannot be loaded
-        (see loadable()). A file that is not UTF-8 gets the replacement character (U+FFFD) for its
-        invalid bytes, and a warning for the professor, so one file never breaks the problem.
-        Line endings are read as \n, also \r\n and \r, as Python reads text files """
-        entry = self.loadable(path, max_size)
-        if entry is None:
-            return ''
-        content = self.tree.read(entry)
-        try:
-            text = content.decode('utf-8')
-        except UnicodeDecodeError:
-            self.problem.add_warning('not_utf8', {'file': path})
-            text = content.decode('utf-8', errors='replace')
-        return text.replace('\r\n', '\n').replace('\r', '\n')
-
-    def prefetch(self, paths: list):
-        """ Read the files of the paths at once (GitTree.prefetch()), whose sizes the caller
-        checked """
-        self.tree.prefetch([entry for entry in map(self.entry, paths) if entry])
 
 def main_file(problem: vyg.Problem, language: str, files: dict) -> str:
     """ Return the name of the main file of the initial code of the language, {name: code},
@@ -245,21 +100,9 @@ class ProblemLoader:
     @staticmethod
     def load(problem: vyg.Problem) -> vyg.Problem:
         """ Return a copy of the problem of a course with the files of its folder loaded, from
-        the cache of this worker (ProblemCache), or else from its folder. The problem of the course
-        is not changed, and the copy must not be changed: other threads may be using it """
-        loaded = ProblemCache.get(problem)
-        if loaded:
-            return loaded
-        with _load_lock:
-            # Another thread may have loaded the problem while this one waited for the lock
-            loaded = ProblemCache.get(problem)
-            if not loaded:
-                # The copy keeps the parent of the problem, so it is still in its course
-                parent = problem.get_parent()
-                loaded = copy.deepcopy(problem, {id(parent): parent})
-                ProblemLoader.load_folder(loaded)
-                ProblemCache.put(problem, loaded)
-        return loaded
+        the cache of this worker (MaterialCache), or else from its folder. The problem of the
+        course is not changed, and the copy must not be changed: other threads may be using it """
+        return MaterialCache.load(problem, ProblemLoader.load_folder, memory_size)
 
     @staticmethod
     def load_folder(problem: vyg.Problem):
@@ -267,7 +110,7 @@ class ProblemLoader:
         on a copy that no other thread sees until it is loaded. Raise GitError if git fails """
         path = material_path(problem)
         if path is not None:
-            folder = ProblemFolder(problem, course_tree(problem.get_course()), path)
+            folder = MaterialFolder(problem, course_tree(problem.get_course()), path)
             # The languages that the course sets, or that it inherits from its sections
             course_languages = list(problem.languages)
             config = ProblemLoader.load_config(problem, folder)
@@ -293,31 +136,9 @@ class ProblemLoader:
         # from configuration files too
         problem.statement = sanitize_html(problem.statement,
             f'{ProblemLoader.page_url(problem)}/files/')
-        ProblemLoader.take_title(problem)
-        ProblemLoader.renumber_headings(problem)
+        problem.statement_title, statement = take_title(problem.statement)
+        problem.statement = renumber_headings(statement)
         problem.folder_loaded = True
-
-    @staticmethod
-    def take_title(problem: vyg.Problem):
-        """ Move the heading that starts the statement to the title of the statement, as text,
-        so the problem page shows it above the statement, and only once """
-        match = TITLE_PATTERN.match(problem.statement)
-        if match:
-            problem.statement_title = html.unescape(re.sub('<[^>]*>', '', match[3])).strip()
-            statement = problem.statement
-            problem.statement = statement[:match.start(1)] + statement[match.end(1):]
-
-    @staticmethod
-    def renumber_headings(problem: vyg.Problem):
-        """ Renumber the headings of the statement so they follow the title of the statement in
-        the problem page without gaps. Authors may use any levels, e.g. <h1>, <h4>, and <h6>:
-        each level used becomes the next one by rank, <h3>, <h4>, and <h5>, keeping their order.
-        Levels beyond <h6> stay <h6> """
-        levels = sorted({int(level) for _, level in HEADING_TAG_PATTERN.findall(problem.statement)})
-        new_levels = {level: min(STATEMENT_HEADING_LEVEL + rank, 6)
-            for rank, level in enumerate(levels)}
-        problem.statement = HEADING_TAG_PATTERN.sub(
-            lambda match: f'<{match[1]}h{new_levels[int(match[2])]}', problem.statement)
 
     @staticmethod
     def page_url(problem: vyg.Problem) -> str:
@@ -327,7 +148,7 @@ class ProblemLoader:
         return f'/problem/{course_name}/{urllib.parse.quote(problem.name)}'
 
     @staticmethod
-    def load_config(problem: vyg.Problem, folder: ProblemFolder) -> ProblemConfig:
+    def load_config(problem: vyg.Problem, folder: MaterialFolder) -> ProblemConfig:
         """ Merge into the problem the valid fields of the configuration file of its folder, if
         any, and return the file, with the settings of its test cases and its warnings. A file
         that cannot be read is skipped with a warning, so a mistake of the professor does not break
@@ -347,64 +168,29 @@ class ProblemLoader:
         return config
 
     @staticmethod
-    def load_problem_statement(problem: vyg.Problem, folder: ProblemFolder):
+    def load_problem_statement(problem: vyg.Problem, folder: MaterialFolder):
         """ Load the problem statement from the first loadable HTML, Asciidoc, or Markdown file,
-        in that order. A folder may have the statement in several formats (e.g. the Asciidoc
-        source and the HTML generated from it), so only one file is shown, not all of them """
+        in that order (FORMATS). A folder may have the statement in several formats (e.g. the
+        Asciidoc source and the HTML generated from it), so only one file is shown, not all of
+        them. A file that Asciidoctor cannot convert gives an empty statement and a warning for
+        the professor """
         if problem.statement:
             return
         max_size = app.config['MAX_STATEMENT_SIZE']
-        converters = {
-            'html': lambda name: folder.read_text(name, max_size),
-            'adoc': lambda name: ProblemLoader.convert_asciidoc(problem, folder, name),
-            'md': lambda name: markdown.markdown(folder.read_text(name, max_size)),
-        }
         names = [name for name in folder.entries() if not name.startswith('.')]
-        for extension, convert in converters.items():
+        for extension in FORMATS:
             # Sorted, so the chosen file does not depend on the order of the entries
             for name in sorted(name for name in names if name.endswith(f'.{extension}')):
                 if folder.loadable(name, max_size):
-                    problem.statement = convert(name)
+                    statement = convert_file(folder, name, max_size,
+                        app.config['MAX_PROBLEM_SIZE'])
+                    if statement is None:
+                        problem.add_warning('statement_failed', {'file': name})
+                    problem.statement = statement or ''
                     return
 
     @staticmethod
-    def convert_asciidoc(problem: vyg.Problem, folder: ProblemFolder, name: str) -> str:
-        """ Convert the Asciidoc file of the given name of the problem folder to embeddable HTML.
-        A file that Asciidoctor cannot convert (e.g. it is not UTF-8, or it takes too long) gives
-        an empty statement and a warning for the professor; the error goes to the log, because it
-        has paths of the server. Raise GitError if git fails """
-        # Asciidoctor reads the statement and the files that it includes (e.g.
-        # include::tests/input000.txt[]) from the disk, so the files of the problem folder are
-        # written to a temporary folder, bounded, and the statement after them, whatever room they
-        # took. Course repos are untrusted, so the safe mode restricts include:: to that folder,
-        # otherwise a statement could include any readable file of the server. A timeout prevents
-        # a malformed statement from blocking the request forever. showtitle keeps the title
-        # (= Title), which the embedded output (-e) leaves out, and the extension (-r) marks the
-        # [mermaid] blocks, which the problem page draws (mermaid_block.rb)
-        try:
-            with tempfile.TemporaryDirectory() as temporary:
-                folder.tree.extract(folder.path, temporary, app.config['MAX_STATEMENT_SIZE'],
-                    app.config['MAX_PROBLEM_SIZE'])
-                statement = os.path.join(temporary, name)
-                with open(statement, 'wb') as file:
-                    file.write(folder.tree.read(folder.entry(name)))
-                process = subprocess.run(['asciidoctor', '-S', 'safe', '-a', 'showtitle',
-                    '-r', MERMAID_EXTENSION, statement, '-e', '-o', '-'], capture_output=True,
-                    encoding='utf-8', errors='replace', timeout=ASCIIDOCTOR_TIMEOUT, check=False)
-        except (OSError, subprocess.SubprocessError) as error:
-            logger.warning('problem %s: asciidoctor failed on %s: %s', problem.name, name,
-                type(error).__name__)
-            process = None
-        if process is None or process.returncode != 0:
-            if process is not None:
-                logger.warning('problem %s: asciidoctor failed on %s: %s', problem.name, name,
-                    process.stderr[:1000])
-            problem.add_warning('statement_failed', { 'file': name })
-            return ''
-        return process.stdout
-
-    @staticmethod
-    def load_initial_code(problem: vyg.Problem, folder: ProblemFolder):
+    def load_initial_code(problem: vyg.Problem, folder: MaterialFolder):
         """ Load the initial code of each language, {language: {name: code}}, from the files of
         the initial folder, unless the configuration file had it: the files that the solutions of
         a language may have (vyg.solution_file_language()). Other files and subfolders are skipped
@@ -530,7 +316,7 @@ class ProblemLoader:
         names and sizes of the files of its tests folder, from the given files of the version of
         its course (points_tree()), or else from new ones. The problem is not changed. Raise
         GitError if git fails, or ValueError if its course has no commit """
-        loaded = ProblemCache.get(problem)
+        loaded = MaterialCache.get(problem)
         if loaded:
             return loaded.calculate_total_points()
         path = material_path(problem)
@@ -539,7 +325,7 @@ class ProblemLoader:
         # The copy gets the fields of the configuration file and the warnings, as load() does
         parent = problem.get_parent()
         copied = copy.deepcopy(problem, {id(parent): parent})
-        folder = ProblemFolder(copied, tree or course_tree(copied.get_course()), path)
+        folder = MaterialFolder(copied, tree or course_tree(copied.get_course()), path)
         config = ProblemLoader.load_config(copied, folder)
         tests = [] if copied.tests else ProblemLoader.choose_test_files(copied, folder, config)
         ProblemLoader.choose_solution_tests(copied, config, bool(copied.tests or tests))
@@ -574,7 +360,7 @@ class ProblemLoader:
             problem.solutionTestPoints = default if default > 0 else DEFAULT_TEST_POINTS
 
     @staticmethod
-    def load_test_cases(problem: vyg.Problem, folder: ProblemFolder, config: ProblemConfig):
+    def load_test_cases(problem: vyg.Problem, folder: MaterialFolder, config: ProblemConfig):
         """ Load the test cases from the problem folder, with the settings of the configuration
         file for each one (choose_test_files()) """
         if len(problem.tests) > 0:
@@ -585,7 +371,7 @@ class ProblemLoader:
             for settings, paths in tests)
 
     @staticmethod
-    def choose_test_files(problem: vyg.Problem, folder: ProblemFolder,
+    def choose_test_files(problem: vyg.Problem, folder: MaterialFolder,
             config: ProblemConfig) -> list:
         """ Return the test cases of files of the problem folder to read, as (settings, paths of
         the input, output, arguments, and error), with the settings of the configuration file for
@@ -626,7 +412,7 @@ class ProblemLoader:
         return tests
 
     @staticmethod
-    def read_test(folder: ProblemFolder, settings: dict, paths: list) -> vyg.TestCase:
+    def read_test(folder: MaterialFolder, settings: dict, paths: list) -> vyg.TestCase:
         """ Return the test case of the files of the given paths (input, output, arguments, and
         error), with the settings of the configuration file. A missing file of arguments or error
         is empty """

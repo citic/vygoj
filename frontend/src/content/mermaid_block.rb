@@ -1,5 +1,6 @@
-# Asciidoctor extension that problem_loader.py loads (asciidoctor -r) to convert statements. It
-# keeps the diagrams of the blocks with the mermaid style, as asciidoctor-diagram writes them:
+# Asciidoctor extension that content/document.py loads (asciidoctor -r) to convert statements and
+# pages. It keeps the diagrams of the blocks with the mermaid style, as asciidoctor-diagram writes
+# them:
 #
 #   [mermaid]
 #   ----
@@ -8,7 +9,7 @@
 #
 # Without the extension, Asciidoctor drops the unknown style and the block becomes a plain
 # listing. With it, the block becomes a listing with the mermaid role, whose source the problem
-# page draws in the browser (static/js/problem/diagrams.js):
+# page and the pages draw in the browser (static/js/problem/diagrams.js):
 # <div class="listingblock mermaid"><div class="content"><pre>source</pre></div></div>.
 # Browsers without scripts, or a diagram that Mermaid cannot draw, show the source instead
 require 'asciidoctor/extensions'

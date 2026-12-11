@@ -1,0 +1,26 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/pages.css">
+{%- endblock %}
+
+{%- block main %}
+      <main class="course_page" data-name="{{ it.page.name }}">
+        {#- The title of the page in the configuration file of the course, or else the one at the
+            start of its content #}
+        <h2>{{ it.page.title or it.page.content_title or it.page.name }}</h2>
+{%- if it.warnings %}
+        {#- Only the professor of the course sees what the judge skipped of the file of the page #}
+        <aside class="config_warnings" aria-label="{{ _('Problems of the file of this page') }}">
+          <ul class="message_log">
+{%-   for text in it.warnings %}
+            <li data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ text }}</p></li>
+{%-   endfor %}
+          </ul>
+        </aside>
+{%- endif %}
+        {#- Written by the course authors and cleaned by the sanitizer (sanitize.py) #}
+        <article class="statement">{{ it.page.content|safe }}</article>
+{{- macros.material_links(it.page, it.previous, it.next) }}
+      </main>
+{%- endblock %}

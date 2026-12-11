@@ -1,0 +1,9 @@
+@import url('site.css');
+@import url('content.css');
+
+/* Page of a course, e.g. a lesson: its title, the warnings about its file for the professor, its
+   content, and the links to the materials before and after it. It is a container for the width
+   of its content (the cqw unit of the statement) and of the links */
+.course_page {
+  container-type: inline-size;
+}

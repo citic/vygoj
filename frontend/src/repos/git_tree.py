@@ -184,13 +184,27 @@ class GitTree:
                 self._contents[header[0]] = output[position:position + size]
                 position += size + 1
 
-    def extract(self, folder: str, target: str, max_file_size: int, max_size: int):
+    def extract(self, folder: str, target: str, max_file_size: int, max_size: int,
+            skipped_extensions: tuple = ()):
         """ Write the regular files of the folder and its subfolders into the target folder of
         the disk, keeping their paths, e.g. for a program that reads them (asciidoctor): files of
         up to max_file_size bytes each, up to max_size bytes together, in up to
-        MAX_EXTRACTED_FOLDERS folders. Symbolic links are not written, so the written files are
-        only the ones of the commit. Raise GitError if git fails, or OSError if a file cannot be
-        written """
+        MAX_EXTRACTED_FOLDERS folders, except the ones of the skipped extensions (lowercase,
+        without dot, e.g. ('png', 'mp4')), which the program does not need. Symbolic links are
+        not written, so the written files are only the ones of the commit. Raise GitError if git
+        fails, or OSError if a file cannot be written """
+        files = self._extracted_files(folder, max_file_size, max_size, skipped_extensions)
+        self.prefetch([entry for _, entry in files])
+        for path, entry in files:
+            destination = os.path.join(target, *path.split('/'))
+            os.makedirs(os.path.dirname(destination), exist_ok=True)
+            with open(destination, 'wb') as file:
+                file.write(self.read(entry))
+
+    def _extracted_files(self, folder: str, max_file_size: int, max_size: int,
+            skipped_extensions: tuple) -> list:
+        """ Return the files of the folder that extract() writes, as (path relative to the
+        folder, TreeEntry) """
         files, folders, room, listed = [], [''], max_size, 0
         while folders and listed < MAX_EXTRACTED_FOLDERS:
             relative = folders.pop()
@@ -199,15 +213,12 @@ class GitTree:
                 path = join_path(relative, name)
                 if entry.kind == 'folder':
                     folders.append(path)
+                elif '.' in name and name.rpartition('.')[2].lower() in skipped_extensions:
+                    continue
                 elif entry.kind == 'file' and entry.size <= min(max_file_size, room):
                     files.append((path, entry))
                     room -= entry.size
-        self.prefetch([entry for _, entry in files])
-        for path, entry in files:
-            destination = os.path.join(target, *path.split('/'))
-            os.makedirs(os.path.dirname(destination), exist_ok=True)
-            with open(destination, 'wb') as file:
-                file.write(self.read(entry))
+        return files
 
     def _list(self, folder: str) -> dict:
         """ Return the entries of the folder, listed by git (see entries()) """

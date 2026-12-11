@@ -5,11 +5,12 @@
 {%- endblock %}
 
 {#- One table row per section, problem, or page; data-level indents it. course.js sums the points
-    of the problems of each section, and weighs their grades by their points in the progress #}
+    of the problems of each section, and weighs their grades by their points in the progress. The
+    progress cell of each problem and page has its name, where Return to the course scrolls #}
 {%- macro course_rows(contents, level, prefix='') %}
   {%- for item in contents if not item.type.startswith('_') %}
     {%- set number = prefix ~ loop.index %}
-    {%- set label = number ~ ('.' if level == 3 else '') ~ ' ' ~ (item.title or item.folder) %}
+    {%- set label = number ~ ('.' if level == 3 else '') ~ ' ' ~ (item.title or item.folder or item.name) %}
             <tr data-type="{{ item.type }}" data-level="{{ level }}">
     {%- if item.type == 'section' %}
               <th scope="row" class="name"><h{{ [level, 6]|min }}><button type="button" aria-expanded="true">{{ label }}</button></h{{ [level, 6]|min }}></th>
@@ -20,7 +21,7 @@
 {{- course_rows(item.contents, level + 1, number ~ '.') }}
     {%- else %}
               <td class="name">
-      {%- if item.type == 'problem' -%}
+      {%- if item.type in ['problem', 'page'] -%}
                 <a href="{{ item.build_url() }}">{{ label }}</a>
       {%- else -%}
                 {{ label }}
@@ -29,8 +30,11 @@
               <td class="deadline"></td>
       {%- if item.type == 'problem' %}
               <td class="points">{{ it.points[item.name] }}</td>
-              <td class="progress" data-problem="{{ item.name }}" data-points="{{ it.points[item.name] }}"
+              <td class="progress" data-material="{{ item.name }}" data-points="{{ it.points[item.name] }}"
                 {%- if item.name in it.progress %} data-grade="{{ it.progress[item.name] }}"{% endif %}></td>
+      {%- elif item.type == 'page' %}
+              <td class="points"></td>
+              <td class="progress" data-material="{{ item.name }}"></td>
       {%- else %}
               <td class="points"></td>
               <td class="progress"></td>

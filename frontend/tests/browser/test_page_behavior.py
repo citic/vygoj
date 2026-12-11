@@ -1,7 +1,8 @@
 """ Behavior of the pages in a browser, besides the problem page: the login, the searches while
 typing and the filters of lists, the tabs and pages of the lists of courses of the home page, the
-progress of a course, the confirmations of actions, the form of the sections, the enrollment with a
-password, and the Repositories section of the home page """
+progress of a course, the pages of a course among its materials, the confirmations of actions, the
+form of the sections, the enrollment with a password, and the Repositories section of the home
+page """
 import datetime
 import json
 import re
@@ -117,11 +118,33 @@ def test_course_progress_weighs_points(page: Page, student, course_repo):
     expect(section.locator('.progress')).to_have_text('38%')
     expect(page.locator('#course_progress')).to_have_text('38%')
     expect(page.locator('#course_points')).to_have_text('1.5/4 points')
-    expect(page.locator('.progress[data-problem="sum"]')).to_have_text('50%')
-    expect(page.locator('.progress[data-problem="picture"]')).to_have_text('0%')
-    echo = page.locator('.progress[data-problem="echo"]')
+    expect(page.locator('.progress[data-material="sum"]')).to_have_text('50%')
+    expect(page.locator('.progress[data-material="picture"]')).to_have_text('0%')
+    echo = page.locator('.progress[data-material="echo"]')
     expect(echo).to_have_text('—')
     expect(echo).to_have_attribute('data-graded', 'false')
+
+def test_pages_of_a_course_among_its_materials(page: Page, student, course_repo):
+    """ A student goes from a problem to the next material, a page with a video, and returns to
+    the course, which shows the row of the page, inside its section even if it was collapsed """
+    assert course_repo
+    support.enroll(app, student, support.add_section(app))
+    log_in(page, student)
+    page.goto('/course/CI0112')
+    page.click('.contents tr[data-type="section"] button')
+    page.goto('/problem/CI0112/picture')
+    page.click('.materials a[rel="next"]')
+    page.wait_for_url('**/page/CI0112/cursors')
+    expect(page.locator('.course_page h2')).to_have_text('Files and cursors')
+    expect(page.locator('.course_page video')).to_have_attribute('src',
+        '/page/CI0112/cursors/files/cursor.mp4')
+    expect(page.locator('.materials a[rel="next"]')).to_have_count(0)
+    page.click('.materials a:not([rel])')
+    page.wait_for_url('**/course/CI0112#cursors')
+    row = page.locator('.contents tr:has(.progress[data-material="cursors"])')
+    expect(row).to_be_visible()
+    expect(row).to_be_in_viewport()
+    expect(row.locator('.name a')).to_have_text('1.4 cursors')
 
 def test_lists_of_courses_filter(page: Page, student, course_repo):
     """ The search of the lists of courses of the home page keeps the courses of the selected list

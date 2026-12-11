@@ -19,6 +19,9 @@ import backends
 from admin import DiskUsage
 from backends import Backends
 from config_file import MAX_SIZE, ConfigError, parse
+from content.document import renumber_headings, take_title
+from content.material_cache import MaterialCache
+from content.material_folder import material_path
 from courses.course_section import NO_SECTION_CODE, CourseSection, section_code
 from courses.repo_course import parse_courses
 from data_table import Column, fold, join_keys
@@ -27,7 +30,7 @@ from limits import Limits
 from problems.problem_config import ProblemConfig
 from problems.problem_controller import (ProblemController, choose_lang_server, counted_tests,
     excerpt_sizes, lang_server_http_url, solution_test_credit)
-from problems.problem_loader import ProblemCache, ProblemLoader, material_path, memory_size
+from problems.problem_loader import ProblemLoader, memory_size
 from problems.problem_points import (earned_points, normal_points, total_points,
     weighted_progress)
 from problems.problem_version import problem_location
@@ -923,33 +926,32 @@ def test_language_servers():
 
 def test_headings_of_statements():
     """ The first heading is the title, and the others follow the levels of the page """
-    problem = vyg.Problem({ 'type': 'problem', 'name': 'p' }, None)
-    problem.statement = '<h1>Title &amp; more</h1><h1>A</h1><h4>B</h4><h6>C</h6>'
-    ProblemLoader.take_title(problem)
-    ProblemLoader.renumber_headings(problem)
-    assert problem.statement_title == 'Title & more'
-    assert problem.statement == '<h3>A</h3><h4>B</h4><h5>C</h5>'
+    title, content = take_title('<h1>Title &amp; more</h1><h1>A</h1><h4>B</h4><h6>C</h6>')
+    assert title == 'Title & more'
+    assert renumber_headings(content) == '<h3>A</h3><h4>B</h4><h5>C</h5>'
+    assert take_title('<p>Text</p><h1>Section</h1>') == ('', '<p>Text</p><h1>Section</h1>')
 
-def test_cache_of_loaded_problems(monkeypatch):
-    """ A worker keeps the loaded problems up to MAX_LOADED_PROBLEMS_SIZE bytes together, and
+def test_cache_of_loaded_materials(monkeypatch):
+    """ A worker keeps the loaded materials up to MAX_LOADED_MATERIALS_SIZE bytes together, and
     drops the least recently used ones first, but always keeps the newest one """
-    monkeypatch.setattr(ProblemCache, 'loaded', type(ProblemCache.loaded)())
-    monkeypatch.setattr(ProblemCache, 'size', 0)
+    monkeypatch.setattr(MaterialCache, 'loaded', type(MaterialCache.loaded)())
+    monkeypatch.setattr(MaterialCache, 'size', 0)
     problems = [vyg.Problem({ 'name': f'p{number}' }, None) for number in range(4)]
     copies = [vyg.Problem({ 'name': f'p{number}', 'statement': 'x' * 1000,
         'tests': [{ 'stdin': 'ñ' * 100, 'stdout': '😀' }] }, None) for number in range(3)]
     size = memory_size(copies[0])
     assert size > 1000 + 100 + 4
-    monkeypatch.setitem(conftest.app.config, 'MAX_LOADED_PROBLEMS_SIZE', 2 * size)
-    ProblemCache.put(problems[0], copies[0])
-    ProblemCache.put(problems[1], copies[1])
-    assert ProblemCache.get(problems[0]) is copies[0]
-    ProblemCache.put(problems[2], copies[2])
-    assert ProblemCache.get(problems[1]) is None and ProblemCache.size == 2 * size
-    assert ProblemCache.get(problems[0]) is copies[0] and ProblemCache.get(problems[2]) is copies[2]
+    monkeypatch.setitem(conftest.app.config, 'MAX_LOADED_MATERIALS_SIZE', 2 * size)
+    MaterialCache.put(problems[0], copies[0], size)
+    MaterialCache.put(problems[1], copies[1], size)
+    assert MaterialCache.get(problems[0]) is copies[0]
+    MaterialCache.put(problems[2], copies[2], size)
+    assert MaterialCache.get(problems[1]) is None and MaterialCache.size == 2 * size
+    assert MaterialCache.get(problems[0]) is copies[0]
+    assert MaterialCache.get(problems[2]) is copies[2]
     larger = vyg.Problem({ 'statement': 'x' * 3 * size }, None)
-    ProblemCache.put(problems[3], larger)
-    assert list(ProblemCache.loaded) == [problems[3]] and ProblemCache.size == memory_size(larger)
+    MaterialCache.put(problems[3], larger, memory_size(larger))
+    assert list(MaterialCache.loaded) == [problems[3]] and MaterialCache.size == memory_size(larger)
 
 def test_submission_hash_of_texts_beyond_ascii():
     """ Submissions are hashed in UTF-8, also with the lone surrogates of a course repo """

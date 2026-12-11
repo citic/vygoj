@@ -68,14 +68,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     memoized per worker), and `problem_location()`, which checks a `problem_folder` of the log
     before it becomes a path, and that its clone is a bare repo.
   - `problem_loader.py`: fills a `vyg.Problem` from its folder in the commit of its course
-    (`ProblemFolder`, which reads it through `GitTree`, with the warnings `too_big` and
-    `symbolic_link`): configuration file, statement rendered from HTML, Asciidoc with
-    `asciidoctor` in a temporary folder with the files of the problem (with the extension
-    `mermaid_block.rb`, which keeps the `[mermaid]` blocks for the browser), or Markdown, the
-    files of the initial code of each language, the main file first, and test cases.
-    `ProblemLoader.load()` returns a loaded copy of a problem of a course from `ProblemCache`, the
-    loaded problems of each worker, which drops the least recently used ones beyond
-    `MAX_LOADED_PROBLEMS_SIZE` bytes; copies are never changed after their load.
+    (`MaterialFolder` of `src/content/`): configuration file, statement converted from HTML,
+    Asciidoc, or Markdown (`content/document.py`), the files of the initial code of each language,
+    the main file first, and test cases. `ProblemLoader.load()` returns a loaded copy of a problem
+    of a course from `MaterialCache`; copies are never changed after their load.
     `ProblemLoader.points()` counts the points of a problem without loading it: only its
     configuration file and the names of its test files (`choose_test_files()`, shared with the
     load), from the files of the version of the course shared by its problems (`points_tree()`,
@@ -94,11 +90,30 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     changes `tools/schemas/problem.schema.json` too (`tests/test_schemas.py`).
   - `integer_ranges.py`: `IntegerRanges`, sets of integers written as `"2,4,10:15,20:"`, the
     keys of `tests` in the configuration file of a problem (and the editable lines of #201).
+- `src/content/`: package with what problems and pages share (imported as `content.document`...).
+  - `material_folder.py`: `MaterialFolder`, the files of the folder of a material in the commit
+    of its course, read through `GitTree`, with the warnings `too_big`, `symbolic_link`, and
+    `not_utf8`; `material_path()`, the folder of a material in its repo; and `course_tree()`.
+  - `document.py`: `convert_file()`, the HTML of a file in AsciiDoc (`asciidoctor` in a temporary
+    folder with the files of its folder, with the extension `mermaid_block.rb`, which keeps the
+    `[mermaid]` blocks for the browser), Markdown, or HTML; `take_title()` and
+    `renumber_headings()`; and `CONTENT_SCRIPTS`, the scripts of the pages that show it.
+  - `material_cache.py`: `MaterialCache`, the loaded problems and pages of each worker, which drops
+    the least recently used ones beyond `MAX_LOADED_MATERIALS_SIZE` bytes.
+  - `material_warnings.py`: the texts of the warnings of problems and pages for their professor.
+  - `repo_files.py`: `send_repo_file()`, the images, videos, and subtitles of a folder of a course
+    repo (`FILE_TYPES`), for statements, pages, and the cards of courses.
+- `src/pages/`: package with the pages of courses, e.g. lessons (`vyg.Page`, an entry
+  `{type: page, file: ...}` of the catalog, named after its file).
+  - `page_loader.py`: `PageLoader`, the file of a page converted to HTML and sanitized, from
+    `MaterialCache`, and `file_path()`, its file in the repo, which never leaves it.
+  - `page_controller.py`: `PageController`, the page of a page (`templates/page.html`) and the
+    files of its folder (`/page/<course>/<page>/files/`). Questions in pages come in #213.
 - `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
-- `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements, and content pages
-  in the future) with `nh3` (allow lists of tags, attributes, CSS properties, and URL schemes;
-  only videos of the content folder). It rewrites relative URLs to the files route of the content.
+- `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements and pages) with
+  `nh3` (allow lists of tags, attributes, CSS properties, and URL schemes; only videos of the
+  content folder). It rewrites relative URLs to the files route of the content.
 - `src/limits.py`: limits of the runs (time, output size). `config.py` sets an absolute range and
   a default per limit (per language if a dictionary), professors choose values in the problem,
   and `Limits` computes the effective values sent to the backend and the timeouts that follow. It
@@ -327,10 +342,11 @@ to the general rules in the root `CLAUDE.md`:
 - Use SQLAlchemy queries with bound parameters; never format SQL strings.
 - Jinja2 autoescaping must stay on. Use `|safe` only on content the server generated or sanitized
   (e.g. statements, which `sanitize_html()` cleans), never on raw user input.
-- `/problem/<course>/<problem>/files/` serves only images, videos, and subtitles (`FILE_TYPES`)
-  that are regular files inside the problem folder, of up to `MAX_MEDIA_FILE_SIZE`, read from git
-  into memory, with a strict CSP. Never widen it to other extensions: test cases and
-  solutions live there.
+- `/problem/<course>/<problem>/files/` and `/page/<course>/<page>/files/` serve only images,
+  videos, and subtitles (`FILE_TYPES`) that are regular files inside the folder of the problem or
+  of the file of the page, of up to `MAX_MEDIA_FILE_SIZE`, read from git into memory, with a
+  strict CSP. Never widen them to other extensions: test cases, solutions, and the files that
+  pages include live there.
 - `CSRFProtect` checks every POST: forms carry the token with `form.hidden_tag()`, and `fetch()`
   calls send it in the `X-CSRFToken` header (see `data-csrf-token` in `problem.html`). New
   state-changing endpoints must be POST. Never change state on GET (e.g. `/logout` is POST).

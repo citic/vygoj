@@ -23,6 +23,9 @@ MAX_CACHED_VERSIONS = 8
 # splits them in pages of this size, with a search (static/js/courses/courses.js)
 COURSES_PER_PAGE = 10
 SECTIONS_PER_PAGE = 10
+# Types of the materials that the course page links, and that their pages link to the ones before
+# and after them in the course: problems and pages
+MATERIAL_TYPES = ('problem', 'page')
 
 # The threads of a gunicorn worker share the cache of courses. The lock prevents two threads from
 # changing it at once
@@ -242,35 +245,35 @@ class CourseController:
     def problem_points(course) -> dict:
         ''' Return the points of the problems of the course that the course page lists, as
         {name: points} '''
-        return course_points(course,
-            [problem for _, problem in CourseController.list_problems(course.contents)])
+        return course_points(course, [material for _, material
+            in CourseController.list_materials(course.contents) if material.type == 'problem'])
 
     @staticmethod
-    def list_problems(contents, prefix='') -> list:
-        ''' Return the problems in the contents as (number, problem), numbered as on the course page
-        (e.g. '3.7.4'), without the disabled ones (their type starts with '_'), which the course
-        page does not list '''
-        problems = []
+    def list_materials(contents, prefix='') -> list:
+        ''' Return the problems and pages in the contents as (number, material), numbered as on
+        the course page (e.g. '3.7.4'), without the disabled ones (their type starts with '_'),
+        which the course page does not list '''
+        materials = []
         enabled = [item for item in contents if not item.type.startswith('_')]
         for index, item in enumerate(enabled, 1):
             number = f'{prefix}{index}'
-            if item.type == 'problem':
-                problems.append((number, item))
+            if item.type in MATERIAL_TYPES:
+                materials.append((number, item))
             elif item.type == 'section':
-                problems += CourseController.list_problems(item.contents, f'{number}.')
-        return problems
+                materials += CourseController.list_materials(item.contents, f'{number}.')
+        return materials
 
     @staticmethod
-    def neighbors(problem) -> tuple:
-        ''' Return the problems before and after the given one in its course, as (number, problem)
-        in the order of the course page, or None at the ends of the course '''
-        problems = CourseController.list_problems(problem.get_course().contents)
-        names = [item.name for _, item in problems]
-        if problem.name not in names:
+    def neighbors(material) -> tuple:
+        ''' Return the problems or pages before and after the given one in its course, as
+        (number, material) in the order of the course page, or None at the ends of the course '''
+        materials = CourseController.list_materials(material.get_course().contents)
+        names = [item.name for _, item in materials]
+        if material.name not in names:
             return None, None
-        index = names.index(problem.name)
-        previous = problems[index - 1] if index > 0 else None
-        following = problems[index + 1] if index + 1 < len(problems) else None
+        index = names.index(material.name)
+        previous = materials[index - 1] if index > 0 else None
+        following = materials[index + 1] if index + 1 < len(materials) else None
         return previous, following
 
     @staticmethod

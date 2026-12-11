@@ -19,9 +19,7 @@ import support
 import vyg
 import backends
 from db import db
-from problems.problem_loader import ProblemCache
-from repos.git_repo import GitError
-from repos.git_tree import GitTree
+from content.material_cache import MaterialCache
 from runs import Run
 from users import Progress
 
@@ -204,16 +202,9 @@ def test_problem_folder_out_of_the_repo(teaching, course_repo):
 def test_problems_that_git_cannot_read(teaching, monkeypatch):
     """ A problem whose files git cannot read (e.g. it takes too long) answers 503, without the
     details of git, and is not kept: the next request loads it """
-    def fail(*_args, **_kwargs):
-        raise GitError('git failed', stderr='fatal: /secret/path')
     # The course is loaded, but not its problems
     assert teaching.get('/course/CI0112').status_code == 200
-    ProblemCache.clear()
-    with monkeypatch.context() as patch:
-        patch.setattr(GitTree, 'entries', fail)
-        page = teaching.get('/problem/CI0112/sum')
-    assert page.status_code == 503 and '/secret/path' not in page.text
-    assert teaching.get('/problem/CI0112/sum').status_code == 200
+    support.check_unreadable_files(teaching, '/problem/CI0112/sum', monkeypatch)
 
 def test_symbolic_links_are_not_read(teaching, course_repo, tmp_path):
     """ Symbolic links committed to a repo are never followed, also to files of the repo: a
@@ -315,7 +306,7 @@ def test_statements_that_take_too_long(teaching, course_repo, monkeypatch):
     run_process = subprocess.run
     course_repo.commit({ 'intro/echo/problem.adoc': '= Echo\n' },
         removed=('intro/echo/problem.md',))
-    monkeypatch.setattr('problems.problem_loader.subprocess.run', timeout)
+    monkeypatch.setattr('content.document.subprocess.run', timeout)
     page = teaching.get('/problem/CI0112/echo')
     assert page.status_code == 200 and 'problem.adoc could not be converted' in page.text
 
@@ -801,14 +792,14 @@ def test_statements_larger_than_the_limit(teaching, course_repo, monkeypatch):
 
 def loaded_problems() -> dict:
     """ Return the problems that the cache of loaded problems has, as {name: loaded copy} """
-    return { problem.name: loaded for problem, (loaded, _) in ProblemCache.loaded.items() }
+    return { problem.name: loaded for problem, (loaded, _) in MaterialCache.loaded.items() }
 
 def test_loaded_problems_are_copies_in_a_cache(teaching):
     """ The course keeps its problems as its configuration file gives them, and the requests get
     the loaded copy of the cache of the worker """
     assert teaching.get('/problem/CI0112/sum').status_code == 200
     loaded = loaded_problems()['sum']
-    problem = next(problem for problem in ProblemCache.loaded if problem.name == 'sum')
+    problem = next(problem for problem in MaterialCache.loaded if problem.name == 'sum')
     assert loaded.folder_loaded and len(loaded.tests) == 2 and loaded.statement
     assert not problem.folder_loaded and not problem.tests and not problem.statement
     assert loaded.get_course() is problem.get_course()
@@ -816,9 +807,9 @@ def test_loaded_problems_are_copies_in_a_cache(teaching):
     assert loaded_problems()['sum'] is loaded
 
 def test_problems_dropped_from_the_cache_are_loaded_again(teaching, backend, monkeypatch):
-    """ A worker keeps the loaded problems up to MAX_LOADED_PROBLEMS_SIZE bytes: the least
+    """ A worker keeps the loaded problems up to MAX_LOADED_MATERIALS_SIZE bytes: the least
     recently used ones are dropped, and loaded again from their folders when they are used """
-    monkeypatch.setitem(app.config, 'MAX_LOADED_PROBLEMS_SIZE', 1)
+    monkeypatch.setitem(app.config, 'MAX_LOADED_MATERIALS_SIZE', 1)
     assert teaching.get('/problem/CI0112/sum').status_code == 200
     first = loaded_problems()['sum']
     assert teaching.get('/problem/CI0112/echo').status_code == 200

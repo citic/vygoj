@@ -21,12 +21,12 @@ CONSTRAINED_FIELDS = {
 # Fields that a test case may set for itself. Missing or 0 means the effective value of the problem
 TEST_FIELDS = ('minDuration', 'maxDuration')
 # Settings of config.py with sizes of problems, solutions, and results, in bytes of UTF-8 or counts,
-# the bytes of memory of the problems that each worker keeps loaded, and the bytes of each image or
+# the bytes of memory of the materials that each worker keeps loaded, and the bytes of each image or
 # video of a course repo that the frontend serves
 SIZE_SETTINGS = ('MAX_PROBLEM_TESTS', 'MAX_PROBLEM_SIZE', 'TEST_SIZE_WARNING', 'MAX_STATEMENT_SIZE',
     'MAX_INITIAL_CODE_SIZE', 'MAX_EXCERPT_SIZE', 'MAX_PAGE_TESTS_SIZE', 'MAX_SOLUTION_FILES',
     'MAX_SOLUTION_FILE_SIZE', 'MAX_SOLUTION_SIZE', 'MAX_SOLUTION_TESTS', 'MAX_RESULT_SIZE',
-    'MAX_LOADED_PROBLEMS_SIZE', 'MAX_MEDIA_FILE_SIZE')
+    'MAX_LOADED_MATERIALS_SIZE', 'MAX_MEDIA_FILE_SIZE')
 # Bytes that JSON may take for each byte of a text: a control character, e.g. \u0000
 JSON_ESCAPE_BYTES = 6
 

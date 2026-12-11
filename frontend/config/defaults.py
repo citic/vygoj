@@ -128,9 +128,9 @@ FAIR_SHARE_LOAD = 50
 MAX_PROBLEM_TESTS = 64
 MAX_PROBLEM_SIZE = 16 * 1024 * 1024
 TEST_SIZE_WARNING = 1024 * 1024
-# Statement of a problem, a file that is not loaded if it is larger, and its initial code: the
-# problem cannot run if its initial code is larger together, or larger than MAX_SOLUTION_FILE_SIZE
-# in a language
+# Statement of a problem, a file that is not loaded if it is larger (also the file of a page), and
+# its initial code: the problem cannot run if its initial code is larger together, or larger than
+# MAX_SOLUTION_FILE_SIZE in a language
 MAX_STATEMENT_SIZE = 1024 * 1024
 MAX_INITIAL_CODE_SIZE = 1024 * 1024
 # The problem page shows the files of the test cases that are not hidden up to MAX_EXCERPT_SIZE
@@ -146,11 +146,12 @@ MAX_SOLUTION_SIZE = 1024 * 1024
 MAX_SOLUTION_TESTS = 32
 # Outputs of a result together, which the backend sends and the browser shows (see maxOutputSize)
 MAX_RESULT_SIZE = 1024 * 1024
-# Bytes of memory of the problems that each gunicorn worker keeps loaded, with their statements,
-# initial codes, and test cases (each one about MAX_PROBLEM_SIZE at most). The least recently used
-# ones are dropped first, and loaded again from their folders when they are used. It must be an
-# integer greater than 0; a value smaller than a problem makes every request load it again
-MAX_LOADED_PROBLEMS_SIZE = 256 * 1024 * 1024
+# Bytes of memory of the materials that each gunicorn worker keeps loaded: problems, with their
+# statements, initial codes, and test cases (each one about MAX_PROBLEM_SIZE at most), and pages
+# (each one MAX_STATEMENT_SIZE at most). The least recently used ones are dropped first, and loaded
+# again from their folders when they are used. It must be an integer greater than 0; a value
+# smaller than a material makes every request load it again
+MAX_LOADED_MATERIALS_SIZE = 256 * 1024 * 1024
 # Bytes of each image, video, or subtitles file of a course repo that browsers may get (e.g. the
 # images of statements). Each request reads its file from the repo into memory, so a larger file is
 # not served, and the memory of a worker grows up to this value for each of those requests that it

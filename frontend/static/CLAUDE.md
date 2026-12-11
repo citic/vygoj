@@ -86,10 +86,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the language server (`frontend/langserv/`) for the languages in its `LANGUAGES`: `problem.js`
   creates one for the chosen language with a key from the frontend, and it talks LSP through a
   WebSocket.
-- Formulas in problem statements (Asciidoctor `stem`) are typeset by MathJax from the jsDelivr
-  CDN, configured in `js/problem/mathjax-config.js`. Mermaid diagrams (`[mermaid]` blocks, which
-  `src/problems/mermaid_block.rb` marks with the `mermaid` role) are drawn by
+- Formulas in problem statements and pages (Asciidoctor `stem`) are typeset by MathJax from the
+  jsDelivr CDN, configured in `js/problem/mathjax-config.js`. Mermaid diagrams (`[mermaid]`
+  blocks, which `src/content/mermaid_block.rb` marks with the `mermaid` role) are drawn by
   `js/problem/diagrams.js`, which imports Mermaid from jsDelivr only when the statement has them.
+  Both look in the `statement` element, the content written by course authors, whose styles,
+  with the warnings for the professor and the links to the materials before and after it, are in
+  `css/content.css`, which `problems.css` and `pages.css` (the pages of courses) import.
 - The `<editor-toolbar for="code_editor">` element in `js/components/editor-toolbar.js` adds the
   editor buttons (cut, copy, paste, undo, redo, clear, revert, fullscreen), and opens and closes
   its menus (`toolbar_menu`: a button and a form of radio buttons). `problem.html` places the

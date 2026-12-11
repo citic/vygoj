@@ -1,14 +1,12 @@
 """ Problem management module """
 import datetime
 import hashlib
-import io
 import json
-import posixpath
 import re
 import requests
 import flask
 from flask import current_app as app
-from flask_babel import force_locale, gettext, lazy_gettext
+from flask_babel import force_locale, gettext
 from itsdangerous import URLSafeTimedSerializer
 from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import HTTPException
@@ -16,14 +14,17 @@ from werkzeug.exceptions import HTTPException
 import vyg
 from activity_log import append_code, log_event, log_run, role_letters
 from backends import Backends, read_bounded
+from content.document import CONTENT_SCRIPTS
+from content.material_folder import material_path
+from content.material_warnings import warning_texts
+from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
 from db import db
 from repos.disk_space import RepoQuota, disk_low, pack_student_repo
 from repos.git_repo import GitError
-from repos.git_tree import join_path, normal_path
 from repos.student_repo import NAME_PATTERN, StudentRepo, check_tests, solution_folder
 from limits import CONSTRAINED_FIELDS, Limits
-from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader, course_tree, material_path
+from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
 from problems.problem_version import problem_version
 from runs import JudgeBusy, Run, RunRejected
 from users import Progress
@@ -49,123 +50,6 @@ TEST_TEXTS = ('args', 'stdin', 'stdout', 'stderr')
 EXCERPT_MARK = '\n(end of excerpt)'
 # Bytes read of the reason of a backend that rejected a run
 MAX_REASON_BYTES = 256
-
-# Text of each warning about the configuration file of a problem (problem_config.py), shown to
-# the professor of the course. Their parameters are the name of the file, the field, the number of
-# the test case, the kind of value expected, or the error found
-WARNING_TEXTS = {
-    'big_test': lazy_gettext('The test case %(test)s has more than %(size)s bytes, which slows '
-        'down the runs and the page of the problem: prefer smaller test cases'),
-    'fixed_field': lazy_gettext('%(file)s: ignored the field %(field)s, which the course sets'),
-    'invalid_field': lazy_gettext('%(file)s: ignored the field %(field)s, which must be '
-        '%(kind)s'),
-    'initial_code_too_big': lazy_gettext('The initial code has more than %(size)s bytes, so nobody '
-        'can run the problem'),
-    'invalid_file': lazy_gettext('%(file)s is not valid, so it was ignored: %(error)s'),
-    'invalid_name': lazy_gettext('The name %(name)s must have up to 64 letters without accents, '
-        'digits, _, +, or -, so nobody can run the problem'),
-    'invalid_test': lazy_gettext('%(file)s: ignored the test case %(test)s of tests, which must '
-        'be an object'),
-    'invalid_test_field': lazy_gettext('%(file)s: ignored the field %(field)s of the test case '
-        '%(test)s, which must be %(kind)s'),
-    'invalid_test_key': lazy_gettext('%(file)s: ignored %(test)s of tests, which must be default '
-        'or numbers of test cases, e.g. "004" or "2,4,10:15,20:"'),
-    'long_args': lazy_gettext('The arguments of the test case %(test)s have more than %(size)s '
-        'bytes, so nobody can run the problem'),
-    'long_initial_code': lazy_gettext('The file %(file)s of the initial code of %(language)s has '
-        'more than %(size)s bytes, the most of a file of a solution, so nobody can run the '
-        'problem'),
-    'missing_output': lazy_gettext('%(file)s has no output file in the tests folder, so its test '
-        'case was skipped'),
-    'no_common_language': lazy_gettext('%(file)s: none of the languages of the problem is a '
-        'language of the course, so it has the ones of the course: %(languages)s'),
-    'not_object': lazy_gettext('%(file)s must be an object of fields, so it was ignored'),
-    'not_utf8': lazy_gettext('%(file)s is not in UTF-8, so its invalid characters were replaced: '
-        'save it in UTF-8'),
-    'required_solution_tests': lazy_gettext('%(file)s: minSolutionTests is more than the '
-        '%(count)s test cases that students may write, so they must write %(count)s'),
-    'several_main_files': lazy_gettext('The initial code of %(language)s has several files that '
-        'may be the main one, the one that runs, so it is %(file)s, the first by name: name the '
-        'main file %(main)s, or write the entry point of the program (e.g. main) in only one of '
-        'them'),
-    'solution_tests_without_tests': lazy_gettext('%(file)s: ignored minSolutionTests, because '
-        'students write test cases only in problems with test cases'),
-    'skipped_initial_file': lazy_gettext('Students do not get %(file)s of the initial code: '
-        'solutions have only the files that their language takes (e.g. .c and .h in C, and one '
-        '.ale file in Alecci), named with letters without accents, digits, _, and -, and no '
-        'folders'),
-    'symbolic_link': lazy_gettext('%(file)s is a symbolic link, so it was ignored: commit the '
-        'file instead'),
-    'statement_failed': lazy_gettext('%(file)s could not be converted to HTML, so the problem has '
-        'no statement: check that it is valid Asciidoc in UTF-8'),
-    'tests_too_big': lazy_gettext('The test cases have more than %(size)s bytes together, so '
-        'nobody can run the problem'),
-    'too_big': lazy_gettext('%(file)s is larger than %(size)s bytes, so it was ignored'),
-    'too_many_initial_entries': lazy_gettext('The initial folder has more than %(count)s files, '
-        'so nobody can run the problem'),
-    'too_many_initial_files': lazy_gettext('The initial code of %(language)s has more than '
-        '%(count)s files, the most of a solution, so nobody can run the problem'),
-    'too_many_solution_tests': lazy_gettext('%(file)s: maxSolutionTests is more than the '
-        '%(count)s test cases that students may write in the judge, so they may write %(count)s'),
-    'too_many_tests': lazy_gettext('The problem has more than %(count)s test cases, so nobody can '
-        'run it'),
-    'unknown_languages': lazy_gettext('%(file)s: ignored the languages %(languages)s, which VygOJ '
-        'does not have'),
-    'unknown_test': lazy_gettext('%(file)s: ignored %(test)s of tests: no input file of the tests '
-        'folder has its numbers'),
-}
-
-# Kinds of values that the warnings of WARNING_TEXTS expect
-KIND_TEXTS = {
-    'count': lazy_gettext('an integer from 0'),
-    'date': lazy_gettext('a text or a number of weeks'),
-    'flag': lazy_gettext('true or false'),
-    'initial_code': lazy_gettext('an object with the files of each language, an object of names '
-        'and codes, named as the files of its solutions'),
-    'integer': lazy_gettext('an integer'),
-    'none_lines': lazy_gettext('"none" or "lines"'),
-    'number': lazy_gettext('a number'),
-    'overdue_policy': lazy_gettext('"hidden", "disabled", or "half"'),
-    # The range of MAX_POINTS of vyg
-    'points': lazy_gettext('a number from -1000000 to 1000000'),
-    'positive_count': lazy_gettext('an integer from 1'),
-    'positive_points': lazy_gettext('a number more than 0, up to 1000000'),
-    'tests': lazy_gettext('a list of test cases or an object of settings'),
-    'text': lazy_gettext('a text'),
-    'texts': lazy_gettext('a list of texts'),
-    'threads': lazy_gettext('an integer or "stdin"'),
-    'words': lazy_gettext('a text or a list of texts'),
-}
-
-def warning_texts(problem: vyg.Problem) -> list:
-    """ Return the texts of the warnings of the problem, in the language of the user """
-    texts = []
-    for code, params in problem.get_warnings():
-        params = dict(params)
-        if 'kind' in params:
-            params['kind'] = str(KIND_TEXTS.get(params['kind'], params['kind']))
-        texts.append(str(WARNING_TEXTS[code]) % params)
-    return texts
-
-# Files of a problem folder that browsers may get, by extension, with their media type. They are
-# the images, videos, and subtitles of the statements. Other files, such as test cases or
-# solutions, are never served. They are read from the version of the course in its professor repo
-# into memory, up to MAX_MEDIA_FILE_SIZE bytes each (send_repo_file())
-FILE_TYPES = {
-    'avif': 'image/avif',
-    'gif': 'image/gif',
-    'jpeg': 'image/jpeg',
-    'jpg': 'image/jpeg',
-    'mp4': 'video/mp4',
-    'ogv': 'video/ogg',
-    'png': 'image/png',
-    'svg': 'image/svg+xml',
-    'vtt': 'text/vtt',
-    'webm': 'video/webm',
-    'webp': 'image/webp',
-}
-# Seconds that browsers may keep a problem file without asking for it again
-FILE_MAX_AGE = 3600
 
 class ProblemController:
     """Controls problems
@@ -224,11 +108,7 @@ class ProblemController:
             'quota': RepoQuota.of_user(user.get('email')) if user else None,
             # The grade of the logged user in the problem, next to the Run button
             'grade': problem_grade(problem),
-            'scripts': [
-                '<script src="/js/problem/mathjax-config.js" defer="defer"></script>',
-                '<script src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"'
-                    ' defer="defer"></script>',
-                '<script src="/js/problem/diagrams.js" type="module" async="async"></script>',
+            'scripts': [*CONTENT_SCRIPTS,
                 '<script src="/js/problem/problem.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>',
             ],
@@ -696,37 +576,6 @@ def fetch_problem_version(course_name: str, problem_name: str) -> tuple:
     except GitError:
         app.logger.exception('could not load the problem %s of %s', problem_name, course_name)
         flask.abort(503)
-
-def send_repo_file(course: vyg.Course, folder: str | None, filename: str,
-        images_only: bool = False):
-    """ Send the file of the given name, a path from the URL relative to the given folder of the
-    repo of the course (a normal path, None if out of the repo), in the version of the course: an
-    image, video, or subtitles (FILE_TYPES), only an image if images_only. It must be a regular
-    file inside the folder, so symbolic links are never followed, not even to another file of the
-    folder, of up to MAX_MEDIA_FILE_SIZE bytes, which is read from git into memory. Otherwise abort
-    with 404, or with 503 if git fails """
-    relative = normal_path(filename)
-    file_type = FILE_TYPES.get(posixpath.splitext(relative or '')[1][1:].lower(), '')
-    if (folder is None or not relative or not file_type
-            or (images_only and not file_type.startswith('image/'))):
-        flask.abort(404)
-    path = join_path(folder, relative)
-    tree = course_tree(course)
-    try:
-        entry = tree.entry(path)
-        if entry is None or entry.kind != 'file':
-            flask.abort(404)
-        if entry.size > app.config['MAX_MEDIA_FILE_SIZE']:
-            app.logger.warning('%s of %s is larger than MAX_MEDIA_FILE_SIZE', path, course.name)
-            flask.abort(404)
-        content = tree.read(entry)
-    except GitError:
-        app.logger.exception('could not read %s of %s', path, course.name)
-        flask.abort(503)
-    # The id of the object of the file is its ETag: another content has another id. send_file
-    # answers range requests, so students can jump to any second of a video
-    return flask.send_file(io.BytesIO(content), mimetype=file_type, etag=entry.oid,
-        max_age=FILE_MAX_AGE)
 
 def store_grade(problem: vyg.Problem, backend_json: str, tests: list = None) -> str:
     """ Return the ExecutionResult in JSON that the backend answered for a run of the problem

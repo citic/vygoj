@@ -89,7 +89,7 @@ These are the limits of a run, and constants of each layer control them (<<tbl_s
 `TEST_SIZE_WARNING` (1 MiB per test case) +
 `MAX_STATEMENT_SIZE` (1 MiB) +
 `MAX_INITIAL_CODE_SIZE` (1 MiB), and `MAX_SOLUTION_FILES` (32) of `MAX_SOLUTION_FILE_SIZE` (16 KiB) per language +
-`MAX_LOADED_PROBLEMS_SIZE` (256 MiB per worker)
+`MAX_LOADED_MATERIALS_SIZE` (256 MiB per worker)
 | —
 | —
 

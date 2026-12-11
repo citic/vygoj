@@ -263,3 +263,28 @@
 {%- endif %}
           </nav>
 {%- endmacro %}
+
+{#- Link to the material before or after a problem or a page, with its number and title as on the
+    course page. neighbor is (number, material), or none at the ends of the course #}
+{%- macro neighbor_link(neighbor, rel, text, icon) %}
+  {%- if neighbor %}
+    {%- set number, material = neighbor %}
+    {%- set label = number ~ ' ' ~ (material.title or material.folder or material.name) %}
+          <a href="{{ material.build_url() }}" rel="{{ rel }}" title="{{ label }}"><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span><small>{{ text }}</small><span class="name">{{ label }}</span></a>
+  {%- endif %}
+{%- endmacro %}
+
+{#- Links at the end of a problem or a page (content.css): the material before it, the course,
+    which scrolls to the material, with the section of the material, and the material after it.
+    previous and following are (number, material) as the course page numbers them, or none at the
+    ends of the course (CourseController.neighbors()) #}
+{%- macro material_links(material, previous, following) %}
+  {%- set course = material.get_course() %}
+  {%- set section = material.get_parent() %}
+        <nav class="materials" aria-label="{{ _('Materials of the course') }}">
+{{- neighbor_link(previous, 'prev', _('Previous'), 'arrow_back') }}
+          <a href="{{ course.build_url() }}#{{ material.name }}" title="{{ _('Return to the course') }}"><small>{{ course.title or course.name }}</small>
+            {%- if section is not sameas course %}<span class="section">{{ section.title or section.folder }}</span>{% endif %}</a>
+{{- neighbor_link(following, 'next', _('Next'), 'arrow_forward') }}
+        </nav>
+{%- endmacro %}

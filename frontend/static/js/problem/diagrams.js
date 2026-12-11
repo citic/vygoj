@@ -1,7 +1,8 @@
-// Draws the Mermaid diagrams of the problem statement. Asciidoctor marks the [mermaid] blocks as
-// <div class="listingblock mermaid"> with the source in a <pre> (src/problems/mermaid_block.rb),
-// and HTML statements may write <pre class="mermaid">. Mermaid is large, so it is imported only
-// by the pages whose statement has diagrams. A diagram that Mermaid cannot draw keeps its source
+// Draws the Mermaid diagrams of the statement of a problem or the content of a page (.statement).
+// Asciidoctor marks the [mermaid] blocks as <div class="listingblock mermaid"> with the source in
+// a <pre> (src/content/mermaid_block.rb), and HTML may write <pre class="mermaid">. Mermaid is
+// large, so it is imported only by the pages whose statement has diagrams. A diagram that Mermaid
+// cannot draw keeps its source
 
 // Pin the major version, so compatible updates arrive and breaking ones do not
 const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';

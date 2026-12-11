@@ -112,7 +112,7 @@ def test_log_archive(runs, log_events):
     materials = table(files['analysis/materials.tsv'])
     assert [(row['material'], row['parent'], row['depth']) for row in materials] == [
         ('CI0112', '', '0'), ('intro', 'CI0112', '1'), ('sum', 'intro', '2'),
-        ('echo', 'intro', '2'), ('picture', 'intro', '2')]
+        ('echo', 'intro', '2'), ('picture', 'intro', '2'), ('cursors', 'intro', '2')]
     assert log_events('log_download')[0]['data'] == { 'archive': 'log' }
 
 def test_submissions_archive(runs, course_repo):

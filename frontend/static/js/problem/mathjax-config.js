@@ -5,6 +5,6 @@ window.MathJax = {
   // Otherwise TeX turns \$ into $ and breaks the asciimath delimiters
   tex: { processEscapes: false },
   asciimath: { delimiters: [['\\$', '\\$']] },
-  // Only typeset the statement, not the code editors
+  // Only typeset the statement of a problem or the content of a page, not the code editors
   startup: { elements: ['.statement'] },
 };

@@ -1,17 +1,9 @@
 {% extends 'base.html' %}
+{% import 'macros.html' as macros %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/problems.css">
     <link rel="stylesheet" href="https://esm.sh/monaco-editor/min/vs/editor/editor.main.css" crossorigin>
 {%- endblock %}
-
-{#- Link to the problem before or after this one, with its number and title as on the course page #}
-{%- macro neighbor_link(neighbor, rel, text, icon) %}
-  {%- if neighbor %}
-    {%- set number, problem = neighbor %}
-    {%- set label = number ~ ' ' ~ (problem.title or problem.folder) %}
-          <a href="{{ problem.build_url() }}" rel="{{ rel }}" title="{{ label }}"><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span><small>{{ text }}</small><span class="name">{{ label }}</span></a>
-  {%- endif %}
-{%- endmacro %}
 
 {%- block main %}
       {#- The limits of the solutions, which the page checks before a run (CLIENT_LIMITS of problem_controller.py) #}
@@ -247,13 +239,6 @@
           </details>
           <output id="test_verdict"></output>
         </section>
-        {%- set course = it.problem.get_course() %}
-        {%- set section = it.problem.get_parent() %}
-        <nav class="materials" aria-label="{{ _('Problems of the course') }}">
-{{- neighbor_link(it.previous, 'prev', _('Previous'), 'arrow_back') }}
-          <a href="{{ course.build_url() }}#{{ it.problem.name }}" title="{{ _('Return to the course') }}"><small>{{ course.title or course.name }}</small>
-            {%- if section is not sameas course %}<span class="section">{{ section.title or section.folder }}</span>{% endif %}</a>
-{{- neighbor_link(it.next, 'next', _('Next'), 'arrow_forward') }}
-        </nav>
+{{- macros.material_links(it.problem, it.previous, it.next) }}
       </main>
 {%- endblock %}

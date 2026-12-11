@@ -16,7 +16,7 @@ import os
 from flask import current_app as app
 
 import vyg
-from problems.problem_loader import material_path
+from content.material_folder import material_path
 from repos.git_repo import COMMIT_PATTERN, USERS_FOLDER, GitError, GitRepo, is_bare_repo
 
 # Longest problem_folder. The folders of course repos are untrusted and may be long, and a data too

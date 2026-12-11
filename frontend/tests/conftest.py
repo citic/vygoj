@@ -67,10 +67,10 @@ import activity_log
 import backends
 import sso
 import users
+from content.material_cache import MaterialCache
 from courses.course_controller import CourseController
 from db import db
 from problems import problem_controller, problem_version
-from problems.problem_loader import ProblemCache
 # pylint: enable=wrong-import-position
 
 app = main.app
@@ -169,7 +169,7 @@ def fixture_data_folder(tmp_path, monkeypatch, request, caplog):
     monkeypatch.setitem(app.config, 'DATA_FOLDER', str(folder))
     yield folder
     CourseController.all_courses.clear()
-    ProblemCache.clear()
+    MaterialCache.clear()
     sso._clients.clear() # pylint: disable=protected-access
     backends._known_slots.clear() # pylint: disable=protected-access
     problem_version.last_commit.cache_clear()

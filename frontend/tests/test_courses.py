@@ -17,7 +17,8 @@ from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse
 from db import db
-from problems.problem_loader import ProblemCache, ProblemLoader
+from content.material_cache import MaterialCache
+from problems.problem_loader import ProblemLoader
 from problems.problem_points import find_points
 from repos.git_repo import GitRepo, is_bare_repo
 from repos.professor_repo import ProfessorRepo
@@ -210,20 +211,21 @@ def test_points_of_the_problems(client, professor, course_repo):
     without loading the problems, as their pages load them """
     client.login(professor)
     page = client.get('/course/CI0112')
-    assert support.cells(page, 'points') == ['', '3', '0', '1']
+    assert support.cells(page, 'points') == ['', '3', '0', '1', '']
     assert course_points(page) == '0/4 points'
     # A test case of its own has priority over the default of the configuration file
     course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'tests': {
         'default': { 'points': 2.5 }, '002': { 'points': 4 } } }) })
     page = client.get('/course/CI0112')
-    assert support.cells(page, 'points') == ['', '6.5', '0', '1']
+    assert support.cells(page, 'points') == ['', '6.5', '0', '1', '']
     assert course_points(page) == '0/7.5 points'
     with app.test_request_context():
-        ProblemCache.clear()
+        MaterialCache.clear()
         course = CourseController.load_course(repo_course())
         points = CourseController.problem_points(course)
-        problems = [problem for _, problem in CourseController.list_problems(course.contents)]
-        assert all(ProblemCache.get(problem) is None for problem in problems)
+        problems = [problem for _, problem in CourseController.list_materials(course.contents)
+            if problem.type == "problem"]
+        assert all(MaterialCache.get(problem) is None for problem in problems)
         assert points == { problem.name: ProblemLoader.load(problem).calculate_total_points()
             for problem in problems }
 
@@ -242,10 +244,11 @@ def test_points_are_counted_with_three_git_processes(course_repo, monkeypatch):
     monkeypatch.setattr(GitRepo, 'git', counted(GitRepo.git))
     monkeypatch.setattr(GitRepo, 'bounded_git', counted(GitRepo.bounded_git))
     with app.test_request_context():
-        ProblemCache.clear()
+        MaterialCache.clear()
         course = CourseController.load_course(db.session.scalar(db.select(RepoCourse)
             .filter_by(name=support.SAMPLE_COURSE)))
-        problems = [problem for _, problem in CourseController.list_problems(course.contents)]
+        problems = [problem for _, problem in CourseController.list_materials(course.contents)
+            if problem.type == "problem"]
         commands.clear()
         assert find_points(course, problems) == { 'sum': 3, 'echo': 0, 'picture': 1 }
     assert [args[0] for args in commands] == ['ls-tree', 'cat-file', 'cat-file']
@@ -265,7 +268,7 @@ def test_progress_weighs_the_points_of_the_problems(client, student, course_repo
     home = support.course_lists(client.get('/'))['enrolled_courses']
     assert '38%' in home
     page = client.get('/course/CI0112')
-    assert re.search(r'data-problem="?sum"? data-points="?3"? data-grade="?50.0"?', page.text)
+    assert re.search(r'data-material="?sum"? data-points="?3"? data-grade="?50.0"?', page.text)
     assert course_points(page) == '1.5/4 points'
 
 def test_course_without_points(client, professor, course_repo):
@@ -326,7 +329,7 @@ def test_sections_survive_a_push_with_force(client, student, course_repo):
         assert objects.endswith('missing') != kept, commit
     # Another worker, which has not loaded the course yet
     CourseController.all_courses.clear()
-    ProblemCache.clear()
+    MaterialCache.clear()
     client.login(student)
     assert 'Sum of two numbers' in client.get('/course/CI0112').text
     page = client.get('/problem/CI0112/sum')
@@ -373,7 +376,7 @@ def test_old_clones_become_bare(client, student, course_repo, monkeypatch, capsy
     with app.app_context():
         assert db.session.get(ProfessorRepo, course_repo.repo_id).repo_size > 0
     CourseController.all_courses.clear()
-    ProblemCache.clear()
+    MaterialCache.clear()
     client.login(student)
     assert 'Write the sum of two numbers.' in client.get('/problem/CI0112/sum').text
     client.login(course_repo.professor)

@@ -64,7 +64,7 @@ def test_required_test_cases_of_users(teaching, backend, course_repo):
     tests = [{ 'stdin': '7 8', 'stdout': '15\n' }, { 'stdin': '1 1', 'stdout': '3\n' },
         { 'stdin': 'only run' }]
     assert grade_of_run(teaching, tests=tests) == 80
-    assert support.cells(teaching.get('/course/CI0112'), 'points') == ['', '10', '0', '1']
+    assert support.cells(teaching.get('/course/CI0112'), 'points') == ['', '10', '0', '1', '']
     course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 1,
         'tests': { 'default': { 'points': 2 }, '002': { 'hidden': True, 'points': 4 } } }) })
     age_runs()

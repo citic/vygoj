@@ -16,10 +16,12 @@ import requests
 import urllib3
 
 import vyg
+from content.material_cache import MaterialCache
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse, parse_courses, sync_courses
 from db import db
-from repos.git_repo import user_folder
+from repos.git_repo import GitError, user_folder
+from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
 from reports import BACKEND_LIMITS
 from users import password_stamp
@@ -175,9 +177,11 @@ def fake_response(status: int, text: str = '') -> requests.Response:
 
 # Course repos -------------------------------------------------------------------------------------
 
-# Files of the sample course repo: a course CI0112 with a section and three problems. sum has test
-# cases of files, the second one hidden and worth 2 points; echo has none, so students write its
-# input; and picture has a statement with HTML that the sanitizer cleans and an image
+# Files of the sample course repo: a course CI0112 with a section, three problems, and a page. sum
+# has test cases of files, the second one hidden and worth 2 points; echo has none, so students
+# write its input; picture has a statement with HTML that the sanitizer cleans and an image; and the
+# page cursors (named as its file) is a lesson in AsciiDoc with a video, an image, and an included
+# code
 SAMPLE_CATALOG = {
     'progra1': {
         'type': 'course', 'name': 'CI0112', 'title': 'Programming I', 'languages': ['c', 'py'],
@@ -188,6 +192,7 @@ SAMPLE_CATALOG = {
                 { 'type': 'problem', 'folder': 'sum', 'title': 'Sum of two numbers' },
                 { 'type': 'problem', 'folder': 'echo', 'title': 'Echo' },
                 { 'type': 'problem', 'folder': 'picture', 'title': 'Picture' },
+                { 'type': 'page', 'file': '_lessons/cursors.adoc' },
             ],
         }],
     },
@@ -210,6 +215,12 @@ SAMPLE_FILES = {
     'intro/picture/img/a.png': '\x89PNG fake image',
     'intro/picture/tests/input001.txt': '',
     'intro/picture/tests/output001.txt': 'picture\n',
+    'intro/_lessons/cursors.adoc': ('= Files and cursors\n\nA file has a cursor of reading.\n\n'
+        'video::cursor.mp4[]\n\nimage::img/cursor.svg[A cursor]\n\n[source,c]\n----\n'
+        'include::read.c[]\n----\n'),
+    'intro/_lessons/cursor.mp4': 'fake video',
+    'intro/_lessons/img/cursor.svg': '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    'intro/_lessons/read.c': 'int main(void) { return getchar(); }\n',
 }
 SAMPLE_COURSE = 'CI0112'
 
@@ -342,6 +353,19 @@ def count(app: flask.Flask, model) -> int:
     with app.app_context():
         return db.session.scalar(db.select(db.func.count()).select_from(model))
 
+def check_unreadable_files(client: flask.testing.FlaskClient, url: str, monkeypatch):
+    """ Check that the page of the URL of a problem or a page of a course, whose files git cannot
+    read (e.g. it takes too long), answers 503 without the details of git, and that it is not
+    kept: the next request loads it. Its course must be loaded """
+    def fail(*_args, **_kwargs):
+        raise GitError('git failed', stderr='fatal: /secret/path')
+    MaterialCache.clear()
+    with monkeypatch.context() as patch:
+        patch.setattr(GitTree, 'entries', fail)
+        response = client.get(url)
+    assert response.status_code == 503 and '/secret/path' not in response.text
+    assert client.get(url).status_code == 200
+
 # Pages --------------------------------------------------------------------------------------------
 
 # Pages of each kind of user, with the sample course, a section where the student is enrolled (its
@@ -349,9 +373,10 @@ def count(app: flask.Flask, model) -> int:
 PAGES = {
     'visitor': ['/', '/user', '/help', '/user?next=/problem/CI0112/sum'],
     'student': ['/', '/user', '/help', '/course/CI0112', '/problem/CI0112/sum',
-        '/problem/CI0112/echo', '/problem/CI0112/picture'],
+        '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors'],
     'professor': ['/', '/user', '/course/CI0112', '/problem/CI0112/sum', '/problem/CI0112/echo',
-        '/problem/CI0112/picture', '/course/CI0112/section/new', '/section/{section_id}'],
+        '/problem/CI0112/picture', '/page/CI0112/cursors', '/course/CI0112/section/new',
+        '/section/{section_id}'],
     'admin': ['/', '/user', '/admin/users', '/admin/users/1', '/admin/users?q=role:student',
         '/admin/sso/new', '/admin/sso/ucr', '/admin/reports', '/course/CI0112',
         '/problem/CI0112/sum'],

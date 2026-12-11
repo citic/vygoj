@@ -14,7 +14,7 @@ This document explains how to install, configure, run, stop, and update the fron
 [[install]]
 == Installation
 
-The frontend runs on Linux (see the distributions and their packages in the link:../readme.adoc#packages[root readme]), and on macOS for development. In production, install it with a user of its own that is not in the `docker` group, e.g. `vygoj-frontend`, in its own copy of VygOJ (see the link:../readme.adoc[root readme]). It needs the OpenSSH client, which it uses to copy the repositories of professors and students, and Asciidoctor, which converts the problem statements to HTML (see the link:../readme.adoc#packages[dependencies]).
+The frontend runs on Linux (see the distributions and their packages in the link:../readme.adoc#packages[root readme]), and on macOS for development. In production, install it with a user of its own that is not in the `docker` group, e.g. `vygoj-frontend`, in its own copy of VygOJ (see the link:../readme.adoc[root readme]). It needs the OpenSSH client, which it uses to copy the repositories of professors and students, and Asciidoctor, which converts the problem statements and the pages of courses to HTML (see the link:../readme.adoc#packages[dependencies]).
 
 [[install_dependencies]]
 === Dependencies
@@ -117,7 +117,7 @@ Other settings limit the sizes of problems and solutions, in bytes of UTF-8 (eac
 | `MAX_PROBLEM_TESTS` | Test cases of a problem | 64
 | `MAX_PROBLEM_SIZE` | Files of the test cases of a problem together | 16 MiB
 | `TEST_SIZE_WARNING` | Files of a test case, beyond which its professor gets a warning | 1 MiB
-| `MAX_STATEMENT_SIZE` | File of the statement of a problem | 1 MiB
+| `MAX_STATEMENT_SIZE` | File of the statement of a problem, or of a page | 1 MiB
 | `MAX_INITIAL_CODE_SIZE` | Initial code of a problem, all its languages together | 1 MiB
 | `MAX_EXCERPT_SIZE`, `MAX_PAGE_TESTS_SIZE` | Each file of a visible test case shown in the problem page, and all of them | 16 KiB, 1 MiB
 | `MAX_SOLUTION_FILES` | Files of a solution | 32
@@ -127,7 +127,7 @@ Other settings limit the sizes of problems and solutions, in bytes of UTF-8 (eac
 | `MAX_RESULT_SIZE` | Outputs of a run shown to its student, together | 1 MiB
 |===
 
-`MAX_LOADED_PROBLEMS_SIZE` (256 MiB by default) bounds the memory of the problems that each worker of the server keeps loaded, with their statements and test cases, so that the problems run and open faster. When they take more, the problems used least recently are dropped, and read again from their folders the next time somebody opens or runs them. The memory of the frontend grows up to this value times the number of workers (4 by default, `WORKERS` in the `Makefile`).
+`MAX_LOADED_MATERIALS_SIZE` (256 MiB by default) bounds the memory of the problems and pages that each worker of the server keeps loaded, with their statements and test cases, so that they run and open faster. When they take more, the ones used least recently are dropped, and read again from their folders the next time somebody opens or runs them. The memory of the frontend grows up to this value times the number of workers (4 by default, `WORKERS` in the `Makefile`).
 
 `MAX_MEDIA_FILE_SIZE` (16 MiB by default) bounds each image, video, or subtitles file of a course repository that the frontend serves, e.g. the images of statements. The frontend reads each one into memory to send it, so a larger file is not shown, and a worker takes up to this value for each of those files that it sends at once. Long videos do not fit: in the future, a media server will be the recommended place for them, and repositories will keep links to them.
 
@@ -557,6 +557,24 @@ minSolutionTests: 2         # test cases that each student must write
 Each test case is worth 1 point unless the configuration file sets others: `default` for every test case, and the number of a test case for its own, which has priority. A problem is worth the sum of the points of its test cases, which the contents of the course show in a column, and the summary of the course shows the points that the student earned of its total, below their progress. Each run grades the problem with the percentage of its points that the passed test cases earned, and the progress of a section and of the course is the percentage of the points of their problems that the student earned, so a problem weighs its points. The problem page shows its grade next to the Run button after the first run of the student, as the course page shows it: green when full, and orange below it. Problems without test cases are not graded. Hidden test cases are not shown to students, but their points count.
 
 A problem may also require test cases of the students (<<student_solutions>>): `minSolutionTests` is how many each student must write, with their expected output and an input different from the visible test cases of the problem, and `maxSolutionTests` the most that they may write (32 by default, and at most). Each required test case adds `solutionTestPoints` to the problem (by default the points of `default`, or 1). For example, a problem of 8 test cases of 10 points with `minSolutionTests: 2` is worth 100 points: passing the 8 test cases of the professor earns 80%, and each test case of the student that passes earns 10 points more, up to 2 of them. Each test case of the student that fails takes off the points of one, down to none: with 5 test cases, a student whose solution fails 1 of them gets 90%, and one that fails 2 or more gets 80%. So students write valid test cases. Without `minSolutionTests`, their test cases never take points off. The limits of time and output are explained in <<limits>>, the sizes in <<sizes>>, and every field in the link:design/readme.adoc#problem_config[design document]. The problem page shows the professor, and nobody else, what the judge skipped of the configuration file and of the folder, e.g. symbolic links, which are never read: commit the files themselves. A problem beyond the sizes, e.g. with more than 64 test cases, loads, but nobody can run it until its professor fixes it.
+
+[[pages]]
+=== Pages
+
+A page is a lesson or any text of a course written in a file of its repository: `.adoc` (AsciiDoc), `.md` (Markdown), or `.html`, of up to 1 MiB, with formulas, Mermaid diagrams, images, and videos, as a statement. The contents of the course list it among the problems, with a link, and its page has the links to the materials before and after it. Its entry in the configuration file gives its file, relative to the folder of its section:
+
+[source,yaml]
+----
+contents:
+  - type: section
+    folder: 1.1_intro_io
+    title: Entrada y salida
+    contents:
+      - {type: page, file: _lessons/file_concept.adoc, title: Concepto de archivo}
+      - {type: problem, folder: format_date}
+----
+
+The page is named after its file (`file_concept`), unless its entry sets a `name`; its name follows the rules of the names of problems, and no other page or problem of the course may have it. The page shows the first heading of its file as its title (e.g. `= Concepto de archivo`), unless its entry sets a `title`, which the contents of the course show too; without it, they show the name of the page. Its images and videos are files of the folder of its file, e.g. `video::file_concept.mp4[]` plays `_lessons/file_concept.mp4`, and an AsciiDoc page may include other files of that folder (`include::`). The page tells its professor, and nobody else, why it is empty, e.g. a file that does not exist. Questions in pages are coming (#213).
 
 [[student_repos]]
 [[student_solutions]]

@@ -34,12 +34,12 @@ class Material(abstract):
         # The folder where this material is stored, relative to the folder of its parent.
         # Materials can be nested, and folders are joined to form the path of the material in the
         # repo of its course, e.g. 'section/problem_name' (the frontend joins them in
-        # material_path() of frontend/src/problems/problem_loader.py). The folder of a course is
+        # material_path() of frontend/src/content/material_folder.py). The folder of a course is
         # its clone instead.
         self.folder = json_dict.get('folder', '')
         # An identification name, such as 'CI0117', 'c_hello_world'. It must be unique within the
-        # course. If no name is specified, use the folder as the identification name.
-        self.name = json_dict.get('name', self.folder)
+        # course. If no name is specified, each kind of material chooses one (default_name())
+        self.name = json_dict.get('name', self.default_name(json_dict))
         # A human readable title, such as 'Programming I', 'Hello world'
         self.title = json_dict.get('title', '')
         # Relative date when the material is enabled to students access it. Use relative dates in
@@ -72,6 +72,12 @@ class Material(abstract):
         self.contents = []
         # Notice parent is not used for child materials, because self is the parent for them
         self.load(json_dict.get('contents', []))
+
+    def default_name(self, json_dict: dict) -> str:
+        """ Return the name of the material whose entry sets none: its folder. The constructor
+        calls it before it registers the material by name in its course, so subclasses that
+        override it read the entry, not their own attributes, which are not set yet """
+        return json_dict.get('folder', '')
 
     def load(self, contents: list):
         """ Load the contents of this material that are also materials. """

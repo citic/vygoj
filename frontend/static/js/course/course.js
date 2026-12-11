@@ -27,7 +27,7 @@ class CourseManager {
         };
         groups.push(section);
         open.push(section);
-      } else if (element.dataset.problem) {
+      } else if (element.dataset.points) {
         const problem = {
           grade: Number(element.dataset.grade ?? 0), points: Number(element.dataset.points ?? 0),
         };
@@ -46,7 +46,7 @@ class CourseManager {
       CourseManager.show(element, total > 0 ? earned / total : null);
     });
     CourseManager.restore();
-    CourseManager.scrollToProblem();
+    CourseManager.scrollToMaterial();
     document.querySelector('.course .contents').addEventListener('click', CourseManager.toggle);
     document.getElementById('toggle_all').addEventListener('click', CourseManager.toggleAll);
     CourseManager.setupSearch();
@@ -158,14 +158,14 @@ class CourseManager {
     }
   }
 
-  // Scrolls to the problem of the link that the user followed (#name, e.g. Return to the course
-  // of a problem page), or else to the problem where the user ran new code last. The sections that
-  // hide it are expanded. Names are compared as text, never used as selectors
-  static scrollToProblem() {
+  // Scrolls to the problem or page of the link that the user followed (#name, e.g. Return to the
+  // course of a problem or a page), or else to the problem where the user ran new code last. The
+  // sections that hide it are expanded. Names are compared as text, never used as selectors
+  static scrollToMaterial() {
     const { lastProblem } = document.querySelector('.course .contents').dataset;
     const name = window.location.hash.slice(1) || lastProblem;
-    const cell = [...document.querySelectorAll('.course .progress[data-problem]')]
-      .find((element) => element.dataset.problem === name);
+    const cell = [...document.querySelectorAll('.course .progress[data-material]')]
+      .find((element) => element.dataset.material === name);
     if (!cell) {
       return;
     }

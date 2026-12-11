@@ -1,5 +1,6 @@
 @import url('site.css');
 @import url('form.css');
+@import url('content.css');
 
 /* Monaco scrolls its own code. Hidden overflow keeps the corner handle of resize over the
    editor; with auto, Chrome hid it after shrinking the editor */
@@ -95,15 +96,6 @@ label {
   }
 }
 
-/* Warnings about the configuration file of the problem folder, shown only to the professor of
-   the course above the statement, on a box with the border of warnings */
-.config_warnings {
-  margin: 0.5rem 0;
-  padding: 0.25rem 0.75rem;
-  border-left: 4px solid var(--warning);
-  background-color: var(--surface-alt);
-}
-
 /* Warning of the student repo of the user near full, or full (error), above their solution */
 .repo_quota {
   margin: 0.5rem 0;
@@ -113,93 +105,6 @@ label {
 
   &:has([data-category="error"]) {
     border-left-color: var(--error);
-  }
-}
-
-/* Statement written by the course authors, cleaned by the sanitizer. The narrower the statement,
-   the bigger its letters: 1rem when wide, up to 1.25rem when narrow */
-.statement {
-  font-size: clamp(1rem, 1.5rem - 1.2cqw, 1.25rem);
-
-  & pre {
-    margin-top: 0;
-    background-color: var(--surface-alt);
-    border: 1px solid gray;
-    border-radius: 5px;
-    padding: 0.5em 1rem;
-    font-size: smaller;
-    white-space: pre-wrap; /* enable word-wrap */
-    overflow-wrap: break-word; /* break long words such as URIs */
-  }
-
-  /* Mermaid diagrams (js/problem/diagrams.js) replace their source with an SVG inside its <pre>,
-     which then loses the look of code. Mermaid limits the width of the SVG to the statement */
-  & pre:has(> svg) {
-    background-color: transparent;
-    border: none;
-    padding: 0;
-    text-align: center;
-  }
-
-  /* Videos are as wide as the statement, up to their usual width */
-  & video {
-    width: 100%;
-    max-width: 640px;
-    height: auto;
-  }
-
-  /* The sanitizer removes the URLs of videos of other sites, so they are hidden instead of
-     showing an empty player */
-  & video:not([src], :has(source[src])) {
-    display: none;
-  }
-
-  /* Tables of data, with the colors of the tables of the site (site.css). Asciidoctor also uses
-     tables to lay out admonitions (NOTE, TIP...) and the tables without grid (grid=none) to place
-     blocks side by side, so those keep no format. A table fits its content, unless Asciidoctor
-     marks it with stretch to fill the statement */
-  & table:not(.admonitionblock *, .grid-none) {
-    margin-bottom: 1em;
-
-    &.stretch {
-      width: 100%;
-    }
-
-    /* Without frame (frame=none), the borders of the outer cells are hidden */
-    &.frame-none {
-      border-style: hidden;
-    }
-
-    /* Asciidoctor puts the text of each cell in a paragraph, whose margins make rows too tall */
-    & :is(th, td) > p {
-      margin-block: 0;
-    }
-
-    /* Alignment of the cells chosen by the author in Asciidoctor (left and top by default).
-       Cells of HTML statements keep their align attribute */
-    & .halign-left {
-      text-align: left;
-    }
-
-    & .halign-center {
-      text-align: center;
-    }
-
-    & .halign-right {
-      text-align: right;
-    }
-
-    & .valign-top {
-      vertical-align: top;
-    }
-
-    & .valign-middle {
-      vertical-align: middle;
-    }
-
-    & .valign-bottom {
-      vertical-align: bottom;
-    }
   }
 }
 
@@ -872,99 +777,6 @@ editor-toolbar {
       max-height: none;
       resize: none;
     }
-  }
-
-  /* Links at the end of the page to the problem before this one, the course, and the problem
-     after, on a thin line as wide as the page in every layout. Each one has a small text that says what it is, and below the name of where it goes:
-     the number and title of the problem, or the section of this one. The three are light tinted
-     boxes, a bit darker when they are pointed or focused. The problems end in the tip of an arrow
-     toward their side */
-  & > .materials {
-    --tip: 1rem; /* Length of the tips of the arrows */
-
-    display: grid;
-    grid-template-areas: "previous course next";
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    column-gap: 0.375rem;
-    margin-top: 1.5rem;
-    border-bottom: 1px solid var(--toolbar-border);
-
-    & a {
-      display: grid;
-      grid-template: "icon context" "icon name" / auto minmax(0, 1fr);
-      align-items: center;
-      column-gap: 0.5rem;
-      min-width: 0;
-      padding: 0.5rem calc(var(--tip) + 0.5rem);
-      background: color-mix(in srgb, transparent, var(--label-color) 8%);
-      line-height: 1.4;
-      color: inherit;
-      text-decoration: none;
-    }
-
-    & a:hover,
-    & a:focus-visible {
-      background: color-mix(in srgb, transparent, var(--label-color) 16%);
-    }
-
-    /* The tips of the arrows would cut an outline drawn outside */
-    & a:focus-visible {
-      outline-offset: -4px;
-    }
-
-    & a[rel="prev"] {
-      grid-area: previous;
-      clip-path: polygon(var(--tip) 0, 100% 0, 100% 100%, var(--tip) 100%, 0 50%);
-    }
-
-    & a:not([rel]) {
-      grid-area: course;
-      grid-template: "context" "name" / minmax(0, max-content);
-      justify-content: center;
-      text-align: center;
-    }
-
-    & a[rel="next"] {
-      grid-area: next;
-      grid-template: "context icon" "name icon" / minmax(0, 1fr) auto;
-      text-align: right;
-      clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%);
-    }
-
-    & .material-symbols-outlined {
-      grid-area: icon;
-      color: var(--toolbar-icon);
-    }
-
-    & a:hover .material-symbols-outlined,
-    & a:focus-visible .material-symbols-outlined {
-      color: var(--label-color);
-    }
-
-    & small {
-      grid-area: context;
-      font-size: 0.8em;
-      color: var(--toolbar-icon);
-    }
-
-    & .name,
-    & .section {
-      grid-area: name;
-      overflow: hidden;
-      font-weight: 600;
-      color: var(--label-color);
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-  }
-}
-
-
-/* A page too narrow for the three links puts the course above, and the problems side by side
-   below */
-@container (width < 45rem) {
-  .problem > .materials {
-    grid-template: "course course" "previous next" / minmax(0, 1fr) minmax(0, 1fr);
   }
 }
 

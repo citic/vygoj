@@ -17,6 +17,7 @@ from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES
 from courses.section_controller import SectionController
 from limits import Limits
+from pages.page_controller import PageController
 from reports import ReportController
 from problems.problem_controller import (ProblemController, lang_server_http_url,
     lang_server_status_url, user_tests)
@@ -88,8 +89,8 @@ cdn = {
     'img-src': "'self' data:",
     'font-src': "'self' data: *.gstatic.com cdn.jsdelivr.net",
     'worker-src': 'blob: esm.sh',
-    # Pages have no frames, and videos may only be files of this site (the folders of problems).
-    # Browsers enforce these rules even if the sanitizer of statements failed
+    # Pages have no frames, and videos may only be files of this site (the folders of problems and
+    # of pages). Browsers enforce these rules even if the sanitizer of statements failed
     'frame-src': "'none'",
     'media-src': "'self'",
     # Plugins (<object>, <embed>) are not used and can run code outside the policy
@@ -109,9 +110,10 @@ talisman = Talisman(app, content_security_policy=cdn,
     # Browsers may only use HTTPS for this site, and its subdomains, as before this package
     strict_transport_security_preload=True)
 
-# Images of problem folders are written by course authors. An SVG may have scripts: they do not
-# run inside an <img>, but they would run if a student opened the image URL. This policy for those
-# files allows only styles and images, and the sandbox treats them as coming from another origin
+# Images of the folders of problems and pages are written by course authors. An SVG may have
+# scripts: they do not run inside an <img>, but they would run if a student opened the image URL.
+# This policy for those files allows only styles and images, and the sandbox treats them as coming
+# from another origin
 FILE_CSP = {
     'default-src': "'none'",
     'img-src': "'self' data:",
@@ -318,6 +320,21 @@ def get_version(course_name, problem_name, commit):
 def get_tests(course_name, problem_name):
     """ Client JavaScript asked for the test cases that the user wrote for the problem """
     return user_tests(course_name, problem_name)
+
+# Pages of courses --------------------------------------------------------------------------------
+
+@app.route('/page/<course>/<page>')
+def get_page(course, page):
+    """ User asked for a page of a course, e.g. a lesson """
+    require_login()
+    log_event('visit', course=course, material=page, type='page')
+    return PageController.get_page(course, page)
+
+@app.route('/page/<course_name>/<page_name>/files/<path:filename>')
+@talisman(content_security_policy=FILE_CSP)
+def get_page_file(course_name, page_name, filename):
+    """ Browser asked for an image, video, or subtitles of a page """
+    return PageController.get_file(course_name, page_name, filename)
 
 
 # Users -------------------------------------------------------------------------------------------

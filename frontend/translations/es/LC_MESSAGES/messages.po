@@ -36,11 +36,23 @@ msgstr "%(earned)s/%(total)s puntos"
 
 #, python-format
 msgid ""
+"%(file)s could not be converted to HTML, so the page is empty: check that"
+" it is valid Asciidoc in UTF-8"
+msgstr ""
+"%(file)s no se pudo convertir a HTML, así que la página está vacía: "
+"revise que sea Asciidoc válido en UTF-8"
+
+#, python-format
+msgid ""
 "%(file)s could not be converted to HTML, so the problem has no statement:"
 " check that it is valid Asciidoc in UTF-8"
 msgstr ""
 "%(file)s no se pudo convertir a HTML, así que el problema no tiene "
 "enunciado: revise que sea Asciidoc válido en UTF-8"
+
+#, python-format
+msgid "%(file)s does not exist, so the page is empty"
+msgstr "%(file)s no existe, así que la página está vacía"
 
 #, python-format
 msgid ""
@@ -62,6 +74,14 @@ msgstr "Se ignoró %(file)s porque tiene más de %(size)s bytes"
 
 #, python-format
 msgid ""
+"%(file)s is not AsciiDoc (.adoc), Markdown (.md), nor HTML (.html), so "
+"the page is empty"
+msgstr ""
+"%(file)s no es AsciiDoc (.adoc), Markdown (.md) ni HTML (.html), así que "
+"la página está vacía"
+
+#, python-format
+msgid ""
 "%(file)s is not in UTF-8, so its invalid characters were replaced: save "
 "it in UTF-8"
 msgstr ""
@@ -71,6 +91,12 @@ msgstr ""
 #, python-format
 msgid "%(file)s is not valid, so it was ignored: %(error)s"
 msgstr "Se ignoró %(file)s porque no es válido: %(error)s"
+
+#, python-format
+msgid "%(file)s is out of the course repository, so the page is empty"
+msgstr ""
+"%(file)s está fuera del repositorio del curso, así que la página está "
+"vacía"
 
 #, python-format
 msgid "%(file)s must be an object of fields, so it was ignored"
@@ -651,8 +677,8 @@ msgid ""
 "Do you want to delete the test case %(number)s? Its arguments, input, and"
 " expected output will be lost."
 msgstr ""
-"¿Desea eliminar el caso de prueba %(number)s? Se perderán sus argumentos, "
-"su entrada y su salida esperada."
+"¿Desea eliminar el caso de prueba %(number)s? Se perderán sus argumentos,"
+" su entrada y su salida esperada."
 
 msgid "Do you want to revert to the initial code?"
 msgstr "¿Desea volver al código inicial?"
@@ -945,6 +971,9 @@ msgstr "Cerrar sesión"
 msgid "Manual enrollment by the professor"
 msgstr "Inscripción manual por el docente"
 
+msgid "Materials of the course"
+msgstr "Materiales del curso"
+
 msgid "Modality"
 msgstr "Modalidad"
 
@@ -1195,8 +1224,8 @@ msgstr "Enunciado del problema"
 msgid "Problems of the configuration of this problem"
 msgstr "Problemas de la configuración de este problema"
 
-msgid "Problems of the course"
-msgstr "Problemas del curso"
+msgid "Problems of the file of this page"
+msgstr "Problemas del archivo de esta página"
 
 msgid "Professor"
 msgstr "Docente"
@@ -1667,6 +1696,13 @@ msgstr "La matrícula de %(name)s abre el %(date)s."
 msgid "The enrollment password is not valid."
 msgstr "La contraseña de inscripción no es válida."
 
+msgid ""
+"The entry of the page in the configuration file of the course has no "
+"file, so the page is empty"
+msgstr ""
+"La entrada de la página en el archivo de configuración del curso no tiene"
+" archivo, así que la página está vacía"
+
 #, python-format
 msgid ""
 "The file %(file)s of the initial code of %(language)s has more than "
@@ -1795,6 +1831,16 @@ msgid ""
 msgstr ""
 "El nombre %(name)s debe tener hasta 64 letras sin tildes, dígitos, _, + o"
 " -, por eso nadie puede ejecutar el problema"
+
+#, python-format
+msgid ""
+"The name %(name)s of the page must have up to 64 letters without accents,"
+" digits, _, +, or -: rename its file, or set its name in the "
+"configuration file of the course"
+msgstr ""
+"El nombre %(name)s de la página debe tener hasta 64 letras sin tildes, "
+"dígitos, _, + o -: renombre su archivo, o indique su nombre en el archivo"
+" de configuración del curso"
 
 msgid "The new password is too short"
 msgstr "La nueva contraseña es demasiado corta"
@@ -2791,4 +2837,7 @@ msgstr ""
 
 #~ msgid "Update"
 #~ msgstr "Actualizar"
+
+#~ msgid "Problems of the course"
+#~ msgstr "Problemas del curso"
 
