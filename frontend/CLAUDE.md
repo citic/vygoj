@@ -53,9 +53,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `section_controller.py`: `SectionForm` and `SectionController`, the form where professors
     offer a course in new sections (several numbers at once) and edit one
     (`templates/section.html`, with `static/js/section/section.js`; the fields of the code of a
-    section with students are read only), the update of a section to
-    the last pull, and the enrollment in open sections (from their start date, password limited
-    as logins).
+    section with students are read only), the update of a section to the last pull, confirmed
+    first when the changes of its pages affect answers of its students
+    (`templates/section_update.html`, `pages/page_changes.py`), and the enrollment in open
+    sections (from their start date, password limited as logins).
   - `course_config.py`: `CourseConfig(ConfigFile)`, the file of the root of a repo with its
     courses.
   - `material_points.py`: the points of the problems and pages of each version of a course
@@ -131,11 +132,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`[questions]` sidebars) out of a page, leaves a mark of a random token in their place, and
     writes them in JSON before its HTML, with their answer keys. Its inline macro `number:[...]`
     and `text:[...]` collects the fields of each part of a question, and leaves a mark of the
-    token in their place too.
+    token in their place too. A list with the `items` style after a single choice is a matrix,
+    which takes that choice as its categories, and a checklist a multiple selection.
   - `question_reader.py`: `QuestionReader`, the banks of a page read from that JSON, with their
     HTML sanitized, split at the marks of their fields, and the answer keys in private attributes
-    of `vyg.Question`, which never reach the browser, and the warnings of their mistakes for the
-    professor; `split_output()` and `place_banks()`, the HTML of the page split at the marks.
+    of `vyg.Question`, which never reach the browser, their matrices and surveys checked, and
+    the warnings of their mistakes for the professor; `split_output()` and `place_banks()`, the
+    HTML of the page split at the marks.
   - `fields.py`: the answer keys of the fields of questions, which score the values of students
     from 0 to 1 and tell the right answer: `NumberField` (ranges of `Decimal`, e.g. `4:5,8`) and
     `TextField` (texts, their `similarity` with `difflib`, and `case_sensitive`), bounded by
@@ -143,18 +146,29 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`student_number()`, `normal_text()`); and `asciidoc_text()`, a text of the professor read
     back from the substitutions of asciidoctor.
   - `questions.py`: `PageQuestions`, the questions of a page drawn for a student (seeded by the
-    user, course, page, and bank, the answered ones first), the order of their options
-    (`%shuffle`), the values of students read and graded, the grade of the page, and the views of
-    the questions for `templates/question.html`, without answer keys while they are open.
-  - `answer.py`: `Answer` (`answers` table: a row per variable and attempt of a student, with the
-    code of their section) and `QuestionState`, the attempts, scores, grade, and locked and
-    failed values of a question for a student (a value with a score more than 0 is right, e.g. a
-    text 90% similar to a right one).
+    user, course, page, and bank, the answered ones first), the order of their options and of
+    the items of their matrices (`%shuffle`), the values of students read and graded, the grade
+    of the page, and the views of the questions for `templates/question.html`, without answer
+    keys while they are open, and without marks on the items of matrices.
+  - `answer.py`: `Answer` (`answers` table: a row per item and attempt of a student, with the
+    code of their section, and the items and pages answered in sections) and `QuestionState`, the
+    attempts, scores, grade, and right and failed values of a question for a student (a value
+    with a score more than 0 is right, e.g. a text 90% similar to a right one, and the right
+    items are the ones of the last attempt).
+  - `survey_results.py`: the results of the surveys of a page for its professor
+    (`templates/survey_results.html`): the totals of each option and category, and the answers of
+    each student, or only the totals of an anonymous survey, from `ANONYMOUS_MIN_ANSWERS`.
+  - `page_changes.py`: the changes of the questions of a page between the version that
+    sections show and the last pull that affect the answers of their students: the warnings of
+    the page for its professor (`version_changes()`) and the confirmation of the update of a
+    section (`section_changes()`).
   - `page_controller.py`: `PageController`, the page of a page (`templates/page.html`), the files
     of its folder (`/page/<course>/<page>/files/`), and the answers to its questions
     (`POST /page/<course>/<page>/answer`), which store a new attempt and the grade of the page in
-    `Progress`, log an `answer` event, and answer the question in its new state as HTML in JSON
-    for `question-form.js`, or with a redirect without scripts.
+    `Progress` (if it has points), log an `answer` event (without the values of an anonymous
+    survey), and answer the question in its new state as HTML in JSON for `question-form.js`, or
+    with a redirect without scripts. Its professor also sees the results of its surveys and the
+    changes of its questions from the versions of the sections.
 - `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
 - `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements and pages) with
@@ -406,7 +420,11 @@ to the general rules in the root `CLAUDE.md`:
   question closes: they are private attributes of `vyg.Question`, which `to_json()` skips, and
   `templates/question.html` shows views without them (`question_view()` of
   `src/pages/questions.py`). The server checks that a question was drawn for the student and is
-  open, and maps the options from the order of the student to the page.
+  open, and maps the options from the order of the student to the page. While a question is
+  open, its matrices tell how many items are right, never which ones.
+- The answers of anonymous surveys stay out of the activity log (the `answer` event has no
+  `values` nor `scores`), and their professor sees only their totals, from
+  `ANONYMOUS_MIN_ANSWERS` answers (`src/pages/survey_results.py`).
 - Course repos are untrusted: read their files only through `GitTree` (`src/repos/git_tree.py`),
   from the objects of the clone by commit, with paths checked by `normal_path()` and sizes checked
   in their entries before reading them: never from the disk, never following symbolic links. Answer errors with generic messages and log the details.

@@ -52,6 +52,10 @@
 {%-         endfor %}
 {%-       endif %}
 {%-     endwith %}
+{%-     set results = it.survey_results[loop.index0] %}
+{%-     if results is not none %}
+{%-       include 'survey_results.html' %}
+{%-     endif %}
           </section>
 {%-   endif %}
 {%- endfor %}

@@ -1,8 +1,8 @@
 """ Behavior of the pages in a browser, besides the problem page: the login, the searches while
 typing and the filters of lists, the tabs and pages of the lists of courses of the home page, the
-progress of a course, the pages of a course among its materials and their questions and fields, the
-confirmations of actions, the form of the sections, the enrollment with a password, and the
-Repositories section of the home page """
+progress of a course, the pages of a course among its materials and their questions, fields, and
+matrices, the confirmations of actions, the form of the sections, the enrollment with a password,
+and the Repositories section of the home page """
 import datetime
 import json
 import re
@@ -203,6 +203,52 @@ def test_fields_of_a_question(page: Page, student, course_repo):
     question.get_by_role('button', name='Answer').click()
     expect(question).to_have_attribute('data-status', 'solved')
     expect(question.locator('.field[data-status="right"] input')).to_have_value('8.0')
+
+# A matrix of six categories that do not wrap, which a phone cannot show as a table
+SCALE = '''= Scale
+
+[questions,attempts=2]
+****
+[[complexity]]
+Which is the complexity of each algorithm?
+
+- ( ) O(1)
+- ( ) O(log(n))
+- ( ) O(n)
+- ( ) O(n·log(n))
+- ( ) O(n²)
+- ( ) O(2ⁿ)
+
+[items]
+- (2) Binary search [[search]]
+- (4) Merge sort [[sort]]
+****
+'''
+
+def test_matrices_of_a_question(page: Page, student, course_repo):
+    """ A matrix is a table when it fits its question, or else a list of single choices, each item
+    with its categories below it, e.g. in a phone, also after an answer. A failed attempt tells
+    how many items are right, without marking them """
+    commit_page(course_repo, 'scale', SCALE)
+    support.enroll(app, student, support.add_section(app))
+    log_in(page, student)
+    page.goto('/page/CI0112/scale')
+    question = page.locator('#question_complexity')
+    matrix = question.locator('table.matrix')
+    expect(matrix).to_have_attribute('data-layout', 'table')
+    expect(matrix.locator('thead')).to_be_visible()
+    page.set_viewport_size({ 'width': 320, 'height': 640 })
+    expect(matrix).to_have_attribute('data-layout', 'list')
+    expect(matrix.locator('thead')).to_be_hidden()
+    rows = matrix.locator('tbody tr')
+    rows.nth(0).get_by_label('O(log(n))').check()
+    rows.nth(1).get_by_label('O(n²)').check()
+    question.get_by_role('button', name='Answer').click()
+    expect(question.locator('.right_count')).to_have_text('1 of 2 items are right.')
+    expect(question.locator('tr[data-status]')).to_have_count(0)
+    expect(question.locator('table.matrix')).to_have_attribute('data-layout', 'list')
+    page.set_viewport_size({ 'width': 1280, 'height': 720 })
+    expect(question.locator('table.matrix')).to_have_attribute('data-layout', 'table')
 
 def test_lists_of_courses_filter(page: Page, student, course_repo):
     """ The search of the lists of courses of the home page keeps the courses of the selected list

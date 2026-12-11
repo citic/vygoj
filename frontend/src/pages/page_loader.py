@@ -47,13 +47,17 @@ def memory_size(page: vyg.Page) -> int:
     return sum(map(sys.getsizeof, texts))
 
 def question_texts(question: vyg.Question) -> list:
-    """ Return the texts of the question: its parts, options, and explanations. The answer keys of
-    its fields are small, up to MAX_FIELD_VALUES texts of up to MAX_TEXT_LENGTH characters """
+    """ Return the texts of the question: its parts, options, categories and items of matrices, and
+    explanations. The answer keys of its fields are small, up to MAX_FIELD_VALUES texts of up to
+    MAX_TEXT_LENGTH characters """
     texts = [part.get('html', '') for part in question.parts]
+    texts += [category for part in question.parts for category in part.get('categories') or ()]
     texts.append(question.get_feedback())
-    for name, variable in question.variables.items():
-        for position, option in enumerate(variable.get('options', []), 1):
+    for name, item in question.items.items():
+        for position, option in enumerate(item.get('options', []), 1):
             texts += [option['html'], option['blocks'], question.option_feedback(name, position)]
+        if item['kind'] == 'matrix':
+            texts += [item['html'], item['blocks'], question.item_feedback(name)]
     return texts
 
 class PageLoader:

@@ -234,6 +234,12 @@ msgstr[0] "%(num)d semana"
 msgstr[1] "%(num)d semanas"
 
 #, python-format
+msgid "%(num)s answer"
+msgid_plural "%(num)s answers"
+msgstr[0] "%(num)s respuesta"
+msgstr[1] "%(num)s respuestas"
+
+#, python-format
 msgid "%(num)s attempt left"
 msgid_plural "%(num)s attempts left"
 msgstr[0] "Queda %(num)s intento"
@@ -260,6 +266,12 @@ msgstr "%(percent)d %% de %(limit)s"
 #, python-format
 msgid "%(provider)s did not send your email. Ask the administrator."
 msgstr "%(provider)s no envió su correo. Consulte al administrador."
+
+#, python-format
+msgid "%(right)s of %(num)s item is right."
+msgid_plural "%(right)s of %(num)s items are right."
+msgstr[0] "%(right)s de %(num)s ítem es correcto."
+msgstr[1] "%(right)s de %(num)s ítems son correctos."
 
 #, python-format
 msgid ""
@@ -423,6 +435,9 @@ msgstr "Otro usuario tiene este correo"
 msgid "Answer"
 msgstr "Responder"
 
+msgid "Answers of each student"
+msgstr "Respuestas de cada estudiante"
+
 msgid "Archive date"
 msgstr "Fecha de archivado"
 
@@ -483,6 +498,9 @@ msgid ""
 msgstr ""
 "Revisado cuando el frontend arrancó, el %(time)s. Los reportes permanecen"
 " hasta que arranque de nuevo."
+
+msgid "Choose an answer for each item."
+msgstr "Elija una respuesta para cada ítem."
 
 msgid "Choose an option of each question."
 msgstr "Elija una opción de cada pregunta."
@@ -903,6 +921,99 @@ msgstr "Importar usuarios"
 msgid "Imported"
 msgstr "Importado"
 
+#, python-format
+msgid ""
+"In %(sections)s, students answered the item %(item)s, which this version "
+"of the page does not have: after an update, those answers will not be "
+"shown nor counted"
+msgstr ""
+"En %(sections)s, los estudiantes respondieron el ítem %(item)s, que esta "
+"versión de la página no tiene: después de una actualización, esas "
+"respuestas no se mostrarán ni se contarán"
+
+#, python-format
+msgid ""
+"In %(sections)s, students answered the question %(question)s, which this "
+"version of the page does not have: after an update, those answers will "
+"not be shown nor counted"
+msgstr ""
+"En %(sections)s, los estudiantes respondieron la pregunta %(question)s, "
+"que esta versión de la página no tiene: después de una actualización, "
+"esas respuestas no se mostrarán ni se contarán"
+
+#, python-format
+msgid ""
+"In %(sections)s, students answered the questions of this page, which the "
+"last version of the course does not have: after an update, those answers "
+"will not be shown nor counted"
+msgstr ""
+"En %(sections)s, los estudiantes respondieron las preguntas de esta "
+"página, que la última versión del curso no tiene: después de una "
+"actualización, esas respuestas no se mostrarán ni se contarán"
+
+#, python-format
+msgid ""
+"In %(sections)s, the item %(item)s has another answer: after an update, "
+"the answers already given keep their scores, and the next ones are graded"
+" with the answer of this version"
+msgstr ""
+"En %(sections)s, el ítem %(item)s tiene otra respuesta: después de una "
+"actualización, las respuestas ya dadas conservan sus puntajes, y las "
+"siguientes se califican con la respuesta de esta versión"
+
+#, python-format
+msgid ""
+"In %(sections)s, the item %(item)s has more options than in this version:"
+" after an update, the answers of the students to the options that this "
+"version does not have will point to other options or to none"
+msgstr ""
+"En %(sections)s, el ítem %(item)s tiene más opciones que en esta versión:"
+" después de una actualización, las respuestas de los estudiantes a las "
+"opciones que esta versión no tiene apuntarán a otras opciones o a ninguna"
+
+#, python-format
+msgid ""
+"In %(sections)s, the item %(item)s is of another kind, e.g. a list of "
+"options instead of a field: after an update, the answers of the students "
+"will not fit it"
+msgstr ""
+"En %(sections)s, el ítem %(item)s es de otro tipo, p. ej. una lista de "
+"opciones en lugar de un campo: después de una actualización, las "
+"respuestas de los estudiantes no le corresponderán"
+
+#, python-format
+msgid ""
+"In %(sections)s, the item %(item)s, named by its position, has another "
+"text: if you moved the items of its matrix, the answers of the students "
+"will mix after an update. Name the items by their text instead, e.g. "
+"[[read]] at their end"
+msgstr ""
+"En %(sections)s, el ítem %(item)s, nombrado por su posición, tiene otro "
+"texto: si movió los ítems de su matriz, las respuestas de los estudiantes"
+" se mezclarán después de una actualización. Nombre los ítems por su "
+"texto, p. ej. [[read]] al final"
+
+#, python-format
+msgid ""
+"In %(sections)s, the options %(positions)s of the item %(item)s have "
+"other texts: if you only fixed them, nothing changes, but if they are "
+"other options, the answers of the students will change their meaning "
+"after an update"
+msgstr ""
+"En %(sections)s, las opciones %(positions)s del ítem %(item)s tienen "
+"otros textos: si solo las corrigió, nada cambia, pero si son otras "
+"opciones, las respuestas de los estudiantes cambiarán de significado "
+"después de una actualización"
+
+#, python-format
+msgid ""
+"In %(sections)s, the options of the item %(item)s are in another order: "
+"after an update, the answers of the students will point to other options"
+msgstr ""
+"En %(sections)s, las opciones del ítem %(item)s están en otro orden: "
+"después de una actualización, las respuestas de los estudiantes apuntarán"
+" a otras opciones"
+
 msgid "Indefinite"
 msgstr "Indefinida"
 
@@ -1074,6 +1185,9 @@ msgstr "Nueva contraseña"
 
 msgid "Next"
 msgstr "Siguiente"
+
+msgid "No"
+msgstr "No"
 
 msgid "No abnormal stop was found before this start."
 msgstr "No se encontró una detención anormal antes de este arranque."
@@ -1354,12 +1468,12 @@ msgstr ""
 #, python-format
 msgid ""
 "Removed the fields out of the text of the questions (%(count)s): write "
-"number:[...] and text:[...] in the text of a question, not in its options"
-" nor in its explanations"
+"number:[...] and text:[...] in the text of a question, not in its "
+"options, items, nor explanations"
 msgstr ""
 "Se eliminaron los campos fuera del texto de las preguntas (%(count)s): "
 "escriba number:[...] y text:[...] en el texto de una pregunta, no en sus "
-"opciones ni en sus explicaciones"
+"opciones, ítems ni explicaciones"
 
 msgid "Reports"
 msgstr "Reportes"
@@ -1379,6 +1493,12 @@ msgstr "Casos de prueba tuyos requeridos que faltan: %(missing)s de %(required)s
 
 msgid "Result"
 msgstr "Resultado"
+
+msgid "Results of the anonymous survey"
+msgstr "Resultados de la encuesta anónima"
+
+msgid "Results of the survey"
+msgstr "Resultados de la encuesta"
 
 msgid "Return to the course"
 msgstr "Volver al curso"
@@ -1676,6 +1796,9 @@ msgstr ""
 "Los proveedores en prueba no aparecen en la página de ingreso, pero "
 "cualquiera que conozca su URL de ingreso puede usarlos."
 
+msgid "Thank you for your answer."
+msgstr "Gracias por su respuesta."
+
 msgid "The answer could not be sent, try again later"
 msgstr "No se pudo enviar la respuesta, intente más tarde"
 
@@ -1728,11 +1851,29 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The bank of questions %(bank)s is a survey: it has no points nor answers "
+"to hide, and each student answers it once, so it ignored its points, "
+"attempts, and hide_answers"
+msgstr ""
+"El banco de preguntas %(bank)s es una encuesta: no tiene puntos ni "
+"respuestas que ocultar, y cada estudiante la responde una vez, por eso se"
+" ignoraron sus points, attempts y hide_answers"
+
+#, python-format
+msgid ""
 "The bank of questions %(bank)s: ignored %(name)s=%(value)s, which must be"
 " %(kind)s"
 msgstr ""
 "El banco de preguntas %(bank)s: se ignoró %(name)s=%(value)s, que debe "
 "ser %(kind)s"
+
+#, python-format
+msgid ""
+"The bank of questions %(bank)s: ignored the option anonymous, which only "
+"surveys take, e.g. [questions%%survey%%anonymous]"
+msgstr ""
+"El banco de preguntas %(bank)s: se ignoró la opción anonymous, que solo "
+"aceptan las encuestas, p. ej. [questions%%survey%%anonymous]"
 
 msgid "The browser blocked the clipboard. Use Ctrl+X, Ctrl+C or Ctrl+V."
 msgstr "El navegador bloqueó el portapapeles. Use Ctrl+X, Ctrl+C o Ctrl+V."
@@ -1973,9 +2114,44 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The question %(question)s was left out: a list of items needs its "
+"categories right before it, a list of options that start with ( ), "
+"without (x)"
+msgstr ""
+"Se omitió la pregunta %(question)s: una lista de ítems necesita sus "
+"categorías justo antes, una lista de opciones que inicien con ( ), sin "
+"(x)"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: a matrix may have up to %(items)s"
+" items and %(categories)s categories"
+msgstr ""
+"Se omitió la pregunta %(question)s: una matriz puede tener hasta "
+"%(items)s ítems y %(categories)s categorías"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: a question may have up to "
+"%(count)s items"
+msgstr ""
+"Se omitió la pregunta %(question)s: una pregunta puede tener hasta "
+"%(count)s ítems"
+
+#, python-format
+msgid ""
 "The question %(question)s was left out: another question of the page has "
 "its id"
 msgstr "Se omitió la pregunta %(question)s: otra pregunta de la página tiene su id"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: each item of its matrix must "
+"start with the position of its right category, e.g. (2) for the second "
+"one"
+msgstr ""
+"Se omitió la pregunta %(question)s: cada ítem de su matriz debe iniciar "
+"con la posición de su categoría correcta, p. ej. (2) para la segunda"
 
 #, python-format
 msgid ""
@@ -1991,17 +2167,17 @@ msgid ""
 " texts of up to 200 characters, separated by commas, e.g. "
 "text:[rewind,fseek]"
 msgstr ""
-"Se omitió la pregunta %(question)s: cada campo de texto debe tener de 1 a "
-"20 textos de hasta 200 caracteres, separados por comas, p. ej. "
+"Se omitió la pregunta %(question)s: cada campo de texto debe tener de 1 a"
+" 20 textos de hasta 200 caracteres, separados por comas, p. ej. "
 "text:[rewind,fseek]"
 
 #, python-format
 msgid ""
 "The question %(question)s was left out: every option of its list must "
-"start with ( ) or (x)"
+"start with ( ) or (x), and every item of a checklist with [ ] or [x]"
 msgstr ""
 "Se omitió la pregunta %(question)s: cada opción de su lista debe iniciar "
-"con ( ) o (x)"
+"con ( ) o (x), y cada ítem de una lista de verificación con [ ] o [x]"
 
 #, python-format
 msgid ""
@@ -2015,21 +2191,19 @@ msgstr ""
 
 #, python-format
 msgid ""
-"The question %(question)s was left out: it has several lists of options "
-"or fields named %(name)s"
-msgstr ""
-"Se omitió la pregunta %(question)s: tiene varias listas de opciones o "
-"campos llamados %(name)s"
+"The question %(question)s was left out: it has several items named "
+"%(name)s"
+msgstr "Se omitió la pregunta %(question)s: tiene varios ítems llamados %(name)s"
 
 #, python-format
 msgid ""
-"The question %(question)s was left out: it has several lists of options "
-"or fields, so each one needs a name, e.g. [name=moves] on the line before"
-" a list, or number:[8,name=after] in a field"
+"The question %(question)s was left out: it has several items, so each one"
+" needs a name, e.g. [name=moves] on the line before a list of options, or"
+" number:[8,name=after] in a field"
 msgstr ""
-"Se omitió la pregunta %(question)s: tiene varias listas de opciones o "
-"campos, por eso cada uno necesita un nombre, p. ej. [name=moves] en la "
-"línea anterior a una lista, o number:[8,name=after] en un campo"
+"Se omitió la pregunta %(question)s: tiene varios ítems, por eso cada uno "
+"necesita un nombre, p. ej. [name=moves] en la línea anterior a una lista "
+"de opciones, o number:[8,name=after] en un campo"
 
 #, python-format
 msgid ""
@@ -2059,13 +2233,31 @@ msgstr ""
 
 #, python-format
 msgid ""
-"The question %(question)s was left out: the name %(name)s of a list of "
-"options or a field must have up to 64 letters without accents, digits, _,"
-" +, or -"
+"The question %(question)s was left out: surveys have no fields, which "
+"need right answers"
 msgstr ""
-"Se omitió la pregunta %(question)s: el nombre %(name)s de una lista de "
-"opciones o de un campo debe tener hasta 64 letras sin tildes, dígitos, _, "
-"+ o -"
+"Se omitió la pregunta %(question)s: las encuestas no tienen campos, que "
+"necesitan respuestas correctas"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: the name %(name)s of an item must"
+" have up to 64 letters without accents, digits, _, +, or -"
+msgstr ""
+"Se omitió la pregunta %(question)s: el nombre %(name)s de un ítem debe "
+"tener hasta 64 letras sin tildes, dígitos, _, + o -"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: the questions of surveys have no "
+"right answers, so their options start with ( ), never (x), the items of "
+"their matrices have no position of a category, and their checklists start"
+" with [ ]"
+msgstr ""
+"Se omitió la pregunta %(question)s: las preguntas de las encuestas no "
+"tienen respuestas correctas, por eso sus opciones inician con ( ), nunca "
+"(x), los ítems de sus matrices no tienen la posición de una categoría, y "
+"sus listas de verificación inician con [ ]"
 
 #, python-format
 msgid ""
@@ -2167,12 +2359,30 @@ msgstr ""
 "Los casos de prueba tienen más de %(size)s bytes en total, así que nadie "
 "puede ejecutar el problema"
 
+#, python-format
+msgid ""
+"The totals of an anonymous survey are shown from %(count)s answers, so "
+"they never tell what a student answered."
+msgstr ""
+"Los totales de una encuesta anónima se muestran a partir de %(count)s "
+"respuestas, así nunca revelan lo que respondió un estudiante."
+
 msgid ""
 "The version of the course could not be prepared. Pull the repository and "
 "try again."
 msgstr ""
 "No se pudo preparar la versión del curso. Actualice el repositorio (Pull)"
 " e intente de nuevo."
+
+#, python-format
+msgid ""
+"The versions of the pages of %(name)s could not be compared, so the "
+"update may change the answers that the students of the section gave to "
+"their questions."
+msgstr ""
+"No se pudieron comparar las versiones de las páginas de %(name)s, por eso"
+" la actualización podría cambiar las respuestas que los estudiantes de la"
+" sección dieron a sus preguntas."
 
 #, python-format
 msgid ""
@@ -2196,6 +2406,14 @@ msgstr "No hay proveedores de SSO. Los usuarios ingresan con su contraseña."
 #, python-format
 msgid "There is a file named %(file)s already"
 msgstr "Ya hay un archivo llamado %(file)s"
+
+#, python-format
+msgid ""
+"These changes of the pages of %(name)s affect the answers that the "
+"students of the section gave to their questions:"
+msgstr ""
+"Estos cambios de las páginas de %(name)s afectan las respuestas que los "
+"estudiantes de la sección dieron a sus preguntas:"
 
 msgid "This attempt was already answered: reload the page."
 msgstr "Este intento ya se respondió: recargue la página."
@@ -2258,6 +2476,9 @@ msgstr "Deshacer"
 #, python-format
 msgid "Unpin %(column)s"
 msgstr "Soltar %(column)s"
+
+msgid "Update anyway"
+msgstr "Actualizar de todos modos"
 
 #, python-format
 msgid "Update section %(number)s"
@@ -2448,6 +2669,9 @@ msgstr "Contraseña incorrecta"
 
 msgid "Year"
 msgstr "Año"
+
+msgid "Yes"
+msgstr "Sí"
 
 #, python-format
 msgid "You are enrolled in %(name)s already."
@@ -2671,6 +2895,12 @@ msgstr "o con su contraseña de VygOJ"
 
 msgid "records"
 msgstr "registros"
+
+#, python-format
+msgid "section %(numbers)s"
+msgid_plural "sections %(numbers)s"
+msgstr[0] "la sección %(numbers)s"
+msgstr[1] "las secciones %(numbers)s"
 
 msgid "set the origin first"
 msgstr "establezca primero el origen"
@@ -3144,4 +3374,63 @@ msgstr ""
 #~ " nombre %(name)s de una lista de "
 #~ "opciones debe tener hasta 64 letras "
 #~ "sin tildes, dígitos, _, + o -"
+
+#~ msgid ""
+#~ "Removed the fields out of the text"
+#~ " of the questions (%(count)s): write "
+#~ "number:[...] and text:[...] in the text"
+#~ " of a question, not in its "
+#~ "options nor in its explanations"
+#~ msgstr ""
+#~ "Se eliminaron los campos fuera del "
+#~ "texto de las preguntas (%(count)s): "
+#~ "escriba number:[...] y text:[...] en el"
+#~ " texto de una pregunta, no en "
+#~ "sus opciones ni en sus explicaciones"
+
+#~ msgid ""
+#~ "The question %(question)s was left out:"
+#~ " every option of its list must "
+#~ "start with ( ) or (x)"
+#~ msgstr ""
+#~ "Se omitió la pregunta %(question)s: cada"
+#~ " opción de su lista debe iniciar "
+#~ "con ( ) o (x)"
+
+#~ msgid ""
+#~ "The question %(question)s was left out:"
+#~ " it has several lists of options "
+#~ "or fields named %(name)s"
+#~ msgstr ""
+#~ "Se omitió la pregunta %(question)s: "
+#~ "tiene varias listas de opciones o "
+#~ "campos llamados %(name)s"
+
+#~ msgid ""
+#~ "The question %(question)s was left out:"
+#~ " it has several lists of options "
+#~ "or fields, so each one needs a "
+#~ "name, e.g. [name=moves] on the line "
+#~ "before a list, or number:[8,name=after] "
+#~ "in a field"
+#~ msgstr ""
+#~ "Se omitió la pregunta %(question)s: "
+#~ "tiene varias listas de opciones o "
+#~ "campos, por eso cada uno necesita "
+#~ "un nombre, p. ej. [name=moves] en "
+#~ "la línea anterior a una lista, o"
+#~ " number:[8,name=after] en un campo"
+
+#~ msgid ""
+#~ "The question %(question)s was left out:"
+#~ " the name %(name)s of a list of"
+#~ " options or a field must have "
+#~ "up to 64 letters without accents, "
+#~ "digits, _, +, or -"
+#~ msgstr ""
+#~ "Se omitió la pregunta %(question)s: el"
+#~ " nombre %(name)s de una lista de "
+#~ "opciones o de un campo debe tener"
+#~ " hasta 64 letras sin tildes, dígitos,"
+#~ " _, + o -"
 

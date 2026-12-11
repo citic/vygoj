@@ -104,9 +104,18 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   turquoise when the question closes, `span class="answer"`), and the explanations
   (`aside class="explanation"`; the ones of the options are inside their `li`, which hangs its
   radio button in its indentation, so they start below the text of the option); then it sends an
-  `answer` event, which `js/page/page.js` takes to update the points of the page. Without
-  scripts, the form posts and the server sends the page again. A bank with several questions
-  shows them in an ordered list (`ol class="questions"`), numbered.
+  `answer` event, which `js/page/page.js` takes to update the points of the page. Its matrices
+  are tables (`table class="matrix"`, a row per item with its letter, a column per category, and
+  each radio button labeled by its category, a `span class="category"` visually hidden in the
+  table), which the component lays out with their `data-layout`: `table` while they fit in the
+  question, or else `list`, a single choice per item with its categories below it, e.g. in a
+  phone, again when the width of the question changes (`ResizeObserver`). A failed attempt of a
+  matrix only tells how many items are right (`p class="right_count"`); when it closes, its rows
+  and cells take the `data-status` of the options. A question of a survey has no marks, attempts,
+  nor points, and the professor sees the results of its survey below the bank
+  (`section class="survey_results"`, tables of data). Without scripts, the form posts and the
+  server sends the page again. A bank with several questions shows them in an ordered list
+  (`ol class="questions"`), numbered.
 - The `<editor-toolbar for="code_editor">` element in `js/components/editor-toolbar.js` adds the
   editor buttons (cut, copy, paste, undo, redo, clear, revert, fullscreen), and opens and closes
   its menus (`toolbar_menu`: a button and a form of radio buttons). `problem.html` places the

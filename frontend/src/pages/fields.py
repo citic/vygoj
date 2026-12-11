@@ -89,6 +89,10 @@ class NumberField:
                 raise ValueError(value)
             self.ranges.append((first, last))
 
+    def __eq__(self, other) -> bool:
+        """ True if the other answer key is a number field with the same ranges """
+        return isinstance(other, NumberField) and self.ranges == other.ranges
+
     def score(self, value: str) -> float:
         """ Return the score of a number of a student (student_number()): 1 if it is in a range,
         or else 0 """
@@ -124,6 +128,12 @@ class TextField:
         self.similarity = similarity
         self.case_sensitive = case_sensitive
         self.compared = [self.comparable(text) for text in texts]
+
+    def __eq__(self, other) -> bool:
+        """ True if the other answer key is a text field with the same texts, similarity, and
+        case """
+        return isinstance(other, TextField) and ((self.texts, self.similarity, self.case_sensitive)
+            == (other.texts, other.similarity, other.case_sensitive))
 
     def comparable(self, text: str) -> str:
         """ Return the text as it is compared: in lowercase, unless the field tells uppercase from

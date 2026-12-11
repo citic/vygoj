@@ -15,14 +15,35 @@
 #   [[write_cursor]]
 #   After writing `hello`, the cursor is at number:[5], and text:[rewind,similarity=80%] moves it
 #   to the start.
+#
+#   [[complexity]]
+#   Which is the complexity of each operation on an array?
+#
+#   - ( ) O(1)
+#   - ( ) O(n)
+#
+#   [items]
+#   - (1) Read the element i [[read]]
+#   - (2) Insert at the start
+#
+#   [[thread_safe]]
+#   Which functions are thread-safe?
+#
+#   - [x] printf() [[printf]]
+#   - [ ] strtok()
 #   ****
 #
 # A question starts at a block with an id ([[id]] or [#id]) and goes to the next one; the blocks
 # before the first question introduce the bank. A list whose items start with ( ) or (x) is a single
 # choice, and blocks with the feedback style explain the question, or the option they are attached
-# to (+). The inline macros number:[...] and text:[...] in the other blocks of a question are
-# fields, which students fill in. The extension only reads the structure: page_loader.py checks
-# it, so the mistakes of the professor become warnings that only they see.
+# to (+). A list with the items style after a single choice is a matrix: its items share the
+# options of that single choice, its categories, and start with the position of their right
+# category, e.g. (2), and maybe end with their name, e.g. [[read]]. A checklist is a multiple
+# selection, a matrix of the categories yes and no. The inline macros number:[...] and text:[...]
+# in the other blocks of a question are fields, which students fill in. The questions of a bank
+# with the survey option have no right answers. The extension only reads the structure:
+# question_reader.py checks it, so the mistakes of the professor become warnings that only they
+# see.
 #
 # Each bank becomes a line with a random token and its number in the HTML, e.g.
 # 3f2a...-bank-0, which the page replaces with the questions drawn for each student, and each
@@ -43,6 +64,10 @@ require 'asciidoctor/extensions'
 
 # Marks of the options of a single choice at the start of a list item: ( ) or (x)
 CHOICE_MARK = /\A\(([ xX])\)[ \t]*/
+# The position of the right category of an item of a matrix at its start, e.g. (2)
+ITEM_KEY = /\A\(([0-9]{1,2})\)[ \t]*/
+# The name of an item of a matrix at its end, e.g. [[read]]
+ITEM_NAME = /[ \t]*\[\[([^\[\]]*)\]\][ \t]*\z/
 
 # Takes the banks of questions out of the document and keeps them in the document for
 # QuestionsOutput. Banks are found also inside tables and other blocks
@@ -72,8 +97,8 @@ class QuestionsTree < Asciidoctor::Extensions::Treeprocessor
   def read_bank(sidebar)
     attributes = %w[choose points attempts].to_h { |name| [name, sidebar.attr(name)] }
     bank = { 'title' => sidebar.title? ? sidebar.title : '', 'attributes' => attributes,
-      'shuffle' => sidebar.option?('shuffle'), 'hide_answers' => sidebar.option?('hide_answers'),
       'intro' => '', 'questions' => [] }
+    %w[shuffle hide_answers survey anonymous].each { |name| bank[name] = sidebar.option?(name) }
     sidebar.blocks.each do |block|
       if block.id
         bank['questions'] << { 'id' => block.id, 'points' => block.attr('points'), 'parts' => [],
@@ -84,6 +109,10 @@ class QuestionsTree < Asciidoctor::Extensions::Treeprocessor
         bank['intro'] += block.convert
       elsif block.style == 'feedback'
         question['feedback'] += block.convert
+      elsif %i[ulist olist].include?(block.context) && block.style == 'items'
+        question['parts'] << read_matrix(block, question['parts'])
+      elsif block.context == :ulist && block.option?('checklist')
+        question['parts'] << read_checks(block)
       elsif block.context == :ulist && block.items.any? { |item| CHOICE_MARK.match?(raw(item)) }
         question['parts'] << read_choice(block)
       else
@@ -103,18 +132,53 @@ class QuestionsTree < Asciidoctor::Extensions::Treeprocessor
     document.instance_variable_set(:@vygoj_fields, nil)
   end
 
-  # The options of a single choice: their mark (x, a space, or nil without it), their text, the
-  # blocks attached to them, and the feedback among those blocks
+  # The options of a single choice: their mark (x, a space, or nil without it), and their texts
+  # (read_item())
   def read_choice(list)
     options = list.items.map do |item|
       mark = CHOICE_MARK.match(raw(item))
       item.text = raw(item)[mark.end(0)..] if mark
-      feedback = item.blocks.select { |block| block.style == 'feedback' }
-      { 'mark' => mark && mark[1].downcase, 'html' => item.text,
-        'blocks' => (item.blocks - feedback).map(&:convert).join("\n"),
-        'feedback' => feedback.map(&:convert).join("\n") }
+      { 'mark' => mark && mark[1].downcase }.merge(read_item(item))
     end
     { 'choice' => options, 'name' => list.attr('name') }
+  end
+
+  # A matrix: the options of the single choice before it (the last part), its categories, or nil
+  # without it, and its items: the position of their right category (nil without it), their name
+  # (nil without it), and their texts (read_item())
+  def read_matrix(list, parts)
+    categories = parts.pop['choice'] if parts.last&.key?('choice')
+    items = list.items.map do |item|
+      key = ITEM_KEY.match(raw(item))
+      item.text = raw(item)[key.end(0)..] if key
+      { 'key' => key && key[1] }.merge(read_named_item(item))
+    end
+    { 'matrix' => { 'categories' => categories, 'items' => items } }
+  end
+
+  # A multiple selection, a checklist: whether each item has a checkbox, and whether it is checked,
+  # its name (nil without it), and its texts (read_item())
+  def read_checks(list)
+    items = list.items.map do |item|
+      { 'checkbox' => item.attr?('checkbox'), 'checked' => item.attr?('checked') }
+        .merge(read_named_item(item))
+    end
+    { 'checks' => items }
+  end
+
+  # The name of an item of a matrix at the end of its text, which is taken out of it, and its texts
+  # (read_item())
+  def read_named_item(item)
+    name = ITEM_NAME.match(raw(item))
+    item.text = raw(item)[...name.begin(0)] if name
+    { 'name' => name && name[1] }.merge(read_item(item))
+  end
+
+  # The text of a list item, the blocks attached to it, and the feedback among those blocks
+  def read_item(item)
+    feedback = item.blocks.select { |block| block.style == 'feedback' }
+    { 'html' => item.text, 'blocks' => (item.blocks - feedback).map(&:convert).join("\n"),
+      'feedback' => feedback.map(&:convert).join("\n") }
   end
 
   # The source of the text of a list item, before its substitutions
@@ -126,8 +190,8 @@ end
 # Fields of the text of a question, number:[4:5,8,name=after] and text:[rewind,fseek] (registered
 # with both names): their values, the numbers or texts that they accept, and their named
 # attributes, e.g. name, similarity, or case_sensitive-option of opts=case_sensitive. A field
-# becomes a mark of the token and its number in its block. Anywhere else, e.g. in the options or
-# the explanations of a question, or out of the banks, it is removed and counted. Asciidoctor
+# becomes a mark of the token and its number in its block. Anywhere else, e.g. in the options,
+# items, or explanations of a question, or out of the banks, it is removed and counted. Asciidoctor
 # substitutes the attributes as the text of their block, e.g. -> becomes &#8594;, but texts between
 # + signs keep their characters, so their passthroughs are restored (fields.py reads them back)
 class FieldMacro < Asciidoctor::Extensions::InlineMacroProcessor

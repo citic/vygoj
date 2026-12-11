@@ -9,7 +9,8 @@ import _ from '../i18n.js';
 // page as the page itself ({html, page_points}), which replaces this element: its marks, the
 // explanations of the options chosen, and its attempts left. Without scripts, the form posts and
 // the server sends the page again. After each answer, it sends an answer event to the document
-// with the new text of the points of the page (detail.pagePoints)
+// with the new text of the points of the page (detail.pagePoints). Its matrices are tables when
+// they fit the question, or else lists of single choices (data-layout of each table.matrix)
 class QuestionForm extends HTMLElement {
   connectedCallback() {
     // The form of the question, HTMLFormElement
@@ -17,6 +18,34 @@ class QuestionForm extends HTMLElement {
     this.form?.addEventListener('submit', (event) => {
       event.preventDefault();
       this.send();
+    });
+    // The matrices of the question, HTMLTableElement[]
+    this.matrices = [...this.querySelectorAll('table.matrix')];
+    if (this.matrices.length) {
+      // The width of the question when its matrices were laid out, Number
+      this.width = 0;
+      // Lays out the matrices again when the width of the question changes, ResizeObserver
+      this.resizer = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width !== this.width) {
+          this.width = entry.contentRect.width;
+          this.layOutMatrices();
+        }
+      });
+      this.resizer.observe(this);
+    }
+  }
+
+  disconnectedCallback() {
+    this.resizer?.disconnect();
+  }
+
+  // Shows each matrix as a table if it fits in the question, or else as a list of single choices,
+  // each item with its categories below it, e.g. in a phone with long texts or many categories
+  layOutMatrices() {
+    this.matrices.forEach((matrix) => {
+      const table = matrix;
+      table.dataset.layout = 'table';
+      table.dataset.layout = table.scrollWidth > table.clientWidth ? 'list' : 'table';
     });
   }
 

@@ -1,9 +1,11 @@
 {#- A question of a page drawn for the user (question_view() of src/pages/questions.py): the form
     that sends its answer, with its options in the order of the user, their marks, its fields
-    inline with its text, with the last value of the user and its mark, the explanations of the
-    options chosen and of the question when it closes, and its attempts left and points.
-    page.html shows it in its bank, and the server answers each answer with it, which
-    question-form.js puts in the place of the old one. It has no answer keys while it is open #}
+    inline with its text, with the last value of the user and its mark, its matrices as tables of
+    a row per item (lettered) and a column per category, the explanations of the options chosen
+    and of the question when it closes, and its attempts left and points. A question of a survey
+    has no marks, attempts, nor points. page.html shows it in its bank, and the server answers
+    each answer with it, which question-form.js puts in the place of the old one. It has no
+    answer keys while it is open #}
           <question-form id="question_{{ question.name }}" data-status="{{ question.status }}">
             <form method="post" action="{{ answer_url }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -15,7 +17,7 @@
                 <ul>
 {%-     for option in part.options %}
                   <li{% if option.status %} data-status="{{ option.status }}"{% endif %}>
-                    <label><input type="radio" name="answer:{{ part.variable }}" value="{{ option.value }}" required{% if option.checked %} checked{% endif %}{% if option.disabled %} disabled{% endif %}>{{ option.html|safe }}</label>
+                    <label><input type="radio" name="answer:{{ part.item }}" value="{{ option.value }}" required{% if option.checked %} checked{% endif %}{% if option.disabled %} disabled{% endif %}>{{ option.html|safe }}</label>
 {%-       if option.status %}
                     <span class="mark material-symbols-outlined" role="img" aria-label="{{ marks[option.status] }}" title="{{ marks[option.status] }}">{{ 'close' if option.status == 'wrong' else 'check' }}</span>
 {%-       endif %}
@@ -27,10 +29,41 @@
 {%-     endfor %}
                 </ul>
               </fieldset>
-{%-   elif part.variable %}
+{%-   elif part.kind == 'matrix' %}
+{#-     Each cell labels its radio button with its category, which only the list layout shows:
+        question-form.js lays out a matrix that does not fit its question as a list of single
+        choices, each item with its categories below it #}
+{%-     set categories = part.categories if part.categories is not none else [_('Yes'), _('No')] %}
+              <table class="matrix">
+                <thead>
+                  <tr><td></td>
+{%-     for category in categories %}<th scope="col">{{ category|safe }}</th>{% endfor %}</tr>
+                </thead>
+                <tbody>
+{%-     for item in part['items'] %}
+                  <tr{% if item.status %} data-status="{{ item.status }}"{% endif %}>
+                    <th scope="row"><span class="letter">{{ item.letter }}.</span> {{ item.html|safe }}{{ item.blocks|safe }}
+{%-       if item.feedback %}
+                      <aside class="explanation">{{ item.feedback|safe }}</aside>
+{%-       endif %}
+                    </th>
+{%-       for cell in item.cells %}
+                    <td{% if cell.status %} data-status="{{ cell.status }}"{% endif %}><label><input type="radio" name="answer:{{ item.item }}" value="{{ cell.value }}" required{% if cell.checked %} checked{% endif %}{% if part.locked %} disabled{% endif %}><span class="category">{{ categories[loop.index0]|safe }}</span></label>
+{%-         if cell.status %}<span class="mark material-symbols-outlined" role="img" aria-label="{{ marks[cell.status] }}" title="{{ marks[cell.status] }}">{{ 'close' if cell.status == 'wrong' else 'check' }}</span>{% endif -%}
+                    </td>
+{%-       endfor %}
+                  </tr>
+{%-     endfor %}
+                </tbody>
+              </table>
+{%-     if part.right_count is not none %}
+              {#- After a failed attempt, how many items are right, but not which ones #}
+              <p class="right_count">{{ ngettext('%(right)s of %(num)s item is right.', '%(right)s of %(num)s items are right.', part['items']|length, right=part.right_count) }}</p>
+{%-     endif %}
+{%-   elif part.item %}
 {#-     A field goes inline with the text around it, without spaces of the template #}
 {%-     set number = part.kind == 'number' -%}
-<span class="field"{% if part.status %} data-status="{{ part.status }}"{% endif %}><input type="text" name="answer:{{ part.variable }}" value="{{ part.value }}" aria-label="{{ _('Your answer') }}" size="{{ 8 if number else 16 }}" maxlength="{{ 64 if number else 200 }}"{% if number %} inputmode="decimal" pattern="\s*[+\-−]?([0-9]+([.,][0-9]*)?|[.,][0-9]+)\s*" title="{{ _('A number, e.g. 3.14 or 3,14') }}"{% endif %} autocomplete="off" autocapitalize="off" spellcheck="false" required{% if part.locked %} disabled{% endif %}>
+<span class="field"{% if part.status %} data-status="{{ part.status }}"{% endif %}><input type="text" name="answer:{{ part.item }}" value="{{ part.value }}" aria-label="{{ _('Your answer') }}" size="{{ 8 if number else 16 }}" maxlength="{{ 64 if number else 200 }}"{% if number %} inputmode="decimal" pattern="\s*[+\-−]?([0-9]+([.,][0-9]*)?|[.,][0-9]+)\s*" title="{{ _('A number, e.g. 3.14 or 3,14') }}"{% endif %} autocomplete="off" autocapitalize="off" spellcheck="false" required{% if part.locked %} disabled{% endif %}>
 {%-     if part.status -%}
 <span class="mark material-symbols-outlined" role="img" aria-label="{{ marks[part.status] }}" title="{{ marks[part.status] }}">{{ 'close' if part.status == 'wrong' else 'check' }}</span>
 {%-     endif %}
@@ -51,9 +84,15 @@
               <footer>
 {%- if question.status == 'open' %}
                 <button type="submit" class="button action small">{{ _('Answer') }}</button>
+{%-   if not question.survey %}
                 <p class="attempts">{{ ngettext('%(num)s attempt left', '%(num)s attempts left', question.attempts_left) }}</p>
+{%-   endif %}
+{%- elif question.status == 'answered' %}
+                <p class="answered">{{ _('Thank you for your answer.') }}</p>
 {%- endif %}
+{%- if not question.survey %}
                 <p class="points">{{ _('%(earned)s/%(total)s points', earned=question.earned, total=question.points) }}</p>
+{%- endif %}
                 <output></output>
               </footer>
             </form>

@@ -1,0 +1,48 @@
+{#- The results of a survey for the professor of the course (survey_results() of
+    src/pages/survey_results.py), below the questions of its bank in page.html: for each question,
+    how many students of the sections answered it, a table of totals per single choice or matrix,
+    with a row per item, and, unless the survey is anonymous, what each student answered. An
+    anonymous question shows its totals only from ANONYMOUS_MIN_ANSWERS answers #}
+          <section class="survey_results" aria-label="{{ _('Results of the survey') }}">
+            <header>{{ _('Results of the anonymous survey') if bank.anonymous else _('Results of the survey') }}</header>
+{%- for result in results %}
+            <section class="question_results">
+              <p class="count"><code>{{ result.question }}</code>: {{ ngettext('%(num)s answer', '%(num)s answers', result.count) }}</p>
+{%-   if result.hidden %}
+              <p class="hidden_totals">{{ _('The totals of an anonymous survey are shown from %(count)s answers, so they never tell what a student answered.', count=result.minimum) }}</p>
+{%-   endif %}
+{%-   for table in result.tables %}
+{%-     set categories = table.categories if table.categories is not none else [_('Yes'), _('No')] %}
+              <table class="data_table totals">
+                <thead>
+                  <tr>{% if table.rows[0].letter %}<td></td>{% endif %}
+{%-     for category in categories %}<th scope="col">{{ category|safe }}</th>{% endfor %}</tr>
+                </thead>
+                <tbody>
+{%-     for row in table.rows %}
+                  <tr>{% if row.letter %}<th scope="row">{{ row.letter }}. {{ row.html|safe }}</th>{% endif %}
+{%-       for count in row.counts %}<td>{{ count }}</td>{% endfor %}</tr>
+{%-     endfor %}
+                </tbody>
+              </table>
+{%-   endfor %}
+{%-   if result.students %}
+              <details class="student_answers">
+                <summary><h4>{{ _('Answers of each student') }}</h4></summary>
+                <table class="data_table">
+                  <thead>
+                    <tr><th scope="col">{{ _('Student') }}</th><th scope="col">{{ _('Section') }}</th>
+{%-     for item in result['items'] %}<th scope="col">{{ item }}</th>{% endfor %}</tr>
+                  </thead>
+                  <tbody>
+{%-     for student in result.students %}
+                    <tr><th scope="row">{{ student.name }}</th><td>{{ student.section_code }}</td>
+{%-       for value in student['values'] %}<td>{{ value|safe }}</td>{% endfor %}</tr>
+{%-     endfor %}
+                  </tbody>
+                </table>
+              </details>
+{%-   endif %}
+            </section>
+{%- endfor %}
+          </section>

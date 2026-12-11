@@ -701,8 +701,9 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
    in the color of the site, headers of rows on a gray surface, and data rows that alternate their
    background, so the eye can follow a row in tables of any shape. They have no class, so they are
    selected inside the statement, except the ones that Asciidoctor uses to lay out admonitions
-   (NOTE, TIP...) and blocks (grid=none) */
-.statement table:not(.admonitionblock *, .grid-none) {
+   (NOTE, TIP...) and blocks (grid=none), and the ones of the site in the questions of pages: their
+   matrices and the results of surveys (pages.css) */
+.statement table:not(.admonitionblock *, .grid-none, .matrix, .data_table) {
   border-collapse: collapse;
 
   & :is(th, td) {

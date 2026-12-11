@@ -52,9 +52,10 @@
 
   /* Tables of data, with the colors of the tables of the site (site.css). Asciidoctor also uses
      tables to lay out admonitions (NOTE, TIP...) and the tables without grid (grid=none) to place
-     blocks side by side, so those keep no format. A table fits its content, unless Asciidoctor
-     marks it with stretch to fill the statement */
-  & table:not(.admonitionblock *, .grid-none) {
+     blocks side by side, so those keep no format, and the matrices of the questions and the
+     results of surveys of pages have their own (pages.css). A table fits its content, unless
+     Asciidoctor marks it with stretch to fill the statement */
+  & table:not(.admonitionblock *, .grid-none, .matrix, .data_table) {
     margin-bottom: 1em;
 
     &.stretch {

@@ -11,14 +11,16 @@ from sqlalchemy.exc import IntegrityError
 import vyg
 from activity_log import log_event
 from content.document import CONTENT_SCRIPTS
-from content.material_warnings import warning_texts
+from content.material_warnings import warning_text, warning_texts
 from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
 from db import db
 from pages.answer import Answer
 from pages.fields import MAX_TEXT_LENGTH
+from pages.page_changes import version_changes
 from pages.page_loader import PageLoader, file_path
 from pages.questions import PageQuestions
+from pages.survey_results import survey_results
 from repos.git_repo import GitError
 from users import Progress, User
 
@@ -34,6 +36,7 @@ class PageController:
         page, section_code = fetch_page(course_name, page_name)
         questions = page_questions(page, section_code)
         previous, following = CourseController.neighbors(page)
+        owner = CourseController.is_owner(course_name)
         return flask.render_template('page.html', it={
             'title': page.title or page.content_title or page.name,
             'user': flask.session.get('user'),
@@ -48,8 +51,14 @@ class PageController:
             'earned_points': questions.earned_points(),
             'points': page.calculate_total_points(),
             'answer_url': answer_url(page),
-            # Problems of the file of the page, only for the professor of the course
-            'warnings': warning_texts(page) if CourseController.is_owner(course_name) else [],
+            # Only for the professor of the course: the problems of the file of the page, and
+            # the changes of its questions that affect the answers of the sections that show
+            # another version of it
+            'warnings': warning_texts(page) + [warning_text(code, params)
+                for code, params in version_changes(page)] if owner else [],
+            # The results of the surveys of the page for its professor, one per bank (None if it
+            # is not a survey)
+            'survey_results': survey_results(page) if owner else [None] * len(page.banks),
             # (number, material) of the materials before and after this one in the course, or None
             'previous': previous,
             'next': following,
@@ -69,28 +78,21 @@ class PageController:
 
     @staticmethod
     def post_answer(course_name: str, page_name: str):
-        """ User answered a question of a page (its form: question, and answer:<variable> for each
-        variable): store and grade a new attempt, and the grade of the page, and answer the
-        question in its new state, as HTML in JSON for the script of the page ({html,
-        page_points}, the text of the points of the page), or else with a redirect to the
-        question """
+        """ User answered a question of a page (its form: question, and answer:<item> for each
+        item): store and grade a new attempt, and the grade of the page, and answer the question
+        in its new state, as HTML in JSON for the script of the page ({html, page_points}, the
+        text of the points of the page), or else with a redirect to the question """
         page, section_code = fetch_page(course_name, page_name)
         questions = page_questions(page, section_code)
-        _, question = page.find_question(flask.request.form.get('question', ''))
+        bank, question = page.find_question(flask.request.form.get('question', ''))
         if not question or not questions.is_drawn(question):
             return answer_error(page, gettext('This question is not in the page.'), 404)
         state = questions.state(question)
         if state.closed():
             return answer_error(page, gettext('This question takes no more answers.'), 409)
-        values = {}
-        for name, variable in question.variables.items():
-            # A variable answered right is locked, so it keeps its right value
-            value = state.right.get(name) or questions.parse_value(question, name,
-                flask.request.form.get(f'answer:{name}'))
-            # The options that failed are disabled in the page, but a field may keep its value
-            if value is None or (variable['kind'] == 'choice' and value in state.wrong[name]):
-                return answer_error(page, invalid_value_message(variable['kind']), 400)
-            values[name] = value
+        values, invalid = form_values(questions, question)
+        if invalid:
+            return answer_error(page, invalid_value_message(invalid), 400)
         number = state.next_attempt()
         answers = store_answers(page, section_code, question, values, number)
         if answers is None:
@@ -98,8 +100,11 @@ class PageController:
                 gettext('This attempt was already answered: reload the page.'), 409)
         questions.update(question, { **state.answers, number: answers })
         grade = questions.grade()
-        Progress.store(page.get_course().name, page.name, grade)
-        log_event('answer', {
+        # A page of surveys only has no points to grade, and the answers are committed without it
+        if page.calculate_total_points():
+            Progress.store(page.get_course().name, page.name, grade)
+        db.session.commit()
+        data = {
             'section_code': section_code,
             'course_commit': page.get_course().commit,
             'question': question.name,
@@ -107,7 +112,12 @@ class PageController:
             'values': values,
             'scores': { name: score for name, (_, score) in answers.items() },
             'grade': round(grade, 2),
-        }, course=course_name, material=page.name, type='page')
+        }
+        # Nobody can tell the answers of an anonymous survey from the log: only the database has
+        # them, and the professor sees only their totals
+        if bank.anonymous:
+            del data['values'], data['scores']
+        log_event('answer', data, course=course_name, material=page.name, type='page')
         if not wants_json():
             return flask.redirect(f'{PageLoader.page_url(page)}#question_{question.name}', 303)
         return flask.jsonify({
@@ -116,6 +126,24 @@ class PageController:
             'page_points': gettext('%(earned)s/%(total)s points',
                 earned=questions.earned_points(), total=page.calculate_total_points()),
         })
+
+def form_values(questions: PageQuestions, question: vyg.Question) -> tuple:
+    """ Return the values of the items of the question drawn for the user in the form of the
+    request ({name: value}), and None, or else None and the kind of an item without a valid
+    value """
+    state = questions.state(question)
+    values = {}
+    for name, item in question.items.items():
+        # A single choice or a field answered right is locked, so it keeps its right value, but
+        # the items of a matrix are answered again: the page does not tell which ones are right
+        locked = state.right.get(name) if item['kind'] != 'matrix' else None
+        value = locked or questions.parse_value(question, name,
+            flask.request.form.get(f'answer:{name}'))
+        # The options that failed are disabled in the page, but a field may keep its value
+        if value is None or (item['kind'] == 'choice' and value in state.wrong[name]):
+            return None, item['kind']
+        values[name] = value
+    return values, None
 
 def fetch_page(course_name: str, page_name: str) -> tuple:
     """ Return the page in the version of its course that the logged user sees, with its file
@@ -143,16 +171,16 @@ def page_questions(page: vyg.Page, section_code: str) -> PageQuestions:
 
 def store_answers(page: vyg.Page, section_code: str, question: vyg.Question, values: dict,
         number: int) -> dict | None:
-    """ Store the given values of the variables of the question ({name: value}) of the page as
+    """ Store the given values of the items of the question ({name: value}) of the page as
     the attempt of the given number of the logged user, and return its answers as {name: (value,
-    score)}, or None if another request stored that attempt first. They are committed with the
-    grade of the page (Progress.store()) """
+    score)}, or None if another request stored that attempt first. The caller commits them, with
+    the grade of the page (Progress.store()) """
     now = datetime.datetime.now(datetime.timezone.utc)
     user_id = User.logged_id()
     answers = { name: (value, PageQuestions.score(question, name, value))
         for name, value in values.items() }
     db.session.add_all(Answer(user_id=user_id, course=page.get_course().name,
-        section_code=section_code, page=page.name, question=question.name, variable=name,
+        section_code=section_code, page=page.name, question=question.name, item=name,
         attempt=number, value=value, score=score, time=now)
         for name, (value, score) in answers.items())
     try:
@@ -175,7 +203,9 @@ def answer_error(page: vyg.Page, message: str, status: int):
     return flask.redirect(PageLoader.page_url(page), 303)
 
 def invalid_value_message(kind: str) -> str:
-    """ Return the message of an answer without a valid value of a variable of the given kind """
+    """ Return the message of an answer without a valid value of an item of the given kind """
+    if kind == 'matrix':
+        return gettext('Choose an answer for each item.')
     if kind == 'number':
         return gettext('Write a number in each number field, e.g. 3.14 or 3,14.')
     if kind == 'text':

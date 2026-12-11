@@ -15,12 +15,12 @@
   color: var(--muted-text);
 }
 
-/* Question of a page: its text with its fields, the options of its single choices, the
-   explanations of the options chosen and of the question when it closes, and the button that
-   sends its answer with its attempts left and points. Chosen options and the values of fields
-   are marked green when right, dark blue when a text is similar enough to a right one, and red
-   when wrong, and the right answer is revealed in turquoise when the question closes without
-   it */
+/* Question of a page: its text with its fields, the options of its single choices, its matrices,
+   the explanations of the options chosen and of the question when it closes, and the button that
+   sends its answer with its attempts left and points. Chosen options, categories of the items of
+   matrices, and the values of fields are marked green when right, dark blue when a text is
+   similar enough to a right one, and red when wrong, and the right answer is revealed in
+   turquoise when the question closes without it */
 question-form {
   display: block;
   padding: 0.5rem 0;
@@ -102,6 +102,106 @@ question-form {
     color: var(--accent);
   }
 
+  /* A matrix: a column per category and a row per item, lettered, with its text at the left, on
+     light lines. Its cells label their radio buttons with their category, which only screen
+     readers read. It scrolls if it does not fit, until question-form.js lays it out as a list */
+  & .matrix {
+    display: block;
+    max-width: 100%;
+    margin: 0.5rem 0;
+    overflow-x: auto;
+    border-collapse: collapse;
+
+    & :is(th, td) {
+      padding: 0.25rem 0.5rem;
+      font-weight: normal;
+    }
+
+    & thead th {
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* The text of an item keeps some width, so a long one does not become a narrow column */
+    & tbody th {
+      min-width: 12em;
+      text-align: start;
+    }
+
+    & tbody tr {
+      border-top: 1px solid var(--card-border);
+    }
+
+    & td {
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    & .category {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    & td[data-status="right"] {
+      color: var(--grade-full);
+    }
+
+    & td[data-status="wrong"] {
+      color: var(--error-text);
+    }
+
+    & td[data-status="answer"] {
+      color: var(--accent);
+    }
+  }
+
+  /* A matrix that does not fit its question is a list of single choices: each item with its
+     categories below it, the radio buttons hung in the indentation as the ones of the options */
+  & .matrix[data-layout="list"] {
+    overflow-x: visible;
+
+    & thead {
+      display: none;
+    }
+
+    & :is(tbody, tr, th, td) {
+      display: block;
+    }
+
+    & tbody th {
+      min-width: 0;
+      padding-inline: 0;
+    }
+
+    & td {
+      padding: 0.125rem 0 0.125rem 1.5em;
+      text-align: start;
+      white-space: normal;
+    }
+
+    & td input {
+      margin: 0 0.5em 0 -1.5em;
+    }
+
+    & .category {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+    }
+  }
+
+  & .right_count {
+    margin: 0.25rem 0;
+    color: var(--muted-text);
+  }
+
   & > form > footer {
     display: flex;
     flex-wrap: wrap;
@@ -133,6 +233,36 @@ question-form {
     & p {
       margin: 0.25rem 0;
     }
+  }
+}
+
+/* Results of a survey for the professor of the course, below the questions of its bank: how many
+   students answered each question, a table of totals per single choice or matrix, and the answers
+   of each student, folded, unless it is anonymous */
+.survey_results {
+  margin: 0.5rem 0;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--card-border);
+
+  & > header {
+    font-weight: bold;
+  }
+
+  & .question_results > p {
+    margin: 0.25rem 0;
+  }
+
+  & .data_table {
+    margin: 0.25rem 0 0.5rem;
+  }
+
+  & .totals tbody td {
+    text-align: end;
+  }
+
+  & summary h4 {
+    margin: 0.25rem 0;
+    font-size: 1em;
   }
 }
 

@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from wtforms import validators
 
 from activity_log import log_event
+from content.material_warnings import warning_text
 from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH, MAX_COST,
     MAX_INSTITUTION_LENGTH, MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER,
     MIN_WEEKS, MIN_YEAR, MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS,
@@ -20,6 +21,7 @@ from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH
 from courses.repo_course import RepoCourse
 from db import db
 from forms import choices
+from pages.page_changes import section_changes
 from repos.git_repo import GitError
 from users import MAX_PASSWORD_LENGTH, LoginAttempt, User, has_role
 
@@ -284,7 +286,9 @@ class SectionController:
     @staticmethod
     def update(section_id: int):
         """ Make the section show the last version of its course, the commit of the last pull of
-        its repo, and release its old commit if no other section shows it """
+        its repo, and release its old commit if no other section shows it. If the changes of
+        the pages would affect the answers that its students gave to their questions, or they
+        cannot be compared, the professor confirms it first (confirm=1 in the form) """
         section = SectionController.own_section(section_id)
         repo_course = section.course
         old_commit, new_commit = section.commit, repo_course.commit
@@ -294,6 +298,9 @@ class SectionController:
         elif old_commit == new_commit:
             flask.flash(gettext('Section %(number)s of %(name)s already shows the last version.',
                 number=section.padded_number(), name=repo_course.name), 'info')
+        elif (flask.request.form.get('confirm') != '1'
+                and (changes := section_changes(section)) != []):
+            return SectionController.confirm_update(section, changes)
         elif SectionController.prepare(repo_course, new_commit):
             section.commit = new_commit
             db.session.commit()
@@ -303,6 +310,19 @@ class SectionController:
             flask.flash(gettext('Section %(number)s of %(name)s updated.',
                 number=section.padded_number(), name=repo_course.name), 'success')
         return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
+
+    @staticmethod
+    def confirm_update(section: CourseSection, changes: list | None):
+        """ Ask the professor to confirm the update of the section, with the changes of its pages
+        that would affect the answers of its students ([(page, [(code, params)])]), or None if
+        they could not be compared """
+        return flask.render_template('section_update.html', it={
+            'title': gettext('Update section %(number)s', number=section.padded_number()),
+            'user': flask.session.get('user'),
+            'section': section,
+            'changes': None if changes is None else [(page, [warning_text(code, params)
+                for code, params in page_changes]) for page, page_changes in changes],
+        })
 
     @staticmethod
     def enroll(section_id: int):

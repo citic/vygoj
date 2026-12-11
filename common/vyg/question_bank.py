@@ -21,6 +21,12 @@ class QuestionBank:
         self.shuffle = json_dict.get('shuffle', False)
         # True to keep the right answers hidden when a student fails the last attempt
         self.hide_answers = json_dict.get('hide_answers', False)
+        # True if the bank is a survey: its questions have no right answers nor points, and each
+        # student answers them once, e.g. their opinion about a video
+        self.survey = json_dict.get('survey', False)
+        # True if the professor sees only the totals of the answers to the survey, never who gave
+        # them
+        self.anonymous = json_dict.get('anonymous', False)
         # The questions of the bank (vyg.Question), in the order of the page
         self.questions = []
 

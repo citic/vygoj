@@ -604,10 +604,34 @@ Un archivo abierto tiene un cursor de lectura y otro de escritura.
 ----
 
 * Each question starts at a block with an id, `+[[cursor_count]]+` or `[#cursor_count]`, and goes to the next one. Ids are unique in the page, with letters without accents, digits, `_`, `+`, or `-`, because VygOJ keeps the answers by them: a question with a new id starts again for every student. The blocks before the first question introduce the bank.
-* A list whose options start with `( )` or `(x)` is a single choice, with exactly one right option, `(x)`. VygOJ keeps the answers by the position of the options, so do not reorder the options of a question that students already answered.
+* A list whose options start with `( )` or `(x)` is a single choice, with exactly one right option, `(x)`. VygOJ keeps the answers by the position of the options, so do not reorder the options of a question that students already answered: the page warns you if you do (below).
 * `+number:[...]+` in the text of a question is a field where the student types a number, with the right numbers or ranges separated by commas: `number:[8]`, `number:[3.14:3.15]` (from 3.14 to 3.15, both included), `number:[0:]` (0 or more), `number:[:-1]` (−1 or less), or several, `number:[4:5,8]`. Students write decimals with a point or a comma, `3.14` or `3,14`.
 * `+text:[...]+` is a field where the student types a text of up to 200 characters, with the right texts separated by commas, the first one the answer that the question shows when it closes, e.g. `text:[rewind,fseek]`. Uppercase and lowercase are the same, unless `opts=case_sensitive`, and so are spaces at the ends or repeated. `similarity=80%` accepts the texts at least 80% similar to a right one (100% by default), e.g. with a typo, which earn that part of the points: a text 90% similar is right and earns 0.9 of them. A text with commas or `=` goes in double quotes, `text:["a, b"]`, and one with AsciiDoc formatting between plus signs, e.g. `++text:[+__init__+]++` (without them, AsciiDoc shows _init_ in italics, and VygOJ leaves the question out). A field out of a question shows nothing.
-* A question with several lists or fields names each one: a list on the line before it, e.g. `[name=header]`, and a field with `name=`, e.g. `number:[8,name=size]`. VygOJ keeps the answers by these names:
+* A list with the `items` style right after a list of options that start with `( )` is a matrix: students answer each item of the list with one of those options, its categories (up to 12), and each item starts with the position of its right category, e.g. `(2)` for the second one. A matrix has up to 26 items, which students see in a table with a row per item, lettered a, b, c..., so `4.c` is the item c of the question 4, or in a list on a narrow screen, e.g. a phone:
++
+[source,asciidoc]
+----
+[[complexity]]
+¿Cuál es la complejidad de cada operación en un arreglo?
+
+- ( ) O(1)
+- ( ) O(n)
+
+[items]
+- (1) Leer el elemento i [[read]]
+- (2) Insertar al inicio [[insert]]
+----
+* A checklist is a multiple selection: students answer each item with Yes or No, and the right answer is Yes for the checked items, `[x]`, and No for the others, `[ ]`. For other answers, e.g. True or False, write a matrix:
++
+[source,asciidoc]
+----
+[[thread_safe]]
+¿Cuáles funciones son seguras en hilos?
+
+- [x] printf() [[printf]]
+- [ ] strtok() [[strtok]]
+----
+* A question with several lists, fields, or items names each one: a list on the line before it, e.g. `[name=header]`, a field with `name=`, e.g. `number:[8,name=size]`, and an item of a matrix or a checklist with an anchor at its end, e.g. `+[[read]]+`. VygOJ keeps the answers by these names. An item of a matrix without a name takes its position (1, 2, 3...), so moving it would give its answers to another item:
 +
 [source,asciidoc]
 ----
@@ -615,10 +639,13 @@ Un archivo abierto tiene un cursor de lectura y otro de escritura.
 El cursor de escritura está en 4. Tras escribir `hola` queda en number:[8,name=after], y
 text:[rewind,fseek,similarity=80%,name=function] lo regresa al inicio.
 ----
-* `[feedback]` before a paragraph, or before an open block (`--`) of several blocks, explains the question when it closes. Attached to an option with `+`, it explains that option when a student chooses it.
-* `choose=N` draws N questions of the bank for each student, always the same ones for them, shown in the order of the bank (all of them by default) and numbered when they are several. `points=P` gives P points to each question (1 by default), so the bank is worth N × P points for every student; questions of other points go in another bank. `attempts=A` gives A attempts to each question (1 by default, up to 10). `%shuffle` shuffles the options for each student, and `%hide_answers` does not show the right answers when a student fails the last attempt.
+* `[feedback]` before a paragraph, or before an open block (`--`) of several blocks, explains the question when it closes. Attached to an option with `+`, it explains that option when a student chooses it, and attached to an item of a matrix, that item when the question closes.
+* `choose=N` draws N questions of the bank for each student, always the same ones for them, shown in the order of the bank (all of them by default) and numbered when they are several. `points=P` gives P points to each question (1 by default), so the bank is worth N × P points for every student; questions of other points go in another bank. `attempts=A` gives A attempts to each question (1 by default, up to 10). `%shuffle` shuffles the options and the items of matrices for each student, but not the categories of a matrix, e.g. a scale, and `%hide_answers` does not show the right answers when a student fails the last attempt.
+* `[questions%survey]` is a survey: its questions have no right answers (options with `( )`, items of matrices without a position, and checklists with `[ ]`), nor fields, nor points, and each student answers each question once. Below each survey, its professor sees how many students of the sections answered each question, how many chose each option, and what each student answered. `[questions%survey%anonymous]` is an anonymous survey: its professor sees only the totals of all the sections together, from 2 answers, never who answered what, and the activity log does not keep its answers.
 
-The student chooses an option, or fills the fields, and presses _Answer_. A wrong option turns red and cannot be chosen again, with its explanation, and the question keeps its other attempts; the right one turns green. A field turns green with a right answer, dark blue with a text similar enough to a right one, with its similarity (e.g. 90%), and red with a wrong answer, which the student may change in the next attempt. The attempt _i_ earns 1/_i_ of the points of the question (e.g. half of them in the second attempt), and a question keeps its best attempt. When it closes, because it was answered right or its attempts ran out, it shows its explanation and, unless `%hide_answers`, its right option, or the right answer of each field not answered right, in turquoise. A question with several lists or fields earns their average, and the ones answered right keep their answer. The page shows the points earned of its points, and the contents of the course show its points and the progress of the student, as for problems. A student who takes the course again in another section answers the questions again. Repositories with answers of questions must be private, as the ones with hidden test cases. The page tells its professor which questions or banks it left out, and why: e.g. a question without id, a list without exactly one `(x)`, a field with a range that is not valid, or several lists or fields without names. Deadlines of questions are coming (#214).
+The student chooses an option, or fills the fields, and presses _Answer_. A wrong option turns red and cannot be chosen again, with its explanation, and the question keeps its other attempts; the right one turns green. A field turns green with a right answer, dark blue with a text similar enough to a right one, with its similarity (e.g. 90%), and red with a wrong answer, which the student may change in the next attempt. The attempt _i_ earns 1/_i_ of the points of the question (e.g. half of them in the second attempt), and a question keeps its best attempt. When it closes, because it was answered right or its attempts ran out, it shows its explanation and, unless `%hide_answers`, its right option, or the right answer of each field not answered right, in turquoise. A matrix is answered whole in each attempt: a failed attempt tells how many of its items are right, e.g. 2 of 3 items are right, but not which ones, and an item counts as right only in the last attempt. When the question closes, each item is marked right or wrong, with the right answer of the wrong ones in turquoise, unless `%hide_answers`. A question with several lists, fields, or items earns their average, and the lists and fields answered right keep their answer. The page shows the points earned of its points, and the contents of the course show its points and the progress of the student, as for problems. A student who takes the course again in another section answers the questions again. Repositories with answers of questions must be private, as the ones with hidden test cases. The page tells its professor which questions or banks it left out, and why: e.g. a question without id, a list without exactly one `(x)`, a field with a range that is not valid, a matrix item without the position of its right category, or several lists, fields, or items without names. Deadlines of questions are coming (#214).
+
+The students of a section answer the version of the course that it shows, and you see the last one. When the last version of a page changes questions that students of a section already answered, e.g. a question or an item removed, the options reordered, or another right answer, the page shows you those changes, and _Update_ in the section shows them again and asks you to confirm the update.
 
 [[student_repos]]
 [[student_solutions]]

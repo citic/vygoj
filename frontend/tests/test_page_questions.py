@@ -1,7 +1,9 @@
 """ Questions of the pages of courses (src/pages/): the banks of questions read from AsciiDoc
 (questions_block.rb and question_reader.py), the questions drawn for each student and the order of
 their options, their fields of numbers and texts (fields.py), the grading of their answers and the
-grade of the page, and the warnings of the mistakes of the professor """
+grade of the page, and the warnings of the mistakes of the professor. Matrices are in
+test_page_matrices.py, surveys in test_page_surveys.py, and the changes of the questions between
+versions of a course in test_page_changes.py """
 import decimal
 import json
 import re
@@ -110,15 +112,15 @@ def question_html(text: str, name: str) -> str:
         re.DOTALL)
     return match[0] if match else ''
 
-def options(html: str, variable: str) -> dict:
-    """ Return the options of the single choice of the given variable in the HTML of a question,
+def options(html: str, item: str) -> dict:
+    """ Return the options of the single choice of the given item in the HTML of a question,
     as {text: value}, the value of the position where the page shows each one """
-    return { text: value for value, text in re.findall(rf'name="?answer:{variable}"? '
+    return { text: value for value, text in re.findall(rf'name="?answer:{item}"? '
         rf'value="?(\d+)"?[^>]*>\s*([^<]*?)\s*</label>', html) }
 
 def answer(client, question: str, values: dict, script: bool = True, url: str = QUIZ_URL):
     """ Send the answer of the user to the question of the quiz (or of the page of the given
-    URL), with the values of its variables by the text of their options (or the given values),
+    URL), with the values of its items by the text of their options (or the given values),
     as the script of the page sends it, or as its form without script """
     page = client.get(url).text
     shown = { name: options(question_html(page, question), name).get(text, text)
@@ -128,10 +130,10 @@ def answer(client, question: str, values: dict, script: bool = True, url: str = 
         headers={ 'Accept': 'application/json' } if script else {})
 
 def stored_answers() -> list:
-    """ Return the answers stored, as (question, variable, attempt, value, score), in order """
+    """ Return the answers stored, as (question, item, attempt, value, score), in order """
     with app.app_context():
         return [tuple(row) for row in db.session.execute(db.select(Answer.question,
-            Answer.variable, Answer.attempt, Answer.value, Answer.score)
+            Answer.item, Answer.attempt, Answer.value, Answer.score)
             .order_by(Answer.id))]
 
 def quiz_grade(student) -> float | None:
@@ -193,6 +195,12 @@ def test_answer_keys_are_never_serialized():
     question.add_field('f', 'text', TextField(['rewind', 'fseek'], 0.8))
     text = vyg.to_json(question)
     assert '"f":{"kind":"text"}' in text and 'rewind' not in text and 'fseek' not in text
+    question.add_matrix(['m1', 'm2'], [{ 'html': 'Read', 'blocks': '' },
+        { 'html': 'Insert', 'blocks': '' }], ['O(1)', 'O(n)'], [1, 2], ['<p>Shifts</p>', ''])
+    text = vyg.to_json(question)
+    assert 'Insert' in text and 'O(n)' in text and 'Shifts' not in text
+    assert '_answers' not in text and '_item_feedback' not in text
+    assert question.right_value('m2') == 2 and question.item_feedback('m1') == '<p>Shifts</p>'
 
 # Answers ------------------------------------------------------------------------------------------
 
@@ -255,8 +263,8 @@ def test_answers_are_revealed_after_the_last_attempt(client, student, quiz):
     assert quiz_grade(student) == 0
 
 @needs_asciidoctor
-def test_questions_of_several_variables(client, quiz):
-    """ The score of an attempt is the average of its variables. A variable answered right is
+def test_questions_of_several_items(client, quiz):
+    """ The score of an attempt is the average of its items. An item answered right is
     locked, and keeps its value in the next attempts """
     assert quiz
     response = answer(client, 'rewind', { 'function': 'rewind', 'header': 'math.h' })
@@ -264,7 +272,7 @@ def test_questions_of_several_variables(client, quiz):
     assert '1/2 points' in html and '1 attempt left' in html
     function, header = re.findall(r'<fieldset class="choice"[^>]*>', html)
     assert 'disabled' in function and 'disabled' not in header
-    # The locked variable keeps its right value, whatever the request sends
+    # The locked item keeps its right value, whatever the request sends
     response = client.post(ANSWER_URL, data={ 'question': 'rewind', 'answer:function': '9',
         'answer:header': options(html, 'header')['stdio.h'] },
         headers={ 'Accept': 'application/json' })
@@ -379,7 +387,7 @@ def fixture_fields(client, student, course_repo):
     client.login(student)
 
 def field_html(html: str, name: str) -> str:
-    """ Return the HTML of the field of the given variable in the HTML of a question, with the
+    """ Return the HTML of the field of the given item in the HTML of a question, with the
     spans inside it, or an empty text if it has none """
     match = re.search(rf'<span class="?field"?[^>]*><input [^>]*name="?answer:{name}"?', html)
     if not match:
@@ -449,8 +457,8 @@ def test_answers_of_fields(client, fields):
     html = answer(client, 'header', { 'file': 'STDIO.H', 'kind': 'A function' },
         url=FIELDS_URL).get_json()['html']
     assert 'data-status="wrong"' in field_html(html, 'file') and '0.5/1 points' in html
-    scores = [(variable, attempt, value, round(score, 3))
-        for question, variable, attempt, value, score in stored_answers()]
+    scores = [(item, attempt, value, round(score, 3))
+        for question, item, attempt, value, score in stored_answers()]
     assert scores[:6] == [('after', 1, '9', 0), ('function', 1, 'REWND', 0.909),
         ('after', 2, '9', 0), ('function', 2, 'REWND', 0.909), ('after', 3, '8.0', 1),
         ('function', 3, 'REWND', 0.909)]
@@ -542,8 +550,8 @@ def test_warnings_of_fields(client, professor, course_repo):
         'The question formatted was left out: the text &lt;em',
         'The question long was left out: each text field must have 1 to 20 texts of up to 200',
         'The question similar: ignored similarity=200% of a field, which must be a percentage',
-        'The question unnamed was left out: it has several lists of options or fields',
-        'The question repeated was left out: it has several lists of options or fields named a',
+        'The question unnamed was left out: it has several items, so each one needs a name',
+        'The question repeated was left out: it has several items named a',
         'Removed the fields out of the text of the questions (1)']
     for warning in expected:
         assert warning in page, warning
@@ -788,9 +796,9 @@ def test_warnings_of_questions(client, professor, student, course_repo):
         'The question bad.id was left out: its id must have up to 64 letters',
         'The question good was left out: another question of the page has its id',
         'The question pointed: ignored its points, which its bank sets',
-        'The question unnamed was left out: it has several lists of options or fields, so each',
-        'The question bad_name was left out: the name a.b of a list of options or a field',
-        'The question same was left out: it has several lists of options or fields named a',
+        'The question unnamed was left out: it has several items, so each one needs a name',
+        'The question bad_name was left out: the name a.b of an item must have',
+        'The question same was left out: it has several items named a',
         'The question unmarked was left out: every option of its list must start with',
         'The question two_right was left out: each list of options must have exactly one',
         'The question none_right was left out: each list of options must have exactly one',
