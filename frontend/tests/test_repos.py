@@ -6,6 +6,7 @@ repos", "Repositories section", and "Professor repositories and courses" in desi
 import datetime
 import io
 import os
+import shutil
 import signal
 import stat
 import time
@@ -401,6 +402,7 @@ def test_add_professor_repos(client, professor, fake_processes, log_events, monk
             ('git@gitlab.com:other/c', 'duplicate_name'),
             ('git@github.com:prof/student_repo.git', 'reserved_name'),
             ('git@github.com:prof/jobs', 'reserved_name'),
+            ('git@github.com:prof/cache.git', 'reserved_name'),
             ('git@github.com:prof/.hidden', 'invalid_name'), (None, 'invalid_url')]:
         response = client.post_json('/user/repo/professor', { 'url': url })
         assert response.status_code == 400 and response.get_json() == { 'error': error }, url
@@ -500,6 +502,25 @@ def test_failed_clones(remote, run_job, monkeypatch, change, message):
     if change != 'catalog':
         assert not os.path.exists(os.path.join(app.config['DATA_FOLDER'], 'user', 'prof',
             'courses'))
+
+@pytest.mark.skipif(not shutil.which('asciidoctor'), reason='asciidoctor is not installed')
+def test_pull_converts_the_pages(remote, run_job, data_folder):
+    """ A pull converts the pages in AsciiDoc of the new commit, so the first visits of their
+    students do not wait for them (see test_page_cache.py) """
+    assert remote
+    assert run_job('prof', 'pull', 1) == 0
+    cache = data_folder / 'user' / 'prof' / 'cache' / 'courses'
+    assert [name.rpartition('.')[2] for name in os.listdir(cache)] == ['html']
+
+@pytest.mark.parametrize('error', [OSError, repo_jobs.JobTimeout])
+def test_pull_without_converted_pages(remote, run_job, monkeypatch, error):
+    """ A pull whose pages cannot be converted, e.g. because its time ends, is done anyway: the
+    workers convert the pages when they load them """
+    def fail(*_args):
+        raise error('the pages could not be converted')
+    monkeypatch.setattr(repo_jobs, 'prepare_pages', fail)
+    assert remote and run_job('prof', 'pull', 1) == 0
+    assert job_state()['message'] == 'cloned'
 
 def test_pull_too_big_goes_back(remote, run_job, monkeypatch, data_folder):
     """ A pull that makes the clone too big goes back to the commit before it """

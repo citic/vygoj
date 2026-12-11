@@ -3,6 +3,8 @@
     user/<username>/<STUDENT_REPO_NAME>    # student repo, see student_repo.py
     user/<username>/<repo>                 # clones of the repos of professors with their
                                            # courses, see professor_repo.py
+    user/<username>/cache/<repo>           # pages of the courses of each clone converted by
+                                           # asciidoctor, see pages/page_cache.py
 
 GitRepo runs git on a repo with a timeout, and offers the operations that every kind of repo
 needs: commit a file at the end of a branch, list the versions of a file, read a version, archive
@@ -32,10 +34,12 @@ GIT_TIMEOUT = 5
 # pages go first
 PACK_TIMEOUT = 60
 NICENESS = 19
-# Folder of DATA_FOLDER with a folder per user, and folder of the background jobs in the folder of
-# each user (repo_jobs.py)
+# Folder of DATA_FOLDER with a folder per user, and folders of the background jobs (repo_jobs.py)
+# and of the pages of the professor repos converted by asciidoctor (pages/page_cache.py) in the
+# folder of each user
 USERS_FOLDER = 'user'
 JOBS_FOLDER = 'jobs'
+CACHE_FOLDER = 'cache'
 # A commit given by the client, as the full hash of git
 COMMIT_PATTERN = re.compile(r'[0-9a-f]{40}')
 # Value of a ref that does not exist yet, for update-ref
@@ -300,15 +304,15 @@ class GitRepo:
             raise GitError(f'git {command} failed: {stderr}', stderr)
         return process
 
-def run_bounded(arguments: list, env: dict, timeout: float,
-        max_output: int) -> subprocess.CompletedProcess | None:
-    """ Run the command as subprocess.run() with capture_output does, and return its result, or
-    None if it writes more than max_output bytes to its output or its error: it is killed then.
-    Raise subprocess.TimeoutExpired if it takes more than the timeout in seconds, or OSError if it
-    cannot start """
+def run_bounded(arguments: list, env: dict, timeout: float, max_output: int,
+        cwd: str = None) -> subprocess.CompletedProcess | None:
+    """ Run the command as subprocess.run() with capture_output does, in the given working folder
+    (cwd), and return its result, or None if it writes more than max_output bytes to its output
+    or its error: it is killed then. Raise subprocess.TimeoutExpired if it takes more than the
+    timeout in seconds, or OSError if it cannot start """
     deadline = time.monotonic() + timeout
     with subprocess.Popen(arguments, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE, env=env) as process:
+            stderr=subprocess.PIPE, env=env, cwd=cwd) as process:
         try:
             outputs = read_bounded(process, max_output, deadline)
             if outputs is None:

@@ -29,8 +29,8 @@ from sqlalchemy.exc import IntegrityError
 from config_file import ConfigError
 from courses.course_config import CourseConfig
 from db import db, execute_apart, is_id
-from repos.git_repo import (COMMIT_PATTERN, JOBS_FOLDER, MAX_URL_LENGTH, GitRepo, check_ssh_url,
-    is_bare_repo, user_folder)
+from repos.git_repo import (CACHE_FOLDER, COMMIT_PATTERN, JOBS_FOLDER, MAX_URL_LENGTH, GitRepo,
+    check_ssh_url, is_bare_repo, user_folder)
 from repos.git_tree import GitTree
 from repos.ssh_key import SSH_FOLDER
 from users import User
@@ -266,9 +266,21 @@ class CourseRepo(GitRepo):
         """ Return the last commit of the main branch """
         return self.git('rev-parse', '--verify', f'{MAIN_REF}^{{commit}}')
 
+    def section_commits(self) -> list:
+        """ Return the commits that sections show, the ones with a ref (keep_commit()). Raise
+        GitError if git fails """
+        return [commit for commit in (ref.removeprefix(SECTIONS_REFS)
+            for ref in self.refs(SECTIONS_REFS)) if COMMIT_PATTERN.fullmatch(commit)]
+
+    def cache_folder(self) -> str:
+        """ Return the folder of the pages of the clone converted by asciidoctor
+        (pages/page_cache.py): cache/<repo> in the folder of the user """
+        return os.path.join(os.path.dirname(self.path), CACHE_FOLDER, os.path.basename(self.path))
+
     def remove(self):
-        """ Delete the clone """
+        """ Delete the clone, and its converted pages """
         shutil.rmtree(self.path)
+        shutil.rmtree(self.cache_folder(), ignore_errors=True)
 
     def read_catalog(self, commit: str) -> dict:
         """ Return the courses of the configuration file of the root (courses/course_config.py) in
@@ -294,10 +306,11 @@ def check_url(url: str) -> str:
 def folder_of(url: str) -> str:
     """ Return the folder of the clone of a valid URL: the last part of its path, without .git.
     Raise ValueError if it is not a valid name, or it is the name of another folder of the user
-    (their student repo, SSH key, or jobs), so the professor must rename the repo """
+    (their student repo, SSH key, jobs, or converted pages), so the professor must rename the
+    repo """
     folder = url.rstrip('/').rpartition('/')[2].rpartition(':')[2].removesuffix('.git')
     if not FOLDER_PATTERN.fullmatch(folder):
         raise ValueError('invalid_name')
-    if folder in (app.config['STUDENT_REPO_NAME'], SSH_FOLDER, JOBS_FOLDER):
+    if folder in (app.config['STUDENT_REPO_NAME'], SSH_FOLDER, JOBS_FOLDER, CACHE_FOLDER):
         raise ValueError('reserved_name')
     return folder

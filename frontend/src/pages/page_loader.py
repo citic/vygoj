@@ -1,6 +1,7 @@
 """ Loads the pages of courses: the file of each one, converted to HTML, in the version of its
 course, a commit of its professor repo read from the objects of its clone (repos/git_tree.py),
-with its banks of questions (question_reader.py) """
+with its banks of questions (question_reader.py). Pages in AsciiDoc are converted once per
+version of their folder, and kept in the disk (page_cache.py) """
 import posixpath
 import sys
 import urllib.parse
@@ -8,11 +9,12 @@ import urllib.parse
 from flask import current_app as app
 
 import vyg
-from content.document import (FORMATS, convert_file, heading_levels, renumber_headings,
-    take_title)
+from content.document import (FORMATS, ConversionError, convert_asciidoc, convert_file,
+    heading_levels, renumber_headings, take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
-from pages.question_reader import QUESTIONS_EXTENSION, QuestionReader, place_banks, split_output
+from pages.page_cache import PAGE_EXTENSIONS, PageCache, page_conversion_hash
+from pages.question_reader import QuestionReader, place_banks, split_output
 from repos.git_tree import normal_path
 from repos.student_repo import NAME_PATTERN
 from sanitize import sanitize_html
@@ -121,7 +123,8 @@ class PageLoader:
         not one of FORMATS, it does not exist, it cannot be loaded, or asciidoctor cannot convert
         it. The files of its folder are its images, videos, and the files that it includes. Raise
         GitError if git fails """
-        if posixpath.splitext(name)[1][1:] not in FORMATS:
+        extension = posixpath.splitext(name)[1][1:]
+        if extension not in FORMATS:
             page.add_warning('unknown_page_format', {'file': page.file})
             return ''
         folder = MaterialFolder(page, course_tree(page.get_course()), folder_path)
@@ -133,11 +136,38 @@ class PageLoader:
         # A larger file or a symbolic link gets its own warning
         if not folder.loadable(name, max_size):
             return ''
-        content = convert_file(folder, name, max_size, app.config['MAX_PROBLEM_SIZE'],
-            (QUESTIONS_EXTENSION,))
+        if extension == 'adoc':
+            content = PageLoader.convert_asciidoc(page, folder, name)
+        else:
+            content = convert_file(folder, name, max_size, app.config['MAX_PROBLEM_SIZE'])
         if content is None:
             page.add_warning('page_failed', {'file': page.file})
         return content or ''
+
+    @staticmethod
+    def convert_asciidoc(page: vyg.Page, folder: MaterialFolder, name: str) -> str | None:
+        """ Return the HTML of the AsciiDoc file of the given name of the folder of the page, from
+        the cache of converted pages of its repo (page_cache.py), or else converted by asciidoctor
+        and kept there, or None if asciidoctor rejects it or cannot convert it. A page that
+        asciidoctor rejected is not converted again until its folder or the converter change.
+        Raise GitError if git fails """
+        cache = PageCache.of(page.get_course())
+        conversion_hash = page_conversion_hash(folder, name)
+        if conversion_hash is None:
+            return None
+        content = cache.read(conversion_hash)
+        if content is not None or cache.rejected(conversion_hash):
+            return content
+        try:
+            content = convert_asciidoc(folder, name, app.config['MAX_STATEMENT_SIZE'],
+                app.config['MAX_PROBLEM_SIZE'], PAGE_EXTENSIONS)
+        except ConversionError as error:
+            # A failure that may not repeat, e.g. a timeout of a busy server, is not kept
+            if error.rejected:
+                cache.store(conversion_hash, None)
+            return None
+        cache.store(conversion_hash, content)
+        return content
 
     @staticmethod
     def page_url(page: vyg.Page) -> str:

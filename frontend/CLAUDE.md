@@ -95,11 +95,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `material_folder.py`: `MaterialFolder`, the files of the folder of a material in the commit
     of its course, read through `GitTree`, with the warnings `too_big`, `symbolic_link`, and
     `not_utf8`; `material_path()`, the folder of a material in its repo; and `course_tree()`.
-  - `document.py`: `convert_file()`, the HTML of a file in AsciiDoc (`asciidoctor` in a temporary
-    folder with the files of its folder, with the extension `mermaid_block.rb`, which keeps the
-    `[mermaid]` blocks for the browser, and the ones of the caller, e.g. `questions_block.rb` of
-    pages), Markdown, or HTML; `take_title()`, `heading_levels()`, and `renumber_headings()`; and
-    `CONTENT_SCRIPTS`, the scripts of the pages that show it.
+  - `document.py`: `convert_file()`, the HTML of a file in AsciiDoc (`convert_asciidoc()`:
+    `asciidoctor` in a temporary folder with the files of its folder, `write_folder()`, with the
+    extension `mermaid_block.rb`, which keeps the `[mermaid]` blocks for the browser, and the ones
+    of the caller, e.g. `questions_block.rb` of pages; its HTML bounded, and `ConversionError`
+    tells a rejected file from a failure that may not repeat), Markdown, or HTML;
+    `convert_asciidoc_files()`, several files in one process of `asciidoctor`;
+    `converter_hash()`, the hash of its options and extensions; `take_title()`,
+    `heading_levels()`, and `renumber_headings()`; and `CONTENT_SCRIPTS`, the scripts of the
+    pages that show it.
   - `material_cache.py`: `MaterialCache`, the loaded problems and pages of each worker, which drops
     the least recently used ones beyond `MAX_LOADED_MATERIALS_SIZE` bytes.
   - `material_warnings.py`: the texts of the warnings of problems and pages for their professor.
@@ -111,7 +115,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `design/readme.adoc`).
   - `page_loader.py`: `PageLoader`, the file of a page converted to HTML and sanitized, in parts
     around its banks of questions, from `MaterialCache`, and `file_path()`, its file in the repo,
-    which never leaves it.
+    which never leaves it. A page in AsciiDoc comes from `PageCache`, or else it is converted and
+    kept there.
+  - `page_cache.py`: `PageCache`, the pages in AsciiDoc of each professor repo converted by
+    `asciidoctor`, not sanitized, in `DATA_FOLDER/user/<username>/cache/<repo>/`, named after the
+    hash of their conversion (`page_conversion_hash()`: the tree of the folder of the page in
+    git, its file, the limits, and `converter_hash()`), and the pages that it rejected.
+  - `page_conversion.py`: `prepare_pages()`, which the pull job runs: the pages of the new commit
+    that the cache does not have, converted in one process of `asciidoctor` (in batches of
+    folders bounded by `MAX_PROBLEM_SIZE`), and the cleanup of the conversions that neither the
+    commit nor the sections use (see "Converted pages" in `design/readme.adoc`).
   - `questions_block.rb`: the Asciidoctor extension that takes the banks of questions
     (`[questions]` sidebars) out of a page, leaves a mark of a random token in their place, and
     writes them in JSON before its HTML, with their answer keys.
@@ -180,8 +193,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `MAX_TREE_SIZE`, names checked), or many at once with every folder inside them
     (`list_trees()`, one `ls-tree -r` bounded by `MAX_LISTING_SIZE`), entries by their mode
     (`TreeEntry`: file, folder, link, or other; only regular files are read), files read in one
-    process (`prefetch()`), and a folder extracted to the disk, bounded (`extract()`, for
-    `asciidoctor`); and `normal_path()`, which refuses paths that go out of the repo. Courses,
+    process (`prefetch()`), a folder extracted to the disk, bounded (`extract()`, for
+    `asciidoctor`), and the id of the tree of a folder (`folder_id()`, which changes when a file
+    inside it changes); and `normal_path()`, which refuses paths that go out of the repo. Courses,
     problems, and their media files are read with it (see "Versions of courses" in
     `design/readme.adoc`).
   - `disk_space.py`: the disk that the users take: `RepoQuota`, the part of
@@ -210,7 +224,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     bare repo that the judge only reads: clone and pull of `main` over SSH only, without the git
     config of the server, and its configuration file bounded (`read_catalog()` of a commit).
     The commits that sections show have refs, `refs/sections/<commit>` (`keep_commit()`,
-    `release_commit()`), so a push with force and `git gc` never delete them. `store_size()`
+    `release_commit()`, `section_commits()`), so a push with force and `git gc` never delete
+    them. Its pages converted by `asciidoctor` are in `cache/<repo>` of the folder of the user
+    (`cache_folder()`, `pages/page_cache.py`), deleted with the clone. `store_size()`
     stores the bytes of the clone (`repo_size`) after each clone or pull. `convert_clone()`
     converts the clones made before they were bare (`manage.py bare-repos`, to remove later).
   - `repo_controller.py`: `RepoController`, the routes of the Repositories section of the home
@@ -218,7 +234,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     professors.
   - `repo_jobs.py`: `RepoJob`, the background jobs of a student repo (zip of the last solutions,
     zip of a copy with history, push) and of each professor repo (`pull_<id>`: clone or pull,
-    and sync its courses): started as `manage.py repo-job` processes with `nice` 19 and a time
+    sync its courses, and convert their pages with the time left, `prepare_pages()`, which never
+    fails the pull): started as `manage.py repo-job` processes with `nice` 19 and a time
     limit, with their state in `DATA_FOLDER/user/<username>/jobs/` and a lock per job. They do
     not check the size of the student repo, which the runs bound, and the ones that write do not
     start when the disk is low.

@@ -1,7 +1,8 @@
 """ Background jobs on the repos of a user, which take too long or too many resources for a
 request: on the student repo, zip the last solutions, zip a copy of the repo with its history and
 a working tree, and push the repo to the remote of the user; on each professor repo, clone it or
-pull its changes, and update its courses. A request starts the job as a separate process,
+pull its changes, update its courses, and convert their pages (pages/page_conversion.py). A
+request starts the job as a separate process,
 `python manage.py repo-job <kind> <username> [<repo id>]`, with the lowest priority of the
 operating system and a time limit, and the page asks for its state until it ends. The state is
 kept in files, so it survives reloads, other browsers and computers, and restarts of the gunicorn
@@ -31,9 +32,10 @@ from flask import current_app as app
 
 import vyg
 from courses.repo_course import parse_courses, sync_courses
+from pages.page_conversion import prepare_pages
 from repos.disk_space import delete_expired_zips, disk_low
 from repos.git_repo import JOBS_FOLDER, NICENESS, GitError, jobs_pattern, user_folder
-from repos.professor_repo import CloneError, ProfessorRepo
+from repos.professor_repo import CloneError, CourseRepo, ProfessorRepo
 from repos.ssh_key import UserKey
 from repos.student_repo import StudentRepo
 
@@ -48,6 +50,9 @@ DISK_KINDS = ('solutions', 'history', 'pull')
 STARTUP_GRACE = 30
 # Seconds between two starts of a job of a user, so they cannot keep the server busy with jobs
 JOB_INTERVAL = 60
+# Seconds of the time limit of a pull that the conversion of its pages leaves for the cleanup of
+# the converted pages and the end of the job
+PAGES_MARGIN = 10
 # Seconds that a process waits for its lock, which a request may hold for a moment to check it,
 # and seconds between its tries
 LOCK_WAIT = 2
@@ -116,6 +121,8 @@ class RepoJob:
         # Fields that the job adds to its state when it is done, e.g. the hash of the solutions
         # that its zip has
         self.result = {}
+        # When the time limit of the job ends, in seconds of time.monotonic(), set by run()
+        self.deadline = 0.0
 
     # State ---------------------------------------------------------------------------------------
 
@@ -203,8 +210,10 @@ class RepoJob:
             os.nice(NICENESS)
             started = read_state(self.files['json']).get('started', int(time.time()))
             state, message = 'failed', FAILED
+            time_limit = self.time_limit()
+            self.deadline = time.monotonic() + time_limit
             signal.signal(signal.SIGALRM, stop_job)
-            signal.alarm(self.time_limit())
+            signal.alarm(time_limit)
             try:
                 message = getattr(self, f'run_{self.kind}')()
                 state = 'done'
@@ -260,9 +269,9 @@ class RepoJob:
         return UP_TO_DATE if all(line.startswith('=') for line in refs) else PUSHED
 
     def run_pull(self) -> str:
-        """ Clone the professor repo, or pull its changes if it has a clone, store its size, and
-        update its courses. A repo bigger than PROFESSOR_REPO_MAX_SIZE is removed, or goes back to
-        the commit before the pull """
+        """ Clone the professor repo, or pull its changes if it has a clone, store its size,
+        update its courses, and convert their pages. A repo bigger than PROFESSOR_REPO_MAX_SIZE is
+        removed, or goes back to the commit before the pull """
         repo = self.professor_repo()
         if not repo:
             raise RepoJobError(FAILED)
@@ -294,7 +303,21 @@ class RepoJob:
             raise
         skipped = sync_courses(repo, list(courses), head)
         self.result.update(courses=len(courses) - len(skipped), skipped=skipped, invalid=invalid)
+        self.convert_pages(clone, head, list(courses.values()))
         return PULLED if old_commit else CLONED
+
+    def convert_pages(self, clone: CourseRepo, head: str, courses: list):
+        """ Convert the pages of the courses of the new commit with the time left to the job
+        (prepare_pages()). The pull is done: errors go to the log, and workers convert the pages
+        that are missing when they load them """
+        try:
+            prepare_pages(clone, head, courses, self.deadline - PAGES_MARGIN)
+        except JobTimeout:
+            app.logger.warning('repo job %s of %s: its time ended while it converted the pages',
+                self.name, self.username)
+        except (GitError, CloneError, OSError, ValueError):
+            app.logger.exception('repo job %s of %s could not convert the pages', self.name,
+                self.username)
 
     def professor_repo(self) -> ProfessorRepo | None:
         """ Return the professor repo of the job, if it still belongs to the user """

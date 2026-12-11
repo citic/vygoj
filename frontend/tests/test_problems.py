@@ -299,14 +299,11 @@ def test_mermaid_diagrams_in_asciidoc(teaching, course_repo):
 def test_statements_that_take_too_long(teaching, course_repo, monkeypatch):
     """ A statement that Asciidoctor does not convert in time, or an Asciidoctor that is missing,
     leaves the problem without statement, with a warning for the professor (#180) """
-    def timeout(command, **kwargs):
-        if command[0] == 'asciidoctor':
-            raise subprocess.TimeoutExpired(command, kwargs.get('timeout'))
-        return run_process(command, check=kwargs.pop('check', False), **kwargs)
-    run_process = subprocess.run
+    def timeout(command, _env, seconds, _max_output):
+        raise subprocess.TimeoutExpired(command, seconds)
     course_repo.commit({ 'intro/echo/problem.adoc': '= Echo\n' },
         removed=('intro/echo/problem.md',))
-    monkeypatch.setattr('content.document.subprocess.run', timeout)
+    monkeypatch.setattr('content.document.run_bounded', timeout)
     page = teaching.get('/problem/CI0112/echo')
     assert page.status_code == 200 and 'problem.adoc could not be converted' in page.text
 

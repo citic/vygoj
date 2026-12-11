@@ -67,6 +67,8 @@ class GitTree:
         self._deep_folders = set()
         # Files read in advance, as {object id: content}
         self._contents = {}
+        # Object ids of the trees of the folders, as {folder: id, or None if it is not a folder}
+        self._trees = {}
 
     def entries(self, folder: str) -> dict:
         """ Return the entries of the folder, as {name: TreeEntry} sorted by name, or an empty
@@ -149,6 +151,21 @@ class GitTree:
                 sizes[parts[0]] = int(parts[2])
         return sizes
 
+    def folder_id(self, folder: str) -> str | None:
+        """ Return the id of the object of the tree of the folder ('' for the root), which changes
+        when any file inside it or inside its folders changes, or None if it is not a folder.
+        Raise GitError if git fails """
+        # A listed folder has its id already, and the entry of a folder in its parent has it too
+        if folder not in self._trees:
+            if folder:
+                parent, _, name = folder.rpartition('/')
+                entry = self.entries(parent).get(name)
+                self._trees[folder] = entry.oid if entry and entry.kind == 'folder' else None
+            else:
+                tree = self._tree(folder)
+                self._trees[folder] = tree[0] if tree else None
+        return self._trees[folder]
+
     def entry(self, path: str) -> TreeEntry | None:
         """ Return the entry of the path, or None if it does not exist """
         folder, _, name = path.rpartition('/')
@@ -185,14 +202,14 @@ class GitTree:
                 position += size + 1
 
     def extract(self, folder: str, target: str, max_file_size: int, max_size: int,
-            skipped_extensions: tuple = ()):
+            skipped_extensions: tuple = ()) -> int:
         """ Write the regular files of the folder and its subfolders into the target folder of
         the disk, keeping their paths, e.g. for a program that reads them (asciidoctor): files of
         up to max_file_size bytes each, up to max_size bytes together, in up to
         MAX_EXTRACTED_FOLDERS folders, except the ones of the skipped extensions (lowercase,
         without dot, e.g. ('png', 'mp4')), which the program does not need. Symbolic links are
-        not written, so the written files are only the ones of the commit. Raise GitError if git
-        fails, or OSError if a file cannot be written """
+        not written, so the written files are only the ones of the commit. Return the bytes
+        written. Raise GitError if git fails, or OSError if a file cannot be written """
         files = self._extracted_files(folder, max_file_size, max_size, skipped_extensions)
         self.prefetch([entry for _, entry in files])
         for path, entry in files:
@@ -200,6 +217,7 @@ class GitTree:
             os.makedirs(os.path.dirname(destination), exist_ok=True)
             with open(destination, 'wb') as file:
                 file.write(self.read(entry))
+        return sum(entry.size for _, entry in files)
 
     def _extracted_files(self, folder: str, max_file_size: int, max_size: int,
             skipped_extensions: tuple) -> list:
@@ -222,23 +240,32 @@ class GitTree:
 
     def _list(self, folder: str) -> dict:
         """ Return the entries of the folder, listed by git (see entries()) """
+        tree = self._tree(folder)
+        if tree is None:
+            return {}
+        self._trees[folder] = tree[0]
+        if tree[1] > MAX_TREE_SIZE:
+            logger.warning('folder %s of commit %s of %s is too large to be listed', folder,
+                self.commit, self.repo.path)
+            return {}
+        listing = self.repo.git('ls-tree', '-l', '-z', tree[0], output='bytes')
+        return { name: entry for name, entry in listed_entries(listing) if is_name(name) }
+
+    def _tree(self, folder: str) -> tuple | None:
+        """ Return the object id and size of the tree of the folder, or None if it is not a
+        folder """
         # <commit>:<path> takes the path as it is, not as a pattern, so names with * or : are
         # found. The path is a line of the input, so a new line would split it
         if '\n' in folder:
-            return {}
+            return None
         # '<oid> <type> <size>', or '<path> missing'. The path may have spaces, so the line is
         # split from the end, and only an object id starts a valid line
         line = self.repo.git('cat-file', '--batch-check', stdin=f'{self.commit}:{folder}\n')
         parts = line.rsplit(' ', 2)
         if (len(parts) != 3 or not COMMIT_PATTERN.fullmatch(parts[0]) or parts[1] != 'tree'
                 or not parts[2].isdigit()):
-            return {}
-        if int(parts[2]) > MAX_TREE_SIZE:
-            logger.warning('folder %s of commit %s of %s is too large to be listed', folder,
-                self.commit, self.repo.path)
-            return {}
-        listing = self.repo.git('ls-tree', '-l', '-z', parts[0], output='bytes')
-        return { name: entry for name, entry in listed_entries(listing) if is_name(name) }
+            return None
+        return parts[0], int(parts[2])
 
 def listed_entries(listing: bytes):
     """ Yield the path and the TreeEntry of each item of the listing of ls-tree -l -z: '<mode>

@@ -658,7 +658,7 @@ def test_folder_of_professor_repos():
     assert folder_of('git@github.com:ann/courses.git') == 'courses'
     assert folder_of('ssh://git@github.com/ann/pexercises/') == 'pexercises'
     for url in ('git@github.com:ann/student_repo.git', 'git@github.com:ann/ssh',
-            'git@github.com:ann/jobs.git', 'git@github.com:a/.git'):
+            'git@github.com:ann/jobs.git', 'git@github.com:ann/cache', 'git@github.com:a/.git'):
         with pytest.raises(ValueError):
             folder_of(url)
 

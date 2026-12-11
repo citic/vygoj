@@ -179,7 +179,8 @@ def test_students_see_the_version_of_their_section(client, professor, student, c
     client.login(student)
     assert 'Sum version 2' in client.get('/course/CI0112').text
     assert course_repo.section_commits() == [course_repo.head()]
-    assert os.listdir(data_folder / 'user' / 'prof') == ['courses']
+    # The clone and its converted pages, without copies of the versions
+    assert sorted(os.listdir(data_folder / 'user' / 'prof')) == ['cache', 'courses']
 
 def test_every_student_sees_the_problems_of_the_course(client, make_user, course_repo):
     """ Students see every problem of their course as a link, also the ones named as the
