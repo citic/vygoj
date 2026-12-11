@@ -93,6 +93,9 @@ WARNING_TEXTS = {
     'missing_page_file': lazy_gettext('%(file)s does not exist, so the page is empty'),
     'nested_banks': lazy_gettext('Removed the banks of questions inside other banks '
         '(%(count)s): close each bank before the next one'),
+    'nested_items': lazy_gettext('The question %(question)s was left out: an item of its '
+        'matrix has a list inside it: start all of its items with the same mark, e.g. -, ., or '
+        '1., 2., 3., since AsciiDoc nests the items of another mark in the item before them'),
     'no_common_language': lazy_gettext('%(file)s: none of the languages of the problem is a '
         'language of the course, so it has the ones of the course: %(languages)s'),
     'no_items': lazy_gettext('The question %(question)s was left out: it has nothing to '
@@ -130,6 +133,9 @@ WARNING_TEXTS = {
         'the page has its id'),
     'required_solution_tests': lazy_gettext('%(file)s: minSolutionTests is more than the '
         '%(count)s test cases that students may write, so they must write %(count)s'),
+    'several_item_names': lazy_gettext('The question %(question)s was left out: an item of '
+        'its matrix has several names: write its name once, at its start or at its end, e.g. '
+        '[[read]]'),
     'several_main_files': lazy_gettext('The initial code of %(language)s has several files that '
         'may be the main one, the one that runs, so it is %(file)s, the first by name: name the '
         'main file %(main)s, or write the entry point of the program (e.g. main) in only one of '

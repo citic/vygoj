@@ -23,8 +23,9 @@
 #   - ( ) O(n)
 #
 #   [items]
-#   - (1) Read the element i [[read]]
-#   - (2) Insert at the start
+#   . (1) Read the element i [[read]]
+#   . (2) [[insert]] Insert at the start
+#   . (2) Search a value
 #
 #   [[thread_safe]]
 #   Which functions are thread-safe?
@@ -38,12 +39,13 @@
 # choice, and blocks with the feedback style explain the question, or the option they are attached
 # to (+). A list with the items style after a single choice is a matrix: its items share the
 # options of that single choice, its categories, and start with the position of their right
-# category, e.g. (2), and maybe end with their name, e.g. [[read]]. A checklist is a multiple
-# selection, a matrix of the categories yes and no. The inline macros number:[...] and text:[...]
-# in the other blocks of a question are fields, which students fill in. The questions of a bank
-# with the survey option have no right answers. The extension only reads the structure:
-# question_reader.py checks it, so the mistakes of the professor become warnings that only they
-# see.
+# category, e.g. (2). Its items may be unordered (-) or ordered (. or 1., 2., 3.), and their name,
+# e.g. [[read]], may be at their start, before or after their category, or at their end. A
+# checklist is a multiple selection, a matrix of the categories yes and no. The inline macros
+# number:[...] and text:[...] in the other blocks of a question are fields, which students fill in.
+# The questions of a bank with the survey option have no right answers. The extension only reads
+# the structure: question_reader.py checks it, so the mistakes of the professor become warnings
+# that only they see.
 #
 # Each bank becomes a line with a random token and its number in the HTML, e.g.
 # 3f2a...-bank-0, which the page replaces with the questions drawn for each student, and each
@@ -66,8 +68,11 @@ require 'asciidoctor/extensions'
 CHOICE_MARK = /\A\(([ xX])\)[ \t]*/
 # The position of the right category of an item of a matrix at its start, e.g. (2)
 ITEM_KEY = /\A\(([0-9]{1,2})\)[ \t]*/
-# The name of an item of a matrix at its end, e.g. [[read]]
-ITEM_NAME = /[ \t]*\[\[([^\[\]]*)\]\][ \t]*\z/
+# The name of an item of a matrix at its start or at its end, e.g. [[read]]
+ITEM_NAME_START = /\A\[\[([^\[\]]*)\]\][ \t]*/
+ITEM_NAME_END = /[ \t]*\[\[([^\[\]]*)\]\][ \t]*\z/
+# Lists inside an item of a matrix: AsciiDoc nests the items of other marks in the item before them
+NESTED_LISTS = %i[ulist olist].freeze
 
 # Takes the banks of questions out of the document and keeps them in the document for
 # QuestionsOutput. Banks are found also inside tables and other blocks
@@ -144,20 +149,19 @@ class QuestionsTree < Asciidoctor::Extensions::Treeprocessor
   end
 
   # A matrix: the options of the single choice before it (the last part), its categories, or nil
-  # without it, and its items: the position of their right category (nil without it), their name
-  # (nil without it), and their texts (read_item())
+  # without it, and its items: the position of their right category (nil without it), and their
+  # names and texts (read_named_item()). A name may be before or after the category
   def read_matrix(list, parts)
     categories = parts.pop['choice'] if parts.last&.key?('choice')
     items = list.items.map do |item|
-      key = ITEM_KEY.match(raw(item))
-      item.text = raw(item)[key.end(0)..] if key
-      { 'key' => key && key[1] }.merge(read_named_item(item))
+      name = take(item, ITEM_NAME_START)
+      { 'key' => take(item, ITEM_KEY) }.merge(read_named_item(item, [name].compact))
     end
     { 'matrix' => { 'categories' => categories, 'items' => items } }
   end
 
   # A multiple selection, a checklist: whether each item has a checkbox, and whether it is checked,
-  # its name (nil without it), and its texts (read_item())
+  # and its names and texts (read_named_item())
   def read_checks(list)
     items = list.items.map do |item|
       { 'checkbox' => item.attr?('checkbox'), 'checked' => item.attr?('checked') }
@@ -166,12 +170,22 @@ class QuestionsTree < Asciidoctor::Extensions::Treeprocessor
     { 'checks' => items }
   end
 
-  # The name of an item of a matrix at the end of its text, which is taken out of it, and its texts
-  # (read_item())
-  def read_named_item(item)
-    name = ITEM_NAME.match(raw(item))
-    item.text = raw(item)[...name.begin(0)] if name
-    { 'name' => name && name[1] }.merge(read_item(item))
+  # The names of an item of a matrix, the given ones and the ones at the start and at the end of
+  # its text, which are taken out of it (an item has one name or none), whether a list is attached
+  # to it, and its texts (read_item())
+  def read_named_item(item, names = [])
+    names += [take(item, ITEM_NAME_START), take(item, ITEM_NAME_END)].compact
+    { 'names' => names, 'nested_list' => item.blocks.any? { |block|
+      NESTED_LISTS.include?(block.context) } }.merge(read_item(item))
+  end
+
+  # The first group of the given pattern in the text of the list item, which is taken out of it,
+  # or nil if the text does not match it
+  def take(item, pattern)
+    match = pattern.match(raw(item))
+    return nil unless match
+    item.text = match.pre_match + match.post_match
+    match[1]
   end
 
   # The text of a list item, the blocks attached to it, and the feedback among those blocks

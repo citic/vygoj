@@ -1,9 +1,10 @@
 """ Matrices of the questions of pages (src/pages/): lists with the items style that share the
 options of the single choice before them, their categories, and checklists, multiple selections of
-the categories yes and no. Their items lettered in the order of each student, the count of the items
-right after a failed attempt, without marks, the last attempt that tells the right items, the marks
-and answers revealed when a question closes, and the warnings of their mistakes. The page and the
-helpers of answers are the ones of test_page_questions.py """
+the categories yes and no. Their items in unordered or ordered lists, named at their start or end,
+lettered in the order of each student, the count of the items right after a failed attempt,
+without marks, the last attempt that tells the right items, the marks and answers revealed when a
+question closes, and the warnings of their mistakes. The page and the helpers of answers are the
+ones of test_page_questions.py """
 import re
 
 import pytest
@@ -146,6 +147,67 @@ def test_answers_of_multiple_selections(client, student, matrices):
         assert db.session.scalar(db.select(Progress.grade).filter_by(user_id=student.id,
             evaluation='matrices')) == 25
 
+# A lesson with matrices of ordered items, with dots and with numbers, named at their start (before
+# or after their category) or at their end, or by their position, and a checklist named at its start
+ORDERED = '''= Ordered items
+
+[questions]
+****
+[[dotted]]
+How long does each operation of a sorted array take?
+
+- ( ) O(log n)
+- ( ) O(n)
+
+[items]
+. (1) [[find]] Find a value
+. [[insert]] (2) Insert a value
+. (2) Remove a value [[remove]]
+. (1) Find the minimum
+
+[[numbered]]
+How long does each operation of a hash table take on average?
+
+- ( ) O(1)
+- ( ) O(n)
+
+[items]
+1. (2) List the keys in order
+2. (1) [[lookup]] Look up a key
+
+[[reentrant]]
+Which functions are reentrant?
+
+- [ ] [[asctime]] asctime()
+- [x] strtok_r()
+****
+'''
+
+@needs_asciidoctor
+def test_ordered_items(client, student, course_repo):
+    """ The items of a matrix may be an ordered list, with dots or with numbers, and their names
+    may be at their start, before or after their category, or at their end, as the ones of a
+    checklist """
+    commit_page(course_repo, 'ordered', ORDERED)
+    support.enroll(app, student, support.add_section(app))
+    client.login(student)
+    page = client.get('/page/CI0112/ordered').text
+    assert [row[1:3] for row in matrix_rows(question_html(page, 'dotted'))] == [
+        ('a', 'Find a value'), ('b', 'Insert a value'), ('c', 'Remove a value'),
+        ('d', 'Find the minimum')]
+    assert [row[1:3] for row in matrix_rows(question_html(page, 'numbered'))] == [
+        ('a', 'List the keys in order'), ('b', 'Look up a key')]
+    assert [row[1:3] for row in matrix_rows(question_html(page, 'reentrant'))] == [
+        ('a', 'asctime()'), ('b', 'strtok_r()')]
+    for text in ('[[', '(1) Find', '(2) Remove', '(2) List'):
+        assert text not in page, text
+    for question, values in (('dotted', { 'find': '1', 'insert': '2', 'remove': '2', '4': '1' }),
+            ('numbered', { '1': '2', 'lookup': '1' }), ('reentrant', { 'asctime': '2', '2': '1' })):
+        response = client.post('/page/CI0112/ordered/answer', data={ 'question': question,
+            **{ f'answer:{name}': value for name, value in values.items() } },
+            headers={ 'Accept': 'application/json' })
+        assert 'data-status="solved"' in response.get_json()['html'], question
+
 @needs_asciidoctor
 def test_invalid_answers_of_matrices(client, matrices):
     """ An answer without a valid category for each item of a matrix is refused without storing
@@ -273,6 +335,25 @@ An item of a bad name?
 
 - [x] A [[a.b]]
 
+[[mixed_marks]]
+Items of two marks?
+
+- ( ) A
+- ( ) B
+
+[items]
+1. (1) C
+. (2) D
+
+[[two_names]]
+An item of two names?
+
+- ( ) A
+- ( ) B
+
+[items]
+. [[c]] (1) C [[d]]
+
 [[large]]
 A large matrix?
 
@@ -318,6 +399,8 @@ def test_warnings_of_matrices(client, professor, course_repo):
         '(x), and every item of a checklist with [ ] or [x]',
         'The question repeated_anchor was left out: it has several items named a',
         'The question bad_anchor was left out: the name a.b of an item must have',
+        'The question mixed_marks was left out: an item of its matrix has a list inside it',
+        'The question two_names was left out: an item of its matrix has several names',
         'The question large was left out: a matrix may have up to 26 items and 12 categories',
         'The question many was left out: a question may have up to 50 items']
     for warning in expected:

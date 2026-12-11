@@ -607,7 +607,7 @@ Un archivo abierto tiene un cursor de lectura y otro de escritura.
 * A list whose options start with `( )` or `(x)` is a single choice, with exactly one right option, `(x)`. VygOJ keeps the answers by the position of the options, so do not reorder the options of a question that students already answered: the page warns you if you do (below).
 * `+number:[...]+` in the text of a question is a field where the student types a number, with the right numbers or ranges separated by commas: `number:[8]`, `number:[3.14:3.15]` (from 3.14 to 3.15, both included), `number:[0:]` (0 or more), `number:[:-1]` (−1 or less), or several, `number:[4:5,8]`. Students write decimals with a point or a comma, `3.14` or `3,14`.
 * `+text:[...]+` is a field where the student types a text of up to 200 characters, with the right texts separated by commas, the first one the answer that the question shows when it closes, e.g. `text:[rewind,fseek]`. Uppercase and lowercase are the same, unless `opts=case_sensitive`, and so are spaces at the ends or repeated. `similarity=80%` accepts the texts at least 80% similar to a right one (100% by default), e.g. with a typo, which earn that part of the points: a text 90% similar is right and earns 0.9 of them. A text with commas or `=` goes in double quotes, `text:["a, b"]`, and one with AsciiDoc formatting between plus signs, e.g. `++text:[+__init__+]++` (without them, AsciiDoc shows _init_ in italics, and VygOJ leaves the question out). A field out of a question shows nothing.
-* A list with the `items` style right after a list of options that start with `( )` is a matrix: students answer each item of the list with one of those options, its categories (up to 12), and each item starts with the position of its right category, e.g. `(2)` for the second one. A matrix has up to 26 items, which students see in a table with a row per item, lettered a, b, c..., so `4.c` is the item c of the question 4, or in a list on a narrow screen, e.g. a phone:
+* A list with the `items` style right after a list of options that start with `( )` is a matrix: students answer each item of the list with one of those options, its categories (up to 12), and each item starts with the position of its right category, e.g. `(2)` for the second one. The list may be unordered (`-`) or ordered (`.`, or `1.`, `2.`, `3.`), with the same mark in all of its items: AsciiDoc takes the items of another mark as a list inside the item before them, and VygOJ leaves the question out. A matrix has up to 26 items, which students see in a table with a row per item, lettered a, b, c..., so `4.c` is the item c of the question 4, or in a list on a narrow screen, e.g. a phone:
 +
 [source,asciidoc]
 ----
@@ -618,8 +618,8 @@ Un archivo abierto tiene un cursor de lectura y otro de escritura.
 - ( ) O(n)
 
 [items]
-- (1) Leer el elemento i [[read]]
-- (2) Insertar al inicio [[insert]]
+. (1) [[read]] Leer el elemento i
+. (2) Insertar al inicio [[insert]]
 ----
 * A checklist is a multiple selection: students answer each item with Yes or No, and the right answer is Yes for the checked items, `[x]`, and No for the others, `[ ]`. For other answers, e.g. True or False, write a matrix:
 +
@@ -631,7 +631,7 @@ Un archivo abierto tiene un cursor de lectura y otro de escritura.
 - [x] printf() [[printf]]
 - [ ] strtok() [[strtok]]
 ----
-* A question with several lists, fields, or items names each one: a list on the line before it, e.g. `[name=header]`, a field with `name=`, e.g. `number:[8,name=size]`, and an item of a matrix or a checklist with an anchor at its end, e.g. `+[[read]]+`. VygOJ keeps the answers by these names. An item of a matrix without a name takes its position (1, 2, 3...), so moving it would give its answers to another item:
+* A question with several lists, fields, or items names each one: a list on the line before it, e.g. `[name=header]`, a field with `name=`, e.g. `number:[8,name=size]`, and an item of a matrix or a checklist with an anchor at its start (before or after its category) or at its end, but not both, e.g. `+[[read]]+`. VygOJ keeps the answers by these names. An item of a matrix without a name takes its position (1, 2, 3...), so moving it would give its answers to another item:
 +
 [source,asciidoc]
 ----

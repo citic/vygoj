@@ -2140,6 +2140,25 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The question %(question)s was left out: an item of its matrix has a list "
+"inside it: start all of its items with the same mark, e.g. -, ., or 1., "
+"2., 3., since AsciiDoc nests the items of another mark in the item before"
+" them"
+msgstr ""
+"Se omitió la pregunta %(question)s: un ítem de su matriz tiene una lista "
+"dentro: inicie todos sus ítems con la misma marca, p. ej. -, ., o 1., 2., "
+"3., pues AsciiDoc anida los ítems de otra marca en el ítem anterior"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: an item of its matrix has several"
+" names: write its name once, at its start or at its end, e.g. [[read]]"
+msgstr ""
+"Se omitió la pregunta %(question)s: un ítem de su matriz tiene varios "
+"nombres: escriba su nombre una vez, al inicio o al final, p. ej. [[read]]"
+
+#, python-format
+msgid ""
 "The question %(question)s was left out: another question of the page has "
 "its id"
 msgstr "Se omitió la pregunta %(question)s: otra pregunta de la página tiene su id"

@@ -72,6 +72,21 @@ def place_banks(content: str, token: str, banks: list) -> tuple:
             parts.append(html)
     return parts, placed
 
+def names_mistake(names: list) -> tuple | None:
+    """ Return the first mistake of the given names of the items of a question, as the code and
+    the parameters of its warning, without the question, or None if they have none: too many
+    items, items without names, or names that are not valid or are repeated """
+    if len(names) > MAX_ITEMS:
+        return 'too_many_items', {'count': MAX_ITEMS}
+    if None in names:
+        return 'unnamed_items', {}
+    for index, name in enumerate(names):
+        if not NAME_PATTERN.fullmatch(name):
+            return 'invalid_item_name', {'name': name}
+        if name in names[:index]:
+            return 'repeated_item', {'name': name}
+    return None
+
 class QuestionReader:
     """ Reads the banks of questions of a page from the JSON of questions_block.rb, and adds the
     warnings of their mistakes to the page """
@@ -189,31 +204,27 @@ class QuestionReader:
         single choices, fields, and items of matrices, in order, or None with a warning if they
         are not valid or too many. The only item of a question may have no name: it takes the one
         of the question. Several need names, unique in it, and an item of a matrix without name
-        takes its position in the matrix (1, 2, 3...) """
+        takes its position in the matrix (1, 2, 3...); one with several names is a mistake """
         names = []
         for part in parts:
             if 'choice' in part:
                 names.append(part['name'])
             elif 'matrix' in part or 'checks' in part:
                 items = part['matrix']['items'] if 'matrix' in part else part['checks']
-                names += [item['name'] or str(position) for position, item in enumerate(items, 1)]
+                if any(len(item['names']) > 1 for item in items):
+                    self.page.add_warning('several_item_names', {'question': question})
+                    return None
+                names += [(item['names'] or [str(position)])[0]
+                    for position, item in enumerate(items, 1)]
             else:
                 names += [field['attributes'].get('name') for field in part['fields']]
-        if len(names) > MAX_ITEMS:
-            self.page.add_warning('too_many_items', {'question': question, 'count': MAX_ITEMS})
-            return None
         if len(names) == 1 and names[0] is None:
             return [question]
-        if None in names:
-            self.page.add_warning('unnamed_items', {'question': question})
+        mistake = names_mistake(names)
+        if mistake:
+            code, params = mistake
+            self.page.add_warning(code, {'question': question, **params})
             return None
-        for index, name in enumerate(names):
-            if not NAME_PATTERN.fullmatch(name):
-                self.page.add_warning('invalid_item_name', {'question': question, 'name': name})
-                return None
-            if name in names[:index]:
-                self.page.add_warning('repeated_item', {'question': question, 'name': name})
-                return None
         return names
 
     def read_choice(self, question: vyg.Question, name: str, options: list, survey: bool) -> bool:
@@ -238,29 +249,12 @@ class QuestionReader:
     def read_matrix(self, question: vyg.Question, part: dict, names: list, survey: bool) -> bool:
         """ Add the matrix or multiple selection of the given part to the question, of a survey or
         not, with the first names of the given ones, which it takes, or return False with a
-        warning if it has mistakes: categories without the mark ( ), or with (x), items without
-        their right category, or with one in a survey, or too many items or categories """
-        if 'checks' in part:
-            items = part['checks']
-            categories = None
-            if not all(item['checkbox'] is True for item in items):
-                self.page.add_warning('unmarked_options', {'question': question.name})
-                return False
-            rights = [YES if item['checked'] is True else NO for item in items]
-        else:
-            items = part['matrix']['items']
-            options = part['matrix']['categories']
-            if not options or any(option['mark'] != WRONG_MARK for option in options):
-                self.page.add_warning('matrix_categories', {'question': question.name})
-                return False
-            categories = [self.clean_text(option['html']) for option in options]
-            rights = [int(item['key']) if item['key'] else None for item in items]
-            if not survey and not all(right and right <= len(categories) for right in rights):
-                self.page.add_warning('matrix_answers', {'question': question.name})
-                return False
-        if survey and any(item.get('checked') or item.get('key') for item in items):
-            self.page.add_warning('survey_answers', {'question': question.name})
+        warning if it has mistakes (matrix_answers()), or too many items or categories """
+        answers = self.matrix_answers(question.name, part, survey)
+        if answers is None:
             return False
+        categories, rights = answers
+        items = part['checks'] if 'checks' in part else part['matrix']['items']
         if len(items) > MAX_MATRIX_ITEMS or len(categories or ()) > MAX_CATEGORIES:
             self.page.add_warning('large_matrix', {'question': question.name,
                 'items': MAX_MATRIX_ITEMS, 'categories': MAX_CATEGORIES})
@@ -269,6 +263,37 @@ class QuestionReader:
             categories, [None] * len(items) if survey else rights,
             [self.clean_text(item['feedback']) for item in items])
         return True
+
+    def matrix_answers(self, question: str, part: dict, survey: bool) -> tuple | None:
+        """ Return the categories of the matrix or multiple selection of the given part of the
+        question of the given name, of a survey or not (None for yes and no), and the positions of
+        the right categories of its items, or None with a warning if it has mistakes: lists inside
+        its items (other marks), items of checklists without boxes, categories without the mark
+        ( ), or with (x), items without their right category, or with one in a survey """
+        items = part['checks'] if 'checks' in part else part['matrix']['items']
+        if any(item['nested_list'] for item in items):
+            self.page.add_warning('nested_items', {'question': question})
+            return None
+        if 'checks' in part:
+            if not all(item['checkbox'] is True for item in items):
+                self.page.add_warning('unmarked_options', {'question': question})
+                return None
+            categories = None
+            rights = [YES if item['checked'] is True else NO for item in items]
+        else:
+            options = part['matrix']['categories']
+            if not options or any(option['mark'] != WRONG_MARK for option in options):
+                self.page.add_warning('matrix_categories', {'question': question})
+                return None
+            categories = [self.clean_text(option['html']) for option in options]
+            rights = [int(item['key']) if item['key'] else None for item in items]
+            if not survey and not all(right and right <= len(categories) for right in rights):
+                self.page.add_warning('matrix_answers', {'question': question})
+                return None
+        if survey and any(item.get('checked') or item.get('key') for item in items):
+            self.page.add_warning('survey_answers', {'question': question})
+            return None
+        return categories, rights
 
     def item_text(self, data: dict) -> dict:
         """ Return the text of an option or of an item of a matrix of the given data, cleaned: its
