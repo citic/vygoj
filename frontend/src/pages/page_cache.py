@@ -9,7 +9,8 @@ repo are next to its clone (CourseRepo.cache_folder()), named after their hash
 
     user/<username>/cache/<repo>/<hash>.html       # HTML of asciidoctor, not sanitized, with
                                                    # its banks of questions in JSON before it
-    user/<username>/cache/<repo>/<hash>.rejected   # empty: asciidoctor rejected the page
+    user/<username>/cache/<repo>/<hash>.rejected   # asciidoctor rejected the page: why, e.g.
+                                                   # slow (ConversionError)
 
 The hash depends on the tree of the folder of the file of the page in git, which changes when
 any file inside it changes, so a change of a page, or of a file that it includes, converts again
@@ -30,7 +31,7 @@ import time
 from flask import current_app as app
 
 import vyg
-from content.document import converter_hash, read_html
+from content.document import INVALID, REJECTED_REASONS, converter_hash, read_html
 from content.material_folder import MaterialFolder
 from pages.question_reader import QUESTIONS_EXTENSION
 from repos.disk_space import disk_low
@@ -91,19 +92,38 @@ class PageCache:
                 self.folder)
             return None
 
-    def rejected(self, conversion_hash: str) -> bool:
-        """ True if asciidoctor rejected the page of the conversion """
-        return os.path.isfile(self.path(conversion_hash, REJECTED_EXTENSION))
+    def rejected(self, conversion_hash: str) -> str | None:
+        """ Return why asciidoctor rejected the page of the conversion (REJECTED_REASONS), or None
+        if the cache does not know that it rejected it """
+        try:
+            with open(self.path(conversion_hash, REJECTED_EXTENSION), 'rb') as file:
+                reason = file.read(16).decode(errors='replace')
+        except FileNotFoundError:
+            return None
+        except OSError:
+            logger.exception('could not read the conversion %s of %s', conversion_hash,
+                self.folder)
+            return None
+        return reason if reason in REJECTED_REASONS else INVALID
 
     def has(self, conversion_hash: str) -> bool:
         """ True if the cache has the HTML of the conversion, or knows that it was rejected """
-        return (os.path.isfile(self.path(conversion_hash, HTML_EXTENSION))
-            or self.rejected(conversion_hash))
+        return any(os.path.isfile(self.path(conversion_hash, extension))
+            for extension in (HTML_EXTENSION, REJECTED_EXTENSION))
 
-    def store(self, conversion_hash: str, html: str | None):
-        """ Keep the HTML of the conversion, or that asciidoctor rejected its page (None), unless
-        the disk of DATA_FOLDER is low (disk_low()). Two processes that keep the same conversion
-        leave one of them. Errors go to the log: the page is converted again when it is used """
+    def store(self, conversion_hash: str, html: str):
+        """ Keep the HTML of the conversion (write()) """
+        self.write(conversion_hash, HTML_EXTENSION, html)
+
+    def reject(self, conversion_hash: str, reason: str):
+        """ Keep that asciidoctor rejected the page of the conversion, and why (REJECTED_REASONS),
+        so it is not converted again (write()) """
+        self.write(conversion_hash, REJECTED_EXTENSION, reason)
+
+    def write(self, conversion_hash: str, extension: str, content: str):
+        """ Keep the file of the conversion with the given extension and content, unless the disk
+        of DATA_FOLDER is low (disk_low()). Two processes that keep the same conversion leave one
+        of them. Errors go to the log: the page is converted again when it is used """
         if disk_low():
             return
         temporary = None
@@ -112,9 +132,8 @@ class PageCache:
             with tempfile.NamedTemporaryFile(dir=self.folder, prefix=TEMPORARY_PREFIX,
                     delete=False) as file:
                 temporary = file.name
-                file.write((html or '').encode())
-            os.replace(temporary, self.path(conversion_hash,
-                REJECTED_EXTENSION if html is None else HTML_EXTENSION))
+                file.write(content.encode())
+            os.replace(temporary, self.path(conversion_hash, extension))
         except OSError:
             logger.exception('could not keep the conversion %s in %s', conversion_hash,
                 self.folder)

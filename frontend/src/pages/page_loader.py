@@ -9,7 +9,7 @@ import urllib.parse
 from flask import current_app as app
 
 import vyg
-from content.document import (FORMATS, ConversionError, convert_asciidoc, convert_file,
+from content.document import (FAILED, FORMATS, ConversionError, convert_asciidoc, convert_file,
     heading_levels, renumber_headings, take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
@@ -120,7 +120,7 @@ class PageLoader:
         """ Return the HTML of the file of the given name of the folder of the page (a normal path
         in the repo of its course), not sanitized, after its questions in AsciiDoc
         (questions_block.rb), or an empty text with a warning for the professor if its format is
-        not one of FORMATS, it does not exist, it cannot be loaded, or asciidoctor cannot convert
+        not one of FORMATS, it does not exist, it cannot be loaded, or asciidoctor does not convert
         it. The files of its folder are its images, videos, and the files that it includes. Raise
         GitError if git fails """
         extension = posixpath.splitext(name)[1][1:]
@@ -136,36 +136,40 @@ class PageLoader:
         # A larger file or a symbolic link gets its own warning
         if not folder.loadable(name, max_size):
             return ''
-        if extension == 'adoc':
-            content = PageLoader.convert_asciidoc(page, folder, name)
-        else:
-            content = convert_file(folder, name, max_size, app.config['MAX_PROBLEM_SIZE'])
-        if content is None:
-            page.add_warning('page_failed', {'file': page.file})
-        return content or ''
+        max_folder_size = app.config['MAX_PROBLEM_SIZE']
+        if extension != 'adoc':
+            return convert_file(folder, name, max_size, max_folder_size)
+        try:
+            return PageLoader.convert_asciidoc(page, folder, name)
+        except ConversionError as error:
+            page.add_warning(*error.warning(page.file, 'page_failed', max_folder_size))
+            return ''
 
     @staticmethod
-    def convert_asciidoc(page: vyg.Page, folder: MaterialFolder, name: str) -> str | None:
+    def convert_asciidoc(page: vyg.Page, folder: MaterialFolder, name: str) -> str:
         """ Return the HTML of the AsciiDoc file of the given name of the folder of the page, from
         the cache of converted pages of its repo (page_cache.py), or else converted by asciidoctor
-        and kept there, or None if asciidoctor rejects it or cannot convert it. A page that
-        asciidoctor rejected is not converted again until its folder or the converter change.
-        Raise GitError if git fails """
+        and kept there. A page that asciidoctor rejected, e.g. it took too long, is not converted
+        again until its folder or the converter change. Raise ConversionError if asciidoctor
+        rejects it or cannot convert it, or GitError if git fails """
         cache = PageCache.of(page.get_course())
         conversion_hash = page_conversion_hash(folder, name)
         if conversion_hash is None:
-            return None
+            raise ConversionError(FAILED)
         content = cache.read(conversion_hash)
-        if content is not None or cache.rejected(conversion_hash):
+        if content is not None:
             return content
+        reason = cache.rejected(conversion_hash)
+        if reason:
+            raise ConversionError(reason)
         try:
             content = convert_asciidoc(folder, name, app.config['MAX_STATEMENT_SIZE'],
                 app.config['MAX_PROBLEM_SIZE'], PAGE_EXTENSIONS)
         except ConversionError as error:
-            # A failure that may not repeat, e.g. a timeout of a busy server, is not kept
+            # A failure that may not repeat, e.g. asciidoctor is not installed, is not kept
             if error.rejected:
-                cache.store(conversion_hash, None)
-            return None
+                cache.reject(conversion_hash, error.reason)
+            raise
         cache.store(conversion_hash, content)
         return content
 

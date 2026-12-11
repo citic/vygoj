@@ -224,6 +224,18 @@ SAMPLE_FILES = {
 }
 SAMPLE_COURSE = 'CI0112'
 
+# Errors of Ruby when the memory of asciidoctor runs out (ASCIIDOCTOR_MAX_MEMORY)
+MEMORY_ERRORS = b'failed to allocate memory\n  Use --trace to show backtrace\n'
+
+def stop_asciidoctor(error: Exception = None, stderr: bytes = b''):
+    """ Return a function in the place of run_bounded() for asciidoctor that raises the given
+    error, or else ends with the given errors and the exit status 1 """
+    def run_bounded(command, *_args):
+        if error:
+            raise error
+        return subprocess.CompletedProcess(command, 1, b'', stderr)
+    return run_bounded
+
 def git(folder: str, *args, stdin: str = None) -> str:
     """ Run a git command of the tests in the folder, with the given standard input, without the
     git config of the developer, and return its output """

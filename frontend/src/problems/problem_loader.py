@@ -14,7 +14,8 @@ from flask import current_app as app
 
 import vyg
 from config_file import MAX_SIZE as MAX_CONFIG_SIZE, ConfigError, find as find_config
-from content.document import FORMATS, convert_file, renumber_headings, take_title
+from content.document import (FORMATS, ConversionError, convert_file, renumber_headings,
+    take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
 from problems.problem_config import (DEFAULT_TEST, PROBLEM_FIELDS, SOLUTION_TEST_FIELDS,
@@ -172,7 +173,7 @@ class ProblemLoader:
         """ Load the problem statement from the first loadable HTML, Asciidoc, or Markdown file,
         in that order (FORMATS). A folder may have the statement in several formats (e.g. the
         Asciidoc source and the HTML generated from it), so only one file is shown, not all of
-        them. A file that Asciidoctor cannot convert gives an empty statement and a warning for
+        them. A file that Asciidoctor does not convert gives an empty statement and a warning for
         the professor """
         if problem.statement:
             return
@@ -182,12 +183,20 @@ class ProblemLoader:
             # Sorted, so the chosen file does not depend on the order of the entries
             for name in sorted(name for name in names if name.endswith(f'.{extension}')):
                 if folder.loadable(name, max_size):
-                    statement = convert_file(folder, name, max_size,
-                        app.config['MAX_PROBLEM_SIZE'])
-                    if statement is None:
-                        problem.add_warning('statement_failed', {'file': name})
-                    problem.statement = statement or ''
+                    problem.statement = ProblemLoader.convert_statement(problem, folder, name)
                     return
+
+    @staticmethod
+    def convert_statement(problem: vyg.Problem, folder: MaterialFolder, name: str) -> str:
+        """ Return the HTML of the statement of the given name of the folder of the problem, or
+        an empty text with a warning for the professor if asciidoctor does not convert it """
+        max_folder_size = app.config['MAX_PROBLEM_SIZE']
+        try:
+            return convert_file(folder, name, app.config['MAX_STATEMENT_SIZE'],
+                max_folder_size) or ''
+        except ConversionError as error:
+            problem.add_warning(*error.warning(name, 'statement_failed', max_folder_size))
+            return ''
 
     @staticmethod
     def load_initial_code(problem: vyg.Problem, folder: MaterialFolder):

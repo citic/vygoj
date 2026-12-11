@@ -13,7 +13,7 @@ import time
 from flask import current_app as app
 
 import vyg
-from content.document import convert_asciidoc_files, read_html, write_folder
+from content.document import LARGE, convert_asciidoc_files, read_html, write_folder
 from content.material_folder import MaterialFolder
 from courses.repo_course import parse_courses
 from pages.page_cache import PAGE_EXTENSIONS, PageCache, page_conversion_hash
@@ -84,11 +84,14 @@ def convert_pages(cache: PageCache, pages: dict, deadline: float) -> int:
     while pending and deadline > time.monotonic():
         with tempfile.TemporaryDirectory() as root:
             hashes = write_batch(root, pending)
-            for path, html_file in convert_asciidoc_files(root, list(hashes), deadline,
+            for path, html_file, reason in convert_asciidoc_files(root, list(hashes), deadline,
                     PAGE_EXTENSIONS):
                 html = html_file and read_html(html_file, app.config['MAX_PROBLEM_SIZE'])
-                cache.store(hashes[path], html)
-                converted += html is not None
+                if html is None:
+                    cache.reject(hashes[path], reason or LARGE)
+                else:
+                    cache.store(hashes[path], html)
+                    converted += 1
     return converted
 
 def write_batch(root: str, pending: list) -> dict:

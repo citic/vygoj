@@ -8,7 +8,7 @@ import vyg
 # problem_config.py) or of a page (page_loader.py, and its questions, question_reader.py), shown to
 # the professor of the course. Their parameters are the name of the file, the field, the number of
 # the test case or of the bank of questions (from 1), the id of the question, the kind of value
-# expected, or the error found
+# expected, the error found, or a limit (size, seconds)
 WARNING_TEXTS = {
     'big_test': lazy_gettext('The test case %(test)s has more than %(size)s bytes, which slows '
         'down the runs and the page of the problem: prefer smaller test cases'),
@@ -16,6 +16,9 @@ WARNING_TEXTS = {
         'must have exactly one right option, marked (x)'),
     'choose_too_large': lazy_gettext('The bank of questions %(bank)s chooses %(choose)s questions, '
         'but it has %(count)s valid ones, so each student gets all of them'),
+    'conversion_memory': lazy_gettext('%(file)s was not converted to HTML, so it is empty: '
+        'asciidoctor needs more than %(size)s bytes of memory for it. Check that its include:: '
+        'and attributes do not repeat a text too many times'),
     'empty_bank': lazy_gettext('The bank of questions %(bank)s has no valid questions, so it was '
         'left out: start each question with a block with an id, e.g. [[cursor_count]]'),
     'fixed_field': lazy_gettext('%(file)s: ignored the field %(field)s, which the course sets'),
@@ -47,6 +50,8 @@ WARNING_TEXTS = {
     'long_initial_code': lazy_gettext('The file %(file)s of the initial code of %(language)s has '
         'more than %(size)s bytes, the most of a file of a solution, so nobody can run the '
         'problem'),
+    'large_conversion': lazy_gettext('%(file)s was not converted to HTML, so it is empty: its '
+        'HTML, with the files that it includes, would be larger than %(size)s bytes'),
     'missing_output': lazy_gettext('%(file)s has no output file in the tests folder, so its test '
         'case was skipped'),
     'missing_page_file': lazy_gettext('%(file)s does not exist, so the page is empty'),
@@ -81,6 +86,9 @@ WARNING_TEXTS = {
         'solutions have only the files that their language takes (e.g. .c and .h in C, and one '
         '.ale file in Alecci), named with letters without accents, digits, _, and -, and no '
         'folders'),
+    'slow_conversion': lazy_gettext('%(file)s was not converted to HTML, so it is empty: '
+        'asciidoctor takes more than %(seconds)s seconds for it. Check that its include:: and '
+        'attributes do not repeat a text too many times'),
     'solution_tests_without_tests': lazy_gettext('%(file)s: ignored minSolutionTests, because '
         'students write test cases only in problems with test cases'),
     'statement_failed': lazy_gettext('%(file)s could not be converted to HTML, so the problem has '

@@ -98,12 +98,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `document.py`: `convert_file()`, the HTML of a file in AsciiDoc (`convert_asciidoc()`:
     `asciidoctor` in a temporary folder with the files of its folder, `write_folder()`, with the
     extension `mermaid_block.rb`, which keeps the `[mermaid]` blocks for the browser, and the ones
-    of the caller, e.g. `questions_block.rb` of pages; its HTML bounded, and `ConversionError`
-    tells a rejected file from a failure that may not repeat), Markdown, or HTML;
-    `convert_asciidoc_files()`, several files in one process of `asciidoctor`;
-    `converter_hash()`, the hash of its options and extensions; `take_title()`,
-    `heading_levels()`, and `renumber_headings()`; and `CONTENT_SCRIPTS`, the scripts of the
-    pages that show it.
+    of the caller, e.g. `questions_block.rb` of pages; its time, memory (`ulimit -v` in `sh`,
+    only in Linux), and HTML bounded, and `ConversionError` tells why it did not convert a file:
+    the reasons that it rejects, which would repeat, and their warnings for the professor, or a
+    failure that may not repeat), Markdown, or HTML; `convert_asciidoc_files()`, several files in
+    one process of `asciidoctor`, with the time of one file for each process; `converter_hash()`,
+    the hash of its options, limits, and extensions; `take_title()`, `heading_levels()`, and
+    `renumber_headings()`; and `CONTENT_SCRIPTS`, the scripts of the pages that show it.
   - `material_cache.py`: `MaterialCache`, the loaded problems and pages of each worker, which drops
     the least recently used ones beyond `MAX_LOADED_MATERIALS_SIZE` bytes.
   - `material_warnings.py`: the texts of the warnings of problems and pages for their professor.
@@ -120,7 +121,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `page_cache.py`: `PageCache`, the pages in AsciiDoc of each professor repo converted by
     `asciidoctor`, not sanitized, in `DATA_FOLDER/user/<username>/cache/<repo>/`, named after the
     hash of their conversion (`page_conversion_hash()`: the tree of the folder of the page in
-    git, its file, the limits, and `converter_hash()`), and the pages that it rejected.
+    git, its file, the limits, and `converter_hash()`), and the pages that it rejected, and
+    why.
   - `page_conversion.py`: `prepare_pages()`, which the pull job runs: the pages of the new commit
     that the cache does not have, converted in one process of `asciidoctor` (in batches of
     folders bounded by `MAX_PROBLEM_SIZE`), and the cleanup of the conversions that neither the

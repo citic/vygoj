@@ -104,6 +104,34 @@ msgstr "Se ignoró %(file)s porque debe ser un objeto de campos"
 
 #, python-format
 msgid ""
+"%(file)s was not converted to HTML, so it is empty: asciidoctor needs "
+"more than %(size)s bytes of memory for it. Check that its include:: and "
+"attributes do not repeat a text too many times"
+msgstr ""
+"%(file)s no se convirtió a HTML, así que está vacío: asciidoctor necesita "
+"más de %(size)s bytes de memoria para hacerlo. Revise que sus include:: y "
+"atributos no repitan un texto demasiadas veces"
+
+#, python-format
+msgid ""
+"%(file)s was not converted to HTML, so it is empty: asciidoctor takes "
+"more than %(seconds)s seconds for it. Check that its include:: and "
+"attributes do not repeat a text too many times"
+msgstr ""
+"%(file)s no se convirtió a HTML, así que está vacío: asciidoctor tarda "
+"más de %(seconds)s segundos en hacerlo. Revise que sus include:: y "
+"atributos no repitan un texto demasiadas veces"
+
+#, python-format
+msgid ""
+"%(file)s was not converted to HTML, so it is empty: its HTML, with the "
+"files that it includes, would be larger than %(size)s bytes"
+msgstr ""
+"%(file)s no se convirtió a HTML, así que está vacío: su HTML, con los "
+"archivos que incluye, tendría más de %(size)s bytes"
+
+#, python-format
+msgid ""
 "%(file)s: ignored %(test)s of tests, which must be default or numbers of "
 "test cases, e.g. \"004\" or \"2,4,10:15,20:\""
 msgstr ""
@@ -1316,7 +1344,9 @@ msgstr "Quitar la contraseña"
 msgid ""
 "Removed the banks of questions inside other banks (%(count)s): close each"
 " bank before the next one"
-msgstr "Se eliminaron los bancos de preguntas dentro de otros bancos (%(count)s): cierre cada banco antes del siguiente"
+msgstr ""
+"Se eliminaron los bancos de preguntas dentro de otros bancos (%(count)s):"
+" cierre cada banco antes del siguiente"
 
 msgid "Reports"
 msgstr "Reportes"
@@ -1667,19 +1697,26 @@ msgstr "El backend reportó un %(limit)s inválido."
 msgid ""
 "The bank of questions %(bank)s chooses %(choose)s questions, but it has "
 "%(count)s valid ones, so each student gets all of them"
-msgstr "El banco de preguntas %(bank)s elige %(choose)s preguntas, pero tiene %(count)s válidas, por eso cada estudiante recibe todas"
+msgstr ""
+"El banco de preguntas %(bank)s elige %(choose)s preguntas, pero tiene "
+"%(count)s válidas, por eso cada estudiante recibe todas"
 
 #, python-format
 msgid ""
 "The bank of questions %(bank)s has no valid questions, so it was left "
 "out: start each question with a block with an id, e.g. [[cursor_count]]"
-msgstr "El banco de preguntas %(bank)s no tiene preguntas válidas, por eso se omitió: inicie cada pregunta con un bloque con id, p. ej. [[cursor_count]]"
+msgstr ""
+"El banco de preguntas %(bank)s no tiene preguntas válidas, por eso se "
+"omitió: inicie cada pregunta con un bloque con id, p. ej. "
+"[[cursor_count]]"
 
 #, python-format
 msgid ""
 "The bank of questions %(bank)s: ignored %(name)s=%(value)s, which must be"
 " %(kind)s"
-msgstr "El banco de preguntas %(bank)s: se ignoró %(name)s=%(value)s, que debe ser %(kind)s"
+msgstr ""
+"El banco de preguntas %(bank)s: se ignoró %(name)s=%(value)s, que debe "
+"ser %(kind)s"
 
 msgid "The browser blocked the clipboard. Use Ctrl+X, Ctrl+C or Ctrl+V."
 msgstr "El navegador bloqueó el portapapeles. Use Ctrl+X, Ctrl+C o Ctrl+V."
@@ -1928,49 +1965,65 @@ msgstr "Se omitió la pregunta %(question)s: otra pregunta de la página tiene s
 msgid ""
 "The question %(question)s was left out: each list of options must have "
 "exactly one right option, marked (x)"
-msgstr "Se omitió la pregunta %(question)s: cada lista de opciones debe tener exactamente una opción correcta, marcada (x)"
+msgstr ""
+"Se omitió la pregunta %(question)s: cada lista de opciones debe tener "
+"exactamente una opción correcta, marcada (x)"
 
 #, python-format
 msgid ""
 "The question %(question)s was left out: every option of its list must "
 "start with ( ) or (x)"
-msgstr "Se omitió la pregunta %(question)s: cada opción de su lista debe iniciar con ( ) o (x)"
+msgstr ""
+"Se omitió la pregunta %(question)s: cada opción de su lista debe iniciar "
+"con ( ) o (x)"
 
 #, python-format
 msgid ""
 "The question %(question)s was left out: it has nothing to answer, e.g. a "
 "list of options that start with ( ) or (x)"
-msgstr "Se omitió la pregunta %(question)s: no tiene nada que responder, p. ej. una lista de opciones que inicien con ( ) o (x)"
+msgstr ""
+"Se omitió la pregunta %(question)s: no tiene nada que responder, p. ej. "
+"una lista de opciones que inicien con ( ) o (x)"
 
 #, python-format
 msgid ""
 "The question %(question)s was left out: it has several lists of options "
 "named %(name)s"
-msgstr "Se omitió la pregunta %(question)s: tiene varias listas de opciones llamadas %(name)s"
+msgstr ""
+"Se omitió la pregunta %(question)s: tiene varias listas de opciones "
+"llamadas %(name)s"
 
 #, python-format
 msgid ""
 "The question %(question)s was left out: it has several lists of options, "
 "so each one needs a name, e.g. [name=moves] on the line before it"
-msgstr "Se omitió la pregunta %(question)s: tiene varias listas de opciones, por eso cada una necesita un nombre, p. ej. [name=moves] en la línea anterior"
+msgstr ""
+"Se omitió la pregunta %(question)s: tiene varias listas de opciones, por "
+"eso cada una necesita un nombre, p. ej. [name=moves] en la línea anterior"
 
 #, python-format
 msgid ""
 "The question %(question)s was left out: its id must have up to 64 letters"
 " without accents, digits, _, +, or -"
-msgstr "Se omitió la pregunta %(question)s: su id debe tener hasta 64 letras sin tildes, dígitos, _, + o -"
+msgstr ""
+"Se omitió la pregunta %(question)s: su id debe tener hasta 64 letras sin "
+"tildes, dígitos, _, + o -"
 
 #, python-format
 msgid ""
 "The question %(question)s was left out: the name %(name)s of a list of "
 "options must have up to 64 letters without accents, digits, _, +, or -"
-msgstr "Se omitió la pregunta %(question)s: el nombre %(name)s de una lista de opciones debe tener hasta 64 letras sin tildes, dígitos, _, + o -"
+msgstr ""
+"Se omitió la pregunta %(question)s: el nombre %(name)s de una lista de "
+"opciones debe tener hasta 64 letras sin tildes, dígitos, _, + o -"
 
 #, python-format
 msgid ""
 "The question %(question)s: ignored its points, which its bank sets: put "
 "the questions of other points in another bank"
-msgstr "La pregunta %(question)s: se ignoraron sus puntos, que los define su banco: ponga las preguntas de otros puntos en otro banco"
+msgstr ""
+"La pregunta %(question)s: se ignoraron sus puntos, que los define su "
+"banco: ponga las preguntas de otros puntos en otro banco"
 
 msgid ""
 "The report of the start could not be read: start the frontend again with "

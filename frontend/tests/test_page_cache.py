@@ -1,10 +1,12 @@
 """ The pages of courses converted by asciidoctor and kept in the disk (src/pages/page_cache.py):
 the hash of each conversion, the pages that workers convert and read, the ones that asciidoctor
-rejects, and the conversion of the pages of each pull in one process, with the cleanup of the
-conversions that no version in use needs (src/pages/page_conversion.py) """
+rejects, and why, e.g. they take too long or too much memory, and the conversion of the pages of
+each pull in one process, with the cleanup of the conversions that no version in use needs
+(src/pages/page_conversion.py) """
 import os
 import shutil
 import subprocess
+import sys
 import time
 
 import pytest
@@ -70,6 +72,12 @@ def extensions(names: list) -> list:
     """ Return the extensions of the given names of files, sorted """
     return sorted(name.rpartition('.')[2] for name in names)
 
+def rejections(data_folder) -> list:
+    """ Return why asciidoctor rejected the pages of the sample repo that it rejected, sorted """
+    folder = data_folder / 'user' / 'prof' / 'cache' / 'courses'
+    return sorted((folder / name).read_text() for name in cache_files(data_folder)
+        if name.endswith('.rejected'))
+
 def prepare(course_repo, deadline: float = None) -> int:
     """ Convert the pages of the last commit of the sample repo, as a pull job does after the
     pull. Return the number of pages converted """
@@ -121,26 +129,48 @@ def test_pages_are_converted_once(teaching, course_repo, data_folder, monkeypatc
 
 @needs_asciidoctor
 def test_rejected_pages(teaching, course_repo, data_folder, monkeypatch):
-    """ A page that asciidoctor rejects is not converted again until its folder changes, and
-    shows the same warning to its professor. A failure that may not repeat, e.g. a timeout, is
-    not kept """
+    """ A page that asciidoctor rejects, e.g. it is not UTF-8 or it takes too long, is not
+    converted again until its folder changes, and shows the same warning to its professor, which
+    tells why. A failure that may not repeat, e.g. asciidoctor is not installed, is not kept """
     course_repo.commit({ 'intro/_lessons/cursors.adoc': b'= Cursors\n\n\xff\xfe\n' })
-    warning = 'cursors.adoc could not be converted to HTML'
-    assert warning in teaching.get('/page/CI0112/cursors').text
-    assert extensions(cache_files(data_folder)) == ['rejected']
+    invalid = 'cursors.adoc could not be converted to HTML'
+    slow = 'cursors.adoc was not converted to HTML, so it is empty: asciidoctor takes more than'
+    assert invalid in teaching.get('/page/CI0112/cursors').text
+    assert rejections(data_folder) == ['invalid']
     MaterialCache.clear()
-    def timeout(command, _env, seconds, _max_output):
-        raise subprocess.TimeoutExpired(command, seconds)
     with monkeypatch.context() as patch:
         patch.setattr(document, 'run_bounded', no_asciidoctor)
-        assert warning in teaching.get('/page/CI0112/cursors').text
-        patch.setattr(document, 'run_bounded', timeout)
-        course_repo.commit({ 'intro/_lessons/cursors.adoc': '= Cursors\n\nIn time.\n' })
-        assert warning in teaching.get('/page/CI0112/cursors').text
-        assert extensions(cache_files(data_folder)) == ['rejected']
+        assert invalid in teaching.get('/page/CI0112/cursors').text
+        patch.setattr(document, 'run_bounded',
+            support.stop_asciidoctor(subprocess.TimeoutExpired('asciidoctor', 30)))
+        course_repo.commit({ 'intro/_lessons/cursors.adoc': '= Cursors\n\nSlow.\n' })
+        assert slow in teaching.get('/page/CI0112/cursors').text
+        MaterialCache.clear()
+        patch.setattr(document, 'run_bounded', no_asciidoctor)
+        assert slow in teaching.get('/page/CI0112/cursors').text
+        assert rejections(data_folder) == ['invalid', 'slow']
+        patch.setattr(document, 'run_bounded',
+            support.stop_asciidoctor(FileNotFoundError('asciidoctor')))
+        course_repo.commit({ 'intro/_lessons/cursors.adoc': '= Cursors\n\nInstalled.\n' })
+        assert invalid in teaching.get('/page/CI0112/cursors').text
+        assert rejections(data_folder) == ['invalid', 'slow']
     MaterialCache.clear()
-    assert 'In time.' in teaching.get('/page/CI0112/cursors').text
-    assert extensions(cache_files(data_folder)) == ['html', 'rejected']
+    assert 'Installed.' in teaching.get('/page/CI0112/cursors').text
+    assert extensions(cache_files(data_folder)) == ['html', 'rejected', 'rejected']
+
+@pytest.mark.skipif(sys.platform != 'linux' or not shutil.which('asciidoctor'),
+    reason='only Linux limits the memory of asciidoctor')
+def test_pages_that_take_too_much_memory(teaching, course_repo, data_folder):
+    """ A page whose attributes repeat a text exponentially, which would take gigabytes of memory,
+    is rejected at once, with a warning for its professor (ASCIIDOCTOR_MAX_MEMORY) """
+    attributes = ''.join(f':a{i}: {{a{i - 1}}}{{a{i - 1}}}\n' for i in range(1, 28))
+    course_repo.commit({ 'intro/_lessons/cursors.adoc':
+        f'= Cursors\n:a0: xxxxxxxxxxxxxxxx\n{attributes}\n{{a27}}\n' })
+    started = time.monotonic()
+    page = teaching.get('/page/CI0112/cursors').text
+    assert 'asciidoctor needs more than 1073741824 bytes of memory' in page
+    assert time.monotonic() - started < document.ASCIIDOCTOR_TIMEOUT / 2
+    assert rejections(data_folder) == ['memory']
 
 @needs_asciidoctor
 def test_conversion_of_a_pull(teaching, course_repo, data_folder, monkeypatch, processes):
@@ -174,6 +204,38 @@ def test_batches_of_a_pull(course_repo, data_folder, monkeypatch, processes):
     monkeypatch.setattr(page_conversion, 'write_folder',
         lambda *args: original(*args) + app.config['MAX_PROBLEM_SIZE'])
     assert prepare(course_repo) == 3 and len(processes) == 2
+
+@needs_asciidoctor
+def test_slow_pages_of_a_pull(course_repo, data_folder, monkeypatch, processes):
+    """ Each process of asciidoctor of a pull gets ASCIIDOCTOR_TIMEOUT seconds, so a page is
+    rejected as too slow only when it takes them as the first one of its process. A process that
+    was stopped after it converted some pages keeps them but the last one, which may be half
+    written, and another process goes on with the rest. The end of the time of the job rejects
+    no page """
+    commit_pages(course_repo, PAGES[:1] + PAGES[2:3], FILES)
+    spy = document.run_bounded
+    def stop(command, env, _timeout, max_output, cwd):
+        # The first process converts two of the three pages, and then its time ends while it
+        # converts the third one, as the time of the next process
+        if not processes:
+            files = command.index('-D') + 2
+            spy(command[:files + 2], env, 60, max_output, cwd)
+        else:
+            processes.append(command)
+        raise subprocess.TimeoutExpired(command, document.ASCIIDOCTOR_TIMEOUT)
+    with monkeypatch.context() as patch:
+        patch.setattr(document, 'run_bounded', support.stop_asciidoctor(
+            subprocess.TimeoutExpired('asciidoctor', document.ASCIIDOCTOR_TIMEOUT / 2)))
+        assert prepare(course_repo, time.monotonic() + document.ASCIIDOCTOR_TIMEOUT / 2) == 0
+        assert not cache_files(data_folder)
+        patch.setattr(document, 'run_bounded', stop)
+        assert prepare(course_repo) == 1 and len(processes) == 2
+        assert extensions(cache_files(data_folder)) == ['html', 'rejected']
+        assert rejections(data_folder) == ['slow']
+    # The page that may be half written is converted the next time
+    del processes[:]
+    assert prepare(course_repo) == 1 and len(processes) == 1
+    assert extensions(cache_files(data_folder)) == ['html', 'html', 'rejected']
 
 @needs_asciidoctor
 def test_cleanup_of_a_pull(course_repo, data_folder):

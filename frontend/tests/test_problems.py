@@ -296,16 +296,22 @@ def test_mermaid_diagrams_in_asciidoc(teaching, course_repo):
     assert '<pre>graph LR\n  a --&gt; b</pre>' in statement
     assert '<pre>graph LR\n  b --&gt; c &lt;1&gt;</pre>' in statement
 
-def test_statements_that_take_too_long(teaching, course_repo, monkeypatch):
-    """ A statement that Asciidoctor does not convert in time, or an Asciidoctor that is missing,
-    leaves the problem without statement, with a warning for the professor (#180) """
-    def timeout(command, _env, seconds, _max_output):
-        raise subprocess.TimeoutExpired(command, seconds)
+@pytest.mark.parametrize('stop, warning', [
+    (support.stop_asciidoctor(subprocess.TimeoutExpired('asciidoctor', 30)),
+        'asciidoctor takes more than 30 seconds for it'),
+    (support.stop_asciidoctor(stderr=support.MEMORY_ERRORS),
+        'asciidoctor needs more than 1073741824 bytes of memory for it'),
+    (support.stop_asciidoctor(FileNotFoundError('asciidoctor')),
+        'problem.adoc could not be converted')])
+def test_statements_that_take_too_long(teaching, course_repo, monkeypatch, stop, warning):
+    """ A statement that Asciidoctor does not convert in time or with its memory, or an
+    Asciidoctor that is missing, leaves the problem without statement, with a warning for the
+    professor that tells why (#180) """
     course_repo.commit({ 'intro/echo/problem.adoc': '= Echo\n' },
         removed=('intro/echo/problem.md',))
-    monkeypatch.setattr('content.document.run_bounded', timeout)
+    monkeypatch.setattr('content.document.run_bounded', stop)
     page = teaching.get('/problem/CI0112/echo')
-    assert page.status_code == 200 and 'problem.adoc could not be converted' in page.text
+    assert page.status_code == 200 and warning in page.text
 
 def test_problem_with_an_invalid_name(teaching, course_repo):
     """ A problem whose name cannot be a ref of git shows a warning to its professor, and nobody
