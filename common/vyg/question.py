@@ -17,14 +17,16 @@ class Question(Activity, material_type='question'):
         # {'variable': name}, where students answer that variable
         self.parts = []
         # What students answer, by name, e.g. {'cursor_count': {'kind': 'choice', 'options': []}}.
-        # A single choice is one variable, named as its question if it is the only one, whose
-        # options are {'html': ..., 'blocks': ...}: the text of each one and the blocks attached to
-        # it, in the order of the page. Its value is the position of an option, from 1, as the
-        # values of an enumeration of C
+        # A variable is named as its question if it is the only one. A single choice is one
+        # variable, whose options are {'html': ..., 'blocks': ...}: the text of each one and the
+        # blocks attached to it, in the order of the page. Its value is the position of an option,
+        # from 1, as the values of an enumeration of C. A field is one variable too, of the kind
+        # number or text, whose value is the text that the student writes in it
         self.variables = {}
-        # The answer keys, the right value of each variable by name, and the explanation of the
-        # question, shown when it closes. Private, so to_json() never serializes them: they must
-        # never reach the browser
+        # The answer keys, the right value of each variable by name (the position of the right
+        # option of a single choice, or the answer key of a field, which scores the values), and
+        # the explanation of the question, shown when it closes. Private, so to_json() never
+        # serializes them: they must never reach the browser
         self._answers = {}
         self._feedback = ''
         # The explanation of each option of each single choice by name, shown when a student
@@ -44,9 +46,17 @@ class Question(Activity, material_type='question'):
         self._answers[name] = right
         self._option_feedback[name] = feedback
 
+    def add_field(self, name: str, kind: str, key):
+        """ Append a field to the text of the question: a variable of the given name and kind
+        (number or text), with the given answer key, an object whose score() scores the values of
+        students from 0 to 1, and answer() tells the right answer """
+        self.parts.append({'variable': name})
+        self.variables[name] = {'kind': kind}
+        self._answers[name] = key
+
     def right_value(self, name: str):
-        """ Return the right value of the variable of the given name, e.g. the position of the
-        right option of a single choice """
+        """ Return the right value of the variable of the given name: the position of the right
+        option of a single choice, or the answer key of a field """
         return self._answers[name]
 
     def option_feedback(self, name: str, position: int) -> str:

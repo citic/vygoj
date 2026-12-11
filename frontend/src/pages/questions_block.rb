@@ -11,20 +11,27 @@
 #
 #   [feedback]
 #   A file has a cursor for reading and another for writing.
+#
+#   [[write_cursor]]
+#   After writing `hello`, the cursor is at number:[5], and text:[rewind,similarity=80%] moves it
+#   to the start.
 #   ****
 #
 # A question starts at a block with an id ([[id]] or [#id]) and goes to the next one; the blocks
 # before the first question introduce the bank. A list whose items start with ( ) or (x) is a single
 # choice, and blocks with the feedback style explain the question, or the option they are attached
-# to (+). The extension only reads the structure: page_loader.py checks it, so the mistakes of the
-# professor become warnings that only they see.
+# to (+). The inline macros number:[...] and text:[...] in the other blocks of a question are
+# fields, which students fill in. The extension only reads the structure: page_loader.py checks
+# it, so the mistakes of the professor become warnings that only they see.
 #
 # Each bank becomes a line with a random token and its number in the HTML, e.g.
-# 3f2a...-bank-0, which the page replaces with the questions drawn for each student, and the
-# output starts with the questions in JSON between two lines with the token:
+# 3f2a...-bank-0, which the page replaces with the questions drawn for each student, and each
+# field a mark with the token and its number in its block, e.g. 3f2a...-field-0, which the page
+# replaces with an input. The output starts with the questions in JSON between two lines with the
+# token, and the fields elsewhere, which are removed, are counted (stray_fields):
 #
 #   <token>
-#   {"banks":[...],"nested":0}
+#   {"banks":[...],"nested":0,"stray_fields":0}
 #   <token>
 #   <HTML of the page>
 #
@@ -44,6 +51,7 @@ class QuestionsTree < Asciidoctor::Extensions::Treeprocessor
 
   def process(document)
     token = SecureRandom.hex(16)
+    document.instance_variable_set(:@vygoj_token, token)
     found = document.find_by(BANKS)
     # A bank inside another one would show its answers in a question of the outer one
     nested = found.flat_map { |bank| bank.find_by(BANKS) - [bank] }.uniq
@@ -79,10 +87,20 @@ class QuestionsTree < Asciidoctor::Extensions::Treeprocessor
       elsif block.context == :ulist && block.items.any? { |item| CHOICE_MARK.match?(raw(item)) }
         question['parts'] << read_choice(block)
       else
-        question['parts'] << { 'html' => block.convert }
+        question['parts'] << read_text(block)
       end
     end
     bank
+  end
+
+  # The HTML of a block of the text of a question, and the fields in it (FieldMacro), in order
+  def read_text(block)
+    document = block.document
+    fields = []
+    document.instance_variable_set(:@vygoj_fields, fields)
+    { 'html' => block.convert, 'fields' => fields }
+  ensure
+    document.instance_variable_set(:@vygoj_fields, nil)
   end
 
   # The options of a single choice: their mark (x, a space, or nil without it), their text, the
@@ -105,17 +123,57 @@ class QuestionsTree < Asciidoctor::Extensions::Treeprocessor
   end
 end
 
+# Fields of the text of a question, number:[4:5,8,name=after] and text:[rewind,fseek] (registered
+# with both names): their values, the numbers or texts that they accept, and their named
+# attributes, e.g. name, similarity, or case_sensitive-option of opts=case_sensitive. A field
+# becomes a mark of the token and its number in its block. Anywhere else, e.g. in the options or
+# the explanations of a question, or out of the banks, it is removed and counted. Asciidoctor
+# substitutes the attributes as the text of their block, e.g. -> becomes &#8594;, but texts between
+# + signs keep their characters, so their passthroughs are restored (fields.py reads them back)
+class FieldMacro < Asciidoctor::Extensions::InlineMacroProcessor
+  use_dsl
+  format :short
+  parse_content_as :attributes
+
+  def process(parent, _target, attributes)
+    document = parent.document
+    fields = document.instance_variable_get(:@vygoj_fields)
+    unless fields
+      stray = document.instance_variable_get(:@vygoj_stray_fields) || 0
+      document.instance_variable_set(:@vygoj_stray_fields, stray + 1)
+      return create_inline(parent, :quoted, '')
+    end
+    positional, named = attributes.partition { |key, _| key.is_a?(Integer) }
+    fields << { 'kind' => name.to_s,
+      'values' => positional.sort.map { |_, value| restore(parent, value) },
+      'attributes' => named.to_h { |key, value| [key.to_s, restore(parent, value)] } }
+    token = document.instance_variable_get(:@vygoj_token)
+    create_inline(parent, :quoted, "#{token}-field-#{fields.size - 1}")
+  end
+
+  private
+
+  # The value with the texts of its passthroughs (+...+), which asciidoctor restores after the
+  # macros. restore_passthroughs is not public in Asciidoctor 2
+  def restore(parent, value)
+    parent.send(:restore_passthroughs, value.to_s)
+  end
+end
+
 # Writes the questions of the document before its HTML, between two lines with the token
 class QuestionsOutput < Asciidoctor::Extensions::Postprocessor
   def process(document, output)
     data = document.instance_variable_get(:@vygoj_questions)
     return output unless data
-    json = JSON.generate({ 'banks' => data['banks'], 'nested' => data['nested'] })
+    json = JSON.generate({ 'banks' => data['banks'], 'nested' => data['nested'],
+      'stray_fields' => document.instance_variable_get(:@vygoj_stray_fields) || 0 })
     "#{data['token']}\n#{json}\n#{data['token']}\n#{output}"
   end
 end
 
 Asciidoctor::Extensions.register do
   tree_processor QuestionsTree
+  inline_macro FieldMacro, :number
+  inline_macro FieldMacro, :text
   postprocessor QuestionsOutput
 end

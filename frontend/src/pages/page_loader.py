@@ -47,11 +47,12 @@ def memory_size(page: vyg.Page) -> int:
     return sum(map(sys.getsizeof, texts))
 
 def question_texts(question: vyg.Question) -> list:
-    """ Return the texts of the question: its parts, options, and explanations """
+    """ Return the texts of the question: its parts, options, and explanations. The answer keys of
+    its fields are small, up to MAX_FIELD_VALUES texts of up to MAX_TEXT_LENGTH characters """
     texts = [part.get('html', '') for part in question.parts]
     texts.append(question.get_feedback())
     for name, variable in question.variables.items():
-        for position, option in enumerate(variable['options'], 1):
+        for position, option in enumerate(variable.get('options', []), 1):
             texts += [option['html'], option['blocks'], question.option_feedback(name, position)]
     return texts
 
@@ -95,21 +96,21 @@ class PageLoader:
         page.content_title, content = take_title(sanitize_html(content, files_url))
         # The headings of the questions are renumbered with the ones of the page, as one text
         levels = heading_levels(content) | heading_levels(json_text)
-        banks = PageLoader.read_banks(page, json_text,
+        banks = PageLoader.read_banks(page, json_text, token,
             lambda html: renumber_headings(sanitize_html(html, files_url), levels))
         page.content_parts, page.banks = place_banks(renumber_headings(content, levels), token,
             banks)
         page.file_loaded = True
 
     @staticmethod
-    def read_banks(page: vyg.Page, json_text: str, clean) -> list:
-        """ Return the banks of questions of the page in the given JSON of questions_block.rb,
-        with their HTML cleaned by the given function, or an empty list with a warning if the
-        JSON is not valid """
+    def read_banks(page: vyg.Page, json_text: str, token: str, clean) -> list:
+        """ Return the banks of questions of the page in the given JSON of questions_block.rb, of
+        the conversion of the given token, with their HTML cleaned by the given function, or an
+        empty list with a warning if the JSON is not valid """
         if not json_text:
             return []
         try:
-            return QuestionReader(page, clean).read_banks(json_text)
+            return QuestionReader(page, clean, token).read_banks(json_text)
         except (ValueError, KeyError, TypeError, AttributeError):
             app.logger.exception('page %s: its questions could not be read', page.name)
             page.add_warning('page_failed', {'file': page.file})

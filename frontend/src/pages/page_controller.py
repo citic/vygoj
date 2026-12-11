@@ -16,6 +16,7 @@ from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
 from db import db
 from pages.answer import Answer
+from pages.fields import MAX_TEXT_LENGTH
 from pages.page_loader import PageLoader, file_path
 from pages.questions import PageQuestions
 from repos.git_repo import GitError
@@ -82,13 +83,13 @@ class PageController:
         if state.closed():
             return answer_error(page, gettext('This question takes no more answers.'), 409)
         values = {}
-        for name in question.variables:
+        for name, variable in question.variables.items():
             # A variable answered right is locked, so it keeps its right value
             value = state.right.get(name) or questions.parse_value(question, name,
                 flask.request.form.get(f'answer:{name}'))
-            # The options that failed are disabled in the page
-            if value is None or value in state.wrong[name]:
-                return answer_error(page, gettext('Choose an option of each question.'), 400)
+            # The options that failed are disabled in the page, but a field may keep its value
+            if value is None or (variable['kind'] == 'choice' and value in state.wrong[name]):
+                return answer_error(page, invalid_value_message(variable['kind']), 400)
             values[name] = value
         number = state.next_attempt()
         answers = store_answers(page, section_code, question, values, number)
@@ -172,6 +173,15 @@ def answer_error(page: vyg.Page, message: str, status: int):
         return flask.jsonify({ 'error': message }), status
     flask.flash(message, 'warning')
     return flask.redirect(PageLoader.page_url(page), 303)
+
+def invalid_value_message(kind: str) -> str:
+    """ Return the message of an answer without a valid value of a variable of the given kind """
+    if kind == 'number':
+        return gettext('Write a number in each number field, e.g. 3.14 or 3,14.')
+    if kind == 'text':
+        return gettext('Write a text of up to %(count)s characters in each text field.',
+            count=MAX_TEXT_LENGTH)
+    return gettext('Choose an option of each question.')
 
 def wants_json() -> bool:
     """ True if the request asks for JSON (the script of the page), not for a page """

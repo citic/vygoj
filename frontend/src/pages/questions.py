@@ -8,6 +8,7 @@ import re
 import vyg
 from courses.material_points import normal_points
 from pages.answer import QuestionState
+from pages.fields import normal_text, student_number
 
 # Position of an option of a single choice as the page shows it, from 1
 POSITION_PATTERN = re.compile('[1-9][0-9]{0,3}')
@@ -74,8 +75,16 @@ class PageQuestions:
     def parse_value(self, question: vyg.Question, name: str, text: str) -> str | None:
         """ Return the value of the variable of the given name of the question for the given text
         of a form, or None if it is not valid: the position in the page of the option of a
-        single choice that the user sees at the position of the text """
-        if not isinstance(text, str) or not POSITION_PATTERN.fullmatch(text):
+        single choice that the user sees at the position of the text, or the number or the text
+        of a field in normal form (pages/fields.py) """
+        if not isinstance(text, str):
+            return None
+        kind = question.variables[name]['kind']
+        if kind == 'number':
+            return student_number(text)
+        if kind == 'text':
+            return normal_text(text)
+        if not POSITION_PATTERN.fullmatch(text):
             return None
         positions = self.option_order(question, name)
         shown = int(text)
@@ -84,8 +93,12 @@ class PageQuestions:
     @staticmethod
     def score(question: vyg.Question, name: str, value: str) -> float:
         """ Return the score of the value of the variable of the given name of the question, from
-        0 to 1: 1 for the right option of a single choice, 0 for the others """
-        return 1.0 if value == str(question.right_value(name)) else 0.0
+        0 to 1: 1 for the right option of a single choice, 0 for the others, and the one of the
+        answer key of a field, e.g. the similarity of a text """
+        key = question.right_value(name)
+        if question.variables[name]['kind'] == 'choice':
+            return 1.0 if value == str(key) else 0.0
+        return key.score(value)
 
     def grade(self) -> float:
         """ Return the grade of the user in the page: the percentage of its points that their
@@ -123,6 +136,37 @@ class PageQuestions:
         }
 
     def variable_view(self, question: vyg.Question, name: str) -> dict:
+        """ Return the view of the variable of the given name of the question, a single choice
+        (choice_view()) or a field (field_view()) """
+        if question.variables[name]['kind'] == 'choice':
+            return self.choice_view(question, name)
+        return self.field_view(question, name)
+
+    def field_view(self, question: vyg.Question, name: str) -> dict:
+        """ Return the view of the field of the given name of the question: its kind, the last
+        value of the user, its state, right, similar (a text that is right, but not equal to a
+        right one, with its similarity in percent), or wrong, and whether it is locked: it is
+        right or the question is closed. The right answer is revealed when the question closes
+        without it, unless its bank hides answers """
+        state = self.state(question)
+        closed = state.closed()
+        last = state.last_value(name)
+        score = state.right_scores.get(name)
+        status = ('' if last is None else 'wrong' if score is None
+            else 'right' if score >= 1 else 'similar')
+        reveal = closed and score is None and not state.bank.hide_answers
+        return {
+            'variable': name,
+            'kind': question.variables[name]['kind'],
+            'value': last or '',
+            'status': status,
+            # Rounded down, so a text 99.6% similar is not shown as 100%
+            'similarity': int(score * 100) if status == 'similar' else None,
+            'locked': score is not None or closed,
+            'answer': question.right_value(name).answer() if reveal else '',
+        }
+
+    def choice_view(self, question: vyg.Question, name: str) -> dict:
         """ Return the view of the single choice of the given name of the question: its options in
         the order of the user, each one with its value (its position in that order), its text, its
         state, and the explanation of the options that the user chose. Wrong options are
@@ -151,4 +195,4 @@ class PageQuestions:
                 'disabled': locked or value in state.wrong[name],
                 'feedback': question.option_feedback(name, position) if chosen else '',
             })
-        return {'variable': name, 'options': options, 'locked': locked}
+        return {'variable': name, 'kind': 'choice', 'options': options, 'locked': locked}

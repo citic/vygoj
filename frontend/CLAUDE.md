@@ -129,18 +129,27 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     commit nor the sections use (see "Converted pages" in `design/readme.adoc`).
   - `questions_block.rb`: the Asciidoctor extension that takes the banks of questions
     (`[questions]` sidebars) out of a page, leaves a mark of a random token in their place, and
-    writes them in JSON before its HTML, with their answer keys.
+    writes them in JSON before its HTML, with their answer keys. Its inline macro `number:[...]`
+    and `text:[...]` collects the fields of each part of a question, and leaves a mark of the
+    token in their place too.
   - `question_reader.py`: `QuestionReader`, the banks of a page read from that JSON, with their
-    HTML sanitized and the answer keys in private attributes of `vyg.Question`, which never reach
-    the browser, and the warnings of their mistakes for the professor; `split_output()` and
-    `place_banks()`, the HTML of the page split at the marks.
+    HTML sanitized, split at the marks of their fields, and the answer keys in private attributes
+    of `vyg.Question`, which never reach the browser, and the warnings of their mistakes for the
+    professor; `split_output()` and `place_banks()`, the HTML of the page split at the marks.
+  - `fields.py`: the answer keys of the fields of questions, which score the values of students
+    from 0 to 1 and tell the right answer: `NumberField` (ranges of `Decimal`, e.g. `4:5,8`) and
+    `TextField` (texts, their `similarity` with `difflib`, and `case_sensitive`), bounded by
+    `MAX_FIELD_VALUES` and `MAX_TEXT_LENGTH`; the normal form of the values of students
+    (`student_number()`, `normal_text()`); and `asciidoc_text()`, a text of the professor read
+    back from the substitutions of asciidoctor.
   - `questions.py`: `PageQuestions`, the questions of a page drawn for a student (seeded by the
     user, course, page, and bank, the answered ones first), the order of their options
-    (`%shuffle`), the grading of their answers, the grade of the page, and the views of the
-    questions for `templates/question.html`, without answer keys while they are open.
+    (`%shuffle`), the values of students read and graded, the grade of the page, and the views of
+    the questions for `templates/question.html`, without answer keys while they are open.
   - `answer.py`: `Answer` (`answers` table: a row per variable and attempt of a student, with the
     code of their section) and `QuestionState`, the attempts, scores, grade, and locked and
-    failed values of a question for a student.
+    failed values of a question for a student (a value with a score more than 0 is right, e.g. a
+    text 90% similar to a right one).
   - `page_controller.py`: `PageController`, the page of a page (`templates/page.html`), the files
     of its folder (`/page/<course>/<page>/files/`), and the answers to its questions
     (`POST /page/<course>/<page>/answer`), which store a new attempt and the grade of the page in

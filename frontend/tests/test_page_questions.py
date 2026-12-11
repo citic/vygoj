@@ -1,7 +1,8 @@
 """ Questions of the pages of courses (src/pages/): the banks of questions read from AsciiDoc
 (questions_block.rb and question_reader.py), the questions drawn for each student and the order of
-their options, the grading of their answers and the grade of the page, and the warnings of the
-mistakes of the professor """
+their options, their fields of numbers and texts (fields.py), the grading of their answers and the
+grade of the page, and the warnings of the mistakes of the professor """
+import decimal
 import json
 import re
 import shutil
@@ -15,6 +16,8 @@ from test_pages import check_page
 from courses.course_section import NO_SECTION_CODE
 from db import db
 from pages.answer import Answer
+from pages.fields import (NumberField, TextField, asciidoc_text, normal_text,
+    student_number)
 from pages.question_reader import place_banks, split_output
 from pages.questions import PageQuestions
 from users import Progress
@@ -113,14 +116,14 @@ def options(html: str, variable: str) -> dict:
     return { text: value for value, text in re.findall(rf'name="?answer:{variable}"? '
         rf'value="?(\d+)"?[^>]*>\s*([^<]*?)\s*</label>', html) }
 
-def answer(client, question: str, values: dict, script: bool = True):
-    """ Send the answer of the user to the question of the quiz, with the values of its variables
-    by the text of their options (or the given values), as the script of the page sends it, or
-    as its form without script """
-    page = client.get(QUIZ_URL).text
+def answer(client, question: str, values: dict, script: bool = True, url: str = QUIZ_URL):
+    """ Send the answer of the user to the question of the quiz (or of the page of the given
+    URL), with the values of its variables by the text of their options (or the given values),
+    as the script of the page sends it, or as its form without script """
+    page = client.get(url).text
     shown = { name: options(question_html(page, question), name).get(text, text)
         for name, text in values.items() }
-    return client.post(ANSWER_URL, data={ 'question': question,
+    return client.post(f'{url}/answer', data={ 'question': question,
         **{ f'answer:{name}': value for name, value in shown.items() } },
         headers={ 'Accept': 'application/json' } if script else {})
 
@@ -187,6 +190,9 @@ def test_answer_keys_are_never_serialized():
     assert 'Two' in text and 'Not one' not in text and 'Two cursors' not in text
     assert '_answers' not in text and 'right' not in text
     assert question.right_value('q') == 2 and question.option_feedback('q', 1) == '<p>Not one</p>'
+    question.add_field('f', 'text', TextField(['rewind', 'fseek'], 0.8))
+    text = vyg.to_json(question)
+    assert '"f":{"kind":"text"}' in text and 'rewind' not in text and 'fseek' not in text
 
 # Answers ------------------------------------------------------------------------------------------
 
@@ -323,6 +329,268 @@ def test_answers_of_each_section(client, professor, quiz):
     with app.app_context():
         assert sorted(db.session.scalars(db.select(Answer.section_code))) == [NO_SECTION_CODE,
             '2026b00001']
+
+# Fields -------------------------------------------------------------------------------------------
+
+# A lesson with fields: two in a paragraph, one in a table, one with a text that AsciiDoc would
+# replace (->), one with a single choice, and one in a bank that hides its answers. A field out of
+# the text of a question is removed
+FIELDS = """= Fields
+
+Out of the questions: number:[1].
+
+[questions,attempts=3]
+****
+[[cursor]]
+The write cursor is at 4. After writing `hola` it is at number:[8,name=after], and
+text:[rewind,fseek,name=function,similarity=80%] moves it to the start.
+
+[[root]]
+[%autowidth]
+|===
+| √2 with two decimals | number:[1.41]
+|===
+
+[[arrow]]
+The next node of `p` is text:[p->next].
+
+[[header]]
+Which header declares it? text:["stdio.h",opts=case_sensitive,name=file]
+
+[name=kind]
+- (x) A function
+- ( ) A macro
+****
+
+[questions%hide_answers]
+****
+[[hidden]]
+The answer is number:[42].
+****
+"""
+FIELDS_URL = '/page/CI0112/fields'
+
+@pytest.fixture(name='fields')
+def fixture_fields(client, student, course_repo):
+    """ The sample course with the page fields, and the student enrolled in a section that shows
+    it, logged in """
+    commit_page(course_repo, 'fields', FIELDS)
+    support.enroll(app, student, support.add_section(app))
+    client.login(student)
+
+def field_html(html: str, name: str) -> str:
+    """ Return the HTML of the field of the given variable in the HTML of a question, with the
+    spans inside it, or an empty text if it has none """
+    match = re.search(rf'<span class="?field"?[^>]*><input [^>]*name="?answer:{name}"?', html)
+    if not match:
+        return ''
+    depth = 0
+    for tag in re.finditer(r'<(/?)span\b', html[match.start():]):
+        depth += -1 if tag[1] else 1
+        if not depth:
+            return html[match.start():match.start() + tag.end() + 1]
+    return ''
+
+@needs_asciidoctor
+def test_fields_of_a_page(client, professor, fields):
+    """ The fields of a question are inputs inline with its text, also in tables, without answer
+    keys. A field out of the text of the questions is removed with a warning for the professor,
+    and the HTML follows the rules of the templates in every language """
+    assert fields is None
+    page = client.get(FIELDS_URL).text
+    cursor = question_html(page, 'cursor')
+    assert re.search(r'it is at <span class="?field"?><input type="?text"? name="?answer:after"?',
+        cursor)
+    assert re.search(r'inputmode="?decimal"?', field_html(cursor, 'after'))
+    assert 'inputmode' not in field_html(cursor, 'function')
+    assert re.search(r'</span> moves it to the start', cursor)
+    assert re.search(r'<td [^>]*><p [^>]*><span class="?field"?><input [^>]*name="?answer:root"?',
+        question_html(page, 'root'))
+    assert field_html(question_html(page, 'arrow'), 'arrow')
+    assert field_html(question_html(page, 'header'), 'file') and 'A macro' in page
+    for text in ('rewind', 'fseek', '1.41', 'p-&gt;next', 'p->next', 'stdio.h', '42',
+            'Out of the questions: .', 'number:[', 'Removed the fields'):
+        assert (text in page) == (text == 'Out of the questions: .'), text
+    for language in ('en', 'es'):
+        check_page(client, FIELDS_URL, headers={ 'Accept-Language': language })
+    client.login(professor)
+    assert 'Removed the fields out of the text of the questions (1)' in client.get(
+        FIELDS_URL).text
+
+@needs_asciidoctor
+def test_answers_of_fields(client, fields):
+    """ A number is right in its ranges, written with a point or a comma, and a text when it is
+    similar enough to a right one, whatever its case: equal, it is marked right, or else similar,
+    with its similarity, and its score is the similarity. A right field is locked, and keeps its
+    value in the next attempts, and a wrong one keeps its value to be corrected """
+    assert fields is None
+    response = answer(client, 'cursor', { 'after': '9', 'function': ' REWND ' }, url=FIELDS_URL)
+    assert response.status_code == 200
+    html = response.get_json()['html']
+    after, function = field_html(html, 'after'), field_html(html, 'function')
+    assert 'data-status="wrong"' in after and 'value="9"' in after and 'disabled' not in after
+    assert 'aria-label="Wrong"' in after
+    assert 'data-status="similar"' in function and 'value="REWND"' in function
+    assert 'disabled' in function and '<span class="similarity">90%</span>' in function
+    assert 'aria-label="Similar to a right answer"' in function
+    assert '0.45/1 points' in html and '2 attempts left' in html
+    # The wrong value may be sent again, and the locked one keeps its value
+    response = client.post(f'{FIELDS_URL}/answer', data={ 'question': 'cursor',
+        'answer:after': '9', 'answer:function': 'x' }, headers={ 'Accept': 'application/json' })
+    assert response.status_code == 200 and '1 attempt left' in response.get_json()['html']
+    html = answer(client, 'cursor', { 'after': '8,0' }, url=FIELDS_URL).get_json()['html']
+    assert 'data-status="solved"' in html and 'data-status="right"' in field_html(html, 'after')
+    # The first attempt earned more: (0 + 0.909) / 2, against (1 + 0.909) / 2 / 3
+    assert 'value="8.0"' in field_html(html, 'after') and '0.45/1 points' in html
+    html = answer(client, 'root', { 'root': '1,41' }, url=FIELDS_URL).get_json()['html']
+    assert 'data-status="right"' in field_html(html, 'root') and '1/1 points' in html
+    html = answer(client, 'arrow', { 'arrow': 'p->next' }, url=FIELDS_URL).get_json()['html']
+    assert 'data-status="solved"' in html
+    html = answer(client, 'header', { 'file': 'STDIO.H', 'kind': 'A function' },
+        url=FIELDS_URL).get_json()['html']
+    assert 'data-status="wrong"' in field_html(html, 'file') and '0.5/1 points' in html
+    scores = [(variable, attempt, value, round(score, 3))
+        for question, variable, attempt, value, score in stored_answers()]
+    assert scores[:6] == [('after', 1, '9', 0), ('function', 1, 'REWND', 0.909),
+        ('after', 2, '9', 0), ('function', 2, 'REWND', 0.909), ('after', 3, '8.0', 1),
+        ('function', 3, 'REWND', 0.909)]
+    assert scores[6:] == [('root', 1, '1.41', 1), ('arrow', 1, 'p->next', 1),
+        ('file', 1, 'STDIO.H', 0), ('kind', 1, '1', 1)]
+
+@needs_asciidoctor
+def test_answers_of_fields_are_revealed(client, fields):
+    """ A field whose question closes without its right answer shows it after its value, unless
+    its bank hides the answers. The right answer of a number is its ranges """
+    assert fields is None
+    for value in ('1', '1.4', '1.42'):
+        html = answer(client, 'root', { 'root': value }, url=FIELDS_URL).get_json()['html']
+    field = field_html(html, 'root')
+    assert 'data-status="closed"' in html and 'data-status="wrong"' in field
+    assert 'value="1.42"' in field and 'disabled' in field
+    assert re.search(r'<span class="answer"><span [^>]*aria-label="Right answer"[^>]*>check'
+        r'</span>1.41</span>', field)
+    html = answer(client, 'hidden', { 'hidden': '41' }, url=FIELDS_URL).get_json()['html']
+    assert 'data-status="closed"' in html and 'class="answer"' not in html and '42' not in html
+
+@needs_asciidoctor
+def test_invalid_values_of_fields(client, fields):
+    """ A field without a number or a text, or with a text too long, is refused without storing
+    the answer """
+    assert fields is None
+    for values, message in [({ 'after': 'x', 'function': 'rewind' }, 'Write a number'),
+            ({ 'after': '8' }, 'Write a text of up to 200 characters'),
+            ({ 'after': '8', 'function': ' ' }, 'Write a text'),
+            ({ 'after': '8', 'function': 'r' * 201 }, 'Write a text'),
+            ({ 'after': '1e3', 'function': 'rewind' }, 'Write a number in each number field')]:
+        response = answer(client, 'cursor', values, url=FIELDS_URL)
+        assert response.status_code == 400, values
+        assert response.get_json()['error'].startswith(message), values
+    assert not stored_answers()
+
+FIELD_MISTAKES = """= Field mistakes
+
+[questions]
+****
+[[ranges]]
+Ranges? number:[5:4]
+
+[[words]]
+Words? number:[a,b]
+
+[[empty]]
+Empty? text:[]
+
+[[unquoted]]
+Unquoted? text:[x=1]
+
+[[formatted]]
+Formatted? text:[__init__]
+
+[[long]]
+Long? text:[{long}]
+
+[[similar]]
+Similar? text:[rewind,similarity=200%]
+
+[[unnamed]]
+Unnamed? number:[1] and number:[2]
+
+[[repeated]]
+Repeated? number:[1,name=a]
+
+[name=a]
+- (x) A
+
+[[option]]
+- (x) An option text:[x]
+- ( ) Another one
+****
+"""
+
+@needs_asciidoctor
+def test_warnings_of_fields(client, professor, course_repo):
+    """ The mistakes of the fields of the questions of a page become warnings for its professor,
+    and leave the questions out of their banks, unless they only ignore an attribute """
+    commit_page(course_repo, 'mistakes', FIELD_MISTAKES.replace('{long}', 'x' * 201))
+    client.login(professor)
+    page = client.get('/page/CI0112/mistakes').text
+    expected = ['The question ranges was left out: its field number:[5:4] must have up to 20',
+        'The question words was left out: its field number:[a,b] must have',
+        'The question empty was left out: each text field must have 1 to 20 texts',
+        'The question unquoted: ignored x=1 of a field: write the texts that have commas',
+        'The question unquoted was left out: each text field must have',
+        'The question formatted was left out: the text &lt;em',
+        'The question long was left out: each text field must have 1 to 20 texts of up to 200',
+        'The question similar: ignored similarity=200% of a field, which must be a percentage',
+        'The question unnamed was left out: it has several lists of options or fields',
+        'The question repeated was left out: it has several lists of options or fields named a',
+        'Removed the fields out of the text of the questions (1)']
+    for warning in expected:
+        assert warning in page, warning
+    assert question_html(page, 'similar') and question_html(page, 'option')
+    assert re.search(r'id="?page_points"?[^>]*>0/2 points<', page)
+
+def test_numbers_of_fields():
+    """ A number field takes numbers and ranges, maybe open or negative, with decimals, and its
+    right answer shows them. Students write numbers with a point or a comma """
+    field = NumberField(['4:5', '8', ' -1.5 : -0.5 ', '100:', ':-10'])
+    assert [field.score(value) for value in ('4', '4.5', '5.000', '8', '-1', '-0.5', '1000',
+        '-11', '-10', '6', '7.99', '-9.5', 'x')] == [1] * 9 + [0] * 4
+    assert field.answer() == '[4, 5] ∪ [-1.5, -0.5] ∪ [100, ∞) ∪ (-∞, -10] ∪ {8}'
+    assert NumberField(['8']).answer() == '8' and NumberField(['0.1:0.2']).answer() == '[0.1, 0.2]'
+    assert NumberField(['1', '2']).answer() == '{1, 2}'
+    assert NumberField(['0.1:0.3']).score('0.3') == 1
+    for values in ([], ['5:4'], ['4 5'], [':'], [''], ['x'], ['1e3'], ['1,5'], ['--1'],
+            ['1'] * 21, ['1' * 31]):
+        with pytest.raises(ValueError):
+            NumberField(values)
+    assert [student_number(text) for text in ('3,14', ' +2 ', '−7', '.5', '5.', '-0')] == [
+        '3.14', '2', '-7', '.5', '5.', '-0']
+    for text in ('x', '1e3', '1.2.3', '', '1 000', '0x10', '1' * 65, 'NaN', 'Infinity'):
+        assert student_number(text) is None, text
+    assert decimal.Decimal(student_number('5.')) == 5
+
+def test_texts_of_fields():
+    """ A text field scores the best similarity of a text with its right ones, if it reaches its
+    threshold, without telling uppercase from lowercase unless it must. Texts are compared with
+    their spaces collapsed and their characters composed. The texts of the professor come back
+    from the substitutions of AsciiDoc, unless they have its format """
+    field = TextField(['rewind', 'fseek'], 0.8)
+    assert [round(field.score(text), 3) for text in ('rewind', 'REWIND', 'rewnd', 'fseek',
+        'rew', 'fseek(f)')] == [1, 1, 0.909, 1, 0, 0]
+    assert field.answer() == 'rewind'
+    assert TextField(['Na'], 1, True).score('NA') == 0 and TextField(['Na'], 1, True).score('Na')
+    assert TextField(['Na']).score('na') == 1
+    with pytest.raises(ValueError):
+        TextField([])
+    assert normal_text('  a \t  b ') == 'a b' and normal_text('é') == 'é'
+    for text in ('', ' ', 'x\x00y', 'x\x7fy', 'a' * 201):
+        assert normal_text(text) is None, repr(text)
+    assert [asciidoc_text(text) for text in ('p&#8594;next', 'a&#8656;b', 'a&#8658;b',
+        'a&#8592;b', 'don&#8217;t', 'a&amp;b&lt;c', 'i--', 'f(&#8230;&#8203;)', 'x &#8212;&#8203;y',
+        '&#169;', '→')] == ['p->next', 'a<=b', 'a=>b', 'a<-b', "don't", 'a&b<c', 'i--', 'f(...)',
+        'x --y', '(C)', '→']
+    assert asciidoc_text('<em>init</em>') is None and asciidoc_text('\u00960\u0097') is None
 
 # Draw ---------------------------------------------------------------------------------------------
 
@@ -520,9 +788,9 @@ def test_warnings_of_questions(client, professor, student, course_repo):
         'The question bad.id was left out: its id must have up to 64 letters',
         'The question good was left out: another question of the page has its id',
         'The question pointed: ignored its points, which its bank sets',
-        'The question unnamed was left out: it has several lists of options, so each one needs',
-        'The question bad_name was left out: the name a.b of a list of options',
-        'The question same was left out: it has several lists of options named a',
+        'The question unnamed was left out: it has several lists of options or fields, so each',
+        'The question bad_name was left out: the name a.b of a list of options or a field',
+        'The question same was left out: it has several lists of options or fields named a',
         'The question unmarked was left out: every option of its list must start with',
         'The question two_right was left out: each list of options must have exactly one',
         'The question none_right was left out: each list of options must have exactly one',

@@ -15,10 +15,12 @@
   color: var(--muted-text);
 }
 
-/* Question of a page: its text, the options of its single choices, the explanations of the
-   options chosen and of the question when it closes, and the button that sends its answer with
-   its attempts left and points. Chosen options are marked green when right and red when wrong,
-   and the right answer is revealed in turquoise when the question closes without it */
+/* Question of a page: its text with its fields, the options of its single choices, the
+   explanations of the options chosen and of the question when it closes, and the button that
+   sends its answer with its attempts left and points. Chosen options and the values of fields
+   are marked green when right, dark blue when a text is similar enough to a right one, and red
+   when wrong, and the right answer is revealed in turquoise when the question closes without
+   it */
 question-form {
   display: block;
   padding: 0.5rem 0;
@@ -67,6 +69,37 @@ question-form {
     margin-left: 0.25rem;
     vertical-align: middle;
     font-size: 1.25em;
+  }
+
+  /* A field is an input inline with the text of the question, as high as its lines, followed by
+     the mark of its last value and the right answer. Its value takes the color of its mark, also
+     when the field is locked (disabled) */
+  & .field input {
+    max-width: 100%;
+    padding: 0 0.25em;
+    color: inherit;
+    background-color: transparent;
+  }
+
+  & .field[data-status] input {
+    border-color: currentcolor;
+  }
+
+  & .field[data-status="right"] {
+    color: var(--grade-full);
+  }
+
+  & .field[data-status="similar"] {
+    color: var(--grade-similar);
+  }
+
+  & .field[data-status="wrong"] {
+    color: var(--error-text);
+  }
+
+  & .field .answer {
+    margin-left: 0.25rem;
+    color: var(--accent);
   }
 
   & > form > footer {

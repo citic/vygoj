@@ -98,12 +98,15 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `action` button, as high as the text beside it): it sends the form of its answer with `fetch()`,
   so the page stays (e.g. its video keeps playing), and puts in its place the question in its new
   state that the server answers as HTML, with the marks of the options (`data-status` of each `li`:
-  `right`, `wrong`, or `answer`) and the explanations (`aside class="explanation"`; the ones of the
-  options are inside their `li`, which hangs its radio button in its indentation, so they start
-  below the text of the option); then it sends an `answer` event, which `js/page/page.js` takes to
-  update the points of the page. Without scripts, the form posts and the server sends the page
-  again. A bank with several questions shows them in an ordered list (`ol class="questions"`),
-  numbered.
+  `right`, `wrong`, or `answer`), the fields of numbers and texts (`span class="field"` with its
+  `input` in the text, its `data-status` `right`, `similar`, in the dark blue of
+  `--grade-similar` with the percentage of its similarity, or `wrong`, and the right answer in
+  turquoise when the question closes, `span class="answer"`), and the explanations
+  (`aside class="explanation"`; the ones of the options are inside their `li`, which hangs its
+  radio button in its indentation, so they start below the text of the option); then it sends an
+  `answer` event, which `js/page/page.js` takes to update the points of the page. Without
+  scripts, the form posts and the server sends the page again. A bank with several questions
+  shows them in an ordered list (`ol class="questions"`), numbered.
 - The `<editor-toolbar for="code_editor">` element in `js/components/editor-toolbar.js` adds the
   editor buttons (cut, copy, paste, undo, redo, clear, revert, fullscreen), and opens and closes
   its menus (`toolbar_menu`: a button and a form of radio buttons). `problem.html` places the

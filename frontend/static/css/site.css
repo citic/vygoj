@@ -84,11 +84,14 @@ Monospace:
   --disk-empty: light-dark(darkblue, rgb(150 170 255));
   --disk-full: light-dark(darkred, rgb(255 150 150));
 
-  /* Colors of the grade of the user in a problem (problems.css), full or below it, and of the
-     border of the test cases that the user writes, apart from the ones of the problem: dark in the
-     light scheme and light in the dark one, for a contrast of 4.5:1 at least on the page */
+  /* Colors of the grade of the user in a problem (problems.css), full or below it, of a text
+     of the user that is similar enough to a right one in a question of a page (pages.css), and
+     of the border of the test cases that the user writes, apart from the ones of the problem:
+     dark in the light scheme and light in the dark one, for a contrast of 4.5:1 at least on the
+     page */
   --grade-full: light-dark(var(--action-bg), rgb(120 200 125));
   --grade-partial: light-dark(var(--reject-bg), rgb(255 175 90));
+  --grade-similar: light-dark(rgb(25 60 160), rgb(140 170 255));
   --user-test: light-dark(rgb(123 31 162), rgb(200 150 230));
 }
 

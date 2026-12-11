@@ -4,7 +4,8 @@ and whether it is closed """
 import vyg
 from db import db
 
-# Longest value of a variable, in characters, e.g. the position of an option of a single choice
+# Longest value of a variable, in characters, e.g. the position of an option of a single choice,
+# or the text of a field, of up to MAX_TEXT_LENGTH characters (pages/fields.py)
 MAX_VALUE_LENGTH = 256
 
 class Answer(db.Model):
@@ -30,9 +31,11 @@ class Answer(db.Model):
     variable = db.Column(db.String(64), nullable=False)
     # Number of the attempt, from 1
     attempt = db.Column(db.Integer, nullable=False)
-    # The value given, as text: the position of the option in the page (from 1) of a single choice
+    # The value given, as text: the position of the option in the page (from 1) of a single
+    # choice, or the number or text of a field, in normal form (pages/fields.py)
     value = db.Column(db.String(MAX_VALUE_LENGTH), nullable=False)
-    # Score of the value, from 0 (wrong) to 1 (right)
+    # Score of the value, from 0 (wrong) to 1 (right), e.g. 0.9 for a text 90% similar to a right
+    # one, which is right too
     score = db.Column(db.Float, nullable=False)
     # When it was answered
     time = db.Column(db.DateTime(timezone=True), nullable=False)
@@ -51,10 +54,11 @@ class Answer(db.Model):
 
 class QuestionState:
     """ The state of a question of a bank for a student, from their answers: the attempts used,
-    the score of each attempt, the variables answered right, which are locked, and the values that
-    failed, e.g. the wrong options of a single choice, which are disabled. Only the variables of
-    the question count: the answers of a renamed variable stay in the database, but they are not
-    shown nor counted """
+    the score of each attempt, the variables answered right, with a score more than 0, which are
+    locked, and the values that failed, with a score of 0, e.g. the wrong options of a single
+    choice, which are disabled. A text similar enough to a right one is right, with its
+    similarity as its score. Only the variables of the question count: the answers of a renamed
+    variable stay in the database, but they are not shown nor counted """
 
     def __init__(self, bank: vyg.QuestionBank, question: vyg.Question, attempts: dict):
         """ Make the state of the question of the bank with its answers, as {attempt: {variable:
@@ -64,16 +68,18 @@ class QuestionState:
         # The answers of each attempt by its number, and in order
         self.answers = attempts
         self.attempts = [attempts[number] for number in sorted(attempts)]
-        # The right value of each variable answered right, by name
+        # The right value of each variable answered right, and its score, by name
         self.right = {}
+        self.right_scores = {}
         # The values of each variable that failed, by name
         self.wrong = { name: set() for name in question.variables }
         for answers in self.attempts:
             for name, (value, score) in answers.items():
                 if name not in question.variables:
                     continue
-                if score >= 1:
+                if score > 0:
                     self.right[name] = value
+                    self.right_scores[name] = score
                 else:
                     self.wrong[name].add(value)
 

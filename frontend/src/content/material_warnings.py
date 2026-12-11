@@ -19,6 +19,9 @@ WARNING_TEXTS = {
     'conversion_memory': lazy_gettext('%(file)s was not converted to HTML, so it is empty: '
         'asciidoctor needs more than %(size)s bytes of memory for it. Check that its include:: '
         'and attributes do not repeat a text too many times'),
+    'formatted_field_text': lazy_gettext('The question %(question)s was left out: the text '
+        '%(text)s of a field has the format of AsciiDoc, e.g. __init__ in italics: write it '
+        'between + signs, e.g. text:[+__init__+]'),
     'empty_bank': lazy_gettext('The bank of questions %(bank)s has no valid questions, so it was '
         'left out: start each question with a block with an id, e.g. [[cursor_count]]'),
     'fixed_field': lazy_gettext('%(file)s: ignored the field %(field)s, which the course sets'),
@@ -42,9 +45,17 @@ WARNING_TEXTS = {
         '%(test)s, which must be %(kind)s'),
     'invalid_test_key': lazy_gettext('%(file)s: ignored %(test)s of tests, which must be default '
         'or numbers of test cases, e.g. "004" or "2,4,10:15,20:"'),
+    'invalid_field_attribute': lazy_gettext('The question %(question)s: ignored '
+        '%(name)s=%(value)s of a field, which must be %(kind)s'),
+    'invalid_number_field': lazy_gettext('The question %(question)s was left out: its field '
+        'number:[%(values)s] must have up to 20 numbers or ranges separated by commas, e.g. '
+        'number:[8], number:[4:5,8], number:[-1.5:2.5], or number:[0:]'),
+    'invalid_text_field': lazy_gettext('The question %(question)s was left out: each text field '
+        'must have 1 to 20 texts of up to 200 characters, separated by commas, e.g. '
+        'text:[rewind,fseek]'),
     'invalid_variable_name': lazy_gettext('The question %(question)s was left out: the name '
-        '%(name)s of a list of options must have up to 64 letters without accents, digits, _, +, '
-        'or -'),
+        '%(name)s of a list of options or a field must have up to 64 letters without accents, '
+        'digits, _, +, or -'),
     'long_args': lazy_gettext('The arguments of the test case %(test)s have more than %(size)s '
         'bytes, so nobody can run the problem'),
     'long_initial_code': lazy_gettext('The file %(file)s of the initial code of %(language)s has '
@@ -52,6 +63,8 @@ WARNING_TEXTS = {
         'problem'),
     'large_conversion': lazy_gettext('%(file)s was not converted to HTML, so it is empty: its '
         'HTML, with the files that it includes, would be larger than %(size)s bytes'),
+    'misplaced_field': lazy_gettext('The question %(question)s was left out: one of its fields '
+        'is not in its text, e.g. it is in a footnote or in an attribute'),
     'missing_output': lazy_gettext('%(file)s has no output file in the tests folder, so its test '
         'case was skipped'),
     'missing_page_file': lazy_gettext('%(file)s does not exist, so the page is empty'),
@@ -62,7 +75,8 @@ WARNING_TEXTS = {
     'no_page_file': lazy_gettext('The entry of the page in the configuration file of the course '
         'has no file, so the page is empty'),
     'no_variables': lazy_gettext('The question %(question)s was left out: it has nothing to '
-        'answer, e.g. a list of options that start with ( ) or (x)'),
+        'answer, e.g. a list of options that start with ( ) or (x), or a field such as '
+        'number:[8] or text:[rewind]'),
     'not_object': lazy_gettext('%(file)s must be an object of fields, so it was ignored'),
     'not_utf8': lazy_gettext('%(file)s is not in UTF-8, so its invalid characters were replaced: '
         'save it in UTF-8'),
@@ -75,7 +89,7 @@ WARNING_TEXTS = {
     'repeated_question': lazy_gettext('The question %(question)s was left out: another question of '
         'the page has its id'),
     'repeated_variable': lazy_gettext('The question %(question)s was left out: it has several '
-        'lists of options named %(name)s'),
+        'lists of options or fields named %(name)s'),
     'required_solution_tests': lazy_gettext('%(file)s: minSolutionTests is more than the '
         '%(count)s test cases that students may write, so they must write %(count)s'),
     'several_main_files': lazy_gettext('The initial code of %(language)s has several files that '
@@ -89,6 +103,9 @@ WARNING_TEXTS = {
     'slow_conversion': lazy_gettext('%(file)s was not converted to HTML, so it is empty: '
         'asciidoctor takes more than %(seconds)s seconds for it. Check that its include:: and '
         'attributes do not repeat a text too many times'),
+    'stray_fields': lazy_gettext('Removed the fields out of the text of the questions '
+        '(%(count)s): write number:[...] and text:[...] in the text of a question, not in its '
+        'options nor in its explanations'),
     'solution_tests_without_tests': lazy_gettext('%(file)s: ignored minSolutionTests, because '
         'students write test cases only in problems with test cases'),
     'statement_failed': lazy_gettext('%(file)s could not be converted to HTML, so the problem has '
@@ -110,12 +127,16 @@ WARNING_TEXTS = {
         'does not have'),
     'unknown_page_format': lazy_gettext('%(file)s is not AsciiDoc (.adoc), Markdown (.md), nor '
         'HTML (.html), so the page is empty'),
+    'unknown_field_attribute': lazy_gettext('The question %(question)s: ignored '
+        '%(name)s=%(value)s of a field: write the texts that have commas or = between quotes, '
+        'e.g. text:["x=1"]'),
     'unknown_test': lazy_gettext('%(file)s: ignored %(test)s of tests: no input file of the tests '
         'folder has its numbers'),
     'unmarked_options': lazy_gettext('The question %(question)s was left out: every option of its '
         'list must start with ( ) or (x)'),
     'unnamed_variables': lazy_gettext('The question %(question)s was left out: it has several '
-        'lists of options, so each one needs a name, e.g. [name=moves] on the line before it'),
+        'lists of options or fields, so each one needs a name, e.g. [name=moves] on the line '
+        'before a list, or number:[8,name=after] in a field'),
 }
 
 # Kinds of values that the warnings of WARNING_TEXTS expect
@@ -135,6 +156,8 @@ KIND_TEXTS = {
     'points': lazy_gettext('a number from -1000000 to 1000000'),
     'positive_count': lazy_gettext('an integer from 1'),
     'positive_points': lazy_gettext('a number more than 0, up to 1000000'),
+    # The similarity of a text field of pages/question_reader.py
+    'similarity': lazy_gettext('a percentage from 1 to 100, e.g. 80%'),
     'tests': lazy_gettext('a list of test cases or an object of settings'),
     'text': lazy_gettext('a text'),
     'texts': lazy_gettext('a list of texts'),

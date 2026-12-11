@@ -108,9 +108,9 @@ msgid ""
 "more than %(size)s bytes of memory for it. Check that its include:: and "
 "attributes do not repeat a text too many times"
 msgstr ""
-"%(file)s no se convirtió a HTML, así que está vacío: asciidoctor necesita "
-"más de %(size)s bytes de memoria para hacerlo. Revise que sus include:: y "
-"atributos no repitan un texto demasiadas veces"
+"%(file)s no se convirtió a HTML, así que está vacío: asciidoctor necesita"
+" más de %(size)s bytes de memoria para hacerlo. Revise que sus include:: "
+"y atributos no repitan un texto demasiadas veces"
 
 #, python-format
 msgid ""
@@ -311,6 +311,9 @@ msgstr ""
 "Un archivo CSV o TSV en UTF-8 con una fila por usuario y las columnas "
 "username y email, y opcionalmente fullname, password, role, status, "
 "language y font. Elíjalo o suéltelo aquí."
+
+msgid "A number, e.g. 3.14 or 3,14"
+msgstr "Un número, p. ej. 3.14 o 3,14"
 
 msgid "A section number is repeated."
 msgstr "Un número de grupo está repetido."
@@ -1348,6 +1351,16 @@ msgstr ""
 "Se eliminaron los bancos de preguntas dentro de otros bancos (%(count)s):"
 " cierre cada banco antes del siguiente"
 
+#, python-format
+msgid ""
+"Removed the fields out of the text of the questions (%(count)s): write "
+"number:[...] and text:[...] in the text of a question, not in its options"
+" nor in its explanations"
+msgstr ""
+"Se eliminaron los campos fuera del texto de las preguntas (%(count)s): "
+"escriba number:[...] y text:[...] en el texto de una pregunta, no en sus "
+"opciones ni en sus explicaciones"
+
 msgid "Reports"
 msgstr "Reportes"
 
@@ -1512,6 +1525,9 @@ msgstr "Mostrando %(first)s a %(last)s de %(total)s"
 
 msgid "Shown in the login button, e.g. Universidad de Costa Rica"
 msgstr "Se muestra en el botón de ingreso, p. ej. Universidad de Costa Rica"
+
+msgid "Similar to a right answer"
+msgstr "Parecida a una respuesta correcta"
 
 msgid "Site logo"
 msgstr "Logo del sitio"
@@ -1971,6 +1987,16 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The question %(question)s was left out: each text field must have 1 to 20"
+" texts of up to 200 characters, separated by commas, e.g. "
+"text:[rewind,fseek]"
+msgstr ""
+"Se omitió la pregunta %(question)s: cada campo de texto debe tener de 1 a "
+"20 textos de hasta 200 caracteres, separados por comas, p. ej. "
+"text:[rewind,fseek]"
+
+#, python-format
+msgid ""
 "The question %(question)s was left out: every option of its list must "
 "start with ( ) or (x)"
 msgstr ""
@@ -1980,26 +2006,40 @@ msgstr ""
 #, python-format
 msgid ""
 "The question %(question)s was left out: it has nothing to answer, e.g. a "
-"list of options that start with ( ) or (x)"
+"list of options that start with ( ) or (x), or a field such as number:[8]"
+" or text:[rewind]"
 msgstr ""
 "Se omitió la pregunta %(question)s: no tiene nada que responder, p. ej. "
-"una lista de opciones que inicien con ( ) o (x)"
+"una lista de opciones que inicien con ( ) o (x), o un campo como "
+"number:[8] o text:[rewind]"
 
 #, python-format
 msgid ""
 "The question %(question)s was left out: it has several lists of options "
-"named %(name)s"
+"or fields named %(name)s"
 msgstr ""
-"Se omitió la pregunta %(question)s: tiene varias listas de opciones "
-"llamadas %(name)s"
+"Se omitió la pregunta %(question)s: tiene varias listas de opciones o "
+"campos llamados %(name)s"
 
 #, python-format
 msgid ""
-"The question %(question)s was left out: it has several lists of options, "
-"so each one needs a name, e.g. [name=moves] on the line before it"
+"The question %(question)s was left out: it has several lists of options "
+"or fields, so each one needs a name, e.g. [name=moves] on the line before"
+" a list, or number:[8,name=after] in a field"
 msgstr ""
-"Se omitió la pregunta %(question)s: tiene varias listas de opciones, por "
-"eso cada una necesita un nombre, p. ej. [name=moves] en la línea anterior"
+"Se omitió la pregunta %(question)s: tiene varias listas de opciones o "
+"campos, por eso cada uno necesita un nombre, p. ej. [name=moves] en la "
+"línea anterior a una lista, o number:[8,name=after] en un campo"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: its field number:[%(values)s] "
+"must have up to 20 numbers or ranges separated by commas, e.g. "
+"number:[8], number:[4:5,8], number:[-1.5:2.5], or number:[0:]"
+msgstr ""
+"Se omitió la pregunta %(question)s: su campo number:[%(values)s] debe "
+"tener hasta 20 números o rangos separados por comas, p. ej. number:[8], "
+"number:[4:5,8], number:[-1.5:2.5] o number:[0:]"
 
 #, python-format
 msgid ""
@@ -2011,11 +2051,48 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The question %(question)s was left out: one of its fields is not in its "
+"text, e.g. it is in a footnote or in an attribute"
+msgstr ""
+"Se omitió la pregunta %(question)s: uno de sus campos no está en su "
+"texto, p. ej. está en una nota al pie o en un atributo"
+
+#, python-format
+msgid ""
 "The question %(question)s was left out: the name %(name)s of a list of "
-"options must have up to 64 letters without accents, digits, _, +, or -"
+"options or a field must have up to 64 letters without accents, digits, _,"
+" +, or -"
 msgstr ""
 "Se omitió la pregunta %(question)s: el nombre %(name)s de una lista de "
-"opciones debe tener hasta 64 letras sin tildes, dígitos, _, + o -"
+"opciones o de un campo debe tener hasta 64 letras sin tildes, dígitos, _, "
+"+ o -"
+
+#, python-format
+msgid ""
+"The question %(question)s was left out: the text %(text)s of a field has "
+"the format of AsciiDoc, e.g. __init__ in italics: write it between + "
+"signs, e.g. text:[+__init__+]"
+msgstr ""
+"Se omitió la pregunta %(question)s: el texto %(text)s de un campo tiene "
+"formato de AsciiDoc, p. ej. __init__ en cursiva: escríbalo entre signos "
+"+, p. ej. text:[+__init__+]"
+
+#, python-format
+msgid ""
+"The question %(question)s: ignored %(name)s=%(value)s of a field, which "
+"must be %(kind)s"
+msgstr ""
+"La pregunta %(question)s: se ignoró %(name)s=%(value)s de un campo, que "
+"debe ser %(kind)s"
+
+#, python-format
+msgid ""
+"The question %(question)s: ignored %(name)s=%(value)s of a field: write "
+"the texts that have commas or = between quotes, e.g. text:[\"x=1\"]"
+msgstr ""
+"La pregunta %(question)s: se ignoró %(name)s=%(value)s de un campo: "
+"escriba entre comillas los textos que tengan comas o =, p. ej. "
+"text:[\"x=1\"]"
 
 #, python-format
 msgid ""
@@ -2303,6 +2380,13 @@ msgstr "Escriba el nombre de un claim, o nombres separados por puntos"
 msgid "Write a code of up to 2 digits, e.g. 11."
 msgstr "Escriba un código de hasta 2 dígitos, p. ej. 11."
 
+msgid "Write a number in each number field, e.g. 3.14 or 3,14."
+msgstr "Escriba un número en cada campo de número, p. ej. 3.14 o 3,14."
+
+#, python-format
+msgid "Write a text of up to %(count)s characters in each text field."
+msgstr "Escriba un texto de hasta %(count)s caracteres en cada campo de texto."
+
 msgid "Write a valid email, or leave it empty"
 msgstr "Escriba un correo válido, o déjelo vacío"
 
@@ -2413,6 +2497,9 @@ msgstr ""
 msgid "Your account was deleted."
 msgstr "Su cuenta fue eliminada."
 
+msgid "Your answer"
+msgstr "Su respuesta"
+
 #, python-format
 msgid "Your email is not verified by %(provider)s."
 msgstr "Su correo no está verificado por %(provider)s."
@@ -2493,6 +2580,9 @@ msgstr "un número de -1000000 a 1000000"
 
 msgid "a number more than 0, up to 1000000"
 msgstr "un número mayor que 0, hasta 1000000"
+
+msgid "a percentage from 1 to 100, e.g. 80%"
+msgstr "un porcentaje de 1 a 100, p. ej. 80%"
 
 msgid "a text"
 msgstr "un texto"
@@ -3010,4 +3100,48 @@ msgstr ""
 
 #~ msgid "Problems of the course"
 #~ msgstr "Problemas del curso"
+
+#~ msgid ""
+#~ "The question %(question)s was left out:"
+#~ " it has nothing to answer, e.g. "
+#~ "a list of options that start with"
+#~ " ( ) or (x)"
+#~ msgstr ""
+#~ "Se omitió la pregunta %(question)s: no"
+#~ " tiene nada que responder, p. ej. "
+#~ "una lista de opciones que inicien "
+#~ "con ( ) o (x)"
+
+#~ msgid ""
+#~ "The question %(question)s was left out:"
+#~ " it has several lists of options "
+#~ "named %(name)s"
+#~ msgstr ""
+#~ "Se omitió la pregunta %(question)s: "
+#~ "tiene varias listas de opciones llamadas"
+#~ " %(name)s"
+
+#~ msgid ""
+#~ "The question %(question)s was left out:"
+#~ " it has several lists of options, "
+#~ "so each one needs a name, e.g. "
+#~ "[name=moves] on the line before it"
+#~ msgstr ""
+#~ "Se omitió la pregunta %(question)s: "
+#~ "tiene varias listas de opciones, por "
+#~ "eso cada una necesita un nombre, "
+#~ "p. ej. [name=moves] en la línea "
+#~ "anterior"
+
+#~ msgid ""
+#~ "The question %(question)s was left out:"
+#~ " the name %(name)s of a list of"
+#~ " options must have up to 64 "
+#~ "letters without accents, digits, _, +,"
+#~ " or -"
+#~ msgstr ""
+#~ "Se omitió la pregunta %(question)s: el"
+#~ " nombre %(name)s de una lista de "
+#~ "opciones debe tener hasta 64 letras "
+#~ "sin tildes, dígitos, _, + o -"
 

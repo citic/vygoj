@@ -1,13 +1,14 @@
 """ Reads the banks of questions of the pages of courses (vyg.QuestionBank) from the output of
 asciidoctor with the extension questions_block.rb: the questions in JSON before the HTML of the
-page, which has a mark where each bank goes. The professor of the course writes them, so their
-mistakes become warnings of the page, which only they see, and the questions with mistakes are
-left out of their banks """
+page, which has a mark where each bank goes, and the HTML of each question a mark where each
+field goes. The professor of the course writes them, so their mistakes become warnings of the
+page, which only they see, and the questions with mistakes are left out of their banks """
 import os
 import re
 from collections.abc import Callable
 
 import vyg
+from pages.fields import MAX_FIELD_VALUES, NumberField, TextField, asciidoc_text, normal_text
 from repos.student_repo import NAME_PATTERN
 
 # The extension of asciidoctor that takes the banks of questions out of the pages
@@ -25,6 +26,14 @@ MAX_ATTEMPTS = 10
 # Mark of the right option of a single choice, (x), and of the others, ( )
 RIGHT_MARK = 'x'
 WRONG_MARK = ' '
+
+# Named attributes of the fields of each kind (questions_block.rb), besides their values: opts=x
+# is the attribute x-option
+FIELD_ATTRIBUTES = { 'number': ('name',), 'text': ('name', 'similarity', 'case_sensitive-option') }
+# The similarity of a text field, a percentage from 1 to 100, e.g. 80%
+SIMILARITY_PATTERN = re.compile(r' *([0-9]{1,3}) *%? *')
+# A tag of sanitized HTML, where < and > only delimit tags
+TAG_PATTERN = re.compile('<[^>]*>')
 
 def split_output(output: str) -> tuple:
     """ Return the token, the JSON of the questions, and the HTML of the page in the output of
@@ -58,11 +67,13 @@ class QuestionReader:
     """ Reads the banks of questions of a page from the JSON of questions_block.rb, and adds the
     warnings of their mistakes to the page """
 
-    def __init__(self, page: vyg.Page, clean: Callable[[str], str]):
+    def __init__(self, page: vyg.Page, clean: Callable[[str], str], token: str):
         """ Read the banks of the given page, with the given function that cleans the HTML of its
-        parts, e.g. sanitize it and renumber its headings """
+        parts, e.g. sanitize it and renumber its headings, and the token of its conversion, in
+        the marks of the fields """
         self.page = page
         self.clean = clean
+        self.field_mark = re.compile(f'{re.escape(token)}-field-([0-9]+)')
         # The ids of the questions read, which are unique in the page
         self.ids = set()
 
@@ -73,6 +84,8 @@ class QuestionReader:
         data = vyg.from_json(json_text)
         if data['nested']:
             self.page.add_warning('nested_banks', {'count': data['nested']})
+        if data['stray_fields']:
+            self.page.add_warning('stray_fields', {'count': data['stray_fields']})
         return [self.read_bank(number, bank) for number, bank in enumerate(data['banks'], 1)]
 
     def read_bank(self, number: int, data: dict) -> vyg.QuestionBank | None:
@@ -144,11 +157,8 @@ class QuestionReader:
         if names is None:
             return None
         question = vyg.Question({'type': 'question', 'name': name}, None)
-        for part in data['parts']:
-            if 'choice' not in part:
-                question.add_html(self.clean(part['html']))
-            elif not self.read_choice(question, names.pop(0), part['choice']):
-                return None
+        if not self.read_parts(question, data['parts'], names):
+            return None
         if not question.variables:
             self.page.add_warning('no_variables', {'question': name})
             return None
@@ -156,10 +166,16 @@ class QuestionReader:
         return question
 
     def variable_names(self, question: str, parts: list) -> list | None:
-        """ Return the names of the variables of the parts of the question of the given name, in
-        order, or None with a warning if they are not valid. The only variable of a question may
-        have no name: it takes the one of the question. Several need names, unique in it """
-        names = [part['name'] for part in parts if 'choice' in part]
+        """ Return the names of the variables of the parts of the question of the given name, its
+        single choices and fields, in order, or None with a warning if they are not valid. The
+        only variable of a question may have no name: it takes the one of the question. Several
+        need names, unique in it """
+        names = []
+        for part in parts:
+            if 'choice' in part:
+                names.append(part['name'])
+            else:
+                names += [field['attributes'].get('name') for field in part['fields']]
         if len(names) == 1 and names[0] is None:
             return [question]
         if None in names:
@@ -191,6 +207,83 @@ class QuestionReader:
             marks.index(RIGHT_MARK) + 1,
             [self.clean_text(option['feedback']) for option in options])
         return True
+
+    def read_parts(self, question: vyg.Question, parts: list, names: list) -> bool:
+        """ Add the given parts of the text of the question, its HTML, single choices, and fields,
+        with the given names of its variables, or return False with a warning if one has
+        mistakes """
+        for part in parts:
+            if 'choice' in part:
+                if not self.read_choice(question, names.pop(0), part['choice']):
+                    return False
+            elif not self.read_text(question, part, names):
+                return False
+        return True
+
+    def read_text(self, question: vyg.Question, part: dict, names: list) -> bool:
+        """ Add the HTML of the given part of the text of the question, cleaned, and its fields
+        where their marks are, with the first names of the given ones, which it takes, or return
+        False with a warning if a field has mistakes, or its mark is not in the text of the HTML
+        once, e.g. inside an attribute """
+        html = self.clean(part['html'])
+        fields = part['fields']
+        keys = [self.read_field(question.name, field) for field in fields]
+        if None in keys:
+            return False
+        pieces = self.field_mark.split(html)
+        marks = [int(number) for number in pieces[1::2]]
+        in_text = [int(number) for number in self.field_mark.findall(TAG_PATTERN.sub('', html))]
+        if marks != list(range(len(fields))) or in_text != marks:
+            self.page.add_warning('misplaced_field', {'question': question.name})
+            return False
+        question.add_html(pieces[0])
+        for field, key, text in zip(fields, keys, pieces[2::2]):
+            question.add_field(names.pop(0), field['kind'], key)
+            question.add_html(text)
+        return True
+
+    def read_field(self, question: str, field: dict) -> NumberField | TextField | None:
+        """ Return the answer key of the given field of the question of the given name, or None
+        with a warning if its values are not valid. Its unknown attributes are ignored with a
+        warning, e.g. text:[x=1], whose text needs quotes """
+        attributes = field['attributes']
+        kind = field['kind']
+        for name, value in attributes.items():
+            if name not in FIELD_ATTRIBUTES.get(kind, ()):
+                self.page.add_warning('unknown_field_attribute', {'question': question,
+                    'name': name.removesuffix('-option'), 'value': value})
+        values = field['values']
+        if kind == 'number':
+            try:
+                return NumberField(values)
+            except ValueError:
+                self.page.add_warning('invalid_number_field', {'question': question,
+                    'values': ','.join(values)})
+                return None
+        texts = [asciidoc_text(value) for value in values]
+        if None in texts:
+            self.page.add_warning('formatted_field_text', {'question': question,
+                'text': values[texts.index(None)]})
+            return None
+        texts = [normal_text(text) for text in texts]
+        if not 0 < len(texts) <= MAX_FIELD_VALUES or None in texts:
+            self.page.add_warning('invalid_text_field', {'question': question})
+            return None
+        return TextField(texts, self.similarity(question, attributes.get('similarity')),
+            'case_sensitive-option' in attributes)
+
+    def similarity(self, question: str, value: str | None) -> float:
+        """ Return the similarity of a text field of the question of the given name, the given
+        value of its similarity attribute as a fraction, e.g. 0.8 for 80%, or 1 if it has none
+        or it is not a percentage from 1 to 100 """
+        if value is None:
+            return 1.0
+        match = SIMILARITY_PATTERN.fullmatch(value)
+        if not match or not 1 <= int(match[1]) <= 100:
+            self.page.add_warning('invalid_field_attribute', {'question': question,
+                'name': 'similarity', 'value': value, 'kind': 'similarity'})
+            return 1.0
+        return int(match[1]) / 100
 
     def clean_text(self, html: str) -> str:
         """ Return the HTML cleaned, or an empty text if it has none """

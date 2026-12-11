@@ -1,6 +1,6 @@
 """ Behavior of the pages in a browser, besides the problem page: the login, the searches while
 typing and the filters of lists, the tabs and pages of the lists of courses of the home page, the
-progress of a course, the pages of a course among its materials and their questions, the
+progress of a course, the pages of a course among its materials and their questions and fields, the
 confirmations of actions, the form of the sections, the enrollment with a password, and the
 Repositories section of the home page """
 import datetime
@@ -11,7 +11,7 @@ from playwright.sync_api import Page, expect
 
 import conftest
 import support
-from test_page_questions import QUIZ, commit_page
+from test_page_questions import FIELDS, QUIZ, commit_page
 from browser.helpers import log_in
 from courses.course_section import CourseSection
 from db import db
@@ -174,6 +174,35 @@ def test_questions_of_a_page(page: Page, student, course_repo):
     expect(page.locator('#page_points')).to_have_text('1/5 points')
     # The page was not loaded again
     expect(page.locator('body')).to_have_attribute('data-marker', 'kept')
+
+def test_fields_of_a_question(page: Page, student, course_repo):
+    """ A student fills in the fields of a question: the browser asks for a number in a number
+    field, a wrong number stays editable and red, and a text similar to a right one is locked,
+    dark blue, with its similarity, until the right number solves the question """
+    commit_page(course_repo, 'fields', FIELDS)
+    support.enroll(app, student, support.add_section(app))
+    log_in(page, student)
+    page.goto('/page/CI0112/fields')
+    question = page.locator('#question_cursor')
+    after = question.locator('input[name="answer:after"]')
+    function = question.locator('input[name="answer:function"]')
+    after.fill('nine')
+    function.fill('rewnd')
+    question.get_by_role('button', name='Answer').click()
+    assert after.evaluate('input => input.validity.patternMismatch')
+    expect(question.locator('.attempts')).to_have_text('3 attempts left')
+    after.fill('9')
+    question.get_by_role('button', name='Answer').click()
+    expect(question.locator('.field[data-status="wrong"] input')).to_have_value('9')
+    expect(question.locator('.field[data-status="wrong"] input')).to_be_enabled()
+    similar = question.locator('.field[data-status="similar"]')
+    expect(similar.locator('input')).to_have_value('rewnd')
+    expect(similar.locator('input')).to_be_disabled()
+    expect(similar.locator('.similarity')).to_have_text('90%')
+    question.locator('input[name="answer:after"]').fill('8,0')
+    question.get_by_role('button', name='Answer').click()
+    expect(question).to_have_attribute('data-status', 'solved')
+    expect(question.locator('.field[data-status="right"] input')).to_have_value('8.0')
 
 def test_lists_of_courses_filter(page: Page, student, course_repo):
     """ The search of the lists of courses of the home page keeps the courses of the selected list
