@@ -139,13 +139,13 @@ function inputKey(args, stdin) {
 
 // Returns the test cases that the student wrote (tests) for the ones that the problem requires
 // (minSolutionTests), given their results in the same order, as { reasons, counted, failed,
-// credit }. The ones that count have an expected output, and an input different from the visible
-// test cases of the problem and from the ones before them that count. reasons has why each one
-// does not count: null if it counts, 'output' if it has no expected output, or the number of the
-// tab of the test case whose input it repeats. counted and failed are how many count, and how many
-// of them failed: a test case without a result failed. credit is how many earn their points: the
-// ones that count, up to the minimum, less one for each of them that failed, down to 0. The server
-// grades with solution_test_credit() of problem_controller.py, which does the same
+// credit }. The ones that count have an expected output or error, and an input different from the
+// visible test cases of the problem and from the ones before them that count. reasons has why each
+// one does not count: null if it counts, 'output' if it has no expected output nor error, or the
+// number of the tab of the test case whose input it repeats. counted and failed are how many
+// count, and how many of them failed: a test case without a result failed. credit is how many earn
+// their points: the ones that count, up to the minimum, less one for each of them that failed, down
+// to 0. The server grades with solution_test_credit() of problem_controller.py, which does the same
 function requiredTests(problem, tests, results) {
   if (problem.minSolutionTests <= 0) {
     return {
@@ -162,7 +162,7 @@ function requiredTests(problem, tests, results) {
   });
   const reasons = tests.map((test, index) => {
     const key = inputKey(test.args ?? '', test.stdin ?? '');
-    if (!test.stdout) {
+    if (!test.stdout && !test.stderr) {
       return 'output';
     }
     if (inputs.has(key)) {
@@ -203,7 +203,7 @@ class ProblemManager {
     this.activeTestCaseIndex = 0;
     // Test cases that the user wrote, after the ones of the problem, from their student repo. Null
     // until they are loaded, and then runs send them
-    this.userTests = null; // Array of { args, stdin, stdout }
+    this.userTests = null; // Array of { args, stdin, stdout, stderr }
     // The Run button element. Only logged users open the problem page: visitors go to the login
     this.runButton = null; // HTMLButtonElement
     // The result after running the user code
@@ -1145,7 +1145,8 @@ class ProblemManager {
     // Editing the parts of a test case of the user changes it. The parts of the other test cases
     // are read only
     const { editor: args } = document.getElementById('args');
-    [['args', args], ['stdin', this.editors[1]], ['stdout', this.editors[2]]].forEach(([part, editor]) => {
+    [['args', args], ['stdin', this.editors[1]], ['stdout', this.editors[2]],
+      ['stderr', this.editors[4]]].forEach(([part, editor]) => {
       editor.onDidChangeModelContent(() => {
         const test = this.userTests[this.activeTestCaseIndex - this.problem.tests.length];
         if (test) {
@@ -1153,15 +1154,17 @@ class ProblemManager {
         }
       });
     });
-    // After a run, the diff takes the place of the expected output, and the user edits the one of
-    // their test case in its side (showTestCase() lets them), which goes to the editor of the
-    // expected output. Not when the page shows the result of a run in it (a flush)
-    const { editor: diff } = document.getElementById('output_diff');
-    const expected = diff.getOriginalEditor();
-    expected.onDidChangeModelContent(({ isFlush }) => {
-      if (!isFlush && this.activeTestCaseIndex >= this.problem.tests.length) {
-        this.editors[2].setValue(expected.getValue());
-      }
+    // After a run, the diffs take the place of the expected output and error, and the user edits
+    // the ones of their test case in their left side (showTestCase() lets them), which go to the
+    // editors of the expected output and error. Not when the page shows the result of a run in
+    // them (a flush)
+    [['output_diff', 2], ['error_diff', 4]].forEach(([id, index]) => {
+      const expected = document.getElementById(id).editor.getOriginalEditor();
+      expected.onDidChangeModelContent(({ isFlush }) => {
+        if (!isFlush && this.activeTestCaseIndex >= this.problem.tests.length) {
+          this.editors[index].setValue(expected.getValue());
+        }
+      });
     });
     add.addEventListener('click', () => this.addUserTest());
     // A button of a test case that the problem requires adds one too, which takes its place, so
@@ -1187,7 +1190,9 @@ class ProblemManager {
     if (this.userTests.length >= this.maxUserTests()) {
       return;
     }
-    this.userTests.push({ args: '', stdin: '', stdout: '' });
+    this.userTests.push({
+      args: '', stdin: '', stdout: '', stderr: '',
+    });
     this.showUserTabs();
     this.showTestCase(this.problem.tests.length + this.userTests.length - 1);
   }
@@ -1200,8 +1205,8 @@ class ProblemManager {
     if (!test) {
       return;
     }
-    const question = _('Do you want to delete the test case %(number)s? Its arguments, input, and expected output will be lost.', { number: index + 1 });
-    const parts = ['args', 'stdin', 'stdout'];
+    const question = _('Do you want to delete the test case %(number)s? Its arguments, input, expected output, and expected error will be lost.', { number: index + 1 });
+    const parts = ['args', 'stdin', 'stdout', 'stderr'];
     // The native dialogs of the browser are enough for a simple confirmation
     // eslint-disable-next-line no-alert
     if (parts.some((part) => String(test[part] ?? '').trim()) && !window.confirm(question)) {
@@ -1285,9 +1290,11 @@ class ProblemManager {
     this.editors[4].setValue(test.stderr || hidden);
     // Only the test cases of the user can be edited or deleted
     const mine = index >= this.problem.tests.length;
-    [args, this.editors[1], this.editors[2]]
+    [args, this.editors[1], this.editors[2], this.editors[4]]
       .forEach((editor) => editor.updateOptions({ readOnly: !mine }));
-    document.getElementById('output_diff').editor.updateOptions({ originalEditable: mine });
+    ['output_diff', 'error_diff'].forEach((id) => {
+      document.getElementById(id).editor.updateOptions({ originalEditable: mine });
+    });
     const remove = document.getElementById('delete_test');
     if (remove) {
       remove.disabled = !mine;
@@ -1308,7 +1315,7 @@ class ProblemManager {
       this.editors[5].setValue(test?.stderr || hidden);
       // The diffs compare the expected output and error (left) with the ones of the user (right).
       // The backend trims both before comparing them, so a final newline is not a difference, and
-      // an expected output of the user edited in the diff stays trimmed
+      // an expected output or error of the user edited in the diff stays trimmed
       [['output_diff', 2, 3], ['error_diff', 4, 5]].forEach(([id, expected, user]) => {
         const { editor } = document.getElementById(id);
         editor.getOriginalEditor().setValue(this.editors[expected].getValue().trim());
@@ -1562,7 +1569,7 @@ class ProblemManager {
     const index = tests.findIndex((test) => Object.values(test)
       .some((text) => utf8Size(text) > fileSize));
     if (index >= 0) {
-      return _('My test case %(number)s is too long: at most %(size)s of arguments, input, or expected output', { ...formatted, number: index + 1 });
+      return _('My test case %(number)s is too long: at most %(size)s of arguments, input, expected output, or expected error', { ...formatted, number: index + 1 });
     }
     const texts = [...Object.values(files), stdin, args, ...tests.flatMap(Object.values)];
     const size = texts.reduce((sum, text) => sum + utf8Size(text), 0);
@@ -1754,7 +1761,7 @@ class ProblemManager {
     const lines = [];
     if (counted < required) {
       lines.push(_('Required test cases of yours that are missing: %(missing)s of %(required)s', { missing: required - counted, required }));
-      lines.push(_('Each one needs its expected output, and an input different from the visible test cases and from your other ones'));
+      lines.push(_('Each one needs its expected output or error, and an input different from the visible test cases and from your other ones'));
       const ignored = reasons.filter((reason) => reason !== null).length;
       if (ignored > 0) {
         lines.push(_('Test cases of yours that do not count: %(count)s. Select them to see why', { count: ignored }));
@@ -1914,7 +1921,7 @@ class ProblemManager {
     }
     const reason = this.requiredTestsOfRun().reasons[position];
     if (reason === 'output') {
-      return _('It does not count for the required test cases: it has no expected output');
+      return _('It does not count for the required test cases: it has no expected output nor error');
     }
     if (typeof reason === 'number') {
       return _('It does not count for the required test cases: it repeats the input of test case %(number)s', { number: reason });

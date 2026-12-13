@@ -825,21 +825,23 @@ def test_problems_dropped_from_the_cache_are_loaded_again(teaching, backend, mon
 
 def test_tests_of_users(teaching, backend):
     """ The test cases of a user travel in the solution, with their arguments, input, and expected
-    output only, without empty fields: the backend runs them after the ones of the problem,
-    without points. They are kept in the student repo for the next runs """
-    tests = [{ 'args': '', 'stdin': '7 8', 'stdout': '15\n', 'points': 5 }, { 'stdin': 'only run' }]
+    output and error only, without empty fields: the backend runs them after the ones of the
+    problem, without points. They are kept in the student repo for the next runs """
+    tests = [{ 'args': '', 'stdin': '7 8', 'stdout': '15\n', 'points': 5 }, { 'stdin': 'only run' },
+        { 'stdin': 'x', 'stderr': 'Invalid input\n' }]
     assert run(teaching, tests=tests).status_code == 200
     submission = backend.submissions[0]
     assert len(submission['problem']['tests']) == 2
     assert submission['solution']['tests'] == [{ 'stdin': '7 8', 'stdout': '15\n' },
-        { 'stdin': 'only run' }]
+        { 'stdin': 'only run' }, { 'stdin': 'x', 'stderr': 'Invalid input\n' }]
     stored = teaching.get('/problem/CI0112/sum/tests')
-    assert stored.get_json() == [{ 'args': '', 'stdin': '7 8', 'stdout': '15\n' },
-        { 'args': '', 'stdin': 'only run', 'stdout': '' }]
+    assert stored.get_json() == [{ 'args': '', 'stdin': '7 8', 'stdout': '15\n', 'stderr': '' },
+        { 'args': '', 'stdin': 'only run', 'stdout': '', 'stderr': '' },
+        { 'args': '', 'stdin': 'x', 'stdout': '', 'stderr': 'Invalid input\n' }]
     assert stored.headers['Cache-Control'] == 'no-store'
     age_runs()
     run(teaching, files={ 'solution.c': 'int main() { return 1; }' })
-    assert len(teaching.get('/problem/CI0112/sum/tests').get_json()) == 2
+    assert len(teaching.get('/problem/CI0112/sum/tests').get_json()) == 3
     age_runs()
     run(teaching, tests=[])
     assert teaching.get('/problem/CI0112/sum/tests').get_json() == []

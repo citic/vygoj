@@ -137,7 +137,7 @@
 {%- if tests and it.problem.minSolutionTests %}
             {#- The test cases that students must write (ProblemLoader.choose_solution_tests()) #}
             {%- set test_points = it.problem.solutionTestPoints %}
-            <p class="required_tests">{{ ngettext('Write at least %(num)d test case of yours with its expected output, different from the visible ones. It adds %(points)s points, and each test case of yours that fails takes them off.', 'Write at least %(num)d test cases of yours with their expected output, different from the visible ones. Each one adds %(points)s points, and each test case of yours that fails takes them off.', it.problem.minSolutionTests, points=test_points|int if test_points == test_points|int else test_points) }}</p>
+            <p class="required_tests">{{ ngettext('Write at least %(num)d test case of yours with its expected output or error, different from the visible ones. It adds %(points)s points, and each test case of yours that fails takes them off.', 'Write at least %(num)d test cases of yours with their expected output or error, different from the visible ones. Each one adds %(points)s points, and each test case of yours that fails takes them off.', it.problem.minSolutionTests, points=test_points|int if test_points == test_points|int else test_points) }}</p>
 {%- endif %}
             <tab-control>
 {%- if tests %}

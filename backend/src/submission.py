@@ -170,11 +170,14 @@ class Submission:
     def _tests_to_run(self) -> list:
         """ Return the test cases of the problem, or else one with the input and arguments of the
             solution, followed by the ones of the student, which give no points, and whose outputs
-            are compared only if they have an expected one. _validate() checked them """
+            are compared only if they have an expected output or standard error: then both are
+            compared as in the ones of the problem, e.g. an empty expected output with only an
+            expected error. _validate() checked them """
         free_input = vyg.TestCase({'stdin': self.solution.stdin, 'args': self.solution.args,
                 'custom': True})
         return (self.problem.tests or [free_input]) + [vyg.TestCase({**{field: test.get(field, '')
-                for field in vyg.SOLUTION_TEST_FIELDS}, 'custom': not test.get('stdout')})
+                for field in vyg.SOLUTION_TEST_FIELDS},
+                'custom': not (test.get('stdout') or test.get('stderr'))})
                 for test in self.solution.tests or []]
 
     @staticmethod

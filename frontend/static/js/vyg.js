@@ -71,8 +71,8 @@ export class Message {
     // problems without test cases
     this.stdin = stdin;
     this.args = args;
-    // Test cases that the user wrote, as [{ args, stdin, stdout }, ...], run after the ones of
-    // the problem. Null if the message does not have them, which keeps the stored ones
+    // Test cases that the user wrote, as [{ args, stdin, stdout, stderr }, ...], run after the ones
+    // of the problem. Null if the message does not have them, which keeps the stored ones
     this.tests = tests;
   }
 }
@@ -136,8 +136,8 @@ export class Problem {
     this.statement = json?.statement || '';
     // Convert json test cases to TestCase objects
     this.tests = (json?.tests || []).map((test) => new TestCase(test));
-    // Test cases that the student must write, with their expected output, which weigh on the
-    // grade, and the most that they may write: 0 means the limit of the judge
+    // Test cases that the student must write, with their expected output or error, which
+    // weigh on the grade, and the most that they may write: 0 means the limit of the judge
     // (limit('maxSolutionTests')). The points of each required one
     this.minSolutionTests = json?.minSolutionTests || 0;
     this.maxSolutionTests = json?.maxSolutionTests || 0;

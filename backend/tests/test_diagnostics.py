@@ -268,6 +268,20 @@ def test_test_cases_of_the_student(judge):
     assert (result.status, result.passedTestCount, result.points, result.totalPoints) == (
         vyg.Status.WRONG, 3, 1, 1)
 
+def test_expected_stderr_of_the_student(judge):
+    """ The test cases of the student compare their expected standard error as the ones of the
+    problem. One with only an expected error is compared too, with an empty expected output, and
+    one with only an expected output fails if the solution writes on the standard error """
+    tests = [{'args': 'warning', 'stdout': 'ok', 'stderr': 'warning'},
+        {'args': 'other', 'stdout': 'ok', 'stderr': 'warning'}, {'args': 'x', 'stderr': 'x'},
+        {'args': 'debug', 'stdout': 'ok'}]
+    result = judge(OK_AND_STDERR, tests=[{'args': 'a', 'stdout': 'ok', 'stderr': 'a'}],
+        student={'tests': tests})
+    assert [(test.status, test.message) for test in result.results[1:]] == [
+        (vyg.Status.PASSED, ''), (vyg.Status.WRONG, 'Wrong stderr'),
+        (vyg.Status.WRONG, 'Wrong stdout'),
+        (vyg.Status.RUNTIME_ERROR, 'Unexpected standard error output')]
+
 def test_custom_test_case_that_crashes(judge):
     """ A test case written by the user still fails if its solution crashes """
     result = judge(c_program('return 2;'), tests=[{'custom': True}])

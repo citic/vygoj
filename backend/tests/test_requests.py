@@ -231,6 +231,11 @@ INVALID = [
     ('student test too large', lambda body: body['solution'].update(
         tests=[{'stdin': 'ñ' * (MAX_SOLUTION_FILE_SIZE // 2 + 1)}]),
         f'A test case of the student exceeds {MAX_SOLUTION_FILE_SIZE} bytes'),
+    ('student test stderr too large', lambda body: body['solution'].update(
+        tests=[{'stderr': 'x' * (MAX_SOLUTION_FILE_SIZE + 1)}]),
+        f'A test case of the student exceeds {MAX_SOLUTION_FILE_SIZE} bytes'),
+    ('student test stderr not text', lambda body: body['solution'].update(
+        tests=[{'stderr': ['x']}]), 'Invalid test cases of the student'),
     ('student test args unbalanced', lambda body: body['solution'].update(
         tests=[{'args': "'a b"}]), 'Invalid arguments in a test case of the student'),
     ('solution too large', lambda body: body['solution'].update(
@@ -318,20 +323,20 @@ def test_run_accepts_a_problem_and_a_solution_at_their_limits():
         {'language': 'C', 'files': files, 'tests': tests}, config)
 
 # Fields of the test cases that the backend runs, compared by the tests below
-RUN_FIELDS = ('args', 'stdin', 'stdout', 'points', 'hidden', 'custom')
+RUN_FIELDS = ('args', 'stdin', 'stdout', 'stderr', 'points', 'hidden', 'custom')
 
 def test_tests_of_the_student_follow_the_ones_of_the_problem():
     """ The test cases of the student run after the ones of the problem, with their arguments,
-    input, and expected output only: they give no points and are visible. Only the ones without
-    an expected output are custom, whose outputs are not compared. The input and arguments of the
-    solution are ignored in a problem with test cases """
+    input, and expected output and error only: they give no points and are visible. Only the ones
+    without an expected output nor error are custom, whose outputs are not compared. The input and
+    arguments of the solution are ignored in a problem with test cases """
     job = Submission({'languages': ['C'], 'tests': [{'stdout': 'a', 'points': 2,
         'hidden': True}]}, {'language': 'C', 'files': {'solution.c': ''}, 'stdin': 'free',
-        'tests': [{'args': 'x', 'stdin': 'b', 'stdout': 'c', 'points': 5, 'hidden': True,
-        'custom': True}, {'stdin': 'd'}]}, config)
+        'tests': [{'args': 'x', 'stdin': 'b', 'stdout': 'c', 'stderr': 'e', 'points': 5,
+        'hidden': True, 'custom': True}, {'stdin': 'd'}, {'stderr': 'f'}]}, config)
     assert [tuple(getattr(test, field) for field in RUN_FIELDS) for test in job.problem.tests] == [
-        ('', '', 'a', 2, True, False), ('x', 'b', 'c', 0, False, False),
-        ('', 'd', '', 0, False, True)]
+        ('', '', 'a', '', 2, True, False), ('x', 'b', 'c', 'e', 0, False, False),
+        ('', 'd', '', '', 0, False, True), ('', '', '', 'f', 0, False, False)]
 
 def test_problem_without_tests_runs_the_input_of_the_solution():
     """ A problem without test cases runs a custom one with the input and arguments of the
@@ -339,7 +344,7 @@ def test_problem_without_tests_runs_the_input_of_the_solution():
     job = Submission({'languages': ['C']}, {'language': 'C', 'files': {'solution.c': ''},
         'stdin': 'in', 'args': 'a b', 'tests': [{'stdout': 'c'}]}, config)
     assert [tuple(getattr(test, field) for field in RUN_FIELDS) for test in job.problem.tests] == [
-        ('a b', 'in', '', 0, False, True), ('', '', 'c', 0, False, False)]
+        ('a b', 'in', '', '', 0, False, True), ('', '', 'c', '', 0, False, False)]
 
 def test_rejected_submission_logs_its_context(post, submission, log_events):
     """ The context of a rejected submission fills the columns of the log, and its other fields

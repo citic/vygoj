@@ -610,10 +610,10 @@ def max_solution_tests(problem: vyg.Problem) -> int:
 def solution_test_credit(problem: vyg.Problem, tests: list, results: list) -> int:
     """ Return how many of the test cases that the students of the problem must write
     (minSolutionTests) earn their points, given the ones that a student wrote, as
-    [{args, stdin, stdout}, ...] (check_tests()), and their results in the same order: the ones
-    that count (counted_tests()) up to the minimum, less one for each of them that failed, down
-    to 0. A test case without a result failed. static/js/problem/problem.js computes the same for
-    the score of the problem page """
+    [{args, stdin, stdout, stderr}, ...] (check_tests()), and their results in the same order: the
+    ones that count (counted_tests()) up to the minimum, less one for each of them that failed,
+    down to 0. A test case without a result failed. static/js/problem/problem.js computes the
+    same for the score of the problem page """
     if problem.minSolutionTests <= 0:
         return 0
     counted = counted_tests(problem, tests)
@@ -623,14 +623,14 @@ def solution_test_credit(problem: vyg.Problem, tests: list, results: list) -> in
 
 def counted_tests(problem: vyg.Problem, tests: list) -> list:
     """ Return the indexes of the test cases that a student wrote that count for the ones that
-    the problem requires: the ones with an expected output, which the backend compares, whose
-    input (input_key()) differs from the ones of the visible test cases of the problem, which the
-    student could copy, and of the ones before them that count """
+    the problem requires: the ones with an expected output or error, which the backend compares,
+    whose input (input_key()) differs from the ones of the visible test cases of the problem,
+    which the student could copy, and of the ones before them that count """
     inputs = { input_key(test.args, test.stdin) for test in problem.tests if not test.hidden }
     counted = []
     for index, test in enumerate(tests):
         key = input_key(test.get('args', ''), test.get('stdin', ''))
-        if test.get('stdout') and key not in inputs:
+        if (test.get('stdout') or test.get('stderr')) and key not in inputs:
             counted.append(index)
             inputs.add(key)
     return counted
@@ -714,7 +714,7 @@ def problem_error(problem: vyg.Problem) -> str | None:
 
 def user_tests(course_name: str, problem_name: str):
     """ Answer the test cases that the logged user wrote for the problem, from their student repo,
-    as [{args, stdin, stdout}, ...] """
+    as [{args, stdin, stdout, stderr}, ...] """
     user = flask.session.get('user')
     if not user:
         flask.abort(401)

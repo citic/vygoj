@@ -134,7 +134,7 @@
       ]
     },
     "minSolutionTests": {
-      "description": "Test cases that each student must write, with their expected output, different from the visible test cases of the problem: each one that their solution passes adds solutionTestPoints to the problem, and each one that fails takes one off, down to none. 0 by default.",
+      "description": "Test cases that each student must write, with their expected output or error, different from the visible test cases of the problem: each one that their solution passes adds solutionTestPoints to the problem, and each one that fails takes one off, down to none. 0 by default.",
       "type": "integer",
       "minimum": 0
     },

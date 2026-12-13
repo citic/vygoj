@@ -146,8 +146,8 @@ MAX_INITIAL_CODE_SIZE = 1024 * 1024
 MAX_EXCERPT_SIZE = 16 * 1024
 MAX_PAGE_TESTS_SIZE = 1024 * 1024
 # Solutions of students: how many files, the size of each file, which also bounds each argument,
-# input, and expected output of their test cases and the input of a run, the size of a solution
-# with its test cases, and how many test cases they add to the ones of the problem
+# input, and expected output and error of their test cases and the input of a run, the size of a
+# solution with its test cases, and how many test cases they add to the ones of the problem
 MAX_SOLUTION_FILES = 32
 MAX_SOLUTION_FILE_SIZE = 16 * 1024
 MAX_SOLUTION_SIZE = 1024 * 1024

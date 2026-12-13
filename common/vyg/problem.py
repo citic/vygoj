@@ -18,8 +18,8 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         self.statement = json_dict.get('statement', '')
         # An array of test cases
         self.tests = Problem.load_tests(json_dict.get('tests', []))
-        # Test cases that the student must write, with their expected output, which weigh on the
-        # grade, and the most that they may write: 0 means the limit of the judge
+        # Test cases that the student must write, with their expected output or error, which
+        # weigh on the grade, and the most that they may write: 0 means the limit of the judge
         # (MAX_SOLUTION_TESTS of the frontend). The points of each required one: 0 means the
         # default points of the test cases of the problem. The frontend sets the effective values
         # when it loads the problem

@@ -118,7 +118,7 @@ MAX_PROBLEM_SIZE = 32 * 1024 * 1024
 | `MAX_PROBLEM_TESTS` | Test cases of a problem | 64
 | `MAX_PROBLEM_SIZE` | Files of the test cases of a problem together | 16 MiB
 | `MAX_SOLUTION_FILES` | Files of a solution | 32
-| `MAX_SOLUTION_FILE_SIZE` | Each file of a solution, and each argument, input, and expected output of the test cases of a student | 16 KiB
+| `MAX_SOLUTION_FILE_SIZE` | Each file of a solution, and each argument, input, expected output, and expected error of the test cases of a student | 16 KiB
 | `MAX_SOLUTION_SIZE` | A solution with its input and the test cases of its student | 1 MiB
 | `MAX_SOLUTION_TESTS` | Test cases that a student adds to the ones of a problem | 32
 | `MAX_SHOWN_OUTPUT_SIZE` | Each output of a test case sent back to the student | 16 KiB

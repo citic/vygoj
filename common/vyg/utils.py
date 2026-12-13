@@ -133,8 +133,8 @@ def solution_error(solution, max_files: int, max_file_bytes: int, max_bytes: int
         else '')
 
 def solution_tests_error(tests, max_tests: int, max_file_bytes: int) -> str:
-    """ Return why the test cases that a student wrote, [{args, stdin, stdout}, ...] as they come
-    in JSON, are not valid, or an empty text if they are valid: up to max_tests objects, whose
+    """ Return why the test cases that a student wrote, [{args, stdin, stdout, stderr}, ...] as they
+    come in JSON, are not valid, or an empty text if they are valid: up to max_tests objects, whose
     fields of SOLUTION_TEST_FIELDS are texts of up to max_file_bytes each in UTF-8, and whose
     arguments split_args() splits. Other fields are ignored """
     if not isinstance(tests, list):

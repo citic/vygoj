@@ -45,9 +45,9 @@ SOLUTION_EXTENSIONS = {
     'Java': ('java',),
     'Python': ('py',),
 }
-# Fields of the test cases that students write: arguments, input, and expected output. They give no
-# points, and their output is compared only if they have one
-SOLUTION_TEST_FIELDS = ('args', 'stdin', 'stdout')
+# Fields of the test cases that students write: arguments, input, and expected output and standard
+# error. They give no points, and their outputs are compared only if they have an expected one
+SOLUTION_TEST_FIELDS = ('args', 'stdin', 'stdout', 'stderr')
 # Most levels of arrays and objects of the JSON of other processes (from_json()), far more than
 # their data have (e.g. 8 in the configuration file of a course repo with sections), so code that
 # walks the values recursively, copies them, or compares them never runs out of stack

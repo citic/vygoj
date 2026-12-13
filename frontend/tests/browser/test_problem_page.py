@@ -253,7 +253,7 @@ def test_test_cases_of_the_student(problem_page: Page, backend):
 def test_deleting_test_cases_of_the_student(problem_page: Page):
     """ The − button deletes the selected test case of the student, after asking only if any of
     its parts has text: dismissing the question keeps it """
-    questions, answers = [], [False, True]
+    questions, answers = [], [False, True, False]
     def answer(dialog):
         questions.append(dialog.message)
         if answers.pop(0):
@@ -272,11 +272,17 @@ def test_deleting_test_cases_of_the_student(problem_page: Page):
     set_editor_code(problem_page, '5 6\n', 'active_test_input')
     remove.click()
     expect(tabs).to_have_count(3)
-    assert questions == ['Do you want to delete the test case 3? Its arguments, input, and '
-        'expected output will be lost.']
+    assert questions == ['Do you want to delete the test case 3? Its arguments, input, expected '
+        'output, and expected error will be lost.']
     remove.click()
     expect(tabs).to_have_count(2)
     assert len(questions) == 2
+    # Only an expected error is data too: dismissing the question keeps it
+    problem_page.click('#add_test')
+    set_editor_code(problem_page, 'oops\n', 'active_test_expected_error')
+    remove.click()
+    expect(tabs).to_have_count(3)
+    assert len(questions) == 3
 
 def test_expected_output_of_the_student_in_the_diff(problem_page: Page, backend):
     """ After a run, the diff takes the place of the expected output, and the student edits the
@@ -299,6 +305,31 @@ def test_expected_output_of_the_student_in_the_diff(problem_page: Page, backend)
     assert editor_code(problem_page, 'active_test_expected_output') == '3\n'
     assert problem_page.evaluate(
         'document.getElementById("output_diff").editor.getOriginalEditor().getValue()') == '3'
+
+def test_expected_error_of_the_student(problem_page: Page, backend):
+    """ The student writes the expected error of a test case of theirs, which runs send. After a
+    run, the diff of the errors takes its place, and the student edits it in its side, but not
+    the ones of the problem """
+    problem_page.click('.test_toolbar [data-part="expected_error"]')
+    problem_page.click('#add_test')
+    set_editor_code(problem_page, 'x\n', 'active_test_input')
+    set_editor_code(problem_page, 'Invalid input\n', 'active_test_expected_error')
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    assert backend.submissions[0]['solution']['tests'] == [{ 'stdin': 'x\n',
+        'stderr': 'Invalid input\n' }]
+    expect(problem_page.locator('#error_diff_wrapper')).to_be_visible()
+    expected = '#error_diff .original .view-lines'
+    problem_page.click(expected)
+    problem_page.keyboard.press('End')
+    problem_page.keyboard.type('!')
+    assert editor_code(problem_page, 'active_test_expected_error') == 'Invalid input!'
+    problem_page.locator('.test_cases [role="tab"]').first.click()
+    problem_page.click(expected)
+    problem_page.keyboard.type('9')
+    assert editor_code(problem_page, 'active_test_expected_error') == ''
+    assert problem_page.evaluate(
+        'document.getElementById("error_diff").editor.getOriginalEditor().getValue()') == ''
 
 def test_typing_a_test_case_of_the_student(problem_page: Page, backend):
     """ The student types the input and the expected output of a test case of theirs, and runs

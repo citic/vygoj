@@ -691,9 +691,11 @@ def test_check_tests_of_users():
     """ Test cases of users are a list of up to MAX_SOLUTION_TESTS objects of texts of up to
     MAX_SOLUTION_FILE_SIZE bytes in UTF-8, whose arguments split as a shell would """
     assert check_tests([{ 'stdin': '1', 'other': 'x' }]) == [{ 'args': '', 'stdin': '1',
-        'stdout': '' }]
+        'stdout': '', 'stderr': '' }]
+    assert check_tests([{ 'stderr': 'oops\n' }]) == [{ 'args': '', 'stdin': '', 'stdout': '',
+        'stderr': 'oops\n' }]
     assert check_tests([]) == []
-    assert check_tests([{}] * 32) == [{ 'args': '', 'stdin': '', 'stdout': '' }] * 32
+    assert check_tests([{}] * 32) == [{ 'args': '', 'stdin': '', 'stdout': '', 'stderr': '' }] * 32
     assert check_tests([{}] * 33) is None
     assert check_tests({ 'stdin': '1' }) is None
     assert check_tests(['text']) is None
@@ -702,6 +704,9 @@ def test_check_tests_of_users():
     assert check_tests([{ 'args': 'a' * (16 * 1024 + 1) }]) is None
     assert check_tests([{ 'stdin': 'ñ' * (8 * 1024 + 1) }]) is None
     assert check_tests([{ 'stdout': 'ñ' * 8 * 1024 }]) is not None
+    assert check_tests([{ 'stderr': 'ñ' * 8 * 1024 }]) is not None
+    assert check_tests([{ 'stderr': 'ñ' * (8 * 1024 + 1) }]) is None
+    assert check_tests([{ 'stderr': ['x'] }]) is None
     assert check_tests([{ 'args': '"a b" c' }]) is not None
     assert check_tests([{ 'args': '"a b c' }]) is None
 
@@ -818,9 +823,10 @@ def test_grade_with_required_test_cases_of_the_user(statuses, expected):
     assert grade(result(*['passed'] * 8, *statuses), [10] * 8, tests) == 100
 
 def test_test_cases_of_the_user_that_count():
-    """ The test cases of the user that count for the required ones have an expected output, and
-    an input different from the visible test cases of the problem, which the user could copy, and
-    from the ones before them that count. The ones that do not count never take points off """
+    """ The test cases of the user that count for the required ones have an expected output or
+    error, and an input different from the visible test cases of the problem, which the user could
+    copy, and from the ones before them that count. The ones that do not count never take points
+    off """
     problem = vyg.Problem({ 'tests': [{ 'args': '-n  5', 'stdin': '1 2\n', 'points': 1 },
         { 'stdin': 'secret\n', 'hidden': True, 'points': 1 }], 'minSolutionTests': 3,
         'solutionTestPoints': 1 }, None)
@@ -830,10 +836,12 @@ def test_test_cases_of_the_user_that_count():
         { 'args': '', 'stdin': '7\n', 'stdout': '' },
         { 'args': '', 'stdin': 'secret\n\n', 'stdout': 'y\n' },
         { 'args': '', 'stdin': '8\n', 'stdout': '8\n' },
+        { 'args': '', 'stdin': '9\n', 'stdout': '', 'stderr': 'error\n' },
     ]
-    assert counted_tests(problem, tests) == [1, 4]
-    results = [{ 'status': 'wrong' }, {}, { 'status': 'runtimeError' }, { 'status': 'wrong' }, {}]
-    assert solution_test_credit(problem, tests, results) == 2
+    assert counted_tests(problem, tests) == [1, 4, 5]
+    results = [{ 'status': 'wrong' }, {}, { 'status': 'runtimeError' }, { 'status': 'wrong' }, {},
+        {}]
+    assert solution_test_credit(problem, tests, results) == 3
     # A test case without a result failed
     assert solution_test_credit(problem, tests, results[:2]) == 1
     problem.minSolutionTests = 0
