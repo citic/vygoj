@@ -9,6 +9,7 @@ import requests
 from playwright.sync_api import Page, expect
 
 import support
+import vyg
 from browser.helpers import editor_code, log_in, set_editor_code, wait_for_code
 
 CODE = 'int main() { return 0; }\n'
@@ -305,6 +306,65 @@ def test_expected_output_of_the_student_in_the_diff(problem_page: Page, backend)
     assert editor_code(problem_page, 'active_test_expected_output') == '3\n'
     assert problem_page.evaluate(
         'document.getElementById("output_diff").editor.getOriginalEditor().getValue()') == '3'
+
+# Result of a test case whose output differs from the expected one far from their start, which the
+# backend sends from the line 897 of both (BoundedOutput.window() of the backend)
+WINDOW = { 'status': vyg.Status.WRONG.value, 'message': 'Wrong stdout', 'stdoutLine': 897,
+    'stdout': '(truncated)\n897\n898\n899\n-1\n901\n(truncated)',
+    'expectedStdout': '(truncated)\n897\n898\n899\n900\n901\n(truncated)' }
+
+def diff_side(page: Page, diff: str, side: str) -> tuple:
+    """ Return the text of a side of a diff (original or modified), and the numbers of its lines
+    as its lineNumbers option gives them (Monaco draws only the ones in view) """
+    return page.evaluate('''([diff, side]) => {
+        const { editor } = document.getElementById(diff);
+        const sideEditor = side === 'original' ? editor.getOriginalEditor()
+          : editor.getModifiedEditor();
+        const { lineNumbers } = sideEditor.getRawOptions();
+        const lines = [...Array(sideEditor.getModel().getLineCount()).keys()].map((index) => (
+          typeof lineNumbers === 'function' ? lineNumbers(index + 1) : `${index + 1}`));
+        return [sideEditor.getValue(), lines];
+      }''', [diff, side])
+
+def test_outputs_around_their_first_difference(problem_page: Page, backend):
+    """ An output that the backend sent around its first difference with the expected one shows
+    the same part of the expected output in the left side of the diff, read only also in a test
+    case of the student, and both sides number their lines from where the part starts, without a
+    number for the mark of the part cut before it """
+    backend.answer = lambda submission: { 'status': vyg.Status.WRONG.value,
+        'results': [WINDOW, { 'status': vyg.Status.PASSED.value }, WINDOW] }
+    problem_page.click('#add_test')
+    set_editor_code(problem_page, '900\n', 'active_test_expected_output')
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    numbers = ['', '897', '898', '899', '900', '901', '902']
+    for tab in (2, 0):
+        problem_page.locator('.test_cases [role="tab"]').nth(tab).click()
+        expect(problem_page.locator('#output_diff_wrapper')).to_be_visible()
+        assert diff_side(problem_page, 'output_diff', 'original') == [WINDOW['expectedStdout'],
+            numbers]
+        assert diff_side(problem_page, 'output_diff', 'modified') == [WINDOW['stdout'], numbers]
+        expect(problem_page.locator('#output_diff')).not_to_have_attribute('original-editable', '')
+    # The student edits their expected output whole in its own editor, with the diff off
+    problem_page.locator('.test_cases [role="tab"]').nth(2).click()
+    assert editor_code(problem_page, 'active_test_expected_output') == '900\n'
+    expect(problem_page.locator('#output_diff .modified .line-numbers', has_text='897')
+        ).to_be_visible()
+    # An output shown from its start, as the one of the hidden test case, is numbered from 1
+    problem_page.locator('.test_cases [role="tab"]').nth(1).click()
+    assert diff_side(problem_page, 'output_diff', 'modified')[1] == ['1']
+
+def test_outputs_that_passed_in_both_sides(problem_page: Page, backend):
+    """ A test case of the problem that passed shows the output of the user in both sides of the
+    diff, since they are equal, and not the expected one that the page has, which may be an
+    excerpt cut elsewhere """
+    backend.answer = lambda submission: { 'status': vyg.Status.PASSED.value,
+        'results': [{ 'status': vyg.Status.PASSED.value, 'stdout': '3 (truncated)' }] * 2 }
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    expect(problem_page.locator('#output_diff_wrapper')).to_be_visible()
+    assert diff_side(problem_page, 'output_diff', 'original')[0] == '3 (truncated)'
+    assert editor_code(problem_page, 'active_test_expected_output') == '3\n'
 
 def background(page: Page, selector: str) -> str:
     """ Return the background color of the code of the Monaco editor of the selector """

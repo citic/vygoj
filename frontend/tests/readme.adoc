@@ -112,7 +112,10 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | Module | What it checks
 
 | `test_units.py`
-| Functions without database: limits of runs, the sanitizer of statements, configuration files of course repos (YAML without aliases nor tags, sizes, links), safe URLs, folders of users and repos, SSH URLs, codes of sections, cells of the log, and the check of the start (the limits of the backends, and its file).
+| Functions without database: the sanitizer of statements, configuration files of course repos (YAML without aliases nor tags, sizes, links), safe URLs, folders of users and repos, SSH URLs, codes of sections, cells of the log, and the check of the start (the limits of the backends, and its file).
+
+| `test_limits.py`
+| The limits of runs: their ranges and defaults in `config.py`, the effective limits of problems and their test cases, the size of the outputs that the backend sends, also with the parts of the expected outputs around their first difference, and the timeouts.
 
 | `test_integer_ranges.py`
 | Integer ranges (`"2,4,10:15,20:"`) and their bounds, and the keys of `tests` in the configuration file of a problem: the order in which they apply, and the warnings of invalid and unused keys.

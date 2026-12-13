@@ -4,7 +4,8 @@ from vyg.constants import Status
 # Attributes of this class are shared with JS client code and use the JS name convention
 # pylint: disable=invalid-name
 
-class TestCaseResult:
+# A data model with an attribute for each field of its JSON, not a class with behavior
+class TestCaseResult: # pylint: disable=too-many-instance-attributes
     """ Result of running a test case """
     # The name starts with Test, but pytest must not collect this class as a test suite
     __test__ = False
@@ -25,6 +26,15 @@ class TestCaseResult:
         self.stderr = json_dict.get('stderr', '')
         # Text produced by the user solution in the standard output
         self.stdout = json_dict.get('stdout', '')
+        # When the first difference of a long output with the expected one is far from their
+        # start, stdout is the part of the output around it, and expectedStdout the part of the
+        # expected output that starts at the same byte, both after a line that marks the cut
+        # part, and stdoutLine the number of the line of the outputs where they start; 0 and ''
+        # when the output is shown from its start. Same for stderr
+        self.stdoutLine = json_dict.get('stdoutLine', 0)
+        self.expectedStdout = json_dict.get('expectedStdout', '')
+        self.stderrLine = json_dict.get('stderrLine', 0)
+        self.expectedStderr = json_dict.get('expectedStderr', '')
         # Number of threads created by solution for this test case
         self.threadCount = json_dict.get('threadCount', 0)
         # Elapsed wall time running this test case in seconds

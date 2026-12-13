@@ -104,7 +104,8 @@ ABS_MIN_TOTAL_DURATION = 0
 ABS_MAX_TOTAL_DURATION = 60
 DEF_MAX_TOTAL_DURATION = 30
 # Bytes of the standard output and error of each visible test case, and of the compiler output,
-# shown to students (maxOutputSize). Longer outputs end with "(truncated)". Outputs are compared
+# shown to students (maxOutputSize). Longer outputs end with "(truncated)", and the ones that differ
+# from the expected ones far from their start are shown around the difference. Outputs are compared
 # complete, and the output of hidden test cases is never sent. The backends send up to the
 # MAX_SHOWN_OUTPUT_SIZE of their config.py (16 KiB by default). Problems with many visible test
 # cases show less of each output, so their results fit in MAX_RESULT_SIZE

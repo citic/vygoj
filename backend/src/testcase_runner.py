@@ -163,7 +163,8 @@ class TestCaseRunner:
 
     def _bound_outputs(self, test_case:vyg.TestCase, test_result:vyg.TestCaseResult):
         """ Remove the outputs of a hidden test case, students must not see what its input made
-            their program write. Truncate the outputs of a visible test case to output_limit """
+            their program write. Cut the outputs of a visible test case to output_limit: from
+            their start, or around their first difference with the expected ones (_window()) """
         if test_case.hidden:
             test_result.stdout = test_result.stderr = ''
             # The solution chooses its exit code, its threads, its memory, and its times, so they
@@ -174,6 +175,25 @@ class TestCaseRunner:
             test_result.wallTime = test_result.cpuTime = 0.0
             test_result.message = re.sub(r'-?\d+', 'N', test_result.message)
         else:
-            output_limit = self.submission.output_limit
-            test_result.stdout = BoundedOutput.truncate(test_result.stdout, output_limit)
-            test_result.stderr = BoundedOutput.truncate(test_result.stderr, output_limit)
+            for output_type in ('stdout', 'stderr'):
+                self._window(output_type, test_case, test_result)
+
+    def _window(self, output_type:str, test_case:vyg.TestCase, test_result:vyg.TestCaseResult):
+        """ Cut the stdout or stderr of the result of a visible test case to output_limit. When
+            it was compared and its first difference with the expected one is far from their start,
+            keep the part around it, with the same part of the expected output, which the page
+            may not have (see BoundedOutput.window()). Outputs whose order of lines is free have no
+            first difference, and are cut from their start """
+        output_limit = self.submission.output_limit
+        output = getattr(test_result, output_type)
+        expected = getattr(test_case, output_type)
+        compared = not test_case.custom and (output_type == 'stdout' or expected.strip())
+        window = (BoundedOutput.window(output, expected, output_limit) if compared
+                and self.submission.problem.allowIndeterminism != 'lines' else None)
+        if window:
+            line, output, expected = window
+            setattr(test_result, f'{output_type}Line', line)
+            setattr(test_result, f'expected{output_type.capitalize()}', expected)
+            setattr(test_result, output_type, output)
+        else:
+            setattr(test_result, output_type, BoundedOutput.truncate(output, output_limit))

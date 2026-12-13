@@ -128,6 +128,13 @@ function quoteLines(text) {
     .map((line) => `'${line.replaceAll("'", "'\\''")}'`).join(' ');
 }
 
+// Returns the lineNumbers option of Monaco for an output that the backend sent from the line
+// `first` of the whole output (stdoutLine or stderrLine of a TestCaseResult), after a line that
+// marks the part cut before it, which has no number; or the usual numbers if first is 0
+function outputLineNumbers(first) {
+  return first ? (line) => (line === 1 ? '' : `${first + line - 2}`) : 'on';
+}
+
 // Returns the input of a test case to compare it with others: its arguments with each run of white
 // space as one space, and its standard input with \n as line ending, without spaces and tabs at the
 // end of its lines, nor new lines at its end, as input_key() of problem_controller.py
@@ -1313,14 +1320,32 @@ class ProblemManager {
       const hidden = this.testAt(index).hidden ? _('(hidden test case)') : '';
       this.editors[3].setValue(test?.stdout || hidden);
       this.editors[5].setValue(test?.stderr || hidden);
+      // The outputs of a test case that passed are the expected ones, unless their lines may come
+      // in any order: the ones of the problem show the output of the user in both sides, so the
+      // excerpt of the page, which may be cut elsewhere, does not look like a difference
+      const mine = index >= this.problem.tests.length;
+      const same = test?.status === Status.PASSED && !mine
+        && this.problem.allowIndeterminism !== 'lines';
       // The diffs compare the expected output and error (left) with the ones of the user (right).
       // The backend trims both before comparing them, so a final newline is not a difference, and
-      // an expected output or error of the user edited in the diff stays trimmed
-      [['output_diff', 2, 3], ['error_diff', 4, 5]].forEach(([id, expected, user]) => {
-        const { editor } = document.getElementById(id);
-        editor.getOriginalEditor().setValue(this.editors[expected].getValue().trim());
-        editor.getModifiedEditor().setValue(this.editors[user].getValue().trim());
-      });
+      // an expected output or error of the user edited in the diff stays trimmed. An output that
+      // the backend sent around its first difference comes with the same part of the expected
+      // one, which the left side shows read only, both numbered from the line where they start
+      [['output_diff', 2, 3, 'stdoutLine', 'expectedStdout'],
+        ['error_diff', 4, 5, 'stderrLine', 'expectedStderr']]
+        .forEach(([id, expected, user, lineField, expectedField]) => {
+          const diff = document.getElementById(id);
+          const line = test?.[lineField] || 0;
+          const output = this.editors[user].getValue().trim();
+          const wanted = this.editors[expected].getValue().trim();
+          const original = (line && test[expectedField]) || (same && wanted && output) || wanted;
+          diff.toggleAttribute('original-editable', mine && !line);
+          diff.editor.getOriginalEditor().setValue(original);
+          diff.editor.getModifiedEditor().setValue(output);
+          const lineNumbers = outputLineNumbers(line);
+          [diff.editor.getOriginalEditor(), diff.editor.getModifiedEditor(), this.editors[user]]
+            .forEach((editor) => editor.updateOptions({ lineNumbers }));
+        });
       this.showParts(index);
       this.updateVerdict(index);
     }

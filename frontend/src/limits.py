@@ -183,15 +183,31 @@ class Limits:
         return JSON_ESCAPE_BYTES * Limits.setting('MAX_RESULT_SIZE') + 2**20
 
     @staticmethod
-    def shown_output_size(problem_dict: dict, solution_tests: int) -> int:
+    def shown_output_size(problem_dict: dict, solution_tests: list) -> int:
         """ Return the bytes of each output that the backend sends for the problem returned by
-        backend_problem() and a solution of which the backend makes the given count of test cases,
-        which are visible: its maxOutputSize, cut so that the outputs of all the visible test
-        cases, stdout and stderr, and the one of the compiler fit in MAX_RESULT_SIZE together """
-        visible = solution_tests + sum(not test.get('hidden')
-            for test in problem_dict.get('tests', ()))
-        return min(problem_dict.get('maxOutputSize', 0),
-            Limits.setting('MAX_RESULT_SIZE') // (2 * visible + 1))
+        backend_problem() and a solution of which the backend makes the given test cases, which
+        are visible ({stdout, stderr}, or {} for the input of a run): its maxOutputSize, cut so
+        that the outputs of all the visible test cases, stdout and stderr, the one of the
+        compiler, and the parts of the expected outputs that the backend may send with them fit in
+        MAX_RESULT_SIZE together. The backend sends the part of an expected output around its
+        first difference when it is beyond half the size (see BoundedOutput.window() of the
+        backend), so only the expected outputs of at least half the size may need it. Fewer bytes
+        make more of them long enough, until the size does not change """
+        tests = [test for test in problem_dict.get('tests', ()) if not test.get('hidden')]
+        tests += solution_tests
+        outputs = 2 * len(tests) + 1
+        # Outputs whose lines may come in any order have no first difference
+        expected = [] if problem_dict.get('allowIndeterminism') == 'lines' else [
+            len(test.get(field, '').strip().encode('utf-8', errors='replace'))
+            for test in tests for field in ('stdout', 'stderr')]
+        limit, total = problem_dict.get('maxOutputSize', 0), Limits.setting('MAX_RESULT_SIZE')
+        size = min(limit, total // outputs)
+        while True:
+            windows = sum(0 < bytes_ >= size // 2 for bytes_ in expected)
+            smaller = min(limit, total // (outputs + windows))
+            if smaller == size:
+                return size
+            size = smaller
 
     @staticmethod
     def client_run_timeout(problem: vyg.Problem) -> float:

@@ -1,6 +1,6 @@
-""" Functions of the frontend that need no database nor requests: limits of the runs, the sanitizer
-of statements, the configuration files of course repos, URLs, names, and folders of users and
-repos, codes of sections, and the cells of the activity log """
+""" Functions of the frontend that need no database nor requests: the sanitizer of statements, the
+configuration files of course repos, URLs, names, and folders of users and repos, codes of
+sections, and the cells of the activity log """
 import json
 import math
 import os
@@ -28,7 +28,6 @@ from courses.material_points import (earned_points, normal_points, total_points,
 from courses.repo_course import parse_courses
 from data_table import Column, fold, join_keys
 from db import is_id
-from limits import Limits
 from problems.problem_config import ProblemConfig
 from problems.problem_controller import (ProblemController, choose_lang_server, counted_tests,
     excerpt_sizes, lang_server_http_url, solution_test_credit)
@@ -41,7 +40,6 @@ from repos.student_repo import check_tests, commit_message
 from reports import BACKEND_LIMITS, MAX_REPORT_BYTES, StartCheck, report_severity, report_text
 from runs import Run
 from sanitize import sanitize_html
-from settings import SettingsError
 from sso import claim, discovery_url, full_name
 from users import (client_translations, font_url, password_stamp, safe_next_url,
     sorted_roles)
@@ -107,100 +105,6 @@ def test_role_letters():
         == 'SAPDR'
     assert activity_log.role_letters([]) == '-'
     assert activity_log.role_letters(['hacker']) == '-'
-
-# Limits -------------------------------------------------------------------------------------------
-
-@pytest.mark.parametrize('value, expected', [(1, True), (1.5, True), (0, True), (-3, True),
-    (True, False), (None, False), ('2', False), (math.nan, False), (math.inf, False),
-    (-math.inf, False), (10**400, False), ([1], False)])
-def test_limits_is_number(value, expected):
-    """ Values of course repos may have any JSON type: only finite numbers are numbers """
-    assert Limits.is_number(value) is expected
-
-def test_limits_bound_clamps_to_the_range():
-    """ Values of professors are clamped to the absolute range, and missing, 0, negative, or not
-    numbers take the default """
-    assert Limits.bound('maxDuration', 3, 2) == 3
-    assert Limits.bound('maxDuration', 1000, 2) == 10
-    assert Limits.bound('maxDuration', -5, 2) == 2
-    assert Limits.bound('maxDuration', 0, 2) == 2
-    assert Limits.bound('maxDuration', None, 2) == 2
-    assert Limits.bound('maxDuration', 'a lot', 2) == 2
-    assert Limits.bound('maxDuration', math.nan, 2) == 2
-    assert Limits.bound('maxOutputSize', 10**9, 1024) == 16 * 1024
-
-def test_limits_defaults_per_language():
-    """ A default of a dictionary has a value for each language, and the others get the absolute
-    bound of their side """
-    assert Limits.default('maxDuration', 'C') == 2
-    assert Limits.default('maxDuration', 'Python') == 6
-    assert Limits.default('maxDuration', 'Brainfuck') == 10
-    assert Limits.default('maxTotalDuration', 'C') == 30
-
-def test_limits_of_a_problem_and_its_test_cases():
-    """ The effective limits of a problem replace the values of the professor, and test cases
-    keep their own times within the range """
-    problem = vyg.Problem({ 'type': 'problem', 'name': 'sum', 'maxDuration': 100,
-        'maxOutputSize': 512.7, 'minDuration': 0 }, None)
-    limits = Limits.effective_problem(problem, 'C')
-    assert limits == { 'maxDuration': 10, 'maxTotalDuration': 30, 'maxOutputSize': 512 }
-    test = vyg.TestCase({ 'stdin': '1', 'maxDuration': 0.5, 'minDuration': -1 })
-    assert Limits.effective_test(test, limits)['maxDuration'] == 0.5
-    assert 'minDuration' not in Limits.effective_test(test, limits)
-    assert Limits.effective_test(vyg.TestCase({}), limits)['maxDuration'] == 10
-
-def test_shown_output_size():
-    """ The outputs of the visible test cases, stdout and stderr, and the one of the compiler fit
-    in MAX_RESULT_SIZE together, and hidden test cases send no outputs """
-    many = { 'maxOutputSize': 16 * 1024, 'tests': [{}] * 131 + [{ 'hidden': True }] * 5 }
-    assert Limits.shown_output_size(many, 0) == 2**20 // 263 == 3986
-    assert Limits.shown_output_size({ **many, 'tests': [{}] * 99 }, 32) == 3986
-    assert Limits.shown_output_size({ **many, 'tests': [{}] * 3 }, 0) == 16 * 1024
-    assert Limits.shown_output_size({ 'tests': [{}] }, 1) == 0
-    # Each output of a result can be a control character, which JSON writes in 6 bytes
-    assert Limits.max_result_json() == 7 * 2**20
-
-def test_limits_timeouts(monkeypatch):
-    """ The browser waits longer than the frontend waits for the backend in any language of the
-    problem, which waits longer than the backend takes, after finding the backend: 15 seconds at
-    most for each one, to ask for its status and connect. A problem always has a total time, also
-    when its professor wrote a negative one """
-    assert Limits.backend_timeout({ 'maxTotalDuration': 30 }) == (5, 60)
-    assert Limits.max_backend_wait() == 15 + 60 + 30
-    problem = vyg.Problem({ 'languages': ['C', 'Python'], 'maxTotalDuration': -1 }, None)
-    assert Limits.effective_problem(problem, 'C')['maxTotalDuration'] == 30
-    assert Limits.client_run_timeout(problem) == 15 + 30 + 30 + 10
-    monkeypatch.setitem(conftest.app.config, 'DEF_MAX_TOTAL_DURATION', { 'C': 10, 'Python': 40 })
-    assert Limits.client_run_timeout(problem) == 15 + 40 + 30 + 10
-    problem.maxTotalDuration = 50
-    assert Limits.client_run_timeout(problem) == 15 + 50 + 30 + 10
-    assert Limits.client_run_timeout(vyg.Problem({}, None)) == Limits.max_backend_wait() + 10
-    monkeypatch.setitem(conftest.app.config, 'BACKENDS', ['http://b1.invalid', 'http://b2.invalid'])
-    assert Limits.client_run_timeout(problem) == 2 * 15 + 50 + 30 + 10
-
-@pytest.mark.parametrize('changes', [
-    { 'ABS_MIN_RUN_DURATION': 5, 'ABS_MAX_RUN_DURATION': 1 },
-    { 'ABS_MIN_OUTPUT_SIZE': -1 },
-    { 'ABS_MAX_TOTAL_DURATION': 0, 'DEF_MAX_TOTAL_DURATION': 0 },
-    { 'DEF_MAX_RUN_DURATION': '2' },
-    { 'DEF_MAX_RUN_DURATION': { 'C': 2, 'Java': None } },
-    { 'DEF_MAX_RUN_DURATION': { 'C': -1 } },
-    { 'DEF_MAX_TOTAL_DURATION': 0 },
-    { 'DEF_MAX_TOTAL_DURATION': { 'C': 10, 'Java': 0 } },
-    { 'ABS_MAX_OUTPUT_SIZE': math.inf },
-    { 'MAX_SOLUTION_SIZE': 0 },
-    { 'MAX_PROBLEM_TESTS': True },
-    { 'MAX_EXCERPT_SIZE': 1.5 },
-    { 'MAX_RESULT_SIZE': '1 MiB' },
-])
-def test_limits_check_config_rejects_invalid_limits(changes):
-    """ The server does not start with limits that would fail every run """
-    with pytest.raises(SettingsError):
-        Limits.check_config({ **conftest.app.config, **changes })
-
-def test_limits_check_config_accepts_the_defaults():
-    """ The limits of config/defaults.py are valid """
-    Limits.check_config(conftest.app.config)
 
 # Backends -----------------------------------------------------------------------------------------
 

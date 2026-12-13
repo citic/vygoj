@@ -8,7 +8,7 @@ import textwrap
 import pytest
 import vyg
 
-from bounded_output import TRUNCATED_MARK
+from bounded_output import TRUNCATED_LINE, TRUNCATED_MARK
 from execution import Execution
 
 def c_program(body:str, includes:str = 'stdio.h') -> str:
@@ -329,6 +329,20 @@ def test_outputs_are_truncated(judge):
     assert result.results[0].stdout == 'x' * 100 + TRUNCATED_MARK
     assert len(result.compileOutput) <= 100 + len(TRUNCATED_MARK)
     assert result.compileOutput.endswith(TRUNCATED_MARK)
+
+def test_outputs_around_their_first_difference(judge):
+    """ A long output that differs from the expected one far from its start is shown around
+    the difference, with the expected output, from the same line """
+    code = c_program('for (int number = 1; number <= 1000; ++number) {\n'
+        '  printf("%d\\n", number == 900 ? -1 : number);\n}\nreturn 0;')
+    expected = ''.join(f'{number}\n' for number in range(1, 1001))
+    result = judge(code, tests=[{'stdout': expected}], maxOutputSize=100)
+    test_result = result.results[0]
+    assert (test_result.status, test_result.message, test_result.stdoutLine) == (
+        vyg.Status.WRONG, 'Wrong stdout', 897)
+    assert test_result.stdout.startswith(f'{TRUNCATED_LINE}\n897\n898\n899\n-1\n901\n')
+    assert test_result.expectedStdout.startswith(f'{TRUNCATED_LINE}\n897\n898\n899\n900\n')
+    assert test_result.stdout.endswith(TRUNCATED_MARK)
 
 def test_resources_are_measured(judge):
     """ Each test case reports its wall time, CPU time, and maximum memory """

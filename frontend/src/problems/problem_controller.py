@@ -429,10 +429,10 @@ class ProblemController:
             for test in problem.tests]
         # Problems with many visible test cases get less of each output: the ones of the problem,
         # and the ones that the backend makes from the solution: the test cases of the user, and
-        # the input and arguments of the run in a problem without test cases. A size of 0 is
-        # omitted
+        # the input and arguments of the run in a problem without test cases, which has no
+        # expected outputs. A size of 0 is omitted
         output_size = Limits.shown_output_size(problem_dict,
-            len(message.tests or ()) + (not problem.tests))
+            [*(message.tests or ()), *([{}] if not problem.tests else [])])
         problem_dict.pop('maxOutputSize', None)
         if output_size:
             problem_dict['maxOutputSize'] = output_size

@@ -23,7 +23,7 @@ import main
 import run_log
 import run_slots
 import settings
-from bounded_output import MAX_OUTPUT_BYTES, TRUNCATED_MARK, BoundedOutput
+from bounded_output import MAX_OUTPUT_BYTES, TRUNCATED_LINE, TRUNCATED_MARK, BoundedOutput
 from container import KILLED_EXIT_CODE, TIMEOUT_EXIT_CODE, Container
 from deadline import DEADLINE_GRACE
 from errors import FailedSolution, InvalidSubmission
@@ -195,6 +195,43 @@ def test_truncate_output(text:str, limit:int, expected:str):
     and marked as truncated """
     mark = TRUNCATED_MARK if len(text.encode('utf-8')) > limit else ''
     assert BoundedOutput.truncate(text, limit) == expected + mark
+
+# Lines with the numbers 1 to 39, of 2 bytes up to 9 and 3 bytes from 10: line 30 starts at byte 78
+NUMBERS = '\n'.join(str(number) for number in range(1, 40))
+
+@pytest.mark.parametrize('output, expected, limit', [
+    (NUMBERS, NUMBERS, 20),
+    (NUMBERS.replace('\n30\n', '\nX\n'), NUMBERS, 200),
+    (NUMBERS.replace('\n4\n', '\nX\n'), NUMBERS, 20),
+    (NUMBERS.replace('\n30\n', '\nX\n'), NUMBERS, 0),
+    ('ab' * 30, 'a', 20),
+])
+def test_no_window(output:str, expected:str, limit:int):
+    """ Outputs are shown from their start when they are equal, fit in the limit, or differ in
+    the first half of the limit """
+    assert BoundedOutput.window(output, expected, limit) is None
+
+def test_window_of_the_first_difference():
+    """ Far from the start, both outputs are shown from 3 lines before their first difference,
+    after a mark of the part cut before, with the number of the line where they start """
+    output = NUMBERS.replace('\n30\n', '\nX\n')
+    assert BoundedOutput.window(output, NUMBERS, 20) == (27,
+        f'{TRUNCATED_LINE}\n27\n28\n29\nX\n31\n32\n33\n{TRUNCATED_MARK}',
+        f'{TRUNCATED_LINE}\n27\n28\n29\n30\n31\n32\n33{TRUNCATED_MARK}')
+    # White space around the outputs is not compared, nor shown
+    assert BoundedOutput.window(f' \n{output}\n', f'{NUMBERS}\n\n', 20)[0] == 27
+
+def test_window_of_a_long_line():
+    """ In a long line, the window starts half the limit before the difference, at a whole
+    character """
+    assert BoundedOutput.window('a' * 100 + 'b', 'a' * 100 + 'c', 20) == (1,
+        f'{TRUNCATED_LINE}\n{"a" * 10}b', f'{TRUNCATED_LINE}\n{"a" * 10}c')
+    # The difference is at byte 121, and the byte 112 continues the ñ that starts at 111
+    assert BoundedOutput.window('a' + 'ñ' * 60 + 'x', 'a' + 'ñ' * 60, 18) == (1,
+        f'{TRUNCATED_LINE}\n{"ñ" * 5}x', f'{TRUNCATED_LINE}\n{"ñ" * 5}')
+    # A difference in the second byte of a character starts with it
+    assert BoundedOutput.window('a' * 100 + 'ñ', 'a' * 100 + 'ó', 20) == (1,
+        f'{TRUNCATED_LINE}\n{"a" * 9}ñ', f'{TRUNCATED_LINE}\n{"a" * 9}ó')
 
 def test_bounded_output_text():
     """ Programs may write invalid UTF-8, which is replaced, and surrounding spaces are removed """
@@ -478,6 +515,26 @@ def test_bound_outputs_of_visible_test_case():
     job.runner._bound_outputs(vyg.TestCase({}), result)
     assert (result.stdout, result.stderr, result.exitCode) == (
         'abcd' + TRUNCATED_MARK, 'abc', 42)
+
+@pytest.mark.parametrize('test, problem, windows', [
+    ({'stdout': NUMBERS, 'stderr': NUMBERS}, {}, (27, 27)),
+    ({'stdout': NUMBERS}, {}, (27, 0)),
+    ({'stdout': NUMBERS, 'stderr': NUMBERS}, {'allowIndeterminism': 'lines'}, (0, 0)),
+    ({'stdout': NUMBERS, 'custom': True}, {}, (0, 0)),
+])
+def test_bound_outputs_around_their_first_difference(test:dict, problem:dict, windows:tuple):
+    """ The outputs that were compared are shown around their first difference with the expected
+    ones, with them. An expected stderr that is empty is not compared, nor outputs whose lines may
+    come in any order, nor the ones of test cases without expected outputs """
+    job = new_execution(maxOutputSize=20, **problem)
+    output = NUMBERS.replace('\n30\n', '\nX\n')
+    result = vyg.TestCaseResult({'stdout': output, 'stderr': output})
+    job.runner._bound_outputs(vyg.TestCase(test), result)
+    assert (result.stdoutLine, result.stderrLine) == windows
+    for line, shown, expected in ((result.stdoutLine, result.stdout, result.expectedStdout),
+            (result.stderrLine, result.stderr, result.expectedStderr)):
+        assert shown.startswith(TRUNCATED_LINE if line else '1\n2\n')
+        assert expected.startswith(TRUNCATED_LINE) == bool(line)
 
 def test_hidden_test_cases_run_last():
     """ Hidden test cases run after the visible ones, and their results are sent in the order of

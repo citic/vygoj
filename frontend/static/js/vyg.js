@@ -207,6 +207,15 @@ export class TestCaseResult {
     this.stdout = json?.stdout || ''; // text
     // Text sent by the user solution to the standard error
     this.stderr = json?.stderr || ''; // text
+    // When the first difference of a long output with the expected one is far from their start,
+    // stdout is the part of the output around it, and expectedStdout the part of the expected
+    // output that starts at the same byte, both after a line that marks the cut part, and
+    // stdoutLine the number of the line of the outputs where they start; 0 and '' when the output
+    // is shown from its start. Same for stderr
+    this.stdoutLine = json?.stdoutLine || 0; // int
+    this.expectedStdout = json?.expectedStdout || ''; // text
+    this.stderrLine = json?.stderrLine || 0; // int
+    this.expectedStderr = json?.expectedStderr || ''; // text
     // Number of threads created by solution for this test case
     this.threadCount = json?.threadCount || 0; // int
     // Wall time in seconds
