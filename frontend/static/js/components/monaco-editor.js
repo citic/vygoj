@@ -1,4 +1,6 @@
-// Monaco editor as an element: <monaco-editor language="cpp" readonly diff></monaco-editor>
+// Monaco editor as an element: <monaco-editor language="cpp" readonly diff></monaco-editor>. The
+// readonly attribute tells whether the code can be edited, also when it changes; in a diff, it is
+// the right side, and the original-editable attribute lets the user edit the left one
 import * as monaco from 'https://esm.sh/monaco-editor';
 import EditorWorker from 'https://esm.sh/monaco-editor/editor/editor.worker?worker';
 import registerAlecci from './alecci-language.js';
@@ -35,8 +37,9 @@ class MonacoEditor extends HTMLElement {
   // Lets <label for> point to this element
   static formAssociated = true;
 
-  // Changing the language attribute changes the highlighting of the code
-  static observedAttributes = ['language'];
+  // Changing the language attribute changes the highlighting of the code, and changing readonly
+  // or original-editable changes what can be edited. CSS selects them to show it
+  static observedAttributes = ['language', 'readonly', 'original-editable'];
 
   connectedCallback() {
     // A window of a file moves in the page (problem.js) and keeps its editor
@@ -48,9 +51,13 @@ class MonacoEditor extends HTMLElement {
       ariaLabel: this.getAttribute('aria-label') || document.querySelector(`label[for="${this.id}"]`)?.textContent,
       language: this.getAttribute('language') || 'plaintext',
       readOnly: this.hasAttribute('readonly'),
+      originalEditable: this.hasAttribute('original-editable'),
       minimap: { enabled: false },
       scrollBeyondLastLine: false,
       automaticLayout: true,
+      // The context menu goes in the page, where the colors of the theme of Monaco reach it: in a
+      // shadow DOM, they did not, and it had no background nor border
+      useShadowDOM: false,
       // Suggestions and parameter hints may extend beyond the editor, e.g. when its code is short
       fixedOverflowWidgets: true,
       // A diff always shows its two sides, even when narrow, as the labels above it say. Without
@@ -68,8 +75,16 @@ class MonacoEditor extends HTMLElement {
   }
 
   attributeChangedCallback(name, oldValue, newValue) {
-    if (this.editor) {
+    if (!this.editor) {
+      return;
+    }
+    if (name === 'language') {
       monaco.editor.setModelLanguage(this.editor.getModel(), newValue || 'plaintext');
+    } else {
+      this.editor.updateOptions({
+        readOnly: this.hasAttribute('readonly'),
+        originalEditable: this.hasAttribute('original-editable'),
+      });
     }
   }
 

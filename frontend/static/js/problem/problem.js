@@ -1288,13 +1288,13 @@ class ProblemManager {
     this.editors[1].setValue(test.stdin || hidden);
     this.editors[2].setValue(test.stdout || hidden);
     this.editors[4].setValue(test.stderr || hidden);
-    // Only the test cases of the user can be edited or deleted
+    // Only the test cases of the user can be edited or deleted. The attributes of the editors
+    // make them editable, and give the read-only ones the background of read-only fields
     const mine = index >= this.problem.tests.length;
-    [args, this.editors[1], this.editors[2], this.editors[4]]
-      .forEach((editor) => editor.updateOptions({ readOnly: !mine }));
-    ['output_diff', 'error_diff'].forEach((id) => {
-      document.getElementById(id).editor.updateOptions({ originalEditable: mine });
-    });
+    ['args', 'active_test_input', 'active_test_expected_output', 'active_test_expected_error']
+      .forEach((id) => document.getElementById(id).toggleAttribute('readonly', !mine));
+    ['output_diff', 'error_diff']
+      .forEach((id) => document.getElementById(id).toggleAttribute('original-editable', mine));
     const remove = document.getElementById('delete_test');
     if (remove) {
       remove.disabled = !mine;

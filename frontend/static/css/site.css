@@ -27,10 +27,12 @@ Monospace:
   --surface: light-dark(rgb(248 248 248), rgb(38 38 38));
   --surface-alt: light-dark(rgb(228 227 227), rgb(58 58 58));
 
-  /* Background of the fields that users cannot edit (readonly), so they look different: grayer
-     than the white fields in the light scheme, and sunken, darker than the cards, in the dark
-     one, where the fields are lighter than the cards */
-  --readonly-bg: light-dark(rgb(228 228 228), rgb(20 21 24));
+  /* Background of the fields that users cannot edit (readonly), so they look different: in the
+     light scheme, a very light gray, lighter than the turquoise of the links to the materials
+     (content.css), so the gray line numbers of Monaco stand out on it, and opaque because Monaco
+     paints it in several layers; in the dark one, sunken, darker than the cards, where the fields
+     are lighter */
+  --readonly-bg: light-dark(color-mix(in srgb, Canvas, var(--neutral-bg) 4%), rgb(20 21 24));
   --button-shadow: light-dark(#dadada, black);
 
   /* Shades over the background of buttons under the pointer and pressed (form.css). They darken

@@ -8,6 +8,22 @@ monaco-editor {
   display: block;
   overflow: hidden;
   resize: vertical;
+
+  /* The margin with the line numbers is a bit grayer than read-only fields in every editor, so
+     it stands apart from the code, editable or not. Monaco paints it with this variable */
+  & .monaco-editor {
+    /* stylelint-disable-next-line custom-property-pattern -- Monaco names it */
+    --vscode-editorGutter-background: color-mix(in srgb, var(--readonly-bg), var(--neutral-bg) 8%);
+  }
+
+  /* Read-only editors have the background of read-only fields (form.css), and editable ones the
+     one of the theme of Monaco, which paints the code with this variable. A diff is read only on
+     its right side, and on its left side without original-editable */
+  &[readonly]:not([diff]) .monaco-editor,
+  &[readonly][diff] .modified .monaco-editor,
+  &[diff]:not([original-editable]) .original .monaco-editor {
+    --vscode-editor-background: var(--readonly-bg);
+  }
 }
 
 label {

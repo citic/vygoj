@@ -79,9 +79,14 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   initial code for an enabled language. `initialCodeFor` has the files of each language,
   `{language: {name: code}}`, the main file first, which `problem.js` opens as a new solution.
 - The code editor and diff view use Monaco through the `<monaco-editor>` element in
-  `js/components/monaco-editor.js`, which imports Monaco from the esm.sh CDN. Monaco does not
-  know Alecci: `js/components/alecci-language.js` registers its highlighting (a Monarch port of
-  the grammar of its VS Code extension) and the suggestions of its keywords.
+  `js/components/monaco-editor.js`, which imports Monaco from the esm.sh CDN. Its `readonly`
+  attribute (and `original-editable`, the left side of a diff) tells what can be edited, also
+  when it changes, and `problems.css` gives the read-only ones the background of
+  `--readonly-bg`, and every one a grayer margin for the line numbers. Its context menu goes in
+  the page (`useShadowDOM: false`): in a shadow DOM, the colors of the theme of Monaco did not
+  reach it. Monaco does not know Alecci: `js/components/alecci-language.js` registers its
+  highlighting (a Monarch port of the grammar of its VS Code extension) and the suggestions of
+  its keywords.
   `js/components/lang-client.js` (`LanguageClient`) adds the suggestions and parameter hints of
   the language server (`frontend/langserv/`) for the languages in its `LANGUAGES`: `problem.js`
   creates one for the chosen language with a key from the frontend, and it talks LSP through a

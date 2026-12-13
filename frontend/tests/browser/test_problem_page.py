@@ -306,6 +306,57 @@ def test_expected_output_of_the_student_in_the_diff(problem_page: Page, backend)
     assert problem_page.evaluate(
         'document.getElementById("output_diff").editor.getOriginalEditor().getValue()') == '3'
 
+def background(page: Page, selector: str) -> str:
+    """ Return the background color of the code of the Monaco editor of the selector """
+    return page.evaluate('selector => getComputedStyle(document.querySelector('
+        '`${selector} .monaco-editor-background`)).backgroundColor', selector)
+
+def margin_background(page: Page, selector: str) -> str:
+    """ Return the background color of the margin, with the line numbers, of the Monaco editor
+    of the selector """
+    return page.evaluate('selector => getComputedStyle(document.querySelector('
+        '`${selector} .margin`)).backgroundColor', selector)
+
+def test_read_only_parts_of_test_cases_are_gray(problem_page: Page, backend):
+    """ The parts of the test cases that cannot be edited have the background of read-only
+    fields, and the ones that the student edits, of their own test cases, the one of the code
+    editor. In the diffs, the right side is read only, and the left one is editable only in the
+    test cases of the student. The margin of every editor, with the line numbers, is grayer
+    than both """
+    assert backend
+    white = background(problem_page, '#code_editor')
+    gray = background(problem_page, '#active_test_expected_output')
+    assert gray not in (white, 'rgba(0, 0, 0, 0)')
+    parts = ('#args', '#active_test_input', '#active_test_expected_output',
+        '#active_test_expected_error')
+    outputs = ('#active_test_user_output', '#active_test_user_error')
+    assert [background(problem_page, part) for part in parts + outputs] == [gray] * 6
+    margin = margin_background(problem_page, '#code_editor')
+    assert margin not in (gray, white, 'rgba(0, 0, 0, 0)')
+    assert [margin_background(problem_page, part) for part in parts + outputs] == [margin] * 6
+    problem_page.click('#add_test')
+    assert [background(problem_page, part) for part in parts + outputs] == [white] * 4 + [gray] * 2
+    assert [margin_background(problem_page, part) for part in parts + outputs] == [margin] * 6
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    diffs = ('#output_diff .original', '#output_diff .modified', '#error_diff .original',
+        '#error_diff .modified')
+    assert [background(problem_page, diff) for diff in diffs] == [white, gray] * 2
+    assert [margin_background(problem_page, diff) for diff in diffs] == [margin] * 4
+    problem_page.locator('.test_cases [role="tab"]').first.click()
+    assert [background(problem_page, diff) for diff in diffs] == [gray] * 4
+    assert [background(problem_page, part) for part in parts] == [gray] * 4
+
+def test_context_menu_of_the_editors(problem_page: Page):
+    """ The context menu of an editor has the background of the theme of Monaco: in a shadow
+    DOM, the colors of the theme did not reach it, and only its texts showed, over the code """
+    problem_page.click('#active_test_input .view-lines', button='right')
+    menu = problem_page.locator('.context-view.monaco-menu-container .monaco-scrollable-element')
+    expect(menu).to_be_visible()
+    assert menu.evaluate('menu => getComputedStyle(menu).backgroundColor') not in (
+        'rgba(0, 0, 0, 0)', 'transparent')
+    expect(menu.get_by_text('Copy')).to_be_visible()
+
 def test_expected_error_of_the_student(problem_page: Page, backend):
     """ The student writes the expected error of a test case of theirs, which runs send. After a
     run, the diff of the errors takes its place, and the student edits it in its side, but not
