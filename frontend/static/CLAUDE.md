@@ -128,11 +128,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of `base.html`, as the dock windows of desktop applications: buttons with `data-panel-url`
   (shown only by the script) show in it the HTML fragment of that URL, rendered by the server from
   a template, e.g. the information of a problem (`templates/problem_info.html`), and hide it when
-  pressed again (`aria-expanded`); its close button and Escape hide it too. It is fixed on the
-  edge of the window that its header chooses (`data-position`), the body leaves room for it with
-  its padding (`site.css`), and its separator sets its width or height; both are kept in
-  `localStorage`. Its styles, and the ones of the fragments it shows, are in
-  `css/side-panel.css`, which `site.css` imports.
+  pressed again (`aria-expanded`); its close button and Escape hide it too. It sits beside the
+  page, between the header and the footer of the site, on the side that its header chooses
+  (`data-position`): `div.workspace` of `base.html` holds the page and the panel (`site.css`),
+  which is sticky there, as high as the part of the window that shows the page on the left or
+  right (`--visible-height`, kept by the script while the page scrolls). Its separator sets its
+  width or height; both are kept in `localStorage`. Its styles, and the ones of the fragments it
+  shows, are in `css/side-panel.css`, which `site.css` imports.
 - The `<editor-toolbar for="code_editor">` element in `js/components/editor-toolbar.js` adds the
   editor buttons (cut, copy, paste, undo, redo, clear, revert, fullscreen), and opens and closes
   its menus (`toolbar_menu`: a button and a form of radio buttons). `problem.html` places the

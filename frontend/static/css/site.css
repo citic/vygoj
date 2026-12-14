@@ -182,12 +182,11 @@ html {
 }
 
 /* The body is at least as high as the window, so the footer stays at its bottom, and grows with the
-   page, so the room that it leaves for the side panel at its bottom stays after the page */
+   page */
 body {
   font-family: var(--font-family, 'Anaheim', sans-serif);
   font-size: calc(12pt * var(--font-scale, 1));
   font-display: swap;
-  box-sizing: border-box;
   margin: 0;
   min-height: 100%;
   display: flex;
@@ -288,9 +287,12 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   mask-image: var(--arrow-collapsed);
 }
 
-/* The footer and the breadcrumbs are bands of the color of the site */
+/* The footer and the breadcrumbs are bands of the color of the site, over the side panel, which
+   gets their shades as the page does */
 .site_footer,
 .breadcrumbs {
+  position: relative;
+  z-index: 30;
   border-top: var(--head-foot-border);
   color: white;
   background-color: var(--bg-color);
@@ -739,61 +741,55 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
-/* The area of the page between its header and footer, narrower or shorter while the side panel is
-   open. Its layouts follow its width, not the one of the window: it is the container of the
-   queries of the pages (@container page) */
+/* The page and the side panel beside it (base.html), which fill the window between the header and
+   the footer of the site: in a row while the panel is on the left or right, and in a column while
+   it is on the top or bottom, or on the left or right of a narrow window, which puts it on the
+   bottom. The panel sticks in it while the page scrolls (side-panel.css). --side-panel-reserved is
+   the height that the panel takes from the window, for the parts of the pages as high as a share
+   of the window, which subtract it */
+.workspace {
+  flex-grow: 1;
+  display: flex;
+
+  &:has(> .side_panel:is([data-position="top"], [data-position="bottom"]):not([hidden])) {
+    --side-panel-reserved: var(--side-panel-block);
+
+    flex-direction: column;
+  }
+
+  @media (width < 641px) {
+    &:has(> .side_panel:not([hidden])) {
+      --side-panel-reserved: var(--side-panel-block);
+
+      flex-direction: column;
+    }
+  }
+}
+
+/* The area of the page beside the side panel, between the header and footer of the site, narrower
+   or shorter while the panel is open. Its layouts follow its width, not the one of the window: it
+   is the container of the queries of the pages (@container page). The space above the footer is
+   its margin, so the panel beside it reaches the footer */
 .page_content {
   flex-grow: 1;
-  margin: 0.5rem 2.5rem;
+  min-width: 0;
+  margin: 0.5rem 2.5rem 1.5rem;
   container: page / inline-size;
 }
 
-/* Side panel of every page (base.html, side-panel.js), as the dock windows of desktop
-   applications: fixed on the edge of the window of its data-position, over a room that the body
-   leaves for it with its padding, so the page beside it gets narrower or shorter and scrolls as
-   always, and the panel scrolls apart. Its separator, on its inner border, sets its width or
-   height (--side-panel-width, --side-panel-height of the root, which side-panel.js keeps), which
-   stay between 10rem and 70% of the window (:root). Narrow windows put it on the bottom instead
-   of the left or right, where --edge tells side-panel.js that it is. The panel itself is in
-   side-panel.css */
-body:has(> .side_panel[data-position="right"]:not([hidden])) {
-  padding-right: var(--side-panel-inline);
-}
-
-body:has(> .side_panel[data-position="left"]:not([hidden])) {
-  padding-left: var(--side-panel-inline);
-}
-
-/* --side-panel-reserved is the height that the panel takes from the window, for the parts of the
-   pages as high as a share of the window, which subtract it */
-body:has(> .side_panel[data-position="top"]:not([hidden])) {
-  --side-panel-reserved: var(--side-panel-block);
-
-  padding-top: var(--side-panel-block);
-}
-
-body:has(> .side_panel[data-position="bottom"]:not([hidden])) {
-  --side-panel-reserved: var(--side-panel-block);
-
-  padding-bottom: var(--side-panel-block);
-}
-
 /* The links to the parts of a page scroll them below the panel on the top, or above the one on
-   the bottom */
-html:has(> body > .side_panel[data-position="top"]:not([hidden])) {
+   the bottom, which stick over the page */
+html:has(.workspace > .side_panel[data-position="top"]:not([hidden])) {
   scroll-padding-top: var(--side-panel-block);
 }
 
-html:has(> body > .side_panel[data-position="bottom"]:not([hidden])) {
+html:has(.workspace > .side_panel[data-position="bottom"]:not([hidden])) {
   scroll-padding-bottom: var(--side-panel-block);
 }
 
 @media (width < 641px) {
-  body:has(> .side_panel:is([data-position="left"], [data-position="right"]):not([hidden])) {
-    --side-panel-reserved: var(--side-panel-block);
-
-    padding-inline: 0;
-    padding-bottom: var(--side-panel-block);
+  html:has(.workspace > .side_panel:is([data-position="left"], [data-position="right"]):not([hidden])) {
+    scroll-padding-bottom: var(--side-panel-block);
   }
 }
 
@@ -963,7 +959,6 @@ tab-control {
 /* Footer of every page: name of the site, connection to the backend, and help */
 .site_footer {
   min-height: 1.5rem;
-  margin-top: 1rem;
   padding: 0.25rem 1rem;
   font-family: 'JetBrains Mono', monospace;
   box-shadow: 0 -3px 5px grey;

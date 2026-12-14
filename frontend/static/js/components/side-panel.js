@@ -1,8 +1,9 @@
 // Side panel of every page (the aside #side_panel of base.html), as the dock windows of desktop
-// applications: it sits on an edge of the window, the page leaves room for it (site.css), and its
-// separator changes its size. Buttons with data-panel-url show in it the HTML fragment of that URL
-// (e.g. the information of a problem, templates/problem_info.html), and hide it when they are
-// pressed again. It is hidden when a page loads; its edge and its size are kept in localStorage
+// applications: it sits on a side of the page, between the header and the footer of the site
+// (site.css), and its separator changes its size. Buttons with data-panel-url show in it the HTML
+// fragment of that URL (e.g. the information of a problem, templates/problem_info.html), and hide
+// it when they are pressed again. It is hidden when a page loads; its edge and its size are kept
+// in localStorage
 
 import _ from '../i18n.js';
 
@@ -54,6 +55,8 @@ export default class SidePanel {
     // An object for each request of content, so an answer that arrives after another request,
     // or after the panel closed, is dropped
     this.request = null; // Object
+    // Whether the next frame fits the height of the panel to the window
+    this.fitting = false; // Boolean
   }
 
   // Find the panel of the page, if any, and set it up
@@ -84,8 +87,15 @@ export default class SidePanel {
     });
     this.positions.addEventListener('change', () => this.place(this.positions.elements.side_panel_position.value));
     this.setupSplitter();
-    // A narrow window moves the panel on the left or right to the bottom (site.css)
-    window.addEventListener('resize', () => this.updateSplitter());
+    // The part of the window that shows the page changes when the page scrolls, and when the
+    // window or the page changes its size. A narrow window moves the panel on the left or right to
+    // the bottom (side-panel.css)
+    window.addEventListener('scroll', () => this.requestFit(), { passive: true });
+    window.addEventListener('resize', () => {
+      this.updateSplitter();
+      this.requestFit();
+    });
+    new ResizeObserver(() => this.requestFit()).observe(this.panel.parentElement);
   }
 
   // Put the panel on the edge and with the sizes that localStorage kept
@@ -112,6 +122,7 @@ export default class SidePanel {
     if (save) {
       window.localStorage.setItem(POSITION_KEY, position);
     }
+    this.fit();
     this.updateSplitter();
   }
 
@@ -133,6 +144,7 @@ export default class SidePanel {
     }
     this.setOwner(button);
     this.panel.hidden = false;
+    this.fit();
     this.updateSplitter();
     this.title.textContent = '';
     this.view.replaceChildren(message(_('Loading…')));
@@ -190,8 +202,31 @@ export default class SidePanel {
     button?.setAttribute('aria-expanded', 'true');
   }
 
-  // The edge of the window where the panel is now: its data-position, or the bottom for the left
-  // and right on narrow windows, as site.css tells in --edge
+  // Make the panel on the left or right as high as the part of the window that shows the page
+  // beside it, between the header and the footer of the site, which scroll with the page, so its
+  // end is always in the window (--visible-height of side-panel.css). The page never gets higher
+  // for the panel, so the height does not change the part of the window that it measures
+  fit() {
+    this.fitting = false;
+    if (this.panel.hidden || !this.sideways()) {
+      return;
+    }
+    const box = this.panel.parentElement.getBoundingClientRect();
+    const bottom = Math.min(box.bottom, document.documentElement.clientHeight);
+    const visible = bottom - Math.max(box.top, 0);
+    this.panel.style.setProperty('--visible-height', `${Math.max(visible, 0)}px`);
+  }
+
+  // Fit the panel in the next frame, once for all the events of a frame
+  requestFit() {
+    if (!this.fitting) {
+      this.fitting = true;
+      window.requestAnimationFrame(() => this.fit());
+    }
+  }
+
+  // The side of the page where the panel is now: its data-position, or the bottom for the left
+  // and right on narrow windows, as side-panel.css tells in --edge
   edge() {
     const edge = getComputedStyle(this.panel).getPropertyValue('--edge').trim();
     return POSITIONS.includes(edge) ? edge : this.panel.dataset.position;
@@ -235,7 +270,8 @@ export default class SidePanel {
       event.preventDefault();
       this.splitter.setPointerCapture(event.pointerId);
       this.splitter.dataset.dragging = 'true';
-      const move = (moved) => this.resize(this.sizeAt(moved.clientX, moved.clientY), false);
+      const start = { x: event.clientX, y: event.clientY, size: this.size() };
+      const move = (moved) => this.resize(this.sizeAt(start, moved), false);
       const end = () => {
         this.splitter.removeEventListener('pointermove', move);
         delete this.splitter.dataset.dragging;
@@ -265,11 +301,15 @@ export default class SidePanel {
     });
   }
 
-  // The size of the panel whose separator is at the given point of the window
-  sizeAt(x, y) {
-    const { clientWidth, clientHeight } = document.documentElement;
-    return {
-      left: x, right: clientWidth - x, top: y, bottom: clientHeight - y,
+  // The size of the panel after its separator moved from the start of a drag ({x, y, size}) to the
+  // pointer of the event: the panel grows toward the page. It counts the move, not the distance to
+  // the edge of the window, where the panel is not always (e.g. the one on the top is below the
+  // header of the site until the page scrolls)
+  sizeAt(start, moved) {
+    const dx = moved.clientX - start.x;
+    const dy = moved.clientY - start.y;
+    return start.size + {
+      left: dx, right: -dx, top: dy, bottom: -dy,
     }[this.edge()];
   }
 

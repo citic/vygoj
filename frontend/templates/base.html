@@ -61,41 +61,47 @@
         </ul>
       </nav>
     </header>
-    <div class="page_content">
+    {#- The page and the side panel beside it, between the header and the footer of the site: the
+        panel sticks in it while the page scrolls (site.css, side-panel.css) #}
+    <div class="workspace">
+      <div class="page_content">
 {%- with messages = get_flashed_messages(with_categories=true) %}
-  {% if messages %}
-      <ul class="flash_messages">
-      {%- for category, message in messages %}
-        <li data-category="{{ category }}">
-          <p>{{ message }}</p>
-          <button type="button" aria-label="{{ _('Close') }}">&times;</button>
-        </li>
-      {%- endfor %}
-      </ul>
-  {%- endif %}
+    {% if messages %}
+        <ul class="flash_messages">
+        {%- for category, message in messages %}
+          <li data-category="{{ category }}">
+            <p>{{ message }}</p>
+            <button type="button" aria-label="{{ _('Close') }}">&times;</button>
+          </li>
+        {%- endfor %}
+        </ul>
+    {%- endif %}
 {%- endwith %}
 {%- block main %}
 {{- it.body | safe }}
 {%- endblock %}
-    </div>
-    {#- Side panel of every page, hidden until a button with data-panel-url opens it with the HTML
-        fragment of that URL, e.g. the information of a problem, and closed by the same button, its
-        close button, or Escape (side-panel.js). It sits on the edge of the window that the user
-        chooses (data-position), as wide or high as its separator sets, and the page leaves room
-        for it (site.css). Both are kept in localStorage #}
-    <aside id="side_panel" class="side_panel" data-position="right" aria-labelledby="side_panel_title" hidden>
-      <div class="splitter" role="separator" tabindex="0" aria-controls="side_panel" aria-label="{{ _('Size of the panel') }}" title="{{ _('Drag to resize the panel') }}"></div>
-      <header>
-        <h2 id="side_panel_title"></h2>
-        <form class="dock_position" aria-label="{{ _('Place of the panel') }}">
-{%- for position, icon, label in [('left', 'dock_to_left', _('On the left')), ('top', 'toolbar', _('On the top')), ('bottom', 'dock_to_bottom', _('On the bottom')), ('right', 'dock_to_right', _('On the right'))] %}
-          <label title="{{ label }}"><input type="radio" name="side_panel_position" value="{{ position }}" aria-label="{{ label }}"{% if position == 'right' %} checked{% endif %}><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span></label>
+      </div>
+      {#- Side panel of every page, hidden until a button with data-panel-url opens it with the HTML
+          fragment of that URL, e.g. the information of a problem, and closed by the same button, its
+          close button, or Escape (side-panel.js). It sits on the side of the page that the user
+          chooses (data-position), as wide or high as its separator sets, and the page gets
+          narrower or shorter (side-panel.css). Both are kept in localStorage. The icons of the
+          sides show the panel on them: Material Symbols names them after the side where the page
+          goes, so the one of the left is dock_to_right #}
+      <aside id="side_panel" class="side_panel" data-position="right" aria-labelledby="side_panel_title" hidden>
+        <div class="splitter" role="separator" tabindex="0" aria-controls="side_panel" aria-label="{{ _('Size of the panel') }}" title="{{ _('Drag to resize the panel') }}"></div>
+        <header>
+          <h2 id="side_panel_title"></h2>
+          <form class="dock_position" aria-label="{{ _('Place of the panel') }}">
+{%- for position, icon, label in [('left', 'dock_to_right', _('On the left')), ('top', 'toolbar', _('On the top')), ('bottom', 'dock_to_bottom', _('On the bottom')), ('right', 'dock_to_left', _('On the right'))] %}
+            <label title="{{ label }}"><input type="radio" name="side_panel_position" value="{{ position }}" aria-label="{{ label }}"{% if position == 'right' %} checked{% endif %}><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span></label>
 {%- endfor %}
-        </form>
-        <button type="button" class="close material-symbols-outlined" title="{{ _('Close') }}" aria-label="{{ _('Close the panel') }}">close</button>
-      </header>
-      <div class="view" id="side_panel_view"></div>
-    </aside>
+          </form>
+          <button type="button" class="close material-symbols-outlined" title="{{ _('Close') }}" aria-label="{{ _('Close the panel') }}">close</button>
+        </header>
+        <div class="view" id="side_panel_view"></div>
+      </aside>
+    </div>
     <footer class="site_footer">
       <span class="site_name">VygOJ</span>
       {#- The icon of the connection with the judge opens the versions of the processes: the

@@ -1,7 +1,8 @@
 """ The side panel of every page in a browser (static/js/components/side-panel.js): the
 information of a problem that the buttons of the problem page and of the course contents show and
-hide (#206), the room that the page leaves for it, its edges and size, kept in localStorage, its
-close button and Escape, and the buttons, hidden without scripts """
+hide (#206), its place beside the page, between the header and the footer of the site, its edges
+and size, kept in localStorage, its close button and Escape, and the buttons, hidden without
+scripts """
 import json
 
 import pytest
@@ -27,6 +28,19 @@ def fixture_problem_page(page: Page, professor, course_repo) -> Page:
 def width(page: Page, selector: str) -> float:
     """ Return the width in pixels of the first element of the selector """
     return page.locator(selector).first.evaluate('element => element.getBoundingClientRect().width')
+
+def scroll(page: Page, top: float) -> None:
+    """ Scroll the page to the given position, and wait for the panel to fit the window in the
+    next frame """
+    page.evaluate("""top => new Promise((done) => {
+        window.scrollTo(0, top);
+        requestAnimationFrame(() => requestAnimationFrame(done));
+    })""", top)
+
+def edges(page: Page, selector: str) -> tuple[float, float]:
+    """ Return the top and bottom of the first element of the selector in the window """
+    return tuple(page.locator(selector).first.evaluate(
+        'element => [element.getBoundingClientRect().top, element.getBoundingClientRect().bottom]'))
 
 def test_information_of_the_problem_page(problem_page: Page):
     """ The information button at the end of the title of the statement shows the information of
@@ -102,9 +116,11 @@ def test_place_and_size_of_the_panel(problem_page: Page):
     panel = page.locator('#side_panel')
     panel.get_by_label('On the bottom').check(force=True)
     expect(panel).to_have_attribute('data-position', 'bottom')
-    body_padding = page.evaluate('getComputedStyle(document.body).paddingBottom')
     height = panel.bounding_box()['height']
-    assert float(body_padding.removesuffix('px')) == pytest.approx(height, abs=1)
+    # At the end of the page, the panel is below the page and above the footer
+    scroll(page, 100000)
+    assert edges(page, '.page_content')[1] <= edges(page, '#side_panel')[0]
+    assert edges(page, '#side_panel')[1] == pytest.approx(edges(page, '.site_footer')[0], abs=1)
     splitter = panel.locator('.splitter')
     expect(splitter).to_have_attribute('aria-orientation', 'horizontal')
     splitter.focus()
@@ -122,6 +138,55 @@ def test_place_and_size_of_the_panel(problem_page: Page):
     expect(splitter).to_have_attribute('aria-orientation', 'vertical')
     assert panel.bounding_box()['x'] == 0
     assert page.locator('.problem').bounding_box()['x'] > panel.bounding_box()['width']
+
+def test_drag_the_separator(problem_page: Page):
+    """ Dragging the separator of the panel on the top, below the header of the site, toward the
+    page makes the panel as much higher, and away from it as much lower """
+    page = problem_page
+    page.locator('.problem > .material_info').click()
+    panel = page.locator('#side_panel')
+    panel.get_by_label('On the top').check(force=True)
+    expect(panel).to_have_attribute('data-position', 'top')
+    box = panel.bounding_box()
+    assert box['y'] == pytest.approx(edges(page, '.site_header')[1], abs=1)
+    splitter = panel.locator('.splitter').bounding_box()
+    x = splitter['x'] + splitter['width'] / 2
+    y = splitter['y'] + splitter['height'] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x, y + 30, steps=3)
+    page.mouse.move(x, y + 60, steps=3)
+    page.mouse.up()
+    assert panel.bounding_box()['height'] == pytest.approx(box['height'] + 60, abs=1)
+    assert panel.bounding_box()['y'] == pytest.approx(box['y'], abs=1)
+    page.mouse.move(x, y + 60)
+    page.mouse.down()
+    page.mouse.move(x, y - 20, steps=3)
+    page.mouse.up()
+    assert panel.bounding_box()['height'] == pytest.approx(box['height'] - 20, abs=1)
+
+def test_panel_between_the_header_and_the_footer(problem_page: Page):
+    """ The panel on the right starts below the header of the site, sticks to the top of the window
+    while the page scrolls, always ends in the window, and stops above the footer at the end of the
+    page, which is never higher for the panel """
+    page = problem_page
+    page.set_viewport_size({ 'width': 1280, 'height': 600 })
+    scroll(page, 0)
+    scroll_height = 'document.documentElement.scrollHeight'
+    page_height = page.evaluate(scroll_height)
+    page.locator('.problem > .material_info').click()
+    panel = page.locator('#side_panel')
+    expect(panel.locator('.problem_info')).to_be_visible()
+    scroll(page, 0)
+    header_bottom = edges(page, '.site_header')[1]
+    assert edges(page, '#side_panel') == pytest.approx((header_bottom, 600), abs=1)
+    scroll(page, header_bottom + 50)
+    assert edges(page, '#side_panel') == pytest.approx((0, 600), abs=1)
+    scroll(page, 100000)
+    footer_top = edges(page, '.site_footer')[0]
+    assert footer_top < 600
+    assert edges(page, '#side_panel') == pytest.approx((0, footer_top), abs=1)
+    assert page.evaluate(scroll_height) == pytest.approx(page_height, abs=1)
 
 def test_escape_closes_the_panel(problem_page: Page):
     """ Escape in the panel hides it, and the focus goes back to the button that opened it """

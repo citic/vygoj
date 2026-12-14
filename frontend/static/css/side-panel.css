@@ -1,20 +1,29 @@
 /* Side panel of every page (base.html, side-panel.js), as the dock windows of desktop
    applications, and what it shows: the information of a problem. site.css imports this file and
-   leaves room for the panel in the body (see .page_content there) */
+   lays out the page and the panel beside it (see .workspace there) */
 .side_panel {
   --edge: right;
   --splitter-size: 0.5rem;
 
-  position: fixed;
-  inset: 0 0 0 auto;
+  /* Beside the page, between the header and footer of the site, and stuck to the top of the
+     window while the page scrolls. On the left or right it is as high as the page beside it
+     (stretched), up to the part of the window that shows the page, --visible-height, which
+     side-panel.js keeps while the page scrolls, so its end is always in the window. Its content
+     never makes the page higher (contain). Its shade falls on the page, as the ones of the
+     header and footer of the site, which are over it */
+  position: sticky;
+  top: 0;
   z-index: 20; /* Over the menus of the pages and the windows of files */
   display: flex;
+  flex: none;
   flex-direction: column;
   box-sizing: border-box;
   width: var(--side-panel-inline);
+  max-height: var(--visible-height, 100dvh);
+  contain: size;
   border-left: 1px solid var(--card-border);
   background-color: Canvas;
-  box-shadow: 0 0 0.75rem rgb(0 0 0 / 20%);
+  box-shadow: -3px 0 5px grey;
 
   &[hidden] {
     display: none;
@@ -23,40 +32,51 @@
   &[data-position="left"] {
     --edge: left;
 
-    inset: 0 auto 0 0;
+    order: -1;
     border-left: none;
     border-right: 1px solid var(--card-border);
+    box-shadow: 3px 0 5px grey;
   }
 
+  /* On the top or bottom it sticks over the page */
   &:is([data-position="top"], [data-position="bottom"]) {
     width: auto;
     height: var(--side-panel-block);
+    max-height: none;
     border-left: none;
   }
 
   &[data-position="top"] {
     --edge: top;
 
-    inset: 0 0 auto;
+    order: -1;
     border-bottom: 1px solid var(--card-border);
+    box-shadow: 0 3px 5px grey;
   }
 
+  /* Stuck to the bottom of the window until the end of the page, above the footer */
   &[data-position="bottom"] {
     --edge: bottom;
 
-    inset: auto 0 0;
+    top: auto;
+    bottom: 0;
     border-top: 1px solid var(--card-border);
+    box-shadow: 0 -3px 5px grey;
   }
 
   @media (width < 641px) {
     &:is([data-position="left"], [data-position="right"]) {
       --edge: bottom;
 
-      inset: auto 0 0;
+      order: 0;
+      top: auto;
+      bottom: 0;
       width: auto;
       height: var(--side-panel-block);
+      max-height: none;
       border-inline: none;
       border-top: 1px solid var(--card-border);
+      box-shadow: 0 -3px 5px grey;
     }
   }
 

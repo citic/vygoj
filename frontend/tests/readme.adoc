@@ -197,7 +197,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The problem page: the editor with the initial code, Run with the verdicts and score of a run, failed test cases, compiler errors, failed runs, the input of problems without test cases, the files and languages of a solution, the test cases of the student, with the buttons of the required ones that are missing, their diagnostics, and the grade, the versions of the slider, the code kept in the browser, and statements that cannot run scripts.
 
 | `browser/test_side_panel.py`
-| The side panel: the information of a problem that the buttons of the problem page and of the course contents show and hide, the room that the page leaves for it, its edges and size, kept after a reload, Escape, the bottom of narrow windows, and the buttons hidden without scripts.
+| The side panel: the information of a problem that the buttons of the problem page and of the course contents show and hide, its place beside the page, between the header and the footer of the site while the page scrolls, its edges and size, dragged and kept after a reload, Escape, the bottom of narrow windows, and the buttons hidden without scripts.
 
 | `browser/test_page_behavior.py`
 | The login and logout, the search while typing of the users page, the filters of the contents of a course and of the lists of courses, the links between problems, pages, and their course, the answers to the questions of a page without leaving it, also in fields of numbers and texts, the matrices laid out as tables or lists by the width of the page, the confirmation before suspending a user, the form of a section (weeks, dates, numbers, methods of enrollment, and the values remembered), the enrollment with a password, and the Repositories section.
