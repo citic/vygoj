@@ -4,7 +4,8 @@ from vyg.constants import MAX_THREADS
 # Attributes of this class are shared with JS client code and use the JS name convention
 # pylint: disable=invalid-name
 
-class TestCase:
+# A data model with an attribute for each field of its JSON, not a class with behavior
+class TestCase: # pylint: disable=too-many-instance-attributes
     """ A test case for black-box testing provides the input data to run a user solution code,
         and compare its output against the expected output. If they match, user gain points. """
     # The name starts with Test, but pytest must not collect this class as a test suite
@@ -41,3 +42,8 @@ class TestCase:
         # means the range of the problem
         self.minDuration = json_dict.get('minDuration', 0)
         self.maxDuration = json_dict.get('maxDuration', 0)
+        # Information of the test case for the information panel of its problem, which the backend
+        # does not need: its difficulty ('easy', 'medium', or 'hard', empty if unknown), and what it
+        # checks and why, a public text that students see also when the test case is hidden
+        self.difficulty = json_dict.get('difficulty', '')
+        self.description = json_dict.get('description', '')

@@ -53,6 +53,16 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         self.maxOutputSize = json_dict.get('maxOutputSize', 0)
         # Extra tools, one of: asan tsan ubsan memcheck helgrind
         self.tools = json_dict.get('tools', '')
+        # Information of the problem for students and professors, which the information panel of
+        # the problem page and of the course contents shows, and the backend does not need: the
+        # full names of its authors, the concepts that it practices, the date when it was written
+        # (YYYY-MM-DD), and the times that a student should take to solve it and that students
+        # took on average, e.g. '1h 30m 0s'. They keep the names of the configuration file
+        self.authors = json_dict.get('authors', [])
+        self.concepts = json_dict.get('concepts', [])
+        self.creation_date = json_dict.get('creation_date', '')
+        self.recommended_time = json_dict.get('recommended_time', '')
+        self.average_time = json_dict.get('average_time', '')
         # True when the frontend already loaded the files of the problem folder
         self.folder_loaded = False
         # Title in the heading that starts the statement, which the frontend takes out of it when

@@ -2,7 +2,10 @@
 {"title": "Dining philosophers", "maxDuration": 2.0, "tools": "helgrind lint"}. The fields of
 PROBLEM_FIELDS are checked, and a wrong value is skipped with a warning, without the other fields.
 Fields that set what the problem is in its course (FIXED_FIELDS) are skipped with a warning, and
-other fields are ignored: they are data of other tools, e.g. authors or concepts.
+other fields are ignored: they are data of other tools, e.g. notes or copies. The information of
+the problem (authors, concepts, creation_date, recommended_time, average_time, and the difficulty
+and description of its test cases) is checked as the fields of the judge, for its information
+panel.
 
 tests may be a list of complete test cases, or an object that sets fields of the test cases of the
 files of the tests folder: 'default' for all of them, and the numbers of test cases as integer
@@ -13,12 +16,27 @@ tools/schemas/problem.schema.json specifies these fields and the metadata for ed
 validators of course repos: a change of PROBLEM_FIELDS or TEST_FIELDS changes it too
 (tests/test_schemas.py) """
 
+import datetime
+import re
 import sys
 
 import vyg
 from config_file import ConfigFile
 from problems.integer_ranges import IntegerRanges
 from repos.git_tree import GitTree
+
+# Most items of the lists of the information of a problem (authors, concepts), and most characters
+# of each one, so a mistake of a repo does not fill the information panel
+MAX_INFO_ITEMS = 32
+MAX_INFO_TEXT_LENGTH = 120
+# Most characters of the description of a test case
+MAX_DESCRIPTION_LENGTH = 500
+# The date when a problem was written, YYYY-MM-DD, and the times to solve it, e.g. '1h 30m 0s',
+# as the date and duration of tools/schemas/problem.schema.json
+DATE_PATTERN = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
+DURATION_PATTERN = re.compile(r'[0-9]{1,4}h [0-5]?[0-9]m [0-5]?[0-9]s')
+# Difficulties of the test cases, from the easiest
+DIFFICULTIES = ('easy', 'medium', 'hard')
 
 def _text(value):
     """ Return the value if it is a string. Raise ValueError otherwise """
@@ -78,6 +96,38 @@ def _positive_points(value):
 def _texts(value):
     """ Return the value if it is a list of strings. Raise ValueError otherwise """
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
+        raise ValueError(value)
+    return value
+
+def _names(value):
+    """ Return the value if it is a list of up to MAX_INFO_ITEMS texts, each one with 1 to
+    MAX_INFO_TEXT_LENGTH characters, e.g. the authors of a problem. Raise ValueError otherwise """
+    if (len(_texts(value)) > MAX_INFO_ITEMS
+            or not all(0 < len(item.strip()) and len(item) <= MAX_INFO_TEXT_LENGTH
+                for item in value)):
+        raise ValueError(value)
+    return value
+
+def _day(value):
+    """ Return the value if it is a date that exists, written YYYY-MM-DD. Raise ValueError
+    otherwise """
+    if not isinstance(value, str) or not DATE_PATTERN.fullmatch(value):
+        raise ValueError(value)
+    # Raises ValueError for dates that do not exist, e.g. 2026-02-31
+    datetime.date.fromisoformat(value)
+    return value
+
+def _duration(value):
+    """ Return the value if it is a time written as hours, minutes, and seconds, e.g. '1h 30m 0s'.
+    Raise ValueError otherwise """
+    if not isinstance(value, str) or not DURATION_PATTERN.fullmatch(value):
+        raise ValueError(value)
+    return value
+
+def _description(value):
+    """ Return the value if it is a text of up to MAX_DESCRIPTION_LENGTH characters. Raise
+    ValueError otherwise """
+    if len(_text(value)) > MAX_DESCRIPTION_LENGTH:
         raise ValueError(value)
     return value
 
@@ -154,6 +204,12 @@ PROBLEM_FIELDS = {
     'minSolutionTests': ('count', _count),
     'maxSolutionTests': ('positive_count', _positive_count),
     'solutionTestPoints': ('positive_points', _positive_points),
+    # Information of the problem for its information panel
+    'authors': ('names', _names),
+    'concepts': ('names', _names),
+    'creation_date': ('day', _day),
+    'recommended_time': ('duration', _duration),
+    'average_time': ('duration', _duration),
 }
 
 # Fields of a test case that the configuration file may set, as PROBLEM_FIELDS
@@ -168,7 +224,15 @@ TEST_FIELDS = {
     'maxThreads': ('integer', _integer),
     'minDuration': ('number', _number),
     'maxDuration': ('number', _number),
+    # Information of the test case for the information panel of the problem
+    'difficulty': ('difficulty', _choice(*DIFFICULTIES)),
+    'description': ('description', _description),
 }
+
+# Fields of the information of a problem and of its test cases, for its information panel
+# (problem_info.py), which the backend does not need
+INFO_FIELDS = ('authors', 'concepts', 'creation_date', 'recommended_time', 'average_time')
+INFO_TEST_FIELDS = ('difficulty', 'description')
 
 # Fields of the test cases that students write
 SOLUTION_TEST_FIELDS = ('minSolutionTests', 'maxSolutionTests', 'solutionTestPoints')

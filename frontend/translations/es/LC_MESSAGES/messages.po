@@ -20,6 +20,9 @@ msgstr ""
 msgid " (CPU %(seconds)s s)"
 msgstr " (CPU %(seconds)s s)"
 
+msgid "\"easy\", \"medium\", or \"hard\""
+msgstr "\"easy\", \"medium\" o \"hard\""
+
 msgid "\"hidden\", \"disabled\", or \"half\""
 msgstr "\"hidden\", \"disabled\" o \"half\""
 
@@ -454,8 +457,16 @@ msgstr "Asistente"
 msgid "At least %(length)d characters"
 msgstr "Al menos %(length)d caracteres"
 
+msgid "Author"
+msgid_plural "Authors"
+msgstr[0] "Autor"
+msgstr[1] "Autores"
+
 msgid "Available courses"
 msgstr "Cursos disponibles"
+
+msgid "Average time"
+msgstr "Tiempo promedio"
 
 msgid "Backend"
 msgstr "Backend"
@@ -540,6 +551,9 @@ msgstr "Clonando..."
 msgid "Close"
 msgstr "Cerrar"
 
+msgid "Close the panel"
+msgstr "Cerrar el panel"
+
 msgid "Code"
 msgstr "Código"
 
@@ -551,6 +565,9 @@ msgstr "Esquema de colores"
 
 msgid "Command line arguments"
 msgstr "Argumentos de la línea de comandos"
+
+msgid "Concepts"
+msgstr "Conceptos"
 
 msgid "Configured in config.py"
 msgstr "Configurado en config.py"
@@ -636,6 +653,9 @@ msgstr "Cursos"
 msgid "Create an account for users who are not registered in VygOJ"
 msgstr "Crear una cuenta a los usuarios que no están registrados en VygOJ"
 
+msgid "Created"
+msgstr "Creado"
+
 msgid "Currency"
 msgstr "Moneda"
 
@@ -701,11 +721,17 @@ msgstr ""
 msgid "Deleted"
 msgstr "Eliminado"
 
+msgid "Description"
+msgstr "Descripción"
+
 msgid "Diagnostics"
 msgstr "Diagnósticos"
 
 msgid "Diff"
 msgstr "Diferencias"
+
+msgid "Difficulty"
+msgstr "Dificultad"
 
 msgid "Director"
 msgstr "Director"
@@ -762,6 +788,9 @@ msgstr ""
 "Arrástrelo para verlo en una ventana, o presione %(keys)s para verlo al "
 "lado"
 
+msgid "Drag to resize the panel"
+msgstr "Arrastre para cambiar el tamaño del panel"
+
 msgid "Duration"
 msgstr "Duración"
 
@@ -771,6 +800,9 @@ msgid ""
 msgstr ""
 "Cada uno necesita su salida o su error esperados, y una entrada distinta "
 "de los casos de prueba visibles y de tus otros casos"
+
+msgid "Easy"
+msgstr "Fácil"
 
 msgid "Edit"
 msgstr "Editar"
@@ -896,8 +928,14 @@ msgstr ""
 msgid "Given by the team of the provider"
 msgstr "Lo entrega el equipo del proveedor"
 
+msgid "Hard"
+msgstr "Difícil"
+
 msgid "Help"
 msgstr "Ayuda"
+
+msgid "Hidden test case"
+msgstr "Caso de prueba oculto"
 
 #, python-format
 msgid "Hidden test case %(number)d"
@@ -1020,6 +1058,10 @@ msgstr "Indefinida"
 msgid "Information"
 msgstr "Información"
 
+#, python-format
+msgid "Information of %(problem)s"
+msgstr "Información de %(problem)s"
+
 msgid "Input"
 msgstr "Entrada"
 
@@ -1102,6 +1144,9 @@ msgstr "Listas de cursos"
 msgid "Loading..."
 msgstr "Cargando..."
 
+msgid "Loading…"
+msgstr "Cargando…"
+
 msgid "Log in to open this page."
 msgstr "Inicie sesión para abrir esta página."
 
@@ -1131,6 +1176,9 @@ msgstr "Inscripción manual por el docente"
 
 msgid "Materials of the course"
 msgstr "Materiales del curso"
+
+msgid "Medium"
+msgstr "Media"
 
 msgid "Modality"
 msgstr "Modalidad"
@@ -1257,6 +1305,18 @@ msgstr "Ofrecer %(name)s en un grupo nuevo"
 msgid "Offer %(name)s in new sections"
 msgstr "Ofrecer %(name)s en grupos nuevos"
 
+msgid "On the bottom"
+msgstr "Abajo"
+
+msgid "On the left"
+msgstr "A la izquierda"
+
+msgid "On the right"
+msgstr "A la derecha"
+
+msgid "On the top"
+msgstr "Arriba"
+
 msgid "Optional, e.g. for an indefinite section."
 msgstr "Opcional, p. ej. para un grupo indefinido."
 
@@ -1360,6 +1420,9 @@ msgstr "Periodo"
 msgid "Pin %(column)s"
 msgstr "Fijar %(column)s"
 
+msgid "Place of the panel"
+msgstr "Lugar del panel"
+
 msgid "Please login to see your courses."
 msgstr "Inicie sesión para ver sus cursos."
 
@@ -1381,6 +1444,9 @@ msgstr "Presione Ejecutar para correr su solución con su entrada"
 
 msgid "Previous"
 msgstr "Anterior"
+
+msgid "Problem information"
+msgstr "Información del problema"
 
 msgid "Problem statement"
 msgstr "Enunciado del problema"
@@ -1448,10 +1514,13 @@ msgid ""
 "without FLASK_DEBUG, so professor repos in local folders are off. That "
 "setting is only for development: remove it from config.py in production."
 msgstr ""
-"REPO_LOCAL_ORIGINS de config.py tiene carpetas, pero el frontend corre sin "
-"FLASK_DEBUG, así que los repositorios de profesor en carpetas locales están "
-"apagados. Ese ajuste es solo para desarrollo: quítelo de config.py en "
-"producción."
+"REPO_LOCAL_ORIGINS de config.py tiene carpetas, pero el frontend corre "
+"sin FLASK_DEBUG, así que los repositorios de profesor en carpetas locales"
+" están apagados. Ese ajuste es solo para desarrollo: quítelo de config.py"
+" en producción."
+
+msgid "Recommended time"
+msgstr "Tiempo recomendado"
 
 msgid "Redirect URI (callback) to register in the provider"
 msgstr "Redirect URI (callback) que se registra en el proveedor"
@@ -1666,6 +1735,9 @@ msgstr "Parecida a una respuesta correcta"
 msgid "Site logo"
 msgstr "Logo del sitio"
 
+msgid "Size of the panel"
+msgstr "Tamaño del panel"
+
 #, python-format
 msgid ""
 "Skipped courses of %(repo)s that are not valid in its configuration file:"
@@ -1799,6 +1871,9 @@ msgid ""
 msgstr ""
 "Casos de prueba tuyos que fallaron: %(count)s. Tu solución debe pasarlos,"
 " y cada uno resta %(points)s puntos"
+
+msgid "Test cases that you must write"
+msgstr "Casos de prueba que debe escribir"
 
 msgid "Testing"
 msgstr "Prueba"
@@ -2113,6 +2188,9 @@ msgstr ""
 msgid "The origin was up to date on %(time)s."
 msgstr "El origen estaba actualizado el %(time)s."
 
+msgid "The panel could not be loaded. Try again later."
+msgstr "No se pudo cargar el panel. Intente de nuevo más tarde."
+
 #, python-format
 msgid "The problem has more than %(count)s test cases, so nobody can run it"
 msgstr ""
@@ -2160,8 +2238,8 @@ msgid ""
 " them"
 msgstr ""
 "Se omitió la pregunta %(question)s: un ítem de su matriz tiene una lista "
-"dentro: inicie todos sus ítems con la misma marca, p. ej. -, ., o 1., 2., "
-"3., pues AsciiDoc anida los ítems de otra marca en el ítem anterior"
+"dentro: inicie todos sus ítems con la misma marca, p. ej. -, ., o 1., 2.,"
+" 3., pues AsciiDoc anida los ítems de otra marca en el ítem anterior"
 
 #, python-format
 msgid ""
@@ -2468,6 +2546,9 @@ msgstr ""
 
 msgid "This problem cannot be run because its name is not valid"
 msgstr "Este problema no se puede ejecutar porque su nombre no es válido"
+
+msgid "This problem has no information yet."
+msgstr "Este problema aún no tiene información."
 
 #, python-format
 msgid "This problem takes at most %(count)s test cases of yours"
@@ -2831,11 +2912,21 @@ msgstr ""
 " sus casos de prueba ya no se guardarán. Descárguelo o envíelo desde la "
 "sección Repositorios de la página de inicio."
 
+#, python-format
+msgid "Yours: %(count)s"
+msgstr "Suyos: %(count)s"
+
+msgid "a date that exists, written YYYY-MM-DD, e.g. \"2026-12-05\""
+msgstr "una fecha que exista, escrita AAAA-MM-DD, p. ej. \"2026-12-05\""
+
 msgid "a list of test cases or an object of settings"
 msgstr "una lista de casos de prueba o un objeto de ajustes"
 
 msgid "a list of texts"
 msgstr "una lista de textos"
+
+msgid "a list of up to 32 texts of up to 120 characters"
+msgstr "una lista de hasta 32 textos de hasta 120 caracteres"
 
 msgid "a number"
 msgstr "un número"
@@ -2852,11 +2943,17 @@ msgstr "un porcentaje de 1 a 100, p. ej. 80%"
 msgid "a text"
 msgstr "un texto"
 
+msgid "a text of up to 500 characters"
+msgstr "un texto de hasta 500 caracteres"
+
 msgid "a text or a list of texts"
 msgstr "un texto o una lista de textos"
 
 msgid "a text or a number of weeks"
 msgstr "un texto o un número de semanas"
+
+msgid "a time such as \"1h 30m 0s\""
+msgstr "un tiempo como \"1h 30m 0s\""
 
 msgid "an error occurred, try again later"
 msgstr "ocurrió un error, intente de nuevo más tarde"

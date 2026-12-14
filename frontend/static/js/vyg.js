@@ -120,6 +120,10 @@ export class TestCase {
     // range of the problem
     this.minDuration = json?.minDuration || 0;
     this.maxDuration = json?.maxDuration || 0;
+    // Information of the test case for the information panel of its problem: its difficulty
+    // ('easy', 'medium', or 'hard', empty if unknown), and what it checks and why, a public text
+    this.difficulty = json?.difficulty || '';
+    this.description = json?.description || '';
   }
 }
 
@@ -167,6 +171,14 @@ export class Problem {
     this.maxOutputSize = json?.maxOutputSize || 0;
     // Extra tools, one of: asan tsan ubsan memcheck helgrind
     // this.tools = json?.tools || '';
+    // Information of the problem for its information panel: the full names of its authors, the
+    // concepts that it practices, the date when it was written (YYYY-MM-DD), and the times that a
+    // student should take to solve it and that students took on average, e.g. '1h 30m 0s'
+    this.authors = json?.authors || [];
+    this.concepts = json?.concepts || [];
+    this.creation_date = json?.creation_date || '';
+    this.recommended_time = json?.recommended_time || '';
+    this.average_time = json?.average_time || '';
 
     // Copy only the objects of texts of the initial code, the JSON may have values of any type
     Object.entries(json?.initialCodeFor || {}).forEach(([language, files]) => {

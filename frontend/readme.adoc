@@ -470,7 +470,7 @@ The _Reports_ link of the _Administration_ section of the home page, after _User
 [[activity_log]]
 === Activity log
 
-The frontend logs the activity of the users to know how the judge is used, follow the progress of students, recover their submissions, and do research: logins, visits to pages, runs of solutions, the changes that administrators and professors make, and each start of the frontend with `make`, with the limits of its `config.py` and of the backends, so the log keeps how they changed. It never logs passwords. It keeps the log in the `log/` folder of `DATA_FOLDER`, with two files per month: the events (e.g. `log-202611-events.tsv`), a table that spreadsheets and statistical software read, with the date and time of each event in UTC (e.g. `2026-11-29 14:30:00.250`), and the code of the runs of that month (`log-202611-code.txt`). Keep that folder on a local disk of the server, not on a network file system such as NFS, because the frontend locks the code file while it adds code.
+The frontend logs the activity of the users to know how the judge is used, follow the progress of students, recover their submissions, and do research: logins, visits to pages, the information of problems that they open, runs of solutions, the changes that administrators and professors make, and each start of the frontend with `make`, with the limits of its `config.py` and of the backends, so the log keeps how they changed. It never logs passwords. It keeps the log in the `log/` folder of `DATA_FOLDER`, with two files per month: the events (e.g. `log-202611-events.tsv`), a table that spreadsheets and statistical software read, with the date and time of each event in UTC (e.g. `2026-11-29 14:30:00.250`), and the code of the runs of that month (`log-202611-code.txt`). Keep that folder on a local disk of the server, not on a network file system such as NFS, because the frontend locks the code file while it adds code.
 
 Administrators download two zip files from the _Administration_ panel of the home page:
 
@@ -560,16 +560,25 @@ The folder may have a configuration file too, with the same names as the one of 
 [source,yaml]
 ----
 title: Dining philosophers
+authors: [Ada Lovelace]     # information of the problem, for its panel
+concepts: [threads, mutual exclusion]
+creation_date: "2026-12-05"
+recommended_time: 1h 30m 0s
 languages: [c, cpp]         # by extension or name, in any case
 maxDuration: 2.0            # seconds of each test case
 tools: [helgrind, lint]     # a list or a text: "helgrind lint"
 tests:
-  default: {points: 2}      # every test case of the tests folder
-  004: {points: 5, hidden: true}   # the one of tests/input004.txt
+  default: {points: 2, difficulty: easy}   # every test case of the tests folder
+  004: {points: 5, hidden: true, difficulty: hard,          # tests/input004.txt
+        description: "Five philosophers, and one never gets hungry"}
 minSolutionTests: 2         # test cases that each student must write
 ----
 
 Each test case is worth 1 point unless the configuration file sets others: `default` for every test case, and the number of a test case for its own, which has priority. A problem is worth the sum of the points of its test cases, which the contents of the course show in a column, and the summary of the course shows the points that the student earned of its total, below their progress. Each run grades the problem with the percentage of its points that the passed test cases earned, and the progress of a section and of the course is the percentage of the points of their problems and pages that the student earned, so a problem weighs its points (pages weigh the points of their questions, <<page_questions>>). The problem page shows its grade next to the Run button after the first run of the student, as the course page shows it: green when full, and orange below it. Problems without test cases are not graded. Hidden test cases are not shown to students, but their points count.
+
+The information button, an `i` in a circle at the end of the title of the problem page and after each problem of the contents of the course, shows the information of the problem in the side panel, and pressing it again hides the panel. It shows the `authors` of the problem, the `concepts` that it practices, its `creation_date`, the `recommended_time` to solve it, and the `average_time` that students took, written in the configuration file as above (a missing one is not shown), and a table of its test cases: the number of each one, with an eye crossed out if it is hidden, a bar as long as its points beside the others, green, blue, or orange by its `difficulty` (`easy`, `medium`, or `hard`; gray without one), and its `description`, a column that shows only when a test case has one. Students see the descriptions of the hidden test cases too, so write them as public texts, without hints that should stay secret. The last row has the points of the test cases that each student must write, if any. Lists have up to 32 texts of up to 120 characters, dates are `YYYY-MM-DD`, times are hours, minutes, and seconds, as `1h 30m 0s`, and descriptions have up to 500 characters; a wrong value is skipped, with a warning for the professor.
+
+The side panel is on the right of every page, hidden until a button opens it, and the page gets narrower beside it. The icons of its header put it on the left, top, bottom, or right of the window, dragging its inner border (or its arrow keys, after Tab) makes it wider or higher, and its `×` or Escape closes it. The browser remembers its place and size; on a phone it is on the bottom. Later it will show the help and the feedback of the site too.
 
 A problem may also require test cases of the students (<<student_solutions>>): `minSolutionTests` is how many each student must write, with their expected output or error and an input different from the visible test cases of the problem, and `maxSolutionTests` the most that they may write (32 by default, and at most). Each required test case adds `solutionTestPoints` to the problem (by default the points of `default`, or 1). For example, a problem of 8 test cases of 10 points with `minSolutionTests: 2` is worth 100 points: passing the 8 test cases of the professor earns 80%, and each test case of the student that passes earns 10 points more, up to 2 of them. Each test case of the student that fails takes off the points of one, down to none: with 5 test cases, a student whose solution fails 1 of them gets 90%, and one that fails 2 or more gets 80%. So students write valid test cases. Without `minSolutionTests`, their test cases never take points off. The limits of time and output are explained in <<limits>>, the sizes in <<sizes>>, and every field in the link:design/readme.adoc#problem_config[design document]. The problem page shows the professor, and nobody else, what the judge skipped of the configuration file and of the folder, e.g. symbolic links, which are never read: commit the files themselves. A problem beyond the sizes, e.g. with more than 64 test cases, loads, but nobody can run it until its professor fixes it.
 

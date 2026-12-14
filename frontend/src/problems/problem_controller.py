@@ -24,6 +24,7 @@ from repos.disk_space import RepoQuota, disk_low, pack_student_repo
 from repos.git_repo import GitError
 from repos.student_repo import NAME_PATTERN, StudentRepo, check_tests, solution_folder
 from limits import CONSTRAINED_FIELDS, Limits
+from problems.problem_config import INFO_TEST_FIELDS
 from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
 from problems.problem_version import problem_version
 from runs import JudgeBusy, Run, RunRejected
@@ -425,8 +426,9 @@ class ProblemController:
         for field in CONSTRAINED_FIELDS:
             problem_dict.pop(field, None)
         problem_dict.update(Limits.effective_problem(problem, message.language))
-        problem_dict['tests'] = [Limits.effective_test(test, problem_dict)
-            for test in problem.tests]
+        problem_dict['tests'] = [{ field: value
+            for field, value in Limits.effective_test(test, problem_dict).items()
+            if field not in INFO_TEST_FIELDS } for test in problem.tests]
         # Problems with many visible test cases get less of each output: the ones of the problem,
         # and the ones that the backend makes from the solution: the test cases of the user, and
         # the input and arguments of the run in a problem without test cases, which has no

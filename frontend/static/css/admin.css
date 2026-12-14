@@ -126,7 +126,7 @@
       gap: 0.5rem;
     }
 
-    @media (width >= 640px) {
+    @container page (width >= 640px) {
       grid-template-columns: 1fr auto;
 
       & .file {

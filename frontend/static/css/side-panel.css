@@ -1,0 +1,310 @@
+/* Side panel of every page (base.html, side-panel.js), as the dock windows of desktop
+   applications, and what it shows: the information of a problem. site.css imports this file and
+   leaves room for the panel in the body (see .page_content there) */
+.side_panel {
+  --edge: right;
+  --splitter-size: 0.5rem;
+
+  position: fixed;
+  inset: 0 0 0 auto;
+  z-index: 20; /* Over the menus of the pages and the windows of files */
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--side-panel-inline);
+  border-left: 1px solid var(--card-border);
+  background-color: Canvas;
+  box-shadow: 0 0 0.75rem rgb(0 0 0 / 20%);
+
+  &[hidden] {
+    display: none;
+  }
+
+  &[data-position="left"] {
+    --edge: left;
+
+    inset: 0 auto 0 0;
+    border-left: none;
+    border-right: 1px solid var(--card-border);
+  }
+
+  &:is([data-position="top"], [data-position="bottom"]) {
+    width: auto;
+    height: var(--side-panel-block);
+    border-left: none;
+  }
+
+  &[data-position="top"] {
+    --edge: top;
+
+    inset: 0 0 auto;
+    border-bottom: 1px solid var(--card-border);
+  }
+
+  &[data-position="bottom"] {
+    --edge: bottom;
+
+    inset: auto 0 0;
+    border-top: 1px solid var(--card-border);
+  }
+
+  @media (width < 641px) {
+    &:is([data-position="left"], [data-position="right"]) {
+      --edge: bottom;
+
+      inset: auto 0 0;
+      width: auto;
+      height: var(--side-panel-block);
+      border-inline: none;
+      border-top: 1px solid var(--card-border);
+    }
+  }
+
+  /* The separator: a band on the inner border, half over the page, which shows a line of the
+     accent under the pointer, while it is dragged, and with the keyboard focus */
+  & > .splitter {
+    position: absolute;
+    z-index: 1;
+    inset: 0 auto 0 calc(var(--splitter-size) / -2);
+    width: var(--splitter-size);
+    cursor: col-resize;
+    touch-action: none;
+    background: linear-gradient(var(--accent), var(--accent)) center / 2px 100% no-repeat;
+    opacity: 0;
+    transition: opacity 0.15s;
+
+    &:is(:hover, :focus-visible, [data-dragging]) {
+      opacity: 1;
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+  }
+
+  &[data-position="left"] > .splitter {
+    inset: 0 calc(var(--splitter-size) / -2) 0 auto;
+  }
+
+  &:is([data-position="top"], [data-position="bottom"]) > .splitter {
+    inset: calc(var(--splitter-size) / -2) 0 auto;
+    width: auto;
+    height: var(--splitter-size);
+    cursor: row-resize;
+    background-size: 100% 2px;
+  }
+
+  &[data-position="top"] > .splitter {
+    inset: auto 0 calc(var(--splitter-size) / -2);
+  }
+
+  @media (width < 641px) {
+    &:is([data-position="left"], [data-position="right"]) > .splitter {
+      inset: calc(var(--splitter-size) / -2) 0 auto;
+      width: auto;
+      height: var(--splitter-size);
+      cursor: row-resize;
+      background-size: 100% 2px;
+    }
+  }
+
+  /* Its title, the edges where it may be, and its close button in a band of the toolbars */
+  & > header {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.75rem;
+    border-bottom: 1px solid var(--toolbar-border);
+    background-color: var(--toolbar-bg);
+  }
+
+  & > header h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: none;
+    overflow: hidden;
+    font-size: 1rem;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* The edges as radio buttons that show only their icons, the chosen one highlighted, and the
+     close button, all in the gray of the toolbars */
+  & .dock_position {
+    display: flex;
+    gap: 0.125rem;
+  }
+
+  & .dock_position label {
+    display: flex;
+    padding: 0.125rem;
+    border-radius: 0.25rem;
+    color: var(--toolbar-icon);
+    cursor: pointer;
+
+    &:hover,
+    &:has(:checked) {
+      background-color: var(--toolbar-border);
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--toolbar-icon);
+    }
+  }
+
+  & .dock_position input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  & :is(.dock_position span, .close) {
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+
+  /* Without the frame, shade, and width of the buttons of form.css, which some pages load */
+  & .close {
+    min-width: auto;
+    margin-inline-start: 0.25rem;
+    padding: 0.125rem;
+    border: none;
+    border-radius: 0.25rem;
+    box-shadow: none;
+    background: none;
+    color: var(--toolbar-icon);
+    cursor: pointer;
+
+    &:is(:hover, :focus-visible) {
+      background-color: color-mix(in srgb, var(--reject-bg) 15%, transparent);
+      color: light-dark(var(--reject-bg), color-mix(in srgb, var(--reject-bg) 55%, white));
+    }
+  }
+
+  /* What the panel shows, which scrolls apart from the page */
+  & > .view {
+    flex: 1;
+    overflow: auto;
+    padding: 0 1rem 1rem;
+  }
+
+  & .status {
+    color: var(--muted-text);
+  }
+}
+
+/* Information of a problem in the side panel (templates/problem_info.html): its title, its facts
+   as names and values, and its test cases in a table with a bar of the points of each one, in the
+   color of its difficulty (green, blue, or orange, gray without one), and a legend of the colors
+   below it */
+.problem_info {
+  --easy: light-dark(var(--action-bg), color-mix(in srgb, var(--action-bg) 65%, white));
+  --medium: light-dark(var(--confirm-bg), color-mix(in srgb, var(--confirm-bg) 55%, white));
+  --hard: light-dark(var(--reject-bg), color-mix(in srgb, var(--reject-bg) 65%, white));
+  --no-difficulty: color-mix(in srgb, var(--neutral-bg) 60%, Canvas);
+
+  & h3 {
+    margin-top: 0.75rem;
+  }
+
+  & .facts {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.75rem;
+    margin: 0 0 1rem;
+
+    & dt {
+      color: var(--muted-text);
+    }
+
+    & dd {
+      margin: 0;
+    }
+  }
+
+  & .empty {
+    color: var(--muted-text);
+  }
+
+  & .tests {
+    width: 100%;
+
+    & caption {
+      margin-bottom: 0.25rem;
+      color: var(--label-color);
+      font-weight: 600;
+      text-align: start;
+    }
+
+    & th.number {
+      width: 1%;
+      white-space: nowrap;
+    }
+
+    /* The bar and the points on one line, the longest bar 7rem long, and the description in
+       the rest of the width */
+    & .points {
+      width: 1%;
+      white-space: nowrap;
+    }
+
+    & .description {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  & .hidden_mark {
+    font-size: 1rem;
+    vertical-align: -0.15em;
+    color: var(--muted-text);
+  }
+
+  & .bar {
+    display: inline-block;
+    width: calc(var(--share, 0) * 0.07rem);
+    height: 0.75rem;
+    margin-inline-end: 0.4rem;
+    border-radius: 0.2rem;
+    vertical-align: middle;
+    background-color: var(--no-difficulty);
+  }
+
+  & [data-difficulty="easy"] {
+    --difficulty: var(--easy);
+  }
+
+  & [data-difficulty="medium"] {
+    --difficulty: var(--medium);
+  }
+
+  & [data-difficulty="hard"] {
+    --difficulty: var(--hard);
+  }
+
+  & .bar[data-difficulty] {
+    background-color: var(--difficulty);
+  }
+
+  & .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted-text);
+    font-size: 0.85rem;
+
+    & li::before {
+      content: '';
+      display: inline-block;
+      width: 0.75rem;
+      height: 0.75rem;
+      margin-inline-end: 0.3rem;
+      border-radius: 0.2rem;
+      vertical-align: -0.1em;
+      background-color: var(--difficulty);
+    }
+  }
+}

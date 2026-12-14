@@ -602,6 +602,20 @@ editor-toolbar {
   position: relative; /* For the windows of files, which float anywhere in the page */
   container-type: inline-size;
 
+  /* The information button at the end of the line of the title of the statement, in the area of
+     the statement in every layout, left of its scroll bar. The title leaves room for it */
+  & > .material_info {
+    position: absolute;
+    top: 2.1rem;
+    right: 1.25rem;
+    z-index: 1;
+    grid-area: description;
+  }
+
+  & > .description > summary > h2 {
+    padding-inline-end: 2.5rem;
+  }
+
   /* The statement can be made shorter with its corner handle; problem.js remembers its size */
   & > .description {
     max-width: 100%;
@@ -618,7 +632,7 @@ editor-toolbar {
 
   & > .solution monaco-editor {
     min-height: 5rem;
-    max-height: 60vh;
+    max-height: calc(60vh - var(--side-panel-reserved, 0px));
   }
 
   /* A pane split in two or more panes side by side (a row) or one above the other (a column).
@@ -638,7 +652,7 @@ editor-toolbar {
       max-height: none;
     }
 
-    @media (width >= 640px) {
+    @container page (width >= 640px) {
       &[data-direction="row"] {
         flex-direction: row;
       }
@@ -798,7 +812,7 @@ editor-toolbar {
 
 /* Statement and evaluation on one side and the editor on the other, chosen in the layout menu.
    Narrow screens keep the statement on top */
-@media (width >= 641px) {
+@container page (width >= 641px) {
   .problem {
     column-gap: 1rem;
     align-items: start;
@@ -858,10 +872,10 @@ editor-toolbar {
        the rest. The statement scrolls inside a box shorter than the screen, so its corner handle
        is in sight */
     &:has(> .solution[open]):has([value="left"]:checked, [value="right"]:checked) > .description {
-      width: 45vw;
-      min-width: 20vw;
-      max-width: 70vw;
-      max-height: 80vh;
+      width: 45cqw;
+      min-width: 20cqw;
+      max-width: 70cqw;
+      max-height: calc(80vh - var(--side-panel-reserved, 0px));
       resize: horizontal;
     }
   }

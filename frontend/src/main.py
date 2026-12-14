@@ -21,6 +21,7 @@ from pages.page_controller import PageController
 from reports import ReportController
 from problems.problem_controller import (ProblemController, lang_server_http_url,
     lang_server_status_url, user_tests)
+from problems.problem_info import ProblemInfoController
 from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
 from runs import check_config as check_runs_config
@@ -297,6 +298,11 @@ def get_problem(course, problem):
     require_login()
     log_event('visit', course=course, material=problem, type='problem')
     return ProblemController.get_problem(course, problem)
+
+@app.route('/problem/<course_name>/<problem_name>/info')
+def get_problem_info(course_name, problem_name):
+    """ The side panel asked for the information of a problem: its authors, test cases... """
+    return ProblemInfoController.get_info(course_name, problem_name)
 
 @app.route('/problem/<course_name>/<problem_name>/files/<path:filename>')
 @talisman(content_security_policy=FILE_CSP)

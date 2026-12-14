@@ -428,7 +428,7 @@ def test_problem_config_skips_invalid_values():
     config.filename = 'vygoj.json'
     fields = config.interpret({ 'title': 'Sum', 'maxDuration': 'long', 'minDuration': math.nan,
         'name': 'other', 'tools': ['helgrind', 'lint'], 'languages': ['c', 'rust'],
-        'authors': ['ignored'], 'tests': { 'default': { 'points': 2 },
+        'notes': ['ignored'], 'tests': { 'default': { 'points': 2 },
         '004': { 'hidden': True, 'points': 10**7 }, 'x': {}, '5': 'not an object' } })
     assert fields == { 'title': 'Sum', 'tools': 'helgrind lint' }
     assert config.languages == ['C']
@@ -441,8 +441,33 @@ def test_problem_config_list_of_tests():
     """ A list of complete test cases replaces the files of the tests folder """
     config = ProblemConfig(None)
     fields = config.interpret({ 'tests': [{ 'stdin': '1', 'stdout': '1', 'points': 3,
-        'description': 'ignored' }, 'not an object'] })
+        'notes': 'ignored' }, 'not an object'] })
     assert fields == { 'tests': [{ 'stdin': '1', 'stdout': '1', 'points': 3 }] }
+
+def test_problem_config_information():
+    """ The information of a problem and of its test cases is checked as the fields of the judge
+    (#206): lists of up to 32 texts of up to 120 characters that are not blank, dates that exist,
+    times as hours, minutes, and seconds, the three difficulties, and descriptions of up to 500
+    characters """
+    config = ProblemConfig(None)
+    valid = { 'authors': ['Ada Lovelace', 'x' * 120], 'concepts': ['loops'] * 32,
+        'creation_date': '2024-02-29', 'recommended_time': '1h 30m 0s',
+        'average_time': '9999h 5m 59s' }
+    fields = config.interpret({ **valid, 'tests': { 'default': { 'difficulty': 'hard',
+        'description': 'd' * 500 } } })
+    assert fields == valid and not config.warnings
+    assert config.test_fields('1') == { 'difficulty': 'hard', 'description': 'd' * 500 }
+    config = ProblemConfig(None)
+    fields = config.interpret({ 'authors': 'Ada Lovelace', 'concepts': ['loops'] * 33,
+        'creation_date': '2026-02-31', 'recommended_time': '90 minutes',
+        'average_time': '10000h 0m 0s', 'tests': { 'default': { 'difficulty': 'trivial',
+        'description': 'd' * 501 } } })
+    assert not fields and not config.test_fields('1')
+    assert [params['field'] for _, params in config.warnings] == ['authors', 'concepts',
+        'creation_date', 'recommended_time', 'average_time', 'difficulty', 'description']
+    for authors in (['x' * 121], ['  '], [3]):
+        config = ProblemConfig(None)
+        assert not config.interpret({ 'authors': authors }) and len(config.warnings) == 1
 
 # Courses and sections -----------------------------------------------------------------------------
 

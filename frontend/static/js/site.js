@@ -9,6 +9,7 @@
 // }
 
 import _ from './i18n.js';
+import SidePanel from './components/side-panel.js';
 
 // Milliseconds between status checks while connected, and while disconnected. Disconnected pages
 // check more often, so they notice soon that the connection is back
@@ -213,6 +214,8 @@ class Site {
     this.setupVersions();
     // Register event handlers for flash messages' close buttons
     this.setupFlashMessages();
+    // The side panel, which buttons of the page open, e.g. the information of a problem
+    SidePanel.main();
     // No image of the page is shown broken
     document.querySelectorAll('img').forEach(showImageOrFallback);
     // Tables of data split in pages are searched in the server while the user types. A search

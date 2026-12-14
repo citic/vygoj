@@ -174,7 +174,7 @@
     flex: 1 1 auto;
   }
 
-  @media (width >= 640px) {
+  @container page (width >= 640px) {
     grid-template:
       "symbol title" auto
       "symbol key" auto
@@ -850,7 +850,7 @@
     }
 
     & dd {
-      font-size: clamp(1.75rem, 1.25rem + 1.5vw, 2.5rem);
+      font-size: clamp(1.75rem, 1.25rem + 1.5cqw, 2.5rem);
       font-weight: bolder;
     }
 
@@ -964,20 +964,21 @@
   }
 
   /* Section titles are buttons that fold their rows, and the Contents title folds all of them;
-     the arrow shows the state */
-  & button,
-  & button:hover {
+     the arrow shows the state. They are the buttons of the headers (th), not the information
+     buttons of the problems */
+  & th button,
+  & th button:hover {
     all: unset;
     cursor: pointer;
   }
 
-  & button:focus-visible {
+  & th button:focus-visible {
     outline: 2px solid var(--bg-color);
   }
 
   /* Triangle of the site (site.css) in a box of fixed size so the title does not move when it
      changes. Its size comes from the table, so every title, small or big, has the same one */
-  & button::before {
+  & th button::before {
     content: '';
     display: inline-block;
     width: 1em;
@@ -988,8 +989,15 @@
     mask: var(--arrow-expanded) center / contain no-repeat;
   }
 
-  & button[aria-expanded="false"]::before {
+  & th button[aria-expanded="false"]::before {
     mask-image: var(--arrow-collapsed);
+  }
+
+  /* The information button of a problem, after its link, as high as the text of the table */
+  & td.name .material_info {
+    margin-inline-start: 0.25rem;
+    font-size: 1.2em;
+    vertical-align: -0.2em;
   }
 
   /* Deadline, points, and progress columns take only the width of their contents */
@@ -1008,7 +1016,7 @@
   & td.progress[data-graded="true"]::before {
     content: '';
     display: inline-block;
-    width: clamp(4rem, 12vw, 14rem);
+    width: clamp(4rem, 12cqw, 14rem);
     height: 0.5rem;
     margin-inline-end: 0.75rem;
     border-radius: 1rem;
@@ -1023,7 +1031,7 @@
 }
 
 /* Small screens: thinner cells and no bars leave room for the contents column */
-@media (width <= 640px) {
+@container page (width <= 640px) {
   .course .summary {
     padding: 1rem;
 
@@ -1132,7 +1140,7 @@
     overflow-x: auto;
   }
 
-  @media (width < 640px) {
+  @container page (width < 640px) {
     & [role="tab"] {
       padding-inline: 0.5rem;
       font-size: 0.875rem;

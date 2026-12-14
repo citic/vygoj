@@ -186,8 +186,14 @@ a.button {
   line-height: 1;
   vertical-align: middle;
 
-  /* The effect colors are dark, so they are lighter on the dark background */
-  &:is(:hover, :focus-visible):not([disabled]) {
+  /* Its display would show it while hidden, e.g. the buttons of the side panel without scripts */
+  &[hidden] {
+    display: none;
+  }
+
+  /* The effect colors are dark, so they are lighter on the dark background. A button whose panel
+     is open (aria-expanded), e.g. the information of a problem, keeps the look */
+  &:is(:hover, :focus-visible, [aria-expanded="true"]):not([disabled]) {
     background: color-mix(in srgb, var(--effect) 15%, transparent);
     color: light-dark(var(--effect), color-mix(in srgb, var(--effect) 55%, white));
   }

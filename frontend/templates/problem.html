@@ -8,9 +8,15 @@
 {%- block main %}
       {#- The limits of the solutions, which the page checks before a run (CLIENT_LIMITS of problem_controller.py) #}
       <main id="problem" class="problem" data-name="{{ it.problem.name }}" data-csrf-token="{{ csrf_token() }}" data-run-timeout="{{ it.run_timeout }}" data-max-solution-files="{{ it.limits.MAX_SOLUTION_FILES }}" data-max-solution-file-size="{{ it.limits.MAX_SOLUTION_FILE_SIZE }}" data-max-solution-size="{{ it.limits.MAX_SOLUTION_SIZE }}" data-max-solution-tests="{{ it.limits.MAX_SOLUTION_TESTS }}">
+{%- set title = it.problem.title or it.problem.statement_title or _('Problem statement') %}
+        {#- Shows and hides the information of the problem in the side panel (side-panel.js, which
+            shows it), at the end of the line of the title of the statement (problems.css): outside
+            its summary, which holds only the title, and its details, which hide all but the
+            summary when they close #}
+        <button type="button" class="small quiet neutral material-symbols-outlined material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.problem.get_course().name, problem_name=it.problem.name) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Information') }}" aria-label="{{ _('Information of %(problem)s', problem=title) }}" hidden>info</button>
         {#- The title of the problem, or the one at the start of its statement, folds the statement #}
         <details class="description" open>
-          <summary><h2>{{ it.problem.title or it.problem.statement_title or _('Problem statement') }}</h2></summary>
+          <summary><h2>{{ title }}</h2></summary>
 {%- if it.warnings %}
           {#- Only the professor of the course sees what the judge skipped of the problem folder #}
           <aside class="config_warnings" aria-label="{{ _('Problems of the configuration of this problem') }}">

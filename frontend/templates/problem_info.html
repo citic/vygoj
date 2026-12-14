@@ -1,0 +1,83 @@
+{#- The information of a problem for the side panel of the problem page and of the course contents
+    (ProblemController.get_info(), side-panel.js): an HTML fragment, without the layout of the
+    site, whose data-panel-title is the title of the panel. Its fields come from the course repo,
+    checked by problem_config.py and problem_info(), and autoescaped here: never mark them safe.
+    The table has a row per test case, numbered as the tabs of the problem page, with a bar as long
+    as its share of the most points of a row (data-share, which side-panel.js applies) in the color
+    of its difficulty, and its description, a column that only shows when a test case has one #}
+{%- set fields = it.fields %}
+{%- set difficulty_names = {'easy': _('Easy'), 'medium': _('Medium'), 'hard': _('Hard')} %}
+<article class="problem_info" data-panel-title="{{ _('Problem information') }}">
+  <h3>{{ it.title }}</h3>
+{%- if fields %}
+  <dl class="facts">
+{%-   if fields.authors %}
+    <dt>{{ ngettext('Author', 'Authors', fields.authors|length) }}</dt>
+    <dd class="authors">{{ fields.authors|join(', ') }}</dd>
+{%-   endif %}
+{%-   if fields.concepts %}
+    <dt>{{ _('Concepts') }}</dt>
+    <dd class="concepts">{{ fields.concepts|join(', ') }}</dd>
+{%-   endif %}
+{%-   if fields.creation_date %}
+    <dt>{{ _('Created') }}</dt>
+    <dd class="created"><time datetime="{{ fields.creation_date }}">{{ it.created }}</time></dd>
+{%-   endif %}
+{%-   if fields.recommended_time %}
+    <dt>{{ _('Recommended time') }}</dt>
+    <dd class="recommended_time">{{ fields.recommended_time }}</dd>
+{%-   endif %}
+{%-   if fields.average_time %}
+    <dt>{{ _('Average time') }}</dt>
+    <dd class="average_time">{{ fields.average_time }}</dd>
+{%-   endif %}
+  </dl>
+{%- elif not it.tests %}
+  <p class="empty">{{ _('This problem has no information yet.') }}</p>
+{%- endif %}
+{%- if it.tests %}
+  <table class="data_table tests">
+    <caption>{{ _('Test cases') }}</caption>
+    <thead>
+      <tr>
+        <th scope="col" class="number">#</th>
+        <th scope="col" class="points">{{ _('Points') }}</th>
+{%-   if it.descriptions %}
+        <th scope="col" class="description">{{ _('Description') }}</th>
+{%-   endif %}
+      </tr>
+    </thead>
+    <tbody>
+{%-   for row in it.tests %}
+      <tr{% if row.hidden %} data-hidden="true"{% endif %}>
+{%-     if row.number %}
+        <th scope="row" class="number">{{ row.number }}
+{%-       if row.hidden %} <span class="hidden_mark material-symbols-outlined" role="img" title="{{ _('Hidden test case') }}" aria-label="{{ _('Hidden test case') }}">visibility_off</span>{% endif -%}
+        </th>
+{%-     else %}
+        <th scope="row" class="number" title="{{ _('Test cases that you must write') }}">{{ _('Yours: %(count)s', count=row.required) }}</th>
+{%-     endif %}
+        <td class="points">
+{%-     if row.difficulty %}
+          <span class="bar" data-share="{{ row.share }}" data-difficulty="{{ row.difficulty }}" role="img" title="{{ difficulty_names[row.difficulty] }}" aria-label="{{ difficulty_names[row.difficulty] }}"></span>
+{%-     else %}
+          <span class="bar" data-share="{{ row.share }}"></span>
+{%-     endif %}
+          <span class="value">{{ '%g'|format(row.points) }}</span>
+        </td>
+{%-     if it.descriptions %}
+        <td class="description">{{ row.description }}</td>
+{%-     endif %}
+      </tr>
+{%-   endfor %}
+    </tbody>
+  </table>
+{%-   if it.difficulties %}
+  <ul class="legend" aria-label="{{ _('Difficulty') }}">
+{%-     for difficulty in it.difficulties %}
+    <li data-difficulty="{{ difficulty }}">{{ difficulty_names[difficulty] }}</li>
+{%-     endfor %}
+  </ul>
+{%-   endif %}
+{%- endif %}
+</article>

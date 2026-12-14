@@ -12,7 +12,8 @@ import pytest
 import conftest
 import vyg
 from problems.integer_ranges import MAX_LENGTH, IntegerRanges
-from problems.problem_config import PROBLEM_FIELDS, TEST_FIELDS
+from problems.problem_config import (DIFFICULTIES, MAX_DESCRIPTION_LENGTH, MAX_INFO_ITEMS,
+    MAX_INFO_TEXT_LENGTH, PROBLEM_FIELDS, TEST_FIELDS)
 
 ROOT_FOLDER = os.path.dirname(os.path.dirname(conftest.SOURCE_FOLDER))
 PROBLEM_SCHEMA = os.path.join(ROOT_FOLDER, 'tools', 'schemas', 'problem.schema.json')
@@ -76,6 +77,18 @@ def test_choices():
             with pytest.raises(ValueError):
                 check('other')
 
+def test_information():
+    """ The schema bounds the information of a problem and of its test cases as the judge, and
+    has the difficulties that it accepts (#206) """
+    names = SCHEMA['$defs']['names']
+    assert names['maxItems'] == MAX_INFO_ITEMS
+    assert names['items']['maxLength'] == MAX_INFO_TEXT_LENGTH
+    test = SCHEMA['$defs']['test']['properties']
+    assert test['description']['maxLength'] == MAX_DESCRIPTION_LENGTH
+    assert test['difficulty']['enum'] == list(DIFFICULTIES)
+    check = TEST_FIELDS['difficulty'][1]
+    assert all(check(option) == option for option in DIFFICULTIES)
+
 def test_points():
     """ The schema bounds the points of a test case, and of the ones that students must write,
     as the judge """
@@ -138,6 +151,11 @@ def test_valid_problems(fields):
     { 'tests': { 'default': { 'points': 2_000_000 } } },
     { 'tests': [{ 'stdin': '1 2\n' }] },
     { 'concepts': [None] },
+    { 'authors': ['x' * 121] },
+    { 'authors': ['  '] },
+    { 'concepts': ['loops'] * 33 },
+    { 'recommended_time': '10000h 0m 0s' },
+    { 'tests': { 'default': { 'description': 'd' * 501 } } },
     { 'initial': { 'Solution.java': { 'editable': 2506 } } },
     { 'initial': { 'Solution.java': { 'editable': ['3:5', '10:12'] } } },
     { 'initial': { 'Solution.java': { 'editable': '' } } },

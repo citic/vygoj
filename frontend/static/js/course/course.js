@@ -98,7 +98,9 @@ class CourseManager {
       while (open.at(-1)?.level >= level) {
         open.pop();
       }
-      const title = fold(row.querySelector('.name').textContent);
+      // The text of the name, without the information button of a problem
+      const name = row.querySelector('.name');
+      const title = fold((name.querySelector(':scope > a') ?? name).textContent);
       const matched = open.some((section) => section.matched)
         || words.every((word) => title.includes(word));
       const inside = open.at(-1)?.closed ?? false;
@@ -156,7 +158,8 @@ class CourseManager {
     for (let row = header.nextElementSibling; row && Number(row.dataset.level) > level;
       row = row.nextElementSibling) {
       row.hidden = !expanded;
-      row.querySelector('button')?.setAttribute('aria-expanded', expanded);
+      // The button of the title of a section, never the information button of a problem
+      row.querySelector('th.name button')?.setAttribute('aria-expanded', expanded);
     }
   }
 

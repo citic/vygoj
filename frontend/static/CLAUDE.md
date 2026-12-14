@@ -14,6 +14,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
+  `.page_content`, the area of the page between its header and footer, is the container of the
+  width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not
+  `@media` and `vw`, so their layouts follow the room that the side panel leaves them.
   Tables of data take the `data_table` class of `site.css` (a thin frame as the cards of the
   courses, light lines between the rows, names of the columns in small gray capitals, and headers
   of rows marked with `<th scope="row">` in the color of the site); the tables of the authors of
@@ -121,6 +124,15 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`section class="survey_results"`, tables of data). Without scripts, the form posts and the
   server sends the page again. A bank with several questions shows them in an ordered list
   (`ol class="questions"`), numbered.
+- `js/components/side-panel.js` (`SidePanel`, set up by `site.js` in every page) is the side panel
+  of `base.html`, as the dock windows of desktop applications: buttons with `data-panel-url`
+  (shown only by the script) show in it the HTML fragment of that URL, rendered by the server from
+  a template, e.g. the information of a problem (`templates/problem_info.html`), and hide it when
+  pressed again (`aria-expanded`); its close button and Escape hide it too. It is fixed on the
+  edge of the window that its header chooses (`data-position`), the body leaves room for it with
+  its padding (`site.css`), and its separator sets its width or height; both are kept in
+  `localStorage`. Its styles, and the ones of the fragments it shows, are in
+  `css/side-panel.css`, which `site.css` imports.
 - The `<editor-toolbar for="code_editor">` element in `js/components/editor-toolbar.js` adds the
   editor buttons (cut, copy, paste, undo, redo, clear, revert, fullscreen), and opens and closes
   its menus (`toolbar_menu`: a button and a form of radio buttons). `problem.html` places the
@@ -189,9 +201,11 @@ behavior of a page, doing what the user does.
   `document.write`. Use `textContent`, `createElement`, and attribute setters. Program output,
   test case data, and anything from the server or `localStorage` count as untrusted. The only
   exception is a fragment of a page that the server renders with a template from content that it
-  sanitized, as the page itself: `question-form.js` parses the question that the server answers
-  with `DOMParser` (which runs no scripts, and the CSP blocks inline ones) and moves its element
-  into the page. Never build such HTML in the client, and never parse other answers this way.
+  sanitized or escaped, as the page itself: `question-form.js` parses the question that the server
+  answers with `DOMParser` (which runs no scripts, and the CSP blocks inline ones) and moves its
+  element into the page, and `side-panel.js` the fragments of URLs of this site, such as
+  `problem_info.html`. Never build such HTML in the client, and never parse other answers this
+  way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.
 - Send state-changing requests with POST and the CSRF token that the page provides (the

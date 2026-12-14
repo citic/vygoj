@@ -199,10 +199,19 @@ KIND_TEXTS = {
     'attempts': lazy_gettext('an integer from 1 to 10'),
     'count': lazy_gettext('an integer from 0'),
     'date': lazy_gettext('a text or a number of weeks'),
+    # DATE_PATTERN of problems/problem_config.py
+    'day': lazy_gettext('a date that exists, written YYYY-MM-DD, e.g. "2026-12-05"'),
+    # MAX_DESCRIPTION_LENGTH of problems/problem_config.py
+    'description': lazy_gettext('a text of up to 500 characters'),
+    'difficulty': lazy_gettext('"easy", "medium", or "hard"'),
+    # DURATION_PATTERN of problems/problem_config.py
+    'duration': lazy_gettext('a time such as "1h 30m 0s"'),
     'flag': lazy_gettext('true or false'),
     'initial_code': lazy_gettext('an object with the files of each language, an object of names '
         'and codes, named as the files of its solutions'),
     'integer': lazy_gettext('an integer'),
+    # MAX_INFO_ITEMS and MAX_INFO_TEXT_LENGTH of problems/problem_config.py
+    'names': lazy_gettext('a list of up to 32 texts of up to 120 characters'),
     'none_lines': lazy_gettext('"none" or "lines"'),
     'number': lazy_gettext('a number'),
     'overdue_policy': lazy_gettext('"hidden", "disabled", or "half"'),

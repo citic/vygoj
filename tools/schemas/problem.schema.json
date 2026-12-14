@@ -151,26 +151,24 @@
     },
 
     "authors": {
-      "description": "Pending (citic/vygoj#206): full names of the authors of the problem, for its information panel.",
-      "type": "array",
-      "minItems": 1,
-      "items": { "type": "string", "minLength": 1 }
+      "description": "Full names of the authors of the problem, for its information panel.",
+      "$ref": "#/$defs/names",
+      "minItems": 1
     },
     "concepts": {
-      "description": "Pending (citic/vygoj#206, citic/vygoj#207): concepts that the problem practices, for its information panel and to filter the contents of the course by concept.",
-      "type": "array",
-      "items": { "type": "string", "minLength": 1 }
+      "description": "Concepts that the problem practices, for its information panel. Pending (citic/vygoj#207): to filter the contents of the course by concept.",
+      "$ref": "#/$defs/names"
     },
     "creation_date": {
-      "description": "Pending (citic/vygoj#206): date when the problem was written, YYYY-MM-DD, for its information panel.",
+      "description": "Date when the problem was written, YYYY-MM-DD, for its information panel.",
       "$ref": "#/$defs/date"
     },
     "recommended_time": {
-      "description": "Pending (citic/vygoj#206, citic/vygoj#208): time that a student should take to solve the problem, e.g. '1h 30m 0s', for its information panel.",
+      "description": "Time that a student should take to solve the problem, e.g. '1h 30m 0s', for its information panel.",
       "$ref": "#/$defs/duration"
     },
     "average_time": {
-      "description": "Pending (citic/vygoj#206, citic/vygoj#208): time that students took on average to solve the problem, for its information panel, until the judge measures it.",
+      "description": "Time that students took on average to solve the problem, for its information panel. Pending (citic/vygoj#208): until the judge measures it.",
       "$ref": "#/$defs/duration"
     },
     "hackerrank_id": {
@@ -258,12 +256,13 @@
         "minDuration": { "type": "number" },
         "maxDuration": { "type": "number" },
         "difficulty": {
-          "description": "Pending (citic/vygoj#206): difficulty of the test case, for the difficulty in the information panel of the problem.",
+          "description": "Difficulty of the test case, the color of its bar in the information panel of the problem.",
           "enum": ["easy", "medium", "hard"]
         },
         "description": {
-          "description": "Pending (citic/vygoj#212): what the test case checks and why. Public: the problem page will show it to students.",
-          "type": "string"
+          "description": "What the test case checks and why. Public: the information panel of the problem shows it to students, also when the test case is hidden. Pending (citic/vygoj#212): in the tab of the test case.",
+          "type": "string",
+          "maxLength": 500
         }
       }
     },
@@ -278,7 +277,13 @@
     },
     "duration": {
       "type": "string",
-      "pattern": "^[0-9]+h [0-5]?[0-9]m [0-5]?[0-9]s$"
+      "pattern": "^[0-9]{1,4}h [0-5]?[0-9]m [0-5]?[0-9]s$"
+    },
+    "names": {
+      "description": "Up to 32 texts of up to 120 characters, e.g. full names of people.",
+      "type": "array",
+      "maxItems": 32,
+      "items": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" }
     },
     "integerRanges": {
       "description": "Integers of up to 9 digits separated by commas, each one alone, as a range first:last, both included, or as first: to the end, e.g. '0,1,10:15,88,97:' is 0, 1, 10 to 15, 88, and from 97 on. Up to 1000 characters, in quotes: YAML 1.1 reads 10:15 as a number in base 60.",

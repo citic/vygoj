@@ -1,0 +1,76 @@
+""" The information of a problem for the side panel of the problem page and of the course contents
+(static/js/components/side-panel.js): its authors, concepts, creation date, recommended and average
+times, and its test cases, with their points, difficulty, and description, which
+templates/problem_info.html shows as an HTML fragment. These fields come from the configuration
+file of the problem (problem_config.py), and the backend does not need them """
+import datetime
+import sys
+
+import flask
+from flask_babel import format_date
+
+import vyg
+from activity_log import log_event
+from problems.problem_config import DIFFICULTIES, INFO_FIELDS, is_valid
+from problems.problem_controller import ProblemController
+
+class ProblemInfoController:
+    """ The information panel of the problems """
+
+    @staticmethod
+    def get_info(course_name: str, problem_name: str):
+        """ Answer the information of the problem in the version of its course that the logged
+        user sees, as an HTML fragment, or 404 as its page. Opening it is an info event of the
+        activity log """
+        problem = ProblemController.fetch_problem(course_name, problem_name)
+        log_event('info', course=course_name, material=problem_name, type='problem')
+        return flask.render_template('problem_info.html', it=problem_info(problem))
+
+def problem_info(problem: vyg.Problem) -> dict:
+    """ Return the information of the problem for templates/problem_info.html: its title, its valid
+    fields of INFO_FIELDS, its creation date written in the language of the user (empty if it has
+    none), its test cases as rows, whether any of them has a description, and the difficulties that
+    they have, so the table and its legend leave them out otherwise """
+    # The catalog of the course may set the fields of its problems too, which problem_config.py
+    # does not check
+    fields = { field: value for field in INFO_FIELDS
+        if (value := getattr(problem, field)) and is_valid(field, value) }
+    rows = info_rows(problem)
+    return {
+        'title': problem.title or problem.statement_title or problem.name,
+        'fields': fields,
+        'created': (format_date(datetime.date.fromisoformat(fields['creation_date']), 'long')
+            if 'creation_date' in fields else ''),
+        'tests': rows,
+        'descriptions': any(row['description'] for row in rows),
+        'difficulties': [difficulty for difficulty in DIFFICULTIES
+            if any(row['difficulty'] == difficulty for row in rows)],
+    }
+
+def info_rows(problem: vyg.Problem) -> list:
+    """ Return a row of the table of test cases of the information panel for each test case of the
+    problem, numbered from 1 as the tabs of the problem page, and one more for the ones that each
+    student must write, if any (number None). Each row has its points, and its share of the most
+    points of a row, a percentage for the length of its bar (0 for points of 0 or less). Values
+    that are not valid, e.g. of the catalog of the course, are left out """
+    rows = [{ 'number': number, 'hidden': test.hidden is True,
+        'points': number_or_zero(test.points),
+        'difficulty': test.difficulty if test.difficulty in DIFFICULTIES else '',
+        'description': test.description if isinstance(test.description, str) else '' }
+        for number, test in enumerate(problem.tests, 1)]
+    if problem.minSolutionTests:
+        rows.append({ 'number': None, 'hidden': False, 'difficulty': '', 'description': '',
+            'required': problem.minSolutionTests,
+            'points': number_or_zero(problem.minSolutionTests * problem.solutionTestPoints) })
+    most = max((row['points'] for row in rows), default=0)
+    for row in rows:
+        share = round(100 * row['points'] / most, 2) if most > 0 and row['points'] > 0 else 0
+        row['share'] = int(share) if share == int(share) else share
+    return rows
+
+def number_or_zero(value) -> int | float:
+    """ Return the value if it is a finite number, or 0 otherwise """
+    # Comparing with the largest float rejects NaN, the infinities, and integers too large for a
+    # float, as problem_config.py does
+    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    return value if is_number and abs(value) <= sys.float_info.max else 0

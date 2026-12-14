@@ -88,10 +88,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     their points, which `grade()` and `solution_test_credit()` of `problem_controller.py` count
     (mirrored by `requiredTests()` of `problem.js`).
   - `problem_config.py`: `ProblemConfig(ConfigFile)`, the file of a problem folder: checked fields
-    of `vyg.Problem`, settings of the test cases of files, and languages, combined with the ones of
+    of `vyg.Problem`, also its information (`INFO_FIELDS` and `INFO_TEST_FIELDS`: authors,
+    concepts, dates, times, and the difficulty and description of test cases, which the backend
+    never gets), settings of the test cases of files, and languages, combined with the ones of
     the course by `ProblemLoader.choose_languages()`. The problem page shows the warnings
     (`Material.get_warnings()`) only to the professor who owns the repo. A change of its fields
     changes `tools/schemas/problem.schema.json` too (`tests/test_schemas.py`).
+  - `problem_info.py`: `ProblemInfoController`, the information of a problem for the side panel
+    (`GET /problem/<course>/<problem>/info`, an HTML fragment of `templates/problem_info.html`
+    with its facts and a table of its test cases), with its values checked again, and the
+    `info` event of the activity log.
   - `integer_ranges.py`: `IntegerRanges`, sets of integers written as `"2,4,10:15,20:"`, the
     keys of `tests` in the configuration file of a problem (and the editable lines of #201).
 - `src/content/`: package with what problems and pages share (imported as `content.document`...).
@@ -330,8 +336,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `make` runs it before the servers start, and it returns 0 even with errors. Their logic is in
   `users.py`, `activity_log.py`, `repo_jobs.py`, and `reports.py`, so the web application can
   reuse it.
-- `templates/`: Jinja2 templates. `base.html` is the layout; pages extend it and fill blocks.
-  Views pass data to templates in a single `it` object.
+- `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
+  pages extend it and fill blocks. Views pass data to templates in a single `it` object.
+  Fragments that a script puts in the page (`question.html`, `problem_info.html`) do not extend
+  it.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and
   then `config/config.py` (or the file of the `VYGOJ_CONFIG` environment variable, which the tests
   use): local, git-ignored settings that replace only the defaults that differ.

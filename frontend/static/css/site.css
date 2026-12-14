@@ -8,6 +8,9 @@ Monospace:
 @import url('https://fonts.googleapis.com/css2?family=Ubuntu+Mono&display=swap');
 */
 
+/* The side panel of every page, and what it shows, in a file of their own */
+@import url('side-panel.css');
+
 :root {
   color-scheme: light dark;
 
@@ -95,6 +98,11 @@ Monospace:
   --grade-partial: light-dark(var(--reject-bg), rgb(255 175 90));
   --grade-similar: light-dark(rgb(25 60 160), rgb(140 170 255));
   --user-test: light-dark(rgb(123 31 162), rgb(200 150 230));
+
+  /* Width of the side panel on the left or right, and height on the top or bottom: the ones of
+     its separator (side-panel.js), from 10rem to 70% of the window */
+  --side-panel-inline: clamp(10rem, var(--side-panel-width, 26rem), 70vw);
+  --side-panel-block: clamp(10rem, var(--side-panel-height, 40vh), 70vh);
 }
 
 /* Font chosen by the user in the preferences (FONTS in src/users.py), on the page or on a sample
@@ -173,12 +181,15 @@ html {
   text-size-adjust: 100%;
 }
 
+/* The body is at least as high as the window, so the footer stays at its bottom, and grows with the
+   page, so the room that it leaves for the side panel at its bottom stays after the page */
 body {
   font-family: var(--font-family, 'Anaheim', sans-serif);
   font-size: calc(12pt * var(--font-scale, 1));
   font-display: swap;
+  box-sizing: border-box;
   margin: 0;
-  height: 100%;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -635,7 +646,7 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
      see that they sort; its place is kept, so nothing moves. The pin keeps the column as a sort
      key: it shows when the pointer is on the header or the keyboard is in it (always on touch
      screens, faint), and stays with its number among the pins once pinned */
-  @media (width >= 640px) {
+  @container page (width >= 640px) {
     & thead th:has(.sort) {
       white-space: nowrap;
     }
@@ -728,9 +739,62 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
+/* The area of the page between its header and footer, narrower or shorter while the side panel is
+   open. Its layouts follow its width, not the one of the window: it is the container of the
+   queries of the pages (@container page) */
 .page_content {
   flex-grow: 1;
   margin: 0.5rem 2.5rem;
+  container: page / inline-size;
+}
+
+/* Side panel of every page (base.html, side-panel.js), as the dock windows of desktop
+   applications: fixed on the edge of the window of its data-position, over a room that the body
+   leaves for it with its padding, so the page beside it gets narrower or shorter and scrolls as
+   always, and the panel scrolls apart. Its separator, on its inner border, sets its width or
+   height (--side-panel-width, --side-panel-height of the root, which side-panel.js keeps), which
+   stay between 10rem and 70% of the window (:root). Narrow windows put it on the bottom instead
+   of the left or right, where --edge tells side-panel.js that it is. The panel itself is in
+   side-panel.css */
+body:has(> .side_panel[data-position="right"]:not([hidden])) {
+  padding-right: var(--side-panel-inline);
+}
+
+body:has(> .side_panel[data-position="left"]:not([hidden])) {
+  padding-left: var(--side-panel-inline);
+}
+
+/* --side-panel-reserved is the height that the panel takes from the window, for the parts of the
+   pages as high as a share of the window, which subtract it */
+body:has(> .side_panel[data-position="top"]:not([hidden])) {
+  --side-panel-reserved: var(--side-panel-block);
+
+  padding-top: var(--side-panel-block);
+}
+
+body:has(> .side_panel[data-position="bottom"]:not([hidden])) {
+  --side-panel-reserved: var(--side-panel-block);
+
+  padding-bottom: var(--side-panel-block);
+}
+
+/* The links to the parts of a page scroll them below the panel on the top, or above the one on
+   the bottom */
+html:has(> body > .side_panel[data-position="top"]:not([hidden])) {
+  scroll-padding-top: var(--side-panel-block);
+}
+
+html:has(> body > .side_panel[data-position="bottom"]:not([hidden])) {
+  scroll-padding-bottom: var(--side-panel-block);
+}
+
+@media (width < 641px) {
+  body:has(> .side_panel:is([data-position="left"], [data-position="right"]):not([hidden])) {
+    --side-panel-reserved: var(--side-panel-block);
+
+    padding-inline: 0;
+    padding-bottom: var(--side-panel-block);
+  }
 }
 
 /* Log of the messages that a script shows in a page, e.g. the jobs of the student repo. Each
