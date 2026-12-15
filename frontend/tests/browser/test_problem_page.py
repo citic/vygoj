@@ -609,7 +609,7 @@ def test_required_test_cases_of_the_student(page: Page, professor, course_repo, 
     expect(page.locator('#user_points')).to_have_text('4')
     expect(page.locator('#total_points')).to_have_text('5')
     expect(page.locator('#grade')).to_have_text('80%')
-    expect(page.locator('#grade')).to_have_attribute('data-full', 'false')
+    expect(page.locator('#grade')).to_have_attribute('data-grade-level', 'passed')
     diagnostics = page.locator('#diagnostics')
     expect(diagnostics).to_contain_text('Test cases of yours that failed: 1. Your solution must '
         'pass them, and each one takes off 1 points')
@@ -651,7 +651,7 @@ def test_missing_test_cases_of_the_student(page: Page, professor, course_repo, b
     page.reload()
     editor_code(page)
     expect(grade).to_have_text('60%')
-    expect(grade).to_have_attribute('data-full', 'false')
+    expect(grade).to_have_attribute('data-grade-level', 'borderline')
     expect(missing).to_have_text(['4'])
 
 @pytest.mark.parametrize('code, test_input, message', [

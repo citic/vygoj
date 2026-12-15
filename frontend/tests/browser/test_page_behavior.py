@@ -1,8 +1,9 @@
 """ Behavior of the pages in a browser, besides the problem page: the login, the searches while
 typing and the filters of lists, the tabs and pages of the lists of courses of the home page, the
 progress of a course, the pages of a course among its materials and their questions, fields, and
-matrices, the confirmations of actions, the form of the sections, the enrollment with a password,
-and the Repositories section of the home page """
+matrices, the confirmations of actions, the form of the sections, the page of a section with the
+progress of its students, the enrollment with a password, and the Repositories section of the
+home page """
 import datetime
 import json
 import re
@@ -72,6 +73,28 @@ def test_users_search_while_typing(page: Page, admin, make_user):
     page.click('.list_search .clear')
     expect(page.locator('td.username')).to_have_count(3)
 
+def backgrounds(cells) -> list:
+    """ Return the background colors of the cells of the locator """
+    return cells.evaluate_all(
+        '(cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor)')
+
+def test_colors_of_the_tables_of_data(page: Page, admin, make_user):
+    """ The tables of data have the names of their columns on one background, and their rows,
+    with their headers, alternate two others """
+    make_user('bob')
+    make_user('carl')
+    log_in(page, admin)
+    page.goto('/admin/users')
+    table = page.locator('#user_table')
+    expect(table.locator('td.username')).to_have_count(3)
+    # Away from the rows, which a tint marks under the pointer
+    page.mouse.move(0, 0)
+    heads = set(backgrounds(table.locator('thead th')))
+    rows = [set(backgrounds(table.locator(f'tbody > tr:nth-child({index}) > *')))
+        for index in (1, 2, 3)]
+    assert len(heads) == 1 and all(len(row) == 1 for row in rows)
+    assert rows[0] == rows[2] and len(heads | rows[0] | rows[1]) == 3
+
 def test_confirmation_before_suspending(page: Page, admin, make_user):
     """ Suspending a user asks for confirmation first """
     make_user('bob')
@@ -119,12 +142,14 @@ def test_course_progress_weighs_points(page: Page, student, course_repo):
     expect(section.locator('.points')).to_have_text('4')
     expect(section.locator('.progress')).to_have_text('38%')
     expect(page.locator('#course_progress')).to_have_text('38%')
+    expect(page.locator('#course_progress')).to_have_attribute('data-grade-level', 'failed')
     expect(page.locator('#course_points')).to_have_text('1.5/4 points')
     expect(page.locator('.progress[data-material="sum"]')).to_have_text('50%')
     expect(page.locator('.progress[data-material="picture"]')).to_have_text('0%')
     echo = page.locator('.progress[data-material="echo"]')
     expect(echo).to_have_text('—')
     expect(echo).to_have_attribute('data-graded', 'false')
+    expect(echo).not_to_have_attribute('data-grade-level', re.compile('.'))
 
 def test_pages_of_a_course_among_its_materials(page: Page, student, course_repo):
     """ A student goes from a problem to the next material, a page with a video, and returns to
@@ -369,6 +394,152 @@ def test_section_form(page: Page, professor, course_repo):
     page.goto('/course/CI0112/section/new')
     expect(page.locator('#number')).to_have_value('006')
     expect(page.locator('#duration')).to_have_value('quarter')
+
+def taught_section(student, make_user) -> int:
+    """ Add a section of the sample course with two students and their grades: ann has 57.5 in sum
+    (3 points) and 100 in picture (1 point), and bob 100 in sum, and return its id """
+    section_id = support.add_section(app)
+    bob = make_user('bob', fullname='Bob Brown')
+    for user in (student, bob):
+        support.enroll(app, user, section_id)
+    with app.app_context():
+        db.session.add_all(Progress(user_id=user.id, course='CI0112', section_code='2026b00001',
+            evaluation=evaluation, grade=grade) for user, evaluation, grade in (
+            (student, 'sum', 57.5), (student, 'picture', 100), (bob, 'sum', 100)))
+        db.session.commit()
+    return section_id
+
+def test_section_page_from_the_home_page(page: Page, professor, student, make_user,
+        course_repo):
+    """ A row of a taught section of the home page opens the Students tab of the page of the
+    section, and its Edit icon the Settings tab. The tab that the professor chooses goes to the
+    URL """
+    assert course_repo
+    section_id = taught_section(student, make_user)
+    log_in(page, professor)
+    page.goto('/#taught_courses')
+    row = page.locator('#taught_courses .sections tbody tr')
+    # The link of the row covers its cells, so the click on the period goes to the link
+    row.locator('.period').click(force=True)
+    page.wait_for_url(f'**/section/{section_id}')
+    expect(page.locator('#students')).to_be_visible()
+    expect(page.locator('#settings')).to_be_hidden()
+    expect(page.locator('#students_tab .count')).to_have_text('2')
+    page.go_back()
+    row.locator('.edit').click()
+    page.wait_for_url(f'**/section/{section_id}#settings')
+    expect(page.locator('#settings #section_form')).to_be_visible()
+    expect(page.locator('#students')).to_be_hidden()
+    page.click('#students_tab')
+    expect(page.locator('#students')).to_be_visible()
+    assert page.url.endswith(f'/section/{section_id}#students')
+
+def test_progress_of_the_students_of_a_section(page: Page, professor, student, make_user,
+        course_repo):
+    """ The table of the progress of a section has the contents in the rows, which are more than
+    the students, with the grades in the colors of their levels, empty where a student has not
+    attempted an activity; the unit and the total weigh the grades by points, and the averages
+    count only the students who attempted each content, with two decimals: (57.5 × 3 + 100) / 4 =
+    68.125 for ann, 75 for bob, 71.5625 in average, and 100 for picture, which only ann attempted.
+    Lines separate every column. The first and last rows share the background of the headers,
+    and the rows between them, with their headers and averages, alternate two others """
+    assert course_repo
+    section_id = taught_section(student, make_user)
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}')
+    table = page.locator('#progress_table')
+    expect(table).to_have_attribute('data-rows', 'contents')
+    # The columns are as wide as the longest username: the full name shows where it fits
+    expect(table.locator('thead th[scope="col"] .label')).to_have_text(['Ann', 'bob'])
+    rows = table.locator('tbody tr')
+    expect(rows.locator('th')).to_have_text(['1 Introduction', '1.1 Sum of two numbers',
+        '1.3 Picture'])
+    expect(rows.nth(0).locator('td')).to_have_text(['68', '75', '71.56'])
+    expect(rows.nth(1).locator('td')).to_have_text(['58', '100', '78.75'])
+    expect(rows.nth(2).locator('td')).to_have_text(['100', '', '100.00'])
+    totals = table.locator('tfoot td')
+    expect(totals).to_have_text(['68', '75', '71.56'])
+    expect(rows.nth(1).locator('td').nth(0)).to_have_attribute('data-grade-level', 'borderline')
+    expect(rows.nth(1).locator('td').nth(1)).to_have_attribute('data-grade-level', 'complete')
+    expect(rows.nth(0).locator('td').nth(0)).to_have_attribute('data-grade-level', 'passed')
+    expect(rows.nth(2).locator('td').nth(1)).not_to_have_attribute('data-grade-level',
+        re.compile('.'))
+    expect(totals.first).to_have_class('total')
+    expect(rows.locator('td.average')).to_have_class(['average', 'average', 'average'])
+    heads = set(backgrounds(table.locator(':is(thead, tfoot) :is(th, td)')))
+    cells = [set(backgrounds(rows.nth(index).locator('th, td'))) for index in range(3)]
+    assert len(heads) == 1 and all(len(row) == 1 for row in cells)
+    assert cells[0] == cells[2] and len(heads | cells[0] | cells[1]) == 3
+    lines = rows.nth(1).locator(':is(th, td)').evaluate_all(
+        'cells => cells.map((cell) => getComputedStyle(cell).borderInlineEndWidth)')
+    assert lines == ['1px', '1px', '1px', '0px']
+
+def test_the_page_scrolls_the_progress_of_a_section(page: Page, professor, student, make_user,
+        course_repo):
+    """ The table of the progress of a section is as high as its rows, without a scroll bar of
+    its own: the page scrolls it, while the headers of its columns stay at the top of the window,
+    and its last row at the bottom """
+    assert course_repo
+    section_id = taught_section(student, make_user)
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}')
+    table = page.locator('#progress_table')
+    expect(table.locator('tfoot td').first).to_have_text('68')
+    frame = page.locator('#progress_frame')
+    assert frame.evaluate('(frame) => frame.scrollHeight <= frame.clientHeight')
+    # A window that ends below the headers of the columns, above the last row, which sticks to
+    # its bottom
+    top = round(table.bounding_box()['y'])
+    width = page.viewport_size['width']
+    page.set_viewport_size({ 'width': width, 'height': top + 60 })
+    box = table.locator('tfoot th').bounding_box()
+    assert abs(box['y'] + box['height'] - (top + 60)) <= 1
+    # A short window, scrolled below the top of the table, whose headers stick to its top
+    page.set_viewport_size({ 'width': width, 'height': 120 })
+    page.evaluate(f"window.scrollTo({{ top: {top + 40}, behavior: 'instant' }})")
+    assert page.evaluate('window.scrollY') == top + 40
+    assert abs(table.locator('thead th').first.bounding_box()['y']) <= 1
+
+def test_transpose_and_filter_the_progress_of_a_section(page: Page, professor, student,
+        make_user, course_repo):
+    """ The button of the corner puts the students in the rows, which the page remembers. The
+    headers of the columns show the numbers of the contents, and their titles when the professor
+    widens them. The search filters the students and the contents where its words are found, or
+    only the kind of its field """
+    assert course_repo
+    section_id = taught_section(student, make_user)
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}')
+    table = page.locator('#progress_table')
+    table.locator('.transpose').click()
+    expect(table).to_have_attribute('data-rows', 'students')
+    expect(table.locator('.transpose')).to_be_focused()
+    page.reload()
+    expect(table).to_have_attribute('data-rows', 'students')
+    expect(table.locator('tbody th')).to_have_text(['Ann', 'Bob Brown'])
+    labels = table.locator('thead th[scope="col"] .label')
+    expect(labels).to_have_text(['1', '1.1', '1.3'])
+    expect(table.locator('tfoot td')).to_have_text(['71.56', '78.75', '100.00', '71.56'])
+    resizer = table.locator('thead th .resizer').first
+    resizer.focus()
+    page.keyboard.press('End')
+    expect(labels.nth(1)).to_have_text('1.1 Sum of two numbers')
+    page.keyboard.press('Home')
+    expect(labels.nth(1)).to_have_text('1.1')
+    search = page.locator('#students input[type="search"]')
+    rows = table.locator('tbody tr')
+    search.fill('bob')
+    expect(rows.filter(visible=True).locator('th')).to_have_text(['Bob Brown'])
+    expect(labels.filter(visible=True)).to_have_count(3)
+    search.fill('pict')
+    expect(rows.filter(visible=True)).to_have_count(2)
+    expect(labels.filter(visible=True)).to_have_text(['1', '1.3'])
+    search.fill('activity:ann')
+    expect(page.locator('#progress_empty')).to_be_visible()
+    expect(page.locator('#progress_frame')).to_be_hidden()
+    search.fill('student:ann 1.1')
+    expect(rows.filter(visible=True).locator('th')).to_have_text(['Ann'])
+    expect(labels.filter(visible=True)).to_have_text(['1', '1.1'])
 
 def test_enroll_with_password(page: Page, student, course_repo):
     """ The password of a section shows when the student presses Enroll the first time, and the

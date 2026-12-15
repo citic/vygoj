@@ -102,10 +102,11 @@
             <button id="run_button" class="button action" disabled="disabled" title="{{ _('Run my solution against the test cases') }}">{{ _('Run') }}</button>
 {%- if it.problem.calculate_total_points() > 0 %}
             {#- The grade of the user in the problem, rounded half up as the course page shows it
-                (Math.round() of course.js), and full only when its two decimals are 100. problem.js
-                updates it after each run, and shows it after the first one #}
+                (Math.round() of course.js), in the color of its level, which is complete only when
+                its two decimals are 100. problem.js updates it after each run, and shows it after
+                the first one #}
             {%- set grade = it.grade if it.grade is not none else 0 %}
-            <output id="grade" for="run_button" title="{{ _('My grade in this problem') }}"{% if it.grade is none %} hidden{% endif %} data-full="{{ 'true' if grade >= 100 else 'false' }}">{{ (grade + 0.5)|round(0, 'floor')|int }}%</output>
+            <output id="grade" for="run_button" title="{{ _('My grade in this problem') }}"{% if it.grade is none %} hidden{% endif %} data-grade-level="{{ grade_level(grade) }}">{{ (grade + 0.5)|round(0, 'floor')|int }}%</output>
 {%- endif %}
 {%- if it.problem.tests %}
             {#- problem.js shows the score instead after the first run #}

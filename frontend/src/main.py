@@ -15,6 +15,7 @@ from admin import UserAdminController
 from backends import Backends
 from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES
+from courses.material_points import grade_level
 from courses.section_controller import SectionController
 from limits import Limits
 from pages.page_controller import PageController
@@ -49,6 +50,8 @@ app.jinja_env.globals.update(FONTS=FONTS, DEFAULT_FONT=DEFAULT_FONT, font_url=fo
     ROLES=ROLES)
 # The lists of sections of the home page show the names of their durations and modalities
 app.jinja_env.globals.update(SECTION_DURATIONS=DURATIONS, SECTION_MODALITIES=MODALITIES)
+# Grades and progress take the color of their level (data-grade-level of site.css)
+app.jinja_env.globals.update(grade_level=grade_level)
 
 # The footer of every page shows the version of the frontend (e.g. '0.2.0') and its commit (e.g.
 # 'ce271b1 2026-11-23'), which the make rules that run the server set (APP_VERSION and APP_COMMIT
@@ -276,10 +279,10 @@ def offer_course(name):
     return SectionController.create(name)
 
 @app.route('/section/<int:section_id>', methods=['GET', 'POST'])
-def edit_section(section_id):
-    """ The professor of a section edits it """
+def get_section(section_id):
+    """ The professor of a section sees the progress of its students, and edits it """
     require_login()
-    return SectionController.edit(section_id)
+    return SectionController.show(section_id)
 
 @app.route('/section/<int:section_id>/update', methods=['POST'])
 def update_section(section_id):

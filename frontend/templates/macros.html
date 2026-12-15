@@ -58,7 +58,8 @@
 {%- endif %}
                       </ul>
 {%- if progress is not none %}
-                      <p class="progress" title="{{ _('Progress') }}"><progress value="{{ progress }}" max="100" aria-hidden="true"></progress>{{ progress }}%</p>
+                      {#- Rounded half up, as the course page shows it, in the color of its level #}
+                      <p class="progress" title="{{ _('Progress') }}"><progress value="{{ progress }}" max="100" aria-hidden="true"></progress><data value="{{ progress }}" data-grade-level="{{ grade_level(progress) }}">{{ (progress + 0.5)|round(0, 'floor')|int }}%</data></p>
 {%- endif %}
                       <div class="actions">
 {{- caller() }}
@@ -83,10 +84,12 @@
 {#- Sections of a course in its card in the lists of the home page: a row per section with its
     data, and its actions from the call block, which receives the row (the section and its number
     of students), as quiet icon buttons. taught adds the columns of its professor: students and
-    the version of the course (the commit that the section shows). On narrow cards each row is a
-    few lines of its data. Beyond page_size sections, a search above them keeps the ones that
-    match it, page_size at a time, with the pages below them (courses.js). name tells the list of
-    the card, so the ids of the search of each card are unique #}
+    the version of the course (the commit that the section shows), and makes its number a link to
+    the page of the section, which covers the row, so any part of it but the actions opens it. On
+    narrow cards each row is a few lines of its data. Beyond page_size sections, a search above
+    them keeps the ones that match it, page_size at a time, with the pages below them
+    (courses.js). name tells the list of the card, so the ids of the search of each card are
+    unique #}
 {%- macro section_table(entry, name, page_size, taught=false) %}
 {%- set paged = entry.sections|length > page_size %}
                     <section class="sections" aria-label="{{ _('Sections of %(name)s', name=entry.course.name) }}">
@@ -116,7 +119,11 @@
 {%- for row in entry.sections %}
 {%- set section = row.section %}
                           <tr>
+{%- if taught %}
+                            <th scope="row" class="number"><a class="open" href="{{ url_for('get_section', section_id=section.id) }}" title="{{ _('Progress of the students of the section') }}">{{ section.padded_number() }}</a></th>
+{%- else %}
                             <th scope="row" class="number">{{ section.padded_number() }}</th>
+{%- endif %}
                             <td class="period">{{ section.period() }}</td>
                             <td class="campus">{% if section.institution %}<span class="institution">{{ section.institution }}</span>{% if section.campus %}, {% endif %}{% endif %}{{ section.campus }}</td>
                             <td class="modality">{{ SECTION_MODALITIES[section.modality][0] }}</td>

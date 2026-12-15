@@ -23,6 +23,13 @@ _course_points = weakref.WeakKeyDictionary()
 # The threads of a gunicorn worker share the points of the courses
 _points_lock = threading.Lock()
 
+# Levels of the grades and progress of students, from the highest, with the lowest grade of each
+# one (a percentage): complete from 100, passed from 67.5, borderline from 57.5 (e.g. a makeup
+# exam), and failed below it. A grade from 99.5 to less than 100 shows 100 rounded, but it is
+# passed, so the professor sees that it was not complete. GRADE_LEVELS of static/js/progress.js
+# is the same
+GRADE_LEVELS = { 'complete': 100, 'passed': 67.5, 'borderline': 57.5, 'failed': 0 }
+
 def course_points(course: vyg.Course, materials: list) -> dict:
     """ Return the points of the given problems and pages of the course, as {name: points} """
     with _points_lock:
@@ -86,6 +93,11 @@ def earned_points(grades: dict, points: dict) -> int | float:
     the given points ({name: points}) that weigh something (normal_points()) """
     return normal_points(sum(grades.get(name, 0) * value / 100
         for name, value in points.items() if value > 0))
+
+def grade_level(grade: float) -> str:
+    """ Return the level of a grade or a progress (a percentage), the first of GRADE_LEVELS whose
+    lowest grade it reaches, whose color the pages show it in (data-grade-level of site.css) """
+    return next((level for level, lowest in GRADE_LEVELS.items() if grade >= lowest), 'failed')
 
 def weighted_progress(grades: dict, points: dict) -> float | None:
     """ Return the progress in the materials of the given points ({name: points}) with the given

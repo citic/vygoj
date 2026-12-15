@@ -1,6 +1,7 @@
 """ Sections (groups) of courses: the form where a professor offers a prepared course in a new
-section or edits a section, the update of a section to the last version of its course, and the
-enrollment of users in the open sections (courses/course_section.py) """
+section, the page of a section for its professor, with the progress of its students and its form,
+the update of a section to the last version of its course, and the enrollment of users in the open
+sections (courses/course_section.py) """
 
 import datetime
 
@@ -19,6 +20,7 @@ from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH
     MIN_WEEKS, MIN_YEAR, MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS,
     CourseSection, section_code, taken_numbers)
 from courses.repo_course import RepoCourse
+from courses.section_progress import section_progress
 from db import db
 from forms import choices
 from pages.page_changes import section_changes
@@ -220,8 +222,8 @@ class SectionForm(flask_wtf.FlaskForm):
             section.set_password(None)
 
 class SectionController:
-    """ Routes of the sections: offer a course in a new section, edit and update a section, and
-    enroll in it """
+    """ Routes of the sections: offer a course in a new section, show and edit a section, update
+    it, and enroll in it """
 
     @staticmethod
     def create(name: str):
@@ -261,8 +263,9 @@ class SectionController:
         return SectionController.render(form, repo_course, None)
 
     @staticmethod
-    def edit(section_id: int):
-        """ Show the form of a section of the logged professor, and save it """
+    def show(section_id: int):
+        """ Show the page of a section of the logged professor, with the progress of its students
+        and its form, and save the form """
         section = SectionController.own_section(section_id)
         form = SectionForm(obj=section)
         form.edit_one(bool(CourseSection.student_counts([section])))
@@ -288,10 +291,14 @@ class SectionController:
         """ Make the section show the last version of its course, the commit of the last pull of
         its repo, and release its old commit if no other section shows it. If the changes of
         the pages would affect the answers that its students gave to their questions, or they
-        cannot be compared, the professor confirms it first (confirm=1 in the form) """
+        cannot be compared, the professor confirms it first (confirm=1 in the form). The page of
+        the section sends return_to=section, so the professor goes back to it, and the home page
+        sends nothing """
         section = SectionController.own_section(section_id)
         repo_course = section.course
         old_commit, new_commit = section.commit, repo_course.commit
+        # Only this value is read, never a URL of the request, which would be an open redirect
+        to_page = flask.request.form.get('return_to') == 'section'
         if repo_course.hidden:
             flask.flash(gettext('The repository of %(name)s does not have the course anymore.',
                 name=repo_course.name), 'error')
@@ -300,7 +307,7 @@ class SectionController:
                 number=section.padded_number(), name=repo_course.name), 'info')
         elif (flask.request.form.get('confirm') != '1'
                 and (changes := section_changes(section)) != []):
-            return SectionController.confirm_update(section, changes)
+            return SectionController.confirm_update(section, changes, to_page)
         elif SectionController.prepare(repo_course, new_commit):
             section.commit = new_commit
             db.session.commit()
@@ -310,19 +317,30 @@ class SectionController:
                 section_code=section_code(section))
             flask.flash(gettext('Section %(number)s of %(name)s updated.',
                 number=section.padded_number(), name=repo_course.name), 'success')
-        return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
+        return flask.redirect(SectionController.back_url(section, to_page))
 
     @staticmethod
-    def confirm_update(section: CourseSection, changes: list | None):
+    def back_url(section: CourseSection, to_page: bool) -> str:
+        """ Return where the professor goes after the update of the section, or its Cancel: the
+        page of the section if to_page, or else their taught courses in the home page """
+        if to_page:
+            return flask.url_for('get_section', section_id=section.id)
+        return flask.url_for('get_index', _anchor='taught_courses')
+
+    @staticmethod
+    def confirm_update(section: CourseSection, changes: list | None, to_page: bool):
         """ Ask the professor to confirm the update of the section, with the changes of its pages
         that would affect the answers of its students ([(page, [(code, params)])]), or None if
-        they could not be compared """
+        they could not be compared. The form of the confirmation, and its Cancel, go back where
+        the update came from (to_page) """
         return flask.render_template('section_update.html', it={
             'title': gettext('Update section %(number)s', number=section.padded_number()),
             'user': flask.session.get('user'),
             'section': section,
             'changes': None if changes is None else [(page, [warning_text(code, params)
                 for code, params in page_changes]) for page, page_changes in changes],
+            'return_to': 'section' if to_page else None,
+            'back_url': SectionController.back_url(section, to_page),
         })
 
     @staticmethod
@@ -428,7 +446,9 @@ class SectionController:
 
     @staticmethod
     def render(form: SectionForm, repo_course: RepoCourse, section: CourseSection | None):
-        """ Show the form of a new section (section is None) or of the given one """
+        """ Show the form of a new section (section is None), or the page of the given one: the
+        progress of its students in a tab, and its form in another one, which is selected after
+        the professor sent it (e.g. with errors) """
         if section is None:
             title = gettext('Offer %(name)s in a new section', name=repo_course.name)
         else:
@@ -443,5 +463,11 @@ class SectionController:
             'section_code': section_code(section) if section else None,
             # Weeks of each duration, so section.js estimates the end and archive dates
             'weeks': DURATION_WEEKS,
+            # The contents of the version of the course of the section and its students with
+            # their grades (section_progress.py), None if that version cannot be loaded
+            'progress': section_progress(section) if section else None,
+            # The tab of the page of a section that the server selects. The script of the page
+            # selects the one of the URL instead, e.g. #settings from the Edit icon of the home page
+            'selected_tab': 'settings' if form.is_submitted() else 'students',
             'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
         })

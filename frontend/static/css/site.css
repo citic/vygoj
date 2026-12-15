@@ -83,26 +83,64 @@ Monospace:
   --card-border: light-dark(#94a3b8, #334155);
   --card-bg: light-dark(#f4f6f9, rgb(28 30 34));
 
+  /* First and last rows of the tables of data (the names of their columns, and their footer,
+     e.g. the totals of the progress of a section): the surface of the cards, darker and greener
+     with a tenth of the color of the site, and dark text, at more than 7:1, on which the colors
+     of the levels of the grades keep more than 5:1. A strong turquoise with white text would
+     look as the bars of the site, and lose those colors. The rows between them alternate the
+     page and the surface of the cards, --card-bg */
+  --table-head-bg: light-dark(color-mix(in srgb, var(--bg-color) 10%, var(--card-bg)),
+    color-mix(in srgb, var(--bg-color) 20%, var(--card-bg)));
+  --table-head-text: light-dark(color-mix(in srgb, var(--bg-color) 75%, black), rgb(170 225 218));
+
   /* Colors of the disk that a user takes in the users page (admin.css), from empty to the limit
      of their role: dark in the light scheme and light in the dark one, for contrast on the rows
      of tables and on their bars, which are a faint tint of them */
   --disk-empty: light-dark(darkblue, rgb(150 170 255));
   --disk-full: light-dark(darkred, rgb(255 150 150));
 
-  /* Colors of the grade of the user in a problem (problems.css), full or below it, of a text
-     of the user that is similar enough to a right one in a question of a page (pages.css), and
-     of the border of the test cases that the user writes, apart from the ones of the problem:
-     dark in the light scheme and light in the dark one, for a contrast of 4.5:1 at least on the
-     page */
+  /* Colors of the right answers of the questions of a page (pages.css), of a text of the user
+     that is similar enough to a right one, and of the border of the test cases that the user
+     writes, apart from the ones of the problem: dark in the light scheme and light in the dark
+     one, for a contrast of 4.5:1 at least on the page */
   --grade-full: light-dark(var(--action-bg), rgb(120 200 125));
-  --grade-partial: light-dark(var(--reject-bg), rgb(255 175 90));
   --grade-similar: light-dark(rgb(25 60 160), rgb(140 170 255));
   --user-test: light-dark(rgb(123 31 162), rgb(200 150 230));
+
+  /* Colors of the levels of the grades and progress of students (data-grade-level, below): dark
+     red, dark orange, and dark green in the light scheme, and light ones in the dark scheme, for a
+     contrast of 4.5:1 at least on the page, the cards, the rows of the units of a course, and the
+     dark gray of the totals of the progress of a section (courses.css). The passed ones keep the
+     color of the text */
+  --grade-failed: light-dark(darkred, rgb(255 160 160));
+  --grade-borderline: light-dark(rgb(154 71 0), rgb(255 175 90));
+  --grade-complete: light-dark(rgb(27 94 32), rgb(120 200 125));
 
   /* Width of the side panel on the left or right, and height on the top or bottom: the ones of
      its separator (side-panel.js), from 10rem to 70% of the window */
   --side-panel-inline: clamp(10rem, var(--side-panel-width, 26rem), 70vw);
   --side-panel-block: clamp(10rem, var(--side-panel-height, 40vh), 70vh);
+}
+
+/* Grades and progress of students in the color of their level (GRADE_LEVELS of
+   static/js/progress.js and src/courses/material_points.py), in every page that shows them: the
+   course page, the cards of the home page, the problem page, and the page of a section. Complete
+   ones are bold, so they stand out also without colors */
+[data-grade-level="failed"] {
+  color: var(--grade-failed);
+}
+
+[data-grade-level="borderline"] {
+  color: var(--grade-borderline);
+}
+
+[data-grade-level="passed"] {
+  color: CanvasText;
+}
+
+[data-grade-level="complete"] {
+  color: var(--grade-complete);
+  font-weight: bold;
 }
 
 /* Font chosen by the user in the preferences (FONTS in src/users.py), on the page or on a sample
@@ -592,19 +630,21 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
-/* Tables of data of the pages, quiet as the sections of the courses of the home page: a thin
-   frame as the cards of the courses, light lines between the rows, which a light tint marks under
-   the pointer, the names of the columns in small gray capitals, and the headers of the rows
-   (e.g. the identifier of a user) in the color of the site. On narrow screens their cells wrap
-   their text and grow downward instead of widening the page. Cells of long words without spaces
-   (emails, codes) need overflow-wrap: anywhere */
+/* Tables of data of the pages: a thin frame as the cards of the courses, which crops the corners
+   of their cells, the names of the columns in small capitals and the footer, if any, on the
+   background of the headers (--table-head-bg), and rows that alternate the page and the surface
+   of the cards, with light lines between them, a light tint under the pointer, and their headers
+   (e.g. the identifier of a user) in the color of the site. On narrow screens their cells wrap their text and grow downward
+   instead of widening the page. Cells of long words without spaces (emails, codes) need
+   overflow-wrap: anywhere */
 .data_table {
   max-width: 100%;
+  overflow: clip;
   border: 1px solid var(--card-border);
   border-radius: 0.5rem;
   border-collapse: separate;
   border-spacing: 0;
-  background-color: var(--card-bg);
+  background-color: Canvas;
   font-size: 0.9rem;
 
   /* Below a search, the table spans its width (see .list_search) */
@@ -623,14 +663,25 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
     border-bottom: none;
   }
 
-  & tbody > tr:hover {
-    background-color: color-mix(in srgb, var(--label-color) 4%, transparent);
+  & tbody > tr:nth-child(even) > * {
+    background-color: var(--card-bg);
+  }
+
+  & tbody > tr:hover > * {
+    background-color: color-mix(in srgb, var(--accent) 10%, Canvas);
+  }
+
+  & :is(thead, tfoot) :is(th, td) {
+    background-color: var(--table-head-bg);
+  }
+
+  & :is(thead, tfoot) th {
+    color: var(--table-head-text);
   }
 
   & thead th {
     padding-block: 0.625rem 0.5rem;
     border-bottom-color: var(--toolbar-border);
-    color: var(--muted-text);
     font-size: 0.7rem;
     font-weight: 600;
     letter-spacing: 0.06em;
@@ -778,17 +829,25 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
 }
 
 /* The links to the parts of a page scroll them below the panel on the top, or above the one on
-   the bottom, which stick over the page */
+   the bottom, which stick over the page. The parts of the pages that stick to the top or the
+   bottom of the window while the page scrolls, such as the headers of a table, stick at
+   --sticky-top and --sticky-bottom, so the panel does not cover them */
 html:has(.workspace > .side_panel[data-position="top"]:not([hidden])) {
+  --sticky-top: var(--side-panel-block);
+
   scroll-padding-top: var(--side-panel-block);
 }
 
 html:has(.workspace > .side_panel[data-position="bottom"]:not([hidden])) {
+  --sticky-bottom: var(--side-panel-block);
+
   scroll-padding-bottom: var(--side-panel-block);
 }
 
 @media (width < 641px) {
   html:has(.workspace > .side_panel:is([data-position="left"], [data-position="right"]):not([hidden])) {
+    --sticky-bottom: var(--side-panel-block);
+
     scroll-padding-bottom: var(--side-panel-block);
   }
 }

@@ -89,8 +89,9 @@
     }
   }
 
+  /* The gray of the text of the page, whose contrast is enough on the headers of the rows */
   & .user[data-status="suspended"] :is(th, td:not(.actions)) {
-    color: gray;
+    color: var(--muted-text);
   }
 
   & .user[data-status="suspended"] .status {

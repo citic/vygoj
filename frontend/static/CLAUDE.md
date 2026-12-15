@@ -11,6 +11,16 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/filter.js`: searches that filter the rows of a list in the page, without asking the server.
 - `js/paged-list.js`: `PagedList`, the items of a list in the page that a search filters and splits
   in pages, without asking the server (the lists of courses of the home page and their sections).
+- `js/progress.js`: grades and progress of students: their levels (`GRADE_LEVELS`, the same as
+  `src/courses/material_points.py`), shown in their colors with `data-grade-level` (rules of
+  `site.css`), their text rounded half up (to two decimals for the averages of the page of a
+  section), and `weightedProgress()`, the progress weighed by the points of the materials, for
+  the course page, the problem page, and the page of a section.
+- `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
+  new section), `section-page.js`, its tabs (Students and Settings, chosen by the fragment of the
+  URL), and `progress-table.js` (`ProgressTable`), the table of the progress of its students,
+  which the professor transposes, resizes, and filters (see "Page of a section" in
+  `design/readme.adoc`).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
@@ -18,10 +28,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not
   `@media` and `vw`, so their layouts follow the room that the side panel leaves them.
   Tables of data take the `data_table` class of `site.css` (a thin frame as the cards of the
-  courses, light lines between the rows, names of the columns in small gray capitals, and headers
-  of rows marked with `<th scope="row">` in the color of the site); the tables of the authors of
-  problem statements keep a grid with colored headers. Tables of data that are
-  searched, sorted, and split in pages in the server (`src/data_table.py`) have the
+  courses, names of the columns in small capitals, and the footer, if any, on `--table-head-bg`
+  with the dark text of `--table-head-text`, and rows that alternate the page and `--card-bg`,
+  with light lines between them, and headers of rows marked with `<th scope="row">` in the color
+  of the site); the table of the progress of a section takes the same colors, and the sections of the
+  courses of the home page keep the surface of their card, so each course looks as one unit. The
+  tables of the authors of problem statements keep a grid with colored headers. Tables of data
+  that are searched, sorted, and split in pages in the server (`src/data_table.py`) have the
   `list_search` form above them and the `list_pages` navigation below them (`site.css`, macros
   of `macros.html`). `ListSearch` of `site.js` searches while the user types: it fetches the
   page of the search and replaces the elements of the results (the ids of the `aria-controls` of
@@ -35,12 +48,12 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   navigation whose `data-size` is the size of the pages, which the server sets
   (`COURSES_PER_PAGE`, `SECTIONS_PER_PAGE`). Search in the server only what the server splits in
   pages: each search there is a query. Cards (courses, repos, fieldsets, tables of data) share
-  the frame and surface of `--card-border` and `--card-bg` of `site.css`, so they stand out from
-  the page. Each fieldset of a form is a card as the ones of the
-  courses, with its `legend` as its title on its top border, and fields with thin borders (`form.css`);
-  hints below the fields take the `hint` class, and only the main action of a form (Save, Log in)
-  is a filled button: the others (Cancel, Logout) are `outline` buttons. Forms take the
-  `fieldset_columns` class of `form.css` to place their fieldsets of radio buttons or checkboxes
+  the frame of `--card-border` of `site.css`, and all but the tables of data its surface,
+  `--card-bg`, so they stand out from the page. Each fieldset of a form is a card as the ones of
+  the courses, with its `legend` as its title on its top border, and fields with thin borders
+  (`form.css`); hints below the fields take the `hint` class, and only the main action of a form
+  (Save, Log in) is a filled button: the others (Cancel, Logout) are `outline` buttons. Forms take
+  the `fieldset_columns` class of `form.css` to place their fieldsets of radio buttons or checkboxes
   side by side when the window has space for them (the preferences and the form of a user for
   administrators).
   Fields that users cannot edit take the `readonly` attribute, which `form.css` shows with the
@@ -147,7 +160,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   removing buttons of the tab list, the page calls its `update()`, which finds the tabs again.
   With several `role="tabpanel"` children, each tab has the panel of its position instead
   (`panelOf()`), which the tab control shows while the others are `hidden`: the lists of courses
-  of the home page (`courses.js`). Its styles are in `site.css`.
+  of the home page (`courses.js`) and the tabs of the page of a section (`section-page.js`). Its
+  styles are in `site.css`.
   `problem.html` shows the test cases as its tabs, and `problem.js` adds the ones of the user
   after them, with the purple border of `--user-test`, and the buttons of the required ones that
   are missing next to the tab list (`missing_tests`), outside it: a tab list has only tabs.

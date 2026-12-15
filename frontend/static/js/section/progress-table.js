@@ -1,0 +1,580 @@
+import _ from '../i18n.js';
+import { fold, searchWords, setupPageFilter } from '../filter.js';
+import { gradeText, showGrade, weightedProgress } from '../progress.js';
+
+// Fields that a word of the search may name before a colon, so it filters only the students or
+// only the contents, e.g. student:ana or activity:2.3
+const FIELDS = ['student', 'activity'];
+// Smallest widths of the column of the headers of the rows and of the other columns, the largest
+// width of both, and the largest ones that they take by default, in em
+const MIN_HEADER_WIDTH = 3;
+const MIN_CELL_WIDTH = 2;
+const MAX_WIDTH = 40;
+const DEFAULT_HEADER_WIDTH = 20;
+const DEFAULT_CELL_WIDTH = 6;
+// Room beyond its short label, in em, from which a header shows its long label, cropped if it
+// does not fit: the title of a content after its number, or the full name of a student. The
+// narrowest columns, as wide as an average with its decimals, show only the short ones
+const LONG_LABEL_ROOM = 3;
+// Steps of the arrow keys on the separators of the columns, in em, and with Shift
+const KEY_STEP = 0.5;
+const BIG_KEY_STEP = 4;
+// Decimals of the averages of the contents, and of the average of the totals of the students
+const AVERAGE_DECIMALS = 2;
+
+// The average of the values that are not null, as =AVERAGE() of spreadsheets, or null if all are
+function average(values) {
+  const known = values.filter((value) => value !== null);
+  return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null;
+}
+
+// A width of a column stored in localStorage, which may have any value: a number of pixels in a
+// sensible range, or else undefined
+function storedWidth(value) {
+  return Number.isFinite(value) && value > 0 && value < 10000 ? value : undefined;
+}
+
+// The field and the text of a word of the search, e.g. ['student', 'ana'] for student:ana, or a
+// null field for a word without one of FIELDS
+function splitField(word) {
+  const colon = word.indexOf(':');
+  const field = word.slice(0, colon);
+  return colon > 0 && FIELDS.includes(field) ? [field, word.slice(colon + 1)] : [null, word];
+}
+
+// The units and graded activities of the version of the course of a section (the contents, as
+// section_progress.py of the server sends them, numbered as the course page), with the units
+// that contain each one, and the activities inside each unit
+function readContents(contents) {
+  // Units that contain the current content, from the outermost one
+  const open = [];
+  return contents.map((content, index) => {
+    const level = Number(content.level);
+    while (open.length && open.at(-1).level >= level) {
+      open.pop();
+    }
+    const unit = content.type === 'section';
+    const long = `${content.number} ${content.title}`;
+    const item = {
+      index,
+      type: content.type,
+      unit,
+      level,
+      name: content.name,
+      points: Number(content.points ?? 0),
+      short: String(content.number),
+      long,
+      title: long,
+      search: fold(long),
+      units: [...open],
+      activities: [],
+    };
+    if (unit) {
+      open.push(item);
+    } else {
+      open.forEach((parent) => parent.activities.push(item));
+    }
+    return item;
+  });
+}
+
+// The students of a section, with their username as short label and their full name as long one
+function readStudents(students) {
+  return students.map(({ username, fullname, grades }, index) => ({
+    index,
+    type: 'student',
+    unit: false,
+    level: 3,
+    short: String(username),
+    long: String(fullname || username),
+    title: fullname ? `${fullname} (${username})` : String(username),
+    search: fold(`${username} ${fullname}`),
+    grades: grades && typeof grades === 'object' ? grades : {},
+  }));
+}
+
+// The header of the totals of the students (Progress) or of the averages of the contents
+// (Average), in the last column or in the last row
+function summaryHeader(kind, axis = 'column') {
+  const header = document.createElement('th');
+  header.scope = axis === 'row' ? 'row' : 'col';
+  header.className = kind;
+  if (kind === 'total') {
+    header.textContent = _('Progress');
+    header.title = _('Progress of each student in the course: the grades of its activities weighed by their points');
+  } else {
+    header.textContent = _('Average');
+    header.title = _('Average of the students who attempted each content');
+  }
+  return header;
+}
+
+// A cell with a grade in the color of its level, rounded to the decimals, empty for no grade
+// (null), with the classes of its role, if any: unit, total, or average (false for none)
+function gradeCell(grade, classes = [], decimals = 0) {
+  const cell = document.createElement('td');
+  cell.classList.add(...classes.filter(Boolean));
+  showGrade(cell, grade, { decimals });
+  return cell;
+}
+
+// A cell with the average of a content, with its decimals
+function averageCell(grade) {
+  return gradeCell(grade, ['average'], AVERAGE_DECIMALS);
+}
+
+// The separator at the end of a header that sets the width of the headers of the rows (axis
+// header) or of the other columns (cell). Only the first one of the columns is in the order of
+// the Tab key, so the keyboard does not stop at each column
+function columnResizer(axis, focusable) {
+  const resizer = document.createElement('span');
+  resizer.className = 'resizer';
+  resizer.role = 'separator';
+  resizer.ariaOrientation = 'vertical';
+  resizer.dataset.axis = axis;
+  resizer.tabIndex = focusable ? 0 : -1;
+  resizer.title = _('Drag to resize the columns');
+  resizer.ariaLabel = axis === 'header' ? _('Width of the headers of the rows')
+    : _('Width of the columns');
+  return resizer;
+}
+
+// The progress of the students of a section in the Students tab of its page (section.html): a
+// table of the units and graded activities of the version of the course of the section and of its
+// students, whose cells are their grades, empty for the activities that a student has not
+// attempted, and for the units where they attempted none. The grade of a unit weighs the grades
+// of its activities by their points, as the course page does, and so does the progress of each
+// student in the course, the total of each student, in the last row or column; the average of
+// each content, in the other one, is the one of the students who attempted it, with two
+// decimals, as the average of the totals in the corner where both meet. The last row has the
+// color of the headers (courses.css). Every grade takes the color of its level (progress.js).
+// The kind with more items goes in the rows, unless the professor chose the other one with the
+// button of the corner, and the headers show short labels (the number of a content, the username
+// of a student) or long ones (with the title, the full name) as their width lets, which the
+// professor drags at their edges, cropped without marks. The orientation and the widths of each
+// one are kept in localStorage, by section. The search above the table filters the students and
+// the contents whose texts contain its words
+export default class ProgressTable {
+  // The table, HTMLTableElement, and its frame, which the filter hides when nothing matches,
+  // HTMLElement
+  table;
+
+  frame;
+
+  // The search above the table, HTMLFormElement, and the text that says that nothing matches it,
+  // HTMLElement
+  form;
+
+  empty;
+
+  // Units and activities, and students, as items of the rows or columns, Object[]
+  contents;
+
+  students;
+
+  // Grade of each student in each content, null if they have none, as grades[content][student],
+  // their total progress in the course, totals[student], and the average of each content,
+  // averages[content], null if no student attempted it, number[][] and number[]
+  grades;
+
+  totals;
+
+  averages;
+
+  // Kind of the items of the rows, 'contents' or 'students', string
+  rows;
+
+  // Widths of the headers of the rows and of the other columns that the professor chose for each
+  // kind of the rows, as { contents: { header, cell }, students: ... }, in pixels, Object
+  widths = {};
+
+  // Default widths of the headers and of the cells for each kind of the rows, Object
+  defaultWidths = {};
+
+  // The label of each header of the table, with its item, its axis ('row' or 'column'), and its
+  // short and long widths, Object[]
+  labels = [];
+
+  // The rows of the items of the rows, HTMLTableRowElement[], and the cells of the column of each
+  // item of the columns, HTMLTableCellElement[][]
+  rowElements = [];
+
+  columnCells = [];
+
+  // Pixels of an em of the table, number
+  em = 16;
+
+  // Pixels of the widest grade of the cells of the columns, number
+  gradeWidth = 0;
+
+  // Key of localStorage with the orientation and the widths of the table of this section, string
+  key;
+
+  constructor(table) {
+    this.table = table;
+    this.frame = table.parentElement;
+    this.form = document.querySelector(`form[aria-controls="${table.id}"]`);
+    this.empty = document.getElementById('progress_empty');
+    const { contents, students } = JSON.parse(table.dataset.progress);
+    this.contents = readContents(contents);
+    this.students = readStudents(students);
+    this.key = `section:${table.dataset.section}:progress`;
+    this.computeGrades();
+  }
+
+  // Shows the table, in the orientation that the professor chose, or with the kind with more
+  // items in the rows, and filters it while the professor types. Labels are measured once the
+  // fonts of the page are ready. The browser may restore the text of the search when the user
+  // goes back to the page, so the table starts filtered by it
+  async start() {
+    this.load();
+    await document.fonts.ready;
+    this.render();
+    this.table.addEventListener('click', ({ target }) => {
+      if (target.closest('.transpose')) {
+        this.transpose();
+      }
+    });
+    this.table.addEventListener('pointerdown', (event) => this.startResize(event));
+    this.table.addEventListener('keydown', (event) => this.resizeWithKeys(event));
+    setupPageFilter(this.form, () => this.filter());
+  }
+
+  // Computes the grades of every student in every content, their totals, and the averages
+  computeGrades() {
+    const activities = this.contents.filter((content) => !content.unit);
+    this.grades = this.contents.map((content) => this.students.map((student) => {
+      const graded = (activity) => Object.hasOwn(student.grades, activity.name);
+      const grade = (activity) => (graded(activity) ? Number(student.grades[activity.name]) : null);
+      if (!content.unit) {
+        return grade(content);
+      }
+      // A unit where the student attempted nothing has no grade, and the others count as 0
+      return content.activities.some(graded) ? weightedProgress(content.activities
+        .map((activity) => ({ grade: grade(activity) ?? undefined, points: activity.points })))
+        : null;
+    }));
+    this.totals = this.students.map((student) => weightedProgress(activities
+      .map((activity) => ({
+        grade: this.grades[activity.index][student.index] ?? undefined,
+        points: activity.points,
+      }))));
+    this.averages = this.grades.map((row) => average(row));
+  }
+
+  // Reads the orientation and the widths kept for this section, checked: localStorage is not
+  // trusted. Without them, the kind with more items goes in the rows
+  load() {
+    let saved = null;
+    try {
+      saved = JSON.parse(window.localStorage.getItem(this.key));
+    } catch {
+      saved = null;
+    }
+    const more = this.contents.length >= this.students.length ? 'contents' : 'students';
+    this.rows = ['contents', 'students'].includes(saved?.rows) ? saved.rows : more;
+    ['contents', 'students'].forEach((rows) => {
+      const widths = saved?.widths?.[rows];
+      this.widths[rows] = { header: storedWidth(widths?.header), cell: storedWidth(widths?.cell) };
+    });
+  }
+
+  // Keeps the orientation and the widths that the professor chose
+  save() {
+    window.localStorage.setItem(this.key, JSON.stringify({ rows: this.rows, widths: this.widths }));
+  }
+
+  // The items of the rows and of the columns, Object[]
+  get rowItems() {
+    return this.rows === 'contents' ? this.contents : this.students;
+  }
+
+  get columnItems() {
+    return this.rows === 'contents' ? this.students : this.contents;
+  }
+
+  // The grade of the item of a row in the item of a column, null if it has none
+  grade(row, column) {
+    return this.rows === 'contents' ? this.grades[row.index][column.index]
+      : this.grades[column.index][row.index];
+  }
+
+  // Shows the rows and columns of the orientation: the corner with the button that transposes
+  // the table, the headers of the columns, the summary column at the end, the rows, and the
+  // summary row at the bottom. The totals of the students are in the last row or column, and
+  // the averages of the contents in the other one
+  render() {
+    this.table.querySelectorAll(':scope > :is(thead, tbody, tfoot)').forEach((part) => part.remove());
+    this.labels = [];
+    this.columnCells = this.columnItems.map(() => []);
+    const contentsInRows = this.rows === 'contents';
+    const head = document.createElement('thead');
+    const headRow = head.insertRow();
+    headRow.append(this.corner());
+    this.columnItems.forEach((item, index) => {
+      const header = this.header(item, 'column');
+      header.append(columnResizer('cell', index === 0));
+      headRow.append(header);
+      this.columnCells[index].push(header);
+    });
+    headRow.append(contentsInRows ? summaryHeader('average') : summaryHeader('total'));
+    const body = document.createElement('tbody');
+    this.rowElements = this.rowItems.map((row) => {
+      const element = body.insertRow();
+      element.dataset.type = row.type;
+      element.append(this.header(row, 'row'));
+      this.columnItems.forEach((column, index) => {
+        const cell = gradeCell(this.grade(row, column), [(row.unit || column.unit) && 'unit']);
+        element.append(cell);
+        this.columnCells[index].push(cell);
+      });
+      element.append(contentsInRows ? averageCell(this.averages[row.index])
+        : gradeCell(this.totals[row.index], ['total']));
+      return element;
+    });
+    const foot = document.createElement('tfoot');
+    const footRow = foot.insertRow();
+    footRow.append(contentsInRows ? summaryHeader('total', 'row')
+      : summaryHeader('average', 'row'));
+    this.columnItems.forEach((column, index) => {
+      const cell = contentsInRows ? gradeCell(this.totals[column.index], ['total'])
+        : averageCell(this.averages[column.index]);
+      footRow.append(cell);
+      this.columnCells[index].push(cell);
+    });
+    // The average of the totals of the students, where the totals and the averages meet
+    footRow.append(gradeCell(average(this.totals), ['total', 'average'], AVERAGE_DECIMALS));
+    this.table.dataset.rows = this.rows;
+    this.table.append(head, body, foot);
+    this.measure();
+    this.applyWidths();
+    this.filter();
+  }
+
+  // The corner of the table, with the button that transposes it and the separator that sets the
+  // width of the headers of the rows
+  corner() {
+    const corner = document.createElement('td');
+    corner.className = 'corner';
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'transpose small quiet neutral material-symbols-outlined';
+    button.title = this.rows === 'contents' ? _('Show the students in the rows')
+      : _('Show the contents in the rows');
+    button.ariaLabel = button.title;
+    button.textContent = 'pivot_table_chart';
+    corner.append(button, columnResizer('header', true));
+    return corner;
+  }
+
+  // The header of the item in a row or in a column, with its label, which fitLabels() makes short
+  // or long, and its whole text in its title
+  header(item, axis) {
+    const header = document.createElement('th');
+    header.scope = axis === 'row' ? 'row' : 'col';
+    if (item.unit) {
+      header.className = 'unit';
+    }
+    header.title = item.title;
+    if (axis === 'row') {
+      // Rows of contents are indented by their depth in the course, as the course page does
+      header.style.setProperty('--depth', item.level - 3);
+    }
+    const label = document.createElement('span');
+    label.className = 'label';
+    label.textContent = item.long;
+    header.append(label);
+    this.labels.push({ span: label, item, axis });
+    return header;
+  }
+
+  // Measures the short and long label of each header in its font, with the indentation of the
+  // rows, also of the hidden ones, and the widest grade of the columns, and finds the default
+  // widths: the widest long label of the headers of the rows, and the widest short label of the
+  // columns, within their bounds
+  measure() {
+    const context = document.createElement('canvas').getContext('2d');
+    const tableStyle = window.getComputedStyle(this.table);
+    this.em = parseFloat(tableStyle.fontSize) || 16;
+    // The widest grade is 100 in bold, as complete, with the decimals of the averages when they
+    // are in the last row. Its digits are measured as zeros: the table shows them as wide as each
+    // other (tabular-nums), and the canvas may measure narrower ones
+    context.font = `bold ${tableStyle.fontSize} ${tableStyle.fontFamily}`;
+    const widest = gradeText(100, this.rows === 'students' ? AVERAGE_DECIMALS : 0);
+    this.gradeWidth = context.measureText(widest.replace(/\d/g, '0')).width;
+    let header = 0;
+    let cell = 0;
+    this.labels.forEach((label) => {
+      const style = window.getComputedStyle(label.span);
+      context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const padding = parseFloat(style.paddingInlineStart) || 0;
+      Object.assign(label, {
+        short: padding + context.measureText(label.item.short).width,
+        long: padding + context.measureText(label.item.long).width,
+      });
+      if (label.axis === 'row') {
+        header = Math.max(header, label.long);
+      } else {
+        cell = Math.max(cell, label.short);
+      }
+    });
+    this.defaultWidths[this.rows] = {
+      header: this.bounded('header', Math.min(header, DEFAULT_HEADER_WIDTH * this.em)),
+      cell: this.bounded('cell', Math.min(cell, DEFAULT_CELL_WIDTH * this.em)),
+    };
+  }
+
+  // The width of the headers of the rows or of the cells (axis), in pixels, within its bounds:
+  // the cells are never narrower than their widest grade, so the labels of their headers take
+  // the width that their columns have
+  bounded(axis, width) {
+    const min = axis === 'header' ? MIN_HEADER_WIDTH * this.em
+      : Math.max(MIN_CELL_WIDTH * this.em, Math.ceil(this.gradeWidth));
+    return Math.round(Math.min(Math.max(width, min), MAX_WIDTH * this.em));
+  }
+
+  // The width of the headers of the rows or of the cells (axis) of the current orientation: the
+  // one that the professor chose, or else the default one, in pixels
+  width(axis) {
+    return this.bounded(axis, this.widths[this.rows][axis] ?? this.defaultWidths[this.rows][axis]);
+  }
+
+  // Sets the widths of the columns, tells them to assistive technologies, and fits the labels
+  applyWidths() {
+    ['header', 'cell'].forEach((axis) => {
+      const width = this.width(axis);
+      this.table.style.setProperty(`--${axis}-width`, `${width}px`);
+      const min = this.bounded(axis, 0);
+      this.table.querySelectorAll(`.resizer[data-axis="${axis}"]`).forEach((resizer) => {
+        resizer.ariaValueMin = String(min);
+        resizer.ariaValueMax = String(this.bounded(axis, Infinity));
+        resizer.ariaValueNow = String(width);
+      });
+    });
+    this.fitLabels();
+  }
+
+  // Shows the long label of each header if it fits, or if the header has room for more than its
+  // short one, or else the short one. Both are cropped where the header ends
+  fitLabels() {
+    const widths = { row: this.width('header'), column: this.width('cell') };
+    const room = LONG_LABEL_ROOM * this.em;
+    this.labels.forEach((label) => {
+      const width = widths[label.axis];
+      // A pixel more, for the rounding of the measures
+      const long = width + 1 >= label.long || width >= label.short + room;
+      const text = long ? label.item.long : label.item.short;
+      if (label.span.textContent !== text) {
+        label.span.textContent = text;
+      }
+    });
+  }
+
+  // Sets the width of the headers of the rows or of the cells (axis), and keeps it if save
+  resize(axis, width, save = true) {
+    this.widths[this.rows][axis] = this.bounded(axis, width);
+    this.applyWidths();
+    if (save) {
+      this.save();
+    }
+  }
+
+  // A separator follows the pointer while it is dragged, and keeps its width at the end
+  startResize(event) {
+    const resizer = event.target.closest('.resizer');
+    if (!resizer || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    const { axis } = resizer.dataset;
+    resizer.setPointerCapture(event.pointerId);
+    resizer.dataset.dragging = 'true';
+    // In a page from right to left, the columns grow to the left
+    const direction = window.getComputedStyle(this.table).direction === 'rtl' ? -1 : 1;
+    const start = { x: event.clientX, width: this.width(axis) };
+    const move = (moved) => {
+      this.resize(axis, start.width + direction * (moved.clientX - start.x), false);
+    };
+    const end = () => {
+      resizer.removeEventListener('pointermove', move);
+      delete resizer.dataset.dragging;
+      this.save();
+    };
+    resizer.addEventListener('pointermove', move);
+    resizer.addEventListener('lostpointercapture', end, { once: true });
+  }
+
+  // The arrows make the columns of a focused separator wider or narrower (Shift for bigger
+  // steps), and Home and End make them the narrowest and widest
+  resizeWithKeys(event) {
+    const resizer = event.target.closest('.resizer');
+    if (!resizer) {
+      return;
+    }
+    const { axis } = resizer.dataset;
+    const step = (event.shiftKey ? BIG_KEY_STEP : KEY_STEP) * this.em;
+    const width = this.width(axis);
+    const widths = {
+      ArrowRight: width + step, ArrowLeft: width - step, Home: 0, End: Infinity,
+    };
+    if (Object.hasOwn(widths, event.key)) {
+      event.preventDefault();
+      this.resize(axis, widths[event.key]);
+    }
+  }
+
+  // Puts the students in the rows and the contents in the columns, or the other way around, and
+  // keeps the focus on the button
+  transpose() {
+    this.rows = this.rows === 'contents' ? 'students' : 'contents';
+    this.save();
+    this.render();
+    this.table.querySelector('.transpose').focus();
+  }
+
+  // Shows only the students and contents that contain the words of the search, ignoring case and
+  // accents: student:ana looks only in the usernames and full names of the students, activity:2.3
+  // only in the numbers and titles of the contents, and a word without a field in both, and
+  // filters each kind where it is found (several students may match, e.g. two named Ana, and more
+  // words narrow them). A unit that matches shows its contents, and a content shows the units that
+  // contain it. The totals and averages stay the ones of the whole section
+  filter() {
+    const words = searchWords(this.form);
+    this.form.querySelector('.clear').hidden = words.length === 0;
+    const studentWords = [];
+    const contentWords = [];
+    let found = true;
+    words.map(splitField).forEach(([field, word]) => {
+      if (!word) {
+        return;
+      }
+      const inStudents = field === 'student'
+        || (!field && this.students.some((student) => student.search.includes(word)));
+      const inContents = field === 'activity'
+        || (!field && this.contents.some((content) => content.search.includes(word)));
+      if (inStudents) {
+        studentWords.push(word);
+      }
+      if (inContents) {
+        contentWords.push(word);
+      }
+      found &&= inStudents || inContents;
+    });
+    const matches = (item, itemWords) => itemWords.every((word) => item.search.includes(word));
+    this.students.forEach((student) => { student.shown = matches(student, studentWords); });
+    this.contents.forEach((content) => { content.matched = matches(content, contentWords); });
+    this.contents.forEach((content) => {
+      content.shown = content.matched || content.units.some((unit) => unit.matched);
+    });
+    this.contents.filter((content) => content.shown)
+      .forEach((content) => content.units.forEach((unit) => { unit.shown = true; }));
+    this.rowItems.forEach((item, index) => { this.rowElements[index].hidden = !item.shown; });
+    this.columnItems.forEach((item, index) => {
+      this.columnCells[index].forEach((cell) => { cell.hidden = !item.shown; });
+    });
+    found &&= this.students.some((student) => student.shown)
+      && this.contents.some((content) => content.shown);
+    this.frame.hidden = !found;
+    this.empty.hidden = found;
+  }
+}

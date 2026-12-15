@@ -3,24 +3,36 @@
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
 {%- endblock %}
-{%- block main %}
-      <main class="section_form">
-        <h2>{{ it.title }}</h2>
-        {#- The version of the course that the students of the section see: the commit of the last
-            pull for a new section, or the one where the section was offered or updated #}
-        <p class="version">{{ _('Version of the course') }}: <code title="{{ it.section.commit if it.section else it.course.commit }}">{{ (it.section.commit if it.section else it.course.commit)[:7] }}</code></p>
-{%- if it.section %}
-        {#- The code of the section names the folders of the solutions of its students #}
-        <p class="section_code">{{ _('Code of the section') }}: <code>{{ it.section_code }}</code></p>
+
+{#- The version of the course that the students of the section see: the commit of the last pull
+    for a new section, or the one where the section was offered or updated. When the repo has a
+    newer pull of the course, the button at its right updates the section to it, after asking
+    (section-page.js), and comes back to the page (return_to) #}
+{%- macro section_version() %}
+{%- set commit = it.section.commit if it.section else it.course.commit %}
+        <div class="version">
+          <p>{{ _('Version of the course') }}: <code title="{{ commit }}">{{ commit[:7] }}</code></p>
+{%- if it.section and it.section.commit != it.course.commit and not it.course.hidden %}
+          <form class="update" method="post" action="{{ url_for('update_section', section_id=it.section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=it.section.padded_number(), name=it.course.name) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="return_to" value="section">
+            <button type="submit" class="button small outline action" title="{{ _('Show the last version of the course') }}"><span class="symbol material-symbols-outlined" aria-hidden="true">sync</span> {{ _('Update') }}</button>
+          </form>
 {%- endif %}
+        </div>
+{%- endmacro %}
+
+{#- The form of a new section, or of the one of the page, in its Settings tab #}
+{%- macro section_form() %}
 {%- if it.form.locked %}
         <p class="locked_note">{{ _('The section has students, so its year, term, campus code, and number cannot change: they make its code, which names the folders of their solutions.') }}</p>
 {%- endif %}
         {#- section.js enables the button of the form when its required fields are filled, writes
             the weeks of each duration (data-weeks), pads the section numbers and the campus code with zeros,
             estimates the end and archive dates from the start date and the weeks, remembers the values of the form for the next new section (data-new
-            fills a new one), and asks before Cancel leaves a changed form #}
-        <form method="post" id="section_form" class="fieldset_columns" data-weeks='{{ it.weeks|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
+            fills a new one), and asks before Cancel leaves a changed form. The form of a section
+            posts to its page with #settings, so the browser shows that tab again #}
+        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
           {{ it.form.hidden_tag() }}
           <p class="required_note">{{ _('Fields marked with * are required.') }}</p>
           <fieldset class="period">
@@ -80,9 +92,71 @@
             <a class="cancel button outline reject" href="{{ url_for('get_index') }}" data-confirm="{{ _('Leave the form? The changes will be lost.') }}">{{ _('Cancel') }}</a>
           </p>
         </form>
+{%- endmacro %}
+
+{#- The progress of the students of the section in the Students tab of its page: a table of the
+    units and graded activities of its version of the course and its students, which
+    static/js/section/progress-table.js makes from data-progress (section_progress.py) in the
+    orientation that the professor chooses with the button of its corner, with the total
+    progress of each student and the average of each activity, and filters with the search above
+    it. Without students or graded activities, it says why there is no table #}
+{%- macro section_students() %}
+{%- set progress = it.progress %}
+{%- if progress is none %}
+            <p class="empty">{{ _('The version of the course of the section cannot be read. Pull the repository and try again.') }}</p>
+{%- elif not progress.students %}
+            <p class="empty">{{ _('The section has no students yet.') }}</p>
+{%- elif not progress.contents %}
+            <p class="empty">{{ _('The course has no graded activities yet: problems with test cases or pages with questions.') }}</p>
+{%- else %}
+            <form class="list_search" role="search" aria-controls="progress_table" hidden>
+{{- macros.search_field('', _('Filter, e.g. student:ana or activity:2.3'), url_for('get_section', section_id=it.section.id), 'progress') }}
+            </form>
+            <div class="table_frame" id="progress_frame">
+              <table id="progress_table" class="progress_table" data-section="{{ it.section.id }}" data-progress='{{ progress|tojson }}'>
+                <caption>{{ _('Progress of the students in the activities of the course') }}</caption>
+              </table>
+            </div>
+            <p class="empty" id="progress_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
+{%- endif %}
+{%- endmacro %}
+
+{%- block main %}
+{%- if it.section %}
+      {#- The page of a section for its professor: the progress of its students and its form, in
+          two tabs. The server selects Students, or Settings after the form was sent, and
+          section-page.js the one of the URL, e.g. /section/5#settings from the Edit icon of the
+          home page #}
+      <main class="section_page">
+        <h2>{{ it.title }}</h2>
+        {#- The code of the section names the folders of the solutions of its students #}
+        <p class="section_code">{{ _('Code of the section') }}: <code>{{ it.section_code }}</code></p>
+{{- section_version() }}
+        <tab-control class="section_tabs">
+          <div class="tabs" role="tablist" aria-label="{{ _('Parts of the section') }}">
+            <button type="button" id="students_tab" role="tab" aria-controls="students" aria-selected="{{ 'true' if it.selected_tab == 'students' else 'false' }}">{{ _('Students') }}{% if it.progress is not none %}<span class="count">{{ it.progress.students|length }}</span>{% endif %}</button>
+            <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'true' if it.selected_tab == 'settings' else 'false' }}">{{ _('Settings') }}</button>
+          </div>
+          <section id="students" class="student_progress" role="tabpanel" aria-labelledby="students_tab"{% if it.selected_tab != 'students' %} hidden{% endif %}>
+{{- section_students() }}
+          </section>
+          <section id="settings" class="section_form" role="tabpanel" aria-labelledby="settings_tab"{% if it.selected_tab != 'settings' %} hidden{% endif %}>
+{{- section_form() }}
+          </section>
+        </tab-control>
       </main>
+{%- else %}
+      <main class="section_form">
+        <h2>{{ it.title }}</h2>
+{{- section_version() }}
+{{- section_form() }}
+      </main>
+{%- endif %}
 {%- endblock %}
 {%- block scripts %}
   {{ super() }}
     <script src="/js/section/section.js" type="module" async></script>
+{%- if it.section %}
+    <script src="/js/section/section-page.js" type="module" async></script>
+{%- endif %}
 {%- endblock %}

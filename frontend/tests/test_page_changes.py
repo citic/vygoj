@@ -130,7 +130,8 @@ def test_confirmation_of_the_update_of_a_section(client, professor, student, cou
         monkeypatch):
     """ Before updating a section whose students answered questions that the last version
     changes, the professor sees those changes, and updates it only if they confirm it, or when
-    they cannot be compared """
+    they cannot be compared. The confirmation goes back where the update came from: the home
+    page, or the page of the section (return_to) """
     section_id = answer_old_page(client, course_repo, student)
     client.login(professor)
     with app.app_context():
@@ -141,6 +142,8 @@ def test_confirmation_of_the_update_of_a_section(client, professor, student, cou
     for warning in EXPECTED_CHANGES:
         assert warning in response.text, warning
     assert re.search(r'name="?confirm"? value="?1"?', response.text)
+    assert 'return_to' not in response.text
+    assert re.search(r'class="cancel button outline reject" href="?/#taught_courses', response.text)
     checker = PageChecker()
     checker.feed(response.text)
     checker.close()
@@ -150,8 +153,13 @@ def test_confirmation_of_the_update_of_a_section(client, professor, student, cou
     monkeypatch.setattr(section_controller, 'section_changes', lambda _section: None)
     response = client.post(f'/section/{section_id}/update')
     assert response.status_code == 200 and 'could not be compared' in response.text
-    response = client.post(f'/section/{section_id}/update', data={ 'confirm': '1' })
-    assert response.status_code == 302
+    response = client.post(f'/section/{section_id}/update', data={ 'return_to': 'section' })
+    assert re.search(r'name="?return_to"? value="?section', response.text)
+    assert re.search(rf'class="cancel button outline reject" href="?/section/{section_id}[" >]',
+        response.text)
+    response = client.post(f'/section/{section_id}/update', data={ 'confirm': '1',
+        'return_to': 'section' })
+    assert response.status_code == 302 and response.location.endswith(f'/section/{section_id}')
     assert ('success', 'Section 001 of CI0112 updated.') in client.flashes()
     with app.app_context():
         assert db.session.get(CourseSection, section_id).commit == course_repo.head()

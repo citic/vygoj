@@ -5,7 +5,9 @@
 {%- block main %}
       {#- Asks the professor to confirm the update of a section to the last version of its course
           when the changes of its pages would affect the answers that its students gave to their
-          questions (SectionController.confirm_update()), or when they could not be compared #}
+          questions (SectionController.confirm_update()), or when they could not be compared. Its
+          form and its Cancel go back where the update came from: the home page, or the page of
+          the section (return_to) #}
       <main class="section_update">
         <h2>{{ it.title }}</h2>
 {%- if it.changes is none %}
@@ -26,8 +28,11 @@
         <form method="post" action="{{ url_for('update_section', section_id=it.section.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="confirm" value="1">
+{%- if it.return_to %}
+          <input type="hidden" name="return_to" value="{{ it.return_to }}">
+{%- endif %}
           <button type="submit" class="button action">{{ _('Update anyway') }}</button>
-          <a class="cancel button outline reject" href="{{ url_for('get_index', _anchor='taught_courses') }}">{{ _('Cancel') }}</a>
+          <a class="cancel button outline reject" href="{{ it.back_url }}">{{ _('Cancel') }}</a>
         </form>
       </main>
 {%- endblock %}

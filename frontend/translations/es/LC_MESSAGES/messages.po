@@ -465,6 +465,12 @@ msgstr[1] "Autores"
 msgid "Available courses"
 msgstr "Cursos disponibles"
 
+msgid "Average"
+msgstr "Promedio"
+
+msgid "Average of the students who attempted each content"
+msgstr "Promedio de los estudiantes que intentaron cada contenido"
+
 msgid "Average time"
 msgstr "Tiempo promedio"
 
@@ -791,6 +797,9 @@ msgstr ""
 "Arrástrelo para verlo en una ventana, o presione %(keys)s para verlo al "
 "lado"
 
+msgid "Drag to resize the columns"
+msgstr "Arrastre para cambiar el ancho de las columnas"
+
 msgid "Drag to resize the panel"
 msgstr "Arrastre para cambiar el tamaño del panel"
 
@@ -879,6 +888,9 @@ msgstr "Archivos de su solución"
 
 msgid "Filter"
 msgstr "Filtrar"
+
+msgid "Filter, e.g. student:ana or activity:2.3"
+msgstr "Filtrar, p. ej. student:ana o activity:2.3"
 
 msgid "Font"
 msgstr "Tipografía"
@@ -1297,6 +1309,9 @@ msgstr "Aún sin medir"
 msgid "Nothing in the contents matches the search."
 msgstr "Nada del contenido coincide con la búsqueda."
 
+msgid "Nothing matches the filter."
+msgstr "Nada coincide con el filtro."
+
 msgid "Offer"
 msgstr "Ofrecer"
 
@@ -1404,6 +1419,9 @@ msgstr "Páginas"
 msgid "Pages of the sections"
 msgstr "Páginas de los grupos"
 
+msgid "Parts of the section"
+msgstr "Partes del grupo"
+
 msgid "Parts of the test case"
 msgstr "Partes del caso de prueba"
 
@@ -1477,6 +1495,19 @@ msgstr "Lenguaje de programación"
 
 msgid "Progress"
 msgstr "Progreso"
+
+msgid ""
+"Progress of each student in the course: the grades of its activities "
+"weighed by their points"
+msgstr ""
+"Progreso de cada estudiante en el curso: las calificaciones de sus "
+"actividades ponderadas por sus puntos"
+
+msgid "Progress of the students in the activities of the course"
+msgstr "Progreso de los estudiantes en las actividades del curso"
+
+msgid "Progress of the students of the section"
+msgstr "Progreso de los estudiantes del grupo"
 
 msgid "Provider"
 msgstr "Proveedor"
@@ -1705,6 +1736,9 @@ msgstr ""
 "presione Enviar. Cada envío manda sus soluciones nuevas; nada se trae del"
 " origen."
 
+msgid "Settings"
+msgstr "Configuración"
+
 msgid ""
 "Short name chosen in VygOJ for URLs and for SSO_CLIENT_SECRETS in "
 "config.py, e.g. ucr. It is not the client ID. It cannot be changed later."
@@ -1715,11 +1749,17 @@ msgstr ""
 msgid "Show"
 msgstr "Mostrar"
 
+msgid "Show the contents in the rows"
+msgstr "Mostrar los contenidos en las filas"
+
 msgid "Show the last version of the course"
 msgstr "Mostrar la última versión del curso"
 
 msgid "Show the password"
 msgstr "Mostrar la contraseña"
+
+msgid "Show the students in the rows"
+msgstr "Mostrar los estudiantes en las filas"
 
 #, python-format
 msgid "Showing %(first)d to %(last)d of %(total)d"
@@ -2049,6 +2089,13 @@ msgid ""
 msgstr ""
 "El curso tiene otro grupo con este número en el mismo año, ciclo y código"
 " de recinto."
+
+msgid ""
+"The course has no graded activities yet: problems with test cases or "
+"pages with questions."
+msgstr ""
+"El curso aún no tiene actividades calificadas: problemas con casos de "
+"prueba o páginas con preguntas."
 
 #, python-format
 msgid ""
@@ -2492,6 +2539,9 @@ msgstr "El recurso solicitado no se encontró en este sitio."
 msgid "The search failed. Try again later."
 msgstr "La búsqueda falló. Intente más tarde."
 
+msgid "The section has no students yet."
+msgstr "El grupo aún no tiene estudiantes."
+
 msgid ""
 "The section has students, so its year, term, campus code, and number "
 "cannot change: they make its code, which names the folders of their "
@@ -2543,6 +2593,13 @@ msgid ""
 msgstr ""
 "No se pudo preparar la versión del curso. Actualice el repositorio (Pull)"
 " e intente de nuevo."
+
+msgid ""
+"The version of the course of the section cannot be read. Pull the "
+"repository and try again."
+msgstr ""
+"No se puede leer la versión del curso del grupo. Actualice el repositorio"
+" (Pull) e intente de nuevo."
 
 #, python-format
 msgid ""
@@ -2656,6 +2713,9 @@ msgstr "Deshacer"
 #, python-format
 msgid "Unpin %(column)s"
 msgstr "Soltar %(column)s"
+
+msgid "Update"
+msgstr "Actualizar"
 
 msgid "Update anyway"
 msgstr "Actualizar de todos modos"
@@ -2774,6 +2834,12 @@ msgstr "Semanas"
 
 msgid "What this test case of mine checks. The next run saves it"
 msgstr "Qué verifica este caso de prueba mío. La próxima ejecución lo guarda"
+
+msgid "Width of the columns"
+msgstr "Ancho de las columnas"
+
+msgid "Width of the headers of the rows"
+msgstr "Ancho de los encabezados de las filas"
 
 msgid "Word wrap"
 msgstr "Ajuste de línea"

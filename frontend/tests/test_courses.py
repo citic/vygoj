@@ -3,6 +3,7 @@ home page, who enters a course and in which version, the form of the sections, t
 last pull, and the enrollment of students. See "Professor repositories and courses" and
 "Sections" in design/readme.adoc """
 import datetime
+import html
 import json
 import os
 import re
@@ -106,8 +107,9 @@ def test_home_page_of_each_user(client, professor, student, course_repo):
     lists = support.course_lists(client.get('/'))
     assert 'CI0112' in lists['enrolled_courses'] and 'CI0112' not in lists['available_courses']
     client.login(professor)
-    lists = support.course_lists(client.get('/'))
-    assert f'/section/{section_id}' in lists['taught_courses']
+    taught = support.course_lists(client.get('/'))['taught_courses']
+    assert re.search(rf'<a class="?open"? href="?/section/{section_id}[" ]', taught)
+    assert f'/section/{section_id}#settings' in taught
 
 @pytest.mark.parametrize('fields, listed', [({}, True), ({ 'self_enroll': False }, False),
     ({ 'end_date': TODAY - datetime.timedelta(days=1) }, False), ({ 'end_date': TODAY }, True),
@@ -274,7 +276,7 @@ def test_progress_weighs_the_points_of_the_problems(client, student, course_repo
         db.session.commit()
     client.login(student)
     home = support.course_lists(client.get('/'))['enrolled_courses']
-    assert '38%' in home
+    assert re.search(r'<data value="?37.5"? data-grade-level="?failed"?>38%</data>', home)
     page = client.get('/course/CI0112')
     assert re.search(r'data-material="?sum"? data-points="?3"? data-grade="?50.0"?', page.text)
     assert course_points(page) == '1.5/4 points'
@@ -521,6 +523,110 @@ def test_locked_fields_that_are_not_valid(teaching, student, fields):
     section = sections()[0]
     assert (section.year, section.term, section.campus_code, section.number, section.weeks) == (
         2026, 'II', 11, 1, 14)
+
+# Page of a section --------------------------------------------------------------------------------
+
+def section_progress(response) -> dict:
+    """ Return the progress of the students of the page of a section, which its table receives """
+    match = re.search(r"""data-progress=(?:'([^']*)'|"([^"]*)")""", response.text)
+    assert match, 'the page has no table of progress'
+    return json.loads(html.unescape(match[1] or match[2]))
+
+def selected_tab(response) -> str:
+    """ Return the id of the panel of the tab that the page of a section selects """
+    match = re.search(r'aria-controls="?(\w+)"? aria-selected="?true', response.text)
+    return match and match[1]
+
+def test_section_page_shows_the_progress_of_its_students(teaching, make_user, student):
+    """ The page of a section shows its students, by full name, with their grades in its section,
+    and the units and graded materials of its version of the course, numbered as the course page:
+    echo, without test cases, and the page without questions are left out, but keep their
+    numbers. Grades of other sections and users who are not enrolled are not shown """
+    offer(teaching)
+    section_id = sections()[0].id
+    other = make_user('zoe', fullname='Albert Zoe')
+    make_user('outsider')
+    for user in (student, other):
+        support.enroll(app, user, section_id)
+    with app.app_context():
+        db.session.add_all([Progress(user_id=student.id, course='CI0112',
+            section_code='2026b11001', evaluation='sum', grade=57.456), Progress(
+            user_id=student.id, course='CI0112', section_code='2025b11001', evaluation='picture',
+            grade=100)])
+        db.session.commit()
+    response = teaching.get(f'/section/{section_id}')
+    assert response.status_code == 200 and selected_tab(response) == 'students'
+    progress = section_progress(response)
+    assert progress['contents'] == [
+        { 'number': '1', 'title': 'Introduction', 'type': 'section', 'level': 3 },
+        { 'number': '1.1', 'title': 'Sum of two numbers', 'type': 'problem', 'level': 4,
+            'name': 'sum', 'points': 3 },
+        { 'number': '1.3', 'title': 'Picture', 'type': 'problem', 'level': 4, 'name': 'picture',
+            'points': 1 }]
+    assert progress['students'] == [
+        { 'username': 'zoe', 'fullname': 'Albert Zoe', 'grades': {} },
+        { 'username': 'ann', 'fullname': 'Ann', 'grades': { 'sum': 57.46 } }]
+
+def test_section_page_without_students(teaching):
+    """ A section without students has no table, but says why """
+    offer(teaching)
+    response = teaching.get(f'/section/{sections()[0].id}')
+    assert 'The section has no students yet.' in response.text
+    assert 'data-progress' not in response.text
+
+def test_settings_of_the_section_page(teaching):
+    """ The form of a section posts to the Settings tab of its page, which the server selects
+    again when the form has errors """
+    offer(teaching)
+    section_id = sections()[0].id
+    response = teaching.get(f'/section/{section_id}')
+    assert re.search(rf'action="?/section/{section_id}#settings', response.text)
+    response = teaching.post(f'/section/{section_id}', data={ **SECTION, 'weeks': '61' })
+    assert response.status_code == 200 and selected_tab(response) == 'settings'
+
+def update_form(response) -> str | None:
+    """ Return the form of the page of a section that updates it to the last version of its
+    course, or None if the page has none """
+    match = re.search(r'<form class="?update"?.*?</form>', response.text, re.DOTALL)
+    return match and match[0]
+
+def test_update_from_the_section_page(teaching, course_repo):
+    """ The page of a section shows its code below its title, instead of its name, and its
+    version of the course, with a button that updates it when the repo has a newer one, which
+    comes back to the page. Updates from the home page, or with another value of return_to (never
+    a URL), go back to the home page """
+    offer(teaching)
+    section_id = sections()[0].id
+    response = teaching.get(f'/section/{section_id}')
+    assert 'Code of the section: <code>2026b11001</code>' in response.text
+    assert 'Section 001 (2026-II)' not in response.text
+    assert update_form(response) is None
+    change_title(course_repo, 'New')
+    form = update_form(teaching.get(f'/section/{section_id}'))
+    assert re.search(rf'action="?/section/{section_id}/update[" >]', form)
+    assert re.search(r'name="?return_to"? value="?section', form)
+    response = teaching.post(f'/section/{section_id}/update', data={ 'return_to': 'section' })
+    assert response.status_code == 302 and response.location.endswith(f'/section/{section_id}')
+    assert ('success', 'Section 001 of CI0112 updated.') in teaching.flashes()
+    assert sections()[0].commit == course_repo.head()
+    assert update_form(teaching.get(f'/section/{section_id}')) is None
+    for data in ({}, { 'return_to': 'https://example.com/' }):
+        response = teaching.post(f'/section/{section_id}/update', data=data)
+        assert response.location.endswith('/#taught_courses'), data
+
+def test_only_the_professor_sees_the_page_of_a_section(client, make_user, student, course_repo):
+    """ The page of a section, with the grades of its students, is only for the professor of its
+    course: other professors and students get 403, and a section that does not exist 404 """
+    assert course_repo
+    section_id = support.add_section(app)
+    support.enroll(app, student, section_id)
+    client.login(student)
+    assert client.get(f'/section/{section_id}').status_code == 403
+    client.login(make_user('other', roles=('professor',)))
+    assert client.get(f'/section/{section_id}').status_code == 403
+    assert client.get('/section/999').status_code == 404
+    client.logout()
+    assert client.get(f'/section/{section_id}').status_code == 302
 
 def test_taught_courses_offer_more_sections(teaching, course_repo):
     """ The card of a taught course offers it in more sections, while its repo has it """

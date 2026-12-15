@@ -3,6 +3,7 @@ import {
   ExecutionResult, MAIN_FILES, Problem, SOLUTION_EXTENSIONS, SOLUTION_FILE_PATTERN, Status,
 } from '../vyg.js';
 import { CHECK_EVENT, STATUS_EVENT, formatBytes } from '../site.js';
+import { showGrade } from '../progress.js';
 import _ from '../i18n.js';
 import '../components/monaco-editor.js';
 import LanguageClient, { fileUri } from '../components/lang-client.js';
@@ -1790,8 +1791,9 @@ class ProblemManager {
 
   // Shows the grade of the user in the problem after a run that earned the given points, as the
   // course page shows it: the percentage of the points of the problem, from 0 to 100 and with two
-  // decimals as the server stores it (ProblemController.grade()), rounded half up. It is full
-  // only without decimals below 100. Problems whose points are not more than 0 have no grade
+  // decimals as the server stores it (ProblemController.grade()), rounded half up, in the color of
+  // its level, which is complete only without decimals below 100. Problems whose points are not
+  // more than 0 have no grade
   updateGrade(points) {
     const element = document.getElementById('grade');
     const total = this.problem.calculateTotalPoints();
@@ -1799,8 +1801,7 @@ class ProblemManager {
       return;
     }
     const grade = Math.round(Math.min(Math.max((100 * points) / total, 0), 100) * 100) / 100;
-    element.textContent = `${Math.round(grade)}%`;
-    element.dataset.full = String(grade >= 100);
+    showGrade(element, grade, { suffix: '%' });
     element.hidden = false;
   }
 

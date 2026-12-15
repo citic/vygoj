@@ -74,28 +74,28 @@ def test_required_test_cases_of_users(teaching, backend, course_repo):
 
 def shown_grade(client, problem: str = 'sum') -> tuple | None:
     """ Return the grade next to the Run button of the page of the problem of the sample course
-    as (text, whether it is hidden, whether it is full), or None if the page has none """
+    as (text, whether it is hidden, its level), or None if the page has none """
     page = client.get(f'/problem/CI0112/{problem}').text
     match = re.search(r'<output ([^>]*id="?grade"?[^>]*)>(.*?)</output>', page)
-    return match and (match[2], bool(re.search(r'\shidden\b', match[1])),
-        bool(re.search(r'data-full="?true\b', match[1])))
+    level = match and re.search(r'data-grade-level="?(\w+)', match[1])
+    return match and (match[2], bool(re.search(r'\shidden\b', match[1])), level and level[1])
 
 def test_grade_in_the_problem_page(teaching, backend, course_repo):
     """ The problem page shows the grade of the user next to the Run button, rounded half up as
-    the course page shows it, after their first run: sum has 5 and 3 points, so a run that passes
-    the first test case earns 62.5%, shown as 63%. Only the full grade is full. Problems without
-    points have no grade """
+    the course page shows it, after their first run, in the color of its level: sum has 5 and 3
+    points, so a run that passes the first test case earns 62.5%, shown as 63%, borderline. Only
+    the full grade is complete. Problems without points have no grade """
     course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({
         'tests': { 'default': { 'points': 5 }, '002': { 'hidden': True, 'points': 3 } } }) })
-    assert shown_grade(teaching) == ('0%', True, False)
+    assert shown_grade(teaching) == ('0%', True, 'failed')
     backend.answer = lambda submission: { 'points': 5, 'results': [{ 'status': 'passed' },
         { 'status': 'wrong' }] }
     assert grade_of_run(teaching) == 62.5
-    assert shown_grade(teaching) == ('63%', False, False)
+    assert shown_grade(teaching) == ('63%', False, 'borderline')
     backend.answer = support.passed_result
     age_runs()
     assert grade_of_run(teaching, files={ 'solution.c': '// passes\n' }) == 100
-    assert shown_grade(teaching) == ('100%', False, True)
+    assert shown_grade(teaching) == ('100%', False, 'complete')
     assert shown_grade(teaching, 'echo') is None
 
 def test_grades_are_kept_in_the_section_of_the_user(client, student, backend, course_repo):
@@ -110,11 +110,11 @@ def test_grades_are_kept_in_the_section_of_the_user(client, student, backend, co
             evaluation='sum', grade=100) for code in ('2025b00001', NO_SECTION_CODE))
         db.session.commit()
     client.login(student)
-    assert shown_grade(client) == ('0%', True, False)
+    assert shown_grade(client) == ('0%', True, 'failed')
     backend.answer = lambda submission: { 'status': 'wrong', 'results': [
         { 'status': 'passed' }, { 'status': 'wrong' }] }
     assert run(client).status_code == 200
-    assert shown_grade(client) == ('33%', False, False)
+    assert shown_grade(client) == ('33%', False, 'failed')
     with app.app_context():
         grades = dict(db.session.execute(db.select(Progress.section_code, Progress.grade)).all())
     assert grades == { '2025b00001': 100, NO_SECTION_CODE: 100, '2026b00001': pytest.approx(

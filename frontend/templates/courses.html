@@ -59,7 +59,8 @@
             {#- The sections that the professor offered, in the card of their course, with Offer
                 for more sections while the repo has the course. Each section shows the commit of
                 its course when it was offered or updated: Update (courses.js asks for
-                confirmation) makes it show the last pull, and Edit opens its form #}
+                confirmation) makes it show the last pull, and Edit opens the Settings tab of the
+                page of the section, which the rest of the row opens in its Students tab #}
 {%- call(entry) macros.course_panel('taught_courses', it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: offer one of your prepared courses.'), it.courses_per_page) %}
 {%- set sections %}
 {%- call(row) macros.section_table(entry, 'taught', it.sections_per_page, taught=true) %}
@@ -70,7 +71,7 @@
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="small quiet action material-symbols-outlined"{% if current or entry.repo_course.hidden %} disabled{% endif %} title="{{ update_title }}" aria-label="{{ _('Update section %(number)s', number=section.padded_number()) }}">sync</button>
                               </form>
-                              <a class="edit button small quiet confirm material-symbols-outlined" href="{{ url_for('edit_section', section_id=section.id) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit section %(number)s', number=section.padded_number()) }}">edit</a>
+                              <a class="edit button small quiet confirm material-symbols-outlined" href="{{ url_for('get_section', section_id=section.id, _anchor='settings') }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit section %(number)s', number=section.padded_number()) }}">edit</a>
 {%- endcall %}
 {%- endset %}
 {%- call macros.course_entry(entry, sections=sections) %}

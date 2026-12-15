@@ -97,18 +97,13 @@ label {
     margin: 0;
   }
 
-  /* The grade of the user in the problem, large next to the Run button, green when full, and
-     orange below it, so the user sees that some points are missing. Without a border, so it does
-     not look like a button */
+  /* The grade of the user in the problem, large next to the Run button, in the color of its
+     level (data-grade-level of site.css), so the user sees when some points are missing. Without
+     a border, so it does not look like a button */
   & > output {
-    color: var(--grade-partial);
     font-size: 1.5rem;
     font-weight: 700;
     line-height: 1.5;
-
-    &[data-full="true"] {
-      color: var(--grade-full);
-    }
   }
 }
 

@@ -1,5 +1,4 @@
 """ Classes for courses, sections, pages, questions, and problems """
-import math
 import os
 import threading
 import flask
@@ -223,7 +222,8 @@ class CourseController:
             # Cards of the courses where the user is enrolled, each one with their section
             'enrolled_courses': enrolled,
             # The total progress of the user in each of those courses, in the section of their
-            # grades, which the course page shows, as {name: percentage}
+            # grades, which the course page shows, as {name: percentage}, without rounding, so it
+            # takes the color of its level (grade_level())
             'progress': {entry['course'].name: CourseController.total_progress(entry['course'],
                 CourseController.section_code_of(entry['course'].name)) for entry in enrolled},
             # Cards of the courses with the open sections where the user may enroll
@@ -251,14 +251,14 @@ class CourseController:
         return flask.render_template('courses.html', it=it)
 
     @staticmethod
-    def total_progress(course, code: str) -> int:
+    def total_progress(course, code: str) -> float:
         ''' Return the progress of the logged user in the course, in the section of the given
         code, the same total that the course page shows: the percentage of the points of its
-        problems and pages that their grades earned, or 0 if they have no points '''
+        problems and pages that their grades earned, or 0 if they have no points. The card of the
+        course rounds it half up, as Math.round() in course.js '''
         progress = weighted_progress(Progress.load(course.name, code),
             CourseController.material_points(course))
-        # Rounded half up, as Math.round() in course.js
-        return math.floor(progress + 0.5) if progress is not None else 0
+        return progress if progress is not None else 0
 
     @staticmethod
     def material_points(course) -> dict:

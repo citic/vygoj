@@ -23,8 +23,9 @@ from content.document import renumber_headings, take_title
 from content.material_cache import MaterialCache
 from content.material_folder import material_path
 from courses.course_section import NO_SECTION_CODE, CourseSection, section_code
-from courses.material_points import (earned_points, normal_points, total_points,
+from courses.material_points import (earned_points, grade_level, normal_points, total_points,
     weighted_progress)
+from courses.section_progress import graded_contents
 from courses.repo_course import parse_courses
 from data_table import Column, fold, join_keys
 from db import is_id
@@ -878,6 +879,30 @@ def test_weighted_progress():
         points) == 62.5
     assert weighted_progress({ 'echo': 100 }, { 'echo': 0 }) is None
     assert weighted_progress({}, {}) is None
+
+@pytest.mark.parametrize('value, level', [(0, 'failed'), (57.49, 'failed'), (57.5, 'borderline'),
+    (67.49, 'borderline'), (67.5, 'passed'), (99.99, 'passed'), (100, 'complete'),
+    (100.5, 'complete')])
+def test_grade_levels(value, level):
+    """ Grades take the color of their level: failed below 57.5, borderline below 67.5, passed
+    below 100, and complete from 100, also when a grade near 100 shows 100 rounded """
+    assert grade_level(value) == level
+
+def test_graded_contents_of_a_section():
+    """ The progress of a section has the problems and pages with points, and the units with some
+    of them, numbered as the course page, without the disabled items, which take no numbers """
+    problem = { 'type': 'problem' }
+    units = parse_courses({ 'c': { 'type': 'course', 'name': 'CI0001', 'contents': [
+        { 'type': '_problem', 'folder': 'hidden' },
+        { 'type': 'section', 'name': 'one', 'title': 'One', 'contents': [
+            { **problem, 'folder': 'a', 'title': 'A' }, { 'type': 'page', 'file': 'notes.adoc' },
+            { 'type': 'section', 'name': 'deep', 'contents': [{ **problem, 'folder': 'b' }] }] },
+        { 'type': 'section', 'name': 'empty', 'contents': [{ **problem, 'folder': 'c' }] },
+    ] } }, '')[0]['CI0001'].contents
+    contents = graded_contents(units, { 'a': 2, 'notes': 0, 'b': 1.5, 'c': 0 })
+    assert [(row['number'], row['title'], row['type'], row['level'], row.get('points'))
+        for row in contents] == [('1', 'One', 'section', 3, None), ('1.1', 'A', 'problem', 4, 2),
+        ('1.3', 'deep', 'section', 4, None), ('1.3.1', 'b', 'problem', 5, 1.5)]
 
 def test_points_as_the_course_page_shows_them():
     """ Points are integers when they are one, with two decimals at most, and the total of a

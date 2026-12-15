@@ -60,12 +60,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
     solutions of its students, and `Enrollment` (`enrollments`: one section per course and user).
   - `section_controller.py`: `SectionForm` and `SectionController`, the form where professors
-    offer a course in new sections (several numbers at once) and edit one
-    (`templates/section.html`, with `static/js/section/section.js`; the fields of the code of a
+    offer a course in new sections (several numbers at once), the page of a section for its
+    professor (`templates/section.html`), with the progress of its students and its form in two
+    tabs (`static/js/section/section-page.js` and `section.js`; the fields of the code of a
     section with students are read only), the update of a section to the last pull, confirmed
     first when the changes of its pages affect answers of its students
-    (`templates/section_update.html`, `pages/page_changes.py`), and the enrollment in open
+    (`templates/section_update.html`, `pages/page_changes.py`), which goes back to the home page
+    or to the page of the section (`return_to=section`), and the enrollment in open
     sections (from their start date, password limited as logins).
+  - `section_progress.py`: `section_progress()`, the progress of the students of a section that
+    its page shows: the units and graded materials of the version of the course of the section,
+    numbered as the course page (`graded_contents()`), and its students with their grades, which
+    `static/js/section/progress-table.js` shows in a table (see "Page of a section" in
+    `design/readme.adoc`).
   - `course_config.py`: `CourseConfig(ConfigFile)`, the file of the root of a repo with its
     courses, which may include the file of each course (`{"include": "courses/progra1.yaml"}`,
     paths relative to the root, one level, `MAX_INCLUDES` files and `MAX_SIZE` bytes in all); the
@@ -73,8 +80,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`include_errors`).
   - `material_points.py`: the points of the problems and pages of each version of a course
     (`course_points()`, kept while the cache of courses keeps the version), which the course page
-    shows, and `weighted_progress()`, the progress weighed by them, as `course.js` computes it
-    (see "Grades and progress" in `design/readme.adoc`). Problems are counted without loading
+    shows, `weighted_progress()`, the progress weighed by them, as `course.js` computes it, and
+    `grade_level()`, the level of a grade (`GRADE_LEVELS`, the same as `static/js/progress.js`),
+    whose color the pages show it in (see "Grades and progress" in `design/readme.adoc`). Problems are counted without loading
     them, pages are loaded (`PageLoader.load()`).
 - `src/problems/`: package with the programming problems (imported as
   `problems.problem_loader`...).

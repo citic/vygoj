@@ -252,6 +252,21 @@ class Progress(db.Model):
                 Progress.section_code == section_code, Progress.evaluation == evaluation))
         return round(grade, 2) if grade is not None else None
 
+    @staticmethod
+    def of_users(course: str, section_code: str, user_ids: list) -> dict:
+        """ Return the grades of the given users in the given course, in the section of the given
+        code, as {user id: {evaluation: grade}}, with two decimals, as load() does. Users without
+        grades are not in it. The professor of a section sees them (section_progress.py) """
+        if not user_ids:
+            return {}
+        rows = db.session.execute(db.select(Progress.user_id, Progress.evaluation, Progress.grade)
+            .filter(Progress.course == course, Progress.section_code == section_code,
+                Progress.user_id.in_(user_ids)))
+        grades = {}
+        for user_id, evaluation, grade in rows:
+            grades.setdefault(user_id, {})[evaluation] = round(grade, 2)
+        return grades
+
 # Failed logins are counted during this time. When a limit is reached, logins are rejected until
 # the oldest failures are older than this
 LOGIN_WINDOW = datetime.timedelta(minutes=15)
