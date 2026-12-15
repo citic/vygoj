@@ -821,14 +821,20 @@ LIMIT = conftest.app.config['MAX_SOLUTION_TESTS']
     ({ 'minSolutionTests': 6, 'maxSolutionTests': 5 }, {}, True, (5, 5, 1),
         ['required_solution_tests']),
     ({ 'minSolutionTests': 2 }, {}, False, (0, LIMIT, 1), ['solution_tests_without_tests']),
-    # The catalog of the course may set them without checks
+    # 0 compares none of the test cases of users, so none is required
+    ({ 'maxSolutionTests': 0 }, {}, True, (0, 0, 1), []),
+    ({ 'minSolutionTests': 2, 'maxSolutionTests': 0 }, {}, True, (0, 0, 1),
+        ['required_solution_tests']),
+    # The catalog of the course may set them without checks, and invalid ones take their default
     ({ 'minSolutionTests': '2', 'maxSolutionTests': -1, 'solutionTestPoints': [1] }, {}, True,
         (0, LIMIT, 1), []),
+    ({ 'maxSolutionTests': False }, {}, True, (0, LIMIT, 1), []),
 ])
 def test_choose_solution_tests(fields, default, has_tests, expected, codes):
-    """ A problem takes up to MAX_SOLUTION_TESTS test cases of each user, requires no more than it
-    takes, and only if it has test cases, and each required one has the points of its default
-    test case, if more than 0, or else 1. Values that cannot be used get a warning """
+    """ A problem takes up to MAX_SOLUTION_TESTS test cases of each user, or compares none of them
+    (0), requires no more than it takes, and only if it has test cases, and each required one has
+    the points of its default test case, if more than 0, or else 1. Values that cannot be used get
+    a warning """
     config = ProblemConfig(None)
     config.filename = 'info.yaml'
     if default:
@@ -841,16 +847,23 @@ def test_choose_solution_tests(fields, default, has_tests, expected, codes):
     assert [code for code, _ in config.warnings] == codes
 
 def test_problem_config_of_solution_test_cases():
-    """ The fields of the test cases of the users are integers from 0, from 1 for the most, and
-    points more than 0 """
+    """ The fields of the test cases of the users are integers from 0, and points more than 0.
+    A problem keeps a most of 0 from its configuration file, which compares none of them, and
+    reads a missing one as the limit of the judge (None) """
     config = ProblemConfig(None)
     assert config.interpret({ 'minSolutionTests': 2, 'maxSolutionTests': 5,
         'solutionTestPoints': 0.5 }) == { 'minSolutionTests': 2, 'maxSolutionTests': 5,
         'solutionTestPoints': 0.5 }
-    assert not config.interpret({ 'minSolutionTests': -1, 'maxSolutionTests': 0,
+    assert not config.interpret({ 'minSolutionTests': -1, 'maxSolutionTests': -1,
         'solutionTestPoints': 0 })
-    assert [params['kind'] for _, params in config.warnings] == ['count', 'positive_count',
+    assert [params['kind'] for _, params in config.warnings] == ['count', 'count',
         'positive_points']
+    problem = vyg.Problem({ 'maxSolutionTests': 5, 'minThreads': 2 }, None)
+    problem.merge(config.interpret({ 'maxSolutionTests': 0, 'minThreads': 0 }))
+    assert (problem.maxSolutionTests, problem.minThreads) == (0, 2)
+    problem.merge({})
+    assert problem.maxSolutionTests == 0
+    assert vyg.Problem({}, None).maxSolutionTests is None
 
 def test_weighted_progress():
     """ The progress is the percentage of the points of the problems that their grades earned:

@@ -1286,9 +1286,23 @@ class ProblemManager {
   }
 
   // Returns the most test cases that the user may write: the ones that the problem takes, up to
-  // the limit of the judge
+  // the limit of the judge, which is also the most inputs that they may run in a problem that
+  // compares none (comparesUserTests())
   maxUserTests() {
     return Math.min(this.problem.maxSolutionTests || Infinity, limit('maxSolutionTests'));
+  }
+
+  // True if the judge compares the outputs of the test cases of the user with the expected ones.
+  // A problem with a maxSolutionTests of 0 compares none: the user writes only their arguments
+  // and input, and the server answers their stored ones without expected output nor error
+  comparesUserTests() {
+    return this.problem.maxSolutionTests !== 0;
+  }
+
+  // True if the user edits the expected output and error of the test case at the index of its
+  // tab: only the ones of the user, if the problem compares them
+  editsExpected(index) {
+    return index >= this.problem.tests.length && this.comparesUserTests();
   }
 
   // Returns the test case of the problem or of the user at the index of its tab
@@ -1310,13 +1324,17 @@ class ProblemManager {
     this.editors[1].setValue(test.stdin || hidden);
     this.editors[2].setValue(test.stdout || hidden);
     this.editors[4].setValue(test.stderr || hidden);
-    // Only the test cases of the user can be edited or deleted. The attributes of the editors
-    // make them editable, and give the read-only ones the background of read-only fields
+    // Only the test cases of the user can be edited or deleted, and their expected output and
+    // error only if the problem compares them. The attributes of the editors make them editable,
+    // and give the read-only ones the background of read-only fields
     const mine = index >= this.problem.tests.length;
-    ['args', 'active_test_input', 'active_test_expected_output', 'active_test_expected_error']
+    const expected = this.editsExpected(index);
+    ['args', 'active_test_input']
       .forEach((id) => document.getElementById(id).toggleAttribute('readonly', !mine));
+    ['active_test_expected_output', 'active_test_expected_error']
+      .forEach((id) => document.getElementById(id).toggleAttribute('readonly', !expected));
     ['output_diff', 'error_diff']
-      .forEach((id) => document.getElementById(id).toggleAttribute('original-editable', mine));
+      .forEach((id) => document.getElementById(id).toggleAttribute('original-editable', expected));
     const remove = document.getElementById('delete_test');
     if (remove) {
       remove.disabled = !mine;
@@ -1374,7 +1392,7 @@ class ProblemManager {
           const output = this.editors[user].getValue().trim();
           const wanted = this.editors[expected].getValue().trim();
           const original = (line && test[expectedField]) || (same && wanted && output) || wanted;
-          diff.toggleAttribute('original-editable', mine && !line);
+          diff.toggleAttribute('original-editable', this.editsExpected(index) && !line);
           diff.editor.getOriginalEditor().setValue(original);
           diff.editor.getModifiedEditor().setValue(output);
           const lineNumbers = outputLineNumbers(line);
@@ -1951,9 +1969,12 @@ class ProblemManager {
       const judged = this.problem.tests.length > 0;
       const number = index + 1;
       // A test case of the user that only ran has no verdict, unless it failed
-      const heading = this.unjudged[index] && status === Status.PASSED
-        ? _('Test case %(number)s ran without comparing its outputs: write its expected output or error to compare them', { number })
-        : _('Test case %(number)s verdict: %(status)s', { number, status });
+      let heading = _('Test case %(number)s verdict: %(status)s', { number, status });
+      if (this.unjudged[index] && status === Status.PASSED) {
+        heading = this.comparesUserTests()
+          ? _('Test case %(number)s ran without comparing its outputs: write its expected output or error to compare them', { number })
+          : _('Test case %(number)s ran: this problem does not compare the outputs of your test cases', { number });
+      }
       verdict = [judged && heading, test.message].filter((text) => text).join(': ');
       const seconds = test.wallTime.toFixed(3);
       verdict += verdict ? _('. It took %(seconds)s s', { seconds }) : _('It took %(seconds)s s', { seconds });

@@ -139,9 +139,9 @@
       "minimum": 0
     },
     "maxSolutionTests": {
-      "description": "Most test cases that each student may write. By default, and at most, the limit of the judge (MAX_SOLUTION_TESTS, 32 by default).",
+      "description": "Most test cases that each student may write. By default, and at most, the limit of the judge (MAX_SOLUTION_TESTS, 32 by default). 0 compares none: students write only the arguments and input of theirs, up to that limit, and run them without expected output nor error.",
       "type": "integer",
-      "minimum": 1
+      "minimum": 0
     },
     "solutionTestPoints": {
       "description": "Points of each test case that students must write (minSolutionTests). By default, the points of the default test case of tests, or 1.",

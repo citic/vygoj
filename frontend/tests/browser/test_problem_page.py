@@ -552,6 +552,31 @@ def test_most_test_cases_of_the_student(problem_page: Page, backend):
     expect(problem_page.locator('.test_cases [role="tab"]')).to_have_count(34)
     expect(add).to_be_disabled()
 
+def test_problem_that_compares_no_test_cases_of_the_student(page: Page, professor, course_repo,
+        backend):
+    """ In a problem with a maxSolutionTests of 0, the student adds test cases whose arguments
+    and input they write, but whose expected output and error are read only, also in the left
+    side of the diffs after a run, which only runs them and tells that it does not compare them """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'maxSolutionTests': 0 }) })
+    log_in(page, professor)
+    page.goto('/problem/CI0112/sum')
+    editor_code(page)
+    page.click('#add_test')
+    for part in ('#args', '#active_test_input'):
+        expect(page.locator(part)).not_to_have_attribute('readonly', '')
+    for part in ('#active_test_expected_output', '#active_test_expected_error'):
+        expect(page.locator(part)).to_have_attribute('readonly', '')
+    set_editor_code(page, '5 6\n', 'active_test_input')
+    set_editor_code(page, CODE)
+    run(page)
+    assert backend.submissions[0]['solution']['tests'] == [{ 'stdin': '5 6\n' }]
+    expect(page.locator('.test_cases .mine')).to_have_attribute('data-status', 'ran')
+    expect(page.locator('#test_verdict')).to_contain_text(
+        'Test case 3 ran: this problem does not compare the outputs of your test cases')
+    for diff in ('#output_diff', '#error_diff'):
+        expect(page.locator(diff)).not_to_have_attribute('original-editable', '')
+    expect(page.locator('#add_test')).to_be_enabled()
+
 def test_required_test_cases_of_the_student(page: Page, professor, course_repo, backend):
     """ A problem that requires test cases of the student tells it, takes up to its most, and
     its score and grade count the ones of the student: sum has 3 points, and requires 2 test

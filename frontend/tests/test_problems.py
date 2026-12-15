@@ -905,6 +905,31 @@ def test_most_test_cases_of_users(teaching, backend, course_repo):
     assert (fetch(teaching)['maxSolutionTests'], fetch(teaching)['minSolutionTests']) == (limit,
         limit)
 
+def test_problem_that_compares_no_test_cases_of_users(teaching, backend, course_repo):
+    """ A problem with a maxSolutionTests of 0 compares no test cases of the users: they run up to
+    MAX_SOLUTION_TESTS inputs, a run with an expected output or error is rejected, and the stored
+    ones are answered without them, so the next run saves them without them too """
+    tests = [{ 'stdin': '7 8', 'stdout': '15\n' }, { 'stdin': 'x', 'stderr': 'Invalid input\n' }]
+    assert run(teaching, tests=tests).status_code == 200
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'maxSolutionTests': 0,
+        'minSolutionTests': 2 }) })
+    problem = fetch(teaching)
+    assert problem['maxSolutionTests'] == 0 and 'minSolutionTests' not in problem
+    assert teaching.get('/problem/CI0112/sum/tests').get_json() == [
+        { 'args': '', 'stdin': '7 8', 'stdout': '', 'stderr': '' },
+        { 'args': '', 'stdin': 'x', 'stdout': '', 'stderr': '' }]
+    age_runs()
+    response = run(teaching, tests=tests)
+    assert response.status_code == 400
+    assert 'does not compare the outputs' in response.get_json()['error']
+    assert len(backend.submissions) == 1
+    inputs = [{ 'stdin': str(number) } for number in range(app.config['MAX_SOLUTION_TESTS'])]
+    assert run(teaching, tests=inputs).status_code == 200
+    assert backend.submissions[1]['solution']['tests'] == inputs
+    # Without maxSolutionTests, the page gets the limit of the judge
+    course_repo.commit({ 'intro/sum/vygoj.json': '{}' })
+    assert fetch(teaching)['maxSolutionTests'] == app.config['MAX_SOLUTION_TESTS']
+
 # Versions -----------------------------------------------------------------------------------------
 
 def test_versions(teaching, backend):

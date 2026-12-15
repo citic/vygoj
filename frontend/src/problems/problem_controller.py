@@ -188,19 +188,12 @@ class ProblemController:
             return lang_server_key(message.language)
         # The messages of solution_error() are in English, but the page checks the same sizes
         # before a run, in the language of the user: only other clients get them
-        error = vyg.solution_error(message, app.config['MAX_SOLUTION_FILES'],
+        error = (vyg.solution_error(message, app.config['MAX_SOLUTION_FILES'],
             app.config['MAX_SOLUTION_FILE_SIZE'], app.config['MAX_SOLUTION_SIZE'],
             app.config['MAX_SOLUTION_TESTS']) or problem_error(problem)
+            or user_tests_error(problem, message))
         if error:
             return ProblemController.error_response(error, 400)
-        # The page lets students write no more test cases than the problem takes
-        most = max_solution_tests(problem)
-        if isinstance(message.tests, list) and len(message.tests) > most:
-            return ProblemController.error_response(gettext('This problem takes at most '
-                '%(count)s test cases of yours', count=most), 400)
-        # Only the fields of the test cases that the student repo keeps and the backend runs
-        if message.tests is not None:
-            message.tests = check_tests(message.tests)
         return ProblemController.judge_solution(problem, message, arrived, section_code)
 
     @staticmethod
@@ -235,6 +228,9 @@ class ProblemController:
         visible ones are cut to excerpts (client_tests()). The initial code has the files of the
         enabled languages, and the ones without initial code get their default code """
         client_dict = vyg.to_dict(problem)
+        # Its 0 is a value, which vyg.to_dict() omits: a missing one is the limit of the judge
+        if problem.maxSolutionTests is not None:
+            client_dict['maxSolutionTests'] = problem.maxSolutionTests
         default_code = ProblemLoader.default_code()
         initial_code = { language: files for language in problem.languages
             if (files := problem.initialCodeFor.get(language) or default_code.get(language)) }
@@ -625,10 +621,34 @@ def passed(test_result) -> bool:
     return (isinstance(test_result, dict)
         and test_result.get('status', vyg.Status.PASSED.value) == vyg.Status.PASSED)
 
+def user_tests_error(problem: vyg.Problem, message: vyg.Message) -> str:
+    """ Return why the problem does not take the test cases that the user wrote, in the message
+    that vyg.solution_error() checked, or an empty text if it takes them, and leave in the message
+    only their fields that the student repo keeps and the backend runs (check_tests()). The page
+    sends no more than the problem takes, and only inputs if it compares none """
+    if not isinstance(message.tests, list):
+        return ''
+    most = max_solution_tests(problem)
+    if len(message.tests) > most:
+        return gettext('This problem takes at most %(count)s test cases of yours', count=most)
+    message.tests = check_tests(message.tests)
+    if not compares_solution_tests(problem) and any(test['stdout'] or test['stderr']
+            for test in message.tests or []):
+        return gettext('This problem does not compare the outputs of your test cases: write them '
+            'without expected output nor error')
+    return ''
+
 def max_solution_tests(problem: vyg.Problem) -> int:
     """ Return the most test cases that a student may write for the problem: the effective one
-    of its load (ProblemLoader.choose_solution_tests()), or the limit of the judge """
+    of its load (ProblemLoader.choose_solution_tests()), or the limit of the judge if the problem
+    compares none, whose students may run that many inputs """
     return problem.maxSolutionTests or app.config['MAX_SOLUTION_TESTS']
+
+def compares_solution_tests(problem: vyg.Problem) -> bool:
+    """ True if the judge compares the outputs of the test cases that the students of the
+    problem write with the expected ones. A maxSolutionTests of 0 compares none: students write
+    only their arguments and input, and the backend runs them without comparing their outputs """
+    return problem.maxSolutionTests != 0
 
 def solution_test_credit(problem: vyg.Problem, tests: list, results: list) -> int:
     """ Return how many of the test cases that the students of the problem must write
@@ -749,6 +769,10 @@ def user_tests(course_name: str, problem_name: str):
     except (GitError, OSError, ValueError):
         app.logger.exception('could not read the test cases of %s/%s', course_name, problem_name)
         tests = []
+    # The ones kept before the problem compared none lose their expected outputs and errors, as
+    # the next run does in the repo, whose history keeps them
+    if not compares_solution_tests(problem):
+        tests = [{ **test, 'stdout': '', 'stderr': '' } for test in tests]
     # A run may change them, so the browser asks for them every time
     return flask.jsonify(tests), 200, { 'Cache-Control': 'no-store' }
 

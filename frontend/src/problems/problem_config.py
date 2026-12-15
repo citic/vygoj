@@ -63,12 +63,6 @@ def _count(value):
         raise ValueError(value)
     return value
 
-def _positive_count(value):
-    """ Return the value if it is an integer from 1. Raise ValueError otherwise """
-    if _integer(value) < 1:
-        raise ValueError(value)
-    return value
-
 def _number(value):
     """ Return the value if it is a finite integer or real number. Raise ValueError otherwise """
     # JSON of Python and YAML accept NaN and the infinities, and integers too large for a float.
@@ -202,7 +196,7 @@ PROBLEM_FIELDS = {
     'overdue_policy': ('overdue_policy', _choice('hidden', 'disabled', 'half')),
     # Test cases that students write (ProblemLoader.choose_solution_tests())
     'minSolutionTests': ('count', _count),
-    'maxSolutionTests': ('positive_count', _positive_count),
+    'maxSolutionTests': ('count', _count),
     'solutionTestPoints': ('positive_points', _positive_points),
     # Information of the problem for its information panel
     'authors': ('names', _names),
@@ -234,8 +228,9 @@ TEST_FIELDS = {
 INFO_FIELDS = ('authors', 'concepts', 'creation_date', 'recommended_time', 'average_time')
 INFO_TEST_FIELDS = ('difficulty', 'description')
 
-# Fields of the test cases that students write
-SOLUTION_TEST_FIELDS = ('minSolutionTests', 'maxSolutionTests', 'solutionTestPoints')
+# Fields of the test cases that students write, with the value that they take when they are
+# missing or not valid (vyg.Problem)
+SOLUTION_TEST_FIELDS = { 'minSolutionTests': 0, 'maxSolutionTests': None, 'solutionTestPoints': 0 }
 
 # Fields that the course sets: the folder of a problem cannot change its name, place, or type
 FIXED_FIELDS = ('type', 'folder', 'name', 'contents')

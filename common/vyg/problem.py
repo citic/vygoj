@@ -10,6 +10,9 @@ from vyg.testcase import TestCase
 # A data model with an attribute for each field of its JSON, not a class with behavior
 class Problem(Activity, material_type='problem'): # pylint: disable=too-many-instance-attributes
     """ Represents a programming problem with statement, source code, and test cases """
+    # Fields whose 0 is a value of its own, unlike their missing value (None): merge() copies it
+    ZERO_VALUED = ('maxSolutionTests',)
+
     def __init__(self, json_dict: dict, parent: Material):
         """ Load the fields of this object from JSON dictionary """
         super().__init__(json_dict, parent)
@@ -19,12 +22,13 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         # An array of test cases
         self.tests = Problem.load_tests(json_dict.get('tests', []))
         # Test cases that the student must write, with their expected output or error, which
-        # weigh on the grade, and the most that they may write: 0 means the limit of the judge
-        # (MAX_SOLUTION_TESTS of the frontend). The points of each required one: 0 means the
-        # default points of the test cases of the problem. The frontend sets the effective values
-        # when it loads the problem
+        # weigh on the grade, and the most that they may write: None (missing) means the limit of
+        # the judge (MAX_SOLUTION_TESTS of the frontend), and 0 that the judge compares none:
+        # students only run inputs, without expected outputs nor errors. The points of each
+        # required one: 0 means the default points of the test cases of the problem. The frontend
+        # sets the effective values when it loads the problem
         self.minSolutionTests = json_dict.get('minSolutionTests', 0)
-        self.maxSolutionTests = json_dict.get('maxSolutionTests', 0)
+        self.maxSolutionTests = json_dict.get('maxSolutionTests')
         self.solutionTestPoints = json_dict.get('solutionTestPoints', 0)
         # Initial code of each language, the files that start the solutions of students, which
         # they change as their own: {language: {name: code}}, the main file first, as the files
@@ -91,7 +95,8 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         return isinstance(self.minThreads, (int, float)) and self.minThreads >= 1
 
     def merge(self, json_dict: dict):
-        """ Copy to this problem the non-empty fields of the given JSON dictionary """
+        """ Copy to this problem the non-empty fields of the given JSON dictionary, and the ones
+        whose missing value is None (ZERO_VALUED) that it has, also when they are 0 """
         # Load the fields of this object from JSON dictionary to a new object
         problem = Problem(json_dict, self._parent)
         # Copy the fields from the loaded problem to this problem. Dictionary update does
@@ -99,5 +104,5 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         # Merge non empty properties of problem into self. An object replacement
         # is problematic because self is already referenced by parent material
         for key, value in problem.__dict__.items():
-            if key[0] != '_' and value:
+            if key[0] != '_' and (value or (key in Problem.ZERO_VALUED and key in json_dict)):
                 setattr(self, key, value)

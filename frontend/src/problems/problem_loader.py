@@ -346,18 +346,22 @@ class ProblemLoader:
         """ Set the effective number of test cases that the students of the problem must write
         (minSolutionTests) and may write (maxSolutionTests), and the points of each required one
         (solutionTestPoints), with a warning in the configuration file for the values that cannot
-        be used: students may write up to MAX_SOLUTION_TESTS, they must write no more than they
-        may, and only in problems with test cases (has_tests), whose page has the buttons of
-        their test cases. The points are by default the ones of the default test case of the
-        problem, if more than 0, or else DEFAULT_TEST_POINTS """
+        be used: students may write up to MAX_SOLUTION_TESTS, the default, they must write no more
+        than they may, and only in problems with test cases (has_tests), whose page has the
+        buttons of their test cases. A maxSolutionTests of 0 stays: students only run inputs,
+        which the judge does not compare, and must write none. The points are by default the ones
+        of the default test case of the problem, if more than 0, or else DEFAULT_TEST_POINTS """
         # The catalog of the course may set them too, without the checks of the configuration file
-        for field in SOLUTION_TEST_FIELDS:
-            if getattr(problem, field) and not is_valid(field, getattr(problem, field)):
-                setattr(problem, field, 0)
+        for field, missing in SOLUTION_TEST_FIELDS.items():
+            value = getattr(problem, field)
+            if value is not None and not is_valid(field, value):
+                setattr(problem, field, missing)
         limit = app.config['MAX_SOLUTION_TESTS']
-        if problem.maxSolutionTests > limit:
+        if problem.maxSolutionTests is None:
+            problem.maxSolutionTests = limit
+        elif problem.maxSolutionTests > limit:
             config.warn('too_many_solution_tests', count=limit)
-        problem.maxSolutionTests = min(problem.maxSolutionTests or limit, limit)
+            problem.maxSolutionTests = limit
         if problem.minSolutionTests and not has_tests:
             config.warn('solution_tests_without_tests')
             problem.minSolutionTests = 0

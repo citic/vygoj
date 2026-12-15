@@ -1860,6 +1860,14 @@ msgstr ""
 " su salida esperada o su error esperado para compararlos"
 
 #, python-format
+msgid ""
+"Test case %(number)s ran: this problem does not compare the outputs of "
+"your test cases"
+msgstr ""
+"El caso de prueba %(number)s se ejecutó: este problema no compara las "
+"salidas de sus casos de prueba"
+
+#, python-format
 msgid "Test case %(number)s verdict: %(status)s"
 msgstr "Veredicto del caso de prueba %(number)s: %(status)s"
 
@@ -2561,6 +2569,13 @@ msgstr ""
 
 msgid "This problem cannot be run because its name is not valid"
 msgstr "Este problema no se puede ejecutar porque su nombre no es válido"
+
+msgid ""
+"This problem does not compare the outputs of your test cases: write them "
+"without expected output nor error"
+msgstr ""
+"Este problema no compara las salidas de sus casos de prueba: escríbalos "
+"sin salida esperada ni error esperado"
 
 msgid "This problem has no information yet."
 msgstr "Este problema aún no tiene información."

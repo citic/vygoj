@@ -124,6 +124,7 @@ def test_tools():
     { 'initial': { 'solution.c': { 'editable': '3, 10 : 12' } } },
     { 'minSolutionTests': 2, 'maxSolutionTests': 5, 'solutionTestPoints': 2.5 },
     { 'minSolutionTests': 0 },
+    { 'maxSolutionTests': 0 },
 ])
 def test_valid_problems(fields):
     """ Configurations with the fields of the judge and the metadata are valid """
@@ -165,7 +166,7 @@ def test_valid_problems(fields):
     { 'initial': { 'Solution.java': { 'readonly': '1:3' } } },
     { 'minSolutionTests': -1 },
     { 'minSolutionTests': 1.5 },
-    { 'maxSolutionTests': 0 },
+    { 'maxSolutionTests': -1 },
     { 'solutionTestPoints': 0 },
     { 'solutionTestPoints': '10' },
     { 'solution': { 'tests': { 'min_cases': 2 } } },
