@@ -24,7 +24,7 @@ from repos.disk_space import RepoQuota, disk_low, pack_student_repo
 from repos.git_repo import GitError
 from repos.student_repo import NAME_PATTERN, StudentRepo, check_tests, solution_folder
 from limits import CONSTRAINED_FIELDS, Limits
-from problems.problem_config import INFO_TEST_FIELDS
+from problems.problem_config import INFO_TEST_FIELDS, MAX_DESCRIPTION_LENGTH
 from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
 from problems.problem_version import problem_version
 from runs import JudgeBusy, Run, RunRejected
@@ -104,6 +104,8 @@ class ProblemController:
             'run_timeout': Limits.client_run_timeout(problem),
             # The limits of the solutions, which the page checks before a run
             'limits': { name: app.config[name] for name in CLIENT_LIMITS },
+            # The longest description of a test case of the user, which its field takes
+            'max_description_length': MAX_DESCRIPTION_LENGTH,
             # The quota of the student repo of the logged user, which the page warns about when it
             # is near full or full, so they know that their runs will not be saved
             'quota': RepoQuota.of_user(user.get('email')) if user else None,
@@ -264,15 +266,15 @@ class ProblemController:
         submission = { 'problem': ProblemController.backend_problem(problem, message),
             'solution': backend_solution(problem, message) }
         code_hash = Run.submission_hash(graded_problem(problem, submission['problem']),
-            submission['solution'])
+            described_solution(submission['solution'], message.tests))
         # Cells and data of the activity log of this run
         log_cells = { 'course': course_name, 'material': problem.name, 'type': problem.type }
         run_data = { 'language': message.language }
         # The same code as the last run of this problem gives the same result: answer it without
         # running it, e.g. when the student reloads the page and presses Run again. The hash
         # includes the problem sent to the backend, so the result is not reused if the professor
-        # changed its test cases or the administrator changed the limits, and the test cases or
-        # the input of the student
+        # changed its test cases or the administrator changed the limits, and the test cases (also
+        # their descriptions, which the next run saves) or the input of the student
         repeated = Run.find_repeated(user_id, course_name, problem.name, code_hash)
         if repeated:
             log_run('run_repeated', run_data, repeated, arrived, **log_cells)
@@ -526,20 +528,31 @@ def backend_solution(problem: vyg.Problem, message: vyg.Message) -> dict:
     files, the test cases that the user wrote, which run after the ones of the problem, and, in a
     problem without test cases, the input and arguments of the run. The backend runs them as test
     cases without points, and compares their output only if they have one. Empty fields are
-    omitted """
-    fields = { 'tests': [{ field: text for field, text in test.items() if text }
-        for test in message.tests or ()] }
+    omitted, and so are the descriptions of the test cases, which the backend ignores """
+    fields = { 'tests': [{ field: test[field] for field in vyg.SOLUTION_TEST_FIELDS
+        if test.get(field) } for test in message.tests or ()] }
     if not problem.tests:
         fields.update(stdin=message.stdin, args=message.args)
     return { 'language': message.language, 'files': message.files,
         **{ field: value for field, value in fields.items() if value } }
 
+def described_solution(solution: dict, tests: list | None) -> dict:
+    """ Return the solution sent to the backend (backend_solution()) with the descriptions of the
+    test cases that the user wrote (tests), if any, for the hash of the submission: a run that
+    changes only them is judged again, and saves them in the student repo, instead of answering
+    the stored result of the last one. Without descriptions it is the same solution, so the hash
+    does not change """
+    descriptions = [test.get('description', '') for test in tests or ()]
+    return { **solution, 'descriptions': descriptions } if any(descriptions) else solution
+
 def client_tests(tests: list) -> list:
     """ Return the test cases of a problem for the problem page, as dictionaries: the hidden ones
-    only with their points, and the visible ones with the texts of their files cut to excerpts of
-    up to MAX_EXCERPT_SIZE bytes each, and MAX_PAGE_TESTS_SIZE together (excerpt_sizes()) """
-    dicts = [{ 'hidden': True, 'points': test.points } if test.hidden else vyg.to_dict(test)
-        for test in tests]
+    only with their points and their description, which the professor writes for students, and
+    the visible ones with the texts of their files cut to excerpts of up to MAX_EXCERPT_SIZE bytes
+    each, and MAX_PAGE_TESTS_SIZE together (excerpt_sizes()) """
+    dicts = [{ 'hidden': True, 'points': test.points,
+        **({ 'description': test.description } if test.description else {}) }
+        if test.hidden else vyg.to_dict(test) for test in tests]
     # The texts of a course repo may have lone surrogates, which become ? to measure and cut them
     texts = [(test, field, test[field].encode('utf-8', errors='replace')) for test in dicts
         for field in TEST_TEXTS if test.get(field)]
@@ -716,7 +729,8 @@ def problem_error(problem: vyg.Problem) -> str | None:
 
 def user_tests(course_name: str, problem_name: str):
     """ Answer the test cases that the logged user wrote for the problem, from their student repo,
-    as [{args, stdin, stdout, stderr}, ...] """
+    as [{args, stdin, stdout, stderr, description}, ...], the description only when they wrote
+    one """
     user = flask.session.get('user')
     if not user:
         flask.abort(401)

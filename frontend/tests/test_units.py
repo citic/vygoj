@@ -30,13 +30,13 @@ from data_table import Column, fold, join_keys
 from db import is_id
 from problems.problem_config import ProblemConfig
 from problems.problem_controller import (ProblemController, choose_lang_server, counted_tests,
-    excerpt_sizes, lang_server_http_url, solution_test_credit)
+    described_solution, excerpt_sizes, lang_server_http_url, solution_test_credit)
 from problems.problem_loader import ProblemLoader, memory_size
 from problems.problem_version import problem_location
 from repos.git_repo import check_ssh_url, folder_size, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import folder_of
-from repos.student_repo import check_tests, commit_message
+from repos.student_repo import check_tests, commit_message, yaml_of_tests
 from reports import BACKEND_LIMITS, MAX_REPORT_BYTES, StartCheck, report_severity, report_text
 from runs import Run
 from sanitize import sanitize_html
@@ -639,6 +639,39 @@ def test_check_tests_of_users():
     assert check_tests([{ 'args': '"a b" c' }]) is not None
     assert check_tests([{ 'args': '"a b c' }]) is None
 
+def test_descriptions_of_the_test_cases_of_users():
+    """ A test case of a user keeps its description, what it checks, as a line of up to
+    MAX_DESCRIPTION_LENGTH characters with its spaces collapsed, only when it has one; an invalid
+    description is dropped, not its test case (#212) """
+    parts = { 'args': '', 'stdin': '1', 'stdout': '', 'stderr': '' }
+    assert check_tests([{ 'stdin': '1', 'description': ' Small\n  numbers ' }]) == [{ **parts,
+        'description': 'Small numbers' }]
+    assert check_tests([{ 'stdin': '1', 'description': ' \n ' }]) == [parts]
+    assert check_tests([{ 'stdin': '1', 'description': 'ñ' * 500 }]) == [{ **parts,
+        'description': 'ñ' * 500 }]
+    for invalid in ('x' * 501, ['x'], 5, None):
+        assert check_tests([{ 'stdin': '1', 'description': invalid }]) == [parts]
+
+def test_file_of_the_test_cases_of_users():
+    """ The info.yaml of the test cases of a user has their texts of several lines as literal
+    blocks, without the empty fields, and reads back as the same test cases, also with the
+    characters that a block would change, which are escaped """
+    tests = [{ 'args': '', 'stdin': '5 6\n', 'stdout': '11\n', 'stderr': '',
+        'description': 'Sums to eleven' },
+        { 'args': '"a b" c', 'stdin': '  indented\nx', 'stdout': 'trailing \nspace\n',
+            'stderr': 'a\n\n\n' },
+        { 'args': 'yes', 'stdin': '1', 'stdout': 'tab\there\n',
+            'stderr': 'nel\x85line\u2028sep\u2029p\r\n' },
+        { 'args': '', 'stdin': '\n', 'stdout': '😀 ñ\n', 'stderr': '\ufeffbom\n',
+            'description': '- dash: colon # hash' },
+        { 'args': '', 'stdin': 'null', 'stdout': '', 'stderr': '' }]
+    text = yaml_of_tests(tests)
+    assert text.startswith('tests:\n- stdin: |\n    5 6\n  stdout: |\n    11\n')
+    assert '😀 ñ' in text
+    assert parse(text, 'info.yaml') == { 'tests': [{ field: value
+        for field, value in test.items() if value } for test in tests] }
+    assert check_tests(parse(text, 'info.yaml')['tests']) == tests
+
 def test_commit_message_sanitizes_section_names():
     """ Names of sections in commit messages cannot break their line """
     course_object = vyg.Course(course([{ 'type': 'section', 'folder': 'unit\none/../x',
@@ -908,6 +941,16 @@ def test_submission_hash_of_the_test_cases_of_the_student():
         Run.submission_hash(problem, { **solution, 'stdin': '1' }),
         Run.submission_hash(problem, { **solution, 'files': { 'b.h': '', 'a.c': '' } }) }
     assert len(hashes) == 4
+
+def test_descriptions_change_the_submission():
+    """ The descriptions of the test cases of the student change the hash of the submission, so a
+    run that changes only them is saved, but without descriptions the hash is the one of the
+    solution sent to the backend (#212) """
+    solution = { 'language': 'C', 'files': { 'a.c': '' }, 'tests': [{ 'stdin': '1' }, {}] }
+    assert described_solution(solution, None) == solution
+    assert described_solution(solution, [{ 'stdin': '1' }, { 'description': '' }]) == solution
+    assert described_solution(solution, [{ 'stdin': '1' }, { 'description': 'Empty' }]) == {
+        **solution, 'descriptions': ['', 'Empty'] }
 
 # Activity log -------------------------------------------------------------------------------------
 

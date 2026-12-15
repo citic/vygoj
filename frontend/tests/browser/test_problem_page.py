@@ -1,7 +1,7 @@
 """ The problem page in a browser (static/js/problem/problem.js): the code editor, runs with the
 fake backend and their results, failures, the input of problems without test cases, the files and
-languages of a solution, the test cases of the student, the versions, and the code kept in the
-browser """
+languages of a solution, the descriptions of test cases, the test cases of the student, the
+versions, and the code kept in the browser """
 import json
 
 import pytest
@@ -253,8 +253,8 @@ def test_test_cases_of_the_student(problem_page: Page, backend):
 
 def test_deleting_test_cases_of_the_student(problem_page: Page):
     """ The − button deletes the selected test case of the student, after asking only if any of
-    its parts has text: dismissing the question keeps it """
-    questions, answers = [], [False, True, False]
+    its parts or its description has text: dismissing the question keeps it """
+    questions, answers = [], [False, True, False, False]
     def answer(dialog):
         questions.append(dialog.message)
         if answers.pop(0):
@@ -273,8 +273,8 @@ def test_deleting_test_cases_of_the_student(problem_page: Page):
     set_editor_code(problem_page, '5 6\n', 'active_test_input')
     remove.click()
     expect(tabs).to_have_count(3)
-    assert questions == ['Do you want to delete the test case 3? Its arguments, input, expected '
-        'output, and expected error will be lost.']
+    assert questions == ['Do you want to delete the test case 3? Its description, arguments, '
+        'input, expected output, and expected error will be lost.']
     remove.click()
     expect(tabs).to_have_count(2)
     assert len(questions) == 2
@@ -284,6 +284,50 @@ def test_deleting_test_cases_of_the_student(problem_page: Page):
     remove.click()
     expect(tabs).to_have_count(3)
     assert len(questions) == 3
+    # And so is only a description
+    problem_page.click('#add_test')
+    problem_page.fill('#test_description_field', 'Nothing yet')
+    remove.click()
+    expect(tabs).to_have_count(4)
+    assert len(questions) == 4
+
+def test_descriptions_of_test_cases(page: Page, professor, course_repo, backend):
+    """ The description of a test case of the problem is a text before its parts, also in a
+    hidden one, and nothing without one; the ones of the student are a field, which a run saves,
+    and the backend never gets (#212) """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'tests': { '002': {
+        'hidden': True, 'description': 'Large <b>numbers</b>' } } }) })
+    log_in(page, professor)
+    page.goto('/problem/CI0112/sum')
+    editor_code(page)
+    row = page.locator('.test_editors > .test_description')
+    field = page.locator('#test_description_field')
+    expect(row).to_be_hidden()
+    tabs = page.locator('.test_cases [role="tab"]')
+    tabs.nth(1).click()
+    expect(row).to_be_visible()
+    expect(row.locator('label')).to_have_text('Test case 2:')
+    expect(row.locator('.text')).to_have_text('Large <b>numbers</b>')
+    expect(field).to_be_hidden()
+    page.click('#add_test')
+    expect(row.locator('label')).to_have_text('Test case 3:')
+    expect(row.locator('.text')).to_be_hidden()
+    expect(field).to_be_visible()
+    expect(field).to_have_value('')
+    expect(field).to_have_attribute('placeholder', 'Describe what it checks')
+    field.fill('  Sums   to eleven ')
+    set_editor_code(page, '5 6\n', 'active_test_input')
+    set_editor_code(page, '11\n', 'active_test_expected_output')
+    set_editor_code(page, CODE)
+    tabs.nth(0).click()
+    expect(row).to_be_hidden()
+    run(page)
+    assert backend.submissions[0]['solution']['tests'] == [{ 'stdin': '5 6\n', 'stdout': '11\n' }]
+    page.reload()
+    editor_code(page)
+    expect(page.locator('.test_cases .mine')).to_have_count(1)
+    page.locator('.test_cases .mine').click()
+    expect(field).to_have_value('Sums to eleven')
 
 def test_expected_output_of_the_student_in_the_diff(problem_page: Page, backend):
     """ After a run, the diff takes the place of the expected output, and the student edits the

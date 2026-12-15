@@ -244,10 +244,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`STUDENT_REPO_NAME`), created at login, with a branch per problem and section code
     (`problems/<course>/<section code>/<problem>`) and a commit per run with new code or test
     cases (`save_run()`, which returns the `student_commit` of the log), the test cases that the
-    user writes for each
-    problem (`vygoj.json` of its folder), the versions of the slider of the editor, the
-    last problem of a course (the course page scrolls to it), the `main` branch that merges the
-    problems for copies and pushes, and the origin of the user. It
+    user writes for each problem (`info.yaml` of its folder, `yaml_of_tests()`), the versions of
+    the slider of the editor, the last problem of a course (the course page scrolls to it), the
+    `main` branch that merges the problems for copies and pushes, and the origin of the user. It
     runs git through `subprocess` with plumbing commands and a timeout, and validates names of
     courses, problems, files, section codes, and commits before they become refs or paths (see
     "Student repos"

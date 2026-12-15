@@ -721,6 +721,9 @@ msgstr ""
 msgid "Deleted"
 msgstr "Eliminado"
 
+msgid "Describe what it checks"
+msgstr "Describa qué verifica"
+
 msgid "Description"
 msgstr "Descripción"
 
@@ -761,11 +764,11 @@ msgstr "¿Desea cerrar %(file)s? Su código se borrará."
 
 #, python-format
 msgid ""
-"Do you want to delete the test case %(number)s? Its arguments, input, "
-"expected output, and expected error will be lost."
+"Do you want to delete the test case %(number)s? Its description, "
+"arguments, input, expected output, and expected error will be lost."
 msgstr ""
-"¿Desea eliminar el caso de prueba %(number)s? Se perderán sus argumentos,"
-" su entrada, su salida esperada y su error esperado."
+"¿Desea eliminar el caso de prueba %(number)s? Se perderán su descripción,"
+" sus argumentos, su entrada, su salida esperada y su error esperado."
 
 msgid "Do you want to revert to the initial code?"
 msgstr "¿Desea volver al código inicial?"
@@ -1852,6 +1855,10 @@ msgstr "Caso de prueba %(number)d"
 msgid "Test case %(number)s verdict: %(status)s"
 msgstr "Veredicto del caso de prueba %(number)s: %(status)s"
 
+#, python-format
+msgid "Test case %(number)s:"
+msgstr "Caso de prueba %(number)s:"
+
 msgid "Test cases"
 msgstr "Casos de prueba"
 
@@ -2713,6 +2720,9 @@ msgstr "Advertencias"
 
 msgid "Weeks"
 msgstr "Semanas"
+
+msgid "What this test case of mine checks. The next run saves it"
+msgstr "Qué verifica este caso de prueba mío. La próxima ejecución lo guarda"
 
 msgid "Word wrap"
 msgstr "Ajuste de línea"

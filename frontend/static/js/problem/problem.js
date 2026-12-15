@@ -16,6 +16,9 @@ const FETCH_TIMEOUT = 30000;
 const DEFAULT_RUN_TIMEOUT = 120000;
 // HTTP statuses of the frontend or a proxy when the judge cannot be reached
 const UNREACHABLE_STATUSES = [502, 503, 504];
+// The parts of a test case of the user that the judge runs and checks. Its description is not
+// sent to the judge, and the server bounds it apart
+const TEST_PARTS = ['args', 'stdin', 'stdout', 'stderr'];
 // Side in pixels of the square of the corner handle of an element with CSS resize, about the size
 // that browsers draw it
 const RESIZE_HANDLE_SIZE = 16;
@@ -1173,6 +1176,13 @@ class ProblemManager {
         }
       });
     });
+    // The field of the description edits the one of the selected test case of the user
+    document.getElementById('test_description_field').addEventListener('input', ({ target }) => {
+      const test = this.userTests[this.activeTestCaseIndex - this.problem.tests.length];
+      if (test) {
+        test.description = target.value;
+      }
+    });
     add.addEventListener('click', () => this.addUserTest());
     // A button of a test case that the problem requires adds one too, which takes its place, so
     // the new tab gets the focus
@@ -1198,22 +1208,22 @@ class ProblemManager {
       return;
     }
     this.userTests.push({
-      args: '', stdin: '', stdout: '', stderr: '',
+      args: '', stdin: '', stdout: '', stderr: '', description: '',
     });
     this.showUserTabs();
     this.showTestCase(this.problem.tests.length + this.userTests.length - 1);
   }
 
-  // Deletes the selected test case of the user, after asking if any of its parts has text, and
-  // selects the next one, or else the one before it
+  // Deletes the selected test case of the user, after asking if any of its parts or its
+  // description has text, and selects the next one, or else the one before it
   deleteUserTest() {
     const index = this.activeTestCaseIndex;
     const test = this.userTests[index - this.problem.tests.length];
     if (!test) {
       return;
     }
-    const question = _('Do you want to delete the test case %(number)s? Its arguments, input, expected output, and expected error will be lost.', { number: index + 1 });
-    const parts = ['args', 'stdin', 'stdout', 'stderr'];
+    const question = _('Do you want to delete the test case %(number)s? Its description, arguments, input, expected output, and expected error will be lost.', { number: index + 1 });
+    const parts = [...TEST_PARTS, 'description'];
     // The native dialogs of the browser are enough for a simple confirmation
     // eslint-disable-next-line no-alert
     if (parts.some((part) => String(test[part] ?? '').trim()) && !window.confirm(question)) {
@@ -1306,10 +1316,30 @@ class ProblemManager {
     if (remove) {
       remove.disabled = !mine;
     }
+    this.showDescription(index);
     this.showTestOutput(index);
     // Mark this test case as the selected tab, also when the page selects it
     document.querySelector('.test_cases tab-control').selectedIndex = index;
     saveConfig('test', `${index}`);
+  }
+
+  // Shows the description of the given test case before its parts, what it checks: the text of a
+  // test case of the problem, also of a hidden one, only if it has one, and a field in the ones of
+  // the user, which the next run saves with them. Written as text, never as HTML
+  showDescription(index) {
+    const row = document.querySelector('.test_editors > .test_description');
+    if (!row) {
+      return;
+    }
+    const mine = index >= this.problem.tests.length;
+    const description = this.testAt(index).description ?? '';
+    const [label, text, field] = ['label', '.text', 'input'].map((part) => row.querySelector(part));
+    label.textContent = _('Test case %(number)s:', { number: index + 1 });
+    text.textContent = mine ? '' : description;
+    text.hidden = mine;
+    field.value = mine ? description : '';
+    field.hidden = !mine;
+    row.hidden = !mine && !description;
   }
 
   // Shows the standard output and error of the given test case after a run
@@ -1591,12 +1621,13 @@ class ProblemManager {
     if (tests.length > this.maxUserTests()) {
       return _('This problem takes at most %(count)s test cases of yours: delete some', { count: this.maxUserTests() });
     }
-    const index = tests.findIndex((test) => Object.values(test)
-      .some((text) => utf8Size(text) > fileSize));
+    const index = tests.findIndex((test) => TEST_PARTS
+      .some((part) => utf8Size(test[part] ?? '') > fileSize));
     if (index >= 0) {
       return _('My test case %(number)s is too long: at most %(size)s of arguments, input, expected output, or expected error', { ...formatted, number: index + 1 });
     }
-    const texts = [...Object.values(files), stdin, args, ...tests.flatMap(Object.values)];
+    const texts = [...Object.values(files), stdin, args,
+      ...tests.flatMap((test) => TEST_PARTS.map((part) => test[part] ?? ''))];
     const size = texts.reduce((sum, text) => sum + utf8Size(text), 0);
     if (size > limit('maxSolutionSize')) {
       return _('The solution, its input, and my test cases are too long: at most %(size)s together', { size: formatBytes(limit('maxSolutionSize')) });

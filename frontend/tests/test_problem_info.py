@@ -1,7 +1,10 @@
 """ The information of a problem for the side panel of the problem page and of the course contents
 (#206): the HTML fragment of /problem/<course>/<problem>/info with its facts and test cases, who
-gets it, its values checked and escaped, and the backend, which never gets it. The panel in a
-browser is in browser/test_side_panel.py. See "Information of problems" in design/readme.adoc """
+gets it, its values checked and escaped, and the backend, which never gets it; and the
+descriptions of the test cases of the problem page (#212), also of the hidden ones and of the
+ones of the student, which their student repo keeps. The panel in a browser is in
+browser/test_side_panel.py, and the descriptions in browser/test_problem_page.py. See
+"Information of problems" and "Test cases" in design/readme.adoc """
 import json
 import re
 
@@ -9,7 +12,7 @@ import pytest
 
 import conftest
 import support
-from test_problems import run
+from test_problems import age_runs, fetch, run
 
 app = conftest.app
 
@@ -102,3 +105,41 @@ def test_backend_gets_no_information(teaching, backend, course_repo):
     assert not set(problem) & {'authors', 'concepts', 'creation_date', 'recommended_time',
         'average_time'}
     assert all('difficulty' not in test and 'description' not in test for test in problem['tests'])
+
+# Descriptions of test cases ----------------------------------------------------------------------
+
+def test_descriptions_of_the_test_cases_of_the_problem(teaching, course_repo):
+    """ The problem page gets the descriptions of the test cases of the problem, also of the
+    hidden ones, which keep their input and outputs in the server, and has the field of the ones
+    of the student, as long as the descriptions of the problem """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps(INFO) })
+    tests = fetch(teaching)['tests']
+    assert 'description' not in tests[0]
+    assert tests[1] == { 'hidden': True, 'points': 4, 'description': 'Large <numbers>' }
+    page = teaching.get('/problem/CI0112/sum').text
+    assert re.search(r'<input type="?text"? id="?test_description_field"? maxlength="?500\b', page)
+
+def test_descriptions_of_the_test_cases_of_users(teaching, backend):
+    """ The test cases of a user keep their descriptions in their student repo, and the backend
+    never gets them: a run that changes only them is judged again, so it saves them, and the same
+    run again is answered with the stored result """
+    tests = [{ 'stdin': '7 8', 'stdout': '15\n', 'description': ' Small\n numbers ' },
+        { 'stdin': '1' }]
+    def descriptions():
+        return [test.get('description')
+            for test in teaching.get('/problem/CI0112/sum/tests').get_json()]
+    assert run(teaching, tests=tests).status_code == 200
+    assert backend.submissions[0]['solution']['tests'] == [{ 'stdin': '7 8', 'stdout': '15\n' },
+        { 'stdin': '1' }]
+    assert descriptions() == ['Small numbers', None]
+    age_runs()
+    tests[1]['description'] = 'One number'
+    assert run(teaching, tests=tests).status_code == 200
+    assert len(backend.submissions) == 2 and descriptions() == ['Small numbers', 'One number']
+    assert run(teaching, tests=tests).status_code == 200
+    assert len(backend.submissions) == 2
+    age_runs()
+    for test in tests:
+        del test['description']
+    assert run(teaching, tests=tests).status_code == 200
+    assert len(backend.submissions) == 3 and descriptions() == [None, None]

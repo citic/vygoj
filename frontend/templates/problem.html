@@ -199,6 +199,16 @@
                   of the expected and the user outputs if any of them is on, and another one of the
                   errors #}
               <div id="active_test" class="test_editors" role="tabpanel">
+{%- if tests %}
+                {#- The description of the selected test case, what it checks (problem.js): its
+                    text in the test cases of the problem that have one, and a field in the ones of
+                    the user, which the next run saves with them #}
+                <p class="test_description" hidden>
+                  <label for="test_description_field"></label>
+                  <span class="text"></span>
+                  <input type="text" id="test_description_field" maxlength="{{ it.max_description_length }}" placeholder="{{ _('Describe what it checks') }}" title="{{ _('What this test case of mine checks. The next run saves it') }}" hidden>
+                </p>
+{%- endif %}
                 <fieldset class="input">
                   <legend>{{ _('Input') }}</legend>
                   <div id="active_test_args_wrapper">

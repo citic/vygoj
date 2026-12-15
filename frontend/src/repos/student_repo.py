@@ -15,7 +15,9 @@ solution in each language, told apart by their extensions (solution_extensions()
 names the main file, the first one in the Files line of the message of each commit.
 
 The test cases that the user writes for a problem are in the configuration file of the problem,
-as in course repos: <course>/<section code>/<problem>/vygoj.json, {"tests": [...]}
+as in course repos: <course>/<section code>/<problem>/info.yaml, {tests: [{args, stdin, stdout,
+stderr, description}, ...]}, without the empty fields, and the texts of several lines as literal
+blocks, so they read as the files of a tests folder (yaml_of_tests())
 
 Each problem has a branch problems/<course>/<section code>/<problem> with the linear history of its
 solution, a commit per run with new code or test cases. The trees of its commits hold the full
@@ -24,13 +26,15 @@ which is made when the repo is copied or pushed: its files are the last version 
 solution, so it is the working tree of the copies. The user may push the repo to a remote of their
 own (origin) """
 
-import json
 import os
 import re
 
+import yaml
 from flask import current_app as app
 
 import vyg
+from config_file import ConfigError, parse
+from problems.problem_config import MAX_DESCRIPTION_LENGTH
 from repos.git_repo import COMMIT_PATTERN, GitError, GitRepo, check_ssh_url, user_folder
 
 # Codes of sections (section_code() of courses/course_section.py): year, letter of the term, campus
@@ -50,7 +54,7 @@ RUN_ACTION = 'run'
 # tabs of the editor, which git does not keep: trees sort the files by name
 FILES_LINE = 'Files: '
 # File with the test cases that the user wrote for a problem
-TESTS_FILENAME = 'vygoj.json'
+TESTS_FILENAME = 'info.yaml'
 FILENAME_PATTERN = re.compile(r'[A-Za-z0-9_-]{1,64}\.[a-z0-9]{1,8}')
 # Prefix of the refs of the branches of the problems
 PROBLEMS_REFS = 'refs/heads/problems/'
@@ -86,8 +90,7 @@ class StudentRepo(GitRepo):
         files = { solution_path(folder, name): code for name, code in run.files.items() }
         if run.tests is not None and (run.tests
                 or self.read_tests(course, section_code, problem.name)):
-            files[tests_path(course, section_code, problem.name)] = json.dumps(
-                { 'tests': run.tests }, indent=2) + '\n'
+            files[tests_path(course, section_code, problem.name)] = yaml_of_tests(run.tests)
         return self.commit_files(branch, files,
             [solution_path(folder, name) for name in old_names if name not in run.files],
             f'{commit_message(problem, section_code)}\n\n{FILES_LINE}{" ".join(run.files)}')
@@ -98,11 +101,11 @@ class StudentRepo(GitRepo):
         commit = self.last_commit(problem_branch(course, section_code, problem))
         path = tests_path(course, section_code, problem)
         try:
-            data = json.loads(self.read_file(commit, path)) if commit else {}
+            data = parse(self.read_file(commit, path), TESTS_FILENAME) if commit else {}
         except GitError:
             # The branch has solutions but no test cases yet
             return []
-        except ValueError:
+        except ConfigError:
             data = {}
         tests = check_tests(data.get('tests') if isinstance(data, dict) else None)
         return tests or []
@@ -232,14 +235,50 @@ def tests_path(course: str, section_code: str, problem: str) -> str:
     return f'{problem_folder(course, section_code, problem)}/{TESTS_FILENAME}'
 
 def check_tests(tests) -> list | None:
-    """ Return the test cases that a user wrote, with only the fields of vyg.SOLUTION_TEST_FIELDS,
-    or None if they are not valid with the limits of config.py (MAX_SOLUTION_TESTS and
-    MAX_SOLUTION_FILE_SIZE, vyg.solution_tests_error()). They come from the browser, or from the
-    repo """
+    """ Return the test cases that a user wrote, with only the fields of vyg.SOLUTION_TEST_FIELDS
+    and their description, if any (description_of()), or None if they are not valid with the
+    limits of config.py (MAX_SOLUTION_TESTS and MAX_SOLUTION_FILE_SIZE,
+    vyg.solution_tests_error()). They come from the browser, or from the repo """
     if vyg.solution_tests_error(tests, app.config['MAX_SOLUTION_TESTS'],
             app.config['MAX_SOLUTION_FILE_SIZE']):
         return None
-    return [{ field: test.get(field, '') for field in vyg.SOLUTION_TEST_FIELDS } for test in tests]
+    return [{ **{ field: test.get(field, '') for field in vyg.SOLUTION_TEST_FIELDS },
+        **({ 'description': description } if (description := description_of(test)) else {}) }
+        for test in tests]
+
+class _TestsDumper(yaml.SafeDumper):
+    """ Writes the file of the test cases of a user (yaml_of_tests()) """
+
+def _represent_text(dumper: _TestsDumper, text: str) -> yaml.ScalarNode:
+    """ Return the YAML node of a text of a test case of a user: a literal block if it has several
+    lines (or ends with a line break) of printable characters, which reads as the text, or else the
+    style that PyYAML chooses, e.g. a plain scalar for a line, or a double-quoted one with escapes
+    for the characters that a block would change, such as tabs and the line breaks of Unicode,
+    which the parser of YAML turns into \n """
+    printable = all(character == '\n' or character.isprintable() for character in text)
+    style = '|' if '\n' in text and printable else None
+    return dumper.represent_scalar('tag:yaml.org,2002:str', text, style=style)
+
+_TestsDumper.add_representer(str, _represent_text)
+
+def yaml_of_tests(tests: list) -> str:
+    """ Return the YAML of the file of the test cases of a user (check_tests()), {tests: [...]},
+    with the fields of each one in their order, without the empty ones, and the characters beyond
+    ASCII as they are. parse() reads it back as the same test cases """
+    return yaml.dump({ 'tests': [{ field: text for field, text in test.items() if text }
+        for test in tests] }, Dumper=_TestsDumper, allow_unicode=True, sort_keys=False,
+        default_flow_style=False, width=100)
+
+def description_of(test: dict) -> str:
+    """ Return the description of a test case that a user wrote, what it checks, as a text of one
+    line with its spaces collapsed, as the field of the problem page writes it, or an empty text
+    if it has none, or it is not a text of up to MAX_DESCRIPTION_LENGTH characters. The judge
+    ignores it, so an invalid one is dropped, not the test case """
+    description = test.get('description')
+    if not isinstance(description, str):
+        return ''
+    description = ' '.join(description.split())
+    return description if len(description) <= MAX_DESCRIPTION_LENGTH else ''
 
 def commit_message(problem: vyg.Problem, section_code: str) -> str:
     """ Return the message of the commit of a run of the problem in the section of the given code:
