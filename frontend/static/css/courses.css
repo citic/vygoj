@@ -338,10 +338,14 @@
 }
 
 /* Progress of the students of a section, in its tab: the search at the right above the table, and
-   the table in a frame as the cards, as high and wide as the table: the page scrolls it, while
-   its headers and totals stay in the window. The frame crops the corners of the table to its
-   own (clip, which does not scroll, so the parts of the table stick to the window). Why there is
-   no table, without one */
+   the table in a frame as the cards, as high and wide as the table, up to the width of the page:
+   the page scrolls it, while its headers and totals stay in the window. The frame crops the
+   corners of the table to its own (clip, which does not scroll, so the parts of the table stick
+   to the window). A table wider than the page scrolls sideways in its frame (data-wide, set by
+   progress-table.js), which clips it vertically: Chromium keeps that clip, so the headers of the
+   columns and the totals still stick to the window, while Safari and Firefox turn it into hidden,
+   which scrolls, so they stay at the top and bottom of the table. Why there is no table, without
+   one */
 .student_progress {
   & > .list_search {
     margin-top: 0;
@@ -349,9 +353,14 @@
 
   & > .table_frame {
     width: fit-content;
+    max-width: 100%;
     overflow: clip;
     border: 1px solid var(--card-border);
     border-radius: 0.5rem;
+  }
+
+  & > .table_frame[data-wide] {
+    overflow: auto clip;
   }
 
   & > .table_frame[hidden] {

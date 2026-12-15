@@ -14,14 +14,14 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/progress.js`: grades and progress of students: their levels (`GRADE_LEVELS`, the same as
   `src/courses/material_points.py`), shown in their colors with `data-grade-level` (rules of
   `site.css`), or `UNATTEMPTED`, the gray 0 of a progress where nothing was attempted
-  (`someAttempted()`), their text rounded half up (to two decimals for the averages of the page
-  of a section), and `weightedProgress()`, the progress weighed by the points of the materials,
-  for the course page, the problem page, and the page of a section.
+  (`someAttempted()`), their text rounded half up (to two decimals for the totals and averages
+  of the page of a section), and `weightedProgress()`, the progress weighed by the points of the
+  materials, for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
   new section), `section-page.js`, its tabs (Students and Settings, chosen by the fragment of the
   URL), and `progress-table.js` (`ProgressTable`), the table of the progress of its students,
-  which the professor transposes, resizes, and filters (see "Page of a section" in
-  `design/readme.adoc`).
+  which the professor transposes, resizes, and filters, and which scrolls sideways in its frame
+  while it is wider than the page (see "Page of a section" in `design/readme.adoc`).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.

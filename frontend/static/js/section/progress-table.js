@@ -16,13 +16,14 @@ const DEFAULT_HEADER_WIDTH = 20;
 const DEFAULT_CELL_WIDTH = 6;
 // Room beyond its short label, in em, from which a header shows its long label, cropped if it
 // does not fit: the title of a content after its number, or the full name of a student. The
-// narrowest columns, as wide as an average with its decimals, show only the short ones
+// narrowest columns, as wide as a total or an average with its decimals, show only the short ones
 const LONG_LABEL_ROOM = 3;
 // Steps of the arrow keys on the separators of the columns, in em, and with Shift
 const KEY_STEP = 0.5;
 const BIG_KEY_STEP = 4;
-// Decimals of the averages of the contents, and of the average of the totals of the students
-const AVERAGE_DECIMALS = 2;
+// Decimals of the summaries of the last row and column: the totals of the students, the averages
+// of the contents, and the average of the totals
+const SUMMARY_DECIMALS = 2;
 
 // The average of the values that are not null, as =AVERAGE() of spreadsheets, or null if all are
 function average(values) {
@@ -103,7 +104,7 @@ function summaryHeader(kind, axis = 'column') {
   header.className = kind;
   if (kind === 'total') {
     header.textContent = _('Progress');
-    header.title = _('Progress of each student in the course: the grades of its activities weighed by their points');
+    header.title = _('Progress of each student in the course: the points earned of all the points of its activities');
   } else {
     header.textContent = _('Average');
     header.title = _('Average of the students who attempted each content');
@@ -123,7 +124,7 @@ function gradeCell(grade, classes = [], options = {}) {
 
 // A cell with the average of a content, with its decimals
 function averageCell(grade) {
-  return gradeCell(grade, ['average'], { decimals: AVERAGE_DECIMALS });
+  return gradeCell(grade, ['average'], { decimals: SUMMARY_DECIMALS });
 }
 
 // The separator at the end of a header that sets the width of the headers of the rows (axis
@@ -147,11 +148,12 @@ function columnResizer(axis, focusable) {
 // students, whose cells are their grades, empty for the activities that a student has not
 // attempted, and for the units where they attempted none. The grade of a unit weighs the grades
 // of its activities by their points, as the course page does, and so does the progress of each
-// student in the course, the total of each student, in the last row or column, a gray 0 for the
-// ones who attempted nothing; the average of each content, in the other one, is the one of the
-// students who attempted it, with two decimals, as the average of the totals in the corner where
-// both meet, without the students who attempted nothing. The last row has the
-// color of the headers (courses.css). Every grade takes the color of its level (progress.js).
+// student in the course, the points that they earned of all the points of its activities: the
+// total of each student, in the last row or column, a gray 0 for the ones who attempted nothing.
+// The average of each content, in the other one, is the one of the students who attempted it, as
+// the average of the totals in the corner where both meet, without the students who attempted
+// nothing. The totals and averages have two decimals. The last row has the color of the headers
+// (courses.css). Every grade takes the color of its level (progress.js).
 // The kind with more items goes in the rows, unless the professor chose the other one with the
 // button of the corner, and the headers show short labels (the number of a content, the username
 // of a student) or long ones (with the title, the full name) as their width lets, which the
@@ -159,8 +161,8 @@ function columnResizer(axis, focusable) {
 // one are kept in localStorage, by section. The search above the table filters the students and
 // the contents whose texts contain its words
 export default class ProgressTable {
-  // The table, HTMLTableElement, and its frame, which the filter hides when nothing matches,
-  // HTMLElement
+  // The table, HTMLTableElement, and its frame, which the filter hides when nothing matches, and
+  // which scrolls the table sideways while it is wider than the page, HTMLElement
   table;
 
   frame;
@@ -245,6 +247,18 @@ export default class ProgressTable {
     this.table.addEventListener('pointerdown', (event) => this.startResize(event));
     this.table.addEventListener('keydown', (event) => this.resizeWithKeys(event));
     setupPageFilter(this.form, () => this.filter());
+    // The table changes its width when it is resized, transposed, filtered, or shown, and the page
+    // when the window does. Only the table is observed: the frame changes its height when its
+    // scroll bar shows, which would observe it again in the same frame of the page
+    new ResizeObserver(() => this.fitFrame()).observe(this.table);
+    window.addEventListener('resize', () => this.fitFrame());
+  }
+
+  // Lets the frame scroll the table sideways while the table is wider than the page (data-wide of
+  // courses.css), and else keeps it without a scroll container, so its headers stick to the window
+  // in every browser
+  fitFrame() {
+    this.frame.toggleAttribute('data-wide', this.table.offsetWidth > this.frame.clientWidth);
   }
 
   // Computes the grades of every student in every content, their totals, whether they attempted
@@ -268,6 +282,13 @@ export default class ProgressTable {
     this.totals = this.students.map((student) => weightedProgress(materials(student)));
     this.attempted = this.students.map((student) => someAttempted(materials(student)));
     this.averages = this.grades.map((row) => average(row));
+  }
+
+  // A cell with the total of the student of the index, with the decimals of the summaries, gray if
+  // they attempted nothing
+  totalCell(index) {
+    const options = { decimals: SUMMARY_DECIMALS, attempted: this.attempted[index] };
+    return gradeCell(this.totals[index], ['total'], options);
   }
 
   // Reads the orientation and the widths kept for this section, checked: localStorage is not
@@ -337,7 +358,7 @@ export default class ProgressTable {
         this.columnCells[index].push(cell);
       });
       element.append(contentsInRows ? averageCell(this.averages[row.index])
-        : gradeCell(this.totals[row.index], ['total'], { attempted: this.attempted[row.index] }));
+        : this.totalCell(row.index));
       return element;
     });
     const foot = document.createElement('tfoot');
@@ -345,8 +366,7 @@ export default class ProgressTable {
     footRow.append(contentsInRows ? summaryHeader('total', 'row')
       : summaryHeader('average', 'row'));
     this.columnItems.forEach((column, index) => {
-      const cell = contentsInRows
-        ? gradeCell(this.totals[column.index], ['total'], { attempted: this.attempted[column.index] })
+      const cell = contentsInRows ? this.totalCell(column.index)
         : averageCell(this.averages[column.index]);
       footRow.append(cell);
       this.columnCells[index].push(cell);
@@ -355,7 +375,7 @@ export default class ProgressTable {
     // averages meet, as the averages of the contents leave out the students who did not attempt
     // them
     const totals = this.totals.map((total, index) => (this.attempted[index] ? total : null));
-    const options = { decimals: AVERAGE_DECIMALS };
+    const options = { decimals: SUMMARY_DECIMALS };
     footRow.append(gradeCell(average(totals), ['total', 'average'], options));
     this.table.dataset.rows = this.rows;
     this.table.append(head, body, foot);
@@ -409,11 +429,11 @@ export default class ProgressTable {
     const context = document.createElement('canvas').getContext('2d');
     const tableStyle = window.getComputedStyle(this.table);
     this.em = parseFloat(tableStyle.fontSize) || 16;
-    // The widest grade is 100 in bold, as complete, with the decimals of the averages when they
-    // are in the last row. Its digits are measured as zeros: the table shows them as wide as each
+    // The widest grade is 100 in bold, as complete, with the decimals of the totals or averages
+    // of the last row. Its digits are measured as zeros: the table shows them as wide as each
     // other (tabular-nums), and the canvas may measure narrower ones
     context.font = `bold ${tableStyle.fontSize} ${tableStyle.fontFamily}`;
-    const widest = gradeText(100, this.rows === 'students' ? AVERAGE_DECIMALS : 0);
+    const widest = gradeText(100, SUMMARY_DECIMALS);
     this.gradeWidth = context.measureText(widest.replace(/\d/g, '0')).width;
     let header = 0;
     let cell = 0;

@@ -446,9 +446,11 @@ def test_progress_of_the_students_of_a_section(page: Page, professor, student, m
         course_repo):
     """ The table of the progress of a section has the contents in the rows, which are more than
     the students, with the grades in the colors of their levels, empty where a student has not
-    attempted an activity; the unit and the total weigh the grades by points, and the averages
-    count only the students who attempted each content, with two decimals: (57.5 × 3 + 100) / 4 =
-    68.125 for ann, 75 for bob, 71.5625 in average, and 100 for picture, which only ann attempted.
+    attempted an activity; the unit and the total weigh the grades by points, the total is the
+    points earned of all the points, not the average of the grades, and the averages count only
+    the students who attempted each content. The totals and averages have two decimals:
+    (57.5 × 3 + 100) / 4 = 68.125 for ann, 75 for bob, 71.5625 in average, and 100 for picture,
+    which only ann attempted.
     Lines separate every column. The first and last rows share the background of the headers,
     and the rows between them, with their headers and averages, alternate two others """
     assert course_repo
@@ -466,7 +468,7 @@ def test_progress_of_the_students_of_a_section(page: Page, professor, student, m
     expect(rows.nth(1).locator('td')).to_have_text(['58', '100', '78.75'])
     expect(rows.nth(2).locator('td')).to_have_text(['100', '', '100.00'])
     totals = table.locator('tfoot td')
-    expect(totals).to_have_text(['68', '75', '71.56'])
+    expect(totals).to_have_text(['68.13', '75.00', '71.56'])
     expect(rows.nth(1).locator('td').nth(0)).to_have_attribute('data-grade-level', 'borderline')
     expect(rows.nth(1).locator('td').nth(1)).to_have_attribute('data-grade-level', 'complete')
     expect(rows.nth(0).locator('td').nth(0)).to_have_attribute('data-grade-level', 'passed')
@@ -499,7 +501,7 @@ def test_progress_of_students_without_attempts(page: Page, professor, student, m
     expect(rows.nth(1).locator('td')).to_have_text(['58', '100', '', '78.75'])
     expect(rows.nth(2).locator('td')).to_have_text(['100', '', '', '100.00'])
     totals = table.locator('tfoot td')
-    expect(totals).to_have_text(['68', '75', '0', '71.56'])
+    expect(totals).to_have_text(['68.13', '75.00', '0.00', '71.56'])
     expect(totals.nth(2)).to_have_attribute('data-grade-level', 'unattempted')
     expect(totals.nth(3)).to_have_attribute('data-grade-level', 'passed')
     gray = totals.nth(2).evaluate('(cell) => getComputedStyle(cell).color')
@@ -516,7 +518,7 @@ def test_the_page_scrolls_the_progress_of_a_section(page: Page, professor, stude
     log_in(page, professor)
     page.goto(f'/section/{section_id}')
     table = page.locator('#progress_table')
-    expect(table.locator('tfoot td').first).to_have_text('68')
+    expect(table.locator('tfoot td').first).to_have_text('68.13')
     frame = page.locator('#progress_frame')
     assert frame.evaluate('(frame) => frame.scrollHeight <= frame.clientHeight')
     # A window that ends below the headers of the columns, above the last row, which sticks to
@@ -531,6 +533,32 @@ def test_the_page_scrolls_the_progress_of_a_section(page: Page, professor, stude
     page.evaluate(f"window.scrollTo({{ top: {top + 40}, behavior: 'instant' }})")
     assert page.evaluate('window.scrollY') == top + 40
     assert abs(table.locator('thead th').first.bounding_box()['y']) <= 1
+
+def test_a_wide_progress_of_a_section_scrolls_sideways(page: Page, professor, student, make_user,
+        course_repo):
+    """ A table of the progress of a section wider than the page scrolls sideways in its frame,
+    without widening the page, while the headers of its rows stick to the start of the frame and
+    the ones of its columns to the top of the window (in Chromium). In a wide window, the frame
+    does not scroll """
+    assert course_repo
+    section_id = taught_section(student, make_user)
+    log_in(page, professor)
+    page.set_viewport_size({ 'width': 420, 'height': 120 })
+    page.goto(f'/section/{section_id}')
+    table = page.locator('#progress_table')
+    frame = page.locator('#progress_frame')
+    expect(page.locator('#progress_frame[data-wide]')).to_have_count(1)
+    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+    frame.evaluate('(frame) => { frame.scrollLeft = frame.scrollWidth; }')
+    assert frame.evaluate('(frame) => frame.scrollLeft') > 0
+    start = frame.bounding_box()['x']
+    assert abs(table.locator('tbody th').first.bounding_box()['x'] - start) <= 1
+    top = round(table.bounding_box()['y'])
+    page.evaluate(f"window.scrollTo({{ top: {top + 40}, behavior: 'instant' }})")
+    assert page.evaluate('window.scrollY') == top + 40
+    assert abs(table.locator('thead th').first.bounding_box()['y']) <= 1
+    page.set_viewport_size({ 'width': 1280, 'height': 720 })
+    expect(page.locator('#progress_frame[data-wide]')).to_have_count(0)
 
 def test_transpose_and_filter_the_progress_of_a_section(page: Page, professor, student,
         make_user, course_repo):
@@ -552,6 +580,7 @@ def test_transpose_and_filter_the_progress_of_a_section(page: Page, professor, s
     labels = table.locator('thead th[scope="col"] .label')
     expect(labels).to_have_text(['1', '1.1', '1.3'])
     expect(table.locator('tfoot td')).to_have_text(['71.56', '78.75', '100.00', '71.56'])
+    expect(table.locator('tbody td.total')).to_have_text(['68.13', '75.00'])
     resizer = table.locator('thead th .resizer').first
     resizer.focus()
     page.keyboard.press('End')
