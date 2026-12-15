@@ -218,6 +218,10 @@ class ProblemManager {
     this.runButton = null; // HTMLButtonElement
     // The result after running the user code
     this.result = null; // class ExecutionResult instance
+    // Whether each test case of the last run, by the index of its tab, only ran without comparing
+    // its outputs: the ones of the user without an expected output nor error. Taken when the run
+    // was sent, so writing an expected output does not change the result until the next run
+    this.unjudged = []; // Array of boolean
     // True while a run is waiting for its result
     this.running = false; // boolean
     // False while the connection with the frontend or the backend is lost
@@ -1232,6 +1236,7 @@ class ProblemManager {
     this.userTests.splice(index - this.problem.tests.length, 1);
     // The results of the last run go on matching their test cases
     this.result?.results.splice(index, 1);
+    this.unjudged.splice(index, 1);
     const last = this.problem.tests.length + this.userTests.length - 1;
     this.activeTestCaseIndex = Math.min(index, last);
     this.showUserTabs();
@@ -1667,6 +1672,9 @@ class ProblemManager {
     // Disable the Run button while the backend is running the code
     this.running = true;
     this.updateRunButton();
+    // The backend only runs the test cases of the user without an expected output nor error
+    const unjudged = [...this.problem.tests.map(() => false),
+      ...(this.userTests ?? []).map((test) => !(test.stdout || test.stderr))];
     try {
       // Send the code to the backend and wait the result
       this.result = new ExecutionResult(await ProblemManager.sendJson({
@@ -1678,6 +1686,7 @@ class ProblemManager {
         // Not sent until they are loaded, so the server keeps the stored ones
         tests: this.userTests ?? undefined,
       }, ProblemManager.getRunTimeout()));
+      this.unjudged = unjudged;
       // The slider may have moved to a version during the run, and it goes to its end, so the
       // current files come back. They come back first, so the diagnostics of the run are placed
       // on their lines: replacing the code would remove them
@@ -1908,8 +1917,11 @@ class ProblemManager {
       if (test === null) {
         // No status for the button, possible compilation error, no test case were run
         delete button.dataset.status;
+      } else if (test.status !== Status.PASSED) {
+        button.dataset.status = 'failed';
       } else {
-        button.dataset.status = test.status === Status.PASSED ? 'passed' : 'failed';
+        // A test case that only ran did not pass: nothing was compared
+        button.dataset.status = this.unjudged[index] ? 'ran' : 'passed';
       }
       // Updates the standard output/error of the selected test case
       this.showTestOutput(this.activeTestCaseIndex);
@@ -1937,8 +1949,12 @@ class ProblemManager {
       // Runs with the input of the user (problems without test cases) are not judged: they have
       // no verdict, only the message of a failure
       const judged = this.problem.tests.length > 0;
-      verdict = [judged && _('Test case %(number)s verdict: %(status)s', { number: index + 1, status }),
-        test.message].filter((text) => text).join(': ');
+      const number = index + 1;
+      // A test case of the user that only ran has no verdict, unless it failed
+      const heading = this.unjudged[index] && status === Status.PASSED
+        ? _('Test case %(number)s ran without comparing its outputs: write its expected output or error to compare them', { number })
+        : _('Test case %(number)s verdict: %(status)s', { number, status });
+      verdict = [judged && heading, test.message].filter((text) => text).join(': ');
       const seconds = test.wallTime.toFixed(3);
       verdict += verdict ? _('. It took %(seconds)s s', { seconds }) : _('It took %(seconds)s s', { seconds });
       if (test.cpuTime) {

@@ -1852,6 +1852,14 @@ msgid "Test case %(number)d"
 msgstr "Caso de prueba %(number)d"
 
 #, python-format
+msgid ""
+"Test case %(number)s ran without comparing its outputs: write its "
+"expected output or error to compare them"
+msgstr ""
+"El caso de prueba %(number)s se ejecutó sin comparar sus salidas: escriba"
+" su salida esperada o su error esperado para compararlos"
+
+#, python-format
 msgid "Test case %(number)s verdict: %(status)s"
 msgstr "Veredicto del caso de prueba %(number)s: %(status)s"
 

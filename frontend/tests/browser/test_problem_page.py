@@ -1,7 +1,7 @@
 """ The problem page in a browser (static/js/problem/problem.js): the code editor, runs with the
 fake backend and their results, failures, the input of problems without test cases, the files and
-languages of a solution, the descriptions of test cases, the test cases of the student, the
-versions, and the code kept in the browser """
+languages of a solution, the descriptions of test cases, the test cases of the student (also
+the ones that only run), the versions, and the code kept in the browser """
 import json
 
 import pytest
@@ -11,6 +11,7 @@ from playwright.sync_api import Page, expect
 import support
 import vyg
 from browser.helpers import editor_code, log_in, set_editor_code, wait_for_code
+from test_problems import age_runs
 
 CODE = 'int main() { return 0; }\n'
 
@@ -501,6 +502,46 @@ def test_typing_a_test_case_of_the_student(problem_page: Page, backend):
     assert backend.submissions[0]['solution']['tests'] == [{ 'stdin': '5 6', 'stdout': '11' }]
     expect(problem_page.locator('#test_verdict')).to_contain_text('Test case 3 verdict: passed')
     expect(problem_page.locator('#diagnostics_wrapper')).to_be_hidden()
+
+def test_test_cases_of_the_student_that_only_run(problem_page: Page, backend):
+    """ A test case of the student without an expected output nor error only runs: its tab is
+    light blue, not green as a passed one, and its verdict tells to write them, also after the
+    student writes one, until the next run compares them """
+    problem_page.click('#add_test')
+    set_editor_code(problem_page, '5 6\n', 'active_test_input')
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    assert backend.submissions[0]['solution']['tests'] == [{ 'stdin': '5 6\n' }]
+    tab = problem_page.locator('.test_cases .mine')
+    verdict = problem_page.locator('#test_verdict')
+    only_ran = ('Test case 3 ran without comparing its outputs: write its expected output or error '
+        'to compare them')
+    expect(tab).to_have_attribute('data-status', 'ran')
+    expect(verdict).to_contain_text(only_ran)
+    set_editor_code(problem_page, '11\n', 'active_test_expected_output')
+    problem_page.locator('.test_cases [role="tab"]').first.click()
+    tab.click()
+    expect(tab).to_have_attribute('data-status', 'ran')
+    expect(verdict).to_contain_text(only_ran)
+    age_runs()
+    run(problem_page)
+    expect(tab).to_have_attribute('data-status', 'passed')
+    expect(verdict).to_contain_text('Test case 3 verdict: passed')
+
+def test_failed_test_cases_of_the_student_that_only_run(problem_page: Page, backend):
+    """ A test case of the student without an expected output nor error fails as the others when
+    the solution fails, e.g. with an exit code that is not 0 """
+    backend.answer = lambda submission: { 'status': vyg.Status.RUNTIME_ERROR.value, 'results': [
+        { 'status': 'passed', 'wallTime': 0.1 }, { 'status': 'passed', 'wallTime': 0.1 },
+        { 'status': vyg.Status.RUNTIME_ERROR.value, 'message': 'Exit code 1', 'exitCode': 1,
+        'wallTime': 0.1 }] }
+    problem_page.click('#add_test')
+    set_editor_code(problem_page, '5 6\n', 'active_test_input')
+    set_editor_code(problem_page, CODE)
+    run(problem_page)
+    expect(problem_page.locator('.test_cases .mine')).to_have_attribute('data-status', 'failed')
+    expect(problem_page.locator('#test_verdict')).to_contain_text(
+        'Test case 3 verdict: runtimeError: Exit code 1')
 
 def test_most_test_cases_of_the_student(problem_page: Page, backend):
     """ The student adds up to MAX_SOLUTION_TESTS test cases, besides the ones of the problem """

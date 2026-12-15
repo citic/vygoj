@@ -395,7 +395,8 @@ editor-toolbar {
 
 /* After a run, each test case has the color of its result, also the selected one. The ones that
    the user wrote have a purple border and tint, apart from the ones of the problem, and keep the
-   border after a run */
+   border after a run. The ones of the user without an expected output nor error only ran, and
+   are light blue if they did not fail: green would tell that their outputs were right */
 .test_cases [role="tab"] {
   &.mine {
     border: 1px solid var(--user-test);
@@ -414,6 +415,10 @@ editor-toolbar {
   &[data-status="failed"] {
     border-color: var(--error);
     background: color-mix(in srgb, var(--error) 30%, var(--surface));
+  }
+
+  &[data-status="ran"] {
+    background: color-mix(in srgb, var(--info) 20%, var(--surface));
   }
 
   &.mine[data-status] {
