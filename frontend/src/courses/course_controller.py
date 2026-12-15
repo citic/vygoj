@@ -53,7 +53,7 @@ class CourseController:
             return cached
         folder = repo_course.repo.clone().path
         try:
-            course = parse_courses(CourseRepo(folder).read_catalog(commit), folder)[0].get(
+            course = parse_courses(CourseRepo(folder).read_catalog(commit)[0], folder)[0].get(
                 repo_course.name)
         except CloneError:
             app.logger.warning('could not read the courses of %s in %s', folder, commit)

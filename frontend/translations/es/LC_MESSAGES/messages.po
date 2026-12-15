@@ -1759,6 +1759,14 @@ msgstr ""
 "configuración."
 
 #, python-format
+msgid ""
+"Skipped the course %(course)s of %(repo)s, because its configuration file"
+" could not include %(file)s: %(reason)s."
+msgstr ""
+"Se omitió el curso %(course)s de %(repo)s, porque su archivo de "
+"configuración no pudo incluir %(file)s: %(reason)s."
+
+#, python-format
 msgid "Sort by %(column)s"
 msgstr "Ordenar por %(column)s"
 
@@ -3011,6 +3019,13 @@ msgstr "un tiempo como \"1h 30m 0s\""
 msgid "an error occurred, try again later"
 msgstr "ocurrió un error, intente de nuevo más tarde"
 
+msgid ""
+"an include has only the path of a .json or .yaml file of the repository, "
+"relative to its root"
+msgstr ""
+"un include tiene solo la ruta de un archivo .json o .yaml del "
+"repositorio, relativa a su raíz"
+
 msgid "an integer"
 msgstr "un entero"
 
@@ -3074,6 +3089,15 @@ msgstr "%(column)s no válido"
 msgid "invalid message"
 msgstr "mensaje no válido"
 
+msgid "it is not a file, e.g. it is a symbolic link"
+msgstr "no es un archivo, p. ej. es un enlace simbólico"
+
+msgid "it is not an object with a course"
+msgstr "no es un objeto con un curso"
+
+msgid "it is not valid JSON or YAML"
+msgstr "no es JSON ni YAML válido"
+
 msgid "it needs a username and a valid email"
 msgstr "necesita un nombre de usuario y un correo válido"
 
@@ -3109,6 +3133,12 @@ msgstr "esa tarea ya se está ejecutando"
 
 msgid "the URL of the repository is not valid anymore: change it"
 msgstr "el URL del repositorio ya no es válido: cámbielo"
+
+msgid "the configuration file and its included files exceed 1 MiB together"
+msgstr "el archivo de configuración y sus archivos incluidos superan 1 MiB juntos"
+
+msgid "the configuration file includes up to 64 files"
+msgstr "el archivo de configuración incluye hasta 64 archivos"
 
 msgid ""
 "the configuration file of the repository is not a valid JSON or YAML "
@@ -3182,6 +3212,9 @@ msgstr "el repositorio no existe, o la clave SSH no tiene acceso a él"
 
 msgid "the repository has no main branch"
 msgstr "el repositorio no tiene una rama main"
+
+msgid "the repository has no such file"
+msgstr "el repositorio no tiene ese archivo"
 
 msgid ""
 "the repository has no vygoj.json, vygoj.yaml, info.json, or info.yaml "

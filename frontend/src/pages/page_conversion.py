@@ -34,7 +34,7 @@ def prepare_pages(clone: CourseRepo, commit: str, courses: list, deadline: float
     used = set(pages)
     for section_commit in set(clone.section_commits()) - {commit}:
         try:
-            catalog = clone.read_catalog(section_commit)
+            catalog, _ = clone.read_catalog(section_commit)
         except CloneError:
             # A commit without a valid configuration file has no pages
             continue

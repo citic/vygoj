@@ -84,7 +84,7 @@ def prepare(course_repo, deadline: float = None) -> int:
     with app.app_context():
         clone = db.session.get(ProfessorRepo, course_repo.repo_id).clone()
         head = clone.head()
-        courses, _ = parse_courses(clone.read_catalog(head), clone.path)
+        courses, _ = parse_courses(clone.read_catalog(head)[0], clone.path)
         return prepare_pages(clone, head, list(courses.values()),
             time.monotonic() + 60 if deadline is None else deadline)
 

@@ -30,8 +30,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   without session who open a page of a course to the login.
 - `src/config_file.py`: `ConfigFile`, the base class of the configuration files of course repos:
   `load()` finds the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` in a
-  folder of a commit (`GitTree`), reads it bounded, only if it is a regular file, parses it as
-  JSON or as YAML without aliases (only JSON values), and gives the object to `interpret()`,
+  folder of a commit (`GitTree`), reads it bounded (`read_object()`, which also reads the files
+  that the catalog includes), only if it is a regular file, parses it as JSON or as YAML without
+  aliases (only JSON values), and gives the object to `interpret()`,
   which each subclass implements; the values it skips are kept in `warnings`. The questions of
   pages are not in configuration files, but in AsciiDoc (`src/pages/question_reader.py`).
 - `src/courses/`: package with the courses (imported as `courses.repo_course`...).
@@ -64,7 +65,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`templates/section_update.html`, `pages/page_changes.py`), and the enrollment in open
     sections (from their start date, password limited as logins).
   - `course_config.py`: `CourseConfig(ConfigFile)`, the file of the root of a repo with its
-    courses.
+    courses, which may include the file of each course (`{"include": "courses/progra1.yaml"}`,
+    paths relative to the root, one level, `MAX_INCLUDES` files and `MAX_SIZE` bytes in all); the
+    includes that cannot be used leave out their courses, and their errors go to the pull job
+    (`include_errors`).
   - `material_points.py`: the points of the problems and pages of each version of a course
     (`course_points()`, kept while the cache of courses keeps the version), which the course page
     shows, and `weighted_progress()`, the progress weighed by them, as `course.js` computes it

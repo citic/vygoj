@@ -34,7 +34,7 @@ from flask import current_app as app
 from flask.helpers import get_debug_flag
 
 import vyg
-from courses.repo_course import parse_courses, sync_courses
+from courses.repo_course import MAX_REPORTED_NAMES, parse_courses, sync_courses
 from pages.page_conversion import prepare_pages
 from repos.disk_space import delete_expired_zips, disk_low
 from repos.git_repo import JOBS_FOLDER, NICENESS, GitError, jobs_pattern, user_folder
@@ -74,9 +74,9 @@ UP_TO_DATE, PUSHED, CLONED, PULLED = 'up_to_date', 'pushed', 'cloned', 'pulled'
 EMPTY, TOO_BIG, NO_ORIGIN, INVALID_URL, TIMEOUT, INTERRUPTED, FAILED = (
     'empty', 'too_big', 'no_origin', 'invalid_url', 'timeout', 'interrupted', 'failed')
 # Fields of the state of a done job that the page receives, besides its times and message: the
-# expiration of a zip, and the courses found by a pull, with the names that other repos have and
-# the number of courses that are not valid
-RESULT_FIELDS = ('expires', 'courses', 'skipped', 'invalid')
+# expiration of a zip, and the courses found by a pull, with the names that other repos have, the
+# number of courses that are not valid, and the includes of the catalog that could not be used
+RESULT_FIELDS = ('expires', 'courses', 'skipped', 'invalid', 'include_errors')
 # Causes of failed pushes, clones, and pulls, by a text of the error output of git or ssh
 REMOTE_ERRORS = (
     ('Remote branch main not found', 'no_main'),
@@ -316,14 +316,16 @@ class RepoJob:
         repo.store_size(size)
         head = clone.head()
         try:
-            courses, invalid = parse_courses(clone.read_catalog(head), clone.path)
+            catalog, include_errors = clone.read_catalog(head)
+            courses, invalid = parse_courses(catalog, clone.path)
         except CloneError:
             # Without a valid configuration file, the repo has no courses: the ones with sections
             # are hidden
             sync_courses(repo, [], head)
             raise
         skipped = sync_courses(repo, list(courses), head)
-        self.result.update(courses=len(courses) - len(skipped), skipped=skipped, invalid=invalid)
+        self.result.update(courses=len(courses) - len(skipped), skipped=skipped, invalid=invalid,
+            include_errors=include_errors[:MAX_REPORTED_NAMES])
         self.convert_pages(clone, head, list(courses.values()))
         return PULLED if old_commit else CLONED
 

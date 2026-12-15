@@ -62,6 +62,17 @@ const PROFESSOR_REASONS = {
   duplicate_name: _('you have another repository with the same name: rename one of them'),
   too_many: _('you cannot add more repositories'),
 };
+// Why the configuration file of a professor repo could not include the file of a course (#222):
+// MAX_INCLUDES and MAX_SIZE of src/courses/course_config.py
+const INCLUDE_ERRORS = {
+  invalid_include: _('an include has only the path of a .json or .yaml file of the repository, relative to its root'),
+  too_many_includes: _('the configuration file includes up to 64 files'),
+  missing_file: _('the repository has no such file'),
+  not_file: _('it is not a file, e.g. it is a symbolic link'),
+  too_big: _('the configuration file and its included files exceed 1 MiB together'),
+  invalid_file: _('it is not valid JSON or YAML'),
+  not_object: _('it is not an object with a course'),
+};
 const FAILURES = {
   solutions: _('Could not make the zip of your last solutions: %(reason)s.'),
   history: _('Could not make the zip of your solution history: %(reason)s.'),
@@ -515,6 +526,13 @@ class ProfessorRepoPanel {
     if (job.invalid) {
       messages.push({ text: _('Skipped courses of %(repo)s that are not valid in its configuration file: %(count)s.', { repo: folder, count: job.invalid }), category: 'warning' });
     }
+    (job.include_errors ?? []).forEach(({ course, file, error }) => {
+      const reason = INCLUDE_ERRORS[error] ?? INCLUDE_ERRORS.invalid_file;
+      const params = {
+        course, repo: folder, file, reason,
+      };
+      messages.push({ text: _('Skipped the course %(course)s of %(repo)s, because its configuration file could not include %(file)s: %(reason)s.', params), category: 'warning' });
+    });
     return messages;
   }
 

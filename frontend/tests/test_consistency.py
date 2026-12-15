@@ -1,6 +1,7 @@
 """ Parts of the frontend that must agree with others: the shared model of vyg and its copy for the
 browser in static/js/vyg.js (root CLAUDE.md), the languages of VygOJ and their default code, and
-the catalogs of translations with the texts of the interface """
+the catalogs of translations with the texts of the interface, and the limits that scripts
+tell """
 import ast
 import os
 import re
@@ -14,6 +15,8 @@ from babel.messages.pofile import read_po
 import conftest
 import vyg
 from vyg.utils import SOLUTION_FILE_PATTERN
+from config_file import MAX_SIZE
+from courses.course_config import MAX_INCLUDES
 from problems.problem_loader import ProblemLoader
 from repos.student_repo import solution_extensions
 from reports import BACKEND_LIMITS
@@ -68,6 +71,15 @@ def test_limits_of_the_backends():
     defaults = conftest.app.config
     assert { setting: defaults[setting] for setting in BACKEND_LIMITS } == {
         setting: backend[limit] for setting, limit in BACKEND_LIMITS.items() }
+
+def test_limits_of_the_includes():
+    """ The page of the repos of a professor tells the limits of the files that the catalog of a
+    repo includes (#222) """
+    with open(os.path.join(FRONTEND_FOLDER, 'static', 'js', 'user', 'repos.js'),
+            encoding='utf-8') as file:
+        code = file.read()
+    assert f'includes up to {MAX_INCLUDES} files' in code
+    assert MAX_SIZE == 1024 * 1024 and 'exceed 1 MiB together' in code
 
 def test_main_files_have_the_extension_of_their_language():
     """ The default main file of each language has its extension, as the default code """

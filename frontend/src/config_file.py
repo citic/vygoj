@@ -88,6 +88,18 @@ def parse(text: str, filename: str) -> dict:
         raise ConfigError('not_object', file=filename)
     return value
 
+def read_object(tree: GitTree, entry: TreeEntry, filename: str) -> dict:
+    """ Return the object of the configuration file of the entry of the tree, named filename in
+    errors and parsed in the format of its extension. Raise ConfigError if it is larger than
+    MAX_SIZE, or not a valid object """
+    if entry.size > MAX_SIZE:
+        raise ConfigError('too_big', file=filename, size=MAX_SIZE)
+    try:
+        text = tree.read(entry).decode('utf-8')
+    except UnicodeDecodeError as error:
+        raise ConfigError('invalid_file', file=filename, error=str(error)) from error
+    return parse(text, filename)
+
 class ConfigFile(abstract):
     """ A configuration file of a folder of a course repo. load() finds and reads the file, and
     gives its object to interpret(), which subclasses implement for their kind of file. Values that
@@ -96,8 +108,9 @@ class ConfigFile(abstract):
     def __init__(self, tree: GitTree):
         """ tree has the files of the commit of the repo """
         self.tree = tree
-        # Name of the file found by load(), e.g. 'info.yaml', or '' if none
+        # Name of the file found by load(), e.g. 'info.yaml', or '' if none, and its bytes
         self.filename = ''
+        self.size = 0
         # Values skipped by interpret(), as (code, parameters), e.g.
         # ('invalid_field', {'file': 'info.yaml', 'field': 'max_duration', 'kind': 'number'})
         self.warnings = []
@@ -110,18 +123,8 @@ class ConfigFile(abstract):
         if found is None:
             return None
         self.filename, entry = found
-        return self.interpret(self.read(entry))
-
-    def read(self, entry: TreeEntry) -> dict:
-        """ Return the object of the configuration file of the entry. Raise ConfigError if it is
-        too big or not a valid object """
-        if entry.size > MAX_SIZE:
-            raise ConfigError('too_big', file=self.filename, size=MAX_SIZE)
-        try:
-            text = self.tree.read(entry).decode('utf-8')
-        except UnicodeDecodeError as error:
-            raise ConfigError('invalid_file', file=self.filename, error=str(error)) from error
-        return parse(text, self.filename)
+        self.size = entry.size
+        return self.interpret(read_object(self.tree, entry, self.filename))
 
     def warn(self, code: str, **params):
         """ Keep a warning about a value of the file that was skipped """

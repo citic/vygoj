@@ -364,18 +364,21 @@ class CourseRepo(GitRepo):
         shutil.rmtree(self.path)
         shutil.rmtree(self.cache_folder(), ignore_errors=True)
 
-    def read_catalog(self, commit: str) -> dict:
+    def read_catalog(self, commit: str) -> tuple[dict, list]:
         """ Return the courses of the configuration file of the root (courses/course_config.py) in
-        the commit, as {key: course}. Raise CloneError if it has none (no_catalog), or the file is
-        too big or not a valid object (invalid_catalog), ValueError if the commit is not a full
-        hash, or GitError if git fails """
+        the commit, as {key: course}, with the files that it includes, and the errors of the
+        includes that could not be used, whose courses are left out (CourseConfig.include_errors).
+        Raise CloneError if it has none (no_catalog), or the file is too big or not a valid object
+        (invalid_catalog), ValueError if the commit is not a full hash, or GitError if git
+        fails """
+        config = CourseConfig(GitTree(self.path, commit))
         try:
-            catalog = CourseConfig(GitTree(self.path, commit)).load('')
+            catalog = config.load('')
         except ConfigError as error:
             raise CloneError('invalid_catalog') from error
         if catalog is None:
             raise CloneError('no_catalog')
-        return catalog
+        return catalog, config.include_errors
 
 def check_url(url: str) -> str:
     """ Return the URL of a professor repo without surrounding spaces, or the real path of a local

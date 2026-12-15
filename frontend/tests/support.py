@@ -326,7 +326,7 @@ class CourseRepoBuilder:
             repo = db.session.get(ProfessorRepo, self.repo_id)
             clone = repo.clone()
             head = clone.head()
-            courses, _ = parse_courses(clone.read_catalog(head), clone.path)
+            courses, _ = parse_courses(clone.read_catalog(head)[0], clone.path)
             return sync_courses(repo, list(courses), head)
 
     def head(self) -> str:

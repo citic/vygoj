@@ -5,6 +5,7 @@ manage.py as the server does; pulls clone a local repo instead of one of a Git h
 repos", "Repositories section", and "Professor repositories and courses" in design/readme.adoc """
 import datetime
 import io
+import json
 import os
 import pathlib
 import shutil
@@ -463,7 +464,8 @@ def test_clone_and_pull(remote, run_job, data_folder):
     assert repo_size() is None
     assert run_job('prof', 'pull', 1) == 0
     assert job_state() | { 'started': 0, 'finished': 0 } == { 'state': 'done', 'started': 0,
-        'finished': 0, 'message': 'cloned', 'courses': 1, 'skipped': [], 'invalid': 0 }
+        'finished': 0, 'message': 'cloned', 'courses': 1, 'skipped': [], 'invalid': 0,
+        'include_errors': [] }
     clone = data_folder / 'user' / 'prof' / 'courses'
     assert is_bare_repo(str(clone)) and not (clone / 'intro').exists()
     assert support.git(str(clone), 'show', 'main:intro/sum/problem.md') == \
@@ -483,6 +485,23 @@ def test_clone_and_pull(remote, run_job, data_folder):
     assert not (clone / 'passwd').exists()
     with app.app_context():
         assert [course.name for course in RepoCourse.all_courses()] == ['CI0113']
+
+def test_pull_reports_the_includes_that_cannot_be_used(remote, run_job):
+    """ A pull finds the courses of the files that the catalog includes, and reports the ones
+    whose files cannot be used, which are left out (#222) """
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    support.write_files(str(remote), { 'courses/progra1.json': json.dumps(catalog['progra1']),
+        'vygoj.json': json.dumps({ 'progra1': { 'include': 'courses/progra1.json' },
+            'progra2': { 'include': 'courses/progra2.yaml' } }) })
+    support.git(str(remote), 'add', '--all')
+    support.git(str(remote), 'commit', '--quiet', '-m', 'Courses in files')
+    assert run_job('prof', 'pull', 1) == 0
+    pulled = job_state()
+    assert (pulled['courses'], pulled['invalid']) == (1, 0)
+    assert pulled['include_errors'] == [{ 'course': 'progra2', 'file': 'courses/progra2.yaml',
+        'error': 'missing_file' }]
+    with app.app_context():
+        assert [course.name for course in RepoCourse.all_courses()] == ['CI0112']
 
 @pytest.mark.parametrize('change, message', [('size', 'too_big'), ('catalog', 'no_catalog'),
     ('branch', 'no_main')])
