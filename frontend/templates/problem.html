@@ -117,9 +117,9 @@
             <p id="score" hidden>
               {%- set passed %}<span id="passed_test_count">0</span>/<span id="total_test_count">{{ it.problem.tests|length }}</span>{% endset %}
               {%- set points %}<span id="user_points">0</span>/<span id="total_points">{{ it.problem.calculate_total_points() }}</span>{% endset %}
-{%- if it.problem.minSolutionTests %}
+{%- if it.problem.min_solution_tests %}
               {#- The required test cases of the student that earned their points #}
-              {%- set mine %}<span id="solution_test_credit">0</span>/{{ it.problem.minSolutionTests }}{% endset %}
+              {%- set mine %}<span id="solution_test_credit">0</span>/{{ it.problem.min_solution_tests }}{% endset %}
               {{ _('%(passed)s test cases passed, and %(mine)s of yours (%(points)s points)', passed=passed, mine=mine, points=points) }}
 {%- else %}
               {{ _('%(passed)s test cases passed (%(points)s points)', passed=passed, points=points) }}
@@ -140,10 +140,10 @@
           {%- set tests = it.problem.tests %}
           <details class="test_cases" open>
             <summary><h2>{{ _('Test cases') if tests else _('Input and output') }}</h2></summary>
-{%- if tests and it.problem.minSolutionTests %}
+{%- if tests and it.problem.min_solution_tests %}
             {#- The test cases that students must write (ProblemLoader.choose_solution_tests()) #}
-            {%- set test_points = it.problem.solutionTestPoints %}
-            <p class="required_tests">{{ ngettext('Write at least %(num)d test case of yours with its expected output or error, different from the visible ones. It adds %(points)s points, and each test case of yours that fails takes them off.', 'Write at least %(num)d test cases of yours with their expected output or error, different from the visible ones. Each one adds %(points)s points, and each test case of yours that fails takes them off.', it.problem.minSolutionTests, points=test_points|int if test_points == test_points|int else test_points) }}</p>
+            {%- set test_points = it.problem.solution_test_points %}
+            <p class="required_tests">{{ ngettext('Write at least %(num)d test case of yours with its expected output or error, different from the visible ones. It adds %(points)s points, and each test case of yours that fails takes them off.', 'Write at least %(num)d test cases of yours with their expected output or error, different from the visible ones. Each one adds %(points)s points, and each test case of yours that fails takes them off.', it.problem.min_solution_tests, points=test_points|int if test_points == test_points|int else test_points) }}</p>
 {%- endif %}
             <tab-control>
 {%- if tests %}
@@ -157,7 +157,7 @@
   {%- endfor %}
               </div>
 {%- endif %}
-{%- if tests and it.problem.minSolutionTests and it.user %}
+{%- if tests and it.problem.min_solution_tests and it.user %}
               {#- problem.js adds a button after the tabs for each test case that the problem
                   requires of the user and they have not written yet, which adds it #}
               <div class="missing_tests" role="group" aria-label="{{ _('Test cases of mine that are missing') }}" hidden></div>

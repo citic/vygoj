@@ -20,7 +20,7 @@
       "type": "array",
       "items": { "$ref": "#/$defs/language" }
     },
-    "initialCodeFor": {
+    "initial_code_for": {
       "description": "Initial code of each language, {file name: code}, instead of the initial/ folder.",
       "type": "object",
       "propertyNames": { "$ref": "#/$defs/language" },
@@ -38,44 +38,44 @@
         "properties": {
           "editable": {
             "description": "Lines that students may edit, counted from 1, as integer ranges, e.g. '41:46' or '3,10:15,20': the other lines of the file are read only. Write them in quotes: YAML 1.1 reads 41:46 as a number in base 60.",
-            "$ref": "#/$defs/integerRanges"
+            "$ref": "#/$defs/integer_ranges"
           }
         }
       }
     },
-    "minThreads": {
+    "min_threads": {
       "description": "Minimum number of threads that a solution must create, or 'stdin' if the number is the first value of the standard input.",
       "oneOf": [
         { "type": "integer" },
         { "const": "stdin" }
       ]
     },
-    "maxThreads": {
+    "max_threads": {
       "description": "Maximum number of threads that a solution may create.",
       "type": "integer"
     },
-    "allowIndeterminism": {
+    "allow_indeterminism": {
       "description": "Outputs that may differ from the expected ones: 'none', or 'lines' in any order.",
       "enum": ["none", "lines"]
     },
-    "mustContain": {
+    "must_contain": {
       "description": "Texts that the code of a solution must contain.",
       "type": "array",
       "items": { "type": "string" }
     },
-    "minDuration": {
+    "min_duration": {
       "description": "Minimum seconds that each test case must take.",
       "type": "number"
     },
-    "maxDuration": {
+    "max_duration": {
       "description": "Maximum seconds that each test case may take.",
       "type": "number"
     },
-    "maxTotalDuration": {
+    "max_total_duration": {
       "description": "Maximum seconds that all the test cases together may take.",
       "type": "number"
     },
-    "maxOutputSize": {
+    "max_output_size": {
       "description": "Maximum bytes of the outputs of a test case.",
       "type": "number"
     },
@@ -113,14 +113,14 @@
       "oneOf": [
         {
           "type": "array",
-          "items": { "$ref": "#/$defs/completeTest" }
+          "items": { "$ref": "#/$defs/complete_test" }
         },
         {
           "type": "object",
           "propertyNames": {
             "anyOf": [
               { "const": "default" },
-              { "$ref": "#/$defs/integerRanges" }
+              { "$ref": "#/$defs/integer_ranges" }
             ]
           },
           "additionalProperties": {
@@ -133,18 +133,18 @@
         { "type": "null" }
       ]
     },
-    "minSolutionTests": {
-      "description": "Test cases that each student must write, with their expected output or error, different from the visible test cases of the problem: each one that their solution passes adds solutionTestPoints to the problem, and each one that fails takes one off, down to none. 0 by default.",
+    "min_solution_tests": {
+      "description": "Test cases that each student must write, with their expected output or error, different from the visible test cases of the problem: each one that their solution passes adds solution_test_points to the problem, and each one that fails takes one off, down to none. 0 by default.",
       "type": "integer",
       "minimum": 0
     },
-    "maxSolutionTests": {
+    "max_solution_tests": {
       "description": "Most test cases that each student may write. By default, and at most, the limit of the judge (MAX_SOLUTION_TESTS, 32 by default). 0 compares none: students write only the arguments and input of theirs, up to that limit, and run them without expected output nor error.",
       "type": "integer",
       "minimum": 0
     },
-    "solutionTestPoints": {
-      "description": "Points of each test case that students must write (minSolutionTests). By default, the points of the default test case of tests, or 1.",
+    "solution_test_points": {
+      "description": "Points of each test case that students must write (min_solution_tests). By default, the points of the default test case of tests, or 1.",
       "type": "number",
       "exclusiveMinimum": 0,
       "maximum": 1000000
@@ -173,7 +173,7 @@
     },
     "hackerrank_id": {
       "description": "Metadata: id of the problem in HackerRank. A comment, which the judge ignores.",
-      "$ref": "#/$defs/hackerrankId"
+      "$ref": "#/$defs/hackerrank_id"
     },
     "copies": {
       "description": "Metadata: copies of the problem that others made in HackerRank. A comment, which the judge ignores.",
@@ -183,7 +183,7 @@
         "additionalProperties": false,
         "required": ["hackerrank_id"],
         "properties": {
-          "hackerrank_id": { "$ref": "#/$defs/hackerrankId" },
+          "hackerrank_id": { "$ref": "#/$defs/hackerrank_id" },
           "authors": {
             "type": "array",
             "items": { "type": "string", "minLength": 1 }
@@ -251,10 +251,10 @@
           "description": "Whether students cannot see the test case.",
           "type": "boolean"
         },
-        "minThreads": { "type": "integer" },
-        "maxThreads": { "type": "integer" },
-        "minDuration": { "type": "number" },
-        "maxDuration": { "type": "number" },
+        "min_threads": { "type": "integer" },
+        "max_threads": { "type": "integer" },
+        "min_duration": { "type": "number" },
+        "max_duration": { "type": "number" },
         "difficulty": {
           "description": "Difficulty of the test case, the color of its bar in the information panel of the problem.",
           "enum": ["easy", "medium", "hard"]
@@ -266,7 +266,7 @@
         }
       }
     },
-    "completeTest": {
+    "complete_test": {
       "description": "A test case with its expected output.",
       "$ref": "#/$defs/test",
       "required": ["stdout"]
@@ -285,13 +285,13 @@
       "maxItems": 32,
       "items": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" }
     },
-    "integerRanges": {
+    "integer_ranges": {
       "description": "Integers of up to 9 digits separated by commas, each one alone, as a range first:last, both included, or as first: to the end, e.g. '0,1,10:15,88,97:' is 0, 1, 10 to 15, 88, and from 97 on. Up to 1000 characters, in quotes: YAML 1.1 reads 10:15 as a number in base 60.",
       "type": "string",
       "maxLength": 1000,
       "pattern": "^ *[0-9]{1,9} *(: *([0-9]{1,9} *)?)?(, *[0-9]{1,9} *(: *([0-9]{1,9} *)?)?)*$"
     },
-    "hackerrankId": {
+    "hackerrank_id": {
       "type": "integer",
       "minimum": 1
     },

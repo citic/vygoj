@@ -9,9 +9,9 @@ class Status(str, enum.Enum):
     PASSED = 'passed'
     WRONG = 'wrong'
     TIMEOUT = 'timeout'
-    COMPILER_ERROR = 'compilerError'
-    RUNTIME_ERROR = 'runtimeError'
-    INTERNAL_ERROR = 'internalError'
+    COMPILER_ERROR = 'compiler_error'
+    RUNTIME_ERROR = 'runtime_error'
+    INTERNAL_ERROR = 'internal_error'
 
 # Maximum number of allowed execution threads to be created by a user solution
 MAX_THREADS = 2**15

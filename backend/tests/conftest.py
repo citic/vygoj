@@ -113,7 +113,7 @@ def submission(solution, language:str = 'C', tests:list = None, context:dict = N
     if isinstance(solution, str):
         solution = {LANGUAGES[language].source_file: solution}
     body = {
-        'problem': {'languages': [language], 'maxOutputSize': OUTPUT_SIZE,
+        'problem': {'languages': [language], 'max_output_size': OUTPUT_SIZE,
             'tests': [{}] if tests is None else tests, **problem},
         'solution': {'language': language, 'files': solution, **(student or {})},
     }

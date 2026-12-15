@@ -1,5 +1,5 @@
 """ Configuration file of a problem folder: an object with fields of vyg.Problem, e.g.
-{"title": "Dining philosophers", "maxDuration": 2.0, "tools": "helgrind lint"}. The fields of
+{"title": "Dining philosophers", "max_duration": 2.0, "tools": "helgrind lint"}. The fields of
 PROBLEM_FIELDS are checked, and a wrong value is skipped with a warning, without the other fields.
 Fields that set what the problem is in its course (FIXED_FIELDS) are skipped with a warning, and
 other fields are ignored: they are data of other tools, e.g. notes or copies. The information of
@@ -180,24 +180,24 @@ PROBLEM_FIELDS = {
     'title': ('text', _text),
     'statement': ('text', _text),
     'languages': ('texts', _languages),
-    'initialCodeFor': ('initial_code', _initial_code),
-    'minThreads': ('threads', _threads),
-    'maxThreads': ('integer', _integer),
-    'allowIndeterminism': ('none_lines', _choice('none', 'lines')),
-    'mustContain': ('texts', _texts),
-    'minDuration': ('number', _number),
-    'maxDuration': ('number', _number),
-    'maxTotalDuration': ('number', _number),
-    'maxOutputSize': ('number', _number),
+    'initial_code_for': ('initial_code', _initial_code),
+    'min_threads': ('threads', _threads),
+    'max_threads': ('integer', _integer),
+    'allow_indeterminism': ('none_lines', _choice('none', 'lines')),
+    'must_contain': ('texts', _texts),
+    'min_duration': ('number', _number),
+    'max_duration': ('number', _number),
+    'max_total_duration': ('number', _number),
+    'max_output_size': ('number', _number),
     'tools': ('words', _words),
     'start': ('date', _date),
     'finish': ('date', _date),
     'weight': ('number', _number),
     'overdue_policy': ('overdue_policy', _choice('hidden', 'disabled', 'half')),
     # Test cases that students write (ProblemLoader.choose_solution_tests())
-    'minSolutionTests': ('count', _count),
-    'maxSolutionTests': ('count', _count),
-    'solutionTestPoints': ('positive_points', _positive_points),
+    'min_solution_tests': ('count', _count),
+    'max_solution_tests': ('count', _count),
+    'solution_test_points': ('positive_points', _positive_points),
     # Information of the problem for its information panel
     'authors': ('names', _names),
     'concepts': ('names', _names),
@@ -214,10 +214,10 @@ TEST_FIELDS = {
     'stderr': ('text', _text),
     'points': ('points', _points),
     'hidden': ('flag', _flag),
-    'minThreads': ('integer', _integer),
-    'maxThreads': ('integer', _integer),
-    'minDuration': ('number', _number),
-    'maxDuration': ('number', _number),
+    'min_threads': ('integer', _integer),
+    'max_threads': ('integer', _integer),
+    'min_duration': ('number', _number),
+    'max_duration': ('number', _number),
     # Information of the test case for the information panel of the problem
     'difficulty': ('difficulty', _choice(*DIFFICULTIES)),
     'description': ('description', _description),
@@ -230,7 +230,8 @@ INFO_TEST_FIELDS = ('difficulty', 'description')
 
 # Fields of the test cases that students write, with the value that they take when they are
 # missing or not valid (vyg.Problem)
-SOLUTION_TEST_FIELDS = { 'minSolutionTests': 0, 'maxSolutionTests': None, 'solutionTestPoints': 0 }
+SOLUTION_TEST_FIELDS = { 'min_solution_tests': 0, 'max_solution_tests': None,
+    'solution_test_points': 0 }
 
 # Fields that the course sets: the folder of a problem cannot change its name, place, or type
 FIXED_FIELDS = ('type', 'folder', 'name', 'contents')

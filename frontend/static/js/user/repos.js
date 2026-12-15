@@ -267,7 +267,7 @@ class StudentRepoPanel {
 
   // Show the state of the repo. Return whether a job runs
   show(state) {
-    this.originHosts = state.originHosts || [];
+    this.originHosts = state.origin_hosts || [];
     this.info.textContent = StudentRepoPanel.describe(state.info, state.quota);
     this.hasVersions = Boolean(state.info?.commits);
     this.savedOrigin = state.origin || '';
@@ -327,7 +327,7 @@ class StudentRepoPanel {
     const versions = _('%(commits)s versions of %(problems)s problems, the last one on %(time)s.', {
       commits: info.commits,
       problems: info.problems,
-      time: formatTime(info.lastCommit),
+      time: formatTime(info.last_commit),
     });
     if (!quota) {
       return versions;
@@ -581,12 +581,12 @@ class RepoSection {
       this.timer = setTimeout(() => this.load(), POLL_INTERVAL * 5);
       return;
     }
-    this.key.value = state.publicKey || '';
+    this.key.value = state.public_key || '';
     this.copyKey.disabled = !this.key.value;
     const studentRunning = this.student.show(state);
-    const hosts = state.originHosts || [];
-    const professorRepos = state.professorRepos || [];
-    const localOrigins = state.localOrigins || [];
+    const hosts = state.origin_hosts || [];
+    const professorRepos = state.professor_repos || [];
+    const localOrigins = state.local_origins || [];
     const professorRunning = Boolean(this.professor?.show(professorRepos, hosts, localOrigins));
     if (studentRunning || professorRunning) {
       this.timer = setTimeout(() => this.load(), POLL_INTERVAL);

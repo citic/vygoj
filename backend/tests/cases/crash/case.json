@@ -2,7 +2,7 @@
   "description": "Crashes: a write through a null pointer in C, an uncaught exception in C++ and Python, and a failed assertion in Java (it runs with -ea) and Alecci",
   "problem": { "tests": [{ "stdout": "ok\n" }] },
   "expect": {
-    "status": "runtimeError",
-    "tests": [{ "status": "runtimeError", "message": "^Exit code [1-9][0-9]*$" }]
+    "status": "runtime_error",
+    "tests": [{ "status": "runtime_error", "message": "^Exit code [1-9][0-9]*$" }]
   }
 }

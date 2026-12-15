@@ -105,8 +105,8 @@ def passed_result(submission: dict) -> dict:
     solution """
     tests = (len(submission['problem'].get('tests', ())) or 1) + len(
         submission['solution'].get('tests', ()))
-    return { 'status': vyg.Status.PASSED.value, 'passedTestCount': tests,
-        'results': [{ 'status': vyg.Status.PASSED.value, 'wallTime': 0.01 }] * tests }
+    return { 'status': vyg.Status.PASSED.value, 'passed_test_count': tests,
+        'results': [{ 'status': vyg.Status.PASSED.value, 'wall_time': 0.01 }] * tests }
 
 class FakeBackend:
     """ Answers the runs that the frontend sends to its backends, in place of requests.post(), and

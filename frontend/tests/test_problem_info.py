@@ -26,7 +26,7 @@ def fixture_teaching(client, professor, course_repo):
 # Configuration of the problem sum with its information (#206): its second test case is hidden
 INFO = { 'authors': ['Ada Lovelace', '<b>Grace</b>'], 'concepts': ['sums', 'input'],
     'creation_date': '2026-12-05', 'recommended_time': '0h 30m 0s',
-    'average_time': '0h 45m 0s', 'minSolutionTests': 1, 'solutionTestPoints': 2,
+    'average_time': '0h 45m 0s', 'min_solution_tests': 1, 'solution_test_points': 2,
     'tests': { 'default': { 'difficulty': 'easy' }, '002': { 'hidden': True, 'points': 4,
         'difficulty': 'hard', 'description': 'Large <numbers>' } } }
 

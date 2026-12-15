@@ -33,7 +33,7 @@ from users import Progress
 # Fields of a problem that the backend needs to judge a solution, besides its test cases. Others,
 # such as the statement or the initial code, are not sent, so submissions are smaller. The
 # constrained fields are sent with their effective values
-BACKEND_FIELDS = ('allowIndeterminism', 'languages', 'maxThreads', 'minThreads', 'mustContain',
+BACKEND_FIELDS = ('allow_indeterminism', 'languages', 'max_threads', 'min_threads', 'must_contain',
     'name', 'tools') + tuple(CONSTRAINED_FIELDS)
 
 # Actions that the client JavaScript may ask with a POST to a problem
@@ -229,16 +229,16 @@ class ProblemController:
         enabled languages, and the ones without initial code get their default code """
         client_dict = vyg.to_dict(problem)
         # Its 0 is a value, which vyg.to_dict() omits: a missing one is the limit of the judge
-        if problem.maxSolutionTests is not None:
-            client_dict['maxSolutionTests'] = problem.maxSolutionTests
+        if problem.max_solution_tests is not None:
+            client_dict['max_solution_tests'] = problem.max_solution_tests
         default_code = ProblemLoader.default_code()
         initial_code = { language: files for language in problem.languages
-            if (files := problem.initialCodeFor.get(language) or default_code.get(language)) }
+            if (files := problem.initial_code_for.get(language) or default_code.get(language)) }
         # Empty values are omitted, as vyg.to_dict() does
         if initial_code:
-            client_dict['initialCodeFor'] = initial_code
+            client_dict['initial_code_for'] = initial_code
         else:
-            client_dict.pop('initialCodeFor', None)
+            client_dict.pop('initial_code_for', None)
         if 'tests' in client_dict:
             client_dict['tests'] = client_tests(problem.tests)
         return ProblemController.json_response(utf8_json(client_dict))
@@ -414,7 +414,7 @@ class ProblemController:
             return 0
         earned = sum(test.points for test, test_result in zip(problem.tests, results)
             if passed(test_result))
-        earned += problem.solutionTestPoints * solution_test_credit(problem, tests or [],
+        earned += problem.solution_test_points * solution_test_credit(problem, tests or [],
             results[len(problem.tests):])
         # Test cases with negative points could take it out of the range
         return min(max(100 * earned / total, 0), 100)
@@ -439,9 +439,9 @@ class ProblemController:
         # expected outputs. A size of 0 is omitted
         output_size = Limits.shown_output_size(problem_dict,
             [*(message.tests or ()), *([{}] if not problem.tests else [])])
-        problem_dict.pop('maxOutputSize', None)
+        problem_dict.pop('max_output_size', None)
         if output_size:
-            problem_dict['maxOutputSize'] = output_size
+            problem_dict['max_output_size'] = output_size
         return problem_dict
 
     @staticmethod
@@ -466,10 +466,10 @@ class ProblemController:
         Return the ExecutionResult in JSON, as the backend answered it. Raise BackendRejected if
         the backend did not accept the run, JudgeBusy if every backend that was reached had all
         its slots taken, and RequestException if it failed or no backend was reached """
-        # The backend truncates the output of visible test cases to maxOutputSize, and does not
+        # The backend truncates the output of visible test cases to max_output_size, and does not
         # send the output of hidden ones, so large outputs do not travel to the browser
         body = utf8_json({ **submission, 'context': context })
-        # The backend stops the run after maxTotalDuration, so this timeout is not reached
+        # The backend stops the run after max_total_duration, so this timeout is not reached
         timeout = Limits.backend_timeout(submission['problem'])
         busy = False
         unreached = None
@@ -628,7 +628,7 @@ def user_tests_error(problem: vyg.Problem, message: vyg.Message) -> str:
     sends no more than the problem takes, and only inputs if it compares none """
     if not isinstance(message.tests, list):
         return ''
-    most = max_solution_tests(problem)
+    most = solution_tests_limit(problem)
     if len(message.tests) > most:
         return gettext('This problem takes at most %(count)s test cases of yours', count=most)
     message.tests = check_tests(message.tests)
@@ -638,31 +638,31 @@ def user_tests_error(problem: vyg.Problem, message: vyg.Message) -> str:
             'without expected output nor error')
     return ''
 
-def max_solution_tests(problem: vyg.Problem) -> int:
+def solution_tests_limit(problem: vyg.Problem) -> int:
     """ Return the most test cases that a student may write for the problem: the effective one
     of its load (ProblemLoader.choose_solution_tests()), or the limit of the judge if the problem
     compares none, whose students may run that many inputs """
-    return problem.maxSolutionTests or app.config['MAX_SOLUTION_TESTS']
+    return problem.max_solution_tests or app.config['MAX_SOLUTION_TESTS']
 
 def compares_solution_tests(problem: vyg.Problem) -> bool:
     """ True if the judge compares the outputs of the test cases that the students of the
-    problem write with the expected ones. A maxSolutionTests of 0 compares none: students write
+    problem write with the expected ones. A max_solution_tests of 0 compares none: students write
     only their arguments and input, and the backend runs them without comparing their outputs """
-    return problem.maxSolutionTests != 0
+    return problem.max_solution_tests != 0
 
 def solution_test_credit(problem: vyg.Problem, tests: list, results: list) -> int:
     """ Return how many of the test cases that the students of the problem must write
-    (minSolutionTests) earn their points, given the ones that a student wrote, as
+    (min_solution_tests) earn their points, given the ones that a student wrote, as
     [{args, stdin, stdout, stderr}, ...] (check_tests()), and their results in the same order: the
     ones that count (counted_tests()) up to the minimum, less one for each of them that failed,
     down to 0. A test case without a result failed. static/js/problem/problem.js computes the
     same for the score of the problem page """
-    if problem.minSolutionTests <= 0:
+    if problem.min_solution_tests <= 0:
         return 0
     counted = counted_tests(problem, tests)
     failed = sum(1 for index in counted
         if not passed(results[index] if index < len(results) else None))
-    return max(min(len(counted), problem.minSolutionTests) - failed, 0)
+    return max(min(len(counted), problem.min_solution_tests) - failed, 0)
 
 def counted_tests(problem: vyg.Problem, tests: list) -> list:
     """ Return the indexes of the test cases that a student wrote that count for the ones that
@@ -690,10 +690,10 @@ def graded_problem(problem: vyg.Problem, problem_dict: dict) -> dict:
     """ Return the fields of the problem that the backend gets (problem_dict) with the ones that
     grade a run without the backend, the test cases that students must write, so a run repeated
     after a change of them is graded again (Run.submission_hash()) """
-    if problem.minSolutionTests <= 0:
+    if problem.min_solution_tests <= 0:
         return problem_dict
-    return { **problem_dict, 'minSolutionTests': problem.minSolutionTests,
-        'solutionTestPoints': problem.solutionTestPoints }
+    return { **problem_dict, 'min_solution_tests': problem.min_solution_tests,
+        'solution_test_points': problem.solution_test_points }
 
 def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
         arrived: datetime.datetime, section_code: str):

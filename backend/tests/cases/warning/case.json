@@ -2,7 +2,7 @@
   "description": "Compiles with a warning, which is shown in the compiler output, and solves the problem",
   "problem": { "tests": [{ "stdout": "ok\n" }] },
   "expect": {
-    "status": "passed", "compileOutput": "(?i)warning",
+    "status": "passed", "compile_output": "(?i)warning",
     "tests": [{ "status": "passed", "stdout": "^ok$" }]
   }
 }

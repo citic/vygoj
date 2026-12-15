@@ -46,7 +46,7 @@ class TestCaseRunner:
                 for text in (test_case.stdout, test_case.stderr))
         test_result = vyg.TestCaseResult({})
         start = time.monotonic()
-        test_result.stdout, test_result.stderr, test_result.exitCode = (
+        test_result.stdout, test_result.stderr, test_result.exit_code = (
                 self.container.run(cmd, run_limit, input_file, TIME_PREFIX, limits))
         elapsed = time.monotonic() - start
         # Background processes must not interfere with the statistics or the next test cases
@@ -62,14 +62,14 @@ class TestCaseRunner:
             test_result.status = vyg.Status.TIMEOUT
             test_result.message = ('Time limit exceeded' if run_limit >= wall_time_limit
                     else 'Total time limit exceeded')
-        elif (test_result.exitCode != 0 or not test_case.custom and not test_case.stderr.strip()
+        elif (test_result.exit_code != 0 or not test_case.custom and not test_case.stderr.strip()
                 and test_result.stderr and 'ERROR SUMMARY: 0 errors' not in test_result.stderr):
             # If the exit code is not 0, or the solution wrote to stderr when the test case did not
             # expect it (e.g. a sanitizer report), mark the test case as failed. An expected
             # stderr was already compared by _compare_output(), and the stderr of a test case
             # written by the user is only shown
             test_result.status = vyg.Status.RUNTIME_ERROR
-            test_result.message = (f'Exit code {test_result.exitCode}' if test_result.exitCode
+            test_result.message = (f'Exit code {test_result.exit_code}' if test_result.exit_code
                     else 'Unexpected standard error output')
         # Check solution is in time range
         self._check_time_range(test_case, test_result)
@@ -93,9 +93,9 @@ class TestCaseRunner:
     def _timed_out(test_result:vyg.TestCaseResult, wall_time_limit:float) -> bool:
         """ True if `timeout` stopped the solution. A SIGKILL before the limit is a crash, e.g:
             out of memory """
-        return (test_result.exitCode == TIMEOUT_EXIT_CODE or
-                test_result.exitCode == KILLED_EXIT_CODE and
-                test_result.wallTime >= wall_time_limit)
+        return (test_result.exit_code == TIMEOUT_EXIT_CODE or
+                test_result.exit_code == KILLED_EXIT_CODE and
+                test_result.wall_time >= wall_time_limit)
 
     def _compare_output(self, output_type:str, expected_output:str,
                 test_result:vyg.TestCaseResult):
@@ -105,7 +105,7 @@ class TestCaseRunner:
         student_output = getattr(test_result, output_type).strip()
         # Do not consider stderr mismatch if expected stderr is empty (it can be used for debug)
         must_match = output_type == 'stdout' or expected_output != ''
-        if self.submission.problem.allowIndeterminism == 'lines':
+        if self.submission.problem.allow_indeterminism == 'lines':
             # sorted() returns a new list, list.sort() returns None and any output would match
             student_output = sorted(student_output.split('\n'))
             expected_output = sorted(expected_output.split('\n'))
@@ -118,7 +118,7 @@ class TestCaseRunner:
         if test_result.status != vyg.Status.PASSED:
             return
         # Each test case is judged by its own duration, not by the longest one of the run
-        duration = test_result.wallTime # or test_result.cpuTime
+        duration = test_result.wall_time # or test_result.cpu_time
         assert duration >= 0.0
         min_duration = self.submission.min_duration(test_case)
         max_duration = self.submission.wall_time_limit(test_case)
@@ -151,15 +151,15 @@ class TestCaseRunner:
         self.container.kill_processes()
         # The CPU of gdb and its run of the solution is not of the next test case
         self.meter.skip()
-        test_result.threadCount = sum('New Thread' in line for line in stdout.splitlines())
+        test_result.thread_count = sum('New Thread' in line for line in stdout.splitlines())
         min_threads, max_threads = self.submission.thread_range(test_case)
         # If user did not create the asked amount of threads
-        if not min_threads <= test_result.threadCount <= max_threads:
+        if not min_threads <= test_result.thread_count <= max_threads:
             # Mark the test case failed. The proof runs only on passed test cases, which have no
             # message yet
             test_result.status = vyg.Status.RUNTIME_ERROR
             test_result.message = (
-                    f'Invalid amount of secondary threads ({test_result.threadCount})')
+                    f'Invalid amount of secondary threads ({test_result.thread_count})')
 
     def _bound_outputs(self, test_case:vyg.TestCase, test_result:vyg.TestCaseResult):
         """ Remove the outputs of a hidden test case, students must not see what its input made
@@ -170,9 +170,9 @@ class TestCaseRunner:
             # The solution chooses its exit code, its threads, its memory, and its times, so they
             # could tell what it read too. Only whether the exit code was 0 is kept; the status
             # tells a timeout
-            test_result.exitCode = 1 if test_result.exitCode else 0
-            test_result.threadCount = test_result.memory = 0
-            test_result.wallTime = test_result.cpuTime = 0.0
+            test_result.exit_code = 1 if test_result.exit_code else 0
+            test_result.thread_count = test_result.memory = 0
+            test_result.wall_time = test_result.cpu_time = 0.0
             test_result.message = re.sub(r'-?\d+', 'N', test_result.message)
         else:
             for output_type in ('stdout', 'stderr'):
@@ -189,11 +189,11 @@ class TestCaseRunner:
         expected = getattr(test_case, output_type)
         compared = not test_case.custom and (output_type == 'stdout' or expected.strip())
         window = (BoundedOutput.window(output, expected, output_limit) if compared
-                and self.submission.problem.allowIndeterminism != 'lines' else None)
+                and self.submission.problem.allow_indeterminism != 'lines' else None)
         if window:
             line, output, expected = window
-            setattr(test_result, f'{output_type}Line', line)
-            setattr(test_result, f'expected{output_type.capitalize()}', expected)
+            setattr(test_result, f'{output_type}_line', line)
+            setattr(test_result, f'expected_{output_type}', expected)
             setattr(test_result, output_type, output)
         else:
             setattr(test_result, output_type, BoundedOutput.truncate(output, output_limit))

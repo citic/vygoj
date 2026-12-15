@@ -99,7 +99,7 @@ class ConfigFile(abstract):
         # Name of the file found by load(), e.g. 'info.yaml', or '' if none
         self.filename = ''
         # Values skipped by interpret(), as (code, parameters), e.g.
-        # ('invalid_field', {'file': 'info.yaml', 'field': 'maxDuration', 'kind': 'number'})
+        # ('invalid_field', {'file': 'info.yaml', 'field': 'max_duration', 'kind': 'number'})
         self.warnings = []
 
     def load(self, folder: str):

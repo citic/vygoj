@@ -2,9 +2,6 @@
 from vyg.constants import Status
 from vyg.testcase_result import TestCaseResult
 
-# Attributes of this class are shared with JS client code and use the JS name convention
-# pylint: disable=invalid-name
-
 class ExecutionResult:
     """ Result of running student solution against all test cases """
 
@@ -15,16 +12,16 @@ class ExecutionResult:
         # A human-readable verdict emitted by the judge
         self.message = json_dict.get('message', '')
         # Compiler output or null if no output was generated
-        self.compileOutput = json_dict.get('compileOutput', '')
+        self.compile_output = json_dict.get('compile_output', '')
         # Count of passed test cases
-        self.passedTestCount = json_dict.get('passedTestCount', 0)
+        self.passed_test_count = json_dict.get('passed_test_count', 0)
         # Points gained by this solution
         # TODO(jhc): used?
         self.points = json_dict.get('points', 0)
         # Total points (sum of all test cases)
-        self.totalPoints = json_dict.get('totalPoints', 0)
+        self.total_points = json_dict.get('total_points', 0)
         # Wall time of the largest test case
-        self.maxWallTime = json_dict.get('maxWallTime', -1.0)
+        self.max_wall_time = json_dict.get('max_wall_time', -1.0)
         # Results of each test case
         self.results:TestCaseResult = []
         for test_result_json in json_dict.get('results', []):

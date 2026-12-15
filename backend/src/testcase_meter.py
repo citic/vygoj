@@ -62,8 +62,8 @@ class TestCaseMeter:
         else:
             wall_time = 0.0
         # The backend measures some milliseconds more than /usr/bin/time, which starts later
-        test_result.wallTime = min(wall_time, round(elapsed, 2))
-        test_result.cpuTime = self.cpu.test_case_seconds(cpu_stat)
+        test_result.wall_time = min(wall_time, round(elapsed, 2))
+        test_result.cpu_time = self.cpu.test_case_seconds(cpu_stat)
         # /usr/bin/time reports kibibytes, the frontend expects bytes
         test_result.memory = int(TestCaseMeter._parse_stat(MEMORY_PATTERN, time_output)) * 1024
 

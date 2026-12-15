@@ -426,7 +426,7 @@ def test_problem_config_skips_invalid_values():
     """ Values of the wrong type are skipped with a warning, and the others are used """
     config = ProblemConfig(None)
     config.filename = 'vygoj.json'
-    fields = config.interpret({ 'title': 'Sum', 'maxDuration': 'long', 'minDuration': math.nan,
+    fields = config.interpret({ 'title': 'Sum', 'max_duration': 'long', 'min_duration': math.nan,
         'name': 'other', 'tools': ['helgrind', 'lint'], 'languages': ['c', 'rust'],
         'notes': ['ignored'], 'tests': { 'default': { 'points': 2 },
         '004': { 'hidden': True, 'points': 10**7 }, 'x': {}, '5': 'not an object' } })
@@ -747,7 +747,7 @@ def test_grade_weighs_the_points_of_the_test_cases():
     assert grade(result('passed', 'wrong'), [0.5, 1.5]) == 25
     # A test case without a result, e.g. not run before the time limit, did not pass
     assert grade(result('passed'), [1, 1]) == 50
-    assert grade('{"status": "compilerError"}', [1, 1, 1]) == 0
+    assert grade('{"status": "compiler_error"}', [1, 1, 1]) == 0
     # A test case without status passed, as the readers of vyg take it (#184)
     assert grade('{"results": [{}, {"status": "wrong"}]}', [1, 1]) == 50
     with pytest.raises(ValueError):
@@ -779,8 +779,8 @@ def test_grade_with_required_test_cases_of_the_user(statuses, expected):
     10 points up to 2 of them, and each one that fails takes off the points of one, down to
     none """
     tests = mine(*(f'{index} mine' for index in range(len(statuses))))
-    assert grade(result(*['passed'] * 8, *statuses), [10] * 8, tests, minSolutionTests=2,
-        solutionTestPoints=10) == pytest.approx(expected)
+    assert grade(result(*['passed'] * 8, *statuses), [10] * 8, tests, min_solution_tests=2,
+        solution_test_points=10) == pytest.approx(expected)
     # Without required test cases, the ones of the user never take points off
     assert grade(result(*['passed'] * 8, *statuses), [10] * 8, tests) == 100
 
@@ -790,8 +790,8 @@ def test_test_cases_of_the_user_that_count():
     copy, and from the ones before them that count. The ones that do not count never take points
     off """
     problem = vyg.Problem({ 'tests': [{ 'args': '-n  5', 'stdin': '1 2\n', 'points': 1 },
-        { 'stdin': 'secret\n', 'hidden': True, 'points': 1 }], 'minSolutionTests': 3,
-        'solutionTestPoints': 1 }, None)
+        { 'stdin': 'secret\n', 'hidden': True, 'points': 1 }], 'min_solution_tests': 3,
+        'solution_test_points': 1 }, None)
     tests = [
         { 'args': ' -n 5', 'stdin': '1 2  \r\n\n', 'stdout': '3\n' },
         { 'args': '', 'stdin': 'secret', 'stdout': 'x\n' },
@@ -801,34 +801,34 @@ def test_test_cases_of_the_user_that_count():
         { 'args': '', 'stdin': '9\n', 'stdout': '', 'stderr': 'error\n' },
     ]
     assert counted_tests(problem, tests) == [1, 4, 5]
-    results = [{ 'status': 'wrong' }, {}, { 'status': 'runtimeError' }, { 'status': 'wrong' }, {},
+    results = [{ 'status': 'wrong' }, {}, { 'status': 'runtime_error' }, { 'status': 'wrong' }, {},
         {}]
     assert solution_test_credit(problem, tests, results) == 3
     # A test case without a result failed
     assert solution_test_credit(problem, tests, results[:2]) == 1
-    problem.minSolutionTests = 0
+    problem.min_solution_tests = 0
     assert solution_test_credit(problem, tests, results) == 0
 
 LIMIT = conftest.app.config['MAX_SOLUTION_TESTS']
 
 @pytest.mark.parametrize('fields, default, has_tests, expected, codes', [
     ({}, {}, True, (0, LIMIT, 1), []),
-    ({ 'minSolutionTests': 2, 'maxSolutionTests': 5 }, { 'points': 10 }, True, (2, 5, 10), []),
-    ({ 'minSolutionTests': 2, 'solutionTestPoints': 2.5 }, { 'points': 10 }, True,
+    ({ 'min_solution_tests': 2, 'max_solution_tests': 5 }, { 'points': 10 }, True, (2, 5, 10), []),
+    ({ 'min_solution_tests': 2, 'solution_test_points': 2.5 }, { 'points': 10 }, True,
         (2, LIMIT, 2.5), []),
-    ({ 'minSolutionTests': 2 }, { 'points': -1 }, True, (2, LIMIT, 1), []),
-    ({ 'maxSolutionTests': LIMIT + 1 }, {}, True, (0, LIMIT, 1), ['too_many_solution_tests']),
-    ({ 'minSolutionTests': 6, 'maxSolutionTests': 5 }, {}, True, (5, 5, 1),
+    ({ 'min_solution_tests': 2 }, { 'points': -1 }, True, (2, LIMIT, 1), []),
+    ({ 'max_solution_tests': LIMIT + 1 }, {}, True, (0, LIMIT, 1), ['too_many_solution_tests']),
+    ({ 'min_solution_tests': 6, 'max_solution_tests': 5 }, {}, True, (5, 5, 1),
         ['required_solution_tests']),
-    ({ 'minSolutionTests': 2 }, {}, False, (0, LIMIT, 1), ['solution_tests_without_tests']),
+    ({ 'min_solution_tests': 2 }, {}, False, (0, LIMIT, 1), ['solution_tests_without_tests']),
     # 0 compares none of the test cases of users, so none is required
-    ({ 'maxSolutionTests': 0 }, {}, True, (0, 0, 1), []),
-    ({ 'minSolutionTests': 2, 'maxSolutionTests': 0 }, {}, True, (0, 0, 1),
+    ({ 'max_solution_tests': 0 }, {}, True, (0, 0, 1), []),
+    ({ 'min_solution_tests': 2, 'max_solution_tests': 0 }, {}, True, (0, 0, 1),
         ['required_solution_tests']),
     # The catalog of the course may set them without checks, and invalid ones take their default
-    ({ 'minSolutionTests': '2', 'maxSolutionTests': -1, 'solutionTestPoints': [1] }, {}, True,
+    ({ 'min_solution_tests': '2', 'max_solution_tests': -1, 'solution_test_points': [1] }, {}, True,
         (0, LIMIT, 1), []),
-    ({ 'maxSolutionTests': False }, {}, True, (0, LIMIT, 1), []),
+    ({ 'max_solution_tests': False }, {}, True, (0, LIMIT, 1), []),
 ])
 def test_choose_solution_tests(fields, default, has_tests, expected, codes):
     """ A problem takes up to MAX_SOLUTION_TESTS test cases of each user, or compares none of them
@@ -842,8 +842,8 @@ def test_choose_solution_tests(fields, default, has_tests, expected, codes):
     problem = vyg.Problem(fields, None)
     with conftest.app.app_context():
         ProblemLoader.choose_solution_tests(problem, config, has_tests)
-    assert (problem.minSolutionTests, problem.maxSolutionTests,
-        problem.solutionTestPoints) == expected
+    assert (problem.min_solution_tests, problem.max_solution_tests,
+        problem.solution_test_points) == expected
     assert [code for code, _ in config.warnings] == codes
 
 def test_problem_config_of_solution_test_cases():
@@ -851,19 +851,19 @@ def test_problem_config_of_solution_test_cases():
     A problem keeps a most of 0 from its configuration file, which compares none of them, and
     reads a missing one as the limit of the judge (None) """
     config = ProblemConfig(None)
-    assert config.interpret({ 'minSolutionTests': 2, 'maxSolutionTests': 5,
-        'solutionTestPoints': 0.5 }) == { 'minSolutionTests': 2, 'maxSolutionTests': 5,
-        'solutionTestPoints': 0.5 }
-    assert not config.interpret({ 'minSolutionTests': -1, 'maxSolutionTests': -1,
-        'solutionTestPoints': 0 })
+    assert config.interpret({ 'min_solution_tests': 2, 'max_solution_tests': 5,
+        'solution_test_points': 0.5 }) == { 'min_solution_tests': 2, 'max_solution_tests': 5,
+        'solution_test_points': 0.5 }
+    assert not config.interpret({ 'min_solution_tests': -1, 'max_solution_tests': -1,
+        'solution_test_points': 0 })
     assert [params['kind'] for _, params in config.warnings] == ['count', 'count',
         'positive_points']
-    problem = vyg.Problem({ 'maxSolutionTests': 5, 'minThreads': 2 }, None)
-    problem.merge(config.interpret({ 'maxSolutionTests': 0, 'minThreads': 0 }))
-    assert (problem.maxSolutionTests, problem.minThreads) == (0, 2)
+    problem = vyg.Problem({ 'max_solution_tests': 5, 'min_threads': 2 }, None)
+    problem.merge(config.interpret({ 'max_solution_tests': 0, 'min_threads': 0 }))
+    assert (problem.max_solution_tests, problem.min_threads) == (0, 2)
     problem.merge({})
-    assert problem.maxSolutionTests == 0
-    assert vyg.Problem({}, None).maxSolutionTests is None
+    assert problem.max_solution_tests == 0
+    assert vyg.Problem({}, None).max_solution_tests is None
 
 def test_weighted_progress():
     """ The progress is the percentage of the points of the problems that their grades earned:

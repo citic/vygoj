@@ -255,16 +255,16 @@ def test_split_args_rejects_unbalanced_quotes(args:str):
         Submission.split_args(vyg.TestCase({'args': args}))
 
 @pytest.mark.parametrize('field, value, expected', [
-    ('maxDuration', None, DEFAULT_DURATION),
-    ('maxDuration', 0, DEFAULT_DURATION),
-    ('maxDuration', 1.5, 1.5),
-    ('maxDuration', 10**6, MAX_RUN_DURATION),
-    ('maxDuration', 1e-20, MIN_DURATION),
-    ('maxDuration', -3, MIN_DURATION),
-    ('maxDuration', math.nan, DEFAULT_DURATION),
-    ('maxDuration', math.inf, DEFAULT_DURATION),
-    ('maxDuration', '5', DEFAULT_DURATION),
-    ('maxDuration', True, DEFAULT_DURATION),
+    ('max_duration', None, DEFAULT_DURATION),
+    ('max_duration', 0, DEFAULT_DURATION),
+    ('max_duration', 1.5, 1.5),
+    ('max_duration', 10**6, MAX_RUN_DURATION),
+    ('max_duration', 1e-20, MIN_DURATION),
+    ('max_duration', -3, MIN_DURATION),
+    ('max_duration', math.nan, DEFAULT_DURATION),
+    ('max_duration', math.inf, DEFAULT_DURATION),
+    ('max_duration', '5', DEFAULT_DURATION),
+    ('max_duration', True, DEFAULT_DURATION),
 ])
 def test_wall_time_limit(field:str, value, expected:float):
     """ The time limit of a test case is clamped to the range of the backend, and a missing or
@@ -275,7 +275,7 @@ def test_wall_time_limit(field:str, value, expected:float):
 
 def test_wall_time_limit_of_test_case():
     """ A test case may have its own time limit, which overrides the one of the problem """
-    submission = new_submission(tests=[{'maxDuration': 3}, {}], maxDuration=1)
+    submission = new_submission(tests=[{'max_duration': 3}, {}], max_duration=1)
     assert [submission.wall_time_limit(test) for test in submission.problem.tests] == [3, 1]
 
 @pytest.mark.parametrize('value, expected', [
@@ -285,7 +285,7 @@ def test_wall_time_limit_of_test_case():
 ])
 def test_total_limit(value, expected:float):
     """ The time limit of the submission is clamped to the range of the backend """
-    submission = new_submission(**({'maxTotalDuration': value} if value is not None else {}))
+    submission = new_submission(**({'max_total_duration': value} if value is not None else {}))
     assert submission.total_limit() == expected
 
 @pytest.mark.parametrize('value, expected', [
@@ -295,18 +295,18 @@ def test_total_limit(value, expected:float):
 def test_output_limit(value, expected:int):
     """ The bytes of the outputs sent back are clamped to MAX_SHOWN_OUTPUT_SIZE. The frontend
     always sends them, and 0 sends no output """
-    submission = new_submission(**({'maxOutputSize': value} if value is not None else {}))
+    submission = new_submission(**({'max_output_size': value} if value is not None else {}))
     assert submission.output_limit == expected
 
 def test_time_limits_of_config(monkeypatch):
     """ The time limits of config.py bound the ones of the problem, and the defaults too """
     monkeypatch.setitem(config, 'MAX_RUN_DURATION', 1.5)
     monkeypatch.setitem(config, 'MAX_TOTAL_DURATION', 20)
-    submission = new_submission(tests=[{'maxDuration': 5, 'minDuration': 4}, {}])
+    submission = new_submission(tests=[{'max_duration': 5, 'min_duration': 4}, {}])
     assert [submission.wall_time_limit(test) for test in submission.problem.tests] == [1.5, 1.5]
     assert submission.min_duration(submission.problem.tests[0]) == 1.5
     assert submission.total_limit() == 20
-    assert new_submission(maxTotalDuration=45).total_limit() == 20
+    assert new_submission(max_total_duration=45).total_limit() == 20
 
 @pytest.mark.parametrize('settings_, error', [
     ({}, ''),
@@ -366,7 +366,7 @@ def test_measure(elapsed:str, seconds:float):
         TIME_OUTPUT.format(elapsed=elapsed), 0))
     result = vyg.TestCaseResult({})
     meter.measure(result, 4000.0)
-    assert (result.wallTime, result.cpuTime, result.memory) == (seconds, 1.75, 2048 * 1024)
+    assert (result.wall_time, result.cpu_time, result.memory) == (seconds, 1.75, 2048 * 1024)
     assert meter.cpu.usage == 2_750_000
 
 def test_measure_wall_time_is_at_most_the_measured_one():
@@ -376,7 +376,7 @@ def test_measure_wall_time_is_at_most_the_measured_one():
     fake_commands(meter.container, ('', TIME_OUTPUT.format(elapsed='0:05.00'), 0))
     result = vyg.TestCaseResult({})
     meter.measure(result, 0.3141)
-    assert result.wallTime == 0.31
+    assert result.wall_time == 0.31
 
 @pytest.mark.parametrize('cpu_stat, before, cpu_time, after', [
     ('', 1_000_000, 0, None),
@@ -390,7 +390,7 @@ def test_measure_without_cgroup(cpu_stat:str, before:int, cpu_time:float, after:
     fake_commands(meter.container, (cpu_stat, TIME_OUTPUT.format(elapsed='0:01.00'), 0))
     result = vyg.TestCaseResult({})
     meter.measure(result, 2.0)
-    assert (result.cpuTime, meter.cpu.usage) == (cpu_time, after)
+    assert (result.cpu_time, meter.cpu.usage) == (cpu_time, after)
 
 def test_measure_without_file():
     """ A solution may remove the file of statistics of /usr/bin/time, so its wall time and
@@ -401,7 +401,7 @@ def test_measure_without_file():
         'cat: vyg_time.txt: No such file or directory', 1))
     result = vyg.TestCaseResult({})
     meter.measure(result, 1.0)
-    assert (result.wallTime, result.cpuTime, result.memory) == (0, 0.25, 0)
+    assert (result.wall_time, result.cpu_time, result.memory) == (0, 0.25, 0)
 
 @pytest.mark.parametrize('before, after, overhead, seconds', [
     (1_000_000, 1_500_000, 25_000, 0.475), (1_000_000, 1_010_000, 25_000, 0.0),
@@ -471,7 +471,7 @@ def test_run_argv(language:str, main_file:str, tools:list, command:str):
 def test_timed_out(exit_code:int, wall_time:float, expected:bool):
     """ A solution timed out if timeout stopped it; a SIGKILL before the limit is a crash, e.g. out
     of memory """
-    result = vyg.TestCaseResult({'exitCode': exit_code, 'wallTime': wall_time})
+    result = vyg.TestCaseResult({'exit_code': exit_code, 'wall_time': wall_time})
     assert TestCaseRunner._timed_out(result, 2.0) == expected
 
 @pytest.mark.parametrize('wall_time, status, message', [
@@ -480,9 +480,9 @@ def test_timed_out(exit_code:int, wall_time:float, expected:bool):
     (1.2, vyg.Status.TIMEOUT, 'Execution slower than expected'),
 ])
 def test_check_time_range(wall_time:float, status:vyg.Status, message:str):
-    """ A test case that passed must last between minDuration and maxDuration """
-    job = new_execution(minDuration=0.5, maxDuration=1)
-    result = vyg.TestCaseResult({'wallTime': wall_time})
+    """ A test case that passed must last between min_duration and max_duration """
+    job = new_execution(min_duration=0.5, max_duration=1)
+    result = vyg.TestCaseResult({'wall_time': wall_time})
     job.runner._check_time_range(job.submission.problem.tests[0], result)
     assert (result.status, result.message) == (status, message)
 
@@ -492,47 +492,47 @@ def test_add_result():
     job = new_execution(tests=[{'points': 1}, {'points': 2}, {'points': 4}, {'points': 8}])
     statuses = [vyg.Status.WRONG, vyg.Status.PASSED, vyg.Status.TIMEOUT, vyg.Status.PASSED]
     for test, status, wall_time in zip(job.submission.problem.tests, statuses, [1, 3, 2, 0]):
-        job._add_result(test, vyg.TestCaseResult({'status': status, 'wallTime': wall_time}))
+        job._add_result(test, vyg.TestCaseResult({'status': status, 'wall_time': wall_time}))
     result = job.result
-    assert (result.status, result.points, result.totalPoints, result.passedTestCount,
-        result.maxWallTime, len(result.results)) == (vyg.Status.TIMEOUT, 10, 15, 2, 3, 4)
+    assert (result.status, result.points, result.total_points, result.passed_test_count,
+        result.max_wall_time, len(result.results)) == (vyg.Status.TIMEOUT, 10, 15, 2, 3, 4)
 
 def test_bound_outputs_of_hidden_test_case():
     """ A hidden test case sends no output, and hides the numbers that the solution chooses """
-    job = new_execution(maxOutputSize=100)
-    result = vyg.TestCaseResult({'stdout': 'secret', 'stderr': 'secret', 'exitCode': 42,
-        'threadCount': 3, 'memory': 100, 'wallTime': 1.5, 'cpuTime': 1.0,
+    job = new_execution(max_output_size=100)
+    result = vyg.TestCaseResult({'stdout': 'secret', 'stderr': 'secret', 'exit_code': 42,
+        'thread_count': 3, 'memory': 100, 'wall_time': 1.5, 'cpu_time': 1.0,
         'message': 'Invalid amount of secondary threads (-17)'})
     job.runner._bound_outputs(vyg.TestCase({'hidden': True}), result)
-    assert (result.stdout, result.stderr, result.exitCode, result.threadCount, result.memory,
-        result.wallTime, result.cpuTime) == ('', '', 1, 0, 0, 0, 0)
+    assert (result.stdout, result.stderr, result.exit_code, result.thread_count, result.memory,
+        result.wall_time, result.cpu_time) == ('', '', 1, 0, 0, 0, 0)
     assert result.message == 'Invalid amount of secondary threads (N)'
 
 def test_bound_outputs_of_visible_test_case():
-    """ A visible test case sends its outputs cut to maxOutputSize """
-    job = new_execution(maxOutputSize=4)
-    result = vyg.TestCaseResult({'stdout': 'abcdefg', 'stderr': 'abc', 'exitCode': 42})
+    """ A visible test case sends its outputs cut to max_output_size """
+    job = new_execution(max_output_size=4)
+    result = vyg.TestCaseResult({'stdout': 'abcdefg', 'stderr': 'abc', 'exit_code': 42})
     job.runner._bound_outputs(vyg.TestCase({}), result)
-    assert (result.stdout, result.stderr, result.exitCode) == (
+    assert (result.stdout, result.stderr, result.exit_code) == (
         'abcd' + TRUNCATED_MARK, 'abc', 42)
 
 @pytest.mark.parametrize('test, problem, windows', [
     ({'stdout': NUMBERS, 'stderr': NUMBERS}, {}, (27, 27)),
     ({'stdout': NUMBERS}, {}, (27, 0)),
-    ({'stdout': NUMBERS, 'stderr': NUMBERS}, {'allowIndeterminism': 'lines'}, (0, 0)),
+    ({'stdout': NUMBERS, 'stderr': NUMBERS}, {'allow_indeterminism': 'lines'}, (0, 0)),
     ({'stdout': NUMBERS, 'custom': True}, {}, (0, 0)),
 ])
 def test_bound_outputs_around_their_first_difference(test:dict, problem:dict, windows:tuple):
     """ The outputs that were compared are shown around their first difference with the expected
     ones, with them. An expected stderr that is empty is not compared, nor outputs whose lines may
     come in any order, nor the ones of test cases without expected outputs """
-    job = new_execution(maxOutputSize=20, **problem)
+    job = new_execution(max_output_size=20, **problem)
     output = NUMBERS.replace('\n30\n', '\nX\n')
     result = vyg.TestCaseResult({'stdout': output, 'stderr': output})
     job.runner._bound_outputs(vyg.TestCase(test), result)
-    assert (result.stdoutLine, result.stderrLine) == windows
-    for line, shown, expected in ((result.stdoutLine, result.stdout, result.expectedStdout),
-            (result.stderrLine, result.stderr, result.expectedStderr)):
+    assert (result.stdout_line, result.stderr_line) == windows
+    for line, shown, expected in ((result.stdout_line, result.stdout, result.expected_stdout),
+            (result.stderr_line, result.stderr, result.expected_stderr)):
         assert shown.startswith(TRUNCATED_LINE if line else '1\n2\n')
         assert expected.startswith(TRUNCATED_LINE) == bool(line)
 
@@ -589,10 +589,10 @@ def test_compile_failures(outputs:list, time_left:float, message:str):
 def test_compiler_output(language:str, stdout:str, stderr:str, output:str):
     """ The compiler output has the lines of its standard output and then the ones of its standard
     error, without the status lines of alecci (TODO: remove them when alecci has a quiet mode) """
-    job = new_execution(language, maxOutputSize=1000)
+    job = new_execution(language, max_output_size=1000)
     fake_commands(job.container, (stdout, stderr, 0), ('', '', 0))
     job._compile()
-    assert job.result.compileOutput == output
+    assert job.result.compile_output == output
 
 @pytest.mark.parametrize('stdin, min_threads, count, status', [
     ('4\n', 'stdin', 4, vyg.Status.PASSED),
@@ -610,12 +610,12 @@ def test_count_threads(stdin:str, min_threads, count:int, status:vyg.Status):
     minimum of the problem, or the first number of the input of the test case. Numbers out of
     ASCII digits or too large are not trusted: the default minimum is 1, and the maximum
     MAX_THREADS """
-    job = new_execution(tests=[{'stdin': stdin}], minThreads=min_threads)
+    job = new_execution(tests=[{'stdin': stdin}], min_threads=min_threads)
     gdb_output = ''.join(f'[New Thread 0x{index:x} (LWP {index})]\n' for index in range(count))
     fake_commands(job.container, (gdb_output, '', 0), (CPU_STAT.format(usage=1), '', 0))
     result = vyg.TestCaseResult({})
     job.runner._count_threads(job.submission.problem.tests[0], 'input001.txt', result)
-    assert (result.threadCount, result.status) == (count, status)
+    assert (result.thread_count, result.status) == (count, status)
 
 def failing_execute(monkeypatch, error:Exception, expire:bool) -> tuple:
     """ Run a submission whose compilation raises the error, with a fake client of Docker, after the

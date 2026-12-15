@@ -59,10 +59,10 @@ def info_rows(problem: vyg.Problem) -> list:
         'difficulty': test.difficulty if test.difficulty in DIFFICULTIES else '',
         'description': test.description if isinstance(test.description, str) else '' }
         for number, test in enumerate(problem.tests, 1)]
-    if problem.minSolutionTests:
+    if problem.min_solution_tests:
         rows.append({ 'number': None, 'hidden': False, 'difficulty': '', 'description': '',
-            'required': problem.minSolutionTests,
-            'points': number_or_zero(problem.minSolutionTests * problem.solutionTestPoints) })
+            'required': problem.min_solution_tests,
+            'points': number_or_zero(problem.min_solution_tests * problem.solution_test_points) })
     most = max((row['points'] for row in rows), default=0)
     for row in rows:
         share = round(100 * row['points'] / most, 2) if most > 0 and row['points'] > 0 else 0

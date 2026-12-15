@@ -101,7 +101,7 @@ class Material(abstract):
 
     def add_warning(self, code: str, params: dict):
         """ Keep a problem found in the files of this material, e.g.
-        ('invalid_field', {'file': 'info.yaml', 'field': 'maxDuration', 'kind': 'number'}) """
+        ('invalid_field', {'file': 'info.yaml', 'field': 'max_duration', 'kind': 'number'}) """
         self._warnings.append((code, params))
 
     def get_warnings(self) -> list:

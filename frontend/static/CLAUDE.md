@@ -78,8 +78,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   its `icon_names`, in alphabetical order. The user link of the header shows the full name of
   the user (or their username), and their highest role (`data-role`) with its icon and color.
 - `initial/`: default code of each language (`solution.c`, `Solution.java`...). The server reads
-  it (`ProblemLoader.default_code()`) and sends it in the `initialCodeFor` of problems without
-  initial code for an enabled language. `initialCodeFor` has the files of each language,
+  it (`ProblemLoader.default_code()`) and sends it in the `initial_code_for` of problems without
+  initial code for an enabled language. `initial_code_for` has the files of each language,
   `{language: {name: code}}`, the main file first, which `problem.js` opens as a new solution.
 - The code editor and diff view use Monaco through the `<monaco-editor>` element in
   `js/components/monaco-editor.js`, which imports Monaco from the esm.sh CDN. Its `readonly`
@@ -190,6 +190,10 @@ behavior of a page, doing what the user does.
   provided by external libraries (e.g. `monaco`).
 - Prefer classes for page controllers (e.g. `ProblemManager`), arrow functions for callbacks,
   template literals, destructuring, `async`/`await` with `fetch`, and `===`.
+- Variables, functions, and the fields of classes of the pages are in camel case, but the
+  properties of the model (`vyg.js`) and the keys of JSON keep the snake case of the server
+  (`result.wall_time`, `{ max_duration: 2 }`), which the `camelcase` rule of ESLint allows. A
+  destructured one takes a name in camel case: `const { exit_code: exitCode } = result`.
 - Comment each class field with its purpose and type (`// HTMLButtonElement`), as existing code
   does. 2-space indentation, single quotes, semicolons, trailing commas (AirBnB).
 - Attach behavior with `addEventListener` from the module, not inline attributes.

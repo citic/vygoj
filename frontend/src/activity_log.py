@@ -85,7 +85,7 @@ ROLE_LETTERS = { 'student': 'S', 'assistant': 'A', 'professor': 'P', 'director':
     'admin': 'R' }
 NO_ROLES = '-'
 # Fields of each test case of a run that the log keeps
-TEST_FIELDS = ('status', 'wallTime')
+TEST_FIELDS = ('status', 'wall_time')
 # Seconds to wait for git to write the files of a problem in a commit for the submissions archive
 GIT_ARCHIVE_TIMEOUT = 60
 
@@ -205,8 +205,8 @@ def run_rows(folder: str):
         row = { **data, **code_columns(data),
             **{ column: event[column] for column in EVENT_COLUMNS } }
         row['tests'] = len(tests) if tests is not None else None
-        row['wall_time'] = round(sum(test['wallTime'] for test in tests
-            if is_number(test.get('wallTime'))), 3) if tests else None
+        row['wall_time'] = round(sum(test['wall_time'] for test in tests
+            if is_number(test.get('wall_time'))), 3) if tests else None
         yield row
 
 def code_columns(data: dict) -> dict:
@@ -224,7 +224,7 @@ def test_rows(folder: str):
         if event['event'].startswith('run'):
             for number, test in enumerate(run_tests(event['data']), 1):
                 yield { 'run_guid': event['guid'], 'test': number, 'status': test.get('status'),
-                    'wall_time': test.get('wallTime') }
+                    'wall_time': test.get('wall_time') }
 
 def material_rows(load_courses):
     """ Yield the rows of materials.tsv: every material of the courses that load_courses() returns,
@@ -337,7 +337,7 @@ def write_submission(zip_file: zipfile.ZipFile, folder: str, submission: str, ev
         else:
             for name, code in files.items():
                 zip_file.writestr(f'{submission}/{name}', code)
-    tests = [{ 'test': number, 'status': test.get('status'), 'wall_time': test.get('wallTime') }
+    tests = [{ 'test': number, 'status': test.get('status'), 'wall_time': test.get('wall_time') }
         for number, test in enumerate(run_tests(data), 1)]
     if tests:
         write_table(zip_file, f'{submission}/result.tsv', TEST_COLUMNS[1:], tests)

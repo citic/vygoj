@@ -91,11 +91,11 @@ def test_problem_of_the_browser_hides_the_hidden_tests(teaching):
     assert problem['tests'][1] == { 'hidden': True, 'points': 2 }
     assert '42' not in json.dumps(problem) and '20 22' not in json.dumps(problem)
     assert problem['languages'] == ['C']
-    assert problem['initialCodeFor'] == { 'C': { 'solution.c': '// Sum two numbers\n' } }
+    assert problem['initial_code_for'] == { 'C': { 'solution.c': '// Sum two numbers\n' } }
     assert 'never served' not in json.dumps(problem)
     echo = fetch(teaching, 'echo')
-    assert echo['languages'] == ['C', 'Python'] and echo['initialCodeFor']['Python'] == {
-        'solution.py': '' } and list(echo['initialCodeFor']['C']) == ['solution.c']
+    assert echo['languages'] == ['C', 'Python'] and echo['initial_code_for']['Python'] == {
+        'solution.py': '' } and list(echo['initial_code_for']['C']) == ['solution.c']
 
 def test_initial_code_of_several_files(teaching, course_repo):
     """ The initial folder has the files of the solutions of each language, the main file first
@@ -108,16 +108,16 @@ def test_initial_code_of_several_files(teaching, course_repo):
     problem = fetch(teaching)
     # The problem supports the languages of its initial code
     assert problem['languages'] == ['C', 'Python']
-    assert list(problem['initialCodeFor']['C'].items()) == [('solution.c',
+    assert list(problem['initial_code_for']['C'].items()) == [('solution.c',
         '// Sum two numbers\n'), ('a_tree.c', '// a tree\n'), ('tree.h', '// tree\n')]
-    assert list(problem['initialCodeFor']['Python']) == ['app.py', 'game.py']
+    assert list(problem['initial_code_for']['Python']) == ['app.py', 'game.py']
     page = teaching.get('/problem/CI0112/sum').text
     assert 'Students do not get readme.adoc of the initial code' in page
     assert 'Students do not get src of the initial code' in page
     assert '.gitkeep' not in page and 'several files that may be the main one' in page
     # Without solution.py, the main file is the only one that writes the entry point of Python
     course_repo.commit({ 'intro/sum/initial/game.py': 'if __name__ == "__main__":\n  pass\n' })
-    assert list(fetch(teaching)['initialCodeFor']['Python']) == ['game.py', 'app.py']
+    assert list(fetch(teaching)['initial_code_for']['Python']) == ['game.py', 'app.py']
     assert 'several files' not in teaching.get('/problem/CI0112/sum').text
 
 @pytest.mark.parametrize('case', [
@@ -142,27 +142,27 @@ def test_main_file_of_the_initial_code(teaching, course_repo, case):
     removed = () if 'solution.c' in files else ('intro/sum/initial/solution.c',)
     course_repo.commit({ f'intro/sum/initial/{name}': code for name, code in files.items() },
         removed)
-    assert list(fetch(teaching)['initialCodeFor']['C']) == order
+    assert list(fetch(teaching)['initial_code_for']['C']) == order
     page = teaching.get('/problem/CI0112/sum').text
     assert ('several files that may be the main one' in page) == warned
 
 def test_initial_code_of_the_configuration_file(teaching, course_repo):
     """ The configuration file may have the initial code instead of the folder, with the format
     of the folder, and a value of another format is ignored with a warning """
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initialCodeFor': { 'c': {
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initial_code_for': { 'c': {
         'list.h': '// list\n', 'main.c': '// main\n' } } }) })
-    assert fetch(teaching)['initialCodeFor'] == { 'C': { 'main.c': '// main\n',
+    assert fetch(teaching)['initial_code_for'] == { 'C': { 'main.c': '// main\n',
         'list.h': '// list\n' } }
     for value in ({ 'C': '// old format' }, { 'C': { 'main.py': '' } }, { 'C': { 'a.c': 1 } },
             { 'C': { '../a.c': '' } }, ['C']):
-        course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initialCodeFor': value }) })
-        assert fetch(teaching)['initialCodeFor'] == { 'C': { 'solution.c':
+        course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initial_code_for': value }) })
+        assert fetch(teaching)['initial_code_for'] == { 'C': { 'solution.c':
             '// Sum two numbers\n' } }, value
-        assert 'ignored the field initialCodeFor' in teaching.get('/problem/CI0112/sum').text
+        assert 'ignored the field initial_code_for' in teaching.get('/problem/CI0112/sum').text
     # A language that VygOJ does not have is ignored with a warning, and the others are used
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initialCodeFor': {
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initial_code_for': {
         'Rust': { 'main.rs': '' }, 'py': { 'main.py': '# main\n' } } }) })
-    assert fetch(teaching)['initialCodeFor'] == { 'Python': { 'main.py': '# main\n' } }
+    assert fetch(teaching)['initial_code_for'] == { 'Python': { 'main.py': '# main\n' } }
     assert 'ignored the languages Rust' in teaching.get('/problem/CI0112/sum').text
 
 def test_statements_are_sanitized(teaching):
@@ -179,26 +179,26 @@ def test_statements_are_sanitized(teaching):
 def test_warnings_only_for_the_professor(client, professor, admin, course_repo):
     """ The professor who owns the repo sees what the judge skipped of the configuration file of a
     problem; nobody else does """
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'maxDuration': 'long',
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'max_duration': 'long',
         'languages': ['rust'] }) })
     client.login(professor)
     page = client.get('/problem/CI0112/sum').text
-    assert 'ignored the field maxDuration' in page and 'rust' in page
+    assert 'ignored the field max_duration' in page and 'rust' in page
     client.login(admin)
     page = client.get('/problem/CI0112/sum').text
-    assert 'ignored the field maxDuration' not in page
+    assert 'ignored the field max_duration' not in page
 
 def test_problem_folder_out_of_the_repo(teaching, course_repo):
     """ A folder of a problem out of its repo is not read, and the fields of the catalog that its
     configuration file would check are checked too """
     catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
     catalog['progra1']['contents'][0]['contents'].append({ 'type': 'problem', 'name': 'escape',
-        'folder': '../../../../..', 'minSolutionTests': 'two' })
+        'folder': '../../../../..', 'min_solution_tests': 'two' })
     course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
     response = teaching.get('/problem/CI0112/escape')
     assert response.status_code == 200
     problem = fetch(teaching, 'escape')
-    assert problem.get('tests') is None and 'minSolutionTests' not in problem
+    assert problem.get('tests') is None and 'min_solution_tests' not in problem
 
 def test_problems_that_git_cannot_read(teaching, monkeypatch):
     """ A problem whose files git cannot read (e.g. it takes too long) answers 503, without the
@@ -336,10 +336,10 @@ def test_run(teaching, backend, course_repo, log_events, data_folder):
     assert response.get_json() == support.passed_result(backend.submissions[0])
     submission = backend.submissions[0]
     problem = submission['problem']
-    assert set(problem) <= { 'allowIndeterminism', 'languages', 'maxThreads', 'minThreads',
-        'mustContain', 'name', 'tools', 'minDuration', 'maxDuration', 'maxTotalDuration',
-        'maxOutputSize', 'tests' }
-    assert (problem['maxDuration'], problem['maxTotalDuration'], problem['maxOutputSize']) == (
+    assert set(problem) <= { 'allow_indeterminism', 'languages', 'max_threads', 'min_threads',
+        'must_contain', 'name', 'tools', 'min_duration', 'max_duration', 'max_total_duration',
+        'max_output_size', 'tests' }
+    assert (problem['max_duration'], problem['max_total_duration'], problem['max_output_size']) == (
         2, 30, 16 * 1024)
     assert [test.get('stdin') for test in problem['tests']] == ['1 2\n', '20 22\n']
     assert problem['tests'][1]['hidden'] is True and problem['tests'][1]['points'] == 2
@@ -765,10 +765,10 @@ def test_outputs_of_many_visible_test_cases(teaching, backend):
     MAX_RESULT_SIZE, so each one is shorter when there are many: the problem has one visible test
     case, and the user adds 32 """
     run(teaching)
-    assert backend.submissions[0]['problem']['maxOutputSize'] == 16 * 1024
+    assert backend.submissions[0]['problem']['max_output_size'] == 16 * 1024
     age_runs()
     run(teaching, tests=[{ 'stdin': str(number) } for number in range(32)])
-    assert backend.submissions[1]['problem']['maxOutputSize'] == 2**20 // 67
+    assert backend.submissions[1]['problem']['max_output_size'] == 2**20 // 67
 
 @pytest.mark.parametrize('case', [
     ({ 'intro/sum/tests/args001.txt': 'x' * (16 * 1024 + 1) }, {},
@@ -777,7 +777,7 @@ def test_outputs_of_many_visible_test_cases(teaching, backend):
         'The arguments of the test case 1 have more than 16384 bytes'),
     ({ 'intro/sum/initial/tree.h': '//' + 'x' * 16 * 1024 }, {},
         'The file tree.h of the initial code of C has more than 16384 bytes'),
-    ({ 'intro/sum/vygoj.json': json.dumps({ 'initialCodeFor': { 'C': { 'solution.c':
+    ({ 'intro/sum/vygoj.json': json.dumps({ 'initial_code_for': { 'C': { 'solution.c':
         'x' * 20 } } }) }, { 'MAX_INITIAL_CODE_SIZE': 10 },
         'The initial code has more than 10 bytes'),
     ({ 'intro/sum/initial/extra.c': 'x' * 20 }, { 'MAX_INITIAL_CODE_SIZE': 30 },
@@ -889,32 +889,32 @@ def test_users_add_test_cases_to_the_ones_of_the_problem(teaching, backend, cour
     assert len(support.passed_result(submission)['results']) == 96
 
 def test_most_test_cases_of_users(teaching, backend, course_repo):
-    """ A problem takes up to its maxSolutionTests test cases of each user, and its professor
+    """ A problem takes up to its max_solution_tests test cases of each user, and its professor
     is told when it takes more than MAX_SOLUTION_TESTS, or requires more than it takes """
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'maxSolutionTests': 2 }) })
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'max_solution_tests': 2 }) })
     response = run(teaching, tests=[{ 'stdin': str(number) } for number in range(3)])
     assert response.status_code == 400 and 'at most 2 test cases' in response.get_json()['error']
-    assert fetch(teaching)['maxSolutionTests'] == 2
+    assert fetch(teaching)['max_solution_tests'] == 2
     assert run(teaching, tests=[{ 'stdin': '1' }, { 'stdin': '2' }]).status_code == 200
     assert len(backend.submissions) == 1
     limit = app.config['MAX_SOLUTION_TESTS']
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'maxSolutionTests': limit + 1,
-        'minSolutionTests': limit + 1 }) })
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'max_solution_tests': limit + 1,
+        'min_solution_tests': limit + 1 }) })
     page = teaching.get('/problem/CI0112/sum').text
-    assert 'maxSolutionTests is more than' in page and 'minSolutionTests is more than' in page
-    assert (fetch(teaching)['maxSolutionTests'], fetch(teaching)['minSolutionTests']) == (limit,
+    assert 'max_solution_tests is more than' in page and 'min_solution_tests is more than' in page
+    assert (fetch(teaching)['max_solution_tests'], fetch(teaching)['min_solution_tests']) == (limit,
         limit)
 
 def test_problem_that_compares_no_test_cases_of_users(teaching, backend, course_repo):
-    """ A problem with a maxSolutionTests of 0 compares no test cases of the users: they run up to
+    """ A problem with a max_solution_tests of 0 compares no test cases of the users: they run up to
     MAX_SOLUTION_TESTS inputs, a run with an expected output or error is rejected, and the stored
     ones are answered without them, so the next run saves them without them too """
     tests = [{ 'stdin': '7 8', 'stdout': '15\n' }, { 'stdin': 'x', 'stderr': 'Invalid input\n' }]
     assert run(teaching, tests=tests).status_code == 200
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'maxSolutionTests': 0,
-        'minSolutionTests': 2 }) })
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'max_solution_tests': 0,
+        'min_solution_tests': 2 }) })
     problem = fetch(teaching)
-    assert problem['maxSolutionTests'] == 0 and 'minSolutionTests' not in problem
+    assert problem['max_solution_tests'] == 0 and 'min_solution_tests' not in problem
     assert teaching.get('/problem/CI0112/sum/tests').get_json() == [
         { 'args': '', 'stdin': '7 8', 'stdout': '', 'stderr': '' },
         { 'args': '', 'stdin': 'x', 'stdout': '', 'stderr': '' }]
@@ -926,9 +926,9 @@ def test_problem_that_compares_no_test_cases_of_users(teaching, backend, course_
     inputs = [{ 'stdin': str(number) } for number in range(app.config['MAX_SOLUTION_TESTS'])]
     assert run(teaching, tests=inputs).status_code == 200
     assert backend.submissions[1]['solution']['tests'] == inputs
-    # Without maxSolutionTests, the page gets the limit of the judge
+    # Without max_solution_tests, the page gets the limit of the judge
     course_repo.commit({ 'intro/sum/vygoj.json': '{}' })
-    assert fetch(teaching)['maxSolutionTests'] == app.config['MAX_SOLUTION_TESTS']
+    assert fetch(teaching)['max_solution_tests'] == app.config['MAX_SOLUTION_TESTS']
 
 # Versions -----------------------------------------------------------------------------------------
 

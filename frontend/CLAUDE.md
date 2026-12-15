@@ -86,7 +86,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     configuration file and the names of its test files (`choose_test_files()`, shared with the
     load), from the files of the version of the course shared by its problems (`points_tree()`,
     three git processes for the whole course). `choose_solution_tests()` sets the effective
-    test cases that students must and may write (`minSolutionTests`, `maxSolutionTests`) and
+    test cases that students must and may write (`min_solution_tests`, `max_solution_tests`) and
     their points, which `grade()` and `solution_test_credit()` of `problem_controller.py` count
     (mirrored by `requiredTests()` of `problem.js`).
   - `problem_config.py`: `ProblemConfig(ConfigFile)`, the file of a problem folder: checked fields

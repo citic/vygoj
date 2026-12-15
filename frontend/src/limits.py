@@ -14,13 +14,13 @@ from settings import SettingsError
 # Fields of problems bounded by the limits, and the name of their range in config.py. The default
 # of a field is DEF_ with MIN or MAX (its prefix) and the range, e.g: DEF_MAX_RUN_DURATION
 CONSTRAINED_FIELDS = {
-    'minDuration': 'RUN_DURATION',
-    'maxDuration': 'RUN_DURATION',
-    'maxTotalDuration': 'TOTAL_DURATION',
-    'maxOutputSize': 'OUTPUT_SIZE',
+    'min_duration': 'RUN_DURATION',
+    'max_duration': 'RUN_DURATION',
+    'max_total_duration': 'TOTAL_DURATION',
+    'max_output_size': 'OUTPUT_SIZE',
 }
 # Fields that a test case may set for itself. Missing or 0 means the effective value of the problem
-TEST_FIELDS = ('minDuration', 'maxDuration')
+TEST_FIELDS = ('min_duration', 'max_duration')
 # Settings of config.py with sizes of problems, solutions, and results, in bytes of UTF-8 or counts,
 # the bytes of memory of the materials that each worker keeps loaded, and the bytes of each image or
 # video of a course repo that the frontend serves
@@ -36,8 +36,8 @@ BACKEND_CONNECT_TIMEOUT = 5
 # Seconds to wait for the status of a backend, once connected. It answers at once (the backend
 # always keeps a thread free for it)
 BACKEND_STATUS_TIMEOUT = 5
-# Seconds that a backend may answer after the maxTotalDuration of the submission. It stops the last
-# test case in a few seconds (backend/design/readme.adoc), its watchdog kills the container
+# Seconds that a backend may answer after the max_total_duration of the submission. It stops the
+# last test case in a few seconds (backend/design/readme.adoc), its watchdog kills the container
 # DEADLINE_GRACE seconds after the deadline (20 s, backend/src/deadline.py), and it removes the
 # container. Only a Docker that does not answer takes longer: the frontend stops waiting, and the
 # backend keeps the slot of the run until Docker answers
@@ -102,7 +102,7 @@ class Limits:
     @staticmethod
     def default_name(field: str) -> str:
         """ Return the name of the setting with the default of the field, e.g: DEF_MAX_RUN_DURATION
-        for maxDuration """
+        for max_duration """
         return f'DEF_{field[:3].upper()}_{CONSTRAINED_FIELDS[field]}'
 
     @staticmethod
@@ -133,7 +133,7 @@ class Limits:
         limits = { field: Limits.bound(field, getattr(problem, field, 0),
             Limits.default(field, language)) for field in CONSTRAINED_FIELDS }
         # The output limit is a count of bytes
-        limits['maxOutputSize'] = int(limits['maxOutputSize'])
+        limits['max_output_size'] = int(limits['max_output_size'])
         return { field: value for field, value in limits.items() if value }
 
     @staticmethod
@@ -153,7 +153,7 @@ class Limits:
     def backend_timeout(problem_dict: dict) -> tuple:
         """ Return the (connect, read) timeouts in seconds to wait for the backend to judge the
         problem with its effective limits """
-        return (BACKEND_CONNECT_TIMEOUT, problem_dict['maxTotalDuration'] + BACKEND_GRACE)
+        return (BACKEND_CONNECT_TIMEOUT, problem_dict['max_total_duration'] + BACKEND_GRACE)
 
     @staticmethod
     def backend_search() -> float:
@@ -167,7 +167,7 @@ class Limits:
     @staticmethod
     def backend_wait(total_duration: float) -> float:
         """ Return the longest time in seconds that the frontend waits for a run whose
-        maxTotalDuration is total_duration, from finding its backend to its answer """
+        max_total_duration is total_duration, from finding its backend to its answer """
         return Limits.backend_search() + total_duration + BACKEND_GRACE
 
     @staticmethod
@@ -186,7 +186,7 @@ class Limits:
     def shown_output_size(problem_dict: dict, solution_tests: list) -> int:
         """ Return the bytes of each output that the backend sends for the problem returned by
         backend_problem() and a solution of which the backend makes the given test cases, which
-        are visible ({stdout, stderr}, or {} for the input of a run): its maxOutputSize, cut so
+        are visible ({stdout, stderr}, or {} for the input of a run): its max_output_size, cut so
         that the outputs of all the visible test cases, stdout and stderr, the one of the
         compiler, and the parts of the expected outputs that the backend may send with them fit in
         MAX_RESULT_SIZE together. The backend sends the part of an expected output around its
@@ -197,10 +197,10 @@ class Limits:
         tests += solution_tests
         outputs = 2 * len(tests) + 1
         # Outputs whose lines may come in any order have no first difference
-        expected = [] if problem_dict.get('allowIndeterminism') == 'lines' else [
+        expected = [] if problem_dict.get('allow_indeterminism') == 'lines' else [
             len(test.get(field, '').strip().encode('utf-8', errors='replace'))
             for test in tests for field in ('stdout', 'stderr')]
-        limit, total = problem_dict.get('maxOutputSize', 0), Limits.setting('MAX_RESULT_SIZE')
+        limit, total = problem_dict.get('max_output_size', 0), Limits.setting('MAX_RESULT_SIZE')
         size = min(limit, total // outputs)
         while True:
             windows = sum(0 < bytes_ >= size // 2 for bytes_ in expected)
@@ -214,6 +214,6 @@ class Limits:
         """ Return the seconds that the browser waits for the answer of a run of the problem. It is
         longer than the frontend waits for the backend in any language of the problem, so the
         frontend always answers first """
-        total = max((Limits.effective_problem(problem, language)['maxTotalDuration']
+        total = max((Limits.effective_problem(problem, language)['max_total_duration']
             for language in problem.languages), default=Limits.setting('ABS_MAX_TOTAL_DURATION'))
         return Limits.backend_wait(total) + CLIENT_GRACE

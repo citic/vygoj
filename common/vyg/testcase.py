@@ -1,9 +1,6 @@
 """ Test cases of programming problems """
 from vyg.constants import MAX_THREADS
 
-# Attributes of this class are shared with JS client code and use the JS name convention
-# pylint: disable=invalid-name
-
 # A data model with an attribute for each field of its JSON, not a class with behavior
 class TestCase: # pylint: disable=too-many-instance-attributes
     """ A test case for black-box testing provides the input data to run a user solution code,
@@ -35,13 +32,13 @@ class TestCase: # pylint: disable=too-many-instance-attributes
         self.custom = json_dict.get('custom', False)
         # Minimum number of threads that user solution must create in order to consider it right.
         # 0 or missing means the one of the problem, e.g. 'stdin'
-        self.minThreads = json_dict.get('minThreads', 0)
+        self.min_threads = json_dict.get('min_threads', 0)
         # Maximum number of threads that user solution may create to consider it correct
-        self.maxThreads = json_dict.get('maxThreads', MAX_THREADS)
+        self.max_threads = json_dict.get('max_threads', MAX_THREADS)
         # Range of wall time in seconds that the solution may spend in this test case. 0 or missing
         # means the range of the problem
-        self.minDuration = json_dict.get('minDuration', 0)
-        self.maxDuration = json_dict.get('maxDuration', 0)
+        self.min_duration = json_dict.get('min_duration', 0)
+        self.max_duration = json_dict.get('max_duration', 0)
         # Information of the test case for the information panel of its problem, which the backend
         # does not need: its difficulty ('easy', 'medium', or 'hard', empty if unknown), and what it
         # checks and why, a public text that students see also when the test case is hidden

@@ -7,7 +7,7 @@
     ]
   },
   "expect": {
-    "status": "passed", "passedTestCount": 2, "points": 3, "totalPoints": 3,
+    "status": "passed", "passed_test_count": 2, "points": 3, "total_points": 3,
     "tests": [
       { "status": "passed", "stdout": "^5$" },
       { "status": "passed", "stdout": "^3$" }

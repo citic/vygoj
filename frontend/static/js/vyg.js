@@ -83,9 +83,9 @@ export const Status = new Enum({
   PASSED: 'passed',
   WRONG: 'wrong',
   TIMEOUT: 'timeout',
-  COMPILER_ERROR: 'compilerError',
-  RUNTIME_ERROR: 'runtimeError',
-  INTERNAL_ERROR: 'internalError',
+  COMPILER_ERROR: 'compiler_error',
+  RUNTIME_ERROR: 'runtime_error',
+  INTERNAL_ERROR: 'internal_error',
 });
 
 const MAX_THREADS = 2 ** 15;
@@ -113,13 +113,13 @@ export class TestCase {
     this.custom = json?.custom || false;
     // Minimum number of threads that user solution must create in order to consider it right.
     // 0 means the one of the problem, e.g. 'stdin'
-    this.minThreads = json?.minThreads || 0;
+    this.min_threads = json?.min_threads || 0;
     // Maximum number of threads that user solution may create to consider it correct
-    this.maxThreads = json?.maxThreads || MAX_THREADS;
+    this.max_threads = json?.max_threads || MAX_THREADS;
     // Range of wall time in seconds that the solution may spend in this test case. 0 means the
     // range of the problem
-    this.minDuration = json?.minDuration || 0;
-    this.maxDuration = json?.maxDuration || 0;
+    this.min_duration = json?.min_duration || 0;
+    this.max_duration = json?.max_duration || 0;
     // Information of the test case for the information panel of its problem: its difficulty
     // ('easy', 'medium', or 'hard', empty if unknown), and what it checks and why, a public text
     this.difficulty = json?.difficulty || '';
@@ -144,32 +144,32 @@ export class Problem {
     // weigh on the grade, and the most that they may write: null (missing) means the limit of the
     // judge (limit('maxSolutionTests')), and 0 that the judge compares none: the student only runs
     // inputs, without expected outputs nor errors. The points of each required one
-    this.minSolutionTests = json?.minSolutionTests || 0;
-    this.maxSolutionTests = json?.maxSolutionTests ?? null;
-    this.solutionTestPoints = json?.solutionTestPoints || 0;
+    this.min_solution_tests = json?.min_solution_tests || 0;
+    this.max_solution_tests = json?.max_solution_tests ?? null;
+    this.solution_test_points = json?.solution_test_points || 0;
     // Allowed programming languages for this problem
     this.languages = json?.languages || [];
     // Initial code of each language, the files that start a solution: { language: { name: code } },
     // the main file first, as the files of a solution. Filled below
-    this.initialCodeFor = {};
+    this.initial_code_for = {};
     // Minimum number of secondary threads to solve the problem. If this number
     // is one or more, additional runs will be conducted for each test case
-    this.minThreads = json?.minThreads || 1;
+    this.min_threads = json?.min_threads || 1;
     // There is no limit for the default number of secondary threads
-    this.maxThreads = json?.maxThreads || MAX_THREADS;
+    this.max_threads = json?.max_threads || MAX_THREADS;
     // Considers valid an output that has different order than the expected
     // Supported values: 'none', 'lines'
-    this.allowIndeterminism = json?.allowIndeterminism || 'none';
+    this.allow_indeterminism = json?.allow_indeterminism || 'none';
     // Considers invalid a solution if it does NOT contains words in this array
-    this.mustContain = json?.mustContain || [];
+    this.must_contain = json?.must_contain || [];
     // Range of wall time in seconds that the solution may spend in each test case. 0 means the
     // default of the judge
-    this.minDuration = json?.minDuration || 0;
-    this.maxDuration = json?.maxDuration || 0;
+    this.min_duration = json?.min_duration || 0;
+    this.max_duration = json?.max_duration || 0;
     // Maximum seconds for the whole submission. 0 means the default of the judge
-    this.maxTotalDuration = json?.maxTotalDuration || 0;
+    this.max_total_duration = json?.max_total_duration || 0;
     // Bytes of each output of a visible test case shown to the student. 0 means the default
-    this.maxOutputSize = json?.maxOutputSize || 0;
+    this.max_output_size = json?.max_output_size || 0;
     // Extra tools, one of: asan tsan ubsan memcheck helgrind
     // this.tools = json?.tools || '';
     // Information of the problem for its information panel: the full names of its authors, the
@@ -182,20 +182,20 @@ export class Problem {
     this.average_time = json?.average_time || '';
 
     // Copy only the objects of texts of the initial code, the JSON may have values of any type
-    Object.entries(json?.initialCodeFor || {}).forEach(([language, files]) => {
+    Object.entries(json?.initial_code_for || {}).forEach(([language, files]) => {
       if (files && typeof files === 'object' && !Array.isArray(files)
         && Object.values(files).every((code) => typeof code === 'string')) {
-        this.initialCodeFor[language] = { ...files };
+        this.initial_code_for[language] = { ...files };
       }
     });
   }
 
   // Returns the points of the problem: the sum of the points of its test cases, and of the ones
-  // that students must write (minSolutionTests of solutionTestPoints each), as
+  // that students must write (min_solution_tests of solution_test_points each), as
   // calculate_total_points() of vyg/problem.py
   calculateTotalPoints() {
     return this.tests.reduce((sum, test) => sum + test.points, 0)
-      + this.minSolutionTests * this.solutionTestPoints;
+      + this.min_solution_tests * this.solution_test_points;
   }
 }
 
@@ -211,9 +211,9 @@ export class TestCaseResult {
     // A human-readable verdict emitted by the judge
     this.message = json?.message || ''; // text
     // CPU time, i.e all threads added
-    this.cpuTime = json?.cpuTime || 0.0; // elapsed seconds
+    this.cpu_time = json?.cpu_time || 0.0; // elapsed seconds
     // Exit code reported by the program to the operating system after running this test case
-    this.exitCode = json?.exitCode || 0; // int
+    this.exit_code = json?.exit_code || 0; // int
     // Maximum memory used by the process (bytes)
     this.memory = json?.memory || 0; // Used bytes
     // Text sent by the user solution to the standard output
@@ -221,18 +221,18 @@ export class TestCaseResult {
     // Text sent by the user solution to the standard error
     this.stderr = json?.stderr || ''; // text
     // When the first difference of a long output with the expected one is far from their start,
-    // stdout is the part of the output around it, and expectedStdout the part of the expected
+    // stdout is the part of the output around it, and expected_stdout the part of the expected
     // output that starts at the same byte, both after a line that marks the cut part, and
-    // stdoutLine the number of the line of the outputs where they start; 0 and '' when the output
+    // stdout_line the number of the line of the outputs where they start; 0 and '' when the output
     // is shown from its start. Same for stderr
-    this.stdoutLine = json?.stdoutLine || 0; // int
-    this.expectedStdout = json?.expectedStdout || ''; // text
-    this.stderrLine = json?.stderrLine || 0; // int
-    this.expectedStderr = json?.expectedStderr || ''; // text
+    this.stdout_line = json?.stdout_line || 0; // int
+    this.expected_stdout = json?.expected_stdout || ''; // text
+    this.stderr_line = json?.stderr_line || 0; // int
+    this.expected_stderr = json?.expected_stderr || ''; // text
     // Number of threads created by solution for this test case
-    this.threadCount = json?.threadCount || 0; // int
+    this.thread_count = json?.thread_count || 0; // int
     // Wall time in seconds
-    this.wallTime = json?.wallTime || 0.0; // elapsed seconds
+    this.wall_time = json?.wall_time || 0.0; // elapsed seconds
     // number_of_runs?
   }
 }
@@ -248,16 +248,16 @@ export class ExecutionResult {
     // A human-readable verdict emitted by the judge
     this.message = json?.message || ''; // text
     // Compiler output or null if no output was generated
-    this.compileOutput = json?.compileOutput || ''; // text
+    this.compile_output = json?.compile_output || ''; // text
     // Count of passed test cases
-    this.passedTestCount = json?.passedTestCount || 0; // int
+    this.passed_test_count = json?.passed_test_count || 0; // int
     // Points gained by this solution
     // TODO(jhc): Used?
     this.points = json?.points || 0; // int
     // Total points (sum of all test cases)
-    this.totalPoints = json?.totalPoints || 0; // int
+    this.total_points = json?.total_points || 0; // int
     // Wall time of the largest test case
-    this.maxWallTime = json?.maxWallTime || -1.0; // elapsed seconds
+    this.max_wall_time = json?.max_wall_time || -1.0; // elapsed seconds
     // Load the result of each test case
     this.results = (json?.results || []).map((result) => new TestCaseResult(result));
   }

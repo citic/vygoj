@@ -7,11 +7,11 @@ import vyg
 from errors import InvalidSubmission
 from language import LANGUAGES, Language
 
-# The frontend sends the effective time limits in the problem (maxDuration of each test case, and
-# maxTotalDuration), chosen by its administrator and professors. The backend clamps them to its
+# The frontend sends the effective time limits in the problem (max_duration of each test case, and
+# max_total_duration), chosen by its administrator and professors. The backend clamps them to its
 # ranges, from MIN_DURATION to MAX_RUN_DURATION and MAX_TOTAL_DURATION of its config.py
-# MIN_DURATION is the smallest maxDuration: a limit near 0 s, but never 0, because `timeout 0` does
-# not limit the command. minDuration may be 0
+# MIN_DURATION is the smallest max_duration: a limit near 0 s, but never 0, because `timeout 0` does
+# not limit the command. min_duration may be 0
 MIN_DURATION = 1e-9 # seconds
 # Limits used when the problem does not send them, lowered to the ranges. Compact JSON omits zeros,
 # and vyg.Problem reads a missing limit as 0, so a limit of 0 is a missing one
@@ -71,7 +71,7 @@ class Submission:
         # Extra tools asked by the problem that the language supports, e.g: ['asan', 'lint']
         self.tools = self.language.supported_tools(self.problem.tools.split())
         # Bytes of the outputs sent back for each visible test case. The frontend omits 0
-        self.output_limit = int(Submission.bounded_number(self.problem.maxOutputSize, 0, 0,
+        self.output_limit = int(Submission.bounded_number(self.problem.max_output_size, 0, 0,
                 limits['MAX_SHOWN_OUTPUT_SIZE']))
 
     @property
@@ -82,28 +82,29 @@ class Submission:
     def total_limit(self) -> float:
         """ Return the seconds for the whole submission """
         high = self.limits['MAX_TOTAL_DURATION']
-        return Submission.bounded_number(self.problem.maxTotalDuration or None,
+        return Submission.bounded_number(self.problem.max_total_duration or None,
                 min(DEFAULT_TOTAL_DURATION, high), MIN_DURATION, high)
 
     def wall_time_limit(self, test_case:vyg.TestCase) -> float:
         """ Return the seconds that the solution may run the test case """
         high = self.limits['MAX_RUN_DURATION']
-        return Submission.bounded_number(test_case.maxDuration or self.problem.maxDuration or None,
+        return Submission.bounded_number(
+                test_case.max_duration or self.problem.max_duration or None,
                 min(DEFAULT_DURATION, high), MIN_DURATION, high)
 
     def min_duration(self, test_case:vyg.TestCase) -> float:
         """ Return the seconds that the solution must at least run the test case, or 0 """
-        return Submission.bounded_number(test_case.minDuration or self.problem.minDuration, 0.0,
+        return Submission.bounded_number(test_case.min_duration or self.problem.min_duration, 0.0,
                 0.0, self.limits['MAX_RUN_DURATION'])
 
     def thread_range(self, test_case:vyg.TestCase) -> tuple:
         """ Return the minimum and the maximum number of threads that the solution must create in
             the test case. The minimum may be the first number of its input ('stdin') """
-        min_threads = test_case.minThreads or self.problem.minThreads
+        min_threads = test_case.min_threads or self.problem.min_threads
         if min_threads == 'stdin':
             min_threads = Submission._threads_in_input(test_case.stdin)
         return (Submission.bounded_number(min_threads, 1, 0, vyg.MAX_THREADS),
-                Submission.bounded_number(test_case.maxThreads or self.problem.maxThreads,
+                Submission.bounded_number(test_case.max_threads or self.problem.max_threads,
                     vyg.MAX_THREADS, 0, vyg.MAX_THREADS))
 
     @staticmethod
@@ -154,8 +155,8 @@ class Submission:
             raise InvalidSubmission(error)
         if not isinstance(self.problem.languages, list):
             raise InvalidSubmission('Invalid problem languages')
-        if not Submission._is_list_of_texts(self.problem.mustContain):
-            raise InvalidSubmission('Invalid problem mustContain')
+        if not Submission._is_list_of_texts(self.problem.must_contain):
+            raise InvalidSubmission('Invalid problem must_contain')
         if not isinstance(self.problem.tools, str):
             raise InvalidSubmission('Invalid problem tools')
         if len(self.problem.tests) > limits['MAX_PROBLEM_TESTS']:

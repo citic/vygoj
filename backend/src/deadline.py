@@ -11,7 +11,7 @@ from submission import MIN_DURATION
 
 logger = logging.getLogger(__name__)
 
-# Test cases do not start after the maxTotalDuration of the submission, and the running one is cut
+# Test cases do not start after the max_total_duration of the submission, and the running one is cut
 # at that time. The container is killed if the submission lasts this many seconds more, enough to
 # stop the last commands. It must be shorter than BACKEND_GRACE in frontend/src/limits.py
 DEADLINE_GRACE = 20 # seconds

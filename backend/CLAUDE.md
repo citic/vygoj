@@ -12,9 +12,9 @@ JSON. It must assume that every submitted program is malicious.
   and `POST /run` (JSON body with `problem`, which has the test cases of the professor,
   `solution`, which has the files and the test cases or the input of the student, and an optional
   `context` that is only logged). The problem carries the effective limits chosen by the frontend
-  (`maxDuration`, `maxTotalDuration`, `maxOutputSize`); the backend clamps them to its own ranges
-  in `submission.py`. Each valid run holds a slot of runs while it is judged, or gets HTTP 503 at
-  once if all of them are taken.
+  (`max_duration`, `max_total_duration`, `max_output_size`); the backend clamps them to its own
+  ranges in `submission.py`. Each valid run holds a slot of runs while it is judged, or gets HTTP
+  503 at once if all of them are taken.
 - `config/defaults.py`: default value and explanation of every setting: the limits of the runs
   (sizes of problems and solutions with the names of the frontend, the largest output shown, and
   the time ranges). `src/settings.py` loads it when the backend starts, and then `config/config.py`

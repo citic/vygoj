@@ -4,14 +4,11 @@ from vyg.constants import MAX_THREADS
 from vyg.material import Material
 from vyg.testcase import TestCase
 
-# Attributes of this class are shared with JS client code and use the JS name convention
-# pylint: disable=invalid-name
-
 # A data model with an attribute for each field of its JSON, not a class with behavior
 class Problem(Activity, material_type='problem'): # pylint: disable=too-many-instance-attributes
     """ Represents a programming problem with statement, source code, and test cases """
     # Fields whose 0 is a value of its own, unlike their missing value (None): merge() copies it
-    ZERO_VALUED = ('maxSolutionTests',)
+    ZERO_VALUED = ('max_solution_tests',)
 
     def __init__(self, json_dict: dict, parent: Material):
         """ Load the fields of this object from JSON dictionary """
@@ -27,34 +24,34 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         # students only run inputs, without expected outputs nor errors. The points of each
         # required one: 0 means the default points of the test cases of the problem. The frontend
         # sets the effective values when it loads the problem
-        self.minSolutionTests = json_dict.get('minSolutionTests', 0)
-        self.maxSolutionTests = json_dict.get('maxSolutionTests')
-        self.solutionTestPoints = json_dict.get('solutionTestPoints', 0)
+        self.min_solution_tests = json_dict.get('min_solution_tests', 0)
+        self.max_solution_tests = json_dict.get('max_solution_tests')
+        self.solution_test_points = json_dict.get('solution_test_points', 0)
         # Initial code of each language, the files that start the solutions of students, which
         # they change as their own: {language: {name: code}}, the main file first, as the files
         # of a solution (Message.files)
-        self.initialCodeFor = json_dict.get('initialCodeFor', { })
+        self.initial_code_for = json_dict.get('initial_code_for', { })
         # Minimum number of secondary threads to solve the problem. If this number
         # is one or more, additional runs will be conducted for each test case
-        self.minThreads = json_dict.get('minThreads', 0)
+        self.min_threads = json_dict.get('min_threads', 0)
         # There is no limit for the default number of secondary threads
-        self.maxThreads = json_dict.get('maxThreads', MAX_THREADS)
+        self.max_threads = json_dict.get('max_threads', MAX_THREADS)
         # Considers valid an output that has different order than the expected
         # Supported values: 'none', 'lines'
-        self.allowIndeterminism = json_dict.get('allowIndeterminism', 'none')
+        self.allow_indeterminism = json_dict.get('allow_indeterminism', 'none')
         # Considers invalid a solution if it does NOT contains words in this array
-        self.mustContain = json_dict.get('mustContain', '')
+        self.must_contain = json_dict.get('must_contain', '')
         # Range of wall time in seconds that the solution may spend in each test case. Test cases
         # may set their own. 0 or missing in a statement means the default of the judge, and the
         # frontend sends the backend the effective values (see frontend/src/limits.py)
-        self.minDuration = json_dict.get('minDuration', 0)
-        self.maxDuration = json_dict.get('maxDuration', 0)
+        self.min_duration = json_dict.get('min_duration', 0)
+        self.max_duration = json_dict.get('max_duration', 0)
         # Maximum seconds for the whole submission: compiling and running all test cases. The
         # test cases that do not fit are not run
-        self.maxTotalDuration = json_dict.get('maxTotalDuration', 0)
+        self.max_total_duration = json_dict.get('max_total_duration', 0)
         # Bytes of the standard output and error of each visible test case, and of the compiler
         # output, sent back to the student. Longer outputs are truncated
-        self.maxOutputSize = json_dict.get('maxOutputSize', 0)
+        self.max_output_size = json_dict.get('max_output_size', 0)
         # Extra tools, one of: asan tsan ubsan memcheck helgrind
         self.tools = json_dict.get('tools', '')
         # Information of the problem for students and professors, which the information panel of
@@ -83,16 +80,16 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
 
     def calculate_total_points(self):
         """ Return the points of the problem: the sum of the points of its test cases, and of the
-        ones that students must write (minSolutionTests of solutionTestPoints each) """
+        ones that students must write (min_solution_tests of solution_test_points each) """
         return (sum(test.points for test in self.tests)
-            + self.minSolutionTests * self.solutionTestPoints)
+            + self.min_solution_tests * self.solution_test_points)
 
     def has_proofs(self):
         """ Returns true if this problem requires the solution to pass extra proofs """
-        # minThreads may be 'stdin' or come from untrusted JSON with any type
-        if self.minThreads == 'stdin':
+        # min_threads may be 'stdin' or come from untrusted JSON with any type
+        if self.min_threads == 'stdin':
             return True
-        return isinstance(self.minThreads, (int, float)) and self.minThreads >= 1
+        return isinstance(self.min_threads, (int, float)) and self.min_threads >= 1
 
     def merge(self, json_dict: dict):
         """ Copy to this problem the non-empty fields of the given JSON dictionary, and the ones

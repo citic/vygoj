@@ -161,8 +161,8 @@ INVALID = [
         files={'solution.ale': '', 'other.ale': ''}), 'Invalid file name for Alecci: other.ale'),
     ('languages not list', lambda body: body['problem'].update(languages=5),
         'Malformed problem or solution'),
-    ('mustContain not texts', lambda body: body['problem'].update(mustContain=[1]),
-        'Invalid problem mustContain'),
+    ('must_contain not texts', lambda body: body['problem'].update(must_contain=[1]),
+        'Invalid problem must_contain'),
     ('tools not text', lambda body: body['problem'].update(tools=['asan']),
         'Invalid problem tools'),
     ('tests not list', lambda body: body['problem'].update(tests=5),
@@ -178,8 +178,8 @@ INVALID = [
         'Invalid test case'),
     ('test text with a lone surrogate', lambda body: body['problem']['tests'][0].update(
         stdin='\ud800'), 'Invalid test case'),
-    ('mustContain with a lone surrogate', lambda body: body['problem'].update(
-        mustContain=['\udfff']), 'Invalid problem mustContain'),
+    ('must_contain with a lone surrogate', lambda body: body['problem'].update(
+        must_contain=['\udfff']), 'Invalid problem must_contain'),
     ('code with a lone surrogate', lambda body: body['solution'].update(
         files={'solution.c': '\ud800'}), 'Invalid source code'),
     ('tests too large', lambda body: body['problem']['tests'][0].update(

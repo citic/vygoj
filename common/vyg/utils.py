@@ -203,7 +203,7 @@ def from_json(text, max_depth: int = MAX_JSON_DEPTH):
 
 def summarize_result(result_json: str, test_fields: tuple) -> dict:
     """ Return the fields of the ExecutionResult in JSON that logs keep: its status, the count of
-    passed test cases, and the given fields of each test case (e.g. status and wallTime). Outputs
+    passed test cases, and the given fields of each test case (e.g. status and wall_time). Outputs
     are not kept. Empty if there is no result or it is not valid """
     try:
         result = from_json(result_json) if result_json else None
@@ -214,7 +214,7 @@ def summarize_result(result_json: str, test_fields: tuple) -> dict:
     tests = [test for test in result.get('results', []) if isinstance(test, dict)]
     return {
         'status': result.get('status', Status.PASSED.value),
-        'passed': result.get('passedTestCount', 0),
+        'passed': result.get('passed_test_count', 0),
         # Status is always kept. A result without it passed, the default of the readers of the
         # model (ExecutionResult, TestCaseResult, and vyg.js)
         'tests': [{ field: test.get(field, Status.PASSED.value if field == 'status' else None)

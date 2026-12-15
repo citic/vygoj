@@ -160,7 +160,7 @@ class StudentRepo(GitRepo):
         return {
             'commits': self.commit_count(PROBLEMS_REFS),
             'problems': len(self.refs(PROBLEMS_REFS)),
-            'lastCommit': self.last_commit_time(PROBLEMS_REFS),
+            'last_commit': self.last_commit_time(PROBLEMS_REFS),
         }
 
     def solutions_hash(self) -> str:

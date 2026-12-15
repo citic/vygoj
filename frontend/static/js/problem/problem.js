@@ -132,7 +132,7 @@ function quoteLines(text) {
 }
 
 // Returns the lineNumbers option of Monaco for an output that the backend sent from the line
-// `first` of the whole output (stdoutLine or stderrLine of a TestCaseResult), after a line that
+// `first` of the whole output (stdout_line or stderr_line of a TestCaseResult), after a line that
 // marks the part cut before it, which has no number; or the usual numbers if first is 0
 function outputLineNumbers(first) {
   return first ? (line) => (line === 1 ? '' : `${first + line - 2}`) : 'on';
@@ -148,7 +148,7 @@ function inputKey(args, stdin) {
 }
 
 // Returns the test cases that the student wrote (tests) for the ones that the problem requires
-// (minSolutionTests), given their results in the same order, as { reasons, counted, failed,
+// (min_solution_tests), given their results in the same order, as { reasons, counted, failed,
 // credit }. The ones that count have an expected output or error, and an input different from the
 // visible test cases of the problem and from the ones before them that count. reasons has why each
 // one does not count: null if it counts, 'output' if it has no expected output nor error, or the
@@ -157,7 +157,7 @@ function inputKey(args, stdin) {
 // their points: the ones that count, up to the minimum, less one for each of them that failed, down
 // to 0. The server grades with solution_test_credit() of problem_controller.py, which does the same
 function requiredTests(problem, tests, results) {
-  if (problem.minSolutionTests <= 0) {
+  if (problem.min_solution_tests <= 0) {
     return {
       reasons: tests.map(() => null), counted: 0, failed: 0, credit: 0,
     };
@@ -184,7 +184,7 @@ function requiredTests(problem, tests, results) {
   const counted = reasons.filter((reason) => reason === null).length;
   const failed = reasons.filter((reason, index) => reason === null
     && results[index]?.status !== Status.PASSED).length;
-  const credit = Math.max(Math.min(counted, problem.minSolutionTests) - failed, 0);
+  const credit = Math.max(Math.min(counted, problem.min_solution_tests) - failed, 0);
   return {
     reasons, counted, failed, credit,
   };
@@ -1274,7 +1274,7 @@ class ProblemManager {
       return;
     }
     const first = this.problem.tests.length + this.userTests.length + 1;
-    const count = Math.max(this.problem.minSolutionTests - this.userTests.length, 0);
+    const count = Math.max(this.problem.min_solution_tests - this.userTests.length, 0);
     group.replaceChildren(...Array.from({ length: count }, (empty, index) => {
       const button = document.createElement('button');
       button.type = 'button';
@@ -1289,14 +1289,14 @@ class ProblemManager {
   // the limit of the judge, which is also the most inputs that they may run in a problem that
   // compares none (comparesUserTests())
   maxUserTests() {
-    return Math.min(this.problem.maxSolutionTests || Infinity, limit('maxSolutionTests'));
+    return Math.min(this.problem.max_solution_tests || Infinity, limit('maxSolutionTests'));
   }
 
   // True if the judge compares the outputs of the test cases of the user with the expected ones.
-  // A problem with a maxSolutionTests of 0 compares none: the user writes only their arguments
+  // A problem with a max_solution_tests of 0 compares none: the user writes only their arguments
   // and input, and the server answers their stored ones without expected output nor error
   comparesUserTests() {
-    return this.problem.maxSolutionTests !== 0;
+    return this.problem.max_solution_tests !== 0;
   }
 
   // True if the user edits the expected output and error of the test case at the index of its
@@ -1378,14 +1378,14 @@ class ProblemManager {
       // excerpt of the page, which may be cut elsewhere, does not look like a difference
       const mine = index >= this.problem.tests.length;
       const same = test?.status === Status.PASSED && !mine
-        && this.problem.allowIndeterminism !== 'lines';
+        && this.problem.allow_indeterminism !== 'lines';
       // The diffs compare the expected output and error (left) with the ones of the user (right).
       // The backend trims both before comparing them, so a final newline is not a difference, and
       // an expected output or error of the user edited in the diff stays trimmed. An output that
       // the backend sent around its first difference comes with the same part of the expected
       // one, which the left side shows read only, both numbered from the line where they start
-      [['output_diff', 2, 3, 'stdoutLine', 'expectedStdout'],
-        ['error_diff', 4, 5, 'stderrLine', 'expectedStderr']]
+      [['output_diff', 2, 3, 'stdout_line', 'expected_stdout'],
+        ['error_diff', 4, 5, 'stderr_line', 'expected_stderr']]
         .forEach(([id, expected, user, lineField, expectedField]) => {
           const diff = document.getElementById(id);
           const line = test?.[lineField] || 0;
@@ -1408,7 +1408,7 @@ class ProblemManager {
   // first), which start the solution. The server sends the default code of the language when the
   // problem has none, and an empty main file stands for initial code that is missing or invalid
   initialFiles(language) {
-    return validFiles(this.problem.initialCodeFor?.[language], language)
+    return validFiles(this.problem.initial_code_for?.[language], language)
       ?? { [MAIN_FILES[language]]: '' };
   }
 
@@ -1768,7 +1768,7 @@ class ProblemManager {
     if (creditElement) {
       creditElement.textContent = String(credit);
     }
-    const points = this.result.points + credit * this.problem.solutionTestPoints;
+    const points = this.result.points + credit * this.problem.solution_test_points;
     const totalPointsElement = document.getElementById('user_points');
     console.assert(totalPointsElement);
     totalPointsElement.textContent = String(Math.round(points * 100) / 100);
@@ -1812,7 +1812,7 @@ class ProblemManager {
     // word in the code, linter errors, or the total time limit), the compiler output, and what
     // the test cases that the problem requires of the user lack
     if (message === null && this.result) {
-      compileOutput = [this.result.message, this.result.compileOutput, this.requiredTestsMessage()]
+      compileOutput = [this.result.message, this.result.compile_output, this.requiredTestsMessage()]
         .filter((text) => text).join('\n\n');
     }
     // Without diagnostics, the code editor underlines nothing
@@ -1831,7 +1831,7 @@ class ProblemManager {
   // the message then). Otherwise null. The texts take the count after a colon, so they read the
   // same for one and for many
   requiredTestsMessage() {
-    const required = this.problem.minSolutionTests;
+    const required = this.problem.min_solution_tests;
     if (required <= 0 || !this.userTests) {
       return null;
     }
@@ -1851,7 +1851,7 @@ class ProblemManager {
       }
     }
     if (failed > 0 && this.result.results.length > 0) {
-      const points = Math.round(this.problem.solutionTestPoints * 100) / 100;
+      const points = Math.round(this.problem.solution_test_points * 100) / 100;
       lines.push(_('Test cases of yours that failed: %(count)s. Your solution must pass them, and each one takes off %(points)s points', { count: failed, points }));
     }
     return lines.join('\n');
@@ -1976,20 +1976,20 @@ class ProblemManager {
           : _('Test case %(number)s ran: this problem does not compare the outputs of your test cases', { number });
       }
       verdict = [judged && heading, test.message].filter((text) => text).join(': ');
-      const seconds = test.wallTime.toFixed(3);
+      const seconds = test.wall_time.toFixed(3);
       verdict += verdict ? _('. It took %(seconds)s s', { seconds }) : _('It took %(seconds)s s', { seconds });
-      if (test.cpuTime) {
+      if (test.cpu_time) {
         // CPU time adds up all threads, so it is longer than the wall time in parallel code
-        verdict += _(' (CPU %(seconds)s s)', { seconds: test.cpuTime.toFixed(3) });
+        verdict += _(' (CPU %(seconds)s s)', { seconds: test.cpu_time.toFixed(3) });
       }
       if (test.memory) {
         verdict += _(', %(memory)s of memory', { memory: formatBytes(test.memory) });
       }
-      if (test.threadCount) {
-        verdict += _(', %(count)s secondary threads', { count: test.threadCount });
+      if (test.thread_count) {
+        verdict += _(', %(count)s secondary threads', { count: test.thread_count });
       }
-      if (test.exitCode) {
-        verdict += _(', and exited with code %(code)s', { code: test.exitCode });
+      if (test.exit_code) {
+        verdict += _(', and exited with code %(code)s', { code: test.exit_code });
       }
       const reason = this.uncountedReason(index);
       if (reason) {
@@ -2009,7 +2009,7 @@ class ProblemManager {
   // requires none
   uncountedReason(index) {
     const position = index - this.problem.tests.length;
-    if (position < 0 || this.problem.minSolutionTests <= 0 || !this.userTests) {
+    if (position < 0 || this.problem.min_solution_tests <= 0 || !this.userTests) {
       return null;
     }
     const reason = this.requiredTestsOfRun().reasons[position];

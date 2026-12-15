@@ -151,10 +151,10 @@ msgstr ""
 
 #, python-format
 msgid ""
-"%(file)s: ignored minSolutionTests, because students write test cases "
+"%(file)s: ignored min_solution_tests, because students write test cases "
 "only in problems with test cases"
 msgstr ""
-"%(file)s: se ignoró minSolutionTests, porque los estudiantes escriben "
+"%(file)s: se ignoró min_solution_tests, porque los estudiantes escriben "
 "casos de prueba solo en problemas con casos de prueba"
 
 #, python-format
@@ -185,20 +185,20 @@ msgstr ""
 
 #, python-format
 msgid ""
-"%(file)s: maxSolutionTests is more than the %(count)s test cases that "
+"%(file)s: max_solution_tests is more than the %(count)s test cases that "
 "students may write in the judge, so they may write %(count)s"
 msgstr ""
-"%(file)s: maxSolutionTests es más que los %(count)s casos de prueba que "
-"los estudiantes pueden escribir en el juez, así que pueden escribir "
+"%(file)s: max_solution_tests es más que los %(count)s casos de prueba que"
+" los estudiantes pueden escribir en el juez, así que pueden escribir "
 "%(count)s"
 
 #, python-format
 msgid ""
-"%(file)s: minSolutionTests is more than the %(count)s test cases that "
+"%(file)s: min_solution_tests is more than the %(count)s test cases that "
 "students may write, so they must write %(count)s"
 msgstr ""
-"%(file)s: minSolutionTests es más que los %(count)s casos de prueba que "
-"los estudiantes pueden escribir, así que deben escribir %(count)s"
+"%(file)s: min_solution_tests es más que los %(count)s casos de prueba que"
+" los estudiantes pueden escribir, así que deben escribir %(count)s"
 
 #, python-format
 msgid ""

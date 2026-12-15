@@ -3,7 +3,7 @@ is a scenario: a case.json and the solution in each language that it applies to,
 scenario or a language needs no Python code. case.json has the fields:
 
 - description: what the solution does
-- problem: fields of the problem, e.g. tests and maxDuration. The tests add the language of the
+- problem: fields of the problem, e.g. tests and max_duration. The tests add the language of the
   solution and the output size that the frontend sends
 - files (optional): for each language, the names of the files of its solution, the main one
   first. By default, the solution of a language is its main file with the default name, e.g.

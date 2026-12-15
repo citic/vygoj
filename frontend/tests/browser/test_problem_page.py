@@ -76,9 +76,9 @@ def test_hidden_test_cases_are_striped(page: Page, professor, course_repo, backe
 
 def test_failed_test_cases(problem_page: Page, backend):
     """ A wrong test case is marked failed, with its output next to the expected one """
-    backend.answer = lambda submission: { 'status': 'wrong', 'passedTestCount': 1, 'results': [
-        { 'status': 'passed', 'stdout': '3\n', 'wallTime': 0.1 },
-        { 'status': 'wrong', 'message': 'Output differs', 'wallTime': 0.2 }] }
+    backend.answer = lambda submission: { 'status': 'wrong', 'passed_test_count': 1, 'results': [
+        { 'status': 'passed', 'stdout': '3\n', 'wall_time': 0.1 },
+        { 'status': 'wrong', 'message': 'Output differs', 'wall_time': 0.2 }] }
     set_editor_code(problem_page, CODE)
     run(problem_page)
     tabs = problem_page.locator('.test_cases [role="tab"]')
@@ -91,8 +91,8 @@ def test_failed_test_cases(problem_page: Page, backend):
 
 def test_results_without_status(problem_page: Page, backend):
     """ A result without status passed, as the readers of vyg take it (#184) """
-    backend.answer = lambda submission: { 'passedTestCount': 2,
-        'results': [{ 'wallTime': 0.1 }, { 'wallTime': 0.2 }] }
+    backend.answer = lambda submission: { 'passed_test_count': 2,
+        'results': [{ 'wall_time': 0.1 }, { 'wall_time': 0.2 }] }
     set_editor_code(problem_page, CODE)
     run(problem_page)
     expect(problem_page.locator('#passed_test_count')).to_have_text('2')
@@ -101,8 +101,8 @@ def test_results_without_status(problem_page: Page, backend):
 
 def test_compiler_errors(problem_page: Page, backend):
     """ The output of the compiler is shown as diagnostics """
-    backend.answer = lambda submission: { 'status': 'compilerError',
-        'compileOutput': 'solution.c:1:5: error: expected identifier', 'results': [] }
+    backend.answer = lambda submission: { 'status': 'compiler_error',
+        'compile_output': 'solution.c:1:5: error: expected identifier', 'results': [] }
     set_editor_code(problem_page, 'int 5;\n')
     run(problem_page)
     expect(problem_page.locator('#diagnostics')).to_contain_text('expected identifier')
@@ -137,7 +137,7 @@ def test_input_of_problems_without_test_cases(page: Page, professor, course_repo
     each line of the arguments in single quotes, and shows the output """
     assert course_repo
     backend.answer = lambda submission: { 'status': 'passed', 'results': [{ 'status': 'passed',
-        'stdout': 'hello\n', 'wallTime': 0.1 }] }
+        'stdout': 'hello\n', 'wall_time': 0.1 }] }
     log_in(page, professor)
     page.goto('/problem/CI0112/echo')
     set_editor_code(page, CODE)
@@ -354,9 +354,9 @@ def test_expected_output_of_the_student_in_the_diff(problem_page: Page, backend)
 
 # Result of a test case whose output differs from the expected one far from their start, which the
 # backend sends from the line 897 of both (BoundedOutput.window() of the backend)
-WINDOW = { 'status': vyg.Status.WRONG.value, 'message': 'Wrong stdout', 'stdoutLine': 897,
+WINDOW = { 'status': vyg.Status.WRONG.value, 'message': 'Wrong stdout', 'stdout_line': 897,
     'stdout': '(truncated)\n897\n898\n899\n-1\n901\n(truncated)',
-    'expectedStdout': '(truncated)\n897\n898\n899\n900\n901\n(truncated)' }
+    'expected_stdout': '(truncated)\n897\n898\n899\n900\n901\n(truncated)' }
 
 def diff_side(page: Page, diff: str, side: str) -> tuple:
     """ Return the text of a side of a diff (original or modified), and the numbers of its lines
@@ -386,7 +386,7 @@ def test_outputs_around_their_first_difference(problem_page: Page, backend):
     for tab in (2, 0):
         problem_page.locator('.test_cases [role="tab"]').nth(tab).click()
         expect(problem_page.locator('#output_diff_wrapper')).to_be_visible()
-        assert diff_side(problem_page, 'output_diff', 'original') == [WINDOW['expectedStdout'],
+        assert diff_side(problem_page, 'output_diff', 'original') == [WINDOW['expected_stdout'],
             numbers]
         assert diff_side(problem_page, 'output_diff', 'modified') == [WINDOW['stdout'], numbers]
         expect(problem_page.locator('#output_diff')).not_to_have_attribute('original-editable', '')
@@ -532,16 +532,16 @@ def test_failed_test_cases_of_the_student_that_only_run(problem_page: Page, back
     """ A test case of the student without an expected output nor error fails as the others when
     the solution fails, e.g. with an exit code that is not 0 """
     backend.answer = lambda submission: { 'status': vyg.Status.RUNTIME_ERROR.value, 'results': [
-        { 'status': 'passed', 'wallTime': 0.1 }, { 'status': 'passed', 'wallTime': 0.1 },
-        { 'status': vyg.Status.RUNTIME_ERROR.value, 'message': 'Exit code 1', 'exitCode': 1,
-        'wallTime': 0.1 }] }
+        { 'status': 'passed', 'wall_time': 0.1 }, { 'status': 'passed', 'wall_time': 0.1 },
+        { 'status': vyg.Status.RUNTIME_ERROR.value, 'message': 'Exit code 1', 'exit_code': 1,
+        'wall_time': 0.1 }] }
     problem_page.click('#add_test')
     set_editor_code(problem_page, '5 6\n', 'active_test_input')
     set_editor_code(problem_page, CODE)
     run(problem_page)
     expect(problem_page.locator('.test_cases .mine')).to_have_attribute('data-status', 'failed')
     expect(problem_page.locator('#test_verdict')).to_contain_text(
-        'Test case 3 verdict: runtimeError: Exit code 1')
+        'Test case 3 verdict: runtime_error: Exit code 1')
 
 def test_most_test_cases_of_the_student(problem_page: Page, backend):
     """ The student adds up to MAX_SOLUTION_TESTS test cases, besides the ones of the problem """
@@ -554,10 +554,10 @@ def test_most_test_cases_of_the_student(problem_page: Page, backend):
 
 def test_problem_that_compares_no_test_cases_of_the_student(page: Page, professor, course_repo,
         backend):
-    """ In a problem with a maxSolutionTests of 0, the student adds test cases whose arguments
+    """ In a problem with a max_solution_tests of 0, the student adds test cases whose arguments
     and input they write, but whose expected output and error are read only, also in the left
     side of the diffs after a run, which only runs them and tells that it does not compare them """
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'maxSolutionTests': 0 }) })
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'max_solution_tests': 0 }) })
     log_in(page, professor)
     page.goto('/problem/CI0112/sum')
     editor_code(page)
@@ -582,10 +582,10 @@ def test_required_test_cases_of_the_student(page: Page, professor, course_repo, 
     its score and grade count the ones of the student: sum has 3 points, and requires 2 test
     cases of 1 point, of which one passes and one fails, so they earn 1 point, and the
     diagnostics tell the failed one """
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 2,
-        'maxSolutionTests': 2, 'tests': { '002': { 'hidden': True, 'points': 2 } } }) })
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'min_solution_tests': 2,
+        'max_solution_tests': 2, 'tests': { '002': { 'hidden': True, 'points': 2 } } }) })
     backend.answer = lambda submission: { 'status': 'wrong', 'points': 3, 'results': [
-        { 'status': status, 'wallTime': 0.1 } for status in ('passed', 'passed', 'passed',
+        { 'status': status, 'wall_time': 0.1 } for status in ('passed', 'passed', 'passed',
         'wrong')] }
     log_in(page, professor)
     page.goto('/problem/CI0112/sum')
@@ -622,7 +622,7 @@ def test_missing_test_cases_of_the_student(page: Page, professor, course_repo, b
     next to the Run button, which the page shows again after a reload, counts them: sum has 3
     points, and requires 2 test cases of 1 point, and the one of the student repeats the input of
     the test case 1, so the run earns 3 of 5 points """
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 2,
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'min_solution_tests': 2,
         'tests': { '002': { 'hidden': True, 'points': 2 } } }) })
     backend.answer = lambda submission: { **support.passed_result(submission), 'points': 3 }
     log_in(page, professor)

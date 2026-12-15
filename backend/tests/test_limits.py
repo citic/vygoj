@@ -68,9 +68,9 @@ def test_most_test_cases(judge):
     own_tests = [{'args': str(index), 'stdout': str(index)} for index in range(
         MAX_SOLUTION_TESTS)]
     result = judge(code, tests=tests, student={'tests': own_tests},
-        maxTotalDuration=MAX_TOTAL_DURATION)
+        max_total_duration=MAX_TOTAL_DURATION)
     count = MAX_PROBLEM_TESTS + MAX_SOLUTION_TESTS
-    assert (result.status, result.passedTestCount, len(result.results), result.points) == (
+    assert (result.status, result.passed_test_count, len(result.results), result.points) == (
         vyg.Status.PASSED, count, count, MAX_PROBLEM_TESTS)
 
 def open_descriptors() -> int:
@@ -114,9 +114,9 @@ int main(int argc, char* argv[]) {
     ('100', 10, vyg.Status.WRONG), ('', 1, vyg.Status.TIMEOUT)])
 def test_output_flood(judge, args:str, max_duration:float, status:vyg.Status):
     """ The backend keeps the first MAX_OUTPUT_BYTES of an output without expected output, and
-    sends the first maxOutputSize bytes, whatever the solution writes, in a while or until its time
-    limit """
-    result = judge(FLOOD, tests=[{'args': args}], maxOutputSize=100, maxDuration=max_duration)
+    sends the first max_output_size bytes, whatever the solution writes, in a while or until its
+    time limit """
+    result = judge(FLOOD, tests=[{'args': args}], max_output_size=100, max_duration=max_duration)
     assert result.status == status
     assert result.results[0].stdout == 'x' * 100 + TRUNCATED_MARK
 
@@ -147,7 +147,7 @@ def test_output_longer_than_kept(judge, rest:str):
     its output is shown truncated """
     size = 1000
     result = judge(PRINT_AS, tests=[{'args': f'{size + MAX_OUTPUT_BYTES} {rest}',
-        'stdout': 'a' * size}], maxOutputSize=MAX_SHOWN_OUTPUT_SIZE)
+        'stdout': 'a' * size}], max_output_size=MAX_SHOWN_OUTPUT_SIZE)
     assert (result.status, result.results[0].message) == (vyg.Status.WRONG, 'Wrong stdout')
     assert result.results[0].stdout == ('a' * MAX_SHOWN_OUTPUT_SIZE
         + TRUNCATED_MARK)

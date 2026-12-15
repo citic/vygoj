@@ -121,19 +121,19 @@ def test_state_of_the_repos(client, student, professor, data_folder):
     made once and readable only by the server; professor repos only for professors """
     client.login(student)
     repos = state(client)
-    assert repos['info'] == { 'commits': 0, 'problems': 0, 'lastCommit': None }
+    assert repos['info'] == { 'commits': 0, 'problems': 0, 'last_commit': None }
     assert repos['quota'] == { 'size': 0, 'limit': 100 * 1024 * 1024, 'percent': 0,
         'level': 'ok' }
-    assert repos['origin'] == '' and repos['professorRepos'] is None
+    assert repos['origin'] == '' and repos['professor_repos'] is None
     assert repos['jobs'] == { 'solutions': { 'state': 'none' }, 'history': { 'state': 'none' },
         'push': { 'state': 'none' } }
-    assert repos['publicKey'].startswith('ssh-ed25519 ')
-    assert state(client)['publicKey'] == repos['publicKey']
+    assert repos['public_key'].startswith('ssh-ed25519 ')
+    assert state(client)['public_key'] == repos['public_key']
     private = data_folder / 'user' / 'ann' / 'ssh' / 'id_ed25519'
     assert stat.S_IMODE(private.stat().st_mode) == 0o600
     client.login(professor)
     other = state(client)
-    assert other['professorRepos'] == [] and other['publicKey'] != repos['publicKey']
+    assert other['professor_repos'] == [] and other['public_key'] != repos['public_key']
 
 def test_origin(client, student, log_events):
     """ The origin is an SSH URL of a Git host, and the log keeps its host, not its path """
@@ -634,7 +634,7 @@ def test_local_origin_urls(client, professor, local_origins, monkeypatch, log_ev
     assert response.status_code == 201
     assert professor_repos() == [(local_origins, 'courses')]
     assert log_events('professor_repo')[0]['data'] == { 'repo_id': 1, 'host': 'local' }
-    assert state(client)['localOrigins'] == [str(root)]
+    assert state(client)['local_origins'] == [str(root)]
     outside = working_copy(tmp_path / 'outside')
     (root / 'plain').mkdir()
     os.symlink(outside, root / 'link')
@@ -649,7 +649,7 @@ def test_local_origin_urls(client, professor, local_origins, monkeypatch, log_ev
     monkeypatch.delenv('FLASK_DEBUG')
     assert client.post_json('/user/repo/professor', { 'url': str(root / 'other') }) \
         .get_json() == { 'error': 'invalid_url' }
-    assert 'localOrigins' not in state(client)
+    assert 'local_origins' not in state(client)
     monkeypatch.setenv('FLASK_DEBUG', '1')
     monkeypatch.setitem(app.config, 'REPO_LOCAL_ORIGINS', [])
     assert client.post_json('/user/repo/professor', { 'url': str(root / 'other') }) \

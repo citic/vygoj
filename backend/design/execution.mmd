@@ -13,7 +13,7 @@ sequenceDiagram
     Main->>Main: check content type, size, JSON, context
     Main->>Execution: Execution(Submission(problem, solution))
     Note over Execution: Submission validates types, sizes, language,<br>and clamps limits; execute() starts the deadline
-    Execution->>Execution: static checks (mustContain)
+    Execution->>Execution: static checks (must_contain)
     Execution->>Docker: create container (no network, no capabilities,<br>limits of memory, processes, CPUs, files)
     Execution->>Container: put_archive: solution
     Execution->>Container: exec compiler (time limit)
@@ -23,7 +23,7 @@ sequenceDiagram
         Execution->>Container: exec timeout + /usr/bin/time -v solution
         Container-->>Execution: stdout, stderr, exit code, time, memory
         Execution->>Execution: compare outputs, check time range
-        opt problem asks for minThreads
+        opt problem asks for min_threads
             Execution->>Container: run again under gdb to count threads
         end
         Execution->>Container: kill processes left in background

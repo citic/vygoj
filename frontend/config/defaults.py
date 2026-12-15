@@ -81,11 +81,12 @@ LANG_SERVERS = ['ws://localhost:7070']
 LANG_SERVER_SECRET = ''
 # Limits of the code runs. Each one has an absolute range [ABS_MIN_*, ABS_MAX_*] for this judge, and
 # a default DEF_* used when a problem does not choose a value. Professors may choose values in the
-# range in vygoj.json (minDuration, maxDuration, maxTotalDuration, maxOutputSize); values out of
-# the range are clamped. Defaults may be a number, or a dictionary with a number for each language
-# (a language without entry gets the absolute bound). The backend receives the effective values
-# Wall time in seconds of each test case (minDuration and maxDuration of problems and test cases).
-# Interpreted and JVM languages start slower than compiled ones. A minDuration of 0 means no
+# range in vygoj.json (min_duration, max_duration, max_total_duration, max_output_size); values out
+# of the range are clamped. Defaults may be a number, or a dictionary with a number for each
+# language (a language without entry gets the absolute bound). The backend receives the effective
+# values
+# Wall time in seconds of each test case (min_duration and max_duration of problems and test cases).
+# Interpreted and JVM languages start slower than compiled ones. A min_duration of 0 means no
 # minimum. The wall time is measured in hundredths of a second, so use minimums of tenths
 ABS_MIN_RUN_DURATION = 0
 ABS_MAX_RUN_DURATION = 10
@@ -96,17 +97,17 @@ DEF_MAX_RUN_DURATION = {
     'Alecci': 6, 'Python': 6,
 }
 # Seconds of a whole submission: compiling and running all its test cases one after the other
-# (maxTotalDuration), the ones of the problem and then the ones of the student. Test cases that do
-# not fit are not run. Students wait for the answer up to the maxTotalDuration of the problem plus
+# (max_total_duration), the ones of the problem and then the ones of the student. Test cases that do
+# not fit are not run. Students wait for the answer up to the max_total_duration of the problem plus
 # 55 seconds at most, and 15 more for each other backend in BACKENDS, and a slot of a backend is
 # busy meanwhile. DEF_MAX_TOTAL_DURATION must be greater than 0
 ABS_MIN_TOTAL_DURATION = 0
 ABS_MAX_TOTAL_DURATION = 60
 DEF_MAX_TOTAL_DURATION = 30
 # Bytes of the standard output and error of each visible test case, and of the compiler output,
-# shown to students (maxOutputSize). Longer outputs end with "(truncated)", and the ones that differ
-# from the expected ones far from their start are shown around the difference. Outputs are compared
-# complete, and the output of hidden test cases is never sent. The backends send up to the
+# shown to students (max_output_size). Longer outputs end with "(truncated)", and the ones that
+# differ from the expected ones far from their start are shown around the difference. Outputs are
+# compared complete, and the output of hidden test cases is never sent. The backends send up to the
 # MAX_SHOWN_OUTPUT_SIZE of their config.py (16 KiB by default). Problems with many visible test
 # cases show less of each output, so their results fit in MAX_RESULT_SIZE
 ABS_MIN_OUTPUT_SIZE = 0
@@ -153,7 +154,7 @@ MAX_SOLUTION_FILES = 32
 MAX_SOLUTION_FILE_SIZE = 16 * 1024
 MAX_SOLUTION_SIZE = 1024 * 1024
 MAX_SOLUTION_TESTS = 32
-# Outputs of a result together, which the backend sends and the browser shows (see maxOutputSize)
+# Outputs of a result together, which the backend sends and the browser shows (see max_output_size)
 MAX_RESULT_SIZE = 1024 * 1024
 # Bytes of memory of the materials that each gunicorn worker keeps loaded: problems, with their
 # statements, initial codes, and test cases (each one about MAX_PROBLEM_SIZE at most), and pages

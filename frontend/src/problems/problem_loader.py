@@ -64,7 +64,7 @@ logger = logging.getLogger(__name__)
 def memory_size(problem: vyg.Problem) -> int:
     """ Return the bytes of memory of the texts of a loaded problem, which take almost all of it:
     its statement, the files of its initial code, and its test cases """
-    texts = [problem.statement, *(code for files in problem.initialCodeFor.values()
+    texts = [problem.statement, *(code for files in problem.initial_code_for.values()
         for code in files.values())]
     texts += [text for test in problem.tests
         for text in (test.args, test.stdin, test.stdout, test.stderr)]
@@ -206,14 +206,14 @@ class ProblemLoader:
         with a warning, and hidden ones without it. A folder of more than MAX_INITIAL_ENTRIES
         entries is not read, and files are not read beyond MAX_INITIAL_CODE_SIZE together; then
         nobody can run the problem """
-        _, check_initial_code = PROBLEM_FIELDS['initialCodeFor']
+        _, check_initial_code = PROBLEM_FIELDS['initial_code_for']
         try:
-            problem.initialCodeFor = check_initial_code(problem.initialCodeFor)
+            problem.initial_code_for = check_initial_code(problem.initial_code_for)
         except ValueError:
             # The entry of the problem in the configuration file of the root may have any value
-            problem.initialCodeFor = {}
+            problem.initial_code_for = {}
         initial = folder.entry(INITIAL_FOLDER)
-        if problem.initialCodeFor or initial is None:
+        if problem.initial_code_for or initial is None:
             return
         if initial.kind == 'link':
             problem.add_warning('symbolic_link', {'file': INITIAL_FOLDER})
@@ -243,7 +243,7 @@ class ProblemLoader:
         folder.prefetch([path for _, path in files])
         for language, path in files:
             if folder.loadable(path, max_size):
-                problem.initialCodeFor.setdefault(language, {})[posixpath.basename(path)] = (
+                problem.initial_code_for.setdefault(language, {})[posixpath.basename(path)] = (
                     folder.read_text(path, max_size))
 
     @staticmethod
@@ -256,7 +256,7 @@ class ProblemLoader:
         dropped """
         default_code = ProblemLoader.default_code()
         ordered = {}
-        for language, files in problem.initialCodeFor.items():
+        for language, files in problem.initial_code_for.items():
             # The languages that VygOJ does not have were warned by choose_languages()
             if language not in vyg.EXTENSION_LANGUAGES:
                 continue
@@ -270,7 +270,7 @@ class ProblemLoader:
                 else:
                     problem.add_warning('skipped_initial_file', {'file': name})
             ordered[language] = initial_code
-        problem.initialCodeFor = ordered
+        problem.initial_code_for = ordered
 
     @staticmethod
     def choose_languages(problem: vyg.Problem, course_languages: list, config: ProblemConfig):
@@ -278,9 +278,10 @@ class ProblemLoader:
         too, or else the ones of the course, with a warning if the problem set others. The problem
         supports the languages of its configuration file, or else the ones of its initial code.
         Without languages in the course nor in the problem, every language of VygOJ is enabled """
-        # The keys of initialCodeFor are written by hand too, so only languages of VygOJ count,
+        # The keys of initial_code_for are written by hand too, so only languages of VygOJ count,
         # with a warning for the others
-        problem_languages = config.languages or config.known_languages(list(problem.initialCodeFor))
+        problem_languages = (config.languages
+            or config.known_languages(list(problem.initial_code_for)))
         if not course_languages:
             problem.languages = problem_languages or list(vyg.LANGUAGE_EXTENSIONS.values())
             return
@@ -344,11 +345,11 @@ class ProblemLoader:
     @staticmethod
     def choose_solution_tests(problem: vyg.Problem, config: ProblemConfig, has_tests: bool):
         """ Set the effective number of test cases that the students of the problem must write
-        (minSolutionTests) and may write (maxSolutionTests), and the points of each required one
-        (solutionTestPoints), with a warning in the configuration file for the values that cannot
+        (min_solution_tests) and may write (max_solution_tests), and the points of each required one
+        (solution_test_points), with a warning in the configuration file for the values that cannot
         be used: students may write up to MAX_SOLUTION_TESTS, the default, they must write no more
         than they may, and only in problems with test cases (has_tests), whose page has the
-        buttons of their test cases. A maxSolutionTests of 0 stays: students only run inputs,
+        buttons of their test cases. A max_solution_tests of 0 stays: students only run inputs,
         which the judge does not compare, and must write none. The points are by default the ones
         of the default test case of the problem, if more than 0, or else DEFAULT_TEST_POINTS """
         # The catalog of the course may set them too, without the checks of the configuration file
@@ -357,20 +358,20 @@ class ProblemLoader:
             if value is not None and not is_valid(field, value):
                 setattr(problem, field, missing)
         limit = app.config['MAX_SOLUTION_TESTS']
-        if problem.maxSolutionTests is None:
-            problem.maxSolutionTests = limit
-        elif problem.maxSolutionTests > limit:
+        if problem.max_solution_tests is None:
+            problem.max_solution_tests = limit
+        elif problem.max_solution_tests > limit:
             config.warn('too_many_solution_tests', count=limit)
-            problem.maxSolutionTests = limit
-        if problem.minSolutionTests and not has_tests:
+            problem.max_solution_tests = limit
+        if problem.min_solution_tests and not has_tests:
             config.warn('solution_tests_without_tests')
-            problem.minSolutionTests = 0
-        if problem.minSolutionTests > problem.maxSolutionTests:
-            config.warn('required_solution_tests', count=problem.maxSolutionTests)
-            problem.minSolutionTests = problem.maxSolutionTests
-        if not problem.solutionTestPoints:
+            problem.min_solution_tests = 0
+        if problem.min_solution_tests > problem.max_solution_tests:
+            config.warn('required_solution_tests', count=problem.max_solution_tests)
+            problem.min_solution_tests = problem.max_solution_tests
+        if not problem.solution_test_points:
             default = config.test_settings.get(DEFAULT_TEST, {}).get('points', 0)
-            problem.solutionTestPoints = default if default > 0 else DEFAULT_TEST_POINTS
+            problem.solution_test_points = default if default > 0 else DEFAULT_TEST_POINTS
 
     @staticmethod
     def load_test_cases(problem: vyg.Problem, folder: MaterialFolder, config: ProblemConfig):
@@ -466,7 +467,7 @@ class ProblemLoader:
             problem.add_warning('tests_too_big', {'size': config['MAX_PROBLEM_SIZE']})
         # The initial code of a language becomes the files of a solution, so it has their limits
         total = 0
-        for language, files in problem.initialCodeFor.items():
+        for language, files in problem.initial_code_for.items():
             if len(files) > config['MAX_SOLUTION_FILES']:
                 problem.add_warning('too_many_initial_files', {'language': language,
                     'count': config['MAX_SOLUTION_FILES']})

@@ -67,7 +67,7 @@ def test_fork_bomb(judge):
     """ The processes of a fork bomb are bounded by the container and killed at the time limit,
     and the backend judges the next submission """
     code = '#include <unistd.h>\n\nint main(void) {\n  for (;;) {\n    fork();\n  }\n}\n'
-    result = judge(code, maxDuration=2)
+    result = judge(code, max_duration=2)
     assert (result.status, result.results[0].message) == (vyg.Status.TIMEOUT,
         'Time limit exceeded')
     assert judge(HELLO, tests=[{'stdout': 'ok'}]).status == vyg.Status.PASSED
@@ -77,7 +77,7 @@ def test_memory_bomb(judge):
     which is a runtime error, not a timeout """
     code = ('#include <stdlib.h>\n#include <string.h>\n\nint main(void) {\n  for (;;) {\n'
         '    char* block = malloc(1 << 20);\n    memset(block, 1, 1 << 20);\n  }\n}\n')
-    result = judge(code, maxDuration=10)
+    result = judge(code, max_duration=10)
     assert (result.status, result.results[0].message) == (vyg.Status.RUNTIME_ERROR,
         'Exit code 137')
     assert judge(HELLO, tests=[{'stdout': 'ok'}]).status == vyg.Status.PASSED
@@ -115,7 +115,7 @@ def test_child_keeps_output_open(judge):
     code = ('#include <stdio.h>\n#include <unistd.h>\n\nint main(void) {\n  if (fork() == 0) {\n'
         '    setsid();\n    sleep(100);\n    return 0;\n  }\n  puts("ok");\n  return 0;\n}\n')
     start = time.monotonic()
-    result = judge(code, tests=[{'stdout': 'ok'}], maxDuration=1)
+    result = judge(code, tests=[{'stdout': 'ok'}], max_duration=1)
     assert result.status == vyg.Status.PASSED
     assert time.monotonic() - start < 1 + container.KILL_GRACE + container.HANG_GRACE + 5
 
@@ -144,7 +144,7 @@ DAEMON = textwrap.dedent('''\
 def test_background_process_is_killed(judge):
     """ Processes left by a test case are killed before the next one runs """
     result = judge(DAEMON, 'Python', tests=[{'args': 'start', 'stdout': 'started'},
-        {'args': 'check', 'stdout': 'clean'}], maxDuration=5)
+        {'args': 'check', 'stdout': 'clean'}], max_duration=5)
     assert [test.stdout for test in result.results] == ['started', 'clean']
 
 def test_inputs_of_next_test_cases_are_not_readable(judge):
@@ -239,15 +239,15 @@ FORGE_STATISTICS = textwrap.dedent('''\
 
 def test_statistics_cannot_be_forged(judge):
     """ A solution that writes the statistics of /usr/bin/time cannot pass for slower than it
-    was, e.g. to reach minDuration, because its wall time is at most the one that the backend
+    was, e.g. to reach min_duration, because its wall time is at most the one that the backend
     measured, nor change its CPU time, which comes from the cgroup of the container. Its memory
     is only informative, so it is not checked (see "Time limits" in design/readme.adoc) """
     forged = 'User time (seconds): 0.00\nElapsed (wall clock) time (h:mm:ss or m:ss): 0:05.00\n'
     result = judge(FORGE_STATISTICS, 'Python', tests=[{'args': f"'{forged}'"}],
-        minDuration=3, maxDuration=10)
+        min_duration=3, max_duration=10)
     test = result.results[0]
     assert (result.status, test.message) == (vyg.Status.TIMEOUT, 'Execution faster than expected')
-    assert test.wallTime < 3 and test.cpuTime >= 0.4
+    assert test.wall_time < 3 and test.cpu_time >= 0.4
 
 def test_thread_count_cannot_be_forged(judge):
     """ A solution without threads cannot pass for one with threads by writing what gdb writes
@@ -267,5 +267,5 @@ def test_thread_count_cannot_be_forged(judge):
                     pass
         print('ok')
         ''')
-    result = judge(code, 'Python', tests=[{'stdout': 'ok'}], minThreads=3)
-    assert (result.status, result.results[0].threadCount) == (vyg.Status.RUNTIME_ERROR, 0)
+    result = judge(code, 'Python', tests=[{'stdout': 'ok'}], min_threads=3)
+    assert (result.status, result.results[0].thread_count) == (vyg.Status.RUNTIME_ERROR, 0)

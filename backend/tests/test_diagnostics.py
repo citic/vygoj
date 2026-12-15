@@ -37,17 +37,17 @@ def test_expected_stderr(judge, args:str, expected:vyg.Status):
     (['puts', 'fork'], vyg.Status.WRONG, 'Missing fork in solution'),
 ])
 def test_must_contain(judge, must_contain, expected:vyg.Status, message:str):
-    """ mustContain is a text or a list of texts that the code must have """
+    """ must_contain is a text or a list of texts that the code must have """
     result = judge(OK_AND_STDERR, tests=[{'args': 'x', 'stdout': 'ok', 'stderr': 'x'}],
-        mustContain=must_contain)
+        must_contain=must_contain)
     assert (result.status, result.message) == (expected, message)
 
 @pytest.mark.parametrize('indeterminism, expected', [('lines', vyg.Status.PASSED),
     ('none', vyg.Status.WRONG)])
 def test_indeterminism_of_lines(judge, indeterminism:str, expected:vyg.Status):
-    """ allowIndeterminism lines accepts the lines of the output in any order """
+    """ allow_indeterminism lines accepts the lines of the output in any order """
     result = judge(c_program('puts("second");\nputs("first");'),
-        tests=[{'stdout': 'first\nsecond\n'}], allowIndeterminism=indeterminism)
+        tests=[{'stdout': 'first\nsecond\n'}], allow_indeterminism=indeterminism)
     assert result.status == expected
 
 def test_language_not_allowed(judge):
@@ -57,10 +57,10 @@ def test_language_not_allowed(judge):
         'Not allowed language for problem: C', [])
 
 def test_total_time_limit(judge):
-    """ Test cases do not start after maxTotalDuration, and the one that runs at that time is cut.
+    """ Test cases do not start after max_total_duration, and the one that runs at that time is cut.
     The ones that did not run are pending """
     sleeper = c_program('sleep(10);\nreturn 0;', 'unistd.h')
-    result = judge(sleeper, tests=[{}, {}, {}], maxDuration=20, maxTotalDuration=3)
+    result = judge(sleeper, tests=[{}, {}, {}], max_duration=20, max_total_duration=3)
     assert (result.status, result.message) == (vyg.Status.TIMEOUT,
         'Total time limit exceeded (3 s): 2 test cases not run')
     assert [(test.status, test.message) for test in result.results] == [
@@ -68,24 +68,24 @@ def test_total_time_limit(judge):
         (vyg.Status.PENDING, 'Not run')]
 
 def test_faster_than_expected(judge):
-    """ A test case that passed in less than minDuration fails """
-    result = judge(c_program('return 0;'), minDuration=0.5)
+    """ A test case that passed in less than min_duration fails """
+    result = judge(c_program('return 0;'), min_duration=0.5)
     assert (result.status, result.results[0].message) == (vyg.Status.TIMEOUT,
         'Execution faster than expected')
 
 def test_slow_enough(judge):
-    """ A test case that lasts between minDuration and maxDuration passes, and its wall time is
+    """ A test case that lasts between min_duration and max_duration passes, and its wall time is
     measured """
-    result = judge(c_program('usleep(300000);\nreturn 0;', 'unistd.h'), minDuration=0.2,
-        maxDuration=2)
+    result = judge(c_program('usleep(300000);\nreturn 0;', 'unistd.h'), min_duration=0.2,
+        max_duration=2)
     assert result.status == vyg.Status.PASSED
-    assert 0.2 <= result.results[0].wallTime < 1.5
+    assert 0.2 <= result.results[0].wall_time < 1.5
 
 def test_solution_that_ignores_sigterm(judge):
     """ A solution that ignores the SIGTERM of timeout is killed and timed out """
     code = c_program('signal(SIGTERM, SIG_IGN);\nfor (volatile int forever = 1; forever; ) {\n}',
         'signal.h')
-    result = judge(code, maxDuration=1)
+    result = judge(code, max_duration=1)
     assert (result.status, result.results[0].message) == (vyg.Status.TIMEOUT,
         'Time limit exceeded')
 
@@ -98,13 +98,13 @@ def test_linter_rejects_style_errors(judge):
     result = judge(UNLINTED, tests=[{'stdout': 'ok'}], tools='lint')
     assert (result.status, result.message) == (vyg.Status.COMPILER_ERROR,
         'Linter found errors in the code')
-    assert 'legal/copyright' in result.compileOutput
+    assert 'legal/copyright' in result.compile_output
     assert result.results[0].status == vyg.Status.PASSED
 
 def test_linter_accepts_clean_code(judge):
     """ A C solution that cpplint accepts is judged by its test cases """
     result = judge(LINTED, tests=[{'stdout': 'ok'}], tools='lint')
-    assert (result.status, result.compileOutput) == (vyg.Status.PASSED, '')
+    assert (result.status, result.compile_output) == (vyg.Status.PASSED, '')
 
 # Programs with a defect that a tool of the problem finds, and what it reports
 HEAP_OVERFLOW = c_program('int* numbers = malloc(4 * sizeof(int));\nnumbers[4] = 1;\n'
@@ -175,7 +175,7 @@ def test_tools_accept_correct_programs(judge, tool:str):
 def test_tools_ignored_by_languages_not_native(judge, language:str, code:str):
     """ Sanitizers, valgrind, and the linter do not apply to Python and Java """
     result = judge(code, language, tests=[{'stdout': 'ok'}], tools='asan tsan memcheck lint')
-    assert (result.status, result.compileOutput) == (vyg.Status.PASSED, '')
+    assert (result.status, result.compile_output) == (vyg.Status.PASSED, '')
 
 # Programs that create the number of secondary threads of their input in each language
 THREADS_OF_INPUT = {
@@ -215,10 +215,10 @@ THREADS_OF_INPUT = {
 @pytest.mark.parametrize('language', THREADS_OF_INPUT)
 def test_thread_count(judge, language:str):
     """ gdb counts the secondary threads of each test case, which must be at least the first number
-    of the input with minThreads stdin, and at most maxThreads """
-    tests = [{'stdin': '3', 'stdout': 'ok'}, {'stdin': '5', 'stdout': 'ok', 'maxThreads': 4}]
-    result = judge(THREADS_OF_INPUT[language], language, tests, minThreads='stdin')
-    assert [(test.status, test.threadCount, test.message) for test in result.results] == [
+    of the input with min_threads stdin, and at most max_threads """
+    tests = [{'stdin': '3', 'stdout': 'ok'}, {'stdin': '5', 'stdout': 'ok', 'max_threads': 4}]
+    result = judge(THREADS_OF_INPUT[language], language, tests, min_threads='stdin')
+    assert [(test.status, test.thread_count, test.message) for test in result.results] == [
         (vyg.Status.PASSED, 3, ''),
         (vyg.Status.RUNTIME_ERROR, 5, 'Invalid amount of secondary threads (5)')]
 
@@ -226,8 +226,8 @@ def test_thread_count_is_not_checked_in_java(judge):
     """ The JVM creates threads of its own, so the threads of Java solutions are not counted """
     code = ('public class Solution {\n  public static void main(String[] args) {\n'
         '    System.out.println("ok");\n  }\n}\n')
-    result = judge(code, 'Java', tests=[{'stdout': 'ok'}], minThreads=3)
-    assert (result.status, result.results[0].threadCount) == (vyg.Status.PASSED, 0)
+    result = judge(code, 'Java', tests=[{'stdout': 'ok'}], min_threads=3)
+    assert (result.status, result.results[0].thread_count) == (vyg.Status.PASSED, 0)
 
 def test_python_warnings_at_run_time(judge):
     """ Python solutions run without the warnings of the compiler, which the compiler output shows
@@ -241,7 +241,7 @@ def test_python_warnings_at_run_time(judge):
         ''')
     result = judge(code, 'Python', tests=[{'stdout': 'True'}])
     test = result.results[0]
-    assert 'SyntaxWarning' in result.compileOutput
+    assert 'SyntaxWarning' in result.compile_output
     assert (result.status, test.message) == (vyg.Status.RUNTIME_ERROR,
         'Unexpected standard error output')
     assert 'UserWarning: careful' in test.stderr and 'SyntaxWarning' not in test.stderr
@@ -265,7 +265,7 @@ def test_test_cases_of_the_student(judge):
         student={'tests': tests})
     assert [(test.status, test.stdout) for test in result.results] == [(vyg.Status.PASSED, 'a'),
         (vyg.Status.PASSED, 'b'), (vyg.Status.PASSED, 'c'), (vyg.Status.WRONG, 'd')]
-    assert (result.status, result.passedTestCount, result.points, result.totalPoints) == (
+    assert (result.status, result.passed_test_count, result.points, result.total_points) == (
         vyg.Status.WRONG, 3, 1, 1)
 
 def test_expected_stderr_of_the_student(judge):
@@ -308,8 +308,8 @@ def test_hidden_test_cases(judge):
     result = judge(APPEND_INPUT, 'Python', tests)
     hidden, visible = result.results
     assert (visible.status, visible.stdout) == (vyg.Status.PASSED, 'public')
-    assert (hidden.status, hidden.message, hidden.exitCode, hidden.stdout, hidden.memory,
-        hidden.wallTime) == (vyg.Status.RUNTIME_ERROR, 'Exit code N', 1, '', 0, 0)
+    assert (hidden.status, hidden.message, hidden.exit_code, hidden.stdout, hidden.memory,
+        hidden.wall_time) == (vyg.Status.RUNTIME_ERROR, 'Exit code N', 1, '', 0, 0)
     assert 'secret' not in vyg.to_json(result) and '42' not in vyg.to_json(result)
 
 def test_points(judge):
@@ -317,18 +317,18 @@ def test_points(judge):
     tests = [{'stdout': 'ok', 'points': 1}, {'stdout': 'no', 'points': 2},
         {'stdout': 'ok', 'points': 4}, {'stdout': 'ok', 'points': -0.5}]
     result = judge(c_program('puts("ok");'), tests=tests)
-    assert (result.status, result.passedTestCount, result.points, result.totalPoints) == (
+    assert (result.status, result.passed_test_count, result.points, result.total_points) == (
         vyg.Status.WRONG, 3, 4.5, 6.5)
 
 def test_outputs_are_truncated(judge):
-    """ The outputs of a test case and of the compiler are cut to maxOutputSize """
+    """ The outputs of a test case and of the compiler are cut to max_output_size """
     code = c_program('for (int index = 0; index < 1000; ++index) {\n  putchar(\'x\');\n}\n'
         'int unused1, unused2, unused3, unused4;\nreturn 0;')
-    result = judge(code, tests=[{'stdout': 'x' * 1000}], maxOutputSize=100)
+    result = judge(code, tests=[{'stdout': 'x' * 1000}], max_output_size=100)
     assert result.status == vyg.Status.PASSED
     assert result.results[0].stdout == 'x' * 100 + TRUNCATED_MARK
-    assert len(result.compileOutput) <= 100 + len(TRUNCATED_MARK)
-    assert result.compileOutput.endswith(TRUNCATED_MARK)
+    assert len(result.compile_output) <= 100 + len(TRUNCATED_MARK)
+    assert result.compile_output.endswith(TRUNCATED_MARK)
 
 def test_outputs_around_their_first_difference(judge):
     """ A long output that differs from the expected one far from its start is shown around
@@ -336,12 +336,12 @@ def test_outputs_around_their_first_difference(judge):
     code = c_program('for (int number = 1; number <= 1000; ++number) {\n'
         '  printf("%d\\n", number == 900 ? -1 : number);\n}\nreturn 0;')
     expected = ''.join(f'{number}\n' for number in range(1, 1001))
-    result = judge(code, tests=[{'stdout': expected}], maxOutputSize=100)
+    result = judge(code, tests=[{'stdout': expected}], max_output_size=100)
     test_result = result.results[0]
-    assert (test_result.status, test_result.message, test_result.stdoutLine) == (
+    assert (test_result.status, test_result.message, test_result.stdout_line) == (
         vyg.Status.WRONG, 'Wrong stdout', 897)
     assert test_result.stdout.startswith(f'{TRUNCATED_LINE}\n897\n898\n899\n-1\n901\n')
-    assert test_result.expectedStdout.startswith(f'{TRUNCATED_LINE}\n897\n898\n899\n900\n')
+    assert test_result.expected_stdout.startswith(f'{TRUNCATED_LINE}\n897\n898\n899\n900\n')
     assert test_result.stdout.endswith(TRUNCATED_MARK)
 
 def test_resources_are_measured(judge):
@@ -349,10 +349,10 @@ def test_resources_are_measured(judge):
     code = c_program('char* block = malloc(64 << 20);\nmemset(block, 1, 64 << 20);\n'
         'for (volatile long index = 0; index < 300000000; ++index) {\n}\n'
         'return block[argc] - 1;', 'stdlib.h string.h')
-    test = judge(code, maxDuration=10).results[0]
+    test = judge(code, max_duration=10).results[0]
     assert test.status == vyg.Status.PASSED
     assert test.memory >= 64 << 20
-    assert 0.05 < test.cpuTime <= test.wallTime + 0.05
+    assert 0.05 < test.cpu_time <= test.wall_time + 0.05
 
 def test_internal_error(judge, monkeypatch):
     """ An unexpected error answers a generic message without its details, and the container is
@@ -375,5 +375,5 @@ def test_alecci_status_lines_are_removed(judge):
         end procedure
         ''')
     result = judge(code, 'Alecci', tests=[{'stdout': 'ok'}])
-    assert 'deadlock warning' in result.compileOutput
-    assert not re.search('Compiling with|Compilation successful', result.compileOutput)
+    assert 'deadlock warning' in result.compile_output
+    assert not re.search('Compiling with|Compilation successful', result.compile_output)

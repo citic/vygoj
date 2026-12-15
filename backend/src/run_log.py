@@ -43,7 +43,7 @@ COLUMNS = ('time', 'guid', 'frontend', 'event', 'user', 'role', 'address', 'cour
 # Fields of the context that have their own column. Others go to the context field of data
 CONTEXT_COLUMNS = ('user', 'role', 'address', 'course', 'material', 'type')
 # Fields of each test case of a run that the log keeps. Outputs are not kept
-TEST_FIELDS = ('status', 'wallTime', 'cpuTime', 'memory', 'threadCount', 'exitCode')
+TEST_FIELDS = ('status', 'wall_time', 'cpu_time', 'memory', 'thread_count', 'exit_code')
 
 # Limits of the context, which the frontend sends but the backend does not need to judge, so a
 # large context cannot fill the log

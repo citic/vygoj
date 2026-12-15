@@ -48,15 +48,15 @@ class RepoController:
             'info': info,
             'quota': RepoQuota.of_user(username).state(),
             'origin': origin,
-            'publicKey': public_key,
-            'originHosts': app.config['REPO_ORIGIN_HOSTS'],
+            'public_key': public_key,
+            'origin_hosts': app.config['REPO_ORIGIN_HOSTS'],
             # Only in development, for the message of invalid URLs of professor repos
-            **({ 'localOrigins': app.config['REPO_LOCAL_ORIGINS'] }
+            **({ 'local_origins': app.config['REPO_LOCAL_ORIGINS'] }
                 if local_origins_enabled() and has_role('professor') else {}),
             'retention': app.config['REPO_ZIP_RETENTION'],
             'jobs': { kind: RepoJob(username, kind).state() for kind in JOB_KINDS
                 if kind not in PROFESSOR_KINDS },
-            'professorRepos': RepoController.professor_repos(username),
+            'professor_repos': RepoController.professor_repos(username),
         }), 200, { 'Cache-Control': 'no-store' }
 
     @staticmethod

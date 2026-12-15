@@ -94,7 +94,7 @@ def test_points():
     as the judge """
     points = SCHEMA['$defs']['test']['properties']['points']
     assert (points['minimum'], points['maximum']) == (-vyg.MAX_POINTS, vyg.MAX_POINTS)
-    points = SCHEMA['properties']['solutionTestPoints']
+    points = SCHEMA['properties']['solution_test_points']
     assert (points['exclusiveMinimum'], points['maximum']) == (0, vyg.MAX_POINTS)
 
 def test_languages():
@@ -109,22 +109,22 @@ def test_tools():
 
 @pytest.mark.parametrize('fields', [
     {},
-    { 'title': 'Dining philosophers', 'maxDuration': 2.0, 'tools': 'helgrind lint',
-        'allowIndeterminism': 'lines', 'minThreads': 'stdin' },
+    { 'title': 'Dining philosophers', 'max_duration': 2.0, 'tools': 'helgrind lint',
+        'allow_indeterminism': 'lines', 'min_threads': 'stdin' },
     { 'tests': { 'default': { 'points': 2, 'difficulty': 'easy' }, '004': None,
         '008': { 'points': 5, 'hidden': True, 'description': 'Empty input' } } },
     { 'tests': [{ 'stdin': '1 2\n', 'stdout': '3\n' }] },
     { 'tests': { '2,4,6,8,10:98': { 'hidden': True }, '11:': { 'points': 2 }, ' 3 : 5 ': None } },
-    { 'initialCodeFor': { 'c': { 'solution.c': 'int main() {}' } } },
+    { 'initial_code_for': { 'c': { 'solution.c': 'int main() {}' } } },
     { 'copies': [{ 'hackerrank_id': 2025477, 'authors': ['Alan Turing'],
         'creation_date': '2025-03-27' }], 'recommended_time': '1h 30m 0s', 'todo': ['Review'],
         'exposed': ['Progra1-26b-Exam01'] },
     { 'initial': { 'Solution.java': { 'editable': '41:46' } } },
     { 'initial': { 'solution.c': { 'editable': '0,1,10:15,88,97:99' } } },
     { 'initial': { 'solution.c': { 'editable': '3, 10 : 12' } } },
-    { 'minSolutionTests': 2, 'maxSolutionTests': 5, 'solutionTestPoints': 2.5 },
-    { 'minSolutionTests': 0 },
-    { 'maxSolutionTests': 0 },
+    { 'min_solution_tests': 2, 'max_solution_tests': 5, 'solution_test_points': 2.5 },
+    { 'min_solution_tests': 0 },
+    { 'max_solution_tests': 0 },
 ])
 def test_valid_problems(fields):
     """ Configurations with the fields of the judge and the metadata are valid """
@@ -138,7 +138,7 @@ def test_valid_problems(fields):
     { 'languages': ['rust'] },
     { 'tools': ['asa'] },
     { 'tools': 'asan lnt' },
-    { 'allowIndeterminism': True },
+    { 'allow_indeterminism': True },
     { 'creation_date': '2025/03/27' },
     { 'recommended_time': '90 minutes' },
     { 'hackerrank_id': 0 },
@@ -164,11 +164,11 @@ def test_valid_problems(fields):
     { 'initial': { 'Solution.java': { 'editable': '1:2:3' } } },
     { 'initial': { 'Solution.java': { 'editable': '-1:3' } } },
     { 'initial': { 'Solution.java': { 'readonly': '1:3' } } },
-    { 'minSolutionTests': -1 },
-    { 'minSolutionTests': 1.5 },
-    { 'maxSolutionTests': -1 },
-    { 'solutionTestPoints': 0 },
-    { 'solutionTestPoints': '10' },
+    { 'min_solution_tests': -1 },
+    { 'min_solution_tests': 1.5 },
+    { 'max_solution_tests': -1 },
+    { 'solution_test_points': 0 },
+    { 'solution_test_points': '10' },
     { 'solution': { 'tests': { 'min_cases': 2 } } },
 ])
 def test_invalid_problems(fields):
@@ -185,7 +185,7 @@ def test_integer_ranges(text):
         accepted = True
     except ValueError:
         accepted = False
-    ranges = jsonschema.Draft202012Validator(SCHEMA['$defs']['integerRanges'])
+    ranges = jsonschema.Draft202012Validator(SCHEMA['$defs']['integer_ranges'])
     assert ranges.is_valid(text) == accepted
 
 @pytest.mark.parametrize('field', ['authors', 'concepts', 'creation_date', 'languages'])

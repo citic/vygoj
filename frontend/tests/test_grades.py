@@ -55,7 +55,7 @@ def test_required_test_cases_of_users(teaching, backend, course_repo):
     problem: sum has 2 and 4 points, and requires 2 test cases of 2 points (its default), 10 in
     all. Each one that fails takes off the points of one, and the ones without expected output do
     not count. A run repeated after a change of them is graded again """
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 2,
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'min_solution_tests': 2,
         'tests': { 'default': { 'points': 2 }, '002': { 'hidden': True, 'points': 4 } } }) })
     page = teaching.get('/problem/CI0112/sum').text
     assert 'Write at least 2 test cases of yours' in page
@@ -66,7 +66,7 @@ def test_required_test_cases_of_users(teaching, backend, course_repo):
         { 'stdin': 'only run' }]
     assert grade_of_run(teaching, tests=tests) == 80
     assert support.cells(teaching.get('/course/CI0112'), 'points') == ['', '10', '0', '1', '']
-    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'minSolutionTests': 1,
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'min_solution_tests': 1,
         'tests': { 'default': { 'points': 2 }, '002': { 'hidden': True, 'points': 4 } } }) })
     age_runs()
     assert grade_of_run(teaching, tests=tests) == 75

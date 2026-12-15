@@ -109,11 +109,11 @@ class Execution:
             self.result.status = test_result.status
         # If this test case lasted longer than the longest known, even if it failed. Hidden test
         # cases have no times anymore
-        self.result.maxWallTime = max(self.result.maxWallTime, test_result.wallTime)
+        self.result.max_wall_time = max(self.result.max_wall_time, test_result.wall_time)
         self.result.results.append(test_result)
-        self.result.totalPoints += test_case.points
+        self.result.total_points += test_case.points
         if test_result.status == vyg.Status.PASSED:
-            self.result.passedTestCount += 1
+            self.result.passed_test_count += 1
             self.result.points += test_case.points
 
     def _sort_results(self):
@@ -128,7 +128,7 @@ class Execution:
 
     def _check_static_analysis(self):
         """ If professor asked to do static analysis, eg: check some words are in code"""
-        tokens = self.submission.problem.mustContain
+        tokens = self.submission.problem.must_contain
         if not tokens:
             return
         code = '\n'.join(self.submission.solution.files.values())
@@ -164,7 +164,7 @@ class Execution:
         output = vyg.append(stdout, stderr, '\n')
         if language.status_lines:
             output = language.status_lines.sub('', output)
-        self.result.compileOutput = BoundedOutput.truncate(output, self.submission.output_limit)
+        self.result.compile_output = BoundedOutput.truncate(output, self.submission.output_limit)
         # Several files of a solution take longer to compile, and a compiler that ran out of time
         # or memory writes nothing, so the student is told why. A SIGKILL before the time limit
         # is not of `timeout`, but of the kernel, e.g. out of memory, as in a test case
@@ -176,7 +176,7 @@ class Execution:
             raise FailedSolution(self.result, vyg.Status.COMPILER_ERROR,
                 'The compiler was stopped, e.g. out of memory')
         if exit_code != 0 or not self._compiled_file_exists():
-            # Student code produced compiling errors. They are in compileOutput, the client shows
+            # Student code produced compiling errors. They are in compile_output, the client shows
             # it after the message
             raise FailedSolution(self.result, vyg.Status.COMPILER_ERROR, 'Compilation failed')
         # TODO(jhc): Create a snapshot (commit/image) of the container in order to restore it
@@ -205,7 +205,7 @@ class Execution:
         if exit_code == 0:
             return True
         # Linter found errors, report them
-        self.result.compileOutput = BoundedOutput.truncate(vyg.append(self.result.compileOutput,
+        self.result.compile_output = BoundedOutput.truncate(vyg.append(self.result.compile_output,
                 vyg.append(stdout, stderr, '\n'), '\n'), self.submission.output_limit)
         self.result.status = vyg.Status.COMPILER_ERROR
         self.result.message = vyg.append(self.result.message, 'Linter found errors in the code')

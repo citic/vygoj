@@ -25,39 +25,39 @@ def test_limits_is_number(value, expected):
 def test_limits_bound_clamps_to_the_range():
     """ Values of professors are clamped to the absolute range, and missing, 0, negative, or not
     numbers take the default """
-    assert Limits.bound('maxDuration', 3, 2) == 3
-    assert Limits.bound('maxDuration', 1000, 2) == 10
-    assert Limits.bound('maxDuration', -5, 2) == 2
-    assert Limits.bound('maxDuration', 0, 2) == 2
-    assert Limits.bound('maxDuration', None, 2) == 2
-    assert Limits.bound('maxDuration', 'a lot', 2) == 2
-    assert Limits.bound('maxDuration', math.nan, 2) == 2
-    assert Limits.bound('maxOutputSize', 10**9, 1024) == 16 * 1024
+    assert Limits.bound('max_duration', 3, 2) == 3
+    assert Limits.bound('max_duration', 1000, 2) == 10
+    assert Limits.bound('max_duration', -5, 2) == 2
+    assert Limits.bound('max_duration', 0, 2) == 2
+    assert Limits.bound('max_duration', None, 2) == 2
+    assert Limits.bound('max_duration', 'a lot', 2) == 2
+    assert Limits.bound('max_duration', math.nan, 2) == 2
+    assert Limits.bound('max_output_size', 10**9, 1024) == 16 * 1024
 
 def test_limits_defaults_per_language():
     """ A default of a dictionary has a value for each language, and the others get the absolute
     bound of their side """
-    assert Limits.default('maxDuration', 'C') == 2
-    assert Limits.default('maxDuration', 'Python') == 6
-    assert Limits.default('maxDuration', 'Brainfuck') == 10
-    assert Limits.default('maxTotalDuration', 'C') == 30
+    assert Limits.default('max_duration', 'C') == 2
+    assert Limits.default('max_duration', 'Python') == 6
+    assert Limits.default('max_duration', 'Brainfuck') == 10
+    assert Limits.default('max_total_duration', 'C') == 30
 
 def test_limits_of_a_problem_and_its_test_cases():
     """ The effective limits of a problem replace the values of the professor, and test cases
     keep their own times within the range """
-    problem = vyg.Problem({ 'type': 'problem', 'name': 'sum', 'maxDuration': 100,
-        'maxOutputSize': 512.7, 'minDuration': 0 }, None)
+    problem = vyg.Problem({ 'type': 'problem', 'name': 'sum', 'max_duration': 100,
+        'max_output_size': 512.7, 'min_duration': 0 }, None)
     limits = Limits.effective_problem(problem, 'C')
-    assert limits == { 'maxDuration': 10, 'maxTotalDuration': 30, 'maxOutputSize': 512 }
-    test = vyg.TestCase({ 'stdin': '1', 'maxDuration': 0.5, 'minDuration': -1 })
-    assert Limits.effective_test(test, limits)['maxDuration'] == 0.5
-    assert 'minDuration' not in Limits.effective_test(test, limits)
-    assert Limits.effective_test(vyg.TestCase({}), limits)['maxDuration'] == 10
+    assert limits == { 'max_duration': 10, 'max_total_duration': 30, 'max_output_size': 512 }
+    test = vyg.TestCase({ 'stdin': '1', 'max_duration': 0.5, 'min_duration': -1 })
+    assert Limits.effective_test(test, limits)['max_duration'] == 0.5
+    assert 'min_duration' not in Limits.effective_test(test, limits)
+    assert Limits.effective_test(vyg.TestCase({}), limits)['max_duration'] == 10
 
 def test_shown_output_size():
     """ The outputs of the visible test cases, stdout and stderr, and the one of the compiler fit
     in MAX_RESULT_SIZE together, and hidden test cases send no outputs """
-    many = { 'maxOutputSize': 16 * 1024, 'tests': [{}] * 131 + [{ 'hidden': True }] * 5 }
+    many = { 'max_output_size': 16 * 1024, 'tests': [{}] * 131 + [{ 'hidden': True }] * 5 }
     assert Limits.shown_output_size(many, []) == 2**20 // 263 == 3986
     assert Limits.shown_output_size({ **many, 'tests': [{}] * 99 }, [{}] * 32) == 3986
     assert Limits.shown_output_size({ **many, 'tests': [{}] * 3 }, []) == 16 * 1024
@@ -69,11 +69,11 @@ def test_shown_output_size_with_expected_parts():
     no other expected output reaches half the size. Short ones and the ones whose lines may come in
     any order do not """
     def problem(*sizes, **fields):
-        return { 'maxOutputSize': 16 * 1024, 'tests': [{ 'stdout': 'x' * size } for size in sizes],
-            **fields }
+        return { 'max_output_size': 16 * 1024,
+            'tests': [{ 'stdout': 'x' * size } for size in sizes], **fields }
     assert Limits.shown_output_size(problem(*[100] * 40), []) == 2**20 // 81 == 12945
     assert Limits.shown_output_size(problem(*[10_000] * 40), []) == 2**20 // 121 == 8665
-    assert Limits.shown_output_size(problem(*[10_000] * 40, allowIndeterminism='lines'),
+    assert Limits.shown_output_size(problem(*[10_000] * 40, allow_indeterminism='lines'),
         []) == 12945
     assert Limits.shown_output_size(problem(*[0] * 39), [{ 'stderr': 'x' * 10_000 }]) == (
         2**20 // 82)
@@ -88,14 +88,14 @@ def test_limits_timeouts(monkeypatch):
     problem, which waits longer than the backend takes, after finding the backend: 15 seconds at
     most for each one, to ask for its status and connect. A problem always has a total time, also
     when its professor wrote a negative one """
-    assert Limits.backend_timeout({ 'maxTotalDuration': 30 }) == (5, 60)
+    assert Limits.backend_timeout({ 'max_total_duration': 30 }) == (5, 60)
     assert Limits.max_backend_wait() == 15 + 60 + 30
-    problem = vyg.Problem({ 'languages': ['C', 'Python'], 'maxTotalDuration': -1 }, None)
-    assert Limits.effective_problem(problem, 'C')['maxTotalDuration'] == 30
+    problem = vyg.Problem({ 'languages': ['C', 'Python'], 'max_total_duration': -1 }, None)
+    assert Limits.effective_problem(problem, 'C')['max_total_duration'] == 30
     assert Limits.client_run_timeout(problem) == 15 + 30 + 30 + 10
     monkeypatch.setitem(conftest.app.config, 'DEF_MAX_TOTAL_DURATION', { 'C': 10, 'Python': 40 })
     assert Limits.client_run_timeout(problem) == 15 + 40 + 30 + 10
-    problem.maxTotalDuration = 50
+    problem.max_total_duration = 50
     assert Limits.client_run_timeout(problem) == 15 + 50 + 30 + 10
     assert Limits.client_run_timeout(vyg.Problem({}, None)) == Limits.max_backend_wait() + 10
     monkeypatch.setitem(conftest.app.config, 'BACKENDS', ['http://b1.invalid', 'http://b2.invalid'])

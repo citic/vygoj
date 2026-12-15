@@ -60,6 +60,11 @@ The owner controls every frontend and backend in production and updates them tog
 - Objects travel as compact JSON (`vyg.to_json()`), with the attribute names as keys and empty
   values omitted (readers use the same defaults). Texts travel as JSON strings, which carry any
   Unicode character; do not encode them again (e.g. base64).
+- Fields have one name in snake case everywhere: the files of course repos (`max_duration`,
+  `creation_date`), the attributes of `vyg`, the keys of JSON, also the ones of other answers of
+  the frontend to its pages, and the properties of the objects of `vyg.js`, which keep the names
+  of the JSON. So do the values of enumerations that travel (`Status.RUNTIME_ERROR` is
+  `runtime_error`). The names of external protocols keep theirs (e.g. LSP).
 
 ## Commands and testing
 

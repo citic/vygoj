@@ -131,7 +131,7 @@ WARNING_TEXTS = {
         'items named %(name)s'),
     'repeated_question': lazy_gettext('The question %(question)s was left out: another question of '
         'the page has its id'),
-    'required_solution_tests': lazy_gettext('%(file)s: minSolutionTests is more than the '
+    'required_solution_tests': lazy_gettext('%(file)s: min_solution_tests is more than the '
         '%(count)s test cases that students may write, so they must write %(count)s'),
     'several_item_names': lazy_gettext('The question %(question)s was left out: an item of '
         'its matrix has several names: write its name once, at its start or at its end, e.g. '
@@ -147,7 +147,7 @@ WARNING_TEXTS = {
     'slow_conversion': lazy_gettext('%(file)s was not converted to HTML, so it is empty: '
         'asciidoctor takes more than %(seconds)s seconds for it. Check that its include:: and '
         'attributes do not repeat a text too many times'),
-    'solution_tests_without_tests': lazy_gettext('%(file)s: ignored minSolutionTests, because '
+    'solution_tests_without_tests': lazy_gettext('%(file)s: ignored min_solution_tests, because '
         'students write test cases only in problems with test cases'),
     'statement_failed': lazy_gettext('%(file)s could not be converted to HTML, so the problem has '
         'no statement: check that it is valid Asciidoc in UTF-8'),
@@ -173,7 +173,7 @@ WARNING_TEXTS = {
         '%(count)s files, the most of a solution, so nobody can run the problem'),
     'too_many_items': lazy_gettext('The question %(question)s was left out: a question may '
         'have up to %(count)s items'),
-    'too_many_solution_tests': lazy_gettext('%(file)s: maxSolutionTests is more than the '
+    'too_many_solution_tests': lazy_gettext('%(file)s: max_solution_tests is more than the '
         '%(count)s test cases that students may write in the judge, so they may write %(count)s'),
     'too_many_tests': lazy_gettext('The problem has more than %(count)s test cases, so nobody can '
         'run it'),

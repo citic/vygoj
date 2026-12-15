@@ -2,14 +2,14 @@
 one alone, as a range first:last, both included, or as first: to the end, e.g. '2,4,10:15,20:'
 is 2, 4, 10 to 15, and from 20 on. The keys of tests in the configuration file of a problem are
 integer ranges of the numbers of its test cases, and the lines of the initial code that students
-may edit will be too (#201). $defs/integerRanges of tools/schemas/problem.schema.json has the same
+may edit will be too (#201). $defs/integer_ranges of tools/schemas/problem.schema.json has the same
 syntax """
 
 import re
 
 # One integer or range. Up to 9 digits each, so int() never fails nor takes long
 _RANGE = r' *[0-9]{1,9} *(?:: *(?:[0-9]{1,9} *)?)?'
-# Integer ranges separated by commas, as the pattern of $defs/integerRanges
+# Integer ranges separated by commas, as the pattern of $defs/integer_ranges
 PATTERN = re.compile(rf'{_RANGE}(?:,{_RANGE})*')
 # Most characters of a text of integer ranges: a test of membership looks at every range, so a
 # huge text (a configuration file may have 1 MiB) would slow every test case

@@ -24,12 +24,12 @@ MAX_SOLUTION_FILES = 32
 MAX_SOLUTION_FILE_SIZE = 16 * 1024
 MAX_SOLUTION_SIZE = 1024 * 1024
 MAX_SOLUTION_TESTS = 32
-# Largest maxOutputSize: the bytes of the standard output and error of each visible test case, and
+# Largest max_output_size: the bytes of the standard output and error of each visible test case, and
 # of the compiler output, sent back (ABS_MAX_OUTPUT_SIZE of the frontend). Outputs are compared
 # complete before they are cut, from their start, or around their first difference with the
 # expected ones, which are sent with them
 MAX_SHOWN_OUTPUT_SIZE = 16 * 1024
-# Largest maxDuration of a test case, and maxTotalDuration of a submission, in seconds
+# Largest max_duration of a test case, and max_total_duration of a submission, in seconds
 # (ABS_MAX_RUN_DURATION and ABS_MAX_TOTAL_DURATION of the frontend). Larger values are lowered to
 # them. Each one must be a number greater than 0
 MAX_RUN_DURATION = 10

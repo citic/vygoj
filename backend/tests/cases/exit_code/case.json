@@ -2,7 +2,7 @@
   "description": "Prints the expected output, but exits with the status 3",
   "problem": { "tests": [{ "stdout": "ok\n" }] },
   "expect": {
-    "status": "runtimeError",
-    "tests": [{ "status": "runtimeError", "message": "^Exit code 3$", "exitCode": 3, "stdout": "^ok$" }]
+    "status": "runtime_error",
+    "tests": [{ "status": "runtime_error", "message": "^Exit code 3$", "exit_code": 3, "stdout": "^ok$" }]
   }
 }
