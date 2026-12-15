@@ -51,7 +51,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     turn the configuration file of a clone into rows after each clone or pull (see "Professor
     repositories and courses" in `design/readme.adoc`). `parse_courses()` first checks the fields
     that the entries of courses and sections set for their problems (`check_course_defaults()`),
-    and keeps their warnings in those materials (see "Fields for the problems of a course").
+    and keeps their warnings in those materials (see "Fields for the problems of a course"). A
+    change of the fields of the catalog changes `tools/schemas/course.schema.json` too, and one
+    of its includes `tools/schemas/catalog.schema.json` (`tests/test_schemas.py`).
   - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
     duration, weeks, optional year, term, dates, institution, campus and its code, number,
     modality, enrollment methods and password hash, cost, and the commit that it shows),
@@ -419,9 +421,9 @@ browser. Pages that run code also need the backend and the engine image (see the
 - Tests never touch the database nor the `DATA_FOLDER` of `config/config.py`, nor contact backends
   or language servers: they use their own settings (`VYGOJ_CONFIG`), a temporary database, a data
   folder per test, and the `backend` fixture.
-- pytest, Playwright, and jsonschema are tools of development: `TEST_DEPS` of the `Makefile`,
-  installed only by the rules of the tests and lint (again after a change of the `Makefile`),
-  never in `DEPS`.
+- pytest, Playwright, jsonschema, and referencing are tools of development: `TEST_DEPS` of the
+  `Makefile`, installed only by the rules of the tests and lint (again after a change of the
+  `Makefile`), never in `DEPS`.
 
 ## Security
 

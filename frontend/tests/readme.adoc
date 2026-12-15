@@ -11,7 +11,7 @@ The automated tests of the frontend, for developers. They check the frontend fro
 [[running]]
 == Running the tests
 
-The tests use https://pytest.org[pytest] (configured in `../pytest.ini`), and the ones of the client use https://playwright.dev/python/[Playwright] with its plugin of pytest (<<browser>>). The first run installs them in the virtual environment, as Pylint, with https://pypi.org/project/jsonschema/[jsonschema], which checks the schemas of `tools/schemas/` (`test_schemas.py`), and the first run after a change of the `Makefile` installs them again (`TEST_TOOLS`, the list installed): they are tools of development, never in `DEPS`, so servers in production do not have them. Run the tests in the `frontend/` folder:
+The tests use https://pytest.org[pytest] (configured in `../pytest.ini`), and the ones of the client use https://playwright.dev/python/[Playwright] with its plugin of pytest (<<browser>>). The first run installs them in the virtual environment, as Pylint, with https://pypi.org/project/jsonschema/[jsonschema], which checks the schemas of `tools/schemas/` (`test_schemas.py`), and https://pypi.org/project/referencing/[referencing], which resolves the references between them, and the first run after a change of the `Makefile` installs them again (`TEST_TOOLS`, the list installed): they are tools of development, never in `DEPS`, so servers in production do not have them. Run the tests in the `frontend/` folder:
 
 [source,bash]
 ----
@@ -188,6 +188,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 
 | `test_consistency.py`
 | `static/js/vyg.js` mirrors the shared model, every language of VygOJ is supported, and the catalogs of translations have every text of the interface with its placeholders.
+
+| `test_schemas.py`
+| The schemas of `tools/schemas/` agree with the judge (#221): the fields of problems and of their test cases, the fields that courses, sections, and the entries of problems set for their problems, the names of materials, and the paths of included files. Their references resolve, and they accept and reject examples of problems, courses, and catalogs; the judge takes the valid courses without warnings.
 |===
 
 The tests of the client are in `browser/` (<<browser>>):

@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/course.schema.json",
+  "title": "VygOJ course",
+  "description": "A course of a course repo: the value of its key in the catalog (the configuration file of the root of the repo: vygoj.json, vygoj.yaml, info.json, or info.yaml), or a file that the catalog includes. Every path is relative to the root of the repo. See tools/schemas/readme.adoc.",
+  "type": "object",
+  "required": ["type", "name"],
+  "allOf": [{ "$ref": "#/$defs/problem_fields" }],
+  "unevaluatedProperties": false,
+  "properties": {
+    "type": { "const": "course" },
+    "name": {
+      "description": "Code of the course, unique in the judge, e.g. CI0112: up to 64 letters without accents, digits, _, +, or -.",
+      "$ref": "#/$defs/name"
+    },
+    "title": { "description": "Title of the course, e.g. Programming I.", "type": "string" },
+    "description": {
+      "description": "Description of the course, for its card in the home page.",
+      "type": "string"
+    },
+    "image": {
+      "description": "Image shown at the left of the title of the course, e.g. img/progra1.svg, relative to the root of the repo, or a path of the site, e.g. /img/logo2.svg.",
+      "type": "string"
+    },
+    "banner": {
+      "description": "Wide image shown at the right of the card of the course and behind the summary of the course page, relative to the root of the repo.",
+      "type": "string"
+    },
+    "authors": {
+      "description": "Authors of the course: their full names or emails.",
+      "$ref": "problem.schema.json#/$defs/names"
+    },
+    "languages": {
+      "description": "Languages of the problems inside, by extension or name: a problem gets the ones that it supports, or else these ones. Materials without languages take the ones of the material that contains them.",
+      "type": "array",
+      "items": { "$ref": "problem.schema.json#/$defs/language" }
+    },
+    "tests": { "$ref": "#/$defs/default_tests" },
+    "contents": { "$ref": "#/$defs/contents" },
+    "notes": {
+      "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+      "$ref": "problem.schema.json#/$defs/texts"
+    },
+    "todo": {
+      "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+      "$ref": "#/$defs/text_or_texts"
+    }
+  },
+  "$defs": {
+    "name": { "type": "string", "pattern": "^[A-Za-z0-9_+-]{1,64}$" },
+    "problem_fields": {
+      "description": "Fields that a course, a section, or the entry of a problem sets for the problems inside it, or for the problem: the ones of a section replace the ones of the course and of the sections that hold it, the ones of the entry of a problem replace them, and the ones of its configuration file replace them all (citic/vygoj#220).",
+      "properties": {
+        "min_duration": { "$ref": "problem.schema.json#/properties/min_duration" },
+        "max_duration": { "$ref": "problem.schema.json#/properties/max_duration" },
+        "max_total_duration": { "$ref": "problem.schema.json#/properties/max_total_duration" },
+        "max_output_size": { "$ref": "problem.schema.json#/properties/max_output_size" },
+        "tools": { "$ref": "problem.schema.json#/properties/tools" },
+        "min_threads": { "$ref": "problem.schema.json#/properties/min_threads" },
+        "max_threads": { "$ref": "problem.schema.json#/properties/max_threads" },
+        "allow_indeterminism": { "$ref": "problem.schema.json#/properties/allow_indeterminism" },
+        "must_contain": { "$ref": "problem.schema.json#/properties/must_contain" },
+        "min_solution_tests": { "$ref": "problem.schema.json#/properties/min_solution_tests" },
+        "max_solution_tests": { "$ref": "problem.schema.json#/properties/max_solution_tests" },
+        "solution_test_points": { "$ref": "problem.schema.json#/properties/solution_test_points" }
+      }
+    },
+    "default_tests": {
+      "description": "Fields of the test cases of the files of the problems inside: only default, which the default of each problem replaces field by field. The entry of a problem cannot set them.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default": { "oneOf": [{ "$ref": "#/$defs/default_test" }, { "type": "null" }] }
+      }
+    },
+    "default_test": {
+      "description": "Fields of a test case that the problems inside take.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "points": { "$ref": "problem.schema.json#/$defs/test/properties/points" },
+        "hidden": { "$ref": "problem.schema.json#/$defs/test/properties/hidden" },
+        "min_threads": { "$ref": "problem.schema.json#/$defs/test/properties/min_threads" },
+        "max_threads": { "$ref": "problem.schema.json#/$defs/test/properties/max_threads" },
+        "min_duration": { "$ref": "problem.schema.json#/$defs/test/properties/min_duration" },
+        "max_duration": { "$ref": "problem.schema.json#/$defs/test/properties/max_duration" }
+      }
+    },
+    "contents": {
+      "description": "Materials of the course or section, in their order: sections, problems, and pages. A type that starts with _ disables the material.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/entry" }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": { "enum": ["section", "_section", "problem", "_problem", "page", "_page"] }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": ["type"],
+            "properties": { "type": { "enum": ["section", "_section"] } }
+          },
+          "then": { "$ref": "#/$defs/section" }
+        },
+        {
+          "if": {
+            "required": ["type"],
+            "properties": { "type": { "enum": ["problem", "_problem"] } }
+          },
+          "then": { "$ref": "#/$defs/problem" }
+        },
+        {
+          "if": { "required": ["type"], "properties": { "type": { "enum": ["page", "_page"] } } },
+          "then": { "$ref": "#/$defs/page" }
+        }
+      ]
+    },
+    "section": {
+      "description": "A section of the contents of a course, which may have sections inside.",
+      "type": "object",
+      "allOf": [{ "$ref": "#/$defs/problem_fields" }],
+      "unevaluatedProperties": false,
+      "properties": {
+        "type": { "enum": ["section", "_section"] },
+        "folder": {
+          "description": "Folder of the section, relative to the folder of the section that contains it, or to the root of the repo.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of the section, unique in the course: its folder by default.",
+          "$ref": "#/$defs/name"
+        },
+        "title": {
+          "description": "Title of the section, shown in the contents of the course.",
+          "type": "string"
+        },
+        "description": { "description": "Description of the section.", "type": "string" },
+        "languages": {
+          "description": "Languages of the problems inside, by extension or name: a problem gets the ones that it supports, or else these ones. Materials without languages take the ones of the material that contains them.",
+          "type": "array",
+          "items": { "$ref": "problem.schema.json#/$defs/language" }
+        },
+        "tests": { "$ref": "#/$defs/default_tests" },
+        "contents": { "$ref": "#/$defs/contents" },
+        "start": {
+          "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it opens: a date, or a number of weeks from the start of the section.",
+          "$ref": "problem.schema.json#/properties/start"
+        },
+        "finish": {
+          "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it closes: a date, or a number of weeks from the start of the section.",
+          "$ref": "problem.schema.json#/properties/finish"
+        },
+        "overdue_policy": {
+          "description": "Pending (citic/vygoj#47, citic/vygoj#214): what happens after its finish date: hidden, disabled (the default), or half of its points.",
+          "$ref": "problem.schema.json#/properties/overdue_policy"
+        },
+        "notes": {
+          "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+          "$ref": "problem.schema.json#/$defs/texts"
+        },
+        "todo": {
+          "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+          "$ref": "#/$defs/text_or_texts"
+        }
+      }
+    },
+    "problem": {
+      "description": "A programming problem: its folder has its statement, initial code, test cases, and configuration file (problem.schema.json).",
+      "type": "object",
+      "required": ["folder"],
+      "allOf": [{ "$ref": "#/$defs/problem_fields" }],
+      "unevaluatedProperties": false,
+      "properties": {
+        "type": { "enum": ["problem", "_problem"] },
+        "folder": {
+          "description": "Folder of the problem, relative to the folder of its section, or to the root of the repo.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of the problem, unique in the course: its folder by default.",
+          "$ref": "#/$defs/name"
+        },
+        "title": {
+          "description": "Title of the problem, shown instead of the heading of its statement. The title of its configuration file replaces it.",
+          "type": "string"
+        },
+        "languages": {
+          "description": "Languages of the problem, by extension or name, instead of the ones of its sections and course: the problem gets the ones that it supports too, or else these ones.",
+          "type": "array",
+          "items": { "$ref": "problem.schema.json#/$defs/language" }
+        },
+        "start": {
+          "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it opens: a date, or a number of weeks from the start of the section.",
+          "$ref": "problem.schema.json#/properties/start"
+        },
+        "finish": {
+          "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it closes: a date, or a number of weeks from the start of the section.",
+          "$ref": "problem.schema.json#/properties/finish"
+        },
+        "overdue_policy": {
+          "description": "Pending (citic/vygoj#47, citic/vygoj#214): what happens after its finish date: hidden, disabled (the default), or half of its points.",
+          "$ref": "problem.schema.json#/properties/overdue_policy"
+        },
+        "weight": {
+          "description": "Pending (citic/vygoj#47): weight of the problem in the grade.",
+          "$ref": "problem.schema.json#/properties/weight"
+        },
+        "status": {
+          "description": "Pending (citic/vygoj#209): 'draft' for a problem that is not finished, which students will not see.",
+          "$ref": "problem.schema.json#/properties/status"
+        },
+        "role": {
+          "description": "Metadata: the use of the problem in the course, e.g. example (solved in class) or exam. The judge ignores it.",
+          "type": "string"
+        },
+        "hist": {
+          "description": "Metadata: terms when the problem was used, e.g. '23b'. The judge ignores them.",
+          "$ref": "#/$defs/text_or_texts"
+        },
+        "dest": {
+          "description": "Metadata: the section where the problem should move, e.g. 2.1_objects. The judge ignores it.",
+          "type": "string"
+        },
+        "given": {
+          "description": "Metadata: the parts of the solution that the initial code gives, e.g. [analysis, data, design]. The judge ignores them.",
+          "$ref": "problem.schema.json#/$defs/texts"
+        },
+        "notes": {
+          "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+          "$ref": "problem.schema.json#/$defs/texts"
+        },
+        "todo": {
+          "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+          "$ref": "#/$defs/text_or_texts"
+        }
+      }
+    },
+    "page": {
+      "description": "A page of the course, e.g. a lesson, written in a file .adoc, .md, or .html.",
+      "type": "object",
+      "required": ["file"],
+      "unevaluatedProperties": false,
+      "properties": {
+        "type": { "enum": ["page", "_page"] },
+        "file": {
+          "description": "File of the page, relative to the folder of its section, or to the root of the repo, e.g. _lessons/file_concept.adoc.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name of the page, unique in the course: the name of its file without extension by default.",
+          "$ref": "#/$defs/name"
+        },
+        "title": {
+          "description": "Title of the page, instead of the first heading of its file.",
+          "type": "string"
+        },
+        "description": { "description": "Description of the page.", "type": "string" },
+        "start": {
+          "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it opens: a date, or a number of weeks from the start of the section.",
+          "$ref": "problem.schema.json#/properties/start"
+        },
+        "finish": {
+          "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it closes: a date, or a number of weeks from the start of the section.",
+          "$ref": "problem.schema.json#/properties/finish"
+        },
+        "overdue_policy": {
+          "description": "Pending (citic/vygoj#47, citic/vygoj#214): what happens after its finish date: hidden, disabled (the default), or half of its points.",
+          "$ref": "problem.schema.json#/properties/overdue_policy"
+        },
+        "notes": {
+          "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+          "$ref": "problem.schema.json#/$defs/texts"
+        },
+        "todo": {
+          "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+          "$ref": "#/$defs/text_or_texts"
+        }
+      }
+    },
+    "text_or_texts": {
+      "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+    }
+  }
+}

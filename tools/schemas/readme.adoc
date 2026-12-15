@@ -15,6 +15,12 @@ https://json-schema.org/[JSON Schemas] (version 2020-12) of the files that profe
 
 |link:problem.schema.json[`problem.schema.json`]
 |The configuration file of the folder of a problem: the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` that it has.
+
+|link:catalog.schema.json[`catalog.schema.json`]
+|The catalog of a course repo: the configuration file of its root, with the same names, which has its courses or includes the files of their own (<<catalog>>).
+
+|link:course.schema.json[`course.schema.json`]
+|A course of the catalog, or a file of a course that the catalog includes (<<catalog>>).
 |===
 
 [[problem]]
@@ -123,6 +129,78 @@ tests:
 min_solution_tests: 2   # test cases that each student must write
 ----
 
+[[catalog]]
+== Catalog of a course repo
+
+The configuration file of the root of a course repo is its catalog: the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` that the root has. It is an object with a key of each course, e.g. `progra1`, whose value is the course (`course.schema.json`), or an include of the file of the course (`catalog.schema.json`, {issues}/222[#222]). An include has only the key `include`, with the path of a `.json` or `.yaml` file relative to the root of the repo, e.g. `courses/progra1.yaml`; the file has the course as it would be under its key, and cannot include others. The paths inside a course are relative to the root of the repo, or to the folder of the section that holds them, also in an included file: never to the folder of the file.
+
+A course has its materials in `contents`, in their order, each one an object with its `type`: a `section` has its own `contents`, so sections nest; a `problem` is a folder with its statement, initial code, test cases, and configuration file (<<problem>>); and a `page` is a file in AsciiDoc, Markdown, or HTML, e.g. a lesson. A type that starts with `_` (`_section`, `_problem`, or `_page`) disables the material: the course page does not show it.
+
+The entries of the catalog have the fields of the table, whose statuses are the ones of <<problem>>. The course, its sections, and the entries of problems also set the fields for problems whose scope has `course` and `section` in the table of <<problem>>, e.g. `tools` or `max_duration`, and the course and its sections set `tests` with only its `default` (see the example there): the ones of a section replace the ones of the course and of the outer sections, the ones of the entry of a problem replace them, and the configuration file of the problem replaces them all. The other fields of a problem, such as its `statement` or `authors`, go only in its configuration file.
+
+[cols="2,2,2,2,7"]
+|===
+|Field |Entries |Type |Status |Meaning
+
+|`type` |all |text |[blue]#supported# |`course` in a course, and `section`, `problem`, or `page` in the contents, or the same with `_` first to disable the material. Required.
+|`name` |all |text |[blue]#supported# |Code of the course, unique in the judge (e.g. `CI0112`), or name of the material, unique in its course: up to 64 letters without accents, digits, `_`, `+`, or `-`. Required in a course. A section or problem is named after its folder by default, and a page after its file, without folders nor extension.
+|`title` |all |text |[blue]#supported# |Title of the course or material. The one of a problem is shown instead of the heading of its statement, and the `title` of its configuration file replaces it; the one of a page is shown instead of the first heading of its file.
+|`description` |course, section, page |text |[blue]#supported# |Description of the course, for its card in the home page, or of the section or page.
+|`image` |course |text |[blue]#supported# |Image at the left of the title of the course, relative to the root of the repo (e.g. `img/progra1.svg`), or a path of the site (`/img/logo2.svg`, the gavel of VygOJ, by default).
+|`banner` |course |text |[blue]#supported# |Wide image at the right of the card of the course and behind the summary of the course page, relative to the root of the repo.
+|`authors` |course |list of texts |[blue]#supported# |Authors of the course: their full names or emails, up to 32 texts of up to 120 characters.
+|`languages` |course, section, problem |list of texts |[blue]#supported# |Languages by extension or name, as `languages` in <<problem>>, which replace the ones of the course and of the outer sections: each problem gets the ones of them that it supports, or else all of them.
+|`contents` |course, section |list of objects |[blue]#supported# |Materials of the course or section, in their order.
+|`folder` |section, problem |text |[blue]#supported# |Folder of the section or problem, relative to the folder of the section that holds it, or to the root of the repo. Required in a problem.
+|`file` |page |text |[blue]#supported# |File of the page, `.adoc`, `.md`, or `.html`, relative to the folder of the section that holds it, or to the root of the repo, e.g. `_lessons/file_concept.adoc`. Its folder is the folder of the page. Required.
+|`start`, `finish` |section, problem, page |text or number |[darkorange]#pending# {issues}/47[#47], {issues}/214[#214] |Dates when the material opens and closes: a date, or a number of weeks from the start of the section, as in <<problem>>.
+|`overdue_policy` |section, problem, page |text |[darkorange]#pending# {issues}/47[#47], {issues}/214[#214] |What happens to the material after its `finish` date: `hidden`, `disabled` (the default), or `half` of its points.
+|`weight` |problem |number |[darkorange]#pending# {issues}/47[#47] |Weight of the problem in the grade, as in <<problem>>.
+|`status` |problem |text |[darkorange]#pending# {issues}/209[#209] |`draft` for a problem that is not finished, which students will not see.
+|`role` |problem |text |[gray]#ignored# |The use of the problem in the course, e.g. `example` (solved in class) or `exam`.
+|`hist` |problem |text or list of texts |[gray]#ignored# |Terms when the problem was used, e.g. `23b`.
+|`dest` |problem |text |[gray]#ignored# |The section where the problem should move, e.g. `2.1_objects`.
+|`given` |problem |list of texts |[gray]#ignored# |The parts of the solution that the initial code gives, e.g. `[analysis, data, design]`.
+|`notes` |all |list of texts |[gray]#ignored# |Notes and comments for the authors.
+|`todo` |all |text or list of texts |[gray]#ignored# |Pending work.
+|===
+
+`type` and `name` are required in a course, `folder` in a problem, and `file` in a page. As the schema of problems, the schemas of the catalog are stricter than the judge:
+
+* Unknown fields are errors, and so are the fields of other materials, e.g. `image` in a section, or `statement` in the entry of a problem. The judge ignores them.
+* A course has `type: course`, which the judge does not check, and its materials one of the six types: the judge skips a course with another type in its contents.
+* `name` matches `[A-Za-z0-9_+-]{1,64}` in every material. The judge skips a course with another name, and warns the professor of a problem with another one, which students cannot run.
+* `tests` of a course or section has only `default`, with the fields of the test cases whose scope has `course` in <<problem>>; the judge skips the others with a warning. The entry of a problem has no `tests`, which would make the judge skip the course.
+* An `include` is a path inside the repo without `..` nor a final `/`, of a `.json` or `.yaml` file. The judge also accepts paths that go back inside the repo, such as `courses/../progra1.yaml`.
+
+For example, in YAML:
+
+[source,yaml]
+----
+progra1:
+  include: courses/progra1.yaml   # the course in a file of its own
+concurrency:
+  type: course
+  name: CI0117
+  title: Concurrent and parallel programming
+  languages: [c, cpp]
+  tools: [lint]                   # every problem of the course
+  contents:
+    - type: page
+      file: _lessons/threads.adoc
+    - type: section
+      folder: 1-threads
+      title: Threads
+      tools: [helgrind, lint]     # every problem of the section
+      contents:
+        - type: problem
+          folder: hello
+          role: example
+        - type: _problem          # disabled
+          folder: philosophers
+          todo: Add test cases with 5 philosophers
+----
+
 [[editors]]
 == Validation in editors
 
@@ -143,16 +221,37 @@ Editors that understand JSON Schema validate and complete the files while they a
 
 A single file can name its schema in its first line instead: `# yaml-language-server: $schema=https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/problem.schema.json`.
 
+The catalog has the names of the configuration files of problems, and the included files of courses may have any name, so a catalog in YAML and the included files name their schema in their first line, which wins over the settings:
+
+[source,yaml]
+----
+# yaml-language-server: $schema=https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/catalog.schema.json
+progra1:
+  include: courses/progra1.yaml
+----
+
+[source,yaml]
+----
+# yaml-language-server: $schema=https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/course.schema.json
+type: course
+name: CI0112
+----
+
+A file in JSON cannot name its schema in it: a `$schema` key would be one more course in a catalog, and an unknown field in a course. So a catalog in JSON needs a name that no problem uses, e.g. `vygoj.json` with problems in `info.json`, and an entry of `json.schemas` with `catalog.schema.json` for that name (`"fileMatch": ["**/vygoj.json"]`), and so do the included files in JSON with `course.schema.json`, e.g. in a folder of their own (`"fileMatch": ["**/courses/*.json"]`).
+
 [[validators]]
 == Validators
 
-Any validator of JSON Schema 2020-12 checks a whole repo, e.g. the package https://pypi.org/project/jsonschema/[jsonschema] of Python. To read YAML as the judge does, a validator reads dates and numbers with leading zeros as texts (see `_SafeYamlLoader` in `frontend/src/config_file.py`).
+Any validator of JSON Schema 2020-12 checks a whole repo, e.g. the package https://pypi.org/project/jsonschema/[jsonschema] of Python: the catalog with `catalog.schema.json`, its included files with `course.schema.json`, and the configuration file of each problem with `problem.schema.json`. To read YAML as the judge does, a validator reads dates and numbers with leading zeros as texts (see `_SafeYamlLoader` in `frontend/src/config_file.py`).
+
+The schema of the catalog refers to the one of courses, and both to the one of problems, by URLs relative to their `$id`. A validator that does not download them needs the three files, e.g. in a `referencing.Registry` of Python with each schema under its `$id`, as `frontend/tests/test_schemas.py` does.
 
 [[development]]
 == Development
 
-The judge does not read the schemas, nor depends on `jsonschema`: `frontend/src/problems/problem_config.py` checks each field of a configuration file on its own, and skips only the wrong ones with a warning, so a mistake never breaks a problem. The schemas repeat its rules, so a change of the fields of the judge changes them too:
+The judge does not read the schemas, nor depends on `jsonschema`: `frontend/src/problems/problem_config.py` checks each field of a configuration file on its own, and skips only the wrong ones with a warning, so a mistake never breaks a problem, and `parse_courses()` of `frontend/src/courses/repo_course.py` skips only the courses of the catalog that are not valid. The schemas repeat its rules, so a change of the fields of the judge changes them too:
 
 * A new field, or a new option of a field, goes to `problem.schema.json` in the same change, with a description, and to the table of <<problem>> with its status. The description of a pending field that the judge ignores starts with `Pending (` and its issues, and the one of an ignored or unknown field with `Metadata:`. When the judge uses a field, its description loses that start, and its status becomes supported.
-* `frontend/tests/test_schemas.py` (`make test-quick` in `frontend/`, with `jsonschema` in its `TEST_DEPS`) checks that the schema has the fields of the judge (`PROBLEM_FIELDS` and `TEST_FIELDS`) and no other besides the metadata and the pending fields, their options, the bounds of the points (`vyg.MAX_POINTS`), the languages of VygOJ, and the tools of the backend, and that it accepts and rejects a few examples.
-* Editors and validators read the schema of the `main` branch by its URL (its `$id`), so a change reaches them when it is pushed to `main`.
+* A new field of the entries of the catalog goes to `course.schema.json` and to the table of <<catalog>>, and a change of its includes to `catalog.schema.json`. A new field that courses and sections set for their problems (`vyg.INHERITED_FIELDS`) goes to `problem_fields` of `course.schema.json`, which refers to its definition in `problem.schema.json`.
+* `frontend/tests/test_schemas.py` (`make test-quick` in `frontend/`, with `jsonschema` and `referencing` in its `TEST_DEPS`) checks that the schema of problems has the fields of the judge (`PROBLEM_FIELDS` and `TEST_FIELDS`) and no other besides the metadata and the pending fields, their options, the bounds of the points (`vyg.MAX_POINTS`), the languages of VygOJ, and the tools of the backend; that the schema of courses has the fields that problems take (`vyg.INHERITED_FIELDS` and `vyg.INHERITED_TEST_FIELDS`) and the names of the judge (`NAME_PATTERN`); that the judge accepts every path of an include that the schema of the catalog accepts (`include_path()`); that every `$ref` resolves; and that the schemas accept and reject a few examples, and the judge takes the valid courses without warnings.
+* Editors and validators read the schemas of the `main` branch by their URL (their `$id`), so a change reaches them when it is pushed to `main`.

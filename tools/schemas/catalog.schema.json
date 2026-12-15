@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/catalog.schema.json",
+  "title": "VygOJ catalog of a course repo",
+  "description": "Configuration file of the root of a course repo (vygoj.json, vygoj.yaml, info.json, or info.yaml): its courses, by a key of each one, written in it (course.schema.json) or included from a file of their own (citic/vygoj#222). See tools/schemas/readme.adoc.",
+  "type": "object",
+  "additionalProperties": {
+    "if": { "type": "object", "required": ["include"] },
+    "then": { "$ref": "#/$defs/include" },
+    "else": { "$ref": "course.schema.json" }
+  },
+  "$defs": {
+    "include": {
+      "description": "A course in a file of its own, a .json or .yaml file with the object of the course, which cannot include others.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["include"],
+      "properties": {
+        "include": {
+          "description": "Path of the file of the course, relative to the root of the repo, e.g. courses/progra1.yaml. The paths inside the file are relative to the root of the repo too.",
+          "type": "string",
+          "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\n\\x00]+\\.(json|yaml)$"
+        }
+      }
+    }
+  }
+}

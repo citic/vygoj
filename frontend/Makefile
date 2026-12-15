@@ -38,8 +38,10 @@ TRANSLATIONS=translations
 
 # Development tools, installed only by the rules of the tests, never needed to run the server:
 # pytest, Playwright with its plugin of pytest, which drive a browser (tests/browser/), and
-# jsonschema, which checks the schemas of tools/schemas/. TEST_TOOLS keeps the list installed
-TEST_DEPS=pytest~=9.0 pytest-playwright~=0.10.0 playwright~=1.0 jsonschema~=4.0
+# jsonschema, which checks the schemas of tools/schemas/, with referencing, which resolves the
+# references between them. TEST_TOOLS keeps the list installed
+TEST_DEPS=pytest~=9.0 pytest-playwright~=0.10.0 playwright~=1.0 jsonschema~=4.0 \
+	referencing~=0.37.0
 TEST_TOOLS=$(VENV)/test-deps.txt
 # Browser of the tests, which Playwright downloads to a cache of the user, once. Where Playwright
 # has none (e.g. macOS 13), the tests use the Google Chrome of the system

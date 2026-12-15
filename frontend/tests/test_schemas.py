@@ -1,34 +1,50 @@
 """ The schemas of tools/schemas/, which editors and the validators of course repos use, must agree
 with the fields that the judge checks: the schema of the configuration file of a problem with
-PROBLEM_FIELDS and TEST_FIELDS of problems/problem_config.py. The judge does not read the schemas
-(see tools/schemas/readme.adoc) """
+PROBLEM_FIELDS and TEST_FIELDS of problems/problem_config.py, and the schemas of the catalog of a
+course repo and of its courses with the fields that courses and sections set for their problems
+(vyg.INHERITED_FIELDS and vyg.INHERITED_TEST_FIELDS), the names of materials, and the paths of
+the included files (include_path() of courses/course_config.py). The judge does not read the
+schemas (see tools/schemas/readme.adoc) """
 import ast
+import copy
 import json
 import os
 
 import jsonschema
 import pytest
+from referencing import Registry, Resource
 
 import conftest
+import support
 import vyg
+from courses.course_config import include_path
+from courses.repo_course import check_course_defaults, parse_courses
 from problems.integer_ranges import MAX_LENGTH, IntegerRanges
 from problems.problem_config import (DIFFICULTIES, MAX_DESCRIPTION_LENGTH, MAX_INFO_ITEMS,
     MAX_INFO_TEXT_LENGTH, PROBLEM_FIELDS, TEST_FIELDS)
+from repos.student_repo import NAME_PATTERN
 
 ROOT_FOLDER = os.path.dirname(os.path.dirname(conftest.SOURCE_FOLDER))
-PROBLEM_SCHEMA = os.path.join(ROOT_FOLDER, 'tools', 'schemas', 'problem.schema.json')
+SCHEMAS_FOLDER = os.path.join(ROOT_FOLDER, 'tools', 'schemas')
 BACKEND_LANGUAGE = os.path.join(ROOT_FOLDER, 'backend', 'src', 'language.py')
 # Descriptions of the fields that the judge ignores start with these texts: the metadata, which
 # other tools use, and the fields that the judge will use, with their issue
 IGNORED = ('Metadata:', 'Pending (')
 
-def load_schema() -> dict:
-    """ Return the schema of the configuration file of a problem """
-    with open(PROBLEM_SCHEMA, encoding='utf-8') as file:
+def load_schema(name: str) -> dict:
+    """ Return the schema of tools/schemas/ with the name, e.g. problem """
+    with open(os.path.join(SCHEMAS_FOLDER, f'{name}.schema.json'), encoding='utf-8') as file:
         return json.load(file)
 
-SCHEMA = load_schema()
+SCHEMAS = { name: load_schema(name) for name in ('problem', 'course', 'catalog') }
+SCHEMA, COURSE_SCHEMA = SCHEMAS['problem'], SCHEMAS['course']
+# The schemas refer to each other by URLs relative to their $id, which validators resolve from
+# the schemas that they have, without downloading them
+REGISTRY = Registry().with_resources((schema['$id'], Resource.from_contents(schema))
+    for schema in SCHEMAS.values())
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
+COURSE_VALIDATOR = jsonschema.Draft202012Validator(COURSE_SCHEMA, registry=REGISTRY)
+CATALOG_VALIDATOR = jsonschema.Draft202012Validator(SCHEMAS['catalog'], registry=REGISTRY)
 
 def judge_fields(properties: dict) -> set:
     """ Return the names of the properties that are not metadata nor pending """
@@ -52,9 +68,38 @@ def valid_problem(**fields) -> dict:
     return { 'authors': ['Ada Lovelace'], 'concepts': ['loops'], 'creation_date': '2026-12-05',
         'languages': ['c', 'cpp'], **fields }
 
-def test_schema_is_valid():
-    """ The schema follows JSON Schema 2020-12 """
-    jsonschema.Draft202012Validator.check_schema(SCHEMA)
+def schema_references(schema: dict) -> list:
+    """ Return the $ref of the schema and of the schemas inside it """
+    references, pending = [], [schema]
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            references += [value['$ref']] if '$ref' in value else []
+            pending += value.values()
+        elif isinstance(value, list):
+            pending += value
+    return references
+
+def course_with(*contents, **fields) -> dict:
+    """ Return the entry of a course in the catalog with the contents and fields """
+    return { 'type': 'course', 'name': 'CI0117', 'contents': list(contents), **fields }
+
+def validation_errors(validator: jsonschema.Draft202012Validator, value) -> list:
+    """ Return the messages of the errors of the value """
+    return [error.message for error in validator.iter_errors(value)]
+
+@pytest.mark.parametrize('name', SCHEMAS)
+def test_schema_is_valid(name):
+    """ The schemas follow JSON Schema 2020-12 """
+    jsonschema.Draft202012Validator.check_schema(SCHEMAS[name])
+
+@pytest.mark.parametrize('name', SCHEMAS)
+def test_references(name):
+    """ Every $ref of the schemas finds its schema: Unresolvable fails the test otherwise """
+    schema = SCHEMAS[name]
+    resolver = REGISTRY.resolver(base_uri=schema['$id'])
+    for reference in schema_references(schema):
+        resolver.lookup(reference)
 
 def test_problem_fields():
     """ The schema has the fields of a problem that the judge checks, and no other besides the
@@ -194,3 +239,125 @@ def test_required_fields(field):
     problem = valid_problem()
     del problem[field]
     assert not VALIDATOR.is_valid(problem)
+
+def test_fields_of_courses():
+    """ Courses, sections, and the entries of problems in the catalog set the fields that problems
+    take from them (#220), and courses and sections set tests too: only its default, with the
+    fields of test cases that problems take """
+    definitions = COURSE_SCHEMA['$defs']
+    assert set(definitions['problem_fields']['properties']) == set(vyg.INHERITED_FIELDS)
+    assert set(definitions['default_tests']['properties']) == {'default'}
+    assert set(definitions['default_test']['properties']) == set(vyg.INHERITED_TEST_FIELDS)
+    for material in (COURSE_SCHEMA, definitions['section']):
+        assert material['properties']['tests'] == { '$ref': '#/$defs/default_tests' }
+    # The judge reads a list of complete test cases there, which leaves out the course
+    assert 'tests' not in definitions['problem']['properties']
+
+def test_names_of_materials():
+    """ The names of courses and of their materials are the ones that the judge accepts """
+    assert COURSE_SCHEMA['$defs']['name']['pattern'] == f'^{NAME_PATTERN.pattern}$'
+
+VALID_COURSES = [
+    support.SAMPLE_CATALOG['progra1'],
+    course_with({ 'type': 'section', 'folder': '5.1-concurrency', 'tools': ['helgrind', 'lint'],
+        'min_threads': 2, 'contents': [{ 'type': 'problem', 'folder': 'philosophers' }] },
+        tools=['lint'], tests={ 'default': { 'points': 10 } }),
+    course_with({ 'type': '_section', 'folder': 'old' }, { 'type': '_problem', 'folder': 'draft' },
+        { 'type': '_page', 'file': 'notes.md' }),
+    course_with({ 'type': 'problem', 'folder': 'sum', 'name': 'c_sum', 'role': 'example',
+        'hist': '23b', 'dest': '2.1_objects', 'given': ['analysis', 'data'], 'todo': 'Add tests' },
+        { 'type': 'problem', 'folder': 'max', 'role': 'exam', 'hist': ['23b', '24a'],
+        'notes': ['Solved in class'], 'todo': ['Review', 'Translate'] }, todo='Review'),
+    course_with({ 'type': 'section', 'folder': 'week1', 'start': 1, 'finish': '2027-03-15',
+        'overdue_policy': 'half', 'notes': ['First week'], 'contents': [
+            { 'type': 'problem', 'folder': 'sum', 'weight': 2, 'status': 'draft',
+                'max_duration': 2.0, 'tools': 'asan lint', 'max_solution_tests': 0 },
+            { 'type': 'page', 'file': 'intro.adoc', 'start': 2, 'description': 'Week 2' }] }),
+    course_with(tests={ 'default': None }, authors=['Ada Lovelace'], banner='img/banner.png',
+        image='/img/logo2.svg', languages=['C++', 'java'], description='Concurrency'),
+]
+
+@pytest.mark.parametrize('course', VALID_COURSES)
+def test_valid_courses(course):
+    """ Courses with the fields of the judge, the pending ones, and the metadata are valid, also in
+    a catalog, and the judge takes them without warnings """
+    assert COURSE_VALIDATOR.is_valid(course), validation_errors(COURSE_VALIDATOR, course)
+    assert CATALOG_VALIDATOR.is_valid({ 'concurrency': course })
+    assert not check_course_defaults(copy.deepcopy(course))
+    assert parse_courses({ 'concurrency': copy.deepcopy(course) }, 'repo')[1] == 0
+
+@pytest.mark.parametrize('course', [
+    { 'type': 'course', 'contents': [] },
+    { 'name': 'CI0117', 'contents': [] },
+    course_with(name='CI 0117'),
+    course_with(titel='Concurrency'),
+    course_with(tools=['asa']),
+    course_with(max_duration='2s'),
+    course_with(tests={ 'default': { 'stdin': '1\n' } }),
+    course_with(tests={ 'default': { 'difficulty': 'easy' } }),
+    course_with(tests=[{ 'stdin': '1\n', 'stdout': '1\n' }]),
+    course_with({ 'folder': 'sum' }),
+    course_with({ 'type': 'video', 'file': 'cursor.mp4' }),
+    course_with({ 'type': 'course', 'name': 'CI0118' }),
+    course_with({ 'type': 'section', 'folder': 5 }),
+    course_with({ 'type': 'section', 'folder': 'week1', 'tests': { '004': { 'points': 2 } } }),
+    course_with({ 'type': 'section', 'folder': 'week1', 'image': 'week1.png' }),
+    course_with({ 'type': 'problem', 'name': 'sum' }),
+    course_with({ 'type': 'problem', 'folder': 'sum', 'statement': 'Add two numbers' }),
+    course_with({ 'type': 'problem', 'folder': 'sum', 'tests': { 'default': { 'points': 2 } } }),
+    course_with({ 'type': 'problem', 'folder': 'sum', 'initial': ['data'] }),
+    course_with({ 'type': 'problem', 'folder': 'sum', 'name': 'sum two' }),
+    course_with({ 'type': 'page', 'name': 'intro' }),
+    course_with({ 'type': 'page', 'file': 'intro.adoc', 'max_duration': 2.0 }),
+])
+def test_invalid_courses(course):
+    """ Courses without type or name, with unknown fields, typos, values of other types, or
+    materials without type, folder, or file, or with fields of other materials are not valid """
+    assert not COURSE_VALIDATOR.is_valid(course)
+    assert not CATALOG_VALIDATOR.is_valid({ 'concurrency': course })
+
+@pytest.mark.parametrize('catalog', [
+    {},
+    support.SAMPLE_CATALOG,
+    { 'progra1': { 'include': 'courses/progra1.yaml' }, 'progra2': { 'include': 'progra2.json' },
+        'concurrency': course_with() },
+])
+def test_valid_catalogs(catalog):
+    """ Catalogs with courses written in them or included from their files are valid """
+    assert CATALOG_VALIDATOR.is_valid(catalog), validation_errors(CATALOG_VALIDATOR, catalog)
+
+@pytest.mark.parametrize('course', [
+    'courses/progra1.yaml',
+    { 'include': 'courses/progra1.yaml', 'name': 'CI0112' },
+    { 'include': ['courses/progra1.yaml'] },
+    { 'include': 'courses/progra1.yaml', 'type': 'course' },
+    { 'type': 'course', 'name': 'CI0112', 'contents': [], 'include': 'courses/progra1.yaml' },
+])
+def test_invalid_catalogs(course):
+    """ A course of the catalog is an object, and an included one has only its include, a text """
+    assert not CATALOG_VALIDATOR.is_valid({ 'progra1': course })
+
+@pytest.mark.parametrize('path, valid', [
+    ('courses/progra1.yaml', True),
+    ('progra1.json', True),
+    ('courses/2026/progra1.yaml', True),
+    ('courses/..yaml', True),
+    ('../progra1.yaml', False),
+    ('courses/../../progra1.yaml', False),
+    ('courses/../progra1.yaml', False),
+    ('/courses/progra1.yaml', False),
+    ('..', False),
+    ('', False),
+    ('.yaml', False),
+    ('courses/progra1.yml', False),
+    ('courses/progra1.txt', False),
+    ('courses/progra1.yaml/', False),
+    ('courses/progra1\0.yaml', False),
+    ('courses/progra1\n.yaml', False),
+])
+def test_include_paths(path, valid):
+    """ The schema accepts only paths of included files that the judge accepts, and refuses some
+    that it accepts, which may be written in a simpler way (courses/../progra1.yaml) """
+    assert CATALOG_VALIDATOR.is_valid({ 'progra1': { 'include': path } }) == valid
+    if valid:
+        assert include_path({ 'include': path }) == path

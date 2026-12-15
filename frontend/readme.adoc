@@ -512,7 +512,7 @@ The columns of the log and the fields of each event are described in the link:de
 [[professor_repos]]
 === Courses of professors
 
-Professors write their courses in git repositories of their own, with their editor and a Git host such as GitHub or GitLab, and VygOJ reads them. A repository may have one course or several, listed in a configuration file of its root: `vygoj.json`, `vygoj.yaml`, `info.json`, or `info.yaml`. The folder of each problem may have a configuration file too, whose fields are in link:../tools/schemas/readme.adoc[the schema of problems]: editors such as Visual Studio Code check these files with it while they are written.
+Professors write their courses in git repositories of their own, with their editor and a Git host such as GitHub or GitLab, and VygOJ reads them. A repository may have one course or several, listed in a configuration file of its root: `vygoj.json`, `vygoj.yaml`, `info.json`, or `info.yaml`. The folder of each problem may have a configuration file too. link:../tools/schemas/readme.adoc[The schemas] of the configuration file of the root, of its courses, and of problems tell their fields: editors such as Visual Studio Code check these files with them while they are written.
 
 A repository with several courses may keep each one in a file of its own, `.yaml` or `.json`, which the configuration file of the root includes:
 
