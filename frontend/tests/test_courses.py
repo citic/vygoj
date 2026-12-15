@@ -581,8 +581,8 @@ def test_section_page_shows_the_progress_of_its_students(teaching, make_user, st
         { 'number': '1.3', 'title': 'Picture', 'type': 'problem', 'level': 4, 'name': 'picture',
             'points': 1 }]
     assert progress['students'] == [
-        { 'username': 'zoe', 'fullname': 'Albert Zoe', 'grades': {} },
-        { 'username': 'ann', 'fullname': 'Ann', 'grades': { 'sum': 57.46 } }]
+        { 'id': other.id, 'username': 'zoe', 'fullname': 'Albert Zoe', 'grades': {} },
+        { 'id': student.id, 'username': 'ann', 'fullname': 'Ann', 'grades': { 'sum': 57.46 } }]
 
 def test_section_page_without_students(teaching):
     """ A section without students has no table, but says why """

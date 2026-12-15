@@ -438,6 +438,16 @@ msgstr "Otro usuario tiene este correo"
 msgid "Answer"
 msgstr "Responder"
 
+msgid "Answer key"
+msgstr "Clave de respuesta"
+
+msgid "Answer keys"
+msgstr "Claves de respuesta"
+
+#, python-format
+msgid "Answers of %(name)s in %(section)s, read only."
+msgstr "Respuestas de %(name)s en el %(section)s, solo para lectura."
+
 msgid "Answers of each student"
 msgstr "Respuestas de cada estudiante"
 
@@ -942,6 +952,9 @@ msgstr ""
 
 msgid "Given by the team of the provider"
 msgstr "Lo entrega el equipo del proveedor"
+
+msgid "Grade of the student in this problem"
+msgstr "Calificación del estudiante en este problema"
 
 msgid "Hard"
 msgstr "Difícil"
@@ -1500,8 +1513,8 @@ msgid ""
 "Progress of each student in the course: the points earned of all the "
 "points of its activities"
 msgstr ""
-"Progreso de cada estudiante en el curso: los puntos obtenidos del total de "
-"puntos de sus actividades"
+"Progreso de cada estudiante en el curso: los puntos obtenidos del total "
+"de puntos de sus actividades"
 
 msgid "Progress of the students in the activities of the course"
 msgstr "Progreso de los estudiantes en las actividades del curso"
@@ -1619,6 +1632,9 @@ msgstr "Resultados de la encuesta"
 
 msgid "Return to the course"
 msgstr "Volver al curso"
+
+msgid "Return to the progress of the section"
+msgstr "Volver al progreso del grupo"
 
 msgid "Revert to initial code"
 msgstr "Volver al código inicial"
@@ -1758,6 +1774,9 @@ msgstr "Mostrar la última versión del curso"
 msgid "Show the password"
 msgstr "Mostrar la contraseña"
 
+msgid "Show the right answers of the questions"
+msgstr "Mostrar las respuestas correctas de las preguntas"
+
 msgid "Show the students in the rows"
 msgstr "Mostrar los estudiantes en las filas"
 
@@ -1805,6 +1824,18 @@ msgid ""
 msgstr ""
 "Se omitió el curso %(course)s de %(repo)s, porque su archivo de "
 "configuración no pudo incluir %(file)s: %(reason)s."
+
+#, python-format
+msgid "Solution of %(name)s"
+msgstr "Solución de %(name)s"
+
+#, python-format
+msgid ""
+"Solution of %(name)s in %(section)s, from their last run. You may edit "
+"and run it, but your changes and runs are not saved."
+msgstr ""
+"Solución de %(name)s en el %(section)s, de su última ejecución. Puede "
+"editarla y ejecutarla, pero sus cambios y ejecuciones no se guardan."
 
 #, python-format
 msgid "Sort by %(column)s"

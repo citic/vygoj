@@ -499,6 +499,18 @@
     font-weight: 600;
   }
 
+  /* The grades of the activities link to the reviews of the students (progress-table.js), in the
+     colors of their levels, as wide as their cells, and underlined under the pointer */
+  & td > :any-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  & td > :any-link:hover {
+    text-decoration: underline;
+  }
+
   /* The separator at the end of a header, which the pointer drags and the arrows move, marked
      while it is under the pointer, focused, or dragged */
   & .resizer {

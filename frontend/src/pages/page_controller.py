@@ -31,34 +31,43 @@ class PageController:
     the course, and grades the answers to the questions """
 
     @staticmethod
-    def get_page(course_name: str, page_name: str):
-        """ User asked for a page of a course """
-        page, section_code = fetch_page(course_name, page_name)
-        questions = page_questions(page, section_code)
+    def get_page(course_name: str, page_name: str, review=None):
+        """ Answer the page of a course with the questions of the logged user in their section, or
+        with the ones of the student of the review (StudentReview of courses/student_review.py),
+        whose professor sees their answers read only, and their answer keys behind a button """
+        page, section_code = (review.load_page(page_name) if review
+            else fetch_page(course_name, page_name))
+        student = review.student if review else None
+        questions = page_questions(page, section_code, student)
         previous, following = CourseController.neighbors(page)
-        owner = CourseController.is_owner(course_name)
+        owner = bool(review) or CourseController.is_owner(course_name)
         return flask.render_template('page.html', it={
             'title': page.title or page.content_title or page.name,
             'user': flask.session.get('user'),
-            'breadcrumbs': [
+            'breadcrumbs': review.breadcrumbs(page) if review else [
                 { 'href': page.get_course().build_url(), 'text': course_name },
                 { 'href': PageLoader.page_url(page), 'text': page.name },
             ],
             'page': page,
+            'review': review,
+            # A review shows the answer keys of the questions that have them behind a button
+            'answer_keys': bool(review) and any(not bank.survey for bank in page.banks),
             # The banks of the page with the questions drawn for the user, the points that they
             # earned, and the points of the page
             'banks': questions.bank_views(),
             'earned_points': questions.earned_points(),
             'points': page.calculate_total_points(),
-            'answer_url': answer_url(page),
+            # A review takes no answers: its page only answers GET, so a form sent there fails
+            'answer_url': review.url(page) if review else answer_url(page),
             # Only for the professor of the course: the problems of the file of the page, and
             # the changes of its questions that affect the answers of the sections that show
-            # another version of it
-            'warnings': warning_texts(page) + [warning_text(code, params)
-                for code, params in version_changes(page)] if owner else [],
+            # another version of it, except in a review, which shows the version of a section
+            'warnings': warning_texts(page) + ([] if review else [warning_text(code, params)
+                for code, params in version_changes(page)]) if owner else [],
             # The results of the surveys of the page for its professor, one per bank (None if it
-            # is not a survey)
-            'survey_results': survey_results(page) if owner else [None] * len(page.banks),
+            # is not a survey), except in a review, which shows the answers of one student
+            'survey_results': (survey_results(page) if owner and not review
+                else [None] * len(page.banks)),
             # (number, material) of the materials before and after this one in the course, or None
             'previous': previous,
             'next': following,
@@ -162,12 +171,15 @@ def fetch_page(course_name: str, page_name: str) -> tuple:
         app.logger.exception('could not load the page %s of %s', page_name, course_name)
         flask.abort(503)
 
-def page_questions(page: vyg.Page, section_code: str) -> PageQuestions:
-    """ Return the questions of the page drawn for the logged user, with their answers in the
-    section of the given code """
-    answers = Answer.load(User.logged_id(), page.get_course().name, section_code,
+def page_questions(page: vyg.Page, section_code: str, student: User = None) -> PageQuestions:
+    """ Return the questions of the page drawn for the logged user (or for the given student, whom
+    their professor reviews, with the answer keys), with their answers in the section of the
+    given code """
+    user_id, username = ((student.id, student.username) if student
+        else (User.logged_id(), flask.session['user']['email']))
+    answers = Answer.load(user_id, page.get_course().name, section_code,
         page.name) if page.banks else {}
-    return PageQuestions(page, flask.session['user']['email'], answers)
+    return PageQuestions(page, username, answers, review=student is not None)
 
 def store_answers(page: vyg.Page, section_code: str, question: vyg.Question, values: dict,
         number: int) -> dict | None:

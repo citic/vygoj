@@ -21,7 +21,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   new section), `section-page.js`, its tabs (Students and Settings, chosen by the fragment of the
   URL), and `progress-table.js` (`ProgressTable`), the table of the progress of its students,
   which the professor transposes, resizes, and filters, and which scrolls sideways in its frame
-  while it is wider than the page (see "Page of a section" in `design/readme.adoc`).
+  while it is wider than the page; the grades of problems and pages are links to the review of
+  their student (see "Page of a section" and "Review of a student" in `design/readme.adoc`).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
@@ -95,6 +96,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   it (`ProblemLoader.default_code()`) and sends it in the `initial_code_for` of problems without
   initial code for an enabled language. `initial_code_for` has the files of each language,
   `{language: {name: code}}`, the main file first, which `problem.js` opens as a new solution.
+  `problem.js` keeps the code and settings of each problem in `localStorage`, or in
+  `sessionStorage` in the review of a student by their professor (`data-review`, `storage()`), so
+  the changes of the professor stay in that tab and never mix with their own code.
 - The code editor and diff view use Monaco through the `<monaco-editor>` element in
   `js/components/monaco-editor.js`, which imports Monaco from the esm.sh CDN. Its `readonly`
   attribute (and `original-editable`, the left side of a diff) tells what can be edited, also
@@ -126,7 +130,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   turquoise when the question closes, `span class="answer"`), and the explanations
   (`aside class="explanation"`; the ones of the options are inside their `li`, which hangs its
   radio button in its indentation, so they start below the text of the option); then it sends an
-  `answer` event, which `js/page/page.js` takes to update the points of the page. Its matrices
+  `answer` event, which `js/page/page.js` takes to update the points of the page. In the review
+  of a student by their professor, the questions are read only, and their answer keys
+  (`span class="key"`) show while the `#answer_keys` button of `page.js` is pressed
+  (`aria-pressed`, a rule of `pages.css`). Its matrices
   are tables (`table class="matrix"`, a row per item with its letter, a column per category, and
   each radio button labeled by its category, a `span class="category"` visually hidden in the
   table), which the component lays out with their `data-layout`: `table` while they fit in the

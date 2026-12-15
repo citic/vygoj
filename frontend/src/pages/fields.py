@@ -114,6 +114,10 @@ class NumberField:
             for first, last in self.ranges if first is None or first != last]
         return ' ∪ '.join(intervals + ([f'{{{", ".join(singles)}}}'] if singles else []))
 
+    def key(self) -> str:
+        """ Return the whole answer key for the professor: every right number (answer()) """
+        return self.answer()
+
 class TextField:
     """ The answer key of a text field: the right texts, and how similar to one of them a text of
     a student must be to be right """
@@ -152,3 +156,11 @@ class TextField:
     def answer(self) -> str:
         """ Return the right text for the student: the first one """
         return self.texts[0]
+
+    def key(self) -> str:
+        """ Return the whole answer key for the professor: every right text, separated by |, with
+        the similarity that a text must reach if it is less than 100%, e.g. rewind | fseek (80%),
+        and Aa if uppercase and lowercase differ, as the editors mark their searches """
+        similarity = f' ({round(self.similarity * 100)}%)' if self.similarity < 1 else ''
+        case = ' (Aa)' if self.case_sensitive else ''
+        return f'{" | ".join(self.texts)}{similarity}{case}'

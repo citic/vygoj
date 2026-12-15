@@ -17,6 +17,7 @@ from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES
 from courses.material_points import grade_level
 from courses.section_controller import SectionController
+from courses.student_review import ReviewController
 from limits import Limits
 from pages.page_controller import PageController
 from reports import ReportController
@@ -293,6 +294,44 @@ def update_section(section_id):
 def enroll_section(section_id):
     """ The logged user enrolls in an open section """
     return SectionController.enroll(section_id)
+
+# Review of the students of a section --------------------------------------------------------------
+
+# The problem page of a review asks for the same paths as the one of a problem, after its own
+REVIEW_URL = '/section/<int:section_id>/student/<int:user_id>'
+
+@app.route(f'{REVIEW_URL}/problem/<name>')
+def get_review_problem(section_id, user_id, name):
+    """ The professor of a section sees the solution of a student to a problem """
+    require_login()
+    return ReviewController.get_problem(section_id, user_id, name)
+
+@app.route(f'{REVIEW_URL}/problem/<name>', methods=['POST'])
+def post_review_problem(section_id, user_id, name):
+    """ The problem page of a review asked for an action: fetch the problem, or run code, which
+    saves nothing """
+    return ReviewController.post_problem(section_id, user_id, name)
+
+@app.route(f'{REVIEW_URL}/problem/<name>/versions')
+def get_review_versions(section_id, user_id, name):
+    """ The problem page of a review asked for the versions of the solution of the student """
+    return ReviewController.get_versions(section_id, user_id, name)
+
+@app.route(f'{REVIEW_URL}/problem/<name>/versions/<commit>')
+def get_review_version(section_id, user_id, name, commit):
+    """ The problem page of a review asked for the code of a version of the solution """
+    return ReviewController.get_version(section_id, user_id, name, commit)
+
+@app.route(f'{REVIEW_URL}/problem/<name>/tests')
+def get_review_tests(section_id, user_id, name):
+    """ The problem page of a review asked for the test cases that the student wrote """
+    return ReviewController.get_tests(section_id, user_id, name)
+
+@app.route(f'{REVIEW_URL}/page/<name>')
+def get_review_page(section_id, user_id, name):
+    """ The professor of a section sees the answers of a student in a page, read only """
+    require_login()
+    return ReviewController.get_page(section_id, user_id, name)
 
 @app.route('/course/<course_name>/files/<path:filename>')
 @talisman(content_security_policy=FILE_CSP)

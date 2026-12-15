@@ -5,7 +5,9 @@
     and of the question when it closes, and its attempts left and points. A question of a survey
     has no marks, attempts, nor points. page.html shows it in its bank, and the server answers
     each answer with it, which question-form.js puts in the place of the old one. It has no
-    answer keys while it is open #}
+    answer keys while it is open, except in the review of a student by their professor
+    (readonly), which takes no answers, and has the keys of every item (span class="key"), which
+    pages.css shows only when the professor presses the Answer keys button #}
           <question-form id="question_{{ question.name }}" data-status="{{ question.status }}">
             <form method="post" action="{{ answer_url }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -20,6 +22,9 @@
                     <label><input type="radio" name="answer:{{ part.item }}" value="{{ option.value }}" required{% if option.checked %} checked{% endif %}{% if option.disabled %} disabled{% endif %}>{{ option.html|safe }}</label>
 {%-       if option.status %}
                     <span class="mark material-symbols-outlined" role="img" aria-label="{{ marks[option.status] }}" title="{{ marks[option.status] }}">{{ 'close' if option.status == 'wrong' else 'check' }}</span>
+{%-       endif %}
+{%-       if option.key %}
+                    <span class="key material-symbols-outlined" role="img" aria-label="{{ _('Answer key') }}" title="{{ _('Answer key') }}">key</span>
 {%-       endif %}
 {{-       option.blocks|safe }}
 {%-       if option.feedback %}
@@ -50,6 +55,7 @@
 {%-       for cell in item.cells %}
                     <td{% if cell.status %} data-status="{{ cell.status }}"{% endif %}><label><input type="radio" name="answer:{{ item.item }}" value="{{ cell.value }}" required{% if cell.checked %} checked{% endif %}{% if part.locked %} disabled{% endif %}><span class="category">{{ categories[loop.index0]|safe }}</span></label>
 {%-         if cell.status %}<span class="mark material-symbols-outlined" role="img" aria-label="{{ marks[cell.status] }}" title="{{ marks[cell.status] }}">{{ 'close' if cell.status == 'wrong' else 'check' }}</span>{% endif -%}
+{%-         if cell.key %}<span class="key material-symbols-outlined" role="img" aria-label="{{ _('Answer key') }}" title="{{ _('Answer key') }}">key</span>{% endif -%}
                     </td>
 {%-       endfor %}
                   </tr>
@@ -73,6 +79,9 @@
 {%-     if part.answer -%}
 <span class="answer"><span class="mark material-symbols-outlined" role="img" aria-label="{{ marks.answer }}" title="{{ marks.answer }}">check</span>{{ part.answer }}</span>
 {%-     endif -%}
+{%-     if part.key -%}
+<span class="key"><span class="material-symbols-outlined" role="img" aria-label="{{ _('Answer key') }}" title="{{ _('Answer key') }}">key</span>{{ part.key }}</span>
+{%-     endif -%}
 </span>
 {%-   else %}
 {{-     part.html|safe }}
@@ -83,7 +92,9 @@
 {%- endif %}
               <footer>
 {%- if question.status == 'open' %}
+{%-   if not question.readonly %}
                 <button type="submit" class="button action small">{{ _('Answer') }}</button>
+{%-   endif %}
 {%-   if not question.survey %}
                 <p class="attempts">{{ ngettext('%(num)s attempt left', '%(num)s attempts left', question.attempts_left) }}</p>
 {%-   endif %}

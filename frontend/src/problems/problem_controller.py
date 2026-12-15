@@ -79,24 +79,31 @@ class ProblemController:
 
     # TODO(jhc): Merge get_problem and post_problem
     @staticmethod
-    def get_problem(course_name, problem_name):
-        """Get the contents page for a course"""
-        problem, section_code = fetch_problem_version(course_name, problem_name)
+    def get_problem(course_name: str, problem_name: str, review=None):
+        """ Answer the page of the problem with the solution of the logged user in their section,
+        or with the one of the student of the review (StudentReview of courses/student_review.py),
+        whose professor sees it as the student does, and edits and runs it without saving it """
+        problem, section_code = (review.load_problem(problem_name) if review
+            else fetch_problem_version(course_name, problem_name))
         previous, following = CourseController.neighbors(problem)
         user = flask.session.get('user')
         return flask.render_template('problem.html', it={
             'stylesheet': 'problems',
             'title': problem.title,
             'user': user,
-            'breadcrumbs': [
+            'breadcrumbs': review.breadcrumbs(problem) if review else [
                 # TODO(I): course
                 { 'href': problem.get_course().build_url(), 'text': course_name },
                 { 'href': problem.build_url(), 'text': problem.name },
             ],
             'problem': problem,
+            'review': review,
+            # The language of the last version of the solution of the student of the review, which
+            # the page starts with
+            'language': review.last_language(problem) if review else None,
             # Problems of the files of the problem folder, only for the professor of the course
             'warnings': (warning_texts(problem)
-                if CourseController.is_owner(course_name) else []),
+                if review or CourseController.is_owner(course_name) else []),
             # (number, problem) of the problems before and after this one in the course, or None
             'previous': previous,
             'next': following,
@@ -107,11 +114,12 @@ class ProblemController:
             # The longest description of a test case of the user, which its field takes
             'max_description_length': MAX_DESCRIPTION_LENGTH,
             # The quota of the student repo of the logged user, which the page warns about when it
-            # is near full or full, so they know that their runs will not be saved
-            'quota': RepoQuota.of_user(user.get('email')) if user else None,
-            # The grade of the logged user in the problem, in their section, next to the Run
-            # button
-            'grade': problem_grade(problem, section_code),
+            # is near full or full, so they know that their runs will not be saved. A review saves
+            # nothing
+            'quota': RepoQuota.of_user(user.get('email')) if user and not review else None,
+            # The grade of the logged user (or of the student of the review) in the problem, in
+            # their section, next to the Run button
+            'grade': problem_grade(problem, section_code, review and review.student.id),
             'scripts': [*CONTENT_SCRIPTS,
                 '<script src="/js/problem/problem.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>',
@@ -136,9 +144,11 @@ class ProblemController:
         return send_repo_file(course, '', filename, images_only=True)
 
     @staticmethod
-    def post_problem(course_name: str, problem_name: str):
+    def post_problem(course_name: str, problem_name: str, review=None):
         """ Client JavaScript asked for an action: fetch a problem, run user solution,
-        save user code, ... All communication is made with JSON objects """
+        save user code, ... All communication is made with JSON objects. In a review
+        (StudentReview), the problem is the one of the section of the student, and runs save
+        nothing """
         # The log of a run has the time when it arrived, before the problem is loaded, which may
         # take a moment (e.g. reading its files from its course repo), so it is in the files of
         # that month
@@ -151,7 +161,8 @@ class ProblemController:
         if message.action == 'run' and not flask.session.get('user'):
             return ProblemController.error_response(gettext('Log in to run code'), 401)
         try:
-            return ProblemController.do_action(course_name, problem_name, message, arrived)
+            return ProblemController.do_action(course_name, problem_name, message, arrived,
+                review)
         except HTTPException:
             # E.g. 404 when the problem does not exist, Flask answers it
             raise
@@ -175,10 +186,11 @@ class ProblemController:
 
     @staticmethod
     def do_action(course_name: str, problem_name: str, message: vyg.Message,
-            arrived: datetime.datetime):
+            arrived: datetime.datetime, review=None):
         """ Answer the valid message of the client, which arrived at the given moment: send the
-        problem, a key for the language server, or judge the solution """
-        problem, section_code = fetch_problem_version(course_name, problem_name)
+        problem, a key for the language server, or judge the solution (of the review, if any) """
+        problem, section_code = (review.load_problem(problem_name) if review
+            else fetch_problem_version(course_name, problem_name))
         if message.action == 'fetch_problem':
             return ProblemController.to_client_json(problem)
         # Only the languages enabled for the problem may be sent to the judge
@@ -194,7 +206,7 @@ class ProblemController:
             or user_tests_error(problem, message))
         if error:
             return ProblemController.error_response(error, 400)
-        return ProblemController.judge_solution(problem, message, arrived, section_code)
+        return ProblemController.judge_solution(problem, message, arrived, section_code, review)
 
     @staticmethod
     def parse_message():
@@ -251,23 +263,25 @@ class ProblemController:
 
     @staticmethod
     def judge_solution(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime,
-            section_code: str):
+            section_code: str, review=None):
         """ Called when user input a source code solution and press Run button, which arrived at
         the given moment, the time of its events in the log. Its solution goes to the branch of
         the section of the given code in the student repo of the user. Runs are limited per user
-        (see runs.py), so a user or a robot cannot overload the backends """
+        (see runs.py), so a user or a robot cannot overload the backends. The run of a professor
+        who reviews a student (review) is limited as theirs, and logged with the id of the
+        student, but it is not saved nor graded: the professor experiments with the solution """
         user_id = Run.find_user_id(flask.session['user'].get('email'))
         if user_id is None:
             return ProblemController.error_response(gettext('Log in to run code'), 401)
         course_name = problem.get_course().name
         submission = { 'problem': ProblemController.backend_problem(problem, message),
             'solution': backend_solution(problem, message) }
-        code_hash = Run.submission_hash(graded_problem(problem, submission['problem']),
-            described_solution(submission['solution'], message.tests))
         # Cells and data of the activity log of this run
         log_cells = { 'course': course_name, 'section_code': section_code,
             'material': problem.name, 'type': problem.type }
         run_data = { 'language': message.language }
+        if review:
+            run_data['review_user_id'] = review.student.id
         # The same code as the last run of this problem in the section of the user gives the same
         # result: answer it without running it, e.g. when the student reloads the page and presses
         # Run again. The hash includes the problem sent to the backend, so the result is not reused
@@ -275,7 +289,8 @@ class ProblemController:
         # test cases (also their descriptions, which the next run saves) or the input of the
         # student
         run = Run(user_id=user_id, course=course_name, section_code=section_code,
-            problem=problem.name, code_hash=code_hash)
+            problem=problem.name, code_hash=Run.submission_hash(graded_problem(problem,
+            submission['problem']), described_solution(submission['solution'], message.tests)))
         repeated = run.repeated_result()
         if repeated:
             log_run('run_repeated', run_data, repeated, arrived, **log_cells)
@@ -293,13 +308,13 @@ class ProblemController:
         run_guid = vyg.TsvLog.new_guid()
         result_json = None
         try:
-            keep_run(run_data, problem, message, arrived, section_code)
+            keep_run(run_data, problem, message, arrived, None if review else section_code)
             # Run the test cases and wait for the array of results. The JSON of the backend is
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
             result_json = store_grade(problem, section_code, ProblemController.run_solution(
                 submission, ProblemController.run_context(run_guid, log_cells, run_data)),
-                message.tests)
+                message.tests, store=not review)
             return ProblemController.json_response(result_json)
         except JudgeBusy as rejection:
             # Every backend had all its slots taken. The log tells these runs from the ones that
@@ -345,11 +360,12 @@ class ProblemController:
         return commit
 
     @staticmethod
-    def get_versions(course_name: str, problem_name: str):
-        """ Answer the versions of the solution of the logged user to the problem, in the language
-        of the query, from the oldest to the newest, as [[commit, time], ...] """
+    def get_versions(course_name: str, problem_name: str, review=None):
+        """ Answer the versions of the solution of the logged user (or of the student of the
+        review) to the problem, in the language of the query, from the oldest to the newest, as
+        [[commit, time], ...] """
         repo, problem, language, section_code = ProblemController.solution_of_user(course_name,
-            problem_name)
+            problem_name, review)
         try:
             versions = repo.versions(problem.get_course().name, section_code, problem.name,
                 language)
@@ -360,12 +376,13 @@ class ProblemController:
         return flask.jsonify(versions), 200, { 'Cache-Control': 'no-store' }
 
     @staticmethod
-    def get_version(course_name: str, problem_name: str, commit: str):
+    def get_version(course_name: str, problem_name: str, commit: str, review=None):
         """ Answer the files of a version of the solution of the logged user to the problem, in the
         language of the query, as a JSON object {name: code}, the main file first. Other users
-        never reach it: it is read from the repo of the logged user only """
+        never reach it: it is read from the repo of the logged user only, or from the one of the
+        student of the review, which only their professor gets """
         repo, problem, language, section_code = ProblemController.solution_of_user(course_name,
-            problem_name)
+            problem_name, review)
         try:
             files = repo.read(commit, solution_folder(problem.get_course().name, section_code,
                 problem.name), language)
@@ -380,21 +397,23 @@ class ProblemController:
         return response
 
     @staticmethod
-    def solution_of_user(course_name: str, problem_name: str):
-        """ Return the repo of the logged user, the problem, the language of the query, and the
-        code of the section of the solutions of the user, or abort if there is no user, problem, or
-        enabled language """
+    def solution_of_user(course_name: str, problem_name: str, review=None):
+        """ Return the repo of the logged user (or of the student of the review), the problem, the
+        language of the query, and the code of the section of the solutions of the user, or abort
+        if there is no user, problem, or enabled language """
         user = flask.session.get('user')
         if not user:
             flask.abort(401)
-        problem, section_code = fetch_problem_version(course_name, problem_name)
+        problem, section_code = (review.load_problem(problem_name) if review
+            else fetch_problem_version(course_name, problem_name))
         # Problems with names that are not valid have no solutions in the repo (problem_error())
         if not NAME_PATTERN.fullmatch(problem.name):
             flask.abort(404)
         language = flask.request.args.get('language', '')
         if language not in problem.languages:
             flask.abort(400)
-        return StudentRepo(user['email']), problem, language, section_code
+        username = review.student.username if review else user['email']
+        return StudentRepo(username), problem, language, section_code
 
     @staticmethod
     def grade(result_json: str, problem: vyg.Problem, tests: list = None) -> float:
@@ -596,24 +615,26 @@ def fetch_problem_version(course_name: str, problem_name: str) -> tuple:
         flask.abort(503)
 
 def store_grade(problem: vyg.Problem, section_code: str, backend_json: str,
-        tests: list = None) -> str:
+        tests: list = None, store: bool = True) -> str:
     """ Return the ExecutionResult in JSON that the backend answered for a run of the problem
     with the test cases that the user wrote (tests), after storing the grade of the logged user in
-    the section of the given code (Progress). Problems whose points do not sum more than 0, such as
-    the ones without test cases, whose runs take the input of the user, are not graded, but grade()
-    also checks that the backend answered a result. Raise ValueError if it is not a JSON object """
+    the section of the given code (Progress), unless not store (a review). Problems whose points do
+    not sum more than 0, such as the ones without test cases, whose runs take the input of the
+    user, are not graded, but grade() also checks that the backend answered a result. Raise
+    ValueError if it is not a JSON object """
     grade = ProblemController.grade(backend_json, problem, tests)
-    if problem.calculate_total_points() > 0:
+    if store and problem.calculate_total_points() > 0:
         Progress.store(problem.get_course().name, section_code, problem.name, grade)
     return backend_json
 
-def problem_grade(problem: vyg.Problem, section_code: str) -> float | None:
-    """ Return the grade of the logged user in the problem, in the section of the given code,
-    with two decimals, as the course page gets it (Progress.load()), or None if they have none, or
-    if the problem is not graded (its points do not sum more than 0) """
+def problem_grade(problem: vyg.Problem, section_code: str, user_id: int = None) -> float | None:
+    """ Return the grade of the logged user (or of the user of the given id) in the problem, in
+    the section of the given code, with two decimals, as the course page gets it
+    (Progress.load()), or None if they have none, or if the problem is not graded (its points do
+    not sum more than 0) """
     if problem.calculate_total_points() <= 0:
         return None
-    return Progress.load_grade(problem.get_course().name, section_code, problem.name)
+    return Progress.load_grade(problem.get_course().name, section_code, problem.name, user_id)
 
 def passed(test_result) -> bool:
     """ True if the result of a test case, as it came in JSON, passed. A result without status
@@ -696,12 +717,13 @@ def graded_problem(problem: vyg.Problem, problem_dict: dict) -> dict:
         'solution_test_points': problem.solution_test_points }
 
 def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
-        arrived: datetime.datetime, section_code: str):
+        arrived: datetime.datetime, section_code: str | None):
     """ Keep a run that the limits accepted, which arrived at the given moment: commit its code
     and test cases to the branch of the section of the given code in the student repo of the
-    user, unless the repo is full, and append its code to the code file of the log, unless the
-    disk of DATA_FOLDER is low, which skips both. Add to its log data (data) the version of the
-    problem (see problems/problem_version.py), the commit of the student repo with that solution
+    user (save_in_repo()), unless the code is None (the run of a review, which goes to no
+    repo), and append its code to the code file of the log, unless the disk of DATA_FOLDER is
+    low, which skips both. Add to its log data (data) the version of the problem (see
+    problems/problem_version.py), the commit of the student repo with that solution
     (student_commit, missing if git failed), the src of its code (missing if it could not be
     appended), and why it was not kept (unsaved: repo_full or disk_full), one after the other, so
     an unexpected error keeps the ones that were done. The run goes on without them. Only
@@ -713,18 +735,25 @@ def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
     if disk_low():
         data['unsaved'] = 'disk_full'
         return
+    if section_code is not None:
+        save_in_repo(data, problem, message, section_code)
+    src = append_code(message.files, arrived)
+    if src:
+        data['src'] = src
+
+def save_in_repo(data: dict, problem: vyg.Problem, message: vyg.Message, section_code: str):
+    """ Commit the code and test cases of the run to the branch of the section of the given code in
+    the student repo of the logged user, unless the repo is full, and add to its log data (data)
+    the commit (student_commit), or why it was not saved (unsaved: repo_full) """
     username = flask.session['user'].get('email')
     quota = RepoQuota.of_user(username)
     if quota.full:
         data['unsaved'] = 'repo_full'
-    else:
-        student_commit = ProblemController.save_solution(username, problem, message,
-            section_code, quota)
-        if student_commit:
-            data['student_commit'] = student_commit
-    src = append_code(message.files, arrived)
-    if src:
-        data['src'] = src
+        return
+    student_commit = ProblemController.save_solution(username, problem, message, section_code,
+        quota)
+    if student_commit:
+        data['student_commit'] = student_commit
 
 def after_answer(function, *args):
     """ Call the function with the arguments when the answer of the request was sent, in the
@@ -755,16 +784,18 @@ def problem_error(problem: vyg.Problem) -> str | None:
             'judge')
     return None
 
-def user_tests(course_name: str, problem_name: str):
-    """ Answer the test cases that the logged user wrote for the problem, from their student repo,
-    as [{args, stdin, stdout, stderr, description}, ...], the description only when they wrote
-    one """
+def user_tests(course_name: str, problem_name: str, review=None):
+    """ Answer the test cases that the logged user (or the student of the review) wrote for the
+    problem, from their student repo, as [{args, stdin, stdout, stderr, description}, ...], the
+    description only when they wrote one """
     user = flask.session.get('user')
     if not user:
         flask.abort(401)
-    problem, section_code = fetch_problem_version(course_name, problem_name)
+    problem, section_code = (review.load_problem(problem_name) if review
+        else fetch_problem_version(course_name, problem_name))
+    username = review.student.username if review else user['email']
     try:
-        tests = StudentRepo(user['email']).read_tests(problem.get_course().name, section_code,
+        tests = StudentRepo(username).read_tests(problem.get_course().name, section_code,
             problem.name)
     except (GitError, OSError, ValueError):
         app.logger.exception('could not read the test cases of %s/%s', course_name, problem_name)

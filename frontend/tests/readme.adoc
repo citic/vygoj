@@ -138,6 +138,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_courses.py`
 | Courses of professor repos, the lists of the home page, who enters a course and in which version, the form of the sections, their update and the refs of their commits in the bare clone, the conversion of old clones (`manage.py bare-repos`), and enrollments.
 
+| `test_review.py`
+| The review of a student by the professor of their section, from the links of the table of its progress: the problem page with the solution, grade, versions, and test cases of the student, runs that save neither commits nor grades and are logged with the id of the student, who may review (only the professor of the course, and only students enrolled in that section), the links between the materials of the student and back to the section, and the page with the answers of the student, read only, with the answer keys of its questions and fields. The test of the page needs Asciidoctor.
+
 | `test_course_pages.py`
 | The pages of courses (lessons): their files in AsciiDoc, Markdown, and HTML, their warnings for the professor, the images and videos of their folders, their place among the materials of the course, and the paths of their files.
 
@@ -204,6 +207,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_problem_page.py`
 | The problem page: the editor with the initial code, Run with the verdicts and score of a run, failed test cases, compiler errors, failed runs, the input of problems without test cases, the files and languages of a solution, the descriptions of test cases, the test cases of the student, the ones that only run (light blue, not green), the buttons of the required ones that are missing, their diagnostics, and the grade, the versions of the slider, the code kept in the browser, and statements that cannot run scripts.
+
+| `browser/test_review.py`
+| The review of a student: the link of a grade in the table of the section opens the last version of the solution of the student, with the slider of their versions and their grade, which a run of the professor does not change; the change of the professor stays in its tab, and a new tab starts with the last version of the student again; the links to the next material and back to the section; and a page with the answers of the student, read only, whose _Answer keys_ button shows and hides the keys. The test of the page needs Asciidoctor.
 
 | `browser/test_side_panel.py`
 | The side panel: the information of a problem that the buttons of the problem page and of the course contents show and hide, its place beside the page, between the header and the footer of the site while the page scrolls, its edges and size, dragged and kept after a reload, Escape, the bottom of narrow windows, and the buttons hidden without scripts.

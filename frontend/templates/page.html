@@ -6,12 +6,20 @@
 
 {%- block main %}
       <main class="course_page" data-name="{{ it.page.name }}">
+{%- if it.review %}
+{{- macros.review_notice(_('Answers of %(name)s in %(section)s, read only.', name=it.review.student_name(), section=it.review.section_name())) }}
+{%- endif %}
         {#- The title of the page in the configuration file of the course, or else the one at the
             start of its content #}
         <h2>{{ it.page.title or it.page.content_title or it.page.name }}</h2>
 {%- if it.points > 0 %}
         {#- The points that the answers of the user earned, which question-form.js updates #}
         <p class="points" id="page_points" aria-live="polite">{{ _('%(earned)s/%(total)s points', earned=it.earned_points, total=it.points) }}</p>
+{%- endif %}
+{%- if it.answer_keys %}
+        {#- The review of a student shows the answer keys of their questions when its professor
+            presses it (page.js, pages.css), e.g. to check a claim of the student #}
+        <button type="button" id="answer_keys" class="small outline neutral" aria-pressed="false" title="{{ _('Show the right answers of the questions') }}" hidden><span class="material-symbols-outlined" aria-hidden="true">visibility_off</span>{{ _('Answer keys') }}</button>
 {%- endif %}
 {%- if it.warnings %}
         {#- Only the professor of the course sees what the judge skipped of the file of the page #}
@@ -60,6 +68,6 @@
 {%-   endif %}
 {%- endfor %}
         </article>
-{{- macros.material_links(it.page, it.previous, it.next) }}
+{{- macros.material_links(it.page, it.previous, it.next, it.review) }}
       </main>
 {%- endblock %}

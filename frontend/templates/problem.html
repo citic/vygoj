@@ -6,8 +6,14 @@
 {%- endblock %}
 
 {%- block main %}
-      {#- The limits of the solutions, which the page checks before a run (CLIENT_LIMITS of problem_controller.py) #}
-      <main id="problem" class="problem" data-name="{{ it.problem.name }}" data-csrf-token="{{ csrf_token() }}" data-run-timeout="{{ it.run_timeout }}" data-max-solution-files="{{ it.limits.MAX_SOLUTION_FILES }}" data-max-solution-file-size="{{ it.limits.MAX_SOLUTION_FILE_SIZE }}" data-max-solution-size="{{ it.limits.MAX_SOLUTION_SIZE }}" data-max-solution-tests="{{ it.limits.MAX_SOLUTION_TESTS }}">
+      {#- The limits of the solutions, which the page checks before a run (CLIENT_LIMITS of problem_controller.py).
+          In the review of a student by their professor (data-review), the page starts with the
+          language of the last version of the student (data-language), and keeps the changes of
+          the professor only in this tab #}
+      <main id="problem" class="problem" data-name="{{ it.problem.name }}" data-csrf-token="{{ csrf_token() }}" data-run-timeout="{{ it.run_timeout }}" data-max-solution-files="{{ it.limits.MAX_SOLUTION_FILES }}" data-max-solution-file-size="{{ it.limits.MAX_SOLUTION_FILE_SIZE }}" data-max-solution-size="{{ it.limits.MAX_SOLUTION_SIZE }}" data-max-solution-tests="{{ it.limits.MAX_SOLUTION_TESTS }}"{% if it.review %} data-review data-language="{{ it.language or '' }}"{% endif %}>
+{%- if it.review %}
+{{- macros.review_notice(_('Solution of %(name)s in %(section)s, from their last run. You may edit and run it, but your changes and runs are not saved.', name=it.review.student_name(), section=it.review.section_name())) }}
+{%- endif %}
 {%- set title = it.problem.title or it.problem.statement_title or _('Problem statement') %}
         {#- Shows and hides the information of the problem in the side panel (side-panel.js, which
             shows it), at the end of the line of the title of the statement (problems.css): outside
@@ -30,7 +36,7 @@
           <div class="statement">{{ it.problem.statement|safe }}</div>
         </details>
         <details class="solution" open>
-          <summary><h2>{{ _('Your solution') }}</h2></summary>
+          <summary><h2>{{ _('Solution of %(name)s', name=it.review.student_name()) if it.review else _('Your solution') }}</h2></summary>
 {%- if it.quota and it.quota.near_full %}
           {#- The student repo of the user is near full, or full: runs are judged, but they no longer
               save the versions of the code and the test cases of the user. TODO(jhc): link to the
@@ -104,9 +110,9 @@
             {#- The grade of the user in the problem, rounded half up as the course page shows it
                 (Math.round() of course.js), in the color of its level, which is complete only when
                 its two decimals are 100. problem.js updates it after each run, and shows it after
-                the first one #}
+                the first one, except in a review, which keeps the grade of the student #}
             {%- set grade = it.grade if it.grade is not none else 0 %}
-            <output id="grade" for="run_button" title="{{ _('My grade in this problem') }}"{% if it.grade is none %} hidden{% endif %} data-grade-level="{{ grade_level(grade) }}">{{ (grade + 0.5)|round(0, 'floor')|int }}%</output>
+            <output id="grade" for="run_button" title="{{ _('Grade of the student in this problem') if it.review else _('My grade in this problem') }}"{% if it.grade is none %} hidden{% endif %} data-grade-level="{{ grade_level(grade) }}">{{ (grade + 0.5)|round(0, 'floor')|int }}%</output>
 {%- endif %}
 {%- if it.problem.tests %}
             {#- problem.js shows the score instead after the first run #}
@@ -256,6 +262,6 @@
           </details>
           <output id="test_verdict"></output>
         </section>
-{{- macros.material_links(it.problem, it.previous, it.next) }}
+{{- macros.material_links(it.problem, it.previous, it.next, it.review) }}
       </main>
 {%- endblock %}

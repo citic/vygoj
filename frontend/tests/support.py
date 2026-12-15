@@ -380,15 +380,16 @@ def check_unreadable_files(client: flask.testing.FlaskClient, url: str, monkeypa
 
 # Pages --------------------------------------------------------------------------------------------
 
-# Pages of each kind of user, with the sample course, a section where the student is enrolled (its
-# id in the URLs), and a single sign-on provider ucr
+# Pages of each kind of user, with the sample course, a section where the student is enrolled (the
+# ids of both in the URLs), and a single sign-on provider ucr
 PAGES = {
     'visitor': ['/', '/user', '/help', '/user?next=/problem/CI0112/sum'],
     'student': ['/', '/user', '/help', '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors'],
     'professor': ['/', '/user', '/course/CI0112', '/problem/CI0112/sum', '/problem/CI0112/echo',
         '/problem/CI0112/picture', '/page/CI0112/cursors', '/course/CI0112/section/new',
-        '/section/{section_id}'],
+        '/section/{section_id}', '/section/{section_id}/student/{student_id}/problem/sum',
+        '/section/{section_id}/student/{student_id}/page/cursors'],
     'admin': ['/', '/user', '/admin/users', '/admin/users/1', '/admin/users?q=role:student',
         '/admin/sso/new', '/admin/sso/ucr', '/admin/reports', '/course/CI0112',
         '/problem/CI0112/sum'],

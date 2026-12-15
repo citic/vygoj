@@ -240,16 +240,18 @@ class Progress(db.Model):
         return {evaluation: round(grade, 2) for evaluation, grade in rows}
 
     @staticmethod
-    def load_grade(course: str, section_code: str, evaluation: str) -> float | None:
-        """ Return the grade of the logged user in an evaluation of the given course, in the
-        section of the given code, with two decimals, as load() does, or None if they have none,
-        which the problem page shows """
-        user = flask.session.get('user')
-        if not user:
+    def load_grade(course: str, section_code: str, evaluation: str,
+            user_id: int = None) -> float | None:
+        """ Return the grade of the logged user, or of the user of the given id (a student whom
+        their professor reviews), in an evaluation of the given course, in the section of the
+        given code, with two decimals, as load() does, or None if they have none, which the
+        problem page shows """
+        user_id = user_id or User.logged_id()
+        if not user_id:
             return None
-        grade = db.session.scalar(db.select(Progress.grade).join(User)
-            .filter(User.username == user['email'], Progress.course == course,
-                Progress.section_code == section_code, Progress.evaluation == evaluation))
+        grade = db.session.scalar(db.select(Progress.grade).filter(Progress.user_id == user_id,
+            Progress.course == course, Progress.section_code == section_code,
+            Progress.evaluation == evaluation))
         return round(grade, 2) if grade is not None else None
 
     @staticmethod

@@ -118,6 +118,21 @@ class StudentRepo(GitRepo):
         return self.file_versions(problem_branch(course, section_code, problem),
             [f'{folder}/*.{extension}' for extension in solution_extensions(language)])
 
+    def last_language(self, course: str, section_code: str, problem: str,
+            languages: list) -> str | None:
+        """ Return the language of the last version of the solution of the problem in the section
+        of the given code, the one of the given languages whose main file has the extension of the
+        first file of its run (FILES_LINE of its commit), or None if it has none """
+        commit = self.last_commit(problem_branch(course, section_code, problem))
+        if not commit:
+            return None
+        message = self.git('log', '-1', '--format=%B', commit).splitlines()
+        names = next((line.removeprefix(FILES_LINE).split() for line in message
+            if line.startswith(FILES_LINE)), [])
+        extension = names[0].rpartition('.')[2] if names else None
+        return next((language for language in languages
+            if vyg.EXTENSION_LANGUAGES.get(language) == extension), None)
+
     def last_problem(self, course: str, section_code: str) -> str | None:
         """ Return the name of the problem of the course in the section of the given code whose
         solution got a version last, or None if the user has no solutions there """

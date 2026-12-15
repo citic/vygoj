@@ -21,6 +21,9 @@ const LONG_LABEL_ROOM = 3;
 // Steps of the arrow keys on the separators of the columns, in em, and with Shift
 const KEY_STEP = 0.5;
 const BIG_KEY_STEP = 4;
+// Kinds of contents whose grades link to the review of the student (student_review.py), where the
+// professor sees their solution or their answers
+const REVIEWED_TYPES = ['problem', 'page'];
 // Decimals of the summaries of the last row and column: the totals of the students, the averages
 // of the contents, and the average of the totals
 const SUMMARY_DECIMALS = 2;
@@ -81,10 +84,14 @@ function readContents(contents) {
   });
 }
 
-// The students of a section, with their username as short label and their full name as long one
+// The students of a section, with their username as short label and their full name as long one,
+// and their id, which the links to their reviews take (null if it is not valid)
 function readStudents(students) {
-  return students.map(({ username, fullname, grades }, index) => ({
+  return students.map(({
+    id, username, fullname, grades,
+  }, index) => ({
     index,
+    id: Number.isSafeInteger(id) && id > 0 ? id : null,
     type: 'student',
     unit: false,
     level: 3,
@@ -291,6 +298,23 @@ export default class ProgressTable {
     return gradeCell(this.totals[index], ['total'], options);
   }
 
+  // Makes the grade of a student in an activity, in the cell of the row and column, a link to the
+  // review of the activity for the student, where the professor sees their solution or answers.
+  // Units, and activities that the student has not attempted (empty cells), have no link
+  linkCell(cell, row, column) {
+    const [content, student] = this.rows === 'contents' ? [row, column] : [column, row];
+    const section = Number(this.table.dataset.section);
+    if (!cell.textContent || content.unit || !REVIEWED_TYPES.includes(content.type)
+      || student.id === null || !Number.isSafeInteger(section)) {
+      return;
+    }
+    const link = document.createElement('a');
+    link.href = `/section/${section}/student/${student.id}/${content.type}/`
+      + `${encodeURIComponent(content.name)}`;
+    link.textContent = cell.textContent;
+    cell.replaceChildren(link);
+  }
+
   // Reads the orientation and the widths kept for this section, checked: localStorage is not
   // trusted. Without them, the kind with more items goes in the rows
   load() {
@@ -354,6 +378,7 @@ export default class ProgressTable {
       element.append(this.header(row, 'row'));
       this.columnItems.forEach((column, index) => {
         const cell = gradeCell(this.grade(row, column), [(row.unit || column.unit) && 'unit']);
+        this.linkCell(cell, row, column);
         element.append(cell);
         this.columnCells[index].push(cell);
       });

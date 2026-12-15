@@ -15,6 +15,15 @@
   color: var(--muted-text);
 }
 
+/* The button of the review of a student that shows the answer keys of the questions, below the
+   points, with a closed eye, or an open one while it shows them (page.js) */
+.course_page > button {
+  display: inline-flex;
+  gap: 0.25rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
 /* Question of a page: its text with its fields, the options of its single choices, its matrices,
    the explanations of the options chosen and of the question when it closes, and the button that
    sends its answer with its attempts left and points. Chosen options, categories of the items of
@@ -99,6 +108,16 @@ question-form {
 
   & .field .answer {
     margin-left: 0.25rem;
+    color: var(--accent);
+  }
+
+  /* The answer keys of the review of a student (question.html): the right option or category,
+     and every right value of a field, in the color of the revealed answers, which show only while
+     the professor presses the Answer keys button of the page (below) */
+  & .key {
+    display: none;
+    margin-left: 0.25rem;
+    vertical-align: middle;
     color: var(--accent);
   }
 
@@ -234,6 +253,11 @@ question-form {
       margin: 0.25rem 0;
     }
   }
+}
+
+/* The answer keys of the questions show while the professor presses their button */
+.course_page:has(#answer_keys[aria-pressed="true"]) question-form .key {
+  display: inline;
 }
 
 /* Results of a survey for the professor of the course, below the questions of its bank: how many

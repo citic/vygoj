@@ -12,8 +12,9 @@ from users import Progress, User
 
 def section_progress(section: CourseSection) -> dict | None:
     """ Return the progress of the students of the section, as the Students tab of its page gets
-    it: {contents: [...], students: [...]} (graded_contents() and section_students()), or None if
-    the version of the course of the section cannot be loaded """
+    it: {contents: [...], students: [...]} (graded_contents(), and section_students() with their
+    id, which the links to their reviews take), or None if the version of the course of the
+    section cannot be loaded """
     course = CourseController.load_course(section.course, section)
     if course is None:
         return None
@@ -22,7 +23,7 @@ def section_progress(section: CourseSection) -> dict | None:
     grades = Progress.of_users(course.name, section_code(section), [user.id for user in students])
     return {
         'contents': graded_contents(course.contents, points),
-        'students': [{ 'username': user.username, 'fullname': user.fullname,
+        'students': [{ 'id': user.id, 'username': user.username, 'fullname': user.fullname,
             'grades': grades.get(user.id, {}) } for user in students],
     }
 

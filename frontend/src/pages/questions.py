@@ -1,7 +1,7 @@
 """ The questions of a page for a student: the ones drawn from each bank, the options of their
 single choices and the items of their matrices in the order shown to the student, the grading of
 their answers, and the views of the questions that templates/question.html shows, without their
-answer keys until they close """
+answer keys until they close, except in a review of their professor """
 import hashlib
 import random
 import re
@@ -25,11 +25,14 @@ class PageQuestions:
     """ The questions of a page for a student in a section: the ones drawn for them from each bank,
     and their state with the answers of the student """
 
-    def __init__(self, page: vyg.Page, username: str, answers: dict):
+    def __init__(self, page: vyg.Page, username: str, answers: dict, review: bool = False):
         """ Draw the questions of the page for the user of the given username, with their answers
-        in the section of the page, as Answer.load() returns them """
+        in the section of the page, as Answer.load() returns them. In a review, their professor
+        sees them read only, with their answer keys (key_of()), which the page hides behind a
+        button """
         self.page = page
         self.username = username
+        self.review = review
         # The questions drawn from each bank, in the order of the bank
         self.drawn = [self.draw(index, bank, answers) for index, bank in enumerate(page.banks)]
         # The state of each question drawn, by name
@@ -161,6 +164,8 @@ class PageQuestions:
             'earned': normal_points(state.grade()),
             'points': state.bank.points,
             'feedback': question.get_feedback() if closed else '',
+            # A review takes no answers
+            'readonly': self.review,
         }
 
     def item_view(self, question: vyg.Question, name: str) -> dict:
@@ -183,6 +188,7 @@ class PageQuestions:
         status = ('' if last is None else 'wrong' if score is None
             else 'right' if score >= 1 else 'similar')
         reveal = closed and score is None and not state.bank.hide_answers
+        key = self.key_of(question, name)
         return {
             'item': name,
             'kind': question.items[name]['kind'],
@@ -190,8 +196,9 @@ class PageQuestions:
             'status': status,
             # Rounded down, so a text 99.6% similar is not shown as 100%
             'similarity': int(score * 100) if status == 'similar' else None,
-            'locked': score is not None or closed,
+            'locked': score is not None or closed or self.review,
             'answer': question.right_value(name).answer() if reveal else '',
+            'key': key.key() if key is not None else '',
         }
 
     def choice_view(self, question: vyg.Question, name: str) -> dict:
@@ -201,8 +208,9 @@ class PageQuestions:
         options are disabled, and every option when the item is right or the question is
         closed """
         state = self.state(question)
-        locked = name in state.right or state.closed()
+        locked = name in state.right or state.closed() or self.review
         last = state.last_value(name)
+        key = self.key_of(question, name)
         options = []
         for shown, position in enumerate(self.option_order(question, name), 1):
             value = str(position)
@@ -217,6 +225,7 @@ class PageQuestions:
                 'checked': locked and value == last,
                 'disabled': locked or status == 'wrong',
                 'feedback': question.option_feedback(name, position) if chosen else '',
+                'key': value == str(key),
             })
         return {'item': name, 'kind': 'choice', 'options': options, 'locked': locked}
 
@@ -249,7 +258,7 @@ class PageQuestions:
             'categories': part['categories'],
             'items': [self.matrix_item_view(question, name, letter)
                 for letter, name in zip(string.ascii_lowercase, names)],
-            'locked': closed,
+            'locked': closed or self.review,
             # After a failed attempt of an open question, how many items are right
             'right_count': (sum(name in state.right for name in names)
                 if state.used() and not closed and not state.bank.survey else None),
@@ -268,6 +277,7 @@ class PageQuestions:
         marked = closed and not state.bank.survey and last is not None
         reveal = closed and not state.bank.survey and not state.bank.hide_answers and not right
         answer = str(question.right_value(name)) if reveal else None
+        key = str(self.key_of(question, name))
         return {
             'item': name,
             'letter': letter,
@@ -279,9 +289,17 @@ class PageQuestions:
                 'checked': str(position) == last,
                 'status': (('right' if right else 'wrong') if marked and str(position) == last
                     else 'answer' if str(position) == answer else ''),
+                'key': str(position) == key,
             } for position in range(1, category_count(question.items[name]) + 1)],
             'feedback': question.item_feedback(name) if closed else '',
         }
+
+    def key_of(self, question: vyg.Question, name: str):
+        """ Return the answer key of the item of the given name of the question for the professor
+        who reviews a student: the position of its right option or category, or the answer key of
+        its field (fields.py), whose key() tells every right value. Return None out of a review,
+        and in a survey, which has none """
+        return question.right_value(name) if self.review else None
 
 def category_count(item: dict) -> int:
     """ Return the number of categories of an item of a matrix: 2, yes and no, in a multiple

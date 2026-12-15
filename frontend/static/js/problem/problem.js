@@ -78,8 +78,21 @@ const monacoLanguageFor = {
   py: 'python',
 };
 
+// Returns whether the page is the review of a student by their professor (data-review of #problem):
+// the solution of the student, which the professor changes and runs without saving it
+function isReview() {
+  return document.getElementById('problem')?.dataset.review !== undefined;
+}
+
+// Returns where the page keeps the code and settings of each problem: localStorage, or
+// sessionStorage in a review, so the changes of the professor stay only in this tab, and the
+// review in another tab starts with the last version of the student
+function storage() {
+  return isReview() ? window.sessionStorage : window.localStorage;
+}
+
 function loadConfig(key) {
-  return window.localStorage.getItem(`${key}:${window.location.pathname}`);
+  return storage().getItem(`${key}:${window.location.pathname}`);
 }
 
 // Returns a limit of the solutions that the judge accepts, which the page gets in a data-*
@@ -95,7 +108,7 @@ function utf8Size(text) {
 }
 
 function saveConfig(key, value) {
-  window.localStorage.setItem(`${key}:${window.location.pathname}`, value);
+  storage().setItem(`${key}:${window.location.pathname}`, value);
 }
 
 // Returns the files ({ name: code }) if they are a solution in the language, or null if they are
@@ -346,10 +359,12 @@ class ProblemManager {
     // highlighting follows it. A problem without a language of its own starts with the last one
     // the user chose in any problem, if it offers it. Languages that the problem does not offer
     // (or invalid ones in localStorage) are skipped, and the first one of the problem is the last
-    // choice. Its button shows the chosen language
+    // choice. Its button shows the chosen language. A review starts with the language of the last
+    // version of the student (data-language)
     const languageMenu = document.getElementById('languages');
     const radios = [...languageMenu.querySelectorAll('input[name="language"]')];
-    const chosen = [loadConfig('language'), window.localStorage.getItem('language')]
+    const chosen = [loadConfig('language'), document.getElementById('problem')?.dataset.language,
+      window.localStorage.getItem('language')]
       .map((language) => radios.find((radio) => radio.value === language)).find(Boolean);
     if (chosen) {
       chosen.checked = true;
@@ -358,9 +373,12 @@ class ProblemManager {
       document.getElementById('language_name').textContent = ProblemManager.language();
     };
     showLanguage();
-    // Only a choice of the user becomes the last language, not the one a problem starts with
+    // Only a choice of the user becomes the last language, not the one a problem starts with, nor
+    // the one of a review
     languageMenu.addEventListener('change', () => {
-      window.localStorage.setItem('language', ProblemManager.language());
+      if (!isReview()) {
+        window.localStorage.setItem('language', ProblemManager.language());
+      }
       showLanguage();
     });
     this.editors.push(editor);
@@ -380,7 +398,7 @@ class ProblemManager {
       // makes a file, the files of this tab are newer, and they go to the other tab instead
       this.finishFileName?.('blur');
       const files = parseFiles(event.newValue, ProblemManager.language());
-      if (files && event.newValue === window.localStorage.getItem(event.key)
+      if (files && event.newValue === storage().getItem(event.key)
         && event.newValue !== JSON.stringify(this.getFiles())) {
         this.showStoredCode(() => this.showFiles(files));
       }
@@ -1793,11 +1811,12 @@ class ProblemManager {
   // course page shows it: the percentage of the points of the problem, from 0 to 100 and with two
   // decimals as the server stores it (ProblemController.grade()), rounded half up, in the color of
   // its level, which is complete only without decimals below 100. Problems whose points are not
-  // more than 0 have no grade
+  // more than 0 have no grade. A review keeps the grade of the student: the runs of the professor
+  // are not graded
   updateGrade(points) {
     const element = document.getElementById('grade');
     const total = this.problem.calculateTotalPoints();
-    if (!element || total <= 0) {
+    if (!element || total <= 0 || isReview()) {
       return;
     }
     const grade = Math.round(Math.min(Math.max((100 * points) / total, 0), 100) * 100) / 100;

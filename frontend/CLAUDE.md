@@ -70,9 +70,18 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     sections (from their start date, password limited as logins).
   - `section_progress.py`: `section_progress()`, the progress of the students of a section that
     its page shows: the units and graded materials of the version of the course of the section,
-    numbered as the course page (`graded_contents()`), and its students with their grades, which
-    `static/js/section/progress-table.js` shows in a table (see "Page of a section" in
-    `design/readme.adoc`).
+    numbered as the course page (`graded_contents()`), and its students with their ids and
+    grades, which `static/js/section/progress-table.js` shows in a table, the grades as links to
+    their reviews (see "Page of a section" in `design/readme.adoc`).
+  - `student_review.py`: `StudentReview` and `ReviewController`, the review of a student of a
+    section by its professor, from the links of the grades of the table of its progress
+    (`/section/<id>/student/<user_id>/problem/<name>` and `.../page/<name>`, with the subpaths of
+    the problem page): the problem page with the solution of the student, its versions, and its
+    test cases, which the professor edits and runs without saving anything (no commit, grade, nor
+    answer; the run is limited and logged with `review_user_id`), and the page with the answers
+    of the student, read only, with the answer keys behind a button.
+    `ProblemController.get_problem()` and `PageController.get_page()` take the review (see
+    "Review of a student" in `design/readme.adoc`).
   - `course_config.py`: `CourseConfig(ConfigFile)`, the file of the root of a repo with its
     courses, which may include the file of each course (`{"include": "courses/progra1.yaml"}`,
     paths relative to the root, one level, `MAX_INCLUDES` files and `MAX_SIZE` bytes in all); the
@@ -88,7 +97,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/problems/`: package with the programming problems (imported as
   `problems.problem_loader`...).
   - `problem_controller.py`: `ProblemController`, the problem page: statement, runs of solutions
-    in a backend, and the files of problem folders.
+    in a backend, and the files of problem folders, also for the review of a student
+    (`courses/student_review.py`), whose runs save nothing (`keep_run()` without a section
+    code, `store_grade(store=False)`).
   - `problem_version.py`: the version of a problem that judged a run, for the activity log
     (`problem_version()`): its folder in its professor repo (`problem_folder`), the commit of the
     course (`course_commit`), and the last commit that changed the problem (`problem_commit`, git
@@ -172,15 +183,17 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     HTML of the page split at the marks.
   - `fields.py`: the answer keys of the fields of questions, which score the values of students
     from 0 to 1 and tell the right answer: `NumberField` (ranges of `Decimal`, e.g. `4:5,8`) and
-    `TextField` (texts, their `similarity` with `difflib`, and `case_sensitive`), bounded by
-    `MAX_FIELD_VALUES` and `MAX_TEXT_LENGTH`; the normal form of the values of students
+    `TextField` (texts, their `similarity` with `difflib`, and `case_sensitive`), with `key()`,
+    the whole key for the review of a professor, bounded by `MAX_FIELD_VALUES` and
+    `MAX_TEXT_LENGTH`; the normal form of the values of students
     (`student_number()`, `normal_text()`); and `asciidoc_text()`, a text of the professor read
     back from the substitutions of asciidoctor.
   - `questions.py`: `PageQuestions`, the questions of a page drawn for a student (seeded by the
     user, course, page, and bank, the answered ones first), the order of their options and of
     the items of their matrices (`%shuffle`), the values of students read and graded, the grade
     of the page, and the views of the questions for `templates/question.html`, without answer
-    keys while they are open, and without marks on the items of matrices.
+    keys while they are open, and without marks on the items of matrices, or read only with the
+    keys of every question in the review of a student by their professor (`review`).
   - `answer.py`: `Answer` (`answers` table: a row per item and attempt of a student, with the
     code of their section, and the items and pages answered in sections) and `QuestionState`, the
     attempts, scores, grade, and right and failed values of a question for a student (a value
@@ -199,7 +212,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `Progress` (if it has points), log an `answer` event (without the values of an anonymous
     survey), and answer the question in its new state as HTML in JSON for `question-form.js`, or
     with a redirect without scripts. Its professor also sees the results of its surveys and the
-    changes of its questions from the versions of the sections.
+    changes of its questions from the versions of the sections. `show()` also draws the page of a
+    student for the review of their professor.
 - `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
 - `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements and pages) with
@@ -268,7 +282,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`problems/<course>/<section code>/<problem>`) and a commit per run with new code or test
     cases (`save_run()`, which returns the `student_commit` of the log), the test cases that the
     user writes for each problem (`info.yaml` of its folder, `yaml_of_tests()`), the versions of
-    the slider of the editor, the last problem of a course (the course page scrolls to it), the
+    the slider of the editor, the language of the last version (`last_language()`, for the
+    review of a professor), the last problem of a course (the course page scrolls to it), the
     `main` branch that merges the problems for copies and pushes, and the origin of the user. It
     runs git through `subprocess` with plumbing commands and a timeout, and validates names of
     courses, problems, files, section codes, and commits before they become refs or paths (see
@@ -460,9 +475,12 @@ to the general rules in the root `CLAUDE.md`:
 - The answer keys and explanations of the questions of pages never reach the browser before the
   question closes: they are private attributes of `vyg.Question`, which `to_json()` skips, and
   `templates/question.html` shows views without them (`question_view()` of
-  `src/pages/questions.py`). The server checks that a question was drawn for the student and is
-  open, and maps the options from the order of the student to the page. While a question is
-  open, its matrices tell how many items are right, never which ones.
+  `src/pages/questions.py`). The only exception is the review of a student by the professor of
+  their section (`src/courses/student_review.py`), which `StudentReview.find()` checks: the page
+  has the keys of every question, hidden until the professor asks for them. The server checks
+  that a question was drawn for the student and is open, and maps the options from the order of
+  the student to the page. While a question is open, its matrices tell how many items are right,
+  never which ones.
 - The answers of anonymous surveys stay out of the activity log (the `answer` event has no
   `values` nor `scores`), and their professor sees only their totals, from
   `ANONYMOUS_MIN_ANSWERS` answers (`src/pages/survey_results.py`).
