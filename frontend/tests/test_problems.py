@@ -18,6 +18,7 @@ import conftest
 import support
 import vyg
 import backends
+from courses.course_section import NO_SECTION_CODE, Enrollment
 from db import db
 from content.material_cache import MaterialCache
 from runs import Run
@@ -347,13 +348,15 @@ def test_run(teaching, backend, course_repo, log_events, data_folder):
     context = submission['context']
     event = log_events('run_new')[0]
     assert context == { 'run_guid': event['guid'], 'user': 'prof', 'role': 'P',
-        'address': '127.0.0.1', 'course': 'CI0112', 'material': 'sum', 'type': 'problem',
-        'course_commit': course_repo.head(), 'problem_commit': course_repo.head() }
+        'address': '127.0.0.1', 'course': 'CI0112', 'section_code': NO_SECTION_CODE,
+        'material': 'sum', 'type': 'problem', 'course_commit': course_repo.head(),
+        'problem_commit': course_repo.head() }
     assert backend.requests[0]['uri'] == 'http://backend.invalid:9090/run'
     assert backend.requests[0]['timeout'] == (5, 60) and backend.requests[0]['stream']
+    assert event['section_code'] == NO_SECTION_CODE
     data = event['data']
-    assert (data['language'], data['problem_folder'], data['section_code'], data['status'],
-        data['passed']) == ('C', 'prof/courses/intro/sum', '0000x00000', 'passed', 2)
+    assert (data['language'], data['problem_folder'], data['status'], data['passed']) == ('C',
+        'prof/courses/intro/sum', 'passed', 2)
     assert data['student_commit'] and data['src'][0]['name'] == 'solution.c'
     code = data_folder / 'log' / f'log-{event["time"][:4]}{event["time"][5:7]}-code.txt'
     assert SOLUTION['solution.c'] in code.read_text()
@@ -365,7 +368,7 @@ def test_run_of_a_student(studying, backend, log_events):
     """ A student saves the solution in the branch of their section """
     assert run(studying).status_code == 200
     assert backend.submissions[0]['context']['role'] == 'S'
-    assert log_events('run_new')[0]['data']['section_code'] == '2026b00002'
+    assert log_events('run_new')[0]['section_code'] == '2026b00002'
     versions = studying.get('/problem/CI0112/sum/versions?language=C').get_json()
     assert len(versions) == 1
     files = studying.get(f'/problem/CI0112/sum/versions/{versions[0][0]}?language=C')
@@ -393,13 +396,35 @@ def test_repeated_submission(teaching, backend, log_events):
     second = run(teaching)
     assert second.status_code == 200 and second.get_json() == first.get_json()
     assert len(backend.submissions) == 1
-    assert [event['event'] for event in log_events('run_new', 'run_repeated')] == ['run_new',
-        'run_repeated']
+    assert [(event['event'], event['section_code']) for event in log_events('run_new',
+        'run_repeated')] == [('run_new', NO_SECTION_CODE), ('run_repeated', NO_SECTION_CODE)]
     age_runs()
     run(teaching, files={ 'solution.c': 'int main() { return 1; }' })
     age_runs()
     run(teaching)
     assert len(backend.submissions) == 3
+
+def test_repeated_submission_in_another_section(client, student, backend, course_repo,
+        log_events):
+    """ The same code as the last run of the problem in another section of the user, e.g. one
+    that they took before, runs again, so it is graded and saved in their new section (#95) """
+    assert course_repo
+    first, second = support.add_section(app, number=1), support.add_section(app, number=2)
+    support.enroll(app, student, first)
+    client.login(student)
+    assert run(client).status_code == 200
+    with app.app_context():
+        db.session.execute(db.update(Enrollment).values(section_id=second))
+        db.session.commit()
+    age_runs()
+    assert run(client).status_code == 200
+    assert len(backend.submissions) == 2
+    assert [event['section_code'] for event in log_events('run_new')] == ['2026b00001',
+        '2026b00002']
+    assert len(client.get('/problem/CI0112/sum/versions?language=C').get_json()) == 1
+    with app.app_context():
+        assert sorted(db.session.scalars(db.select(Progress.section_code))) == ['2026b00001',
+            '2026b00002']
 
 def test_repeated_submission_after_a_change_of_the_problem(teaching, backend, course_repo):
     """ A result is not reused after the professor changes the test cases of the problem """
@@ -416,13 +441,16 @@ def test_runs_too_soon(teaching, backend, log_events):
     assert response.status_code == 429
     assert 1 <= int(response.headers['Retry-After']) <= 5
     assert 'before running again' in response.get_json()['error']
-    assert log_events('run_rejected')[0]['data']['reason'].startswith('Wait')
+    rejected = log_events('run_rejected')[0]
+    assert rejected['data']['reason'].startswith('Wait')
+    assert rejected['section_code'] == NO_SECTION_CODE
     assert len(backend.submissions) == 1
 
 def test_one_run_at_a_time(teaching, professor, backend):
     """ A run is rejected while the previous one has not finished, unless that one is stale """
     with app.app_context():
-        db.session.add(Run(user_id=professor.id, course='CI0112', problem='echo', code_hash='x',
+        db.session.add(Run(user_id=professor.id, course='CI0112', section_code=NO_SECTION_CODE,
+            problem='echo', code_hash='x',
             started=datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(seconds=30)))
         db.session.commit()
     response = run(teaching)
@@ -435,9 +463,10 @@ def test_runs_per_hour(teaching, professor, backend):
     """ A user runs up to 120 times per hour """
     now = datetime.datetime.now(datetime.timezone.utc)
     with app.app_context():
-        db.session.add_all(Run(user_id=professor.id, course='CI0112', problem='echo',
-            code_hash=str(number), started=now - datetime.timedelta(minutes=59, seconds=-number),
-            finished=now) for number in range(app.config['MAX_RUNS_PER_HOUR']))
+        db.session.add_all(Run(user_id=professor.id, course='CI0112',
+            section_code=NO_SECTION_CODE, problem='echo', code_hash=str(number),
+            started=now - datetime.timedelta(minutes=59, seconds=-number), finished=now)
+            for number in range(app.config['MAX_RUNS_PER_HOUR']))
         db.session.commit()
     response = run(teaching)
     assert response.status_code == 429 and 'runs in an hour' in response.get_json()['error']
@@ -448,9 +477,10 @@ def add_runs(user_id: int, *times: tuple):
     took, or None if it is running) """
     now = datetime.datetime.now(datetime.timezone.utc)
     with app.app_context():
-        db.session.add_all(Run(user_id=user_id, course='CI0112', problem='echo', code_hash='x',
-            started=now - datetime.timedelta(seconds=ago), finished=None if took is None
-            else now - datetime.timedelta(seconds=ago - took)) for ago, took in times)
+        db.session.add_all(Run(user_id=user_id, course='CI0112', section_code=NO_SECTION_CODE,
+            problem='echo', code_hash='x', started=now - datetime.timedelta(seconds=ago),
+            finished=None if took is None else now - datetime.timedelta(seconds=ago - took))
+            for ago, took in times)
         db.session.commit()
 
 def test_busy_judge(teaching, student, backend, monkeypatch, log_events):
@@ -582,8 +612,9 @@ def test_failures_before_the_backend_finish_the_run(teaching, backend, monkeypat
         response = run(teaching)
     assert response.status_code == 500 and 'unexpected' not in response.text
     assert runs()[0].finished and not backend.submissions
-    data = log_events('run_failed')[0]['data']
-    assert data['student_commit'] and data['section_code'] == '0000x00000' and 'src' not in data
+    event = log_events('run_failed')[0]
+    assert event['section_code'] == NO_SECTION_CODE
+    assert event['data']['student_commit'] and 'src' not in event['data']
     age_runs()
     assert run(teaching).status_code == 200 and backend.submissions
 

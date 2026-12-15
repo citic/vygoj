@@ -24,7 +24,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   without its lock is a frontend that did not stop in order, which `manage.py check-backends`
   takes and reports (see "Stops of the frontend" in `design/readme.adoc`).
 - `src/users.py`: users (`User`, their roles, `has_role()`, and the size of their student repo,
-  stored after each run), their progress (`Progress`), the limits of login attempts
+  stored after each run), their progress (`Progress`: a grade per material of each section of a
+  course, by its code, replaced in one statement), the limits of login attempts
   (`LoginAttempt`), the language of the interface, and `require_login()`, which sends visitors
   without session who open a page of a course to the login.
 - `src/config_file.py`: `ConfigFile`, the base class of the configuration files of course repos:
@@ -38,10 +39,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     taught sections, enrolled, available), lets only the professor, students, and administrators
     enter a course (`find_course()`) in the version that each one sees (the professor the main
     branch, students the commit of their section), with the code of the section of their
-    solutions (`find_course_version()`: the one of their section, or `NO_SECTION_CODE`), and
-    caches each version by name and commit, read from that commit of the clone
-    (`CourseRepo.read_catalog()`), with its commit and repo in the `commit` and `repo` of the
-    `vyg.Course`.
+    solutions and grades (`find_course_version()`: the one of their section, or
+    `NO_SECTION_CODE`; `course_view()` decides both without loading the course, and
+    `section_code_of()` gives the code for the activity log), and caches each version by name
+    and commit, read from that commit of the clone (`CourseRepo.read_catalog()`), with its commit
+    and repo in the `commit` and `repo` of the `vyg.Course`.
   - `repo_course.py`: courses are in version control, and the database has the courses found in
     the repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
     hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
@@ -286,9 +288,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `list_pages` of `macros.html`. The users page of administrators uses it (`USER_COLUMNS`).
 - `src/runs.py`: `Run` model (`runs` table) that limits the code runs of each user: one at a
   time, 5 seconds between them (`MIN_RUN_INTERVAL`), 120 per hour (`MAX_RUNS_PER_HOUR`), and the
-  same submission answered with the stored result of the last run; and the load of the backends
-  (`check_load()`): a run waits when every slot is taken (`JudgeBusy`), or, from
-  `FAIR_SHARE_LOAD` percent of them, when the user took more than their fair share of the
+  same submission answered with the stored result of the last run in the same section; and the
+  load of the backends (`check_load()`): a run waits when every slot is taken (`JudgeBusy`), or,
+  from `FAIR_SHARE_LOAD` percent of them, when the user took more than their fair share of the
   capacity in the last `FAIR_SHARE_WINDOW` seconds (see "Load of the backends" in
   `design/readme.adoc`).
 - `src/backends.py`: `Backends`, the backends of `BACKENDS`: the random order in which a run tries
@@ -298,17 +300,18 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   a minute.
 - `src/activity_log.py`: activity log: `log_event(event, data, when, **cells)` appends a row to a
   monthly TSV in `DATA_FOLDER/log/` (`log-YYYYMM-events.tsv`) with fixed columns (`COLUMNS`, roles
-  as letters, `ROLE_LETTERS`) and the fields of each event as JSON in `data`, and `append_code()`
-  appends the files of a new run to the code file of the month (`log-YYYYMM-code.txt`, under
-  `flock`), whose offsets go in the `src` field of the `run_new` event. Events are in `EVENTS`;
-  document new events and data fields in `design/readme.adoc`. New kinds of materials add data
-  fields, not columns. It also makes the zip archives of the log on demand: the log with tables for
-  statistical software (`TABLES`), and the submissions in a folder per user, course, material,
-  and time, with the statement, initial code, and test cases of the problem taken from its
-  professor repo by the `problem_folder` and `course_commit` of each run (`git archive`,
-  `ProblemFiles`). `LogController` serves them to administrators (`/admin/log`, `/admin/submissions`).
-  The archive reads the code of each run without checking its sizes again, only its names: they
-  were checked with the limits of `config.py` when it arrived, which the `start` events keep.
+  as letters, `ROLE_LETTERS`, and the `section_code` of every event of a course) and the fields of
+  each event as JSON in `data`, and `append_code()` appends the files of a new run to the code
+  file of the month (`log-YYYYMM-code.txt`, under `flock`), whose offsets go in the `src` field of
+  the `run_new` event. Events are in `EVENTS`; document new events and data fields in
+  `design/readme.adoc`. New kinds of materials add data fields, not columns. It also makes the
+  zip archives of the log on demand: the log with tables for statistical software (`TABLES`), and
+  the submissions in a folder per user, course, material, and time, with the statement, initial
+  code, and test cases of the problem taken from its professor repo by the `problem_folder` and
+  `course_commit` of each run (`git archive`, `ProblemFiles`). `LogController` serves them to
+  administrators (`/admin/log`, `/admin/submissions`). The archive reads the code of each run
+  without checking its sizes again, only its names: they were checked with the limits of
+  `config.py` when it arrived, which the `start` events keep.
 - `src/db.py`: SQLAlchemy instance (PostgreSQL, URI in `SQLALCHEMY_DATABASE_URI` of
   `config/config.py`), with the `NAMING_CONVENTION` of the constraints and indexes that the models
   do not name (the names PostgreSQL gives them), and `is_id()`, which the `find()` of the models

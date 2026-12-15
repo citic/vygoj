@@ -31,13 +31,15 @@ erDiagram
         int id PK
         int user_id FK
         string course
-        string evaluation
-        float grade
+        string section_code "0000x00000 outside a section"
+        string evaluation "problem or page"
+        float grade "percentage"
     }
     runs {
         int id PK
         int user_id FK
         string course
+        string section_code
         string problem
         string code_hash "SHA-256"
         datetime started

@@ -12,7 +12,7 @@ from flask_babel import format_date
 import vyg
 from activity_log import log_event
 from problems.problem_config import DIFFICULTIES, INFO_FIELDS, is_valid
-from problems.problem_controller import ProblemController
+from problems.problem_controller import fetch_problem_version
 
 class ProblemInfoController:
     """ The information panel of the problems """
@@ -22,8 +22,9 @@ class ProblemInfoController:
         """ Answer the information of the problem in the version of its course that the logged
         user sees, as an HTML fragment, or 404 as its page. Opening it is an info event of the
         activity log """
-        problem = ProblemController.fetch_problem(course_name, problem_name)
-        log_event('info', course=course_name, material=problem_name, type='problem')
+        problem, section_code = fetch_problem_version(course_name, problem_name)
+        log_event('info', course=course_name, section_code=section_code, material=problem_name,
+            type='problem')
         return flask.render_template('problem_info.html', it=problem_info(problem))
 
 def problem_info(problem: vyg.Problem) -> dict:

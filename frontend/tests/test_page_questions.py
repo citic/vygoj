@@ -229,18 +229,19 @@ def test_wrong_and_right_answers(client, student, quiz, log_events):
         ('cursor_count', 'cursor_count', 2, '2', 1)]
     with app.app_context():
         assert set(db.session.scalars(db.select(Answer.section_code))) == {'2026b00001'}
+        assert set(db.session.scalars(db.select(Progress.section_code))) == {'2026b00001'}
     assert quiz_grade(student) == 20
     response = answer(client, 'cursor_count', { 'cursor_count': 'Two' })
     assert response.status_code == 409
     assert response.get_json()['error'] == 'This question takes no more answers.'
     events = log_events('answer')
     assert len(events) == 2
-    assert (events[1]['course'], events[1]['material'], events[1]['type']) == ('CI0112', 'quiz',
-        'page')
+    assert (events[1]['course'], events[1]['section_code'], events[1]['material'],
+        events[1]['type']) == ('CI0112', '2026b00001', 'quiz', 'page')
     data = events[1]['data']
     assert data['question'] == 'cursor_count' and data['attempt'] == 2
     assert data['values'] == { 'cursor_count': '2' } and data['scores'] == { 'cursor_count': 1 }
-    assert data['section_code'] == '2026b00001' and data['grade'] == 20
+    assert 'section_code' not in data and data['grade'] == 20
     assert len(data['course_commit']) == 40
     # The student sees the same when they come back
     page = question_html(client.get(QUIZ_URL).text, 'cursor_count')

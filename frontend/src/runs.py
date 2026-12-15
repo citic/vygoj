@@ -71,8 +71,11 @@ class Run(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     # The user who ran the code. Deleting the user deletes their runs
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
-    # Names of the course and the problem, as in vygoj.json, e.g. 'CI0112' and 'hello'
+    # Names of the course and the problem, as in vygoj.json, e.g. 'CI0112' and 'hello', and the
+    # code of the section of the user (NO_SECTION_CODE outside a section), whose branch of the
+    # student repo and grade the run changes
     course = db.Column(db.String(64), nullable=False)
+    section_code = db.Column(db.String(10), nullable=False)
     problem = db.Column(db.String(64), nullable=False)
     # SHA-256 of the submission (submission_hash()), to recognize the same one
     code_hash = db.Column(db.String(64), nullable=False)
@@ -106,40 +109,40 @@ class Run(db.Model):
         """ Return the id of the user with the given username, or None if it does not exist """
         return db.session.scalar(db.select(User.id).filter_by(username=username))
 
-    @staticmethod
-    def find_repeated(user_id: int, course: str, problem: str, code_hash: str):
-        """ Return the stored result of the last run of the user in the problem if it was the same
-        submission, or None. Running it again would give the same result """
-        last = db.session.scalar(db.select(Run).filter_by(user_id=user_id, course=course,
-            problem=problem).order_by(Run.started.desc()).limit(1))
-        if last and last.code_hash == code_hash and last.finished and last.result:
+    def repeated_result(self) -> str | None:
+        """ Return the stored result of the last run of the user of this new run in its problem,
+        in its section, if it was the same submission (code_hash), or None. Running it again would
+        give the same result. A run in another section is not repeated: it is graded and saved in
+        its own section """
+        last = db.session.scalar(db.select(Run).filter_by(user_id=self.user_id,
+            course=self.course, section_code=self.section_code, problem=self.problem)
+            .order_by(Run.started.desc()).limit(1))
+        if last and last.code_hash == self.code_hash and last.finished and last.result:
             return last.result
         return None
 
-    @staticmethod
-    def start(user_id: int, course: str, problem: str, code_hash: str, capacity: int) -> 'Run':
-        """ Store a new run of the user and return it, or raise RunRejected if a limit does not
-        allow it now. capacity: the runs that the backends judge at the same time
-        (Backends.capacity()) """
+    def start(self, capacity: int):
+        """ Store this new run of a user in a problem of a course, in their section, from now, or
+        raise RunRejected if a limit does not allow it now. capacity: the runs that the backends
+        judge at the same time (Backends.capacity()) """
         # Lock the row of the user until the commit, so two requests of the same user sent at the
         # same time (e.g. by a robot) are checked one after the other, and both cannot pass
-        db.session.execute(db.select(User.id).filter_by(id=user_id).with_for_update())
+        db.session.execute(db.select(User.id).filter_by(id=self.user_id).with_for_update())
         now = datetime.datetime.now(datetime.timezone.utc)
         try:
-            Run.check_limits(user_id, now)
-            Run.check_load(user_id, now, capacity)
+            Run.check_limits(self.user_id, now)
+            Run.check_load(self.user_id, now, capacity)
         except RunRejected:
             db.session.rollback()
             raise
-        # Only the result of the last run of a problem is needed. Old runs are not needed
-        db.session.execute(db.update(Run).filter_by(user_id=user_id, course=course,
-            problem=problem).values(result=None))
+        # Only the result of the last run of a problem in each section is needed. Old runs are not
+        # needed
+        db.session.execute(db.update(Run).filter_by(user_id=self.user_id, course=self.course,
+            section_code=self.section_code, problem=self.problem).values(result=None))
         db.session.execute(db.delete(Run).filter(Run.started < now - RUNS_KEPT))
-        run = Run(user_id=user_id, course=course, problem=problem, code_hash=code_hash,
-            started=now)
-        db.session.add(run)
+        self.started = now
+        db.session.add(self)
         db.session.commit()
-        return run
 
     @staticmethod
     def stale_age() -> datetime.timedelta:

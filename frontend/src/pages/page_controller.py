@@ -102,10 +102,9 @@ class PageController:
         grade = questions.grade()
         # A page of surveys only has no points to grade, and the answers are committed without it
         if page.calculate_total_points():
-            Progress.store(page.get_course().name, page.name, grade)
+            Progress.store(page.get_course().name, section_code, page.name, grade)
         db.session.commit()
         data = {
-            'section_code': section_code,
             'course_commit': page.get_course().commit,
             'question': question.name,
             'attempt': number,
@@ -117,7 +116,8 @@ class PageController:
         # them, and the professor sees only their totals
         if bank.anonymous:
             del data['values'], data['scores']
-        log_event('answer', data, course=course_name, material=page.name, type='page')
+        log_event('answer', data, course=course_name, section_code=section_code,
+            material=page.name, type='page')
         if not wants_json():
             return flask.redirect(f'{PageLoader.page_url(page)}#question_{question.name}', 303)
         return flask.jsonify({

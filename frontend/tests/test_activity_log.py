@@ -45,18 +45,27 @@ def table(text: str) -> list:
 
 # Events -------------------------------------------------------------------------------------------
 
-def test_visits(client, professor, course_repo, log_events):
-    """ Visits of pages are logged with their user, roles, path, and material """
+def test_visits(client, professor, student, course_repo, log_events):
+    """ Visits of pages are logged with their user, roles, path, and material, and the code of
+    the section of the user in the course: the one where a student is enrolled, 0000x00000 for
+    its professor, and none in a course that the user cannot enter (#95) """
     assert course_repo
     client.get('/')
     client.login(professor)
     client.get('/course/CI0112')
     client.get('/problem/CI0112/sum')
+    client.login(student)
+    assert client.get('/course/CI0112').status_code == 404
+    support.enroll(app, student, support.add_section(app))
+    client.get('/problem/CI0112/sum')
     events = log_events('visit')
-    assert [(event['user'], event['role'], event['path'], event['course'], event['material'],
-        event['type']) for event in events] == [('', '', '/', '', '', ''),
-        ('prof', 'P', '/course/CI0112', 'CI0112', 'CI0112', 'course'),
-        ('prof', 'P', '/problem/CI0112/sum', 'CI0112', 'sum', 'problem')]
+    assert [(event['user'], event['role'], event['path'], event['course'],
+        event['section_code'], event['material'], event['type']) for event in events] == [
+        ('', '', '/', '', '', '', ''),
+        ('prof', 'P', '/course/CI0112', 'CI0112', '0000x00000', 'CI0112', 'course'),
+        ('prof', 'P', '/problem/CI0112/sum', 'CI0112', '0000x00000', 'sum', 'problem'),
+        ('ann', 'S', '/course/CI0112', 'CI0112', '', 'CI0112', 'course'),
+        ('ann', 'S', '/problem/CI0112/sum', 'CI0112', '2026b00001', 'sum', 'problem')]
     assert all(len(event['guid']) == 16 for event in events)
 
 @pytest.mark.parametrize('username', ['=HYPERLINK("http://evil.com")', 'a\tb', 'a\nfake\tline',
@@ -103,9 +112,11 @@ def test_log_archive(runs, log_events):
     assert any(name.startswith('log/log-') and name.endswith('-events.tsv') for name in names)
     assert any(name.endswith('-code.txt') for name in names)
     run = table(files['analysis/runs.tsv'])[0]
-    assert (run['user'], run['material'], run['event'], run['language'], run['files'],
-        run['status'], run['passed'], run['tests']) == ('prof', 'sum', 'run_new', 'C', '1',
-        'passed', '2', '2')
+    assert (run['user'], run['section_code'], run['material'], run['event'], run['language'],
+        run['files'], run['status'], run['passed'], run['tests']) == ('prof', '0000x00000',
+        'sum', 'run_new', 'C', '1', 'passed', '2', '2')
+    event = [row for row in table(files['analysis/events.tsv']) if row['guid'] == run['guid']]
+    assert (event[0]['course'], event[0]['section_code']) == ('CI0112', '0000x00000')
     tests = table(files['analysis/tests.tsv'])
     assert [(test['run_guid'], test['test']) for test in tests] == [(run['guid'], '1'),
         (run['guid'], '2')]

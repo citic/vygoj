@@ -10,6 +10,7 @@ import pytest
 import conftest
 import support
 from test_problems import age_runs, run
+from courses.course_section import NO_SECTION_CODE
 from db import db
 from users import Progress
 
@@ -96,3 +97,27 @@ def test_grade_in_the_problem_page(teaching, backend, course_repo):
     assert grade_of_run(teaching, files={ 'solution.c': '// passes\n' }) == 100
     assert shown_grade(teaching) == ('100%', False, True)
     assert shown_grade(teaching, 'echo') is None
+
+def test_grades_are_kept_in_the_section_of_the_user(client, student, backend, course_repo):
+    """ A run grades the problem in the section of the student, and the problem page, the course
+    page, and the card of the course in the home page show only the grades of that section: their
+    grades of another section of the course, or without enrollment, do not count (#95). Passing
+    the first test case of sum earns 1 of its 3 points, 1 of the 4 points of the course """
+    assert course_repo
+    support.enroll(app, student, support.add_section(app))
+    with app.app_context():
+        db.session.add_all(Progress(user_id=student.id, course='CI0112', section_code=code,
+            evaluation='sum', grade=100) for code in ('2025b00001', NO_SECTION_CODE))
+        db.session.commit()
+    client.login(student)
+    assert shown_grade(client) == ('0%', True, False)
+    backend.answer = lambda submission: { 'status': 'wrong', 'results': [
+        { 'status': 'passed' }, { 'status': 'wrong' }] }
+    assert run(client).status_code == 200
+    assert shown_grade(client) == ('33%', False, False)
+    with app.app_context():
+        grades = dict(db.session.execute(db.select(Progress.section_code, Progress.grade)).all())
+    assert grades == { '2025b00001': 100, NO_SECTION_CODE: 100, '2026b00001': pytest.approx(
+        100 / 3) }
+    assert re.search(r'id="?course_points"?>1/4 points<', client.get('/course/CI0112').text)
+    assert '25%' in support.course_lists(client.get('/'))['enrolled_courses']

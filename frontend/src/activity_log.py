@@ -61,11 +61,14 @@ LOG_FOLDER = 'log'
 #   address: network address of the client (see TRUSTED_PROXIES in config.py)
 #   event: what happened, see EVENTS
 #   path: page of the request, e.g. /problem/CI0112/hello
-#   course, material, type: the material of the event, by its name, unique in the course, and its
-#   type (course, problem...). Its place in the course comes from the course repo
+#   course, section_code, material, type: the material of the event, by its name, unique in the
+#   course, and its type (course, problem...). Its place in the course comes from the course repo.
+#   The code of the section of the event is the one of the user in the course for what they do in
+#   it (visits, runs, answers...), NO_SECTION_CODE of courses/course_section.py without enrollment,
+#   or the one of the section that a professor or an enrollment changed
 #   data: JSON object with the fields of the event, e.g. the language, code, and verdicts of a run
-COLUMNS = ('time', 'guid', 'user', 'role', 'address', 'event', 'path', 'course', 'material', 'type',
-    'data')
+COLUMNS = ('time', 'guid', 'user', 'role', 'address', 'event', 'path', 'course', 'section_code',
+    'material', 'type', 'data')
 
 # Events logged, as documented in design/readme.adoc. log_event() rejects others, so the values of
 # the event column are always known by the analysis scripts
@@ -144,17 +147,17 @@ def log_folder() -> str:
 
 # Columns of the tables of the analysis folder. Runs and tests are joined by the guid of the run
 EVENT_COLUMNS = tuple(column for column in COLUMNS if column != 'data')
-RUN_COLUMNS = ('guid', 'time', 'user', 'course', 'material', 'event', 'language', 'files', 'size',
-    'problem_folder', 'course_commit', 'problem_commit', 'section_code', 'student_commit',
+RUN_COLUMNS = ('guid', 'time', 'user', 'course', 'section_code', 'material', 'event', 'language',
+    'files', 'size', 'problem_folder', 'course_commit', 'problem_commit', 'student_commit',
     'unsaved', 'status', 'passed', 'tests', 'wall_time', 'reason')
 TEST_COLUMNS = ('run_guid', 'test', 'status', 'wall_time')
 MATERIAL_COLUMNS = ('course', 'material', 'type', 'parent', 'depth', 'title')
 # Columns of the index of the submissions archive: folder has the submission, and problem the folder
 # with the files of its problem in the course commit of its run (empty if they could not be
 # recovered)
-SUBMISSION_COLUMNS = ('guid', 'time', 'user', 'course', 'material', 'event', 'language', 'files',
-    'size', 'problem_folder', 'course_commit', 'problem_commit', 'section_code', 'student_commit',
-    'status', 'passed', 'tests', 'folder', 'problem')
+SUBMISSION_COLUMNS = ('guid', 'time', 'user', 'course', 'section_code', 'material', 'event',
+    'language', 'files', 'size', 'problem_folder', 'course_commit', 'problem_commit',
+    'student_commit', 'status', 'passed', 'tests', 'folder', 'problem')
 
 # Run events whose code was appended to the code file, so they are submissions. Repeated runs answer
 # the result of the same code, and rejected runs did not run

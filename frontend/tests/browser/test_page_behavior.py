@@ -110,7 +110,8 @@ def test_course_progress_weighs_points(page: Page, student, course_repo):
     assert course_repo
     support.enroll(app, student, support.add_section(app))
     with app.app_context():
-        db.session.add(Progress(user_id=student.id, course='CI0112', evaluation='sum', grade=50))
+        db.session.add(Progress(user_id=student.id, course='CI0112', section_code='2026b00001',
+            evaluation='sum', grade=50))
         db.session.commit()
     log_in(page, student)
     page.goto('/course/CI0112')

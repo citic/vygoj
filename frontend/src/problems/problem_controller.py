@@ -81,7 +81,7 @@ class ProblemController:
     @staticmethod
     def get_problem(course_name, problem_name):
         """Get the contents page for a course"""
-        problem = ProblemController.fetch_problem(course_name, problem_name)
+        problem, section_code = fetch_problem_version(course_name, problem_name)
         previous, following = CourseController.neighbors(problem)
         user = flask.session.get('user')
         return flask.render_template('problem.html', it={
@@ -109,8 +109,9 @@ class ProblemController:
             # The quota of the student repo of the logged user, which the page warns about when it
             # is near full or full, so they know that their runs will not be saved
             'quota': RepoQuota.of_user(user.get('email')) if user else None,
-            # The grade of the logged user in the problem, next to the Run button
-            'grade': problem_grade(problem),
+            # The grade of the logged user in the problem, in their section, next to the Run
+            # button
+            'grade': problem_grade(problem, section_code),
             'scripts': [*CONTENT_SCRIPTS,
                 '<script src="/js/problem/problem.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>',
@@ -268,19 +269,23 @@ class ProblemController:
         code_hash = Run.submission_hash(graded_problem(problem, submission['problem']),
             described_solution(submission['solution'], message.tests))
         # Cells and data of the activity log of this run
-        log_cells = { 'course': course_name, 'material': problem.name, 'type': problem.type }
+        log_cells = { 'course': course_name, 'section_code': section_code,
+            'material': problem.name, 'type': problem.type }
         run_data = { 'language': message.language }
-        # The same code as the last run of this problem gives the same result: answer it without
-        # running it, e.g. when the student reloads the page and presses Run again. The hash
-        # includes the problem sent to the backend, so the result is not reused if the professor
-        # changed its test cases or the administrator changed the limits, and the test cases (also
-        # their descriptions, which the next run saves) or the input of the student
-        repeated = Run.find_repeated(user_id, course_name, problem.name, code_hash)
+        # The same code as the last run of this problem in the section of the user gives the same
+        # result: answer it without running it, e.g. when the student reloads the page and presses
+        # Run again. The hash includes the problem sent to the backend, so the result is not reused
+        # if the professor changed its test cases or the administrator changed the limits, and the
+        # test cases (also their descriptions, which the next run saves) or the input of the
+        # student
+        run = Run(user_id=user_id, course=course_name, section_code=section_code,
+            problem=problem.name, code_hash=code_hash)
+        repeated = run.repeated_result()
         if repeated:
             log_run('run_repeated', run_data, repeated, arrived, **log_cells)
             return ProblemController.json_response(repeated)
         try:
-            run = Run.start(user_id, course_name, problem.name, code_hash, Backends.capacity())
+            run.start(Backends.capacity())
         except RunRejected as rejection:
             # The log keeps the reasons in English, whatever the language of the user
             with force_locale('en'):
@@ -296,8 +301,9 @@ class ProblemController:
             # Run the test cases and wait for the array of results. The JSON of the backend is
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
-            result_json = store_grade(problem, ProblemController.run_solution(submission,
-                ProblemController.run_context(run_guid, log_cells, run_data)), message.tests)
+            result_json = store_grade(problem, section_code, ProblemController.run_solution(
+                submission, ProblemController.run_context(run_guid, log_cells, run_data)),
+                message.tests)
             return ProblemController.json_response(result_json)
         except JudgeBusy as rejection:
             # Every backend had all its slots taken. The log tells these runs from the ones that
@@ -446,8 +452,9 @@ class ProblemController:
     def run_context(run_guid: str, log_cells: dict, run_data: dict) -> dict:
         """ Return the context of a run for the log of the backend: the guid of the run event in
         the log of the frontend, the logged user, the letters of their roles, their address, the
-        material, and the commits of its course repo (course_commit and problem_commit) from the
-        data of the run event. The backend does not use it to judge """
+        course, the code of the section of the user, the material, and the commits of its course
+        repo (course_commit and problem_commit) from the data of the run event. The backend does
+        not use it to judge """
         user = flask.session['user']
         return { 'run_guid': run_guid, 'user': user.get('email'),
             'role': role_letters(user.get('roles', ())), 'address': flask.request.remote_addr,
@@ -592,24 +599,25 @@ def fetch_problem_version(course_name: str, problem_name: str) -> tuple:
         app.logger.exception('could not load the problem %s of %s', problem_name, course_name)
         flask.abort(503)
 
-def store_grade(problem: vyg.Problem, backend_json: str, tests: list = None) -> str:
+def store_grade(problem: vyg.Problem, section_code: str, backend_json: str,
+        tests: list = None) -> str:
     """ Return the ExecutionResult in JSON that the backend answered for a run of the problem
-    with the test cases that the user wrote (tests), after storing the grade of the logged user
-    (Progress). Problems whose points do not sum more than 0, such as the ones without test cases,
-    whose runs take the input of the user, are not graded, but grade() also checks that the
-    backend answered a result. Raise ValueError if it is not a JSON object """
+    with the test cases that the user wrote (tests), after storing the grade of the logged user in
+    the section of the given code (Progress). Problems whose points do not sum more than 0, such as
+    the ones without test cases, whose runs take the input of the user, are not graded, but grade()
+    also checks that the backend answered a result. Raise ValueError if it is not a JSON object """
     grade = ProblemController.grade(backend_json, problem, tests)
     if problem.calculate_total_points() > 0:
-        Progress.store(problem.get_course().name, problem.name, grade)
+        Progress.store(problem.get_course().name, section_code, problem.name, grade)
     return backend_json
 
-def problem_grade(problem: vyg.Problem) -> float | None:
-    """ Return the grade of the logged user in the problem with two decimals, as the course page
-    gets it (Progress.load()), or None if they have none, or if the problem is not graded (its
-    points do not sum more than 0) """
+def problem_grade(problem: vyg.Problem, section_code: str) -> float | None:
+    """ Return the grade of the logged user in the problem, in the section of the given code,
+    with two decimals, as the course page gets it (Progress.load()), or None if they have none, or
+    if the problem is not graded (its points do not sum more than 0) """
     if problem.calculate_total_points() <= 0:
         return None
-    return Progress.load_grade(problem.get_course().name, problem.name)
+    return Progress.load_grade(problem.get_course().name, section_code, problem.name)
 
 def passed(test_result) -> bool:
     """ True if the result of a test case, as it came in JSON, passed. A result without status
@@ -673,15 +681,15 @@ def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
     and test cases to the branch of the section of the given code in the student repo of the
     user, unless the repo is full, and append its code to the code file of the log, unless the
     disk of DATA_FOLDER is low, which skips both. Add to its log data (data) the version of the
-    problem (see problems/problem_version.py), the section code, the commit of the student repo
-    with that solution (student_commit, missing if git failed), the src of its code (missing if
-    it could not be appended), and why it was not kept (unsaved: repo_full or disk_full), one
-    after the other, so an unexpected error keeps the ones that were done. The run goes on
-    without them. Only accepted runs do it, which are limited per user, so a robot cannot fill
-    the disk or start git processes with rejected or repeated runs. A repeated run has the code
-    of the run that it repeats """
+    problem (see problems/problem_version.py), the commit of the student repo with that solution
+    (student_commit, missing if git failed), the src of its code (missing if it could not be
+    appended), and why it was not kept (unsaved: repo_full or disk_full), one after the other, so
+    an unexpected error keeps the ones that were done. The run goes on without them. Only
+    accepted runs do it, which are limited per user, so a robot cannot fill the disk or start git
+    processes with rejected or repeated runs. A repeated run has the code of the run that it
+    repeats """
     # The folder and the commits of the problem recover the files that judged the run
-    data.update(problem_version(problem), section_code=section_code)
+    data.update(problem_version(problem))
     if disk_low():
         data['unsaved'] = 'disk_full'
         return

@@ -8,6 +8,7 @@ import flask
 import flask_wtf
 from babel.messages.mofile import read_mo
 from flask_babel import gettext, lazy_gettext
+from sqlalchemy.dialects import postgresql
 import wtforms
 from wtforms import validators
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -185,15 +186,25 @@ class User(db.Model):
             .values(student_repo_size=size))
 
 class Progress(db.Model):
-    """ The progress is the grade user got for each evaluation """
+    """ The progress is the grade that a user got in each evaluation (a problem or a page) of a
+    course, in their section of the course """
     # SQLAlchemy uses the class name for the table, we override it for lowercase
     __tablename__ = 'progress'
+    # A user has one grade per evaluation in each section, which store() replaces in one statement,
+    # so two requests at the same time (e.g. answers from two tabs) never store two. Its index finds
+    # the grades of a user in a course too
+    __table_args__ = (db.UniqueConstraint('user_id', 'course', 'section_code', 'evaluation',
+        name='progress_evaluation_key'),)
     # Progress are identified using incremental integer numbers
     id = db.Column(db.Integer, primary_key=True)
     # The user id number who made a progress (got a grade). Deleting the user deletes it
-    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'))
-    # Name of the course where user got this grade, as in vygoj.json, e.g. 'CI0112'
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    # Name of the course where user got this grade, as in vygoj.json, e.g. 'CI0112', and the code
+    # of the section of the user (NO_SECTION_CODE outside a section), so a student who repeats the
+    # course in another section starts again, as their answers and the branches of their student
+    # repo
     course = db.Column(db.String(64), nullable=False)
+    section_code = db.Column(db.String(10), nullable=False)
     # The name of the evaluation solved
     evaluation = db.Column(db.String(64), nullable=False)
     # The grade obtained: the percentage of the points of the problem that its last run earned,
@@ -201,42 +212,44 @@ class Progress(db.Model):
     grade = db.Column(db.Float(), nullable=False)
 
     @staticmethod
-    def store(course: str, evaluation: str, grade: float):
-        """ Save the last grade the logged user got in an evaluation, replacing the previous one """
+    def store(course: str, section_code: str, evaluation: str, grade: float):
+        """ Save the last grade the logged user got in an evaluation of the course in the section
+        of the given code, replacing the previous one, and commit it """
         user = flask.session.get('user')
         user_id = user and db.session.scalar(
             db.select(User.id).filter_by(username=user['email']))
         if not user_id:
             return
-        progress = db.session.scalar(db.select(Progress).filter_by(
-            user_id=user_id, course=course, evaluation=evaluation))
-        if not progress:
-            progress = Progress(user_id=user_id, course=course, evaluation=evaluation)
-            db.session.add(progress)
-        progress.grade = grade
+        statement = postgresql.insert(Progress).values(user_id=user_id, course=course,
+            section_code=section_code, evaluation=evaluation, grade=grade)
+        db.session.execute(statement.on_conflict_do_update(constraint='progress_evaluation_key',
+            set_={ 'grade': statement.excluded.grade }))
         db.session.commit()
 
     @staticmethod
-    def load(course: str) -> dict:
-        """ Return the grades of the logged user in the given course as {evaluation: grade}, with
-        two decimals, which the progress weighs by the points of each problem """
+    def load(course: str, section_code: str) -> dict:
+        """ Return the grades of the logged user in the given course, in the section of the given
+        code, as {evaluation: grade}, with two decimals, which the progress weighs by the points
+        of each problem """
         user = flask.session.get('user')
         if not user:
             return {}
         rows = db.session.execute(db.select(Progress.evaluation, Progress.grade).join(User)
-            .filter(User.username == user['email'], Progress.course == course))
+            .filter(User.username == user['email'], Progress.course == course,
+                Progress.section_code == section_code))
         return {evaluation: round(grade, 2) for evaluation, grade in rows}
 
     @staticmethod
-    def load_grade(course: str, evaluation: str) -> float | None:
-        """ Return the grade of the logged user in an evaluation of the given course with two
-        decimals, as load() does, or None if they have none, which the problem page shows """
+    def load_grade(course: str, section_code: str, evaluation: str) -> float | None:
+        """ Return the grade of the logged user in an evaluation of the given course, in the
+        section of the given code, with two decimals, as load() does, or None if they have none,
+        which the problem page shows """
         user = flask.session.get('user')
         if not user:
             return None
         grade = db.session.scalar(db.select(Progress.grade).join(User)
             .filter(User.username == user['email'], Progress.course == course,
-                Progress.evaluation == evaluation))
+                Progress.section_code == section_code, Progress.evaluation == evaluation))
         return round(grade, 2) if grade is not None else None
 
 # Failed logins are counted during this time. When a limit is reached, logins are rejected until

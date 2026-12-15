@@ -245,6 +245,13 @@ def log_visit():
     if flask.request.headers.get('Sec-Fetch-Dest') != 'empty':
         log_event('visit')
 
+def log_course_visit(course: str, material: str, kind: str):
+    """ Log the visit to a page of a course: the course itself, or a problem or page of it (the
+    material of the given name and kind), with the code of the section of the logged user in it,
+    empty if they may not enter it (the page answers 404) """
+    log_event('visit', course=course, section_code=CourseController.section_code_of(course),
+        material=material, type=kind)
+
 # Courses -----------------------------------------------------------------------------------------
 
 @app.route('/')
@@ -259,7 +266,7 @@ def get_course(name):
     """ Get the contents of the course identified by name """
     require_login()
     # The return value of a view function is the response to the client
-    log_event('visit', course=name, material=name, type='course')
+    log_course_visit(name, name, 'course')
     return CourseController.get_course(name)
 
 @app.route('/course/<name>/section/new', methods=['GET', 'POST'])
@@ -296,7 +303,7 @@ def get_course_file(course_name, filename):
 def get_problem(course, problem):
     """ User asked for the problem page """
     require_login()
-    log_event('visit', course=course, material=problem, type='problem')
+    log_course_visit(course, problem, 'problem')
     return ProblemController.get_problem(course, problem)
 
 @app.route('/problem/<course_name>/<problem_name>/info')
@@ -336,7 +343,7 @@ def get_tests(course_name, problem_name):
 def get_page(course, page):
     """ User asked for a page of a course, e.g. a lesson """
     require_login()
-    log_event('visit', course=course, material=page, type='page')
+    log_course_visit(course, page, 'page')
     return PageController.get_page(course, page)
 
 @app.route('/page/<course_name>/<page_name>/files/<path:filename>')

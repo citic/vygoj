@@ -108,25 +108,43 @@ class CourseController:
         find_course(), and the code of the section of their solutions to its problems in their
         student repo: the code of their section if they see the course as its student, or else
         NO_SECTION_CODE (its professor, administrators, and managers of a hidden course, who run
-        its problems without being enrolled). Return (None, None) if they may not see it """
+        its problems without being enrolled). Their grades and answers are in that section too.
+        Return (None, None) if they may not see it """
+        repo_course, section, code = CourseController.course_view(name, to_enter)
+        course = repo_course and CourseController.load_course(repo_course, section)
+        return (course, code) if course else (None, None)
+
+    @staticmethod
+    def course_view(name: str, to_enter: bool = True) -> tuple:
+        """ Return which version of the course of the given name the logged user sees, as
+        find_course_version() explains, without loading it: its row, the section whose commit
+        they see (None for the last pull of the main branch), and the code of the section of
+        their solutions. Return (None, None, None) if they may not see it """
         repo_course = RepoCourse.find(name)
         user_id = User.logged_id()
         if not repo_course or not user_id or not flask.session.get('user'):
-            return None, None
+            return None, None, None
         owner = repo_course.owned_by(user_id)
         if owner and not repo_course.hidden:
-            return CourseController.load_course(repo_course), NO_SECTION_CODE
+            return repo_course, None, NO_SECTION_CODE
         section = CourseSection.of_student(repo_course.id, user_id)
         if section:
-            return CourseController.load_course(repo_course, section), section_code(section)
+            return repo_course, section, section_code(section)
         manager = owner or has_role('admin')
         if manager and not repo_course.hidden:
-            return CourseController.load_course(repo_course), NO_SECTION_CODE
+            return repo_course, None, NO_SECTION_CODE
         if manager or not to_enter:
             section = CourseSection.newest(repo_course.id, open_only=not manager)
-            course = section and CourseController.load_course(repo_course, section)
-            return course, NO_SECTION_CODE
-        return None, None
+            if section:
+                return repo_course, section, NO_SECTION_CODE
+        return None, None, None
+
+    @staticmethod
+    def section_code_of(name: str) -> str | None:
+        """ Return the code of the section of the solutions and grades of the logged user in the
+        course of the given name, as find_course_version() gives it, but without loading the
+        course, e.g. for the activity log, or None if they may not enter it """
+        return CourseController.course_view(name)[2]
 
     @staticmethod
     def is_owner(name: str) -> bool:
@@ -204,9 +222,10 @@ class CourseController:
             'taught_courses': taught if professor else None,
             # Cards of the courses where the user is enrolled, each one with their section
             'enrolled_courses': enrolled,
-            # The total progress of the user in each of those courses, as {name: percentage}
-            'progress': {entry['course'].name: CourseController.total_progress(entry['course'])
-                for entry in enrolled},
+            # The total progress of the user in each of those courses, in the section of their
+            # grades, which the course page shows, as {name: percentage}
+            'progress': {entry['course'].name: CourseController.total_progress(entry['course'],
+                CourseController.section_code_of(entry['course'].name)) for entry in enrolled},
             # Cards of the courses with the open sections where the user may enroll
             'available_courses': available,
             # The id of the list of courses whose tab is selected: the first one with courses. The
@@ -232,11 +251,11 @@ class CourseController:
         return flask.render_template('courses.html', it=it)
 
     @staticmethod
-    def total_progress(course) -> int:
-        ''' Return the progress of the logged user in the course, the same total that the course
-        page shows: the percentage of the points of its problems and pages that their grades
-        earned, or 0 if they have no points '''
-        progress = weighted_progress(Progress.load(course.name),
+    def total_progress(course, code: str) -> int:
+        ''' Return the progress of the logged user in the course, in the section of the given
+        code, the same total that the course page shows: the percentage of the points of its
+        problems and pages that their grades earned, or 0 if they have no points '''
+        progress = weighted_progress(Progress.load(course.name, code),
             CourseController.material_points(course))
         # Rounded half up, as Math.round() in course.js
         return math.floor(progress + 0.5) if progress is not None else 0
@@ -283,7 +302,7 @@ class CourseController:
         if not course: # TODO(i): and user logged in
             flask.abort(404)
         points = CourseController.material_points(course)
-        grades = Progress.load(course.name)
+        grades = Progress.load(course.name, code)
         it = {
             'user': flask.session.get('user'),
             'breadcrumbs': [

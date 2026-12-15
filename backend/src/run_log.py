@@ -10,9 +10,9 @@ where they are):
 
 The frontend sends a context with each submission: the guid of the run in its activity log
 (run_guid, the guid column here, which joins both logs), the user, the letters of their roles,
-their address, the course, the material, and the commits of the version of the problem
-(course_commit and problem_commit). The backend does not use the context to judge. See "Run log"
-in design/readme.adoc """
+their address, the course, the code of the section of the user (section_code), the material, and
+the commits of the version of the problem (course_commit and problem_commit). The backend does not
+use the context to judge. See "Run log" in design/readme.adoc """
 import datetime
 import os
 

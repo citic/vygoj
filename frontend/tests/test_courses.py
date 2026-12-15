@@ -262,9 +262,9 @@ def test_progress_weighs_the_points_of_the_problems(client, student, course_repo
     assert course_repo
     support.enroll(app, student, support.add_section(app))
     with app.app_context():
-        db.session.add_all([Progress(user_id=student.id, course='CI0112', evaluation='sum',
-            grade=50), Progress(user_id=student.id, course='CI0112', evaluation='echo',
-            grade=100)])
+        db.session.add_all([Progress(user_id=student.id, course='CI0112',
+            section_code='2026b00001', evaluation='sum', grade=50), Progress(user_id=student.id,
+            course='CI0112', section_code='2026b00001', evaluation='echo', grade=100)])
         db.session.commit()
     client.login(student)
     home = support.course_lists(client.get('/'))['enrolled_courses']
@@ -426,8 +426,9 @@ def test_offer_sections(teaching, course_repo, log_events):
     assert all(section.commit == course_repo.head() and section.institution ==
         'Universidad de Costa Rica' and section.password_hash for section in rows)
     events = log_events('section_create')
-    assert [event['data']['section_code'] for event in events] == ['2026b11001', '2026b11003',
+    assert [event['section_code'] for event in events] == ['2026b11001', '2026b11003',
         '2026b11005']
+    assert all('section_code' not in event['data'] for event in events)
     assert events[0]['data']['password'] is True and 'secret' not in str(log_events())
     assert course_repo.section_commits() == [course_repo.head()]
 
@@ -556,7 +557,8 @@ def test_enroll(studying, student, log_events):
     response = enroll(studying, section_id)
     assert response.status_code == 302 and response.location.endswith('/#enrolled_courses')
     assert enrollments() == [(student.id, section_id)]
-    assert log_events('course_enroll')[0]['data'] == { 'section_id': section_id }
+    event = log_events('course_enroll')[0]
+    assert event['data'] == { 'section_id': section_id } and event['section_code'] == '2026b00001'
     assert studying.get('/course/CI0112').status_code == 200
 
 def test_enroll_with_password(studying, student, log_events):

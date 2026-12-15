@@ -402,8 +402,9 @@ def test_delete_user_deletes_their_data(client, admin, student, course_repo, dat
     section_id = support.add_section(app)
     support.enroll(app, student, section_id)
     with app.app_context():
-        db.session.add_all([Progress(user_id=student.id, course='CI0112', evaluation='sum',
-            grade=100), Run(user_id=student.id, course='CI0112', problem='sum', code_hash='x',
+        db.session.add_all([Progress(user_id=student.id, course='CI0112',
+            section_code='2026b00001', evaluation='sum', grade=100), Run(user_id=student.id,
+            course='CI0112', section_code='2026b00001', problem='sum', code_hash='x',
             started=datetime.datetime.now(datetime.timezone.utc)),
             UserIdentity(user_id=student.id, provider='ucr', issuer='https://sso', subject='1')])
         db.session.commit()

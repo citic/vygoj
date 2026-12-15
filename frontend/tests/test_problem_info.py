@@ -55,7 +55,8 @@ def test_problem_information(teaching, course_repo, log_events):
     assert '<numbers>' not in page
     assert shares(page) == ['25', '100', '50']
     assert re.findall(r'<li data-difficulty="?(\w+)', page) == ['easy', 'hard']
-    assert [event['material'] for event in log_events('info')] == ['sum']
+    assert [(event['material'], event['section_code']) for event in log_events('info')] == [
+        ('sum', '0000x00000')]
 
 def test_problem_information_without_descriptions(teaching):
     """ The table of test cases has a column of descriptions only when one has a description, and

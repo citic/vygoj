@@ -252,8 +252,8 @@ class SectionController:
                     and SectionController.save(form, sections)):
                 for section in sections:
                     log_event('section_create', { 'section_id': section.id,
-                        'section_code': section_code(section), **section.values(),
-                        'commit': section.commit }, course=name)
+                        **section.values(), 'commit': section.commit }, course=name,
+                        section_code=section_code(section))
                 flask.flash(ngettext('Course %(name)s offered in section %(numbers)s.',
                     'Course %(name)s offered in sections %(numbers)s.', len(numbers), name=name,
                     numbers=padded_numbers(numbers)), 'success')
@@ -277,7 +277,7 @@ class SectionController:
                     changes['password'] = [old_values['password'], True]
                 if changes:
                     log_event('section_edit', { 'section_id': section.id, 'changes': changes },
-                        course=section.course.name)
+                        course=section.course.name, section_code=section_code(section))
                 flask.flash(gettext('Section %(number)s of %(name)s saved.',
                     number=section.padded_number(), name=section.course.name), 'success')
                 return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
@@ -306,7 +306,8 @@ class SectionController:
             db.session.commit()
             SectionController.release(repo_course, old_commit)
             log_event('section_update', { 'section_id': section.id,
-                'commit': [old_commit, new_commit] }, course=repo_course.name)
+                'commit': [old_commit, new_commit] }, course=repo_course.name,
+                section_code=section_code(section))
             flask.flash(gettext('Section %(number)s of %(name)s updated.',
                 number=section.padded_number(), name=repo_course.name), 'success')
         return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
@@ -346,16 +347,18 @@ class SectionController:
                 date=section.start_date.isoformat()), 'info')
         elif LoginAttempt.is_blocked(key, address):
             log_event('course_enroll_failed', { 'section_id': section.id, 'blocked': True },
-                course=name)
+                course=name, section_code=section_code(section))
             flask.flash(gettext('Too many failed attempts. Try again later.'), 'error')
         elif len(password) > MAX_PASSWORD_LENGTH or not section.check_password(password):
             LoginAttempt.record_failure(key, address)
-            log_event('course_enroll_failed', { 'section_id': section.id }, course=name)
+            log_event('course_enroll_failed', { 'section_id': section.id }, course=name,
+                section_code=section_code(section))
             flask.flash(gettext('The enrollment password is not valid.'), 'error')
         elif section.enroll(user_id):
             enrolled = True
             LoginAttempt.clear(key, address)
-            log_event('course_enroll', { 'section_id': section.id }, course=name)
+            log_event('course_enroll', { 'section_id': section.id }, course=name,
+                section_code=section_code(section))
             flask.flash(gettext('You are enrolled in %(name)s, section %(number)s.', name=name,
                 number=section.padded_number()), 'success')
         # The home page shows the list of the course: enrolled, or still available
