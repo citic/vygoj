@@ -1,7 +1,7 @@
 """ Grades: each run of a problem with points grades it with the percentage of its points that it
 earned, by the points of the passed test cases of the problem, and of the test cases that the
-problem requires of the user, and the problem page shows the grade of the user. See "Grades and
-progress" in design/readme.adoc """
+problem requires of the user, and the problem page shows the grade of the user, in the color of
+its level, as every grade and progress. See "Grades and progress" in design/readme.adoc """
 import json
 import re
 
@@ -11,10 +11,28 @@ import conftest
 import support
 from test_problems import age_runs, run
 from courses.course_section import NO_SECTION_CODE
+from courses.material_points import grade_level, some_attempted
 from db import db
 from users import Progress
 
 app = conftest.app
+
+@pytest.mark.parametrize('value, level', [(0, 'failed'), (57.49, 'failed'), (57.5, 'borderline'),
+    (67.49, 'borderline'), (67.5, 'passed'), (99.99, 'passed'), (100, 'complete'),
+    (100.5, 'complete')])
+def test_grade_levels(value, level):
+    """ Grades take the color of their level: failed below 57.5, borderline below 67.5, passed
+    below 100, and complete from 100, also when a grade near 100 shows 100 rounded """
+    assert grade_level(value) == level
+
+def test_progress_of_nothing_attempted():
+    """ A progress where the student attempted none of the materials that weigh something, which
+    have no grade, is unattempted (gray), not a failure, while a 0 of an attempt is a failure """
+    points = { 'sum': 3, 'echo': 0 }
+    assert not some_attempted({}, points) and not some_attempted({ 'echo': 100 }, points)
+    assert some_attempted({ 'sum': 0 }, points)
+    assert grade_level(0, attempted=False) == 'unattempted'
+    assert grade_level(0) == 'failed'
 
 @pytest.fixture(name='teaching')
 def fixture_teaching(client, professor, course_repo):

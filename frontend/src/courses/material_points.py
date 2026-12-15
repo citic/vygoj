@@ -29,6 +29,9 @@ _points_lock = threading.Lock()
 # passed, so the professor sees that it was not complete. GRADE_LEVELS of static/js/progress.js
 # is the same
 GRADE_LEVELS = { 'complete': 100, 'passed': 67.5, 'borderline': 57.5, 'failed': 0 }
+# Level of a progress where the student attempted nothing, a 0 that is not a failure (gray), as
+# UNATTEMPTED of static/js/progress.js
+UNATTEMPTED = 'unattempted'
 
 def course_points(course: vyg.Course, materials: list) -> dict:
     """ Return the points of the given problems and pages of the course, as {name: points} """
@@ -94,10 +97,19 @@ def earned_points(grades: dict, points: dict) -> int | float:
     return normal_points(sum(grades.get(name, 0) * value / 100
         for name, value in points.items() if value > 0))
 
-def grade_level(grade: float) -> str:
-    """ Return the level of a grade or a progress (a percentage), the first of GRADE_LEVELS whose
-    lowest grade it reaches, whose color the pages show it in (data-grade-level of site.css) """
+def grade_level(grade: float, attempted: bool = True) -> str:
+    """ Return the level of a grade or a progress (a percentage), whose color the pages show it in
+    (data-grade-level of site.css): the first of GRADE_LEVELS whose lowest grade it reaches, or
+    UNATTEMPTED if the student attempted none of its materials (some_attempted()) """
+    if not attempted:
+        return UNATTEMPTED
     return next((level for level, lowest in GRADE_LEVELS.items() if grade >= lowest), 'failed')
+
+def some_attempted(grades: dict, points: dict) -> bool:
+    """ Return whether the given grades ({name: percentage}) have one of a material of the given
+    points ({name: points}) that weighs something: every run of a problem with points and every
+    answer of a page with questions stores a grade, also 0, so the student attempted it """
+    return any(name in grades for name, value in points.items() if value > 0)
 
 def weighted_progress(grades: dict, points: dict) -> float | None:
     """ Return the progress in the materials of the given points ({name: points}) with the given

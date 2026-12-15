@@ -109,9 +109,9 @@ Monospace:
 
   /* Colors of the levels of the grades and progress of students (data-grade-level, below): dark
      red, dark orange, and dark green in the light scheme, and light ones in the dark scheme, for a
-     contrast of 4.5:1 at least on the page, the cards, the rows of the units of a course, and the
-     dark gray of the totals of the progress of a section (courses.css). The passed ones keep the
-     color of the text */
+     contrast of 4.5:1 at least on the page, the cards, and the rows and headers of the tables of
+     data. The passed ones keep the color of the text, and the progress of nothing attempted
+     takes the gray of --muted-text, also above 4.5:1 there */
   --grade-failed: light-dark(darkred, rgb(255 160 160));
   --grade-borderline: light-dark(rgb(154 71 0), rgb(255 175 90));
   --grade-complete: light-dark(rgb(27 94 32), rgb(120 200 125));
@@ -125,7 +125,8 @@ Monospace:
 /* Grades and progress of students in the color of their level (GRADE_LEVELS of
    static/js/progress.js and src/courses/material_points.py), in every page that shows them: the
    course page, the cards of the home page, the problem page, and the page of a section. Complete
-   ones are bold, so they stand out also without colors */
+   ones are bold, so they stand out also without colors. A progress where the student attempted
+   nothing is a gray 0 (unattempted), so it does not look as a failure */
 [data-grade-level="failed"] {
   color: var(--grade-failed);
 }
@@ -141,6 +142,10 @@ Monospace:
 [data-grade-level="complete"] {
   color: var(--grade-complete);
   font-weight: bold;
+}
+
+[data-grade-level="unattempted"] {
+  color: var(--muted-text);
 }
 
 /* Font chosen by the user in the preferences (FONTS in src/users.py), on the page or on a sample

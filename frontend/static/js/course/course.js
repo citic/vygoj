@@ -1,5 +1,7 @@
 import { fold, searchWords, setupPageFilter } from '../filter.js';
-import { gradeLevel, gradeText, weightedProgress } from '../progress.js';
+import {
+  gradeLevel, gradeText, someAttempted, weightedProgress,
+} from '../progress.js';
 
 // Shows the progress of each problem and page as a percentage and a bar: the grade of the logged
 // user in this course, stored in the database, or 0, which is the percentage of the points of the
@@ -10,7 +12,8 @@ import { gradeLevel, gradeText, weightedProgress } from '../progress.js';
 // Problems whose points are not more than 0 (e.g. without test cases) weigh nothing and show no
 // progress, and pages without questions have no points, as weighted_progress() of
 // src/courses/material_points.py computes the total of the home page. Each percentage takes the
-// color of its level (gradeLevel() of progress.js)
+// color of its level (gradeLevel() of progress.js), or gray while the user has attempted none of
+// its materials, so a 0 of nothing attempted does not look as a failure
 class CourseManager {
   static main() {
     const course = { element: document.getElementById('course_progress'), level: 1, problems: [] };
@@ -32,11 +35,15 @@ class CourseManager {
         groups.push(section);
         open.push(section);
       } else if (element.dataset.points) {
+        // Materials without data-grade were not attempted (undefined)
+        const { grade } = element.dataset;
         const problem = {
-          grade: Number(element.dataset.grade ?? 0), points: Number(element.dataset.points ?? 0),
+          grade: grade === undefined ? undefined : Number(grade),
+          points: Number(element.dataset.points ?? 0),
         };
         open.forEach((group) => group.problems.push(problem));
-        CourseManager.show(element, problem.points > 0 ? problem.grade : null);
+        const score = problem.points > 0 ? problem.grade ?? 0 : null;
+        CourseManager.show(element, score, grade !== undefined);
       }
     });
     groups.forEach(({ element, points, problems }) => {
@@ -46,7 +53,7 @@ class CourseManager {
         // Points may have decimals, and their sum must not show the errors of floating point
         points.textContent = String(Math.round(total * 100) / 100);
       }
-      CourseManager.show(element, weightedProgress(problems));
+      CourseManager.show(element, weightedProgress(problems), someAttempted(problems));
     });
     CourseManager.restore();
     CourseManager.scrollToMaterial();
@@ -224,14 +231,15 @@ class CourseManager {
   }
 
   // Shows a percentage rounded half up, as the home page does, with its bar, in the color of its
-  // level, or a dash without bar nor level when nothing is graded (null)
-  static show(element, score) {
+  // level, gray if nothing was attempted, or a dash without bar nor level when nothing is graded
+  // (null)
+  static show(element, score, attempted = true) {
     const graded = score !== null;
     element.dataset.graded = graded;
     element.textContent = graded ? `${gradeText(score)}%` : '—';
     element.style.setProperty('--progress', `${Math.round(score ?? 0)}%`);
     if (graded) {
-      element.dataset.gradeLevel = gradeLevel(score);
+      element.dataset.gradeLevel = gradeLevel(score, attempted);
     } else {
       delete element.dataset.gradeLevel;
     }

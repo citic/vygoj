@@ -16,10 +16,26 @@ export const GRADE_LEVELS = {
   failed: 0,
 };
 
+// Level of a progress where the student attempted nothing, a 0 that is not a failure (gray), as
+// UNATTEMPTED of src/courses/material_points.py
+export const UNATTEMPTED = 'unattempted';
+
 // The level of the grade (a percentage), the first one of GRADE_LEVELS whose lowest grade it
-// reaches
-export function gradeLevel(grade) {
+// reaches, or UNATTEMPTED if the student attempted none of its materials (someAttempted())
+export function gradeLevel(grade, attempted = true) {
+  if (!attempted) {
+    return UNATTEMPTED;
+  }
   return Object.keys(GRADE_LEVELS).find((level) => grade >= GRADE_LEVELS[level]) ?? 'failed';
+}
+
+// Whether the student attempted some of the given materials, as [{ grade, points }], that weigh
+// something: every run of a problem with points and every answer of a page with questions stores
+// a grade, also 0, and the materials without one (undefined or null) were not attempted, as
+// some_attempted() of src/courses/material_points.py
+export function someAttempted(materials) {
+  return materials.some(({ grade, points }) => points > 0 && grade !== undefined
+    && grade !== null);
 }
 
 // The text of a grade, rounded half up to the decimals, as the server rounds it for the pages
@@ -40,14 +56,14 @@ export function weightedProgress(materials) {
 }
 
 // Shows the grade in the element: its text, rounded to the decimals, with the suffix (e.g. '%'),
-// and the level of the grade itself, not of its rounded text, or empty and without level for no
-// grade (null)
-export function showGrade(element, grade, { suffix = '', decimals = 0 } = {}) {
+// and the level of the grade itself, not of its rounded text, or UNATTEMPTED if the student
+// attempted nothing, or empty and without level for no grade (null)
+export function showGrade(element, grade, { suffix = '', decimals = 0, attempted = true } = {}) {
   if (grade === null) {
     element.textContent = '';
     delete element.dataset.gradeLevel;
   } else {
     element.textContent = `${gradeText(grade, decimals)}${suffix}`;
-    element.dataset.gradeLevel = gradeLevel(grade);
+    element.dataset.gradeLevel = gradeLevel(grade, attempted);
   }
 }

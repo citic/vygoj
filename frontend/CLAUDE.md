@@ -81,9 +81,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `material_points.py`: the points of the problems and pages of each version of a course
     (`course_points()`, kept while the cache of courses keeps the version), which the course page
     shows, `weighted_progress()`, the progress weighed by them, as `course.js` computes it, and
-    `grade_level()`, the level of a grade (`GRADE_LEVELS`, the same as `static/js/progress.js`),
-    whose color the pages show it in (see "Grades and progress" in `design/readme.adoc`). Problems are counted without loading
-    them, pages are loaded (`PageLoader.load()`).
+    `grade_level()`, the level of a grade (`GRADE_LEVELS`, the same as `static/js/progress.js`,
+    or `UNATTEMPTED` when `some_attempted()` is false: a gray 0, not a failure), whose color the
+    pages show it in (see "Grades and progress" in `design/readme.adoc`). Problems are counted
+    without loading them, pages are loaded (`PageLoader.load()`).
 - `src/problems/`: package with the programming problems (imported as
   `problems.problem_loader`...).
   - `problem_controller.py`: `ProblemController`, the problem page: statement, runs of solutions

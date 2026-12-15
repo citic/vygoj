@@ -263,20 +263,37 @@ def test_points_are_counted_with_three_git_processes(course_repo, monkeypatch):
         assert find_points(course, problems) == { 'sum': 3, 'echo': 0, 'picture': 1 }
     assert [args[0] for args in commands] == ['ls-tree', 'cat-file', 'cat-file']
 
+def store_grade(user, evaluation: str, grade: float):
+    """ Store the grade of the user in an evaluation of the sample course, in its first section """
+    with app.app_context():
+        db.session.execute(db.delete(Progress).filter_by(user_id=user.id, evaluation=evaluation))
+        db.session.add(Progress(user_id=user.id, course='CI0112', section_code='2026b00001',
+            evaluation=evaluation, grade=grade))
+        db.session.commit()
+
+def card_progress(client) -> tuple:
+    """ Return the progress of the card of the enrolled course in the home page, as (value,
+    level, text) """
+    home = support.course_lists(client.get('/'))['enrolled_courses']
+    match = re.search(r'<data value="?([0-9.]+)"? data-grade-level="?(\w+)"?>([0-9]+%)</data>',
+        home)
+    return match and match.groups()
+
 def test_progress_weighs_the_points_of_the_problems(client, student, course_repo):
     """ The progress of a course is the percentage of the points of its problems that the grades
     earned: half of the 3 points of sum are 1.5 of the 4 points of the course (38%), and echo,
-    without test cases, weighs nothing """
+    without test cases, weighs nothing. Before the student attempts something that weighs, its 0
+    is gray (unattempted), and a run of sum that earns nothing makes it a red 0 (failed) """
     assert course_repo
     support.enroll(app, student, support.add_section(app))
-    with app.app_context():
-        db.session.add_all([Progress(user_id=student.id, course='CI0112',
-            section_code='2026b00001', evaluation='sum', grade=50), Progress(user_id=student.id,
-            course='CI0112', section_code='2026b00001', evaluation='echo', grade=100)])
-        db.session.commit()
     client.login(student)
-    home = support.course_lists(client.get('/'))['enrolled_courses']
-    assert re.search(r'<data value="?37.5"? data-grade-level="?failed"?>38%</data>', home)
+    assert card_progress(client)[1:] == ('unattempted', '0%')
+    store_grade(student, 'echo', 100)
+    assert card_progress(client)[1:] == ('unattempted', '0%')
+    store_grade(student, 'sum', 0)
+    assert card_progress(client)[1:] == ('failed', '0%')
+    store_grade(student, 'sum', 50)
+    assert card_progress(client) == ('37.5', 'failed', '38%')
     page = client.get('/course/CI0112')
     assert re.search(r'data-material="?sum"? data-points="?3"? data-grade="?50.0"?', page.text)
     assert course_points(page) == '1.5/4 points'

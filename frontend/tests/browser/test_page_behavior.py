@@ -129,23 +129,31 @@ def test_course_progress_weighs_points(page: Page, student, course_repo):
     """ The course page sums the points of the problems of each section, and weighs the grade of
     each problem by its points in the progress of its sections and of the course: half of the 3
     points of sum are 38% of the 4 points of the course. echo, without test cases, weighs nothing
-    and shows no progress """
+    and shows no progress. What the student has not attempted shows a gray 0 (unattempted), not
+    a red one: the course before any attempt, and picture after the one of sum """
     assert course_repo
     support.enroll(app, student, support.add_section(app))
+    log_in(page, student)
+    page.goto('/course/CI0112')
+    section = page.locator('.contents tr[data-type="section"]')
+    for progress in (page.locator('#course_progress'), section.locator('.progress')):
+        expect(progress).to_have_text('0%')
+        expect(progress).to_have_attribute('data-grade-level', 'unattempted')
     with app.app_context():
         db.session.add(Progress(user_id=student.id, course='CI0112', section_code='2026b00001',
             evaluation='sum', grade=50))
         db.session.commit()
-    log_in(page, student)
-    page.goto('/course/CI0112')
-    section = page.locator('.contents tr[data-type="section"]')
+    page.reload()
     expect(section.locator('.points')).to_have_text('4')
     expect(section.locator('.progress')).to_have_text('38%')
+    expect(section.locator('.progress')).to_have_attribute('data-grade-level', 'failed')
     expect(page.locator('#course_progress')).to_have_text('38%')
     expect(page.locator('#course_progress')).to_have_attribute('data-grade-level', 'failed')
     expect(page.locator('#course_points')).to_have_text('1.5/4 points')
     expect(page.locator('.progress[data-material="sum"]')).to_have_text('50%')
-    expect(page.locator('.progress[data-material="picture"]')).to_have_text('0%')
+    picture = page.locator('.progress[data-material="picture"]')
+    expect(picture).to_have_text('0%')
+    expect(picture).to_have_attribute('data-grade-level', 'unattempted')
     echo = page.locator('.progress[data-material="echo"]')
     expect(echo).to_have_text('—')
     expect(echo).to_have_attribute('data-graded', 'false')
@@ -473,6 +481,30 @@ def test_progress_of_the_students_of_a_section(page: Page, professor, student, m
     lines = rows.nth(1).locator(':is(th, td)').evaluate_all(
         'cells => cells.map((cell) => getComputedStyle(cell).borderInlineEndWidth)')
     assert lines == ['1px', '1px', '1px', '0px']
+
+def test_progress_of_students_without_attempts(page: Page, professor, student, make_user,
+        course_repo):
+    """ A student of a section who has attempted nothing has empty cells in the table of the
+    progress, and a gray 0 (unattempted) of total, which the average of the totals leaves out, as
+    the averages of the contents leave out the students who did not attempt them """
+    assert course_repo
+    section_id = taught_section(student, make_user)
+    support.enroll(app, make_user('carl'), section_id)
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}')
+    table = page.locator('#progress_table')
+    expect(table).to_have_attribute('data-rows', 'contents')
+    rows = table.locator('tbody tr')
+    expect(rows.nth(0).locator('td')).to_have_text(['68', '75', '', '71.56'])
+    expect(rows.nth(1).locator('td')).to_have_text(['58', '100', '', '78.75'])
+    expect(rows.nth(2).locator('td')).to_have_text(['100', '', '', '100.00'])
+    totals = table.locator('tfoot td')
+    expect(totals).to_have_text(['68', '75', '0', '71.56'])
+    expect(totals.nth(2)).to_have_attribute('data-grade-level', 'unattempted')
+    expect(totals.nth(3)).to_have_attribute('data-grade-level', 'passed')
+    gray = totals.nth(2).evaluate('(cell) => getComputedStyle(cell).color')
+    assert gray not in (totals.nth(0).evaluate('(cell) => getComputedStyle(cell).color'),
+        totals.nth(1).evaluate('(cell) => getComputedStyle(cell).color'))
 
 def test_the_page_scrolls_the_progress_of_a_section(page: Page, professor, student, make_user,
         course_repo):

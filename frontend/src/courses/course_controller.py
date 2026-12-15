@@ -5,8 +5,8 @@ import flask
 from flask import current_app as app
 import vyg
 from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, section_code
-from courses.material_points import (course_points, earned_points, total_points,
-    weighted_progress)
+from courses.material_points import (course_points, earned_points, some_attempted,
+    total_points, weighted_progress)
 from courses.repo_course import RepoCourse, parse_courses
 from repos.disk_space import DiskReport
 from repos.git_repo import GitError, user_folder
@@ -222,8 +222,8 @@ class CourseController:
             # Cards of the courses where the user is enrolled, each one with their section
             'enrolled_courses': enrolled,
             # The total progress of the user in each of those courses, in the section of their
-            # grades, which the course page shows, as {name: percentage}, without rounding, so it
-            # takes the color of its level (grade_level())
+            # grades, which the course page shows, as {name: {value, attempted}}, without
+            # rounding, so it takes the color of its level (grade_level())
             'progress': {entry['course'].name: CourseController.total_progress(entry['course'],
                 CourseController.section_code_of(entry['course'].name)) for entry in enrolled},
             # Cards of the courses with the open sections where the user may enroll
@@ -251,14 +251,16 @@ class CourseController:
         return flask.render_template('courses.html', it=it)
 
     @staticmethod
-    def total_progress(course, code: str) -> float:
+    def total_progress(course, code: str) -> dict:
         ''' Return the progress of the logged user in the course, in the section of the given
-        code, the same total that the course page shows: the percentage of the points of its
-        problems and pages that their grades earned, or 0 if they have no points. The card of the
-        course rounds it half up, as Math.round() in course.js '''
-        progress = weighted_progress(Progress.load(course.name, code),
-            CourseController.material_points(course))
-        return progress if progress is not None else 0
+        code, the same total that the course page shows, as { value, attempted }: the percentage
+        of the points of its problems and pages that their grades earned, or 0 if they have no
+        points, and whether the user attempted some of them, so a 0 of nothing attempted is not a
+        failure. The card of the course rounds it half up, as Math.round() in course.js '''
+        grades, points = Progress.load(course.name, code), CourseController.material_points(course)
+        progress = weighted_progress(grades, points)
+        return { 'value': progress if progress is not None else 0,
+            'attempted': some_attempted(grades, points) }
 
     @staticmethod
     def material_points(course) -> dict:

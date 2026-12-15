@@ -28,7 +28,8 @@
 
 {#- Card of a course in the lists of the home page: a header with its image, code and title,
     description, authors, and facts, and its sections below it (sections, made by section_table),
-    if the list has them. The header shows the progress of the user if given, and at its right the
+    if the list has them. The header shows the progress of the user if given ({ value, attempted }
+    of CourseController.total_progress()), and at its right the
     actions of the call block, such as Offer and Enter, and the banner of the course, if any, which
     fades into the card. entry has the course, the number of its students, and its sections, if
     any. statistics replaces the numbers of sections and students, e.g. with the section of a
@@ -58,8 +59,9 @@
 {%- endif %}
                       </ul>
 {%- if progress is not none %}
-                      {#- Rounded half up, as the course page shows it, in the color of its level #}
-                      <p class="progress" title="{{ _('Progress') }}"><progress value="{{ progress }}" max="100" aria-hidden="true"></progress><data value="{{ progress }}" data-grade-level="{{ grade_level(progress) }}">{{ (progress + 0.5)|round(0, 'floor')|int }}%</data></p>
+                      {#- Rounded half up, as the course page shows it, in the color of its level,
+                          gray while the student has attempted nothing (CourseController.total_progress()) #}
+                      <p class="progress" title="{{ _('Progress') }}"><progress value="{{ progress.value }}" max="100" aria-hidden="true"></progress><data value="{{ progress.value }}" data-grade-level="{{ grade_level(progress.value, progress.attempted) }}">{{ (progress.value + 0.5)|round(0, 'floor')|int }}%</data></p>
 {%- endif %}
                       <div class="actions">
 {{- caller() }}

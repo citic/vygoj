@@ -17,7 +17,7 @@ import vyg
 from vyg.utils import SOLUTION_FILE_PATTERN
 from config_file import MAX_SIZE
 from courses.course_config import MAX_INCLUDES
-from courses.material_points import GRADE_LEVELS
+from courses.material_points import GRADE_LEVELS, UNATTEMPTED
 from problems.problem_loader import ProblemLoader
 from repos.student_repo import solution_extensions
 from reports import BACKEND_LIMITS
@@ -67,6 +67,8 @@ def test_levels_of_the_grades():
     """ The browser colors the grades with the same levels as the server """
     path = os.path.join(FRONTEND_FOLDER, 'static', 'js', 'progress.js')
     assert js_object('GRADE_LEVELS', path) == GRADE_LEVELS
+    with open(path, encoding='utf-8') as file:
+        assert f"export const UNATTEMPTED = '{UNATTEMPTED}';" in file.read()
 
 def test_limits_of_the_backends():
     """ The default limits of the runs of the backends (backend/config/defaults.py) are the default

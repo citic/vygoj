@@ -13,9 +13,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   in pages, without asking the server (the lists of courses of the home page and their sections).
 - `js/progress.js`: grades and progress of students: their levels (`GRADE_LEVELS`, the same as
   `src/courses/material_points.py`), shown in their colors with `data-grade-level` (rules of
-  `site.css`), their text rounded half up (to two decimals for the averages of the page of a
-  section), and `weightedProgress()`, the progress weighed by the points of the materials, for
-  the course page, the problem page, and the page of a section.
+  `site.css`), or `UNATTEMPTED`, the gray 0 of a progress where nothing was attempted
+  (`someAttempted()`), their text rounded half up (to two decimals for the averages of the page
+  of a section), and `weightedProgress()`, the progress weighed by the points of the materials,
+  for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
   new section), `section-page.js`, its tabs (Students and Settings, chosen by the fragment of the
   URL), and `progress-table.js` (`ProgressTable`), the table of the progress of its students,

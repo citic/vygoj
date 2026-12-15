@@ -1,6 +1,8 @@
 import _ from '../i18n.js';
 import { fold, searchWords, setupPageFilter } from '../filter.js';
-import { gradeText, showGrade, weightedProgress } from '../progress.js';
+import {
+  gradeText, showGrade, someAttempted, weightedProgress,
+} from '../progress.js';
 
 // Fields that a word of the search may name before a colon, so it filters only the students or
 // only the contents, e.g. student:ana or activity:2.3
@@ -109,18 +111,19 @@ function summaryHeader(kind, axis = 'column') {
   return header;
 }
 
-// A cell with a grade in the color of its level, rounded to the decimals, empty for no grade
-// (null), with the classes of its role, if any: unit, total, or average (false for none)
-function gradeCell(grade, classes = [], decimals = 0) {
+// A cell with a grade in the color of its level, empty for no grade (null), with the classes of
+// its role, if any: unit, total, or average (false for none), and the options of showGrade() of
+// progress.js: its decimals, and whether the student attempted something (gray if not)
+function gradeCell(grade, classes = [], options = {}) {
   const cell = document.createElement('td');
   cell.classList.add(...classes.filter(Boolean));
-  showGrade(cell, grade, { decimals });
+  showGrade(cell, grade, options);
   return cell;
 }
 
 // A cell with the average of a content, with its decimals
 function averageCell(grade) {
-  return gradeCell(grade, ['average'], AVERAGE_DECIMALS);
+  return gradeCell(grade, ['average'], { decimals: AVERAGE_DECIMALS });
 }
 
 // The separator at the end of a header that sets the width of the headers of the rows (axis
@@ -144,9 +147,10 @@ function columnResizer(axis, focusable) {
 // students, whose cells are their grades, empty for the activities that a student has not
 // attempted, and for the units where they attempted none. The grade of a unit weighs the grades
 // of its activities by their points, as the course page does, and so does the progress of each
-// student in the course, the total of each student, in the last row or column; the average of
-// each content, in the other one, is the one of the students who attempted it, with two
-// decimals, as the average of the totals in the corner where both meet. The last row has the
+// student in the course, the total of each student, in the last row or column, a gray 0 for the
+// ones who attempted nothing; the average of each content, in the other one, is the one of the
+// students who attempted it, with two decimals, as the average of the totals in the corner where
+// both meet, without the students who attempted nothing. The last row has the
 // color of the headers (courses.css). Every grade takes the color of its level (progress.js).
 // The kind with more items goes in the rows, unless the professor chose the other one with the
 // button of the corner, and the headers show short labels (the number of a content, the username
@@ -173,11 +177,14 @@ export default class ProgressTable {
   students;
 
   // Grade of each student in each content, null if they have none, as grades[content][student],
-  // their total progress in the course, totals[student], and the average of each content,
-  // averages[content], null if no student attempted it, number[][] and number[]
+  // their total progress in the course, totals[student], whether they attempted some activity,
+  // attempted[student], and the average of each content, averages[content], null if no student
+  // attempted it, number[][], number[], boolean[], and number[]
   grades;
 
   totals;
+
+  attempted;
 
   averages;
 
@@ -240,25 +247,26 @@ export default class ProgressTable {
     setupPageFilter(this.form, () => this.filter());
   }
 
-  // Computes the grades of every student in every content, their totals, and the averages
+  // Computes the grades of every student in every content, their totals, whether they attempted
+  // something, and the averages
   computeGrades() {
     const activities = this.contents.filter((content) => !content.unit);
     this.grades = this.contents.map((content) => this.students.map((student) => {
-      const graded = (activity) => Object.hasOwn(student.grades, activity.name);
-      const grade = (activity) => (graded(activity) ? Number(student.grades[activity.name]) : null);
+      const grade = (activity) => (Object.hasOwn(student.grades, activity.name)
+        ? Number(student.grades[activity.name]) : null);
       if (!content.unit) {
         return grade(content);
       }
       // A unit where the student attempted nothing has no grade, and the others count as 0
-      return content.activities.some(graded) ? weightedProgress(content.activities
-        .map((activity) => ({ grade: grade(activity) ?? undefined, points: activity.points })))
-        : null;
+      const materials = content.activities
+        .map((activity) => ({ grade: grade(activity), points: activity.points }));
+      return someAttempted(materials) ? weightedProgress(materials) : null;
     }));
-    this.totals = this.students.map((student) => weightedProgress(activities
-      .map((activity) => ({
-        grade: this.grades[activity.index][student.index] ?? undefined,
-        points: activity.points,
-      }))));
+    const materials = (student) => activities.map((activity) => ({
+      grade: this.grades[activity.index][student.index], points: activity.points,
+    }));
+    this.totals = this.students.map((student) => weightedProgress(materials(student)));
+    this.attempted = this.students.map((student) => someAttempted(materials(student)));
     this.averages = this.grades.map((row) => average(row));
   }
 
@@ -329,7 +337,7 @@ export default class ProgressTable {
         this.columnCells[index].push(cell);
       });
       element.append(contentsInRows ? averageCell(this.averages[row.index])
-        : gradeCell(this.totals[row.index], ['total']));
+        : gradeCell(this.totals[row.index], ['total'], { attempted: this.attempted[row.index] }));
       return element;
     });
     const foot = document.createElement('tfoot');
@@ -337,13 +345,18 @@ export default class ProgressTable {
     footRow.append(contentsInRows ? summaryHeader('total', 'row')
       : summaryHeader('average', 'row'));
     this.columnItems.forEach((column, index) => {
-      const cell = contentsInRows ? gradeCell(this.totals[column.index], ['total'])
+      const cell = contentsInRows
+        ? gradeCell(this.totals[column.index], ['total'], { attempted: this.attempted[column.index] })
         : averageCell(this.averages[column.index]);
       footRow.append(cell);
       this.columnCells[index].push(cell);
     });
-    // The average of the totals of the students, where the totals and the averages meet
-    footRow.append(gradeCell(average(this.totals), ['total', 'average'], AVERAGE_DECIMALS));
+    // The average of the totals of the students who attempted something, where the totals and the
+    // averages meet, as the averages of the contents leave out the students who did not attempt
+    // them
+    const totals = this.totals.map((total, index) => (this.attempted[index] ? total : null));
+    const options = { decimals: AVERAGE_DECIMALS };
+    footRow.append(gradeCell(average(totals), ['total', 'average'], options));
     this.table.dataset.rows = this.rows;
     this.table.append(head, body, foot);
     this.measure();
