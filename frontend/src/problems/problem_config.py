@@ -12,6 +12,10 @@ files of the tests folder: 'default' for all of them, and the numbers of test ca
 ranges for their own, applied in the order of the file, so the last key that has a test case wins,
 e.g. {"default": {"points": 1}, "004": {"points": 3}, "2,4,10:": {"hidden": true}}
 
+The entries of a course and of its sections in the configuration file of the root (the catalog)
+may set some of these fields for the problems inside them (vyg.INHERITED_FIELDS, and the ones of
+vyg.INHERITED_TEST_FIELDS in tests.default), which check_defaults() checks the same way.
+
 tools/schemas/problem.schema.json specifies these fields and the metadata for editors and
 validators of course repos: a change of PROBLEM_FIELDS or TEST_FIELDS changes it too
 (tests/test_schemas.py) """
@@ -239,6 +243,61 @@ FIXED_FIELDS = ('type', 'folder', 'name', 'contents')
 # Key of tests with the fields of all the test cases of the files of the tests folder
 DEFAULT_TEST = 'default'
 
+def entry_label(entry: dict) -> str:
+    """ Return the name of an entry of the catalog for the warnings of the professor: its name,
+    or else its folder or its title, up to MAX_INFO_TEXT_LENGTH characters """
+    for key in ('name', 'folder', 'title'):
+        value = entry.get(key)
+        if isinstance(value, str) and value:
+            return value[:MAX_INFO_TEXT_LENGTH]
+    return ''
+
+def check_defaults(entry: dict) -> list:
+    """ Check the fields that the entry of a course or section in the catalog sets for the
+    problems inside it, as the configuration file of a problem checks its own: replace each one with
+    its checked value (e.g. tools: [asan, lint] is 'asan lint'), and remove the invalid ones. Return
+    their warnings as (code, parameters): at most one per field, and one for the fields of tests
+    that problems do not take, its keys other than default and the fields of default other than
+    vyg.INHERITED_TEST_FIELDS """
+    material = entry_label(entry)
+    warnings = []
+    fields = [(entry, field, PROBLEM_FIELDS[field], field)
+        for field in vyg.INHERITED_FIELDS if field in entry]
+    if 'tests' in entry:
+        default = check_default_test(entry['tests'])
+        if default is None:
+            del entry['tests']
+            warnings.append(('invalid_default', {'material': material, 'field': 'tests',
+                'kind': 'default_tests'}))
+        else:
+            tests = entry['tests']
+            if set(tests) - {DEFAULT_TEST} or len(default) < len(tests.get(DEFAULT_TEST) or {}):
+                warnings.append(('invalid_default_tests', {'material': material}))
+            entry['tests'] = {DEFAULT_TEST: default}
+            fields += [(default, field, TEST_FIELDS[field], f'tests.{DEFAULT_TEST}.{field}')
+                for field in default]
+    for values, field, (kind, check), name in fields:
+        try:
+            values[field] = check(values[field])
+        except ValueError:
+            del values[field]
+            warnings.append(('invalid_default', {'material': material, 'field': name,
+                'kind': kind}))
+    return warnings
+
+def check_default_test(tests) -> dict | None:
+    """ Return the fields of vyg.INHERITED_TEST_FIELDS of tests.default of an entry of the catalog,
+    unchecked, or None if tests is not an object or its default is not an object """
+    if not isinstance(tests, dict):
+        return None
+    default = tests.get(DEFAULT_TEST)
+    # A key without fields (default: in YAML) sets nothing
+    if default is None:
+        default = {}
+    if not isinstance(default, dict):
+        return None
+    return {field: value for field, value in default.items() if field in vyg.INHERITED_TEST_FIELDS}
+
 def is_valid(field: str, value) -> bool:
     """ True if the value is valid for the field of PROBLEM_FIELDS, e.g. for values that the
     catalog of the course sets, which this file does not check """
@@ -251,12 +310,14 @@ def is_valid(field: str, value) -> bool:
 class ProblemConfig(ConfigFile):
     """ The configuration file of a problem folder """
 
-    def __init__(self, tree: GitTree):
-        """ tree has the files of the commit of the repo of the problem """
+    def __init__(self, tree: GitTree, default_test: dict = None):
+        """ tree has the files of the commit of the repo of the problem, and default_test the
+        fields of its test cases that the problem inherits from its course and sections
+        (vyg.Problem.default_test()), which the default ones of the file replace field by field """
         super().__init__(tree)
         # Fields of the test cases of the tests folder, by their key in the file, e.g.
         # {'004': {...}, '2,4,10:': {...}}, and the ones of all of them in DEFAULT_TEST
-        self.test_settings = {}
+        self.test_settings = {DEFAULT_TEST: dict(default_test)} if default_test else {}
         # Numbers of the test cases of each key of test_settings but DEFAULT_TEST
         self.test_numbers = {}
         # Keys of test_settings that have a test case found by test_fields()
@@ -315,8 +376,9 @@ class ProblemConfig(ConfigFile):
                     continue
                 # A key without fields (004: in YAML) changes nothing
                 checked = self.check_test({} if test is None else test, key)
+                # The default fields replace the inherited ones field by field
                 if checked is not None:
-                    self.test_settings[key] = checked
+                    self.test_settings[key] = {**self.test_settings.get(key, {}), **checked}
         else:
             self.warn('invalid_field', field='tests', kind='tests')
 

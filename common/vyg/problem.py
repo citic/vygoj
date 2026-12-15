@@ -7,11 +7,18 @@ from vyg.testcase import TestCase
 # A data model with an attribute for each field of its JSON, not a class with behavior
 class Problem(Activity, material_type='problem'): # pylint: disable=too-many-instance-attributes
     """ Represents a programming problem with statement, source code, and test cases """
-    # Fields whose 0 is a value of its own, unlike their missing value (None): merge() copies it
-    ZERO_VALUED = ('max_solution_tests',)
 
     def __init__(self, json_dict: dict, parent: Material):
-        """ Load the fields of this object from JSON dictionary """
+        """ Load the fields of this object from JSON dictionary, under the ones that the course
+        and the sections of the problem set for their problems (Material.problem_defaults()) """
+        defaults = parent.problem_defaults() if parent else {}
+        # The fields of the test cases of files that the problem inherits (tests.default), which
+        # the frontend puts under the ones of its configuration file (default_test())
+        self._default_test = defaults.pop('tests', {})
+        # Fields that the problem took from its course or sections, not from its own entry nor
+        # its configuration file (merge()), so the frontend adjusts them without warnings
+        self._inherited = set(defaults) - set(json_dict)
+        json_dict = {**defaults, **json_dict}
         super().__init__(json_dict, parent)
         # Problem statement in HTML code
         # TODO(jhc): use problem.{en|es|...}.{md|adoc|html} files instead
@@ -91,15 +98,26 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
             return True
         return isinstance(self.min_threads, (int, float)) and self.min_threads >= 1
 
+    def default_test(self) -> dict:
+        """ Return a copy of the fields of the test cases of files that the problem inherits from
+        its course and sections, e.g. {'points': 10} """
+        return dict(self._default_test)
+
+    def is_inherited(self, field: str) -> bool:
+        """ True if the value of the field came from the course or the sections of the problem,
+        not from its entry nor its configuration file """
+        return field in self._inherited
+
     def merge(self, json_dict: dict):
-        """ Copy to this problem the non-empty fields of the given JSON dictionary, and the ones
-        whose missing value is None (ZERO_VALUED) that it has, also when they are 0 """
-        # Load the fields of this object from JSON dictionary to a new object
+        """ Copy to this problem the fields of the given JSON dictionary, e.g. the ones of its
+        configuration file, also the empty ones: the nearest value wins whole, so tools: [] in the
+        file of the problem removes the tools of its course """
+        # Load the fields from the JSON dictionary to a new object, which converts them as the
+        # constructor does (e.g. tests to TestCase objects). Only its fields of the dictionary are
+        # copied: its other fields are the defaults, which would replace the ones of this problem.
+        # The object is not replaced, because its parent and course already reference it
         problem = Problem(json_dict, self._parent)
-        # Copy the fields from the loaded problem to this problem. Dictionary update does
-        # not work because some fields in problem are empty and would erase existing data
-        # Merge non empty properties of problem into self. An object replacement
-        # is problematic because self is already referenced by parent material
-        for key, value in problem.__dict__.items():
-            if key[0] != '_' and (value or (key in Problem.ZERO_VALUED and key in json_dict)):
-                setattr(self, key, value)
+        for key in json_dict:
+            if key[0] != '_' and key in problem.__dict__:
+                setattr(self, key, getattr(problem, key))
+        self._inherited -= set(json_dict)

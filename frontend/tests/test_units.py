@@ -849,7 +849,8 @@ def test_choose_solution_tests(fields, default, has_tests, expected, codes):
 def test_problem_config_of_solution_test_cases():
     """ The fields of the test cases of the users are integers from 0, and points more than 0.
     A problem keeps a most of 0 from its configuration file, which compares none of them, and
-    reads a missing one as the limit of the judge (None) """
+    reads a missing one as the limit of the judge (None). The file replaces the values of the
+    problem with its own, also with 0, and keeps the ones that it does not set """
     config = ProblemConfig(None)
     assert config.interpret({ 'min_solution_tests': 2, 'max_solution_tests': 5,
         'solution_test_points': 0.5 }) == { 'min_solution_tests': 2, 'max_solution_tests': 5,
@@ -860,7 +861,7 @@ def test_problem_config_of_solution_test_cases():
         'positive_points']
     problem = vyg.Problem({ 'max_solution_tests': 5, 'min_threads': 2 }, None)
     problem.merge(config.interpret({ 'max_solution_tests': 0, 'min_threads': 0 }))
-    assert (problem.max_solution_tests, problem.min_threads) == (0, 2)
+    assert (problem.max_solution_tests, problem.min_threads) == (0, 0)
     problem.merge({})
     assert problem.max_solution_tests == 0
     assert vyg.Problem({}, None).max_solution_tests is None

@@ -1990,6 +1990,26 @@ msgstr ""
 msgid "The browser blocked the clipboard. Use Ctrl+X, Ctrl+C or Ctrl+V."
 msgstr "El navegador bloqueó el portapapeles. Use Ctrl+X, Ctrl+C o Ctrl+V."
 
+#, python-format
+msgid ""
+"The configuration file of the course: ignored the field %(field)s of "
+"%(material)s for its problems, which must be %(kind)s"
+msgstr ""
+"El archivo de configuración del curso: se ignoró el campo %(field)s de "
+"%(material)s para sus problemas, que debe ser %(kind)s"
+
+#, python-format
+msgid ""
+"The configuration file of the course: ignored the fields of tests of "
+"%(material)s other than default, and the ones of default other than "
+"points, hidden, min_threads, max_threads, min_duration, and max_duration,"
+" the ones that the problems inside it take"
+msgstr ""
+"El archivo de configuración del curso: se ignoraron los campos de tests "
+"de %(material)s distintos de default, y los de default distintos de "
+"points, hidden, min_threads, max_threads, min_duration y max_duration, "
+"que son los que toman los problemas que contiene"
+
 msgid ""
 "The connection with the judge was lost. Running code is disabled until it"
 " is restored."
@@ -3005,6 +3025,14 @@ msgstr "un entero de 1 a 10"
 
 msgid "an integer or \"stdin\""
 msgstr "un entero o \"stdin\""
+
+#, python-brace-format
+msgid ""
+"an object with the fields of the test cases of its problems in default, "
+"e.g. {\"default\": {\"points\": 10}}"
+msgstr ""
+"un objeto con los campos de los casos de prueba de sus problemas en "
+"default, p. ej. {\"default\": {\"points\": 10}}"
 
 msgid ""
 "an object with the files of each language, an object of names and codes, "

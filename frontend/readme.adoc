@@ -582,6 +582,27 @@ The side panel is on the right of every page, between the header and the footer 
 
 A problem may also require test cases of the students (<<student_solutions>>): `min_solution_tests` is how many each student must write, with their expected output or error and an input different from the visible test cases of the problem, and `max_solution_tests` the most that they may write (32 by default, and at most). With `max_solution_tests: 0` the judge compares none of their test cases: students may still try inputs of their own, but their expected output and error are read only, and they require none. Each required test case adds `solution_test_points` to the problem (by default the points of `default`, or 1). For example, a problem of 8 test cases of 10 points with `min_solution_tests: 2` is worth 100 points: passing the 8 test cases of the professor earns 80%, and each test case of the student that passes earns 10 points more, up to 2 of them. Each test case of the student that fails takes off the points of one, down to none: with 5 test cases, a student whose solution fails 1 of them gets 90%, and one that fails 2 or more gets 80%. So students write valid test cases. Without `min_solution_tests`, their test cases never take points off. The limits of time and output are explained in <<limits>>, the sizes in <<sizes>>, and every field in the link:design/readme.adoc#problem_config[design document]. The problem page shows the professor, and nobody else, what the judge skipped of the configuration file and of the folder, e.g. symbolic links, which are never read: commit the files themselves. A problem beyond the sizes, e.g. with more than 64 test cases, loads, but nobody can run it until its professor fixes it.
 
+The entry of a course and the entries of its sections in the configuration file of the root may set some of these fields for every problem inside them, e.g. the tools of a whole course, or the threads and the order of the outputs of a unit of concurrency:
+
+[source,yaml]
+----
+progra2:
+  type: course
+  name: CI0113
+  tools: [lint]                  # every problem of the course
+  max_solution_tests: 5
+  tests: {default: {points: 10}} # each test case of the files of its problems
+  contents:
+    - type: section
+      folder: 5.1-concurrency
+      tools: [helgrind, lint]    # replaces the one of the course
+      allow_indeterminism: lines
+      min_threads: 2
+      contents: [...]
+----
+
+They are the limits of time and output, `tools`, `min_threads`, `max_threads`, `allow_indeterminism`, `must_contain`, the test cases of the students, and, in `tests`, only `default` with `points`, `hidden`, and the limits of a test case; link:../tools/schemas/readme.adoc[the schema of problems] tells the scope of each field. The nearest value wins whole: a section replaces the value of its course, an inner section the one of the outer one, and the entry of the problem and its configuration file replace both, so a list replaces the inherited one (`tools: []` removes it), but `tests.default` is combined field by field with the `default` of the problem. A wrong value is skipped, and the page of each problem inside tells the professor which course or section set it. A problem that cannot use an inherited value, e.g. `min_solution_tests` without test cases, adjusts it without a warning.
+
 [[pages]]
 === Pages
 

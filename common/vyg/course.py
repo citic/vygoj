@@ -29,6 +29,9 @@ class Course(Resource):
     - Active: When it is being used by students.
     - Finalized: When its finish date passed or professors closed it.
     """
+    # The entry of a course may set fields for all of its problems, e.g. the points of test cases
+    sets_problem_defaults = True
+
     def __init__(self, json_dict: dict, folder: str):
         """ Construct this object getting values from the given dictionary """
         # A table of symbols that maps the material names to their objects

@@ -4,13 +4,15 @@ from flask_babel import lazy_gettext
 
 import vyg
 
-# Text of each warning about the files of a problem (problem_loader.py, and its configuration file,
-# problem_config.py) or of a page (page_loader.py, and its questions, question_reader.py), shown to
-# the professor of the course, and of the changes of a page that affect the answers of the sections
-# that show another version of it (page_changes.py). Their parameters are the name of the file,
-# the field, the number of the test case or of the bank of questions (from 1), the id of the
-# question, its item (question.item), the kind of value expected, the error found, a limit (size,
-# seconds), or the numbers of the sections
+# Text of each warning about the files of a problem (problem_loader.py, its configuration file,
+# problem_config.py, and the fields that the entries of its course and sections in the
+# configuration file of the course set for it, check_defaults() of problem_config.py) or of a page
+# (page_loader.py, and its questions, question_reader.py), shown to the professor of the course,
+# and of the changes of a page that affect the answers of the sections that show another version of
+# it (page_changes.py). Their parameters are the name of the file, the field, the number of the
+# test case or of the bank of questions (from 1), the id of the question, its item (question.item),
+# the kind of value expected, the error found, a limit (size, seconds), the numbers of the
+# sections, or the name of the course or section that set a field for its problems (material)
 WARNING_TEXTS = {
     'anonymous_without_survey': lazy_gettext('The bank of questions %(bank)s: ignored '
         'the option anonymous, which only surveys take, e.g. [questions%%survey%%anonymous]'),
@@ -36,6 +38,12 @@ WARNING_TEXTS = {
         'can run the problem'),
     'invalid_bank_attribute': lazy_gettext('The bank of questions %(bank)s: ignored '
         '%(name)s=%(value)s, which must be %(kind)s'),
+    'invalid_default': lazy_gettext('The configuration file of the course: ignored the field '
+        '%(field)s of %(material)s for its problems, which must be %(kind)s'),
+    'invalid_default_tests': lazy_gettext('The configuration file of the course: ignored the '
+        'fields of tests of %(material)s other than default, and the ones of default other than '
+        'points, hidden, min_threads, max_threads, min_duration, and max_duration, the ones that '
+        'the problems inside it take'),
     'invalid_field': lazy_gettext('%(file)s: ignored the field %(field)s, which must be '
         '%(kind)s'),
     'invalid_field_attribute': lazy_gettext('The question %(question)s: ignored '
@@ -199,6 +207,8 @@ KIND_TEXTS = {
     'attempts': lazy_gettext('an integer from 1 to 10'),
     'count': lazy_gettext('an integer from 0'),
     'date': lazy_gettext('a text or a number of weeks'),
+    'default_tests': lazy_gettext('an object with the fields of the test cases of its problems in '
+        'default, e.g. {"default": {"points": 10}}'),
     # DATE_PATTERN of problems/problem_config.py
     'day': lazy_gettext('a date that exists, written YYYY-MM-DD, e.g. "2026-12-05"'),
     # MAX_DESCRIPTION_LENGTH of problems/problem_config.py

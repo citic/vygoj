@@ -29,7 +29,22 @@ The configuration file of a problem has the fields of the table. Their status te
 
 In the schema, the descriptions of the fields that the judge ignores start with `Pending (` and their issues if they are pending, or with `Metadata:` if they are ignored or unknown; the fields of the judge have descriptions without those starts. Every field is in snake case, as the attributes of `vyg.Problem` and `vyg.TestCase` and the keys of the JSON of the judge.
 
-The scope tells where each field may be written: in the configuration file of the problem (`problem`), in the settings of its test cases (`test case`: in `default` or in the keys of their numbers in `tests`, or in a complete test case of a list of `tests`), or in the entries of the catalog of the course (the configuration file of the root of its repo) for the course and for the sections of its contents that hold the problem (`course`, `section`).
+The scope tells where each field may be written: in the configuration file of the problem (`problem`), in the settings of its test cases (`test case`: in `default` or in the keys of their numbers in `tests`, or in a complete test case of a list of `tests`), or in the entries of the catalog of the course (the configuration file of the root of its repo) for the course and for the sections of its contents that hold the problem (`course`, `section`). A course or section sets a field for every problem inside it, and the nearest value wins whole: the course, its sections from the outer to the inner one, the entry of the problem in the catalog, and the configuration file of the problem. A list replaces the inherited one, and an empty value removes it (`tools: []`). In `tests`, a course or section sets only `default`, with the fields of the test cases whose scope has `course`, which is merged field by field with the `default` of the problem. The judge checks them as the fields of the configuration file of a problem, and the problem page tells its professor the invalid ones, which it skips. For example, in the catalog:
+
+[source,yaml]
+----
+progra2:
+  type: course
+  name: CI0113
+  tools: [lint]                  # every problem of the course
+  tests: {default: {points: 10}}
+  contents:
+    - type: section
+      folder: 5.1-concurrency
+      tools: [helgrind, lint]    # replaces the one of the course
+      min_threads: 2
+      contents: [...]
+----
 
 [cols="2,2,2,2,7"]
 |===
@@ -39,22 +54,22 @@ The scope tells where each field may be written: in the configuration file of th
 |`statement` |problem |text |[blue]#supported# |Statement of the problem, instead of the statement file of its folder.
 |`languages` |course, section, problem |list of texts |[blue]#supported# |Languages that the problem supports, by extension or name, e.g. `[c, cpp]`. The course and the sections that hold the problem in the catalog may set them too, and the judge enables the ones of the course and its sections that the problem has too, or else the ones of the course and its sections, with a warning. Required. {issues}/210[#210] will make them the languages in which the problem was tested, with a warning for professors about the others.
 |`initial_code_for` |problem |object |[blue]#supported# |Initial code of each language, `{language: {file name: code}}`, instead of the `initial/` folder.
-|`min_threads` |problem, test case |integer or `stdin` |[blue]#supported# |Minimum number of threads that a solution must create, or `stdin` if the number is the first value of the standard input. A test case may set its own, an integer.
-|`max_threads` |problem, test case |integer |[blue]#supported# |Maximum number of threads that a solution may create. A test case may set its own.
-|`allow_indeterminism` |problem |text |[blue]#supported# |Outputs that may differ from the expected ones: `none`, or `lines` in any order.
-|`must_contain` |problem |list of texts |[blue]#supported# |Texts that the code of a solution must contain.
-|`min_duration`, `max_duration` |problem, test case |number |[blue]#supported# |Minimum and maximum seconds that each test case must take. A test case may set its own.
-|`max_total_duration` |problem |number |[blue]#supported# |Maximum seconds that all the test cases together may take.
-|`max_output_size` |problem |number |[blue]#supported# |Maximum bytes of the outputs of a test case.
-|`tools` |problem |list of texts, or text |[blue]#supported# |Tools that check the solutions: the sanitizers `asan`, `tsan`, and `ubsan`, the tools of Valgrind `memcheck` and `helgrind`, and the linter `lint`.
-|`min_solution_tests` |problem |integer |[blue]#supported# |Test cases that each student must write, with their expected output or error, different from the visible test cases of the problem: each one that their solution passes adds `solution_test_points` to the problem, and each one that fails takes one off, down to none. 0 by default.
-|`max_solution_tests` |problem |integer |[blue]#supported# |Most test cases that each student may write. By default, and at most, the limit of the judge (`MAX_SOLUTION_TESTS`, 32 by default). 0 compares none: students write only the arguments and input of theirs, up to that limit, and run them without expected output nor error.
-|`solution_test_points` |problem |number |[blue]#supported# |Points of each test case that students must write. By default, the points of the `default` test case of `tests`, or 1.
-|`tests` |problem |list or object |[blue]#supported# |A list of complete test cases, which replace the files of the `tests` folder, or an object with fields of those files: `default` for all of them, and the numbers of test cases as integer ranges for their own, e.g. `"004"` for `input004.txt`, or `"2,4,10:15,20:"`. A test case takes the fields of `default`, and then the ones of each key that has its number, in the order of the file, so the last one wins.
+|`min_threads` |course, section, problem, test case |integer or `stdin` |[blue]#supported# |Minimum number of threads that a solution must create, or `stdin` if the number is the first value of the standard input. A test case may set its own, an integer.
+|`max_threads` |course, section, problem, test case |integer |[blue]#supported# |Maximum number of threads that a solution may create. A test case may set its own.
+|`allow_indeterminism` |course, section, problem |text |[blue]#supported# |Outputs that may differ from the expected ones: `none`, or `lines` in any order.
+|`must_contain` |course, section, problem |list of texts |[blue]#supported# |Texts that the code of a solution must contain.
+|`min_duration`, `max_duration` |course, section, problem, test case |number |[blue]#supported# |Minimum and maximum seconds that each test case must take. A test case may set its own.
+|`max_total_duration` |course, section, problem |number |[blue]#supported# |Maximum seconds that all the test cases together may take.
+|`max_output_size` |course, section, problem |number |[blue]#supported# |Maximum bytes of the outputs of a test case.
+|`tools` |course, section, problem |list of texts, or text |[blue]#supported# |Tools that check the solutions: the sanitizers `asan`, `tsan`, and `ubsan`, the tools of Valgrind `memcheck` and `helgrind`, and the linter `lint`.
+|`min_solution_tests` |course, section, problem |integer |[blue]#supported# |Test cases that each student must write, with their expected output or error, different from the visible test cases of the problem: each one that their solution passes adds `solution_test_points` to the problem, and each one that fails takes one off, down to none. 0 by default.
+|`max_solution_tests` |course, section, problem |integer |[blue]#supported# |Most test cases that each student may write. By default, and at most, the limit of the judge (`MAX_SOLUTION_TESTS`, 32 by default). 0 compares none: students write only the arguments and input of theirs, up to that limit, and run them without expected output nor error.
+|`solution_test_points` |course, section, problem |number |[blue]#supported# |Points of each test case that students must write. By default, the points of the `default` test case of `tests`, or 1.
+|`tests` |course, section, problem |list or object |[blue]#supported# |A list of complete test cases, which replace the files of the `tests` folder, or an object with fields of those files: `default` for all of them, and the numbers of test cases as integer ranges for their own, e.g. `"004"` for `input004.txt`, or `"2,4,10:15,20:"`. A test case takes the fields of `default`, and then the ones of each key that has its number, in the order of the file, so the last one wins. A course or section sets only `default`, for the test cases of the files of its problems.
 |`args` |test case |text |[blue]#supported# |Command line arguments, split as a shell does.
 |`stdin`, `stdout`, `stderr` |test case |text |[blue]#supported# |Standard input, and expected standard output and error.
-|`points` |test case |number |[blue]#supported# |Points of the test case, 1 by default.
-|`hidden` |test case |boolean |[blue]#supported# |Whether students cannot see the test case.
+|`points` |course, section, test case |number |[blue]#supported# |Points of the test case, 1 by default.
+|`hidden` |course, section, test case |boolean |[blue]#supported# |Whether students cannot see the test case.
 |`start`, `finish` |problem |text or number |[darkorange]#pending# {issues}/47[#47] |Dates when the problem opens and closes: a date, or a number of weeks from the start of the section. The judge checks them, but does not apply them yet.
 |`overdue_policy` |problem |text |[darkorange]#pending# {issues}/47[#47] |What happens to the problem after its `finish` date: `hidden`, `disabled` (the default), or `half` of its points. The judge checks it, but does not apply it yet.
 |`weight` |problem |number |[darkorange]#pending# {issues}/47[#47] |Weight of the problem in the grade. The judge checks it, but does not use it yet: the progress weighs the points of the test cases.

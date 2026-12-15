@@ -1,7 +1,8 @@
 """ Base class of all educational materials """
+import copy
 from abc import ABC as abstract
 
-from vyg.constants import LANGUAGE_NAMES
+from vyg.constants import INHERITED_FIELDS, INHERITED_TEST_FIELDS, LANGUAGE_NAMES
 
 
 class Material(abstract):
@@ -10,6 +11,9 @@ class Material(abstract):
     """
     # Classes that create() instantiates for each value of the 'type' field in JSON contents
     _subclasses = {}
+    # True in the materials whose entries may set fields for the problems inside them
+    # (problem_defaults()): courses and sections
+    sets_problem_defaults = False
 
     def __init_subclass__(cls, material_type: str = '', **kwargs):
         """ Register the subclasses that declare their material_type, e.g:
@@ -68,6 +72,12 @@ class Material(abstract):
         # their values, as (code, parameters). Only its professor is told. Private, so it is not
         # serialized: students and backends do not get it
         self._warnings = []
+        # Fields that the problems inside this material take unless they set their own, from its
+        # entry: INHERITED_FIELDS, and the ones of INHERITED_TEST_FIELDS of tests.default in
+        # 'tests'. They are read before the contents, which take them when they are loaded. The
+        # frontend checks them before (parse_courses() of frontend/src/courses/repo_course.py)
+        self._problem_defaults = (Material.read_problem_defaults(json_dict)
+            if self.sets_problem_defaults else {})
         # Materials can be nested, so a material can have a list of contents. Load them
         self.contents = []
         # Notice parent is not used for child materials, because self is the parent for them
@@ -78,6 +88,32 @@ class Material(abstract):
         calls it before it registers the material by name in its course, so subclasses that
         override it read the entry, not their own attributes, which are not set yet """
         return json_dict.get('folder', '')
+
+    @staticmethod
+    def read_problem_defaults(json_dict: dict) -> dict:
+        """ Return the fields of the entry of a course or section that its problems take, e.g.
+        {'tools': 'lint', 'tests': {'points': 10}} for
+        {'tools': 'lint', 'tests': {'default': {'points': 10}}} """
+        defaults = {field: json_dict[field] for field in INHERITED_FIELDS if field in json_dict}
+        tests = json_dict.get('tests')
+        default_test = tests.get('default') if isinstance(tests, dict) else None
+        if isinstance(default_test, dict):
+            defaults['tests'] = {field: value for field, value in default_test.items()
+                if field in INHERITED_TEST_FIELDS}
+        return defaults
+
+    def problem_defaults(self) -> dict:
+        """ Return a copy of the fields that the problems inside this material take unless they
+        set their own: the ones of its entry and of the entries of the materials that contain it,
+        the nearest one first, so a section replaces the values of its course, and a list replaces
+        the inherited one whole. The fields of the test cases of files ('tests') are merged field
+        by field """
+        defaults = self._parent.problem_defaults() if self._parent else {}
+        tests = {**defaults.get('tests', {}), **self._problem_defaults.get('tests', {})}
+        defaults.update(copy.deepcopy(self._problem_defaults))
+        if tests:
+            defaults['tests'] = tests
+        return defaults
 
     def load(self, contents: list):
         """ Load the contents of this material that are also materials. """

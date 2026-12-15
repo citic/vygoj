@@ -48,7 +48,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
     hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
     turn the configuration file of a clone into rows after each clone or pull (see "Professor
-    repositories and courses" in `design/readme.adoc`).
+    repositories and courses" in `design/readme.adoc`). `parse_courses()` first checks the fields
+    that the entries of courses and sections set for their problems (`check_course_defaults()`),
+    and keeps their warnings in those materials (see "Fields for the problems of a course").
   - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
     duration, weeks, optional year, term, dates, institution, campus and its code, number,
     modality, enrollment methods and password hash, cost, and the commit that it shows),
@@ -93,9 +95,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     of `vyg.Problem`, also its information (`INFO_FIELDS` and `INFO_TEST_FIELDS`: authors,
     concepts, dates, times, and the difficulty and description of test cases, which the backend
     never gets), settings of the test cases of files, and languages, combined with the ones of
-    the course by `ProblemLoader.choose_languages()`. The problem page shows the warnings
-    (`Material.get_warnings()`) only to the professor who owns the repo. A change of its fields
-    changes `tools/schemas/problem.schema.json` too (`tests/test_schemas.py`).
+    the course by `ProblemLoader.choose_languages()`, and `check_defaults()`, the same checks of
+    the fields that courses and sections set for their problems (`vyg.INHERITED_FIELDS`, which
+    `vyg.Problem` takes under its own, and `tests.default`, which `ProblemConfig` puts under the
+    one of its file). The problem page shows the warnings (`Material.get_warnings()`, also the
+    ones of its course and sections, `add_catalog_warnings()`) only to the professor who owns the
+    repo. A change of its fields changes `tools/schemas/problem.schema.json` too
+    (`tests/test_schemas.py`).
   - `problem_info.py`: `ProblemInfoController`, the information of a problem for the side panel
     (`GET /problem/<course>/<problem>/info`, an HTML fragment of `templates/problem_info.html`
     with its facts and a table of its test cases), with its values checked again, and the

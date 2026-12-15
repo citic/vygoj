@@ -48,6 +48,15 @@ SOLUTION_EXTENSIONS = {
 # Fields of the test cases that students write: arguments, input, and expected output and standard
 # error. They give no points, and their outputs are compared only if they have an expected one
 SOLUTION_TEST_FIELDS = ('args', 'stdin', 'stdout', 'stderr')
+# Fields of the problems that the entries of a course and of its sections in the catalog may set
+# for every problem inside them, which a problem replaces with its own (Material.problem_defaults())
+INHERITED_FIELDS = ('min_duration', 'max_duration', 'max_total_duration', 'max_output_size',
+    'tools', 'min_threads', 'max_threads', 'allow_indeterminism', 'must_contain',
+    'min_solution_tests', 'max_solution_tests', 'solution_test_points')
+# Fields of the test cases of files that those entries may set in tests.default, as the
+# configuration file of a problem does for its own (merged field by field with it)
+INHERITED_TEST_FIELDS = ('points', 'hidden', 'min_threads', 'max_threads', 'min_duration',
+    'max_duration')
 # Most levels of arrays and objects of the JSON of other processes (from_json()), far more than
 # their data have (e.g. 8 in the configuration file of a course repo with sections), so code that
 # walks the values recursively, copies them, or compares them never runs out of stack

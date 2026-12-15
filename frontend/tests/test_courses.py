@@ -220,6 +220,14 @@ def test_points_of_the_problems(client, professor, course_repo):
     page = client.get('/course/CI0112')
     assert support.cells(page, 'points') == ['', '6.5', '0', '1', '']
     assert course_points(page) == '0/7.5 points'
+    points, loaded = counted_points()
+    # The page of the course has no questions
+    assert points == { **{ problem.name: problem.calculate_total_points()
+        for problem in loaded }, 'cursors': 0 }
+
+def counted_points() -> tuple:
+    """ Return the points of the materials of the sample course that its page counts, without
+    loading its problems, and its problems loaded as their pages load them """
     with app.test_request_context():
         MaterialCache.clear()
         course = CourseController.load_course(repo_course())
@@ -227,9 +235,7 @@ def test_points_of_the_problems(client, professor, course_repo):
         problems = [problem for _, problem in CourseController.list_materials(course.contents)
             if problem.type == "problem"]
         assert all(MaterialCache.get(problem) is None for problem in problems)
-        # The page of the course has no questions
-        assert points == { **{ problem.name: ProblemLoader.load(problem).calculate_total_points()
-            for problem in problems }, 'cursors': 0 }
+        return points, [ProblemLoader.load(problem) for problem in problems]
 
 def test_points_are_counted_with_three_git_processes(course_repo, monkeypatch):
     """ The points of the problems of a course are counted with three git processes in all, not

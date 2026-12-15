@@ -16,6 +16,7 @@ import datetime
 
 import vyg
 from db import db
+from problems.problem_config import check_defaults
 from repos.professor_repo import ProfessorRepo
 from repos.student_repo import NAME_PATTERN
 
@@ -69,15 +70,49 @@ class RepoCourse(db.Model):
         """ True if the course is in a repo of the user """
         return self.repo.user_id == user_id
 
+def check_course_defaults(contents: dict) -> list:
+    """ Check the fields that the entries of a course of the catalog and of its sections set for
+    the problems inside them (check_defaults() of problems/problem_config.py), removing the invalid
+    ones from the entries. Return their warnings as (path, code, parameters), where path has the
+    positions of the entry in the contents of the entries that have it, e.g. (0, 2) for the third
+    entry of the first section of the course """
+    warnings = []
+    # Walked without recursion, so a deep catalog never runs out of stack
+    pending = [((), contents)]
+    while pending:
+        path, entry = pending.pop()
+        if not isinstance(entry, dict):
+            continue
+        if not path or entry.get('type') in ('section', '_section'):
+            warnings += [(path, code, params) for code, params in check_defaults(entry)]
+        children = entry.get('contents')
+        if isinstance(children, list):
+            pending += [(path + (index,), child) for index, child in enumerate(children)]
+    return warnings
+
+def add_warnings(course: vyg.Course, warnings: list):
+    """ Add the warnings of check_course_defaults() to the materials of their entries, which the
+    problem loader adds to the problems inside them """
+    for path, code, params in warnings:
+        material = course
+        # Material.load() makes a material of each entry of the contents, in their order
+        for index in path:
+            material = material.contents[index]
+        material.add_warning(code, params)
+
 def parse_courses(catalog: dict, folder: str) -> tuple:
     """ Return the valid courses of the catalog of a repo (the object of its configuration file),
     with the files in the folder, as {name: vyg.Course}, and the number of courses that are not
     valid: their contents are not a valid tree of materials, or their names are not valid or
-    repeated """
+    repeated. The fields that the entries of the courses and sections set for their problems are
+    checked first, and the invalid ones are removed from the catalog, with a warning for the
+    professor in the problems inside them """
     courses, invalid = {}, 0
     for contents in catalog.values():
         try:
+            warnings = check_course_defaults(contents)
             course = vyg.Course(contents, folder)
+            add_warnings(course, warnings)
         # Repos are written by professors, so any error of their contents skips the course, never
         # the others nor the job
         except Exception: # pylint: disable=broad-exception-caught

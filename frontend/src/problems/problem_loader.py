@@ -109,6 +109,7 @@ class ProblemLoader:
     def load_folder(problem: vyg.Problem):
         """ Load problem data from its folder, in the version of its course. Only load() calls it,
         on a copy that no other thread sees until it is loaded. Raise GitError if git fails """
+        ProblemLoader.add_catalog_warnings(problem)
         path = material_path(problem)
         if path is not None:
             folder = MaterialFolder(problem, course_tree(problem.get_course()), path)
@@ -128,7 +129,8 @@ class ProblemLoader:
         else:
             logger.warning('problem %s: folder out of its course repo', problem.name)
             # The catalog of the course may set them, unchecked
-            ProblemLoader.choose_solution_tests(problem, ProblemConfig(None), bool(problem.tests))
+            ProblemLoader.choose_solution_tests(problem, ProblemConfig(None,
+                problem.default_test()), bool(problem.tests))
         # Runs, grades, and student repos keep problems by name, so its professor is told that
         # students cannot run it (problem_error() of problem_controller.py)
         if not NAME_PATTERN.fullmatch(problem.name):
@@ -140,6 +142,20 @@ class ProblemLoader:
         problem.statement_title, statement = take_title(problem.statement)
         problem.statement = renumber_headings(statement)
         problem.folder_loaded = True
+
+    @staticmethod
+    def add_catalog_warnings(problem: vyg.Problem):
+        """ Add to the problem the warnings of the entries of its course and sections in the
+        catalog, about the fields that they set for their problems (parse_courses() of
+        courses/repo_course.py), from the course """
+        ancestors = []
+        parent = problem.get_parent()
+        while parent:
+            ancestors.append(parent)
+            parent = parent.get_parent()
+        for material in reversed(ancestors):
+            for code, params in material.get_warnings():
+                problem.add_warning(code, params)
 
     @staticmethod
     def page_url(problem: vyg.Problem) -> str:
@@ -154,7 +170,7 @@ class ProblemLoader:
         any, and return the file, with the settings of its test cases and its warnings. A file
         that cannot be read is skipped with a warning, so a mistake of the professor does not break
         the page """
-        config = ProblemConfig(folder.tree)
+        config = ProblemConfig(folder.tree, problem.default_test())
         try:
             fields = config.load(folder.path)
             if fields:
@@ -346,29 +362,35 @@ class ProblemLoader:
     def choose_solution_tests(problem: vyg.Problem, config: ProblemConfig, has_tests: bool):
         """ Set the effective number of test cases that the students of the problem must write
         (min_solution_tests) and may write (max_solution_tests), and the points of each required one
-        (solution_test_points), with a warning in the configuration file for the values that cannot
-        be used: students may write up to MAX_SOLUTION_TESTS, the default, they must write no more
-        than they may, and only in problems with test cases (has_tests), whose page has the
-        buttons of their test cases. A max_solution_tests of 0 stays: students only run inputs,
-        which the judge does not compare, and must write none. The points are by default the ones
-        of the default test case of the problem, if more than 0, or else DEFAULT_TEST_POINTS """
-        # The catalog of the course may set them too, without the checks of the configuration file
+        (solution_test_points), adjusting the values that cannot be used: students may write up to
+        MAX_SOLUTION_TESTS, the default, they must write no more than they may, and only in
+        problems with test cases (has_tests), whose page has the buttons of their test cases. The
+        configuration file gets a warning for the values of the problem, not for the ones that it
+        inherits from its course or sections, which are meant for many problems. A
+        max_solution_tests of 0 stays: students only run inputs, which the judge does not compare,
+        and must write none. The points are by default the ones of the default test case of the
+        problem, if more than 0, or else DEFAULT_TEST_POINTS """
+        # The entry of the problem in the catalog may set them too, without the checks of the
+        # configuration file
         for field, missing in SOLUTION_TEST_FIELDS.items():
             value = getattr(problem, field)
             if value is not None and not is_valid(field, value):
                 setattr(problem, field, missing)
+        def adjust(field: str, value: int, code: str, **params):
+            """ Set the field to the value, with a warning of the code if it is not inherited """
+            if not problem.is_inherited(field):
+                config.warn(code, **params)
+            setattr(problem, field, value)
         limit = app.config['MAX_SOLUTION_TESTS']
         if problem.max_solution_tests is None:
             problem.max_solution_tests = limit
         elif problem.max_solution_tests > limit:
-            config.warn('too_many_solution_tests', count=limit)
-            problem.max_solution_tests = limit
+            adjust('max_solution_tests', limit, 'too_many_solution_tests', count=limit)
         if problem.min_solution_tests and not has_tests:
-            config.warn('solution_tests_without_tests')
-            problem.min_solution_tests = 0
+            adjust('min_solution_tests', 0, 'solution_tests_without_tests')
         if problem.min_solution_tests > problem.max_solution_tests:
-            config.warn('required_solution_tests', count=problem.max_solution_tests)
-            problem.min_solution_tests = problem.max_solution_tests
+            adjust('min_solution_tests', problem.max_solution_tests, 'required_solution_tests',
+                count=problem.max_solution_tests)
         if not problem.solution_test_points:
             default = config.test_settings.get(DEFAULT_TEST, {}).get('points', 0)
             problem.solution_test_points = default if default > 0 else DEFAULT_TEST_POINTS
