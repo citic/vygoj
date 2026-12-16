@@ -12,6 +12,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `data-storage-owner` of `<html>`), before any other script reads it: a classic script in the
   head of the pages of logged users, so it runs before their modules (see "Data in the browser"
   in `design/readme.adoc`).
+- `js/session-activity.js`: imported by `site.js`, it tells the server that the user is active in
+  a page of a logged user (keys, clicks, the wheel, touches), at most every
+  `data-activity-interval` seconds of the `#session_ended` notice of `base.html`, so a session
+  that is not trusted does not end while the user types without requests, and shows the notice
+  with a link to log in again when the session ended (see "Sessions" in `design/readme.adoc`).
 - `js/filter.js`: searches that filter the rows of a list in the page, without asking the server.
 - `js/paged-list.js`: `PagedList`, the items of a list in the page that a search filters and splits
   in pages, without asking the server (the lists of courses of the home page and their sections).

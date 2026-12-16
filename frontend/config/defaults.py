@@ -171,6 +171,11 @@ MAX_MEDIA_FILE_SIZE = 16 * 1024 * 1024
 # any user, so it must be set in config.py: the frontend refuses to start without it or with fewer
 # than 32 characters. make config adds a random one to config.py
 SECRET_KEY = ''
+# Minutes without activity of the user after which a session ends, unless the user trusts its
+# computer in their preferences (a personal device): then it ends after TRUSTED_SESSION_DAYS days
+# without use, also after the browser closes. Integers greater than 0
+SESSION_IDLE_MINUTES = 30
+TRUSTED_SESSION_DAYS = 30
 # Number of reverse proxies (e.g. Apache, see readme.adoc) between clients and this server. Login
 # limits and logs use the address of the client, which proxies send in X-Forwarded-For. Use 0 if
 # clients connect directly, otherwise they could fake that header to avoid the limits

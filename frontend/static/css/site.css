@@ -917,10 +917,17 @@ html:has(.workspace > .side_panel[data-position="bottom"]:not([hidden])) {
 }
 
 /* Messages of the server (flask.flash), each one with the color of its category and a button
-   that closes it */
+   that closes it. The notice of a session that ended (session-activity.js) stays at the top of the
+   window, so a user who works far below sees it */
 .flash_messages {
   list-style: none;
   padding: 0;
+
+  &#session_ended {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
 
   & li {
     display: flex;
@@ -946,6 +953,12 @@ html:has(.workspace > .side_panel[data-position="bottom"]:not([hidden])) {
   & p {
     flex: 1 1 auto;
     margin: 0;
+  }
+
+  /* Links in the text of the messages, e.g. the one to log in again, underlined in its color */
+  & p a {
+    color: inherit;
+    text-decoration: underline;
   }
 
   & button {

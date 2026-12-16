@@ -71,6 +71,14 @@
         panel sticks in it while the page scrolls (site.css, side-panel.css) #}
     <div class="workspace">
       <div class="page_content">
+{%- if session.user %}
+        {#- session-activity.js tells the server that the user is active in the page, every
+            data-activity-interval seconds at most, and shows this notice when the session ended,
+            with a link to the login that comes back to this page #}
+        <ul class="flash_messages" id="session_ended" data-activity-url="{{ url_for('user_session_activity') }}" data-activity-interval="{{ activity_interval() }}" data-csrf-token="{{ csrf_token() }}" hidden>
+          <li data-category="warning"><p>{{ _('Your session ended.') }} <a href="{{ url_for('user') }}">{{ _('Log in again') }}</a></p></li>
+        </ul>
+{%- endif %}
 {%- with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
         <ul class="flash_messages">

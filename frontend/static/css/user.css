@@ -55,16 +55,20 @@
   & .session_actions {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
     align-items: center;
     gap: 0.5rem 1rem;
+    margin-bottom: 0;
+  }
+
+  & #end_other_sessions {
+    margin-inline-start: auto;
   }
 
   & table {
     width: 100%;
   }
 
-  & .this_device {
+  & .notes {
     color: var(--label-color);
   }
 

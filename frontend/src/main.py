@@ -1,4 +1,5 @@
 """ Start frontend execution """
+import datetime
 import os
 import re
 import flask
@@ -33,7 +34,8 @@ from settings import (SettingsError, config_file as settings_file, load_settings
 from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
-from user_sessions import SessionController
+from user_sessions import SessionController, activity_interval
+from user_sessions import check_config as check_session_config
 from db import db
 from activity_log import LogController, log_event
 
@@ -56,8 +58,9 @@ app.jinja_env.globals.update(SECTION_DURATIONS=DURATIONS, SECTION_MODALITIES=MOD
 # Grades and progress take the color of their level (data-grade-level of site.css)
 app.jinja_env.globals.update(grade_level=grade_level)
 # The pages of a logged user tell the owner of the data that they keep in the browser
-# (data-storage-owner of base.html, browser_storage.py)
-app.jinja_env.globals.update(storage_owner=storage_owner)
+# (data-storage-owner of base.html, browser_storage.py), and how often they tell the activity of
+# the user (user_sessions.py)
+app.jinja_env.globals.update(storage_owner=storage_owner, activity_interval=activity_interval)
 
 # The footer of every page shows the version of the frontend (e.g. '0.2.0') and its commit (e.g.
 # 'ce271b1 2026-11-23'), which the make rules that run the server set (APP_VERSION and APP_COMMIT
@@ -158,6 +161,12 @@ Limits.check_config(app.config)
 check_repo_config(app.config)
 # Invalid limits of the runs of users would fail every run, or let users take the backends
 check_runs_config(app.config)
+# Invalid durations of the sessions would end them at once, or never. The cookie of a trusted
+# session lasts as long as it may go without use (user_sessions.py), and the others end with the
+# browser. Flask also refuses the cookies signed before that time
+check_session_config(app.config)
+app.config['PERMANENT_SESSION_LIFETIME'] = datetime.timedelta(
+    days=app.config['TRUSTED_SESSION_DAYS'])
 
 # Behind a reverse proxy, every request comes from the address of the proxy, which adds the address
 # of the client to the X-Forwarded-For header. TRUSTED_PROXIES is the number of proxies that add
@@ -424,6 +433,16 @@ def end_user_session(session_id):
 def end_other_user_sessions():
     """ User ends every session of theirs but this one """
     return SessionController.end_others()
+
+@app.route('/user/session/trust', methods=['POST'])
+def trust_user_session():
+    """ User trusts the computer of this session or not """
+    return SessionController.trust()
+
+@app.route('/user/session/active', methods=['POST'])
+def user_session_activity():
+    """ A page tells that the user is active in it, so the session does not end """
+    return SessionController.active()
 
 @app.route('/user/repo')
 def get_repo():

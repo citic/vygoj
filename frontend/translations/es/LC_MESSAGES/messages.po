@@ -337,6 +337,18 @@ msgstr "Un número, p. ej. 3.14 o 3,14"
 msgid "A section number is repeated."
 msgstr "Un número de grupo está repetido."
 
+#, python-format
+msgid ""
+"A trusted computer stays logged in until you log out, also after closing "
+"the browser, or until %(days)d days without use. Do not trust a shared "
+"computer, e.g. in a lab: there, the session ends after %(minutes)d "
+"minutes without activity."
+msgstr ""
+"Una computadora de confianza mantiene la sesión abierta hasta que usted "
+"salga, también después de cerrar el navegador, o hasta %(days)d días sin "
+"uso. No confíe en una computadora compartida, p. ej. en un laboratorio: "
+"ahí, la sesión se cierra después de %(minutes)d minutos sin actividad."
+
 msgid "Account"
 msgstr "Cuenta"
 
@@ -875,7 +887,9 @@ msgid "End the session of %(browser)s? It will have to log in again."
 msgstr "¿Cerrar la sesión de %(browser)s? Tendrá que ingresar de nuevo."
 
 msgid "End your sessions in the other browsers? They will have to log in again."
-msgstr "¿Cerrar sus sesiones en los otros navegadores? Tendrán que ingresar de nuevo."
+msgstr ""
+"¿Cerrar sus sesiones en los otros navegadores? Tendrán que ingresar de "
+"nuevo."
 
 msgid "Enroll"
 msgstr "Matricular"
@@ -1001,6 +1015,9 @@ msgstr "Ocultar la contraseña"
 
 msgid "Home"
 msgstr "Inicio"
+
+msgid "I trust this computer (it is my personal device)"
+msgstr "Confío en esta computadora (es mi dispositivo personal)"
 
 msgid "Import"
 msgstr "Importar"
@@ -1204,6 +1221,9 @@ msgstr "Cargando..."
 
 msgid "Loading…"
 msgstr "Cargando…"
+
+msgid "Log in again"
+msgstr "Ingrese de nuevo"
 
 msgid "Log in to open this page."
 msgstr "Inicie sesión para abrir esta página."
@@ -2354,7 +2374,9 @@ msgid "The origin was up to date on %(time)s."
 msgstr "El origen estaba actualizado el %(time)s."
 
 msgid "The other sessions ended. Their browsers will have to log in again."
-msgstr "Las otras sesiones se cerraron. Sus navegadores tendrán que ingresar de nuevo."
+msgstr ""
+"Las otras sesiones se cerraron. Sus navegadores tendrán que ingresar de "
+"nuevo."
 
 msgid "The panel could not be loaded. Try again later."
 msgstr "No se pudo cargar el panel. Intente de nuevo más tarde."
@@ -2718,6 +2740,15 @@ msgstr ""
 msgid "This attempt was already answered: reload the page."
 msgstr "Este intento ya se respondió: recargue la página."
 
+#, python-format
+msgid "This computer will log out after %(minutes)d minutes without activity."
+msgstr ""
+"Esta computadora cerrará la sesión después de %(minutes)d minutos sin "
+"actividad."
+
+msgid "This computer will stay logged in."
+msgstr "Esta computadora mantendrá la sesión abierta."
+
 msgid ""
 "This problem cannot be run because its files exceed the limits of the "
 "judge"
@@ -3068,6 +3099,21 @@ msgstr "Su contraseña cambió. Ingrese con la nueva."
 msgid "Your previous run has not finished yet. Wait for its result."
 msgstr "Su ejecución anterior aún no ha terminado. Espere su resultado."
 
+#, python-format
+msgid "Your session ended after %(days)d days without use. Log in again."
+msgstr "Su sesión se cerró después de %(days)d días sin uso. Ingrese de nuevo."
+
+#, python-format
+msgid ""
+"Your session ended after %(minutes)d minutes without activity. Log in "
+"again."
+msgstr ""
+"Su sesión se cerró después de %(minutes)d minutos sin actividad. Ingrese "
+"de nuevo."
+
+msgid "Your session ended."
+msgstr "Su sesión se cerró."
+
 msgid ""
 "Your session expired or the request was not valid. Reload the page and "
 "try again."
@@ -3397,6 +3443,9 @@ msgstr "este dispositivo"
 
 msgid "true or false"
 msgstr "true o false"
+
+msgid "trusted"
+msgstr "de confianza"
 
 msgid "wait a minute after the last request, and try again"
 msgstr "espere un minuto después de la última solicitud e intente de nuevo"

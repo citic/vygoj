@@ -12,7 +12,9 @@ import pytest
 import conftest
 import support
 from db import db
-from user_sessions import ACTIVITY_RESOLUTION, MAX_SESSIONS_PER_USER, UserSession
+from settings import SettingsError
+from user_sessions import (ACTIVITY_RESOLUTION, MAX_SESSIONS_PER_USER, UserSession,
+    activity_interval, check_config)
 from users import LOGIN_WINDOW, MAX_FAILURES_PER_ADDRESS, MAX_FAILURES_PER_USER, LoginAttempt, User
 
 def log_in(client, username: str, password: str, next_url: str = None, address: str = None):
@@ -330,7 +332,7 @@ def test_preferences_list_the_sessions(client, student):
     page = client.get('/user').text
     assert page.count('<tr aria-current') == 1 and '(this device)' in page
     assert re.search(r'<tr aria-current="?true"?>\s*<th scope="?row"?>Unknown browser\s*'
-        r'<small class="?this_device"?>\(this device\)', page)
+        r'<small class="?notes"?>\(this device\)', page)
     assert f'/user/session/{other_id}/end' in page and f'/user/session/{this_id}/end' not in page
     assert re.search(r'id="?end_other_sessions"?[^>]*>', page)[0].count('disabled') == 0
 
@@ -393,6 +395,142 @@ def test_activity_of_sessions(client, student, backend):
     assert after > before
     client.get('/user')
     assert sessions_of(student.username)[0].last_active == after
+
+def idle_limit() -> datetime.timedelta:
+    """ Return the time without activity after which a session that is not trusted ends """
+    return datetime.timedelta(minutes=conftest.app.config['SESSION_IDLE_MINUTES'])
+
+def trusted_limit() -> datetime.timedelta:
+    """ Return the time without use after which a trusted session ends """
+    return datetime.timedelta(days=conftest.app.config['TRUSTED_SESSION_DAYS'])
+
+def session_cookie(response) -> str:
+    """ Return the session cookie that the response sets """
+    name = conftest.app.config['SESSION_COOKIE_NAME']
+    return next(cookie for cookie in response.headers.getlist('Set-Cookie')
+        if cookie.startswith(f'{name}='))
+
+def trust(client, trusted: bool):
+    """ Send the form that trusts the computer of the session of the client or not, and return
+    the response """
+    return client.post('/user/session/trust', data={ 'trusted': 'y' } if trusted else {})
+
+def test_idle_sessions_end(client, student, log_events):
+    """ A session that is not trusted ends after SESSION_IDLE_MINUTES without activity, and
+    keeps the data of the pages in the browser, so the user who logs in again finds their code """
+    session_id = client.login(student)
+    age_session(session_id, idle_limit() - ACTIVITY_RESOLUTION)
+    assert client.get('/').status_code == 200 and session_user(client)
+    age_session(session_id, idle_limit() + ACTIVITY_RESOLUTION)
+    response = client.get('/')
+    assert response.status_code == 200 and session_user(client) is None
+    assert 'Your session ended after 30 minutes without activity' in response.text
+    assert 'Clear-Site-Data' not in response.headers
+    assert log_events('logout')[-1]['data'] == { 'reason': 'idle' }
+    assert not sessions_of(student.username)
+
+def test_trusted_sessions(client, student, log_events):
+    """ A user trusts the computer of the session in the preferences: its cookie lasts after the
+    browser closes, and the session after SESSION_IDLE_MINUTES without activity, until
+    TRUSTED_SESSION_DAYS without use """
+    session_id = client.login(student)
+    response = trust(client, True)
+    assert response.status_code == 302 and 'Expires=' in session_cookie(response)
+    assert ('success', 'This computer will stay logged in.') in client.flashes()
+    assert log_events('session_trust')[-1]['data'] == { 'trusted': True }
+    assert sessions_of(student.username)[0].trusted
+    assert re.search(r'<input[^>]*id="?trusted"?[^>]* checked', client.get('/user').text)
+    age_session(session_id, idle_limit() * 2)
+    response = client.get('/')
+    assert session_user(client) and 'Expires=' in session_cookie(response)
+    age_session(session_id, trusted_limit() + ACTIVITY_RESOLUTION)
+    response = client.get('/')
+    assert session_user(client) is None
+    assert 'Your session ended after 30 days without use' in response.text
+    assert log_events('logout')[-1]['data'] == { 'reason': 'idle' }
+
+def test_untrusted_sessions(client, student, log_events):
+    """ A user stops trusting the computer of the session: its cookie ends with the browser, and
+    the session after SESSION_IDLE_MINUTES without activity """
+    session_id = client.login(student)
+    trust(client, True)
+    response = trust(client, False)
+    assert response.status_code == 302 and 'Expires=' not in session_cookie(response)
+    assert ('success', 'This computer will log out after 30 minutes without activity.') in (
+        client.flashes())
+    assert log_events('session_trust')[-1]['data'] == { 'trusted': False }
+    assert not sessions_of(student.username)[0].trusted
+    age_session(session_id, idle_limit() + ACTIVITY_RESOLUTION)
+    client.get('/')
+    assert session_user(client) is None
+
+def test_logins_are_not_trusted(client, student):
+    """ A login after a trusted session in the same browser is not trusted """
+    client.login(student)
+    trust(client, True)
+    client.post('/logout')
+    response = log_in(client, student.username, student.password)
+    assert 'Expires=' not in session_cookie(response)
+    assert not sessions_of(student.username)[0].trusted
+
+def test_idle_sessions_are_not_listed(client, student):
+    """ The preferences do not list the sessions that ended for lack of activity, and the next
+    login of the user deletes them """
+    other = conftest.app.test_client()
+    other_id = other.login(student)
+    client.login(student)
+    age_session(other_id, idle_limit() + ACTIVITY_RESOLUTION)
+    page = client.get('/user').text
+    assert f'/user/session/{other_id}/end' not in page
+    assert 'disabled' in re.search(r'id="?end_other_sessions"?[^>]*>', page)[0]
+    log_in(conftest.app.test_client(), student.username, student.password)
+    with conftest.app.app_context():
+        assert not db.session.get(UserSession, other_id)
+
+def test_activity_signal(client, student):
+    """ The pages of a logged user tell the server that the user is active in them, which keeps
+    the session, and are told when it ended """
+    assert client.post('/user/session/active', json={}).status_code == 401
+    session_id = client.login(student)
+    page = client.get('/').text
+    assert re.search(r'id="?session_ended"? data-activity-url="?/user/session/active"? '
+        r'data-activity-interval="?300"?', page)
+    age_session(session_id, idle_limit() - ACTIVITY_RESOLUTION)
+    assert client.post('/user/session/active', json={}).status_code == 204
+    assert sessions_of(student.username)[0].last_active > LoginAttempt.now() - ACTIVITY_RESOLUTION
+    age_session(session_id, idle_limit() + ACTIVITY_RESOLUTION)
+    response = client.post('/user/session/active', json={})
+    assert response.status_code == 401 and response.json == { 'error': 'Your session ended.' }
+
+def test_status_does_not_keep_sessions(client, student, backend):
+    """ The status of the backends, which the pages ask for by themselves, does not keep a
+    session that is not trusted, e.g. a page forgotten open in a computer lab """
+    assert backend
+    session_id = client.login(student)
+    age_session(session_id, idle_limit() - ACTIVITY_RESOLUTION)
+    client.get('/status')
+    age_session(session_id, idle_limit() + ACTIVITY_RESOLUTION)
+    client.get('/status')
+    assert session_user(client) is None
+
+@pytest.mark.parametrize('settings', [
+    { 'SESSION_IDLE_MINUTES': 0 },
+    { 'SESSION_IDLE_MINUTES': True },
+    { 'TRUSTED_SESSION_DAYS': 1.5 },
+    { 'TRUSTED_SESSION_DAYS': '30' },
+])
+def test_invalid_durations_of_sessions(settings):
+    """ The durations of the sessions are integers greater than 0 """
+    with pytest.raises(SettingsError, match=next(iter(settings))):
+        check_config({ 'SESSION_IDLE_MINUTES': 30, 'TRUSTED_SESSION_DAYS': 30, **settings })
+
+@pytest.mark.parametrize('minutes, seconds', [(30, 300), (6, 120), (1, 20)])
+def test_activity_interval(monkeypatch, minutes, seconds):
+    """ The pages tell the activity of the user every 5 minutes, or more often for a short
+    SESSION_IDLE_MINUTES, so the session never ends while the user works """
+    monkeypatch.setitem(conftest.app.config, 'SESSION_IDLE_MINUTES', minutes)
+    with conftest.app.app_context():
+        assert activity_interval() == seconds
 
 # Preferences --------------------------------------------------------------------------------------
 

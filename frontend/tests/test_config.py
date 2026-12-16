@@ -69,6 +69,8 @@ INVALID_SETTINGS = [
     ({ 'FAIR_SHARE_WINDOW': '10 minutes' }, 'FAIR_SHARE_WINDOW'),
     ({ 'FAIR_SHARE_LOAD': 101 }, 'FAIR_SHARE_LOAD'),
     ({ 'FAIR_SHARE_LOAD': True }, 'FAIR_SHARE_LOAD'),
+    ({ 'SESSION_IDLE_MINUTES': 0 }, 'SESSION_IDLE_MINUTES'),
+    ({ 'TRUSTED_SESSION_DAYS': 1.5 }, 'TRUSTED_SESSION_DAYS'),
 ]
 
 def test_invalid_settings_stop_the_server(tmp_path):

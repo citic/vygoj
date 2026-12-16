@@ -1,15 +1,19 @@
 """ The sessions of the users: a row per login in a browser (UserSession, user_sessions table),
-whose guid the session cookie keeps. Users see their sessions in their preferences, and end the
-ones of other browsers, e.g. one forgotten open in a computer lab, which the server rejects at
-their next request (refresh_session() of users.py). See "Sessions" in design/readme.adoc """
+whose guid the session cookie keeps. Users see their sessions in their preferences, end the ones of
+other browsers, e.g. one forgotten open in a computer lab, which the server rejects at their next
+request (refresh_session() of users.py), and trust the computer of theirs: its session lasts
+TRUSTED_SESSION_DAYS without use, also after the browser closes, and the others end after
+SESSION_IDLE_MINUTES without activity. See "Sessions" in design/readme.adoc """
 import datetime
 import secrets
 
 import flask
+from flask import current_app as app
 from flask_babel import gettext
 
 from activity_log import log_event
 from db import db, execute_apart, is_id
+from settings import SettingsError
 
 # Sessions of a user: a new login ends the least recently used ones beyond it, so logins do not
 # fill the table
@@ -21,6 +25,11 @@ MAX_USER_AGENT_LENGTH = 256
 # Endpoints that the pages ask for by themselves, which are not activity of the user: the status of
 # the backends, which every page asks for every minute, would keep a forgotten session active
 PASSIVE_ENDPOINTS = ('get_status',)
+# Longest time between two signals of the activity of the user in a page (session-activity.js),
+# which is also at most a third of SESSION_IDLE_MINUTES
+MAX_ACTIVITY_INTERVAL = datetime.timedelta(minutes=5)
+# Settings of config.py with the duration of the sessions, integers greater than 0
+SESSION_SETTINGS = ('SESSION_IDLE_MINUTES', 'TRUSTED_SESSION_DAYS')
 # Browsers and systems by a text of their user agent, in the order they are looked for: Edge and
 # Opera also write Chrome, Chrome also writes Safari, and Android also writes Linux. iPads write
 # Macintosh, as Safari of macOS
@@ -32,6 +41,31 @@ SYSTEMS = (('Windows', 'Windows'), ('Android', 'Android'), ('iPhone', 'iOS'), ('
 def now() -> datetime.datetime:
     """ Return the current time with time zone, as stored in the database """
     return datetime.datetime.now(datetime.timezone.utc)
+
+def check_config(config: dict):
+    """ Raise SettingsError if a duration of the sessions in config.py is not valid """
+    for name in SESSION_SETTINGS:
+        value = config[name]
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise SettingsError(f'{name} in config.py must be an integer greater than 0')
+
+def idle_limit() -> datetime.timedelta:
+    """ Return the time without activity after which a session that is not trusted ends """
+    return datetime.timedelta(minutes=app.config['SESSION_IDLE_MINUTES'])
+
+def trusted_limit() -> datetime.timedelta:
+    """ Return the time without use after which a trusted session ends, which its cookie lasts """
+    return datetime.timedelta(days=app.config['TRUSTED_SESSION_DAYS'])
+
+def activity_interval() -> int:
+    """ Return the seconds between two signals of the activity of the user in a page """
+    return int(min(MAX_ACTIVITY_INTERVAL, idle_limit() / 3).total_seconds())
+
+def expired_condition(time: datetime.datetime):
+    """ Return the condition of the sessions that ended at the time for lack of activity """
+    return db.or_(
+        db.and_(db.not_(UserSession.trusted), UserSession.last_active < time - idle_limit()),
+        db.and_(UserSession.trusted, UserSession.last_active < time - trusted_limit()))
 
 class UserSession(db.Model):
     """ A session of a user in a browser, from their login until they log out, another session of
@@ -50,20 +84,27 @@ class UserSession(db.Model):
     # Network address and user agent of the browser at the login, so the user recognizes it
     address = db.Column(db.String(64), nullable=False)
     user_agent = db.Column(db.String(MAX_USER_AGENT_LENGTH), nullable=False)
+    # True if the user trusts the computer of the session (a personal device): it lasts
+    # TRUSTED_SESSION_DAYS without use instead of SESSION_IDLE_MINUTES without activity
+    trusted = db.Column(db.Boolean, nullable=False, default=False)
 
     @staticmethod
     def start(user_id: int) -> str:
-        """ Store a new session of the user in this browser, and return its guid. The least
-        recently used sessions of the user beyond MAX_SESSIONS_PER_USER end """
+        """ Store a new session of the user in this browser, not trusted, and return its guid.
+        The sessions of the user that ended for lack of activity, and the least recently used
+        ones beyond MAX_SESSIONS_PER_USER, are deleted """
+        time = now()
+        db.session.execute(db.delete(UserSession).filter(UserSession.user_id == user_id,
+            expired_condition(time)))
         kept = (db.select(UserSession.id).filter_by(user_id=user_id)
             .order_by(UserSession.last_active.desc()).limit(MAX_SESSIONS_PER_USER - 1))
         db.session.execute(db.delete(UserSession).filter(UserSession.user_id == user_id,
             UserSession.id.not_in(kept)))
         guid = secrets.token_hex(16)
-        time = now()
         db.session.add(UserSession(user_id=user_id, session_guid=guid, created=time,
             last_active=time, address=str(flask.request.remote_addr or '')[:64],
-            user_agent=flask.request.headers.get('User-Agent', '')[:MAX_USER_AGENT_LENGTH]))
+            user_agent=flask.request.headers.get('User-Agent', '')[:MAX_USER_AGENT_LENGTH],
+            trusted=False))
         db.session.commit()
         return guid
 
@@ -84,9 +125,24 @@ class UserSession(db.Model):
 
     @staticmethod
     def of_user(user_id: int) -> list:
-        """ Return the sessions of the user, the most recently used first """
+        """ Return the sessions of the user that did not end for lack of activity, the most
+        recently used first """
         return db.session.scalars(db.select(UserSession).filter_by(user_id=user_id)
+            .filter(db.not_(expired_condition(now())))
             .order_by(UserSession.last_active.desc(), UserSession.id.desc())).all()
+
+    def expired(self) -> bool:
+        """ True if the session ended for lack of activity: SESSION_IDLE_MINUTES without
+        activity, or TRUSTED_SESSION_DAYS without use if it is trusted """
+        return now() - self.last_active > (trusted_limit() if self.trusted else idle_limit())
+
+    def expiry_message(self) -> str:
+        """ Return the message for the user whose session ended for lack of activity """
+        if self.trusted:
+            return gettext('Your session ended after %(days)d days without use. Log in again.',
+                days=app.config['TRUSTED_SESSION_DAYS'])
+        return gettext('Your session ended after %(minutes)d minutes without activity. Log in '
+            'again.', minutes=app.config['SESSION_IDLE_MINUTES'])
 
     def touch(self):
         """ Write the time of this request as the last activity of the session, unless the page
@@ -112,8 +168,33 @@ class UserSession(db.Model):
         return browser or system or gettext('Unknown browser')
 
 class SessionController:
-    """ The routes of the sessions in the preferences of the user (main.py): end one of their other
-    sessions, or all of them. Each one ends at its next request """
+    """ The routes of the sessions in the preferences of the user (main.py): trust the computer of
+    this one, or end one of their other sessions, or all of them, which end at their next request;
+    and the signal of the activity of the user in a page """
+
+    @staticmethod
+    def trust():
+        """ Trust the computer of this session or not, as the checkbox of the form says. The
+        cookie of a trusted session lasts TRUSTED_SESSION_DAYS, also after the browser closes
+        (PERMANENT_SESSION_LIFETIME of main.py), and the others end with the browser """
+        current = UserSession.current()
+        if current:
+            trusted = bool(flask.request.form.get('trusted'))
+            execute_apart(db.update(UserSession).filter_by(id=current.id).values(trusted=trusted))
+            flask.session.permanent = trusted
+            log_event('session_trust', { 'trusted': trusted })
+            flask.flash(gettext('This computer will stay logged in.') if trusted else gettext(
+                'This computer will log out after %(minutes)d minutes without activity.',
+                minutes=app.config['SESSION_IDLE_MINUTES']), 'success')
+        return flask.redirect(flask.url_for('user'))
+
+    @staticmethod
+    def active():
+        """ A page tells that the user is active in it (session-activity.js): the request already
+        wrote the activity of the session (refresh_session()), or ended it, which the page shows """
+        if not flask.session.get('user'):
+            return flask.jsonify({ 'error': gettext('Your session ended.') }), 401
+        return '', 204
 
     @staticmethod
     def end(session_id: int):

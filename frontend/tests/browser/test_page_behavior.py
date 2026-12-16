@@ -1,14 +1,15 @@
 """ Behavior of the pages in a browser, besides the problem page: the login, the sessions of the
-user in the preferences, the searches while
-typing and the filters of lists, the tabs and pages of the lists of courses of the home page, the
-progress of a course, the pages of a course among its materials and their questions, fields, and
-matrices, the confirmations of actions, the form of the sections, the page of a section with the
-progress of its students, the enrollment with a password, and the Repositories section of the
-home page """
+user in the preferences, the trust of their computer, the notice of a session that ended, the
+searches while typing and the filters of lists, the tabs and pages of the lists of courses of the
+home page, the progress of a course, the pages of a course among its materials and their questions,
+fields, and matrices, the confirmations of actions, the form of the sections, the page of a section
+with the progress of its students, the enrollment with a password, and the Repositories section of
+the home page """
 import datetime
 import json
 import re
 
+import pytest
 from playwright.sync_api import Page, expect
 
 import conftest
@@ -18,6 +19,7 @@ from browser.helpers import log_in
 from courses.course_section import CourseSection
 from db import db
 from repos.student_repo import StudentRepo
+from user_sessions import UserSession
 from users import Progress, User
 
 app = conftest.app
@@ -64,6 +66,63 @@ def test_ending_another_session(page: Page, browser, browser_context_args, stude
         expect(other.locator('.flash_messages')).to_contain_text('This session was ended')
     finally:
         context.close()
+
+def session_cookie(page: Page) -> dict:
+    """ Return the session cookie of the browser of the page """
+    name = app.config['SESSION_COOKIE_NAME']
+    return next(cookie for cookie in page.context.cookies() if cookie['name'] == name)
+
+def test_trusting_this_computer(page: Page, student):
+    """ The checkbox of the preferences trusts the computer of the session as soon as it changes,
+    and then the session cookie lasts after the browser closes """
+    log_in(page, student)
+    page.goto('/user')
+    expect(page.locator('#save_trust')).to_be_hidden()
+    assert session_cookie(page)['expires'] == -1
+    page.check('#trusted')
+    expect(page.locator('.flash_messages li', has_text='This computer will stay logged in.')
+        ).to_be_visible()
+    expect(page.locator('#trusted')).to_be_checked()
+    expect(page.locator('fieldset.sessions tbody th')).to_contain_text('(this device, trusted)')
+    assert session_cookie(page)['expires'] > 0
+    page.uncheck('#trusted')
+    expect(page.locator('.flash_messages li', has_text='minutes without activity')
+        ).to_be_visible()
+    expect(page.locator('#trusted')).not_to_be_checked()
+    assert session_cookie(page)['expires'] == -1
+
+@pytest.mark.browser_errors
+def test_notice_of_an_ended_session(page: Page, student, page_errors: list):
+    """ A page tells the server that the user is active in it, and shows when the session ended
+    for lack of activity (an answer 401, which the browser writes in the console), with a link to
+    log in again that comes back to the page """
+    log_in(page, student)
+    page.goto('/user?tab=sessions')
+    notice = page.locator('#session_ended')
+    expect(notice).to_be_hidden()
+    # A signal at every key, instead of one every few minutes
+    page.evaluate("document.getElementById('session_ended').dataset.activityInterval = '0'")
+    with page.expect_response('**/user/session/active') as response:
+        page.keyboard.press('Shift')
+    assert response.value.status == 204
+    with app.app_context():
+        idle = datetime.timedelta(minutes=app.config['SESSION_IDLE_MINUTES'] + 1)
+        db.session.execute(db.update(UserSession)
+            .values(last_active=datetime.datetime.now(datetime.timezone.utc) - idle))
+        db.session.commit()
+    with page.expect_response('**/user/session/active') as response:
+        page.keyboard.press('Shift')
+    assert response.value.status == 401
+    expect(notice).to_be_visible()
+    link = notice.get_by_role('link', name='Log in again')
+    expect(link).to_have_attribute('href', re.compile(r'next=%2Fuser%3Ftab%3Dsessions$'))
+    link.click()
+    page.fill('#email', student.username)
+    page.fill('#password', student.password)
+    page.click('#login_button')
+    page.wait_for_url('**/user?tab=sessions')
+    expect(page.locator('#trusted')).to_be_visible()
+    assert len(page_errors) == 1 and '401' in page_errors[0]
 
 def test_link_of_a_problem_without_session(page: Page, student, course_repo):
     """ A student without session who opens the link of a problem logs in, and gets the problem

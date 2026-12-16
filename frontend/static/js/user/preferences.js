@@ -20,6 +20,16 @@ document.getElementById('session_form')?.addEventListener('submit', (event) => {
   }
 });
 
+// The trust of this computer is saved as soon as its checkbox changes, so its button is only for
+// browsers without scripts
+const saveTrust = document.getElementById('save_trust');
+if (saveTrust) {
+  saveTrust.hidden = true;
+  document.getElementById('trusted').addEventListener('change', () => {
+    saveTrust.form.requestSubmit(saveTrust);
+  });
+}
+
 // The times of the sessions come in UTC, and are shown in the time of the browser
 document.querySelectorAll('.user_preferences .sessions time').forEach((time) => {
   const date = new Date(time.dateTime);

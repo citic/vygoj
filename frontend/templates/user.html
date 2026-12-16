@@ -54,9 +54,14 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <fieldset class="sessions">
             <legend>{{ _('Sessions') }}</legend>
+            {#- The trust of this computer is saved when the checkbox changes (preferences.js), or
+                with its button without scripts #}
             <p class="session_actions">
+              <label class="trust"><input type="checkbox" name="trusted" value="y" id="trusted"{% if it.current_session.trusted %} checked{% endif %}> {{ _('I trust this computer (it is my personal device)') }}</label>
+              <button type="submit" formaction="{{ url_for('trust_user_session') }}" class="small outline confirm" id="save_trust">{{ _('Save') }}</button>
               <button type="submit" class="button outline reject" id="end_other_sessions" data-confirm="{{ _('End your sessions in the other browsers? They will have to log in again.') }}"{% if it.sessions|length < 2 %} disabled{% endif %}>{{ _('End other sessions') }}</button>
             </p>
+            <p class="hint">{{ _('A trusted computer stays logged in until you log out, also after closing the browser, or until %(days)d days without use. Do not trust a shared computer, e.g. in a lab: there, the session ends after %(minutes)d minutes without activity.', days=config.TRUSTED_SESSION_DAYS, minutes=config.SESSION_IDLE_MINUTES) }}</p>
             <table class="data_table">
               <thead>
                 <tr>
@@ -70,8 +75,9 @@
               <tbody>
             {%- for session in it.sessions %}
               {%- set current = session.id == it.current_session.id %}
+              {%- set notes = ([_('this device')] if current else []) + ([_('trusted')] if session.trusted else []) %}
                 <tr{% if current %} aria-current="true"{% endif %}>
-                  <th scope="row">{{ session.device() }}{% if current %} <small class="this_device">({{ _('this device') }})</small>{% endif %}</th>
+                  <th scope="row">{{ session.device() }}{% if notes %} <small class="notes">({{ notes|join(', ') }})</small>{% endif %}</th>
                   <td class="address">{{ session.address }}</td>
                   <td class="created"><time datetime="{{ session.created.isoformat() }}">{{ session.utc(session.created).strftime('%Y-%m-%d %H:%M UTC') }}</time></td>
                   <td class="last_active"><time datetime="{{ session.last_active.isoformat() }}">{{ session.utc(session.last_active).strftime('%Y-%m-%d %H:%M UTC') }}</time></td>

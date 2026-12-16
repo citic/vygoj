@@ -359,15 +359,18 @@ def safe_next_url(url):
     parts = urllib.parse.urlsplit(url)
     return url if not parts.scheme and not parts.netloc else None
 
-def end_session():
+def end_session(clear_browser: bool = True):
     """ End the session of this request (UserSession), remove the logged user and the rest of the
     session (e.g. its CSRF token), and ask the browser to delete the data that the pages of the
     user keep in it (localStorage), with the Clear-Site-Data header of the response (set_headers()
     of main.py), so the next user of the browser never gets it. A browser without the header keeps
-    it, but the pages of another user delete it before they read it (static/js/storage-owner.js) """
+    it, but the pages of another user delete it before they read it (static/js/storage-owner.js).
+    A session that ended for lack of activity keeps it (not clear_browser), so the user who logs
+    in again finds the code that they typed """
     UserSession.end_current()
+    # Also the permanence of the cookie of a trusted session
     flask.session.clear()
-    flask.g.clear_site_data = True
+    flask.g.clear_site_data = clear_browser
 
 def log_out():
     """ Remove the logged user and the rest of the session (end_session()) """
@@ -389,8 +392,9 @@ def password_stamp(password_hash: str | None) -> str:
 
 def refresh_session():
     """ Log out the logged user if an administrator suspended or deleted them after they logged in,
-    if their password changed in another session, or if another session of theirs ended this one,
-    and take the changes of their full name and roles. Every request checks the user and the
+    if their password changed in another session, if another session of theirs ended this one, or
+    if it ended for lack of activity (UserSession.expired()), and take the changes of their full
+    name and roles. Every request checks the user and the
     session in the database, and writes the activity of the session (UserSession.touch()) """
     user = flask.session.get('user')
     # Static files do not need the user, and they are most of the requests
@@ -416,6 +420,12 @@ def refresh_session():
         log_event('logout', { 'reason': 'ended' })
         end_session()
         flask.flash(gettext('This session was ended from another one. Log in again.'), 'warning')
+        return
+    # The data of the pages stays encrypted in the browser, for this user (browser_storage.py)
+    if user_session.expired():
+        log_event('logout', { 'reason': 'idle' })
+        end_session(clear_browser=False)
+        flask.flash(user_session.expiry_message(), 'warning')
         return
     user_session.touch()
     if (user.get('fullname'), user.get('roles')) != (db_user.fullname, db_user.roles):

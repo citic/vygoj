@@ -97,8 +97,10 @@ def answer_old_page(client, course_repo, student) -> int:
     return section_id
 
 def warnings(html: str) -> list:
-    """ Return the texts of the warnings of the page """
-    return re.findall(r'<li data-category="?warning"?>.*?<p>([^<]*)', html, re.DOTALL)
+    """ Return the texts of the warnings of the page for its professor, each one with its icon (not
+    the hidden notice of a session that ended, of base.html) """
+    return re.findall(r'<li data-category="?warning"?>\s*<span class="?icon"?[^>]*>warning</span>'
+        r'\s*<p>([^<]*)', html)
 
 EXPECTED_CHANGES = [
     'In section 001, the options of the item cursor_count are in another order',
