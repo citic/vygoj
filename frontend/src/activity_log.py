@@ -73,8 +73,8 @@ COLUMNS = ('time', 'guid', 'user', 'role', 'address', 'event', 'path', 'course',
 # Events logged, as documented in design/readme.adoc. log_event() rejects others, so the values of
 # the event column are always known by the analysis scripts
 EVENTS = ('visit', 'login', 'login_failed', 'login_blocked', 'logout', 'session_end',
-    'preferences', 'user_create', 'user_admin', 'run_new', 'run_repeated',
-    'run_rejected', 'run_failed', 'log_download', 'sso_provider', 'user_update', 'user_suspend',
+    'preferences', 'user_create', 'user_admin', 'run_new', 'run_repeated', 'run_rejected',
+    'run_failed', 'save', 'log_download', 'sso_provider', 'user_update', 'user_suspend',
     'user_activate', 'user_delete', 'repo_job', 'repo_origin', 'professor_repo', 'section_create',
     'section_edit', 'section_update', 'course_enroll', 'course_enroll_failed', 'answer', 'info',
     'start', 'stop')

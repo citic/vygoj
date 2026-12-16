@@ -36,7 +36,9 @@ def test_scripts_in_spanish(page: Page, site):
     log_in(page, site['professor'])
     open_page(page, '/problem/CI0112/sum')
     assert page.evaluate('document.documentElement.lang') == 'es'
-    expect(page.locator('#run_button')).to_have_text('Ejecutar')
+    expect(page.locator('#run_button .label')).to_have_text('Ejecutar')
+    expect(page.locator('#save_button')).to_have_attribute('aria-label',
+        'Guardar mi solución sin ejecutarla')
 
 def test_pages_work_at_phone_width(page: Page, site):
     """ The pages fit the width of a phone, without a horizontal scroll bar """

@@ -295,6 +295,27 @@ def test_runs_stop_committing_to_a_full_student_repo(solved, log_events, monkeyp
     assert last['unsaved'] == 'repo_full' and 'student_commit' not in last and last['src']
     assert state(solved)['quota']['level'] == 'full'
 
+def save_code(client, code: str):
+    """ Save the code as the solution to the problem sum without running it, and return the
+    answer """
+    return client.post_json('/problem/CI0112/sum', { 'action': 'save', 'language': 'C',
+        'files': { 'solution.c': code } })
+
+def test_saves_stop_at_a_full_student_repo(solved, log_events, monkeypatch):
+    """ A save to a full student repo is answered with an error, and logged as unsaved """
+    monkeypatch.setitem(app.config, 'STUDENT_REPO_MAX_SIZE', student_repo_size('prof'))
+    response = save_code(solved, 'int main() { return 1; }\n')
+    assert response.status_code == 507 and 'is full' in response.get_json()['error']
+    assert commit_count('prof') == 1
+    data = log_events('save')[-1]['data']
+    assert data['unsaved'] == 'repo_full' and 'student_commit' not in data
+
+def test_saves_pack_the_student_repo(solved):
+    """ A save that commits stores the new size of the student repo, as a run does """
+    size = student_repo_size('prof')
+    assert save_code(solved, 'int main() { return 1; }\n').status_code == 200
+    assert student_repo_size('prof') > size
+
 def test_runs_pack_the_student_repo(solved, monkeypatch):
     """ After the answer of a run that committed, the student repo packs its loose objects when
     they are more than STUDENT_REPO_GC_OBJECTS, or STUDENT_REPO_FULL_GC_OBJECTS when the repo
@@ -372,6 +393,9 @@ def test_low_disk(solved, log_events, monkeypatch, data_folder):
     assert commit_count('prof') == 1
     data = log_events('run_new')[-1]['data']
     assert data['unsaved'] == 'disk_full' and 'src' not in data and 'student_commit' not in data
+    response = save_code(solved, 'int main() { return 2; }\n')
+    assert response.status_code == 507 and 'no space' in response.get_json()['error']
+    assert commit_count('prof') == 1 and log_events('save')[-1]['data']['unsaved'] == 'disk_full'
     assert not (zips / 'solutions.zip').exists() and (zips / 'history.zip').exists()
     # Jobs start fake processes from here: git runs through subprocess too
     FakeProcess.started = []

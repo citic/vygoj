@@ -46,6 +46,8 @@ def test_review_of_a_solution(page: Page, professor, student, section_id, backen
     wait_for_code(page, LAST)
     expect(page.locator('#version')).to_have_attribute('max', '2')
     expect(page.locator('#grade')).to_have_text('100%')
+    # A review saves nothing
+    expect(page.locator('#save_button')).to_have_count(0)
     set_editor_code(page, EXPERIMENT)
     expect(page.locator('#run_button')).to_be_enabled()
     page.click('#run_button')

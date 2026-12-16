@@ -98,6 +98,17 @@ def test_runs_of_a_review_save_nothing(client, reviewed, student, backend):
     assert len(client.get(f'{reviewed}/versions?language=C').get_json()) == 1
     assert client.get('/problem/CI0112/sum/versions?language=C').get_json() == []
 
+def test_reviews_do_not_save(client, reviewed, log_events):
+    """ The review has no Save button, and its saves are rejected: neither the repo of the student
+    nor the one of the professor get a version """
+    assert 'save_button' not in client.get(reviewed).text
+    response = client.post_json(reviewed, { 'action': 'save', 'language': 'C',
+        'files': EXPERIMENT })
+    assert response.status_code == 403
+    assert len(client.get(f'{reviewed}/versions?language=C').get_json()) == 1
+    assert client.get('/problem/CI0112/sum/versions?language=C').get_json() == []
+    assert not log_events('save')
+
 def test_runs_of_a_review_are_logged(client, reviewed, professor, student, log_events):
     """ The run of the professor in a review counts in their limits, and the log keeps it as
     theirs, in the section of the student, with the id of the student and its code """

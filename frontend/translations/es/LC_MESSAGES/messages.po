@@ -679,6 +679,9 @@ msgstr "No se pudo leer su repositorio de estudiante."
 msgid "Could not run the solution: %(error)s"
 msgstr "No se pudo ejecutar la solución: %(error)s"
 
+msgid "Could not save your code, try again later"
+msgstr "No se pudo guardar su código, intente de nuevo más tarde"
+
 #, python-format
 msgid "Course %(name)s offered in section %(numbers)s."
 msgid_plural "Course %(name)s offered in sections %(numbers)s."
@@ -1322,6 +1325,9 @@ msgstr "No"
 msgid "No abnormal stop was found before this start."
 msgstr "No se encontró una detención anormal antes de este arranque."
 
+msgid "No changes to save"
+msgstr "No hay cambios que guardar"
+
 msgid "No course matches the search."
 msgstr "Ningún curso coincide con la búsqueda."
 
@@ -1368,6 +1374,10 @@ msgstr "No encontrado"
 
 msgid "Not measured yet"
 msgstr "Aún sin medir"
+
+#, python-format
+msgid "Not saved: %(error)s"
+msgstr "No se guardó: %(error)s"
 
 msgid "Nothing in the contents matches the search."
 msgstr "Nada del contenido coincide con la búsqueda."
@@ -1719,10 +1729,22 @@ msgstr "Proveedores de SSO"
 msgid "Save"
 msgstr "Guardar"
 
+msgid "Save my solution without running it"
+msgstr "Guardar mi solución sin ejecutarla"
+
+msgid "Save my solution without running it (Ctrl+S)"
+msgstr "Guardar mi solución sin ejecutarla (Ctrl+S)"
+
 msgid "Save the provider to get the redirect URI to register in the provider."
 msgstr ""
 "Guarde el proveedor para obtener la redirect URI que se registra en el "
 "proveedor."
+
+msgid "Saved"
+msgstr "Guardado"
+
+msgid "Saving"
+msgstr "Guardando"
 
 msgid "Scopes"
 msgstr "Ámbitos"
@@ -2628,6 +2650,9 @@ msgstr "El repositorio de %(name)s ya no tiene el curso."
 msgid "The requested resource was not found in this site."
 msgstr "El recurso solicitado no se encontró en este sitio."
 
+msgid "The review of a student saves nothing"
+msgstr "La revisión de un estudiante no guarda nada"
+
 msgid "The search failed. Try again later."
 msgstr "La búsqueda falló. Intente más tarde."
 
@@ -2645,6 +2670,9 @@ msgstr ""
 
 msgid "The section shows the last version of the course"
 msgstr "El grupo muestra la última versión del curso"
+
+msgid "The server has no space to save your code now, try again later"
+msgstr "El servidor no tiene espacio para guardar su código ahora, intente de nuevo más tarde"
 
 msgid "The session ended. Its browser will have to log in again."
 msgstr "La sesión se cerró. Su navegador tendrá que ingresar de nuevo."
@@ -3134,6 +3162,13 @@ msgstr ""
 "juzgan, pero su código y sus casos de prueba ya no se guardan. "
 "Descárguelo o envíelo desde la sección Repositorios de la página de "
 "inicio."
+
+msgid ""
+"Your student repository is full: download it or push it from the "
+"Repositories section of the home page"
+msgstr ""
+"Su repositorio de estudiante está lleno: descárguelo o envíelo desde la "
+"sección Repositorios de la página de inicio"
 
 msgid ""
 "Your student repository is full: your runs are judged, but their code and"

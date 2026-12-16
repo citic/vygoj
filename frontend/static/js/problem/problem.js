@@ -18,6 +18,9 @@ const FETCH_TIMEOUT = 30000;
 const DEFAULT_RUN_TIMEOUT = 120000;
 // HTTP statuses of the frontend or a proxy when the judge cannot be reached
 const UNREACHABLE_STATUSES = [502, 503, 504];
+// Milliseconds that the result of a save stays next to the Save button. Its errors stay until the
+// next save
+const SAVE_STATUS_TIME = 5000;
 // The parts of a test case of the user that the judge runs and checks. Its description is not
 // sent to the judge, and the server bounds it apart
 const TEST_PARTS = ['args', 'stdin', 'stdout', 'stderr'];
@@ -231,6 +234,11 @@ class ProblemManager {
     this.userTests = null; // Array of { args, stdin, stdout, stderr }
     // The Run button element. Only logged users open the problem page: visitors go to the login
     this.runButton = null; // HTMLButtonElement
+    // The Save button of the toolbar of the code editor, which commits the solution without
+    // running it. Null in the review of a student, which saves nothing
+    this.saveButton = null; // HTMLButtonElement
+    // Clears the result of the last save next to the Save button after SAVE_STATUS_TIME
+    this.saveStatusTimer = null; // number
     // The result after running the user code
     this.result = null; // class ExecutionResult instance
     // Whether each test case of the last run, by the index of its tab, only ran without comparing
@@ -239,6 +247,8 @@ class ProblemManager {
     this.unjudged = []; // Array of boolean
     // True while a run is waiting for its result
     this.running = false; // boolean
+    // True while a save is waiting for its answer
+    this.saving = false; // boolean
     // False while the connection with the frontend or the backend is lost
     this.online = true; // boolean
     // False while the code editor shows code that is already stored (when loading it, or when
@@ -256,8 +266,9 @@ class ProblemManager {
     this.sideCount = 0; // number
     // Ends the open field of the name of a file, if any, as when it loses the focus
     this.finishFileName = null; // function
-    // Versions of the solution that the runs of the user saved in the chosen language, from the
-    // oldest to the newest, as [commit, time in seconds] pairs, for the slider of the toolbar
+    // Versions of the solution that the runs and saves of the user stored in the chosen language,
+    // from the oldest to the newest, as [commit, time in seconds] pairs, for the slider of the
+    // toolbar
     this.versions = []; // Array
     // Files of the versions already fetched, by language and commit, which never change
     this.versionFiles = new Map(); // Map of string to Object
@@ -302,6 +313,7 @@ class ProblemManager {
   setupReferences() {
     // Visitors never get the page (require_login() of the server), so the button is there
     this.runButton = document.getElementById('run_button');
+    this.saveButton = document.getElementById('save_button');
   }
 
   // Open the statement links in a new tab, so students do not leave their solution.
@@ -786,7 +798,7 @@ class ProblemManager {
           if (this.savesCode) {
             this.saveFiles();
           }
-          this.updateRunButton();
+          this.updateButtons();
         });
       }
       write(model, code);
@@ -799,7 +811,7 @@ class ProblemManager {
     // The cursors of the files that are gone are not needed anymore
     [...this.viewStates.keys()].filter((name) => !this.files.has(name))
       .forEach((name) => this.viewStates.delete(name));
-    this.updateRunButton();
+    this.updateButtons();
   }
 
   // Makes a tab for each file, and the + button is disabled when the solution has the most files,
@@ -1518,9 +1530,9 @@ class ProblemManager {
     }
   }
 
-  // The slider of the toolbar shows the versions of the solution that the runs saved, and at its
-  // end, the code in the editor. Editing a version makes it the code in the editor, which the next
-  // run saves as a new version. Only logged users have versions
+  // The slider of the toolbar shows the versions of the solution that the runs and saves stored,
+  // and at its end, the code in the editor. Editing a version makes it the code in the editor,
+  // which the next run or save stores as a new version. Only logged users have versions
   setupVersions() {
     const slider = document.getElementById('version');
     if (!slider) {
@@ -1649,6 +1661,18 @@ class ProblemManager {
     this.runButton?.addEventListener('click', async () => {
       await this.runSolution();
     });
+    this.saveButton?.addEventListener('click', () => this.saveSolution());
+    // Ctrl+S (Cmd+S in macOS) saves, as in the editors of IDEs, instead of the dialog of the
+    // browser that saves the page. In the capture phase, so the code editor does not take it
+    if (this.saveButton) {
+      document.addEventListener('keydown', (event) => {
+        if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
+          && event.key.toLowerCase() === 's') {
+          event.preventDefault();
+          this.saveSolution();
+        }
+      }, { capture: true });
+    }
     // site.js checks the connection with the judge. It may have checked it before this page was
     // ready, so the last known state is read from its attribute
     const knownStatus = document.getElementById('backend_status')?.dataset.status;
@@ -1656,11 +1680,12 @@ class ProblemManager {
     window.addEventListener(STATUS_EVENT, (event) => this.setOnline(event.detail.online));
   }
 
-  // Show or hide the connection error, and enable or disable the Run button
+  // Show or hide the connection error, and enable or disable the Run button. Saves do not need the
+  // judge, so the Save button stays
   setOnline(online) {
     this.online = online;
     document.getElementById('connection_error').hidden = online;
-    this.updateRunButton();
+    this.updateButtons();
   }
 
   // Returns why the judge would reject a run of the files with the input and the arguments, in the
@@ -1695,15 +1720,74 @@ class ProblemManager {
     return '';
   }
 
-  // The Run button is enabled only if there is code to run, no run is waiting for its result, and
-  // the judge can be reached
-  updateRunButton() {
-    if (!this.runButton) {
+  // The Run button is enabled only if there is code to run, no run nor save is waiting for its
+  // answer, and the judge can be reached. The Save button too, but it does not need the judge.
+  // Both commit to the same branch of the student repo, so they never wait at the same time
+  updateButtons() {
+    const hasCode = [...this.files.values()].some((model) => model.getValue().trim().length > 0);
+    const busy = this.running || this.saving;
+    if (this.runButton) {
+      this.runButton.disabled = busy || !this.online || !hasCode;
+      this.runButton.querySelector('.label').textContent = this.running ? _('Running') : _('Run');
+    }
+    if (this.saveButton) {
+      this.saveButton.disabled = busy || !hasCode;
+    }
+  }
+
+  // Save the code and the test cases of the user in their student repo without running them, as
+  // a new version of the slider, so they go on in another computer. Nothing is judged nor graded,
+  // and the diagnostics and results of the last run stay. The result goes next to the button
+  async saveSolution() {
+    // Ctrl+S also arrives while the button is disabled
+    if (!this.saveButton || this.saveButton.disabled) {
       return;
     }
-    const hasCode = [...this.files.values()].some((model) => model.getValue().trim().length > 0);
-    this.runButton.disabled = this.running || !this.online || !hasCode;
-    this.runButton.textContent = this.running ? _('Running') : _('Run');
+    const files = this.getFiles();
+    // The server rejects them, so the student is told here, in their language
+    const invalid = this.solutionError(files, '', '');
+    if (invalid) {
+      this.showSaveStatus(invalid, 'error');
+      return;
+    }
+    // Saving a version of the slider makes it the code in the editor, as running it does
+    if (this.currentFiles !== null) {
+      this.saveFiles();
+    }
+    this.saving = true;
+    this.updateButtons();
+    this.showSaveStatus(_('Saving'));
+    try {
+      const { saved } = await ProblemManager.sendJson({
+        action: 'save',
+        language: ProblemManager.language(),
+        files,
+        // Not sent until they are loaded, so the server keeps the stored ones
+        tests: this.userTests ?? undefined,
+      }, FETCH_TIMEOUT);
+      this.showSaveStatus(saved ? _('Saved') : _('No changes to save'), 'success');
+      // The save stored a version if the code was new. Loading them puts the slider at its end
+      this.loadVersions();
+    } catch (error) {
+      // E.g. the network failed, the session expired, or the student repo is full
+      console.error(error);
+      this.showSaveStatus(_('Not saved: %(error)s', { error: error.message }), 'error');
+    } finally {
+      this.saving = false;
+      this.updateButtons();
+    }
+  }
+
+  // Show the state or the result of a save next to the Save button: a success for a while, an
+  // error until the next save (status: success or error, none while it is waiting)
+  showSaveStatus(text, status = '') {
+    const output = document.getElementById('save_status');
+    output.textContent = text;
+    output.dataset.status = status;
+    clearTimeout(this.saveStatusTimer);
+    if (status === 'success') {
+      this.saveStatusTimer = setTimeout(() => { output.textContent = ''; }, SAVE_STATUS_TIME);
+    }
   }
 
   async runSolution() {
@@ -1726,7 +1810,7 @@ class ProblemManager {
     }
     // Disable the Run button while the backend is running the code
     this.running = true;
-    this.updateRunButton();
+    this.updateButtons();
     // The backend only runs the test cases of the user without an expected output nor error
     const unjudged = [...this.problem.tests.map(() => false),
       ...(this.userTests ?? []).map((test) => !(test.stdout || test.stderr))];
@@ -1767,7 +1851,7 @@ class ProblemManager {
     } finally {
       // Enable the Run button again, even if the run failed, unless the connection is lost
       this.running = false;
-      this.updateRunButton();
+      this.updateButtons();
     }
   }
 

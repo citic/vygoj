@@ -9,6 +9,7 @@ import pytest
 import requests
 from playwright.sync_api import Page, expect
 
+import conftest
 import support
 import vyg
 from browser.helpers import editor_code, log_in, set_editor_code, wait_for, wait_for_code
@@ -29,7 +30,7 @@ def run(page: Page):
     """ Press Run and wait for the button to be enabled again, after the answer """
     expect(page.locator('#run_button')).to_be_enabled()
     page.click('#run_button')
-    expect(page.locator('#run_button')).to_have_text('Run')
+    expect(page.locator('#run_button .label')).to_have_text('Run')
     expect(page.locator('#run_button')).to_be_enabled()
 
 def test_editor_shows_the_initial_code(problem_page: Page):
@@ -744,6 +745,51 @@ def test_versions(problem_page: Page, backend):
     wait_for_code(problem_page, '// first\n')
     slider.fill('1')
     wait_for_code(problem_page, '// second\n')
+
+def save(page: Page):
+    """ Press Save and wait for the button to be enabled again, after the answer """
+    expect(page.locator('#save_button')).to_be_enabled()
+    page.click('#save_button')
+    expect(page.locator('#save_status')).not_to_have_text('Saving')
+    expect(page.locator('#save_button')).to_be_enabled()
+
+def test_save(problem_page: Page, backend):
+    """ Save stores the code as a version of the slider without running it: the judge gets
+    nothing, and the diagnostics stay. Saving it again tells that nothing changed, and Ctrl+S
+    saves too, instead of the dialog of the browser """
+    set_editor_code(problem_page, '// saved\n')
+    save(problem_page)
+    expect(problem_page.locator('#save_status')).to_have_text('Saved')
+    expect(problem_page.locator('.version_slider')).to_be_visible()
+    expect(problem_page.locator('#version')).to_have_attribute('max', '1')
+    expect(problem_page.locator('#diagnostics_wrapper')).to_be_hidden()
+    save(problem_page)
+    expect(problem_page.locator('#save_status')).to_have_text('No changes to save')
+    set_editor_code(problem_page, '// typed\n')
+    problem_page.locator('#code_editor').click()
+    problem_page.keyboard.press('ControlOrMeta+s')
+    expect(problem_page.locator('#version')).to_have_attribute('max', '2')
+    expect(problem_page.locator('#save_status')).to_have_text('Saved')
+    assert not backend.submissions
+
+def test_save_needs_code(problem_page: Page):
+    """ Save is disabled while the editor is empty """
+    set_editor_code(problem_page, '  \n')
+    expect(problem_page.locator('#save_button')).to_be_disabled()
+    set_editor_code(problem_page, CODE)
+    expect(problem_page.locator('#save_button')).to_be_enabled()
+
+@pytest.mark.browser_errors
+def test_failed_saves_say_why(problem_page: Page, monkeypatch, page_errors: list):
+    """ A save that the server could not do says why next to the button, and Save works again """
+    monkeypatch.setitem(conftest.app.config, 'DATA_FOLDER_MIN_FREE', 2 ** 62)
+    set_editor_code(problem_page, CODE)
+    save(problem_page)
+    status = problem_page.locator('#save_status')
+    expect(status).to_contain_text('Not saved: The server has no space to save your code now')
+    expect(status).to_have_attribute('data-status', 'error')
+    expect(problem_page.locator('.version_slider')).to_be_hidden()
+    assert page_errors, 'problem.js logs the failure in the console'
 
 def test_mermaid_diagrams_of_the_statement(page: Page, professor, course_repo):
     """ The Mermaid diagrams of a statement are drawn, and a wrong one keeps its source """

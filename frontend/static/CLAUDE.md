@@ -171,8 +171,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - The `<editor-toolbar for="code_editor">` element in `js/components/editor-toolbar.js` adds the
   editor buttons (cut, copy, paste, undo, redo, clear, revert, fullscreen), and opens and closes
   its menus (`toolbar_menu`: a button and a form of radio buttons). `problem.html` places the
-  layout menu, the slider of the versions, and the menu of languages inside it. Icons come from
-  the Material Symbols font.
+  layout menu, the Save button with its result (`output#save_status`), the slider of the versions,
+  and the menu of languages inside it. Icons come from the Material Symbols font.
 - The `<tab-control>` element in `js/components/tab-control.js` is a row of tabs (the buttons of
   its `role="tablist"` child) and the panel of the selected one (its `role="tabpanel"` child),
   which the page fills on its `change` event (the change events of the fields inside it bubble

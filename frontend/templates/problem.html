@@ -68,9 +68,17 @@
                     <label><input type="radio" name="layout" value="right"><span class="material-symbols-outlined" aria-hidden="true">splitscreen_right</span> {{ _('Statement on the right') }}</label>
                   </form>
                 </div>
+{%- if it.user and not it.review %}
+                {#- Save commits the code and the test cases of the user to their student repo
+                    without running them, as a new version, so they go on in another computer.
+                    problem.js enables it, and writes its result in the output. A review saves
+                    nothing #}
+                <button type="button" id="save_button" class="material-symbols-outlined" title="{{ _('Save my solution without running it (Ctrl+S)') }}" aria-label="{{ _('Save my solution without running it') }}" disabled>save</button>
+                <output id="save_status" for="save_button" role="status"></output>
+{%- endif %}
 {%- if it.user %}
-                {#- The versions of the solution that the runs of the user saved, from the oldest to
-                    the code in the editor. problem.js shows it when there are versions #}
+                {#- The versions of the solution that the runs and saves of the user saved, from the
+                    oldest to the code in the editor. problem.js shows it when there are versions #}
                 <label class="version_slider" title="{{ _('Version of your solution') }}" hidden>
                   <input type="range" id="version" min="0" max="0" value="0" aria-label="{{ _('Version of your solution') }}">
                   <output for="version" id="version_name"></output>
@@ -106,7 +114,7 @@
           {#- Run button and its hint, replaced by the score after the first run. They fold with
               the solution #}
           <footer class="run_bar">
-            <button id="run_button" class="button action" disabled="disabled" title="{{ _('Run my solution against the test cases') }}">{{ _('Run') }}</button>
+            <button id="run_button" class="button action" disabled="disabled" title="{{ _('Run my solution against the test cases') }}"><span class="material-symbols-outlined" aria-hidden="true">play_arrow</span><span class="label">{{ _('Run') }}</span></button>
 {%- if it.problem.calculate_total_points() > 0 %}
             {#- The grade of the user in the problem, rounded half up as the course page shows it
                 (Math.round() of course.js), in the color of its level, which is complete only when

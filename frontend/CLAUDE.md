@@ -24,7 +24,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   without its lock is a frontend that did not stop in order, which `manage.py check-backends`
   takes and reports (see "Stops of the frontend" in `design/readme.adoc`).
 - `src/users.py`: users (`User`, their roles, `has_role()`, and the size of their student repo,
-  stored after each run), the end of their sessions (`end_session()`, which asks the browser to
+  stored after each run or save), the end of their sessions (`end_session()`, which asks the browser to
   delete the data of the site with `Clear-Site-Data`), their progress (`Progress`: a grade per
   material of each section of a course, by its code, replaced in one statement), the limits of
   login attempts (`LoginAttempt`), the language of the interface, and `require_login()`, which
@@ -114,7 +114,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/problems/`: package with the programming problems (imported as
   `problems.problem_loader`...).
   - `problem_controller.py`: `ProblemController`, the problem page: statement, runs of solutions
-    in a backend, and the files of problem folders, also for the review of a student
+    in a backend, saves of solutions to the student repo without running them (`save_work()`, the
+    Save button, with no row in `runs`), and the files of problem folders, also for the review of a student
     (`courses/student_review.py`), whose runs save nothing (`keep_run()` without a section
     code, `store_grade(store=False)`).
   - `problem_version.py`: the version of a problem that judged a run, for the activity log
@@ -286,9 +287,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     problems, and their media files are read with it (see "Versions of courses" in
     `design/readme.adoc`).
   - `disk_space.py`: the disk that the users take: `RepoQuota`, the part of
-    `STUDENT_REPO_MAX_SIZE` that a student repo takes, from its size stored after each run (a
-    full repo gets no more commits), `pack_student_repo()`, which packs and measures it after
-    the answer of a run that committed, `disk_low()`, the free space of the disk of
+    `STUDENT_REPO_MAX_SIZE` that a student repo takes, from its size stored after each run or
+    save (a full repo gets no more commits), `pack_student_repo()`, which packs and measures it
+    after the answer of a run or save that committed, `disk_low()`, the free space of the disk of
     `DATA_FOLDER` below `DATA_FOLDER_MIN_FREE` after deleting the expired zips, which stops the
     commits, the code of the log, and the jobs that write, and `DiskReport`, the warnings of
     the administrators in the home page and the users page (see "Student repos" in
@@ -296,8 +297,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `student_repo.py`: `StudentRepo(GitRepo)`, the bare git repo with the solutions that each
     user submits as a student, in `DATA_FOLDER/user/<username>/student_repo`
     (`STUDENT_REPO_NAME`), created at login, with a branch per problem and section code
-    (`problems/<course>/<section code>/<problem>`) and a commit per run with new code or test
-    cases (`save_run()`, which returns the `student_commit` of the log), the test cases that the
+    (`problems/<course>/<section code>/<problem>`) and a commit per run or save with new code or
+    test cases (`save_run()`, which returns the `student_commit` of the log and whether it is
+    new), the test cases that the
     user writes for each problem (`info.yaml` of its folder, `yaml_of_tests()`), the versions of
     the slider of the editor, the language of the last version (`last_language()`, for the
     review of a professor), the last problem of a course (the course page scrolls to it), the

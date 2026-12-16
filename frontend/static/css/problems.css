@@ -97,6 +97,18 @@ label {
     margin: 0;
   }
 
+  /* The Run button shows a play icon before its text */
+  & > button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+
+    & > .material-symbols-outlined {
+      font-size: 1.25rem;
+      line-height: 1;
+    }
+  }
+
   /* The grade of the user in the problem, large next to the Run button, in the color of its
      level (data-grade-level of site.css), so the user sees when some points are missing. Without
      a border, so it does not look like a button */
@@ -160,6 +172,18 @@ editor-toolbar {
   /* Replaces the shade that form.css gives to buttons on hover */
   & button:hover:not([disabled]) {
     background: var(--toolbar-border);
+  }
+
+  /* The result of the last save, next to the Save button: a short text, red if it failed */
+  & > output[role="status"] {
+    align-self: center;
+    padding-inline: 0.25rem;
+    color: var(--toolbar-icon);
+    font-size: 0.8125rem;
+
+    &[data-status="error"] {
+      color: var(--error-text);
+    }
   }
 
   /* The slider of the versions and the menu of languages go at the right end, the language last,

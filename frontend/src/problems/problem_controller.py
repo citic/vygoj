@@ -23,7 +23,8 @@ from courses.course_controller import CourseController
 from db import db
 from repos.disk_space import RepoQuota, disk_low, pack_student_repo
 from repos.git_repo import GitError
-from repos.student_repo import NAME_PATTERN, StudentRepo, check_tests, solution_folder
+from repos.student_repo import (NAME_PATTERN, RUN_ACTION, SAVE_ACTION, StudentRepo, check_tests,
+    solution_folder)
 from limits import CONSTRAINED_FIELDS, Limits
 from problems.problem_config import INFO_TEST_FIELDS, MAX_DESCRIPTION_LENGTH
 from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
@@ -38,7 +39,9 @@ BACKEND_FIELDS = ('allow_indeterminism', 'languages', 'max_threads', 'min_thread
     'name', 'tools') + tuple(CONSTRAINED_FIELDS)
 
 # Actions that the client JavaScript may ask with a POST to a problem
-VALID_ACTIONS = ('fetch_problem', 'lang_server', 'run')
+VALID_ACTIONS = ('fetch_problem', 'lang_server', 'run', 'save')
+# Actions that only logged users may ask: they run code or write to the student repo of the user
+USER_ACTIONS = ('run', 'save')
 
 # Settings of config.py that the problem page gets in data-* attributes, to check a run before
 # sending it (static/js/problem/problem.js)
@@ -152,8 +155,8 @@ class ProblemController:
     def post_problem(course_name: str, problem_name: str, review=None):
         """ Client JavaScript asked for an action: fetch a problem, run user solution,
         save user code, ... All communication is made with JSON objects. In a review
-        (StudentReview), the problem is the one of the section of the student, and runs save
-        nothing """
+        (StudentReview), the problem is the one of the section of the student, runs save
+        nothing, and saves are rejected """
         # The log of a run has the time when it arrived, before the problem is loaded, which may
         # take a moment (e.g. reading its files from its course repo), so it is in the files of
         # that month
@@ -161,9 +164,10 @@ class ProblemController:
         message = ProblemController.parse_message()
         if message is None:
             return ProblemController.error_response(gettext('invalid message'), 400)
-        # Only registered users may run code, so it cannot be abused anonymously. The problem page
-        # hides the Run button from anonymous visitors, but robots post here directly
-        if message.action == 'run' and not flask.session.get('user'):
+        # Only registered users may run or save code, so it cannot be abused anonymously. The
+        # problem page hides the Run and Save buttons from anonymous visitors, but robots post here
+        # directly
+        if message.action in USER_ACTIONS and not flask.session.get('user'):
             return ProblemController.error_response(gettext('Log in to run code'), 401)
         try:
             return ProblemController.do_action(course_name, problem_name, message, arrived,
@@ -193,7 +197,8 @@ class ProblemController:
     def do_action(course_name: str, problem_name: str, message: vyg.Message,
             arrived: datetime.datetime, review=None):
         """ Answer the valid message of the client, which arrived at the given moment: send the
-        problem, a key for the language server, or judge the solution (of the review, if any) """
+        problem, a key for the language server, judge the solution (of the review, if any), or
+        save it without judging it """
         problem, section_code = (review.load_problem(problem_name) if review
             else fetch_problem_version(course_name, problem_name))
         if message.action == 'fetch_problem':
@@ -211,6 +216,8 @@ class ProblemController:
             or user_tests_error(problem, message))
         if error:
             return ProblemController.error_response(error, 400)
+        if message.action == 'save':
+            return ProblemController.save_work(problem, message, arrived, section_code, review)
         return ProblemController.judge_solution(problem, message, arrived, section_code, review)
 
     @staticmethod
@@ -341,28 +348,47 @@ class ProblemController:
                 guid=run_guid, **log_cells)
 
     @staticmethod
+    def save_work(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime,
+            section_code: str, review=None):
+        """ Called when the user presses the Save button (or Ctrl+S in the code editor), which
+        arrived at the given moment, the time of its event in the log: commit the files and the
+        test cases of the message to the branch of the problem in the section of the given code in
+        the student repo of the user, as a run does, so they can go on in another computer, but
+        without judging them: nothing goes to a backend nor to the runs table, and the grade
+        stays. Answer {saved: true} if it made a new version, {saved: false} if the solution was
+        already the last one, or an error if it could not be saved. Saves are not limited as runs:
+        the quota of the student repo bounds them, and a solution that did not change makes no
+        commit. The review of a student (review) saves nothing """
+        if review:
+            return ProblemController.error_response(
+                gettext('The review of a student saves nothing'), 403)
+        data = { 'language': message.language, **problem_version(problem) }
+        new = False
+        if disk_low():
+            data['unsaved'] = 'disk_full'
+        else:
+            new = save_in_repo(data, problem, message, section_code, SAVE_ACTION)
+            data['new_version'] = new
+        log_event('save', data, arrived, course=problem.get_course().name,
+            section_code=section_code, material=problem.name, type=problem.type)
+        unsaved = data.get('unsaved')
+        if unsaved == 'disk_full':
+            return ProblemController.error_response(
+                gettext('The server has no space to save your code now, try again later'), 507)
+        if unsaved == 'repo_full':
+            return ProblemController.error_response(gettext('Your student repository is full: '
+                'download it or push it from the Repositories section of the home page'), 507)
+        if 'student_commit' not in data:
+            return ProblemController.error_response(
+                gettext('Could not save your code, try again later'), 500)
+        return flask.jsonify({ 'saved': new })
+
+    @staticmethod
     def rejection_response(rejection: RunRejected) -> tuple:
         """ Answer a run that a limit rejected with HTTP 429, its message in the language of the
         user, and the seconds to wait in the Retry-After header """
         return ProblemController.error_response(str(rejection), 429,
             { 'Retry-After': str(rejection.retry_after) })
-
-    @staticmethod
-    def save_solution(username: str, problem: vyg.Problem, message: vyg.Message,
-            section_code: str, quota: RepoQuota) -> str | None:
-        """ Commit the files and the test cases of the user of the run to the branch of the problem
-        in the section of the given code in their student repo, the history of their solutions,
-        and return its last commit (new or not), or None if git failed. A failure is logged, and
-        the run goes on without it. After the answer, pack the repo and store its size, which the
-        next run checks (quota is the one before this run) """
-        try:
-            commit = StudentRepo(username).save_run(problem, section_code, message)
-        except (GitError, OSError, ValueError):
-            app.logger.exception('could not save the solution of %s/%s',
-                problem.get_course().name, problem.name)
-            return None
-        after_answer(pack_student_repo, username, quota)
-        return commit
 
     @staticmethod
     def get_versions(course_name: str, problem_name: str, review=None):
@@ -746,19 +772,30 @@ def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
     if src:
         data['src'] = src
 
-def save_in_repo(data: dict, problem: vyg.Problem, message: vyg.Message, section_code: str):
-    """ Commit the code and test cases of the run to the branch of the section of the given code in
-    the student repo of the logged user, unless the repo is full, and add to its log data (data)
-    the commit (student_commit), or why it was not saved (unsaved: repo_full) """
+def save_in_repo(data: dict, problem: vyg.Problem, message: vyg.Message, section_code: str,
+        action: str = RUN_ACTION) -> bool:
+    """ Commit the files and the test cases of the run or save (action, see
+    StudentRepo.save_run()) to the branch of the problem in the section of the given code in the
+    student repo of the logged user, the history of their solutions, unless the repo is full, and
+    add to its log data (data) its last commit (student_commit, new or not), or why it was not
+    saved (unsaved: repo_full). Return whether it made a new version. A failure of git is logged,
+    without student_commit, and a run goes on without it. After the answer, pack the repo and
+    store its size, which the next run or save checks """
     username = flask.session['user'].get('email')
     quota = RepoQuota.of_user(username)
     if quota.full:
         data['unsaved'] = 'repo_full'
-        return
-    student_commit = ProblemController.save_solution(username, problem, message, section_code,
-        quota)
-    if student_commit:
-        data['student_commit'] = student_commit
+        return False
+    try:
+        data['student_commit'], new = StudentRepo(username).save_run(problem, section_code,
+            message, action)
+    except (GitError, OSError, ValueError):
+        app.logger.exception('could not save the solution of %s/%s', problem.get_course().name,
+            problem.name)
+        return False
+    # The quota is the one before this commit
+    after_answer(pack_student_repo, username, quota)
+    return new
 
 def after_answer(function, *args):
     """ Call the function with the arguments when the answer of the request was sent, in the
