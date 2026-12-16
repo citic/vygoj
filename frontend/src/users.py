@@ -358,10 +358,19 @@ def safe_next_url(url):
     parts = urllib.parse.urlsplit(url)
     return url if not parts.scheme and not parts.netloc else None
 
-def log_out():
-    """ Remove the logged user and the rest of the session (e.g. its CSRF token) """
-    log_event('logout')
+def end_session():
+    """ Remove the logged user and the rest of the session (e.g. its CSRF token), and ask the
+    browser to delete the data that the pages of the user keep in it (localStorage), with the
+    Clear-Site-Data header of the response (set_headers() of main.py), so the next user of the
+    browser never gets it. A browser without the header keeps it, but the pages of another user
+    delete it before they read it (static/js/storage-owner.js) """
     flask.session.clear()
+    flask.g.clear_site_data = True
+
+def log_out():
+    """ Remove the logged user and the rest of the session (end_session()) """
+    log_event('logout')
+    end_session()
     flask.flash(gettext('User logged out'), 'warning')
     return flask.redirect(flask.url_for('get_index'))
 
@@ -388,7 +397,7 @@ def refresh_session():
     db_user = db.session.scalar(db.select(User).filter_by(username=user.get('email')))
     if not db_user or db_user.status != 'active':
         log_event('logout', { 'reason': 'suspended' if db_user else 'deleted' })
-        flask.session.clear()
+        end_session()
         logged_users.discard(user.get('email'))
         flask.flash(suspended_message() if db_user else gettext('Your account was deleted.'),
             'error')
@@ -396,7 +405,7 @@ def refresh_session():
     # E.g. a session forgotten open in a computer lab, after the user changed the password at home
     if user.get('password_stamp') != password_stamp(db_user.password_hash):
         log_event('logout', { 'reason': 'password changed' })
-        flask.session.clear()
+        end_session()
         flask.flash(gettext('Your password changed. Log in with the new one.'), 'warning')
         return
     if (user.get('fullname'), user.get('roles')) != (db_user.fullname, db_user.roles):

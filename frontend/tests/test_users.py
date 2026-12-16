@@ -242,7 +242,8 @@ def test_suspended_users_cannot_log_in(client, student, log_events):
 ])
 def test_sessions_end_when_their_user_changes(client, student, change, reason, message):
     """ The session of a user that an administrator suspended or deleted, or whose password
-    changed in another session, ends at its next request """
+    changed in another session, ends at its next request, which deletes the data of the pages in
+    the browser """
     client.login(student)
     assert client.get('/').status_code == 200
     if change:
@@ -253,7 +254,7 @@ def test_sessions_end_when_their_user_changes(client, student, change, reason, m
             db.session.commit()
     response = client.get('/')
     assert response.status_code == 200 and session_user(client) is None
-    assert message in response.text
+    assert message in response.text and response.headers['Clear-Site-Data'] == '"storage"'
     assert conftest.read_events('logout')[-1]['data'] == { 'reason': reason }
 
 def test_sessions_take_the_new_roles(client, student):

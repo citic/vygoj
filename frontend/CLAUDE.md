@@ -24,10 +24,17 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   without its lock is a frontend that did not stop in order, which `manage.py check-backends`
   takes and reports (see "Stops of the frontend" in `design/readme.adoc`).
 - `src/users.py`: users (`User`, their roles, `has_role()`, and the size of their student repo,
-  stored after each run), their progress (`Progress`: a grade per material of each section of a
-  course, by its code, replaced in one statement), the limits of login attempts
-  (`LoginAttempt`), the language of the interface, and `require_login()`, which sends visitors
-  without session who open a page of a course to the login.
+  stored after each run), the end of their sessions (`end_session()`, which asks the browser to
+  delete the data of the site with `Clear-Site-Data`), their progress (`Progress`: a grade per
+  material of each section of a course, by its code, replaced in one statement), the limits of
+  login attempts (`LoginAttempt`), the language of the interface, and `require_login()`, which
+  sends visitors without session who open a page of a course to the login.
+- `src/browser_storage.py`: what keeps the data of a user in the browser from other users of it:
+  `storage_owner()`, the owner of the data, which the pages of logged users tell
+  (`data-storage-owner` of `base.html`, checked by `static/js/storage-owner.js`), and
+  `draft_key()`, the key of the drafts of solutions that the problem page encrypts
+  (`static/js/problem/drafts.js`), both HMACs of the username with `SECRET_KEY` (see "Data in the
+  browser" in `design/readme.adoc`).
 - `src/config_file.py`: `ConfigFile`, the base class of the configuration files of course repos:
   `load()` finds the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` in a
   folder of a commit (`GitTree`), reads it bounded (`read_object()`, which also reads the files
@@ -494,6 +501,10 @@ to the general rules in the root `CLAUDE.md`:
   change.
 - Keep `SESSION_COOKIE_SECURE` and `SESSION_COOKIE_HTTPONLY`. Store only minimal data in the
   session. Hash passwords; never log or display them.
+- The data that the pages keep in the browser never reaches another user of it: end sessions with
+  `end_session()` of `users.py` (`Clear-Site-Data`), keep the work of users only as encrypted
+  drafts, and send pages with secrets (`data-draft-key`) with `Cache-Control: no-store` (see "Data
+  in the browser" in `design/readme.adoc`).
 - Limits per client (e.g. `LoginAttempt` in `users.py`) are stored in the database, because
   gunicorn workers do not share memory. Get the client address from `flask.request.remote_addr`,
   which `ProxyFix` corrects behind a reverse proxy (`TRUSTED_PROXIES` in `config.py`); never read

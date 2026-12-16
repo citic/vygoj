@@ -1,9 +1,15 @@
 <!DOCTYPE html>
 {#- Font chosen by the user, the default one for visitors and unknown values #}
 {%- set font = it.user.font if it.user and it.user.font in FONTS else DEFAULT_FONT %}
-<html lang="{{ get_locale() }}"{% if it.user and it.user.color_scheme in ['light', 'dark'] %} data-color-scheme="{{ it.user.color_scheme }}"{% endif %} data-font="{{ font }}">
+{#- The pages of a logged user tell the owner of the data that they keep in the browser
+    (data-storage-owner), which storage-owner.js checks before any other script reads it: a
+    classic script in the head, which runs before the modules of the page #}
+<html lang="{{ get_locale() }}"{% if it.user and it.user.color_scheme in ['light', 'dark'] %} data-color-scheme="{{ it.user.color_scheme }}"{% endif %} data-font="{{ font }}"{% if session.user %} data-storage-owner="{{ storage_owner(session.user.email) }}"{% endif %}>
   <head>
     <meta charset="utf-8">
+{%- if session.user %}
+    <script src="/js/storage-owner.js"></script>
+{%- endif %}
     <title>{%block title %}{{ it.get('title', _('Vygotsky Online Judge')) }}{% endblock %} - VygOJ</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="author" content="Jeisson Hidalgo-Céspedes">

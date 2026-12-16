@@ -124,7 +124,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | Git repos and the files of their commits, without database: the packing of loose objects, the output of git bounded in size, and `GitTree`: folders listed one by one or many at once, with the same entries, their bounds, names of crafted trees, files read at once, extraction to the disk, and normal paths.
 
 | `test_security.py`
-| Headers and CSP, HTTPS, the session cookie, the CSRF token of every POST route (it walks the routes of the application), the routes of each role, the files of course repos that are served, sizes of requests, and identifiers out of range.
+| Headers and CSP, HTTPS, the session cookie, the data that the pages keep in the browser (its owner, the keys of the drafts, and the logout that deletes it), the CSRF token of every POST route (it walks the routes of the application), the routes of each role, the files of course repos that are served, sizes of requests, and identifiers out of range.
 
 | `test_users.py`
 | Login and logout, limits of failed logins, suspended and deleted users, sessions that end when their user changes, preferences with the change of the password, and the language of the interface.
@@ -206,7 +206,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | Every page of each kind of user loads and runs its scripts without writing errors in the console, such as an exception or a resource that the CSP blocked; the texts that the scripts write are translated; and the pages fit the width of a phone.
 
 | `browser/test_problem_page.py`
-| The problem page: the editor with the initial code, Run with the verdicts and score of a run, failed test cases, compiler errors, failed runs, the input of problems without test cases, the files and languages of a solution, the descriptions of test cases, the test cases of the student, the ones that only run (light blue, not green), the buttons of the required ones that are missing, their diagnostics, and the grade, the versions of the slider, the code kept in the browser, and statements that cannot run scripts.
+| The problem page: the editor with the initial code, Run with the verdicts and score of a run, failed test cases, compiler errors, failed runs, the input of problems without test cases, the files and languages of a solution, the descriptions of test cases, the test cases of the student, the ones that only run (light blue, not green), the buttons of the required ones that are missing, their diagnostics, and the grade, the versions of the slider, the code kept in the browser, encrypted, which the same user gets back in a new session and in other tabs, but never another user of the browser, and the logout deletes, and statements that cannot run scripts.
 
 | `browser/test_review.py`
 | The review of a student: the link of a grade in the table of the section opens the last version of the solution of the student, with the slider of their versions and their grade, which a run of the professor does not change; the change of the professor stays in its tab, and a new tab starts with the last version of the student again; the links to the next material and back to the section; and a page with the answers of the student, read only, whose _Answer keys_ button shows and hides the keys. The test of the page needs Asciidoctor.

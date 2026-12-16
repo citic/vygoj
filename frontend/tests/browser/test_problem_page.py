@@ -1,7 +1,8 @@
 """ The problem page in a browser (static/js/problem/problem.js): the code editor, runs with the
 fake backend and their results, failures, the input of problems without test cases, the files and
 languages of a solution, the descriptions of test cases, the test cases of the student (also
-the ones that only run), the versions, and the code kept in the browser """
+the ones that only run), the versions, and the code kept in the browser, encrypted, which other
+users of the browser never get """
 import json
 
 import pytest
@@ -10,7 +11,7 @@ from playwright.sync_api import Page, expect
 
 import support
 import vyg
-from browser.helpers import editor_code, log_in, set_editor_code, wait_for_code
+from browser.helpers import editor_code, log_in, set_editor_code, wait_for, wait_for_code
 from test_problems import age_runs
 
 CODE = 'int main() { return 0; }\n'
@@ -126,11 +127,64 @@ def test_run_needs_code(problem_page: Page):
     set_editor_code(problem_page, CODE)
     expect(problem_page.locator('#run_button')).to_be_enabled()
 
+def stored_values(page: Page) -> str:
+    """ Return the values that the page keeps in localStorage, joined """
+    return '\n'.join(page.evaluate('Object.values(window.localStorage)'))
+
+def wait_for_draft(page: Page, name: str):
+    """ Wait until the page keeps the draft of the name (e.g. files:c) in localStorage: drafts
+    are saved when their encryption ends """
+    key = json.dumps(f'{name}:{page.evaluate("window.location.pathname")}')
+    wait_for(page, f'window.localStorage.getItem({key}) !== null')
+
 def test_code_stays_in_the_browser(problem_page: Page):
-    """ The code typed is kept in the browser, and comes back after a reload """
+    """ The code typed is kept in the browser, encrypted, and comes back after a reload """
     set_editor_code(problem_page, '// my solution\n')
+    wait_for_draft(problem_page, 'files:C')
+    assert 'my solution' not in stored_values(problem_page)
     problem_page.reload()
     assert editor_code(problem_page) == '// my solution\n'
+
+def test_code_comes_back_in_a_new_session(problem_page: Page, professor):
+    """ The code that a user typed comes back when they log in again, e.g. after the browser was
+    closed """
+    set_editor_code(problem_page, '// my solution\n')
+    wait_for_draft(problem_page, 'files:C')
+    problem_page.context.clear_cookies()
+    log_in(problem_page, professor)
+    problem_page.goto('/problem/CI0112/sum')
+    assert editor_code(problem_page) == '// my solution\n'
+
+def test_code_of_another_user(problem_page: Page, admin, backend):
+    """ The next user of the browser never gets the code that another one typed, even if the
+    other one did not log out (e.g. they closed the browser): the page deletes it, and shows the
+    initial code, which runs as theirs """
+    set_editor_code(problem_page, '// my solution\n')
+    wait_for_draft(problem_page, 'files:C')
+    problem_page.context.clear_cookies()
+    log_in(problem_page, admin)
+    assert 'files:' not in ' '.join(problem_page.evaluate('Object.keys(window.localStorage)'))
+    problem_page.goto('/problem/CI0112/sum')
+    assert editor_code(problem_page) == '// Sum two numbers\n'
+    run(problem_page)
+    assert backend.submissions[0]['solution']['files'] == { 'solution.c': '// Sum two numbers\n' }
+
+def test_logout_deletes_the_code(problem_page: Page):
+    """ The logout deletes the code that the user typed from the browser """
+    set_editor_code(problem_page, '// my solution\n')
+    wait_for_draft(problem_page, 'files:C')
+    problem_page.goto('/user')
+    problem_page.click('#reject_button')
+    problem_page.wait_for_url('**/')
+    assert problem_page.evaluate('window.localStorage.length') == 0
+
+def test_code_typed_in_another_tab(problem_page: Page):
+    """ The code typed in a tab of the problem shows in the other tabs of the problem """
+    other = problem_page.context.new_page()
+    other.goto('/problem/CI0112/sum')
+    editor_code(other)
+    set_editor_code(problem_page, '// my solution\n')
+    wait_for_code(other, '// my solution\n')
 
 def test_input_of_problems_without_test_cases(page: Page, professor, course_repo, backend):
     """ A problem without test cases runs the input and the arguments that the student writes,
@@ -147,6 +201,12 @@ def test_input_of_problems_without_test_cases(page: Page, professor, course_repo
     solution = backend.submissions[0]['solution']
     assert (solution['stdin'], solution['args']) == ('hello\n', "'first' 'it'\\''s'")
     assert editor_code(page, 'active_test_user_output') == 'hello\n'
+    # They are kept in the browser, encrypted, as the code
+    wait_for_draft(page, 'args')
+    assert 'hello' not in stored_values(page) and 'first' not in stored_values(page)
+    page.reload()
+    assert (editor_code(page, 'active_test_input'), editor_code(page, 'args')) == ('hello\n',
+        "first\nit's\n")
 
 def test_files_of_a_solution(problem_page: Page, backend):
     """ The + button adds a file of the solution, which runs send after the main file """

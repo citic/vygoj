@@ -8,6 +8,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 
 - `js/vyg.js`: client copy of the shared model (see "Shared model" in the root `CLAUDE.md`).
 - `js/site.js`: behavior common to all pages (loaded from `base.html`).
+- `js/storage-owner.js`: deletes the `localStorage` of another user (its `owner` key is not the
+  `data-storage-owner` of `<html>`), before any other script reads it: a classic script in the
+  head of the pages of logged users, so it runs before their modules (see "Data in the browser"
+  in `design/readme.adoc`).
 - `js/filter.js`: searches that filter the rows of a list in the page, without asking the server.
 - `js/paged-list.js`: `PagedList`, the items of a list in the page that a search filters and splits
   in pages, without asking the server (the lists of courses of the home page and their sections).
@@ -98,7 +102,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `{language: {name: code}}`, the main file first, which `problem.js` opens as a new solution.
   `problem.js` keeps the code and settings of each problem in `localStorage`, or in
   `sessionStorage` in the review of a student by their professor (`data-review`, `storage()`), so
-  the changes of the professor stay in that tab and never mix with their own code.
+  the changes of the professor stay in that tab and never mix with their own code. The drafts
+  (the files, their copies before Clear or Revert, and the arguments and input) are encrypted
+  with the key of the user (`data-draft-key` of `#problem`) by `js/problem/drafts.js` (`Drafts`),
+  which loads and saves them asynchronously.
 - The code editor and diff view use Monaco through the `<monaco-editor>` element in
   `js/components/monaco-editor.js`, which imports Monaco from the esm.sh CDN. Its `readonly`
   attribute (and `original-editable`, the left side of a diff) tells what can be edited, also
@@ -236,6 +243,8 @@ behavior of a page, doing what the user does.
   way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.
+  Keep the work of a user (code, input, answers) only through `Drafts`, which encrypts it, and
+  never read `localStorage` before `storage-owner.js` runs (no scripts in the head before it).
 - Send state-changing requests with POST and the CSRF token that the page provides (the
   `X-CSRFToken` header, as `ProblemManager.createMessage()` does).
 - Pages are served with a CSP without `'unsafe-inline'` for scripts: no inline `<script>` blocks

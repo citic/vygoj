@@ -7,6 +7,7 @@ import { showGrade } from '../progress.js';
 import _ from '../i18n.js';
 import '../components/monaco-editor.js';
 import LanguageClient, { fileUri } from '../components/lang-client.js';
+import Drafts from './drafts.js';
 import '../components/editor-toolbar.js';
 import '../components/tab-control.js';
 
@@ -84,9 +85,9 @@ function isReview() {
   return document.getElementById('problem')?.dataset.review !== undefined;
 }
 
-// Returns where the page keeps the code and settings of each problem: localStorage, or
-// sessionStorage in a review, so the changes of the professor stay only in this tab, and the
-// review in another tab starts with the last version of the student
+// Returns where the page keeps the settings and the drafts (encrypted, see drafts.js) of each
+// problem: localStorage, or sessionStorage in a review, so the changes of the professor stay only
+// in this tab, and the review in another tab starts with the last version of the student
 function storage() {
   return isReview() ? window.sessionStorage : window.localStorage;
 }
@@ -265,6 +266,9 @@ class ProblemManager {
     this.currentFiles = null; // Object
     // Suggestions of the language server for the chosen language, null if it has none
     this.languageClient = null; // LanguageClient
+    // The drafts of the user in this problem, encrypted in the storage of the page. It keeps none
+    // until their key is ready
+    this.drafts = new Drafts(storage()); // Drafts
   }
 
   static main() {
@@ -276,13 +280,15 @@ class ProblemManager {
   // such as highlight.js or prismjs
   async setup() {
     try {
+      const drafts = Drafts.open(storage(), document.getElementById('problem').dataset.draftKey);
       this.setupReferences();
       this.openStatementLinksInNewTab();
       ProblemManager.setupLayoutMenu();
       this.setupCodeEditor();
       this.setupTestCaseEditors();
       await this.fetchProblem();
-      this.loadUserCode();
+      this.drafts = await drafts;
+      await this.loadUserCode();
       this.setupVersions();
       this.loadTestCases();
       this.setupRunEnvironment();
@@ -389,17 +395,21 @@ class ProblemManager {
     editor.onDidContentSizeChange(() => this.fitHeight());
     // Another tab of this problem saved its files for the chosen language: show them here too.
     // Events arrive late, so an event whose files are not the stored ones anymore is old, and it
-    // is ignored. The files keep the Undo history of this tab (see showFiles())
-    window.addEventListener('storage', (event) => {
-      if (event.key !== `files:${ProblemManager.language()}:${window.location.pathname}`) {
+    // is ignored, also after decrypting them. The files keep the Undo history of this tab (see
+    // showFiles())
+    window.addEventListener('storage', async (event) => {
+      const language = ProblemManager.language();
+      const name = `files:${language}`;
+      if (event.storageArea !== storage() || !Drafts.isKeyOf(event.key, name)) {
         return;
       }
       // A name that the student is writing ends first, as when its field loses the focus. If it
       // makes a file, the files of this tab are newer, and they go to the other tab instead
       this.finishFileName?.('blur');
-      const files = parseFiles(event.newValue, ProblemManager.language());
+      const text = await this.drafts.decrypt(name, event.newValue);
+      const files = parseFiles(text, language);
       if (files && event.newValue === storage().getItem(event.key)
-        && event.newValue !== JSON.stringify(this.getFiles())) {
+        && language === ProblemManager.language() && text !== JSON.stringify(this.getFiles())) {
         this.showStoredCode(() => this.showFiles(files));
       }
     });
@@ -705,7 +715,7 @@ class ProblemManager {
   // Saves the files of the solution in this browser. Changing them makes them the current files
   // at the end of the slider of the versions
   saveFiles() {
-    saveConfig(`files:${ProblemManager.language()}`, JSON.stringify(this.getFiles()));
+    this.drafts.save(`files:${ProblemManager.language()}`, JSON.stringify(this.getFiles()));
     const slider = document.getElementById('version');
     if (slider && this.currentFiles !== null) {
       this.currentFiles = null;
@@ -1144,11 +1154,15 @@ class ProblemManager {
       this.showTestCase(this.activeTestCaseIndex);
       this.loadUserTests(index);
     } else {
-      // Without test cases, the arguments and the input of the user are kept as the code is
+      // Without test cases, the arguments and the input of the user are kept as the code is,
+      // unless the user typed them while they were loaded
       const { editor: args } = document.getElementById('args');
-      [['args', args], ['stdin', this.editors[1]]].forEach(([key, editor]) => {
-        editor.setValue(loadConfig(key) || '');
-        editor.onDidChangeModelContent(() => saveConfig(key, editor.getValue()));
+      [['args', args], ['stdin', this.editors[1]]].forEach(async ([name, editor]) => {
+        editor.onDidChangeModelContent(() => this.drafts.save(name, editor.getValue()));
+        const text = await this.drafts.load(name);
+        if (text !== null && !editor.getValue()) {
+          editor.setValue(text);
+        }
       });
     }
   }
@@ -1431,9 +1445,8 @@ class ProblemManager {
       ?? { [MAIN_FILES[language]]: '' };
   }
 
-  loadUserCode() {
+  async loadUserCode() {
     console.assert(this.problem);
-    this.loadFiles();
     document.getElementById('languages').addEventListener('change', () => this.loadFiles());
 
     // Before Clear or Revert, keep a copy of the file, so Undo can bring it back after reloading.
@@ -1443,15 +1456,15 @@ class ProblemManager {
         const language = ProblemManager.language();
         const file = this.selectedFile();
         const code = this.editors[0].getValue();
-        setTimeout(() => {
+        setTimeout(async () => {
           if (this.editors[0].getValue() === code) {
             return;
           }
-          const key = `backup:${language}`;
+          const name = `backup:${language}`;
           // Only the backups of the files of the solution are kept, so they do not grow forever
-          const backups = Object.entries(parseFiles(loadConfig(key), language, false) ?? {})
-            .filter(([name]) => this.files.has(name));
-          saveConfig(key, JSON.stringify({ ...Object.fromEntries(backups), [file]: code }));
+          const stored = parseFiles(await this.drafts.load(name), language, false);
+          const backups = Object.entries(stored ?? {}).filter(([path]) => this.files.has(path));
+          this.drafts.save(name, JSON.stringify({ ...Object.fromEntries(backups), [file]: code }));
         });
       });
     });
@@ -1473,25 +1486,30 @@ class ProblemManager {
         editor.pushUndoStop();
       }
     });
+    await this.loadFiles();
   }
 
   // Each language keeps its own files. Show the files saved for the chosen language, or else the
   // files of its initial code. The copies from before the last Clear or Revert go first, as
   // older steps in the history, so Undo brings them back after reloading. The language server of
   // the old language closes first, so it never gets the new files, and the new one gets them
-  loadFiles() {
+  async loadFiles() {
     const language = ProblemManager.language();
     saveConfig('language', language);
     this.languageClient?.close();
-    const stored = parseFiles(loadConfig(`files:${language}`), language);
-    const files = stored ?? this.initialFiles(language);
-    const backups = parseFiles(loadConfig(`backup:${language}`), language, false) ?? {};
-    this.viewStates.clear();
+    this.languageClient = null;
     // The current files that the slider keeps while it shows a version are of the old language
     this.currentFiles = null;
+    const [stored, backups] = await Promise.all([`files:${language}`, `backup:${language}`]
+      .map((name) => this.drafts.load(name)));
+    // The user may have chosen another language while waiting, which loads its own files
+    if (language !== ProblemManager.language()) {
+      return;
+    }
+    const files = parseFiles(stored, language) ?? this.initialFiles(language);
+    this.viewStates.clear();
     // The backups are not the current code, so they must not be saved as such
-    this.showStoredCode(() => this.showFiles(files, backups));
-    this.languageClient = null;
+    this.showStoredCode(() => this.showFiles(files, parseFiles(backups, language, false) ?? {}));
     if (LanguageClient.supports(language)) {
       const message = { action: 'lang_server', language }; // Message object
       const getKey = () => ProblemManager.sendJson(message, FETCH_TIMEOUT);
@@ -1511,7 +1529,7 @@ class ProblemManager {
     slider.addEventListener('input', () => this.showVersion(Number(slider.value)));
     document.getElementById('languages').addEventListener('change', () => this.loadVersions());
     // Without code of their own in this browser, the user gets the last version that they ran
-    this.loadVersions(!loadConfig(`files:${ProblemManager.language()}`));
+    this.loadVersions(!this.drafts.has(`files:${ProblemManager.language()}`));
   }
 
   // Fetch the versions of the solution in the chosen language, and put the slider at its end. If
@@ -1546,7 +1564,7 @@ class ProblemManager {
       // Typing saves the files in this browser, so they win over the version. A file name that
       // the user is writing wins too: showing the version would remove its field with the tabs
       if (files !== null && language === ProblemManager.language()
-        && !loadConfig(`files:${language}`) && !this.finishFileName) {
+        && !this.drafts.has(`files:${language}`) && !this.finishFileName) {
         this.showStoredCode(() => this.showFiles(files));
       }
     }

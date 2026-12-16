@@ -14,6 +14,7 @@ from werkzeug.exceptions import HTTPException
 import vyg
 from activity_log import append_code, log_event, log_run, role_letters
 from backends import Backends, read_bounded
+from browser_storage import draft_key
 from content.document import CONTENT_SCRIPTS
 from content.material_folder import material_path
 from content.material_warnings import warning_texts
@@ -82,7 +83,9 @@ class ProblemController:
     def get_problem(course_name: str, problem_name: str, review=None):
         """ Answer the page of the problem with the solution of the logged user in their section,
         or with the one of the student of the review (StudentReview of courses/student_review.py),
-        whose professor sees it as the student does, and edits and runs it without saving it """
+        whose professor sees it as the student does, and edits and runs it without saving it. The
+        page has the key of the drafts of the logged user, so the browser never keeps it in its
+        cache, where the next user of the browser could find it """
         problem, section_code = (review.load_problem(problem_name) if review
             else fetch_problem_version(course_name, problem_name))
         previous, following = CourseController.neighbors(problem)
@@ -113,6 +116,8 @@ class ProblemController:
             'limits': { name: app.config[name] for name in CLIENT_LIMITS },
             # The longest description of a test case of the user, which its field takes
             'max_description_length': MAX_DESCRIPTION_LENGTH,
+            # The key that encrypts the drafts of the logged user in the browser (drafts.js)
+            'draft_key': draft_key(user.get('email')),
             # The quota of the student repo of the logged user, which the page warns about when it
             # is near full or full, so they know that their runs will not be saved. A review saves
             # nothing
@@ -124,7 +129,7 @@ class ProblemController:
                 '<script src="/js/problem/problem.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>',
             ],
-        })
+        }), 200, { 'Cache-Control': 'no-store' }
 
     @staticmethod
     def get_file(course_name: str, problem_name: str, filename: str):

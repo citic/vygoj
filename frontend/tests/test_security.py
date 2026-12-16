@@ -1,8 +1,10 @@
 """ Security controls of the frontend for every route: headers of the responses, HTTPS, the session
-cookie, the CSRF token of every POST request, the pages of each role, the files of course repos
-that are served, the size of requests, and identifiers out of range. See "Security" in
-design/readme.adoc """
+cookie, the data that the pages keep in the browser, the CSRF token of every POST request, the
+pages of each role, the files of course repos that are served, the size of requests, and
+identifiers out of range. See "Security" in design/readme.adoc """
+import base64
 import json
+import re
 
 import pytest
 from werkzeug.routing import IntegerConverter, PathConverter
@@ -71,6 +73,63 @@ def test_session_cookie(client, student):
     cookie = next(value for name, value in response.headers.items()
         if name == 'Set-Cookie' and value.startswith('session='))
     assert '; Secure' in cookie and '; HttpOnly' in cookie and 'SameSite=Lax' in cookie
+
+# Data in the browser ------------------------------------------------------------------------------
+
+def storage_owner(client) -> str | None:
+    """ Return the owner of the data in the browser that the home page tells, or None if it tells
+    none, and check that the page checks it before any other script then. Pages are minified, so
+    attributes may lack quotes """
+    page = client.get('/').text
+    owner = re.search(r'<html [^>]*data-storage-owner="?([0-9a-f]+)', page)
+    script = re.search(r'<head>\s*<meta charset="?utf-8"?>\s*<script src="?/js/storage-owner.js"?>',
+        page)
+    assert bool(owner) == bool(script)
+    return owner and owner[1]
+
+def test_owner_of_the_data_in_the_browser(client, make_user):
+    """ The pages of a logged user tell the owner of the data that they keep in the browser, the
+    same in each session of the user, another for another user, and none for visitors. It is not
+    the username """
+    assert storage_owner(client) is None
+    ann, bob = make_user('ann'), make_user('bob')
+    client.login(ann)
+    owner = storage_owner(client)
+    assert owner and 'ann' not in owner
+    client.logout()
+    client.login(bob)
+    assert storage_owner(client) not in (None, owner)
+    client.logout()
+    client.login(ann)
+    assert storage_owner(client) == owner
+
+def draft_key(client) -> bytes:
+    """ Return the key of the drafts of the problem page of sum, and check that the browser does
+    not keep the page """
+    response = client.get('/problem/CI0112/sum')
+    assert response.status_code == 200 and response.headers['Cache-Control'] == 'no-store'
+    return base64.b64decode(re.search(r'data-draft-key="?([A-Za-z0-9+/=]+)', response.text)[1])
+
+def test_keys_of_the_drafts(client, admin, course_repo):
+    """ The problem page has the AES-256 key of the drafts of the logged user, the same in each
+    session of the user, and another for another user """
+    client.login(course_repo.professor)
+    key = draft_key(client)
+    assert len(key) == 32
+    client.logout()
+    client.login(admin)
+    assert draft_key(client) != key
+    client.logout()
+    client.login(course_repo.professor)
+    assert draft_key(client) == key
+
+def test_logout_deletes_the_data_in_the_browser(client, student):
+    """ The logout asks the browser to delete the data that the pages keep in it, and other
+    responses do not """
+    client.login(student)
+    assert 'Clear-Site-Data' not in client.get('/').headers
+    response = client.post('/logout')
+    assert response.status_code == 302 and response.headers['Clear-Site-Data'] == '"storage"'
 
 # CSRF ---------------------------------------------------------------------------------------------
 

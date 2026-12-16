@@ -13,6 +13,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import vyg
 from admin import UserAdminController
 from backends import Backends
+from browser_storage import storage_owner
 from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES
 from courses.material_points import grade_level
@@ -53,6 +54,9 @@ app.jinja_env.globals.update(FONTS=FONTS, DEFAULT_FONT=DEFAULT_FONT, font_url=fo
 app.jinja_env.globals.update(SECTION_DURATIONS=DURATIONS, SECTION_MODALITIES=MODALITIES)
 # Grades and progress take the color of their level (data-grade-level of site.css)
 app.jinja_env.globals.update(grade_level=grade_level)
+# The pages of a logged user tell the owner of the data that they keep in the browser
+# (data-storage-owner of base.html, browser_storage.py)
+app.jinja_env.globals.update(storage_owner=storage_owner)
 
 # The footer of every page shows the version of the frontend (e.g. '0.2.0') and its commit (e.g.
 # 'ce271b1 2026-11-23'), which the make rules that run the server set (APP_VERSION and APP_COMMIT
@@ -577,4 +581,8 @@ def set_headers(response):
     response.headers['Cross-Origin-Embedder-Policy'] = 'credentialless'
     # Avoid an attacker open our site in a new window
     response.headers['Cross-Origin-Opener-Policy'] = 'same-origin'
+    # The session ended (end_session() of users.py): the browser deletes the data that the pages
+    # of the user keep in it, so the next user of the browser never gets it
+    if flask.g.get('clear_site_data'):
+        response.headers['Clear-Site-Data'] = '"storage"'
     return response
