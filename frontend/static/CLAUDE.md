@@ -108,7 +108,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `problem.js` keeps the code and settings of each problem in `localStorage`, or in
   `sessionStorage` in the review of a student by their professor (`data-review`, `storage()`), so
   the changes of the professor stay in that tab and never mix with their own code. The drafts
-  (the files, their copies before Clear or Revert, and the arguments and input) are encrypted
+  (the files, with the last version of the server that the browser knew and the time of their
+  last edit, which tell whether a version saved in another computer is newer, their copies before
+  Clear or Revert, and the arguments and input) are encrypted
   with the key of the user (`data-draft-key` of `#problem`) by `js/problem/drafts.js` (`Drafts`),
   which loads and saves them asynchronously.
 - The code editor and diff view use Monaco through the `<monaco-editor>` element in
@@ -171,8 +173,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - The `<editor-toolbar for="code_editor">` element in `js/components/editor-toolbar.js` adds the
   editor buttons (cut, copy, paste, undo, redo, clear, revert, fullscreen), and opens and closes
   its menus (`toolbar_menu`: a button and a form of radio buttons). `problem.html` places the
-  layout menu, the Save button with its result (`output#save_status`), the slider of the versions,
-  and the menu of languages inside it. Icons come from the Material Symbols font.
+  layout menu, the Save button with its result (`output#save_status`) and a dot while the
+  solution has unsaved changes (`data-unsaved`; leaving the page then asks first, with the
+  `unsaved_dialog` for the links of the site), the slider of the versions, and the menu of
+  languages inside it. Icons come from the Material Symbols font.
 - The `<tab-control>` element in `js/components/tab-control.js` is a row of tabs (the buttons of
   its `role="tablist"` child) and the panel of the selected one (its `role="tabpanel"` child),
   which the page fills on its `change` event (the change events of the fields inside it bubble

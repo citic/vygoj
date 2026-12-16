@@ -21,6 +21,8 @@ const UNREACHABLE_STATUSES = [502, 503, 504];
 // Milliseconds that the result of a save stays next to the Save button. Its errors stay until the
 // next save
 const SAVE_STATUS_TIME = 5000;
+// A commit of the student repo, as the server names the versions of a solution
+const COMMIT = /^[0-9a-f]{40}$/;
 // The parts of a test case of the user that the judge runs and checks. Its description is not
 // sent to the judge, and the server bounds it apart
 const TEST_PARTS = ['args', 'stdin', 'stdout', 'stderr'];
@@ -139,6 +141,31 @@ function parseFiles(text, language, mainFirst = true) {
   } catch {
     return null;
   }
+}
+
+// Returns the draft of the files of a solution in the language from its JSON, { files, version,
+// time }, or null if its files are not valid (validFiles()): version is the last version of the
+// solution in the server (its commit) that this browser knew when it wrote the files, or null, and
+// time the moment of their last edit, in milliseconds by the clock of this computer, or 0
+function parseDraft(text, language) {
+  try {
+    const { files, version, time } = JSON.parse(text);
+    const valid = validFiles(files, language);
+    return valid && {
+      files: valid,
+      version: typeof version === 'string' && COMMIT.test(version) ? version : null,
+      time: Number.isFinite(time) ? time : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Returns the test cases of the user in JSON with only the fields that the student repo keeps,
+// the description in one line, to compare them with the ones that it has
+function testsJson(tests) {
+  return JSON.stringify(tests.map((test) => [...TEST_PARTS.map((part) => test[part] ?? ''),
+    String(test.description ?? '').split(/\s+/).filter(Boolean).join(' ')]));
 }
 
 // Writes each line of the text as a command line argument in single quotes, so the backend, which
@@ -275,6 +302,21 @@ class ProblemManager {
     // Files of the solution while the slider shows a version, shown again at the end of the
     // slider. Null while the editor shows them
     this.currentFiles = null; // Object
+    // The last version of the solution in the chosen language (its commit) that this browser knew
+    // when it wrote the files, kept with them in their draft: the last one after a run or save of
+    // this page, or the one that the editor took from the server. Null if it knew none
+    this.knownVersion = null; // string
+    // The moment of the last edit of the files in the chosen language, in milliseconds by the clock
+    // of this computer, kept with them in their draft. Null while the browser has no draft of them
+    this.editTime = null; // number
+    // The files of the last version of the solution in the chosen language in the student repo,
+    // null if it has none, or undefined while they are not known. The page has unsaved changes
+    // when the files in the editor differ from them (or from the initial code without versions)
+    this.savedFiles = undefined; // Object
+    // The test cases of the user in the student repo (testsJson()), null while they are not known
+    this.savedTests = null; // string
+    // True when the user chose to leave the page with unsaved changes, so it does not ask again
+    this.leaving = false; // boolean
     // Suggestions of the language server for the chosen language, null if it has none
     this.languageClient = null; // LanguageClient
     // The drafts of the user in this problem, encrypted in the storage of the page. It keeps none
@@ -303,6 +345,7 @@ class ProblemManager {
       this.setupVersions();
       this.loadTestCases();
       this.setupRunEnvironment();
+      this.setupLeaving();
     } catch (error) {
       console.error(error);
       const message = error instanceof Error ? error.message : String(error);
@@ -418,11 +461,13 @@ class ProblemManager {
       // A name that the student is writing ends first, as when its field loses the focus. If it
       // makes a file, the files of this tab are newer, and they go to the other tab instead
       this.finishFileName?.('blur');
-      const text = await this.drafts.decrypt(name, event.newValue);
-      const files = parseFiles(text, language);
-      if (files && event.newValue === storage().getItem(event.key)
-        && language === ProblemManager.language() && text !== JSON.stringify(this.getFiles())) {
-        this.showStoredCode(() => this.showFiles(files));
+      const draft = parseDraft(await this.drafts.decrypt(name, event.newValue), language);
+      if (draft && event.newValue === storage().getItem(event.key)
+        && language === ProblemManager.language()) {
+        ({ version: this.knownVersion, time: this.editTime } = draft);
+        if (JSON.stringify(draft.files) !== JSON.stringify(this.getFiles())) {
+          this.showStoredCode(() => this.showFiles(draft.files));
+        }
       }
     });
     // Clicking a line of the diagnostics about a line of the code goes to its file and its code
@@ -719,15 +764,24 @@ class ProblemManager {
     editor.updateOptions({ ariaLabel: side.dataset.file });
   }
 
+  // Saves the files ({ name: code }) as the draft of the chosen language, with the last version
+  // that this browser knew and the time of their last edit
+  saveDraft(files) {
+    this.editTime ??= Date.now();
+    const draft = { files, version: this.knownVersion, time: this.editTime };
+    this.drafts.save(`files:${ProblemManager.language()}`, JSON.stringify(draft));
+  }
+
   // The files of the solution as { name: code }, the main file first
   getFiles() {
     return Object.fromEntries([...this.files].map(([name, model]) => [name, model.getValue()]));
   }
 
-  // Saves the files of the solution in this browser. Changing them makes them the current files
-  // at the end of the slider of the versions
+  // Saves the files of the solution in this browser, edited now. Changing them makes them the
+  // current files at the end of the slider of the versions
   saveFiles() {
-    this.drafts.save(`files:${ProblemManager.language()}`, JSON.stringify(this.getFiles()));
+    this.editTime = Date.now();
+    this.saveDraft(this.getFiles());
     const slider = document.getElementById('version');
     if (slider && this.currentFiles !== null) {
       this.currentFiles = null;
@@ -1179,6 +1233,25 @@ class ProblemManager {
     }
   }
 
+  // Fetches the test cases of the user in their student repo, and keeps them as the saved ones
+  // (savedTests), to tell whether the ones of the page changed. Returns them, or null if they
+  // could not be fetched
+  async loadSavedTests() {
+    try {
+      const url = `${window.location.pathname}/tests`;
+      const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
+      const tests = response.ok ? await response.json() : null;
+      if (!Array.isArray(tests)) {
+        throw new Error(`${url} answered ${response.status}`);
+      }
+      this.savedTests = testsJson(tests);
+      return tests;
+    } catch (error) {
+      console.error(error);
+      return null;
+    }
+  }
+
   // Loads the test cases that the user wrote from their student repo, and lets them add, edit, and
   // delete them, and selects the one at the index of its tab (selected), if any, unless the user
   // selected another one meanwhile. Only logged users have the buttons. If they cannot be loaded,
@@ -1189,18 +1262,11 @@ class ProblemManager {
       return;
     }
     const shown = this.activeTestCaseIndex;
-    try {
-      const url = `${window.location.pathname}/tests`;
-      const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
-      const tests = response.ok ? await response.json() : null;
-      if (!Array.isArray(tests)) {
-        throw new Error(`${url} answered ${response.status}`);
-      }
-      this.userTests = tests;
-    } catch (error) {
-      console.error(error);
+    const tests = await this.loadSavedTests();
+    if (!tests) {
       return;
     }
+    this.userTests = tests;
     // Editing the parts of a test case of the user changes it. The parts of the other test cases
     // are read only
     const { editor: args } = document.getElementById('args');
@@ -1210,6 +1276,7 @@ class ProblemManager {
         const test = this.userTests[this.activeTestCaseIndex - this.problem.tests.length];
         if (test) {
           test[part] = editor.getValue();
+          this.updateUnsaved();
         }
       });
     });
@@ -1230,6 +1297,7 @@ class ProblemManager {
       const test = this.userTests[this.activeTestCaseIndex - this.problem.tests.length];
       if (test) {
         test.description = target.value;
+        this.updateUnsaved();
       }
     });
     add.addEventListener('click', () => this.addUserTest());
@@ -1261,6 +1329,7 @@ class ProblemManager {
     });
     this.showUserTabs();
     this.showTestCase(this.problem.tests.length + this.userTests.length - 1);
+    this.updateUnsaved();
   }
 
   // Deletes the selected test case of the user, after asking if any of its parts or its
@@ -1286,6 +1355,7 @@ class ProblemManager {
     this.activeTestCaseIndex = Math.min(index, last);
     this.showUserTabs();
     this.showTestCase(this.activeTestCaseIndex);
+    this.updateUnsaved();
   }
 
   // Shows a tab for each test case of the user, after the ones of the problem, with the next
@@ -1518,7 +1588,11 @@ class ProblemManager {
     if (language !== ProblemManager.language()) {
       return;
     }
-    const files = parseFiles(stored, language) ?? this.initialFiles(language);
+    const draft = parseDraft(stored, language);
+    const files = draft?.files ?? this.initialFiles(language);
+    this.knownVersion = draft?.version ?? null;
+    this.editTime = draft?.time ?? null;
+    this.savedFiles = undefined;
     this.viewStates.clear();
     // The backups are not the current code, so they must not be saved as such
     this.showStoredCode(() => this.showFiles(files, parseFiles(backups, language, false) ?? {}));
@@ -1528,36 +1602,34 @@ class ProblemManager {
       this.languageClient = new LanguageClient(this.editors[0], language, getKey);
       this.languageClient.start();
     }
+    // The server may have a newer version of the files, saved in another computer
+    this.loadVersions(true);
   }
 
   // The slider of the toolbar shows the versions of the solution that the runs and saves stored,
   // and at its end, the code in the editor. Editing a version makes it the code in the editor,
-  // which the next run or save stores as a new version. Only logged users have versions
+  // which the next run or save stores as a new version. Only logged users have versions, which
+  // loadFiles() fetches for each language
   setupVersions() {
     const slider = document.getElementById('version');
-    if (!slider) {
-      return;
-    }
-    slider.addEventListener('input', () => this.showVersion(Number(slider.value)));
-    document.getElementById('languages').addEventListener('change', () => this.loadVersions());
-    // Without code of their own in this browser, the user gets the last version that they ran
-    this.loadVersions(!this.drafts.has(`files:${ProblemManager.language()}`));
+    slider?.addEventListener('input', () => this.showVersion(Number(slider.value)));
   }
 
   // Fetch the versions of the solution in the chosen language, and put the slider at its end. If
-  // showLast, the editor shows the last version, unless the user typed code or a file name while
-  // it was fetched
-  async loadVersions(showLast = false) {
+  // latest, the editor shows the last version when it is newer than the files of this browser
+  // (serverIsNewer()), e.g. saved in another computer, also after the user typed while it was
+  // fetched, as typing makes the files newer
+  async loadVersions(latest = false) {
     const slider = document.getElementById('version');
     if (!slider) {
       return;
     }
     const language = ProblemManager.language();
-    let versions = [];
+    let versions = null;
     try {
       const url = `${window.location.pathname}/versions?language=${encodeURIComponent(language)}`;
       const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
-      versions = response.ok ? await response.json() : [];
+      versions = response.ok ? await response.json() : null;
     } catch (error) {
       // Without versions the slider is hidden, and the rest of the page works
       console.error(error);
@@ -1571,14 +1643,77 @@ class ProblemManager {
     slider.closest('.version_slider').hidden = this.versions.length === 0;
     // The user may have moved the slider to a version while waiting
     this.showCurrentFiles();
-    if (showLast && this.versions.length > 0) {
-      const files = await this.fetchVersion(language, this.versions[this.versions.length - 1][0]);
-      // Typing saves the files in this browser, so they win over the version. A file name that
-      // the user is writing wins too: showing the version would remove its field with the tabs
-      if (files !== null && language === ProblemManager.language()
-        && !this.drafts.has(`files:${language}`) && !this.finishFileName) {
-        this.showStoredCode(() => this.showFiles(files));
-      }
+    if (!Array.isArray(versions)) {
+      return;
+    }
+    const last = this.versions.at(-1);
+    const { editTime } = this;
+    const files = last ? await this.fetchVersion(language, last[0]) : null;
+    if (language !== ProblemManager.language() || (last && files === null)) {
+      return;
+    }
+    this.savedFiles = files;
+    // Typing while waiting makes the files of this browser newer, whatever the clock says. The user
+    // may also have moved the slider. A file name that the user is writing wins too: showing the
+    // version would remove its field
+    if (latest && last && this.serverIsNewer(last) && this.editTime === editTime
+      && this.currentFiles === null && !this.finishFileName) {
+      this.showLatestVersion(files, last);
+    }
+    this.updateUnsaved();
+  }
+
+  // Returns whether the version of the server ([commit, time in seconds], the last one) is newer
+  // than the files of this browser: it has no draft of them, or this browser did not know that
+  // version when it wrote them, and their last edit was before it. A run or save of this page
+  // makes the browser know its version, so the clock of this computer, which may differ from the
+  // one of the server, only decides between edits in two computers
+  serverIsNewer([commit, seconds]) {
+    return this.editTime === null
+      || (commit !== this.knownVersion && seconds * 1000 > this.editTime);
+  }
+
+  // Shows the files ({ name: code }) of the last version of the server ([commit, time in
+  // seconds]) instead of the files of this browser, which stay as the previous step of the Undo
+  // history of each file, also after reloading the page (as the copies before Clear or Revert),
+  // and tells it next to the Save button, if they differ
+  async showLatestVersion(files, [commit, seconds]) {
+    const language = ProblemManager.language();
+    const local = this.getFiles();
+    this.knownVersion = commit;
+    this.showStoredCode(() => this.showFiles(files));
+    // Without a draft, the browser had only the initial code. With one, it keeps the version that
+    // it knows now, so the next reload does not take it again
+    if (this.editTime === null) {
+      return;
+    }
+    this.saveDraft(files);
+    if (JSON.stringify(local) === JSON.stringify(files)) {
+      return;
+    }
+    // Only the copies of the files of the solution are kept, as the ones of Clear and Revert
+    const name = `backup:${language}`;
+    const stored = parseFiles(await this.drafts.load(name), language, false) ?? {};
+    const backups = Object.entries({ ...stored, ...local })
+      .filter(([file]) => Object.hasOwn(files, file));
+    if (backups.length > 0) {
+      this.drafts.save(name, JSON.stringify(Object.fromEntries(backups)));
+    }
+    const time = new Date(seconds * 1000).toLocaleString(document.documentElement.lang, {
+      day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit',
+    });
+    this.showSaveStatus(_('Loaded your latest version, of %(time)s. Undo brings back the code that this browser had', { time }), 'info');
+  }
+
+  // After a run or save of this page, which may have stored the files as a new version, the
+  // browser knows the last version of the solution in the given language, the one that it ran or
+  // saved, and keeps it with its files, so a reload does not take them from the server again
+  async knowLastVersion(language) {
+    await Promise.all([this.loadVersions(), this.loadSavedTests()]);
+    const last = this.versions.at(-1);
+    if (last && language === ProblemManager.language()) {
+      [this.knownVersion] = last;
+      this.saveDraft(this.currentFiles ?? this.getFiles());
     }
   }
 
@@ -1733,6 +1868,86 @@ class ProblemManager {
     if (this.saveButton) {
       this.saveButton.disabled = busy || !hasCode;
     }
+    this.updateUnsaved();
+  }
+
+  // Returns whether the user changed the solution in the chosen language or their test cases
+  // since the last version in their student repo: the files in the editor differ from the ones of
+  // that version (or from the initial code if there is none), or the test cases from the stored
+  // ones. False while they are not known, and in the review of a student, which saves nothing
+  hasUnsavedChanges() {
+    if (!this.saveButton || this.savedFiles === undefined) {
+      return false;
+    }
+    const saved = this.savedFiles ?? this.initialFiles(ProblemManager.language());
+    const files = this.currentFiles ?? this.getFiles();
+    return JSON.stringify(files) !== JSON.stringify(saved)
+      || (this.savedTests !== null && this.userTests !== null
+        && testsJson(this.userTests) !== this.savedTests);
+  }
+
+  // Marks the Save button while the solution has unsaved changes (data-unsaved), and names them
+  updateUnsaved() {
+    const button = this.saveButton;
+    if (!button) {
+      return;
+    }
+    const unsaved = this.hasUnsavedChanges();
+    if (button.dataset.unsaved !== String(unsaved)) {
+      button.dataset.unsaved = String(unsaved);
+      button.title = unsaved ? _('Save my unsaved changes without running them (Ctrl+S)')
+        : _('Save my solution without running it (Ctrl+S)');
+      button.ariaLabel = unsaved ? _('Save my unsaved changes without running them')
+        : _('Save my solution without running it');
+    }
+  }
+
+  // Leaving the page with unsaved changes asks first, so the student does not believe that they
+  // lost their work, e.g. when they go on in another computer: a link of the site opens a dialog
+  // that saves them, leaves without saving them (they stay in this browser), or stays. Browsers
+  // allow only their own question for the rest (reload, close, back, another address)
+  setupLeaving() {
+    const dialog = document.getElementById('unsaved_dialog');
+    if (!this.saveButton || !dialog) {
+      return;
+    }
+    window.addEventListener('beforeunload', (event) => {
+      if (!this.leaving && this.hasUnsavedChanges()) {
+        event.preventDefault();
+      }
+    });
+    let destination = null;
+    document.addEventListener('click', (event) => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || event.defaultPrevented || this.leaving || !ProblemManager.leavesPage(link, event)
+        || !this.hasUnsavedChanges()) {
+        return;
+      }
+      event.preventDefault();
+      destination = link.href;
+      dialog.returnValue = '';
+      dialog.showModal();
+    });
+    dialog.addEventListener('close', async () => {
+      const choice = dialog.returnValue;
+      if (choice === 'discard' || (choice === 'save' && await this.saveSolution())) {
+        this.leaving = true;
+        window.location.assign(destination);
+      }
+    });
+  }
+
+  // Returns whether the click on the link goes to another page in this tab: not to another tab
+  // or window (target, or a key that opens one), a download, or a part of this page
+  static leavesPage(link, event) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+      || (link.target && link.target !== '_self') || link.hasAttribute('download')) {
+      return false;
+    }
+    const url = new URL(link.href, window.location.href);
+    const here = new URL(window.location.href);
+    return !(url.hash && url.origin === here.origin && url.pathname === here.pathname
+      && url.search === here.search);
   }
 
   // Save the code and the test cases of the user in their student repo without running them, as
@@ -1741,14 +1956,14 @@ class ProblemManager {
   async saveSolution() {
     // Ctrl+S also arrives while the button is disabled
     if (!this.saveButton || this.saveButton.disabled) {
-      return;
+      return false;
     }
     const files = this.getFiles();
     // The server rejects them, so the student is told here, in their language
     const invalid = this.solutionError(files, '', '');
     if (invalid) {
       this.showSaveStatus(invalid, 'error');
-      return;
+      return false;
     }
     // Saving a version of the slider makes it the code in the editor, as running it does
     if (this.currentFiles !== null) {
@@ -1757,21 +1972,25 @@ class ProblemManager {
     this.saving = true;
     this.updateButtons();
     this.showSaveStatus(_('Saving'));
+    const language = ProblemManager.language();
     try {
       const { saved } = await ProblemManager.sendJson({
         action: 'save',
-        language: ProblemManager.language(),
+        language,
         files,
         // Not sent until they are loaded, so the server keeps the stored ones
         tests: this.userTests ?? undefined,
       }, FETCH_TIMEOUT);
       this.showSaveStatus(saved ? _('Saved') : _('No changes to save'), 'success');
-      // The save stored a version if the code was new. Loading them puts the slider at its end
-      this.loadVersions();
+      // The save stored a version if the code was new. Loading them puts the slider at its end,
+      // and makes the saved files the ones of the last version, before the page leaves
+      await this.knowLastVersion(language);
+      return true;
     } catch (error) {
       // E.g. the network failed, the session expired, or the student repo is full
       console.error(error);
       this.showSaveStatus(_('Not saved: %(error)s', { error: error.message }), 'error');
+      return false;
     } finally {
       this.saving = false;
       this.updateButtons();
@@ -1779,9 +1998,13 @@ class ProblemManager {
   }
 
   // Show the state or the result of a save next to the Save button: a success for a while, an
-  // error until the next save (status: success or error, none while it is waiting)
+  // error or information until the next save (status: success, error, or info, none while it is
+  // waiting). A review has no Save button
   showSaveStatus(text, status = '') {
     const output = document.getElementById('save_status');
+    if (!output) {
+      return;
+    }
     output.textContent = text;
     output.dataset.status = status;
     clearTimeout(this.saveStatusTimer);
@@ -1832,8 +2055,8 @@ class ProblemManager {
       this.showCurrentFiles();
       // The result has been received, update the test cases
       this.updateResult();
-      // The run saved a version if the code was new
-      this.loadVersions();
+      // The run saved a version if the code or the test cases were new
+      this.knowLastVersion(language);
     } catch (error) {
       // E.g. the network or the judge failed, or the session expired: show it as a diagnostic
       console.error(error);

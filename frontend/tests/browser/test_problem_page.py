@@ -12,6 +12,7 @@ from playwright.sync_api import Page, expect
 import conftest
 import support
 import vyg
+from browser.conftest import CDN_PATTERN
 from browser.helpers import editor_code, log_in, set_editor_code, wait_for, wait_for_code
 from test_problems import age_runs
 
@@ -790,6 +791,116 @@ def test_failed_saves_say_why(problem_page: Page, monkeypatch, page_errors: list
     expect(status).to_have_attribute('data-status', 'error')
     expect(problem_page.locator('.version_slider')).to_be_hidden()
     assert page_errors, 'problem.js logs the failure in the console'
+
+def other_computer(new_context, cdn_cache, user) -> Page:
+    """ Return the page of the problem sum in another browser, with a storage of its own, as in
+    another computer, where the user logged in """
+    page = new_context().new_page()
+    page.context.route(CDN_PATTERN, cdn_cache.handle)
+    log_in(page, user)
+    page.goto('/problem/CI0112/sum')
+    editor_code(page)
+    return page
+
+def test_latest_version_of_another_computer(problem_page: Page, professor, new_context,
+        cdn_cache):
+    """ A student saves at home, saves a change in the lab, and reloads the page at home: it
+    shows the version of the lab, newer than the code of the browser at home, and tells it. Undo
+    brings back the code of the browser, also after another reload """
+    set_editor_code(problem_page, '// home\n')
+    save(problem_page)
+    lab = other_computer(new_context, cdn_cache, professor)
+    wait_for_code(lab, '// home\n')
+    set_editor_code(lab, '// lab\n')
+    save(lab)
+    problem_page.reload()
+    wait_for_code(problem_page, '// lab\n')
+    expect(problem_page.locator('#save_status')).to_contain_text('Loaded your latest version')
+    problem_page.reload()
+    wait_for_code(problem_page, '// lab\n')
+    expect(problem_page.locator('#save_status')).to_have_text('')
+    problem_page.locator('#code_editor').click()
+    problem_page.keyboard.press('ControlOrMeta+z')
+    wait_for_code(problem_page, '// home\n')
+
+def test_code_typed_after_the_latest_version_stays(problem_page: Page, professor, new_context,
+        cdn_cache):
+    """ The code that the student typed in a browser after their last save in this browser, or
+    after a save in another computer, stays after a reload: it is newer """
+    set_editor_code(problem_page, '// saved\n')
+    save(problem_page)
+    set_editor_code(problem_page, '// typed after the save\n')
+    wait_for_draft(problem_page, 'files:C')
+    problem_page.reload()
+    wait_for_code(problem_page, '// typed after the save\n')
+    lab = other_computer(new_context, cdn_cache, professor)
+    wait_for_code(lab, '// saved\n')
+    set_editor_code(lab, '// lab\n')
+    save(lab)
+    set_editor_code(problem_page, '// typed after the lab\n')
+    problem_page.wait_for_timeout(500)
+    problem_page.reload()
+    wait_for_code(problem_page, '// typed after the lab\n')
+    expect(problem_page.locator('#version')).to_have_attribute('max', '2')
+
+def test_unsaved_changes_are_marked(problem_page: Page):
+    """ The Save button is marked while the code or the test cases of the student differ from the
+    last version in their student repo, or from the initial code without versions """
+    button = problem_page.locator('#save_button')
+    expect(button).to_have_attribute('data-unsaved', 'false')
+    set_editor_code(problem_page, CODE)
+    expect(button).to_have_attribute('data-unsaved', 'true')
+    expect(button).to_have_attribute('aria-label', 'Save my unsaved changes without running them')
+    save(problem_page)
+    expect(button).to_have_attribute('data-unsaved', 'false')
+    problem_page.click('#add_test')
+    expect(button).to_have_attribute('data-unsaved', 'true')
+    save(problem_page)
+    expect(button).to_have_attribute('data-unsaved', 'false')
+    problem_page.reload()
+    editor_code(problem_page)
+    expect(button).to_have_attribute('data-unsaved', 'false')
+
+def test_links_ask_before_leaving_unsaved_changes(problem_page: Page):
+    """ A link of the site asks before leaving unsaved changes: Stay stays, Leave without saving
+    leaves them in this browser, and Save and leave saves them first. Without unsaved changes,
+    links leave at once """
+    dialog = problem_page.locator('#unsaved_dialog')
+    link = problem_page.locator('.breadcrumbs a').nth(1)
+    set_editor_code(problem_page, '// unsaved\n')
+    expect(problem_page.locator('#save_button')).to_have_attribute('data-unsaved', 'true')
+    link.click()
+    expect(dialog).to_be_visible()
+    dialog.get_by_role('button', name='Stay').click()
+    expect(dialog).to_be_hidden()
+    assert problem_page.url.endswith('/problem/CI0112/sum')
+    link.click()
+    dialog.get_by_role('button', name='Leave without saving').click()
+    problem_page.wait_for_url('**/course/CI0112')
+    problem_page.go_back()
+    wait_for_code(problem_page, '// unsaved\n')
+    expect(problem_page.locator('#save_button')).to_have_attribute('data-unsaved', 'true')
+    link.click()
+    dialog.get_by_role('button', name='Save and leave').click()
+    problem_page.wait_for_url('**/course/CI0112')
+    versions = problem_page.request.get('/problem/CI0112/sum/versions?language=C').json()
+    assert len(versions) == 1
+    problem_page.go_back()
+    wait_for_code(problem_page, '// unsaved\n')
+    expect(problem_page.locator('#save_button')).to_have_attribute('data-unsaved', 'false')
+    link.click()
+    problem_page.wait_for_url('**/course/CI0112')
+
+def test_reload_asks_before_leaving_unsaved_changes(problem_page: Page):
+    """ Reloading or closing the page with unsaved changes gets the question of the browser """
+    problem_page.locator('#code_editor').click()
+    problem_page.keyboard.type('// typed')
+    expect(problem_page.locator('#save_button')).to_have_attribute('data-unsaved', 'true')
+    dialogs = []
+    problem_page.on('dialog', lambda dialog: (dialogs.append(dialog.type), dialog.accept()))
+    problem_page.close(run_before_unload=True)
+    problem_page.wait_for_event('close')
+    assert dialogs == ['beforeunload']
 
 def test_mermaid_diagrams_of_the_statement(page: Page, professor, course_repo):
     """ The Mermaid diagrams of a statement are drawn, and a wrong one keeps its source """

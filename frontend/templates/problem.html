@@ -272,5 +272,20 @@
           <output id="test_verdict"></output>
         </section>
 {{- macros.material_links(it.problem, it.previous, it.next, it.review) }}
+{%- if it.user and not it.review %}
+        {#- problem.js opens it when a link of the site would leave the page with unsaved changes:
+            its buttons close it with their value (form method="dialog") #}
+        <dialog id="unsaved_dialog" class="unsaved_dialog" aria-labelledby="unsaved_title">
+          <form method="dialog">
+            <h2 id="unsaved_title">{{ _('Unsaved changes') }}</h2>
+            <p>{{ _('Your solution has changes that are not saved in your student repository. If you leave without saving them, they stay only in this browser, and your other computers will not get them.') }}</p>
+            <footer>
+              <button value="save" class="confirm" autofocus>{{ _('Save and leave') }}</button>
+              <button value="discard" class="outline reject">{{ _('Leave without saving') }}</button>
+              <button value="cancel" class="outline neutral">{{ _('Stay') }}</button>
+            </footer>
+          </form>
+        </dialog>
+{%- endif %}
       </main>
 {%- endblock %}

@@ -1202,6 +1202,9 @@ msgstr "Déjela vacía para conservar la actual."
 msgid "Leave the form? The changes will be lost."
 msgstr "¿Salir del formulario? Se perderán los cambios."
 
+msgid "Leave without saving"
+msgstr "Salir sin guardar"
+
 #, python-format
 msgid ""
 "Letters, digits, _ or - (not first), and one of the extensions "
@@ -1218,6 +1221,14 @@ msgstr "Línea"
 
 msgid "Lists of courses"
 msgstr "Listas de cursos"
+
+#, python-format
+msgid ""
+"Loaded your latest version, of %(time)s. Undo brings back the code that "
+"this browser had"
+msgstr ""
+"Se cargó su última versión, del %(time)s. Deshacer recupera el código que"
+" tenía este navegador"
 
 msgid "Loading..."
 msgstr "Cargando..."
@@ -1729,11 +1740,20 @@ msgstr "Proveedores de SSO"
 msgid "Save"
 msgstr "Guardar"
 
+msgid "Save and leave"
+msgstr "Guardar y salir"
+
 msgid "Save my solution without running it"
 msgstr "Guardar mi solución sin ejecutarla"
 
 msgid "Save my solution without running it (Ctrl+S)"
 msgstr "Guardar mi solución sin ejecutarla (Ctrl+S)"
+
+msgid "Save my unsaved changes without running them"
+msgstr "Guardar mis cambios pendientes sin ejecutarlos"
+
+msgid "Save my unsaved changes without running them (Ctrl+S)"
+msgstr "Guardar mis cambios pendientes sin ejecutarlos (Ctrl+S)"
 
 msgid "Save the provider to get the redirect URI to register in the provider."
 msgstr ""
@@ -1939,6 +1959,9 @@ msgstr "Enunciado arriba"
 
 msgid "Status"
 msgstr "Estado"
+
+msgid "Stay"
+msgstr "Quedarme"
 
 msgid "Student"
 msgstr "Estudiante"
@@ -2672,7 +2695,9 @@ msgid "The section shows the last version of the course"
 msgstr "El grupo muestra la última versión del curso"
 
 msgid "The server has no space to save your code now, try again later"
-msgstr "El servidor no tiene espacio para guardar su código ahora, intente de nuevo más tarde"
+msgstr ""
+"El servidor no tiene espacio para guardar su código ahora, intente de "
+"nuevo más tarde"
 
 msgid "The session ended. Its browser will have to log in again."
 msgstr "La sesión se cerró. Su navegador tendrá que ingresar de nuevo."
@@ -2842,6 +2867,9 @@ msgstr "Navegador desconocido"
 #, python-format
 msgid "Unpin %(column)s"
 msgstr "Soltar %(column)s"
+
+msgid "Unsaved changes"
+msgstr "Cambios sin guardar"
 
 msgid "Update"
 msgstr "Actualizar"
@@ -3142,6 +3170,15 @@ msgstr ""
 
 msgid "Your solution"
 msgstr "Su solución"
+
+msgid ""
+"Your solution has changes that are not saved in your student repository. "
+"If you leave without saving them, they stay only in this browser, and "
+"your other computers will not get them."
+msgstr ""
+"Su solución tiene cambios que no están guardados en su repositorio de "
+"estudiante. Si sale sin guardarlos, quedan sólo en este navegador, y sus "
+"otras computadoras no los tendrán."
 
 msgid ""
 "Your student repository is almost full: then your runs will still be "
