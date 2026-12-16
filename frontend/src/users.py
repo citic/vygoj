@@ -18,6 +18,7 @@ from activity_log import ROLE_LETTERS, log_event
 from forms import choices
 from repos.git_repo import GitError
 from repos.student_repo import StudentRepo
+from user_sessions import UserSession
 
 # Fonts the user may choose for the site: key stored in the database, label shown in the
 # preferences, and the family query of Google Fonts that loads it (None for fonts of the system).
@@ -359,11 +360,12 @@ def safe_next_url(url):
     return url if not parts.scheme and not parts.netloc else None
 
 def end_session():
-    """ Remove the logged user and the rest of the session (e.g. its CSRF token), and ask the
-    browser to delete the data that the pages of the user keep in it (localStorage), with the
-    Clear-Site-Data header of the response (set_headers() of main.py), so the next user of the
-    browser never gets it. A browser without the header keeps it, but the pages of another user
-    delete it before they read it (static/js/storage-owner.js) """
+    """ End the session of this request (UserSession), remove the logged user and the rest of the
+    session (e.g. its CSRF token), and ask the browser to delete the data that the pages of the
+    user keep in it (localStorage), with the Clear-Site-Data header of the response (set_headers()
+    of main.py), so the next user of the browser never gets it. A browser without the header keeps
+    it, but the pages of another user delete it before they read it (static/js/storage-owner.js) """
+    UserSession.end_current()
     flask.session.clear()
     flask.g.clear_site_data = True
 
@@ -387,9 +389,9 @@ def password_stamp(password_hash: str | None) -> str:
 
 def refresh_session():
     """ Log out the logged user if an administrator suspended or deleted them after they logged in,
-    or if their password changed in another session, and take the changes of their full name and
-    roles. Sessions are signed cookies that the server cannot revoke, so every request checks the
-    user in the database """
+    if their password changed in another session, or if another session of theirs ended this one,
+    and take the changes of their full name and roles. Every request checks the user and the
+    session in the database, and writes the activity of the session (UserSession.touch()) """
     user = flask.session.get('user')
     # Static files do not need the user, and they are most of the requests
     if not user or flask.request.endpoint in (None, 'static'):
@@ -408,6 +410,14 @@ def refresh_session():
         end_session()
         flask.flash(gettext('Your password changed. Log in with the new one.'), 'warning')
         return
+    # E.g. a session forgotten open in a computer lab, which the user ended from their laptop
+    user_session = UserSession.current()
+    if not user_session or user_session.user_id != db_user.id:
+        log_event('logout', { 'reason': 'ended' })
+        end_session()
+        flask.flash(gettext('This session was ended from another one. Log in again.'), 'warning')
+        return
+    user_session.touch()
     if (user.get('fullname'), user.get('roles')) != (db_user.fullname, db_user.roles):
         user.update(fullname=db_user.fullname, roles=db_user.roles)
         flask.session['user'] = user
@@ -490,6 +500,7 @@ class UserForm(flask_wtf.FlaskForm):
             # Invalid preferences show the form again with their errors
             if UserForm.update_preferences(form, user):
                 return flask.redirect(flask.url_for('user'))
+        current = UserSession.current() if user else None
         if user:
             # User is logged in, and wants to change preferences, update some labels
             form.password.label.text = gettext('Current password')
@@ -501,6 +512,9 @@ class UserForm(flask_wtf.FlaskForm):
             'providers': providers,
             'next_url': next_url,
             'min_password_length': UserForm.min_password_length(user),
+            # The sessions of the user in their browsers, and the one of this request
+            'sessions': UserSession.of_user(current.user_id) if current else [],
+            'current_session': current,
         })
 
     @staticmethod
@@ -620,6 +634,7 @@ def start_session(db_user: User, next_url: str | None, provider: str = None):
     if provider:
         # The preferences hide the password of users who logged in with single sign-on
         flask.session['user']['sso'] = provider
+    flask.session['session_guid'] = UserSession.start(db_user.id)
     logged_users.add(db_user.username)
     # The student repo keeps the history of the solutions of the user. Without it the user still
     # logs in, and the first run creates it

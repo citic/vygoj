@@ -30,6 +30,10 @@ msgid "\"none\" or \"lines\""
 msgstr "\"none\" o \"lines\""
 
 #, python-format
+msgid "%(browser)s on %(system)s"
+msgstr "%(browser)s en %(system)s"
+
+#, python-format
 msgid "%(commits)s versions of %(problems)s problems, the last one on %(time)s."
 msgstr "%(commits)s versiones de %(problems)s problemas, la última el %(time)s."
 
@@ -397,6 +401,9 @@ msgstr ""
 "ej. una deploy key en GitHub): con acceso de escritura al origen de su "
 "repositorio de estudiante, y de lectura a sus repositorios de docente."
 
+msgid "Address"
+msgstr "Dirección"
+
 msgid "Administration"
 msgstr "Administración"
 
@@ -489,6 +496,9 @@ msgstr "Backend"
 
 msgid "Backends"
 msgstr "Backends"
+
+msgid "Browser"
+msgstr "Navegador"
 
 msgid ""
 "By pressing the button below you are accepting the use of cookies in this"
@@ -850,6 +860,23 @@ msgstr "Claim del correo"
 msgid "End date"
 msgstr "Fecha de finalización"
 
+msgid "End other sessions"
+msgstr "Cerrar las otras sesiones"
+
+msgid "End session"
+msgstr "Cerrar la sesión"
+
+#, python-format
+msgid "End the session of %(browser)s"
+msgstr "Cerrar la sesión de %(browser)s"
+
+#, python-format
+msgid "End the session of %(browser)s? It will have to log in again."
+msgstr "¿Cerrar la sesión de %(browser)s? Tendrá que ingresar de nuevo."
+
+msgid "End your sessions in the other browsers? They will have to log in again."
+msgstr "¿Cerrar sus sesiones en los otros navegadores? Tendrán que ingresar de nuevo."
+
 msgid "Enroll"
 msgstr "Matricular"
 
@@ -1142,6 +1169,9 @@ msgstr "Idioma"
 
 msgid "Language server"
 msgstr "Servidor de lenguaje"
+
+msgid "Last activity"
+msgstr "Última actividad"
 
 msgid "Layout"
 msgstr "Distribución"
@@ -1741,6 +1771,9 @@ msgstr "Semestral"
 msgid "Separated by spaces, e.g. openid profile email"
 msgstr "Separados por espacios, p. ej. openid profile email"
 
+msgid "Sessions"
+msgstr "Sesiones"
+
 msgid "Set origin"
 msgstr "Establecer origen"
 
@@ -1849,6 +1882,9 @@ msgstr "Entrada estándar"
 
 msgid "Start date"
 msgstr "Fecha de inicio"
+
+msgid "Started"
+msgstr "Inicio"
 
 msgid "Statement on the left"
 msgstr "Enunciado a la izquierda"
@@ -2317,6 +2353,9 @@ msgstr ""
 msgid "The origin was up to date on %(time)s."
 msgstr "El origen estaba actualizado el %(time)s."
 
+msgid "The other sessions ended. Their browsers will have to log in again."
+msgstr "Las otras sesiones se cerraron. Sus navegadores tendrán que ingresar de nuevo."
+
 msgid "The panel could not be loaded. Try again later."
 msgstr "No se pudo cargar el panel. Intente de nuevo más tarde."
 
@@ -2585,6 +2624,9 @@ msgstr ""
 msgid "The section shows the last version of the course"
 msgstr "El grupo muestra la última versión del curso"
 
+msgid "The session ended. Its browser will have to log in again."
+msgstr "La sesión se cerró. Su navegador tendrá que ingresar de nuevo."
+
 #, python-format
 msgid ""
 "The solution, its input, and my test cases are too long: at most %(size)s"
@@ -2712,6 +2754,9 @@ msgstr "Esta pregunta no está en la página."
 msgid "This question takes no more answers."
 msgstr "Esta pregunta no admite más respuestas."
 
+msgid "This session was ended from another one. Log in again."
+msgstr "Esta sesión se cerró desde otra. Ingrese de nuevo."
+
 msgid "Too many failed attempts. Try again later."
 msgstr "Demasiados intentos fallidos. Intente más tarde."
 
@@ -2740,6 +2785,9 @@ msgstr "Escriba su nombre completo"
 
 msgid "Undo"
 msgstr "Deshacer"
+
+msgid "Unknown browser"
+msgstr "Navegador desconocido"
 
 #, python-format
 msgid "Unpin %(column)s"
@@ -3343,6 +3391,9 @@ msgstr "al servidor le falta espacio en disco, intente más tarde"
 
 msgid "the username or the email is repeated in the file"
 msgstr "el nombre de usuario o el correo se repite en el archivo"
+
+msgid "this device"
+msgstr "este dispositivo"
 
 msgid "true or false"
 msgstr "true o false"

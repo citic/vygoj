@@ -29,6 +29,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   material of each section of a course, by its code, replaced in one statement), the limits of
   login attempts (`LoginAttempt`), the language of the interface, and `require_login()`, which
   sends visitors without session who open a page of a course to the login.
+- `src/user_sessions.py`: `UserSession` (`user_sessions` table), a row per login of a user in a
+  browser, whose `session_guid` the cookie keeps: `refresh_session()` of `users.py` ends the
+  sessions without a row and writes their last activity (`touch()`, not for `PASSIVE_ENDPOINTS`),
+  and `SessionController` ends the other sessions of the user from the list of their preferences
+  (see "Sessions" in `design/readme.adoc`).
 - `src/browser_storage.py`: what keeps the data of a user in the browser from other users of it:
   `storage_owner()`, the owner of the data, which the pages of logged users tell
   (`data-storage-owner` of `base.html`, checked by `static/js/storage-owner.js`), and

@@ -127,7 +127,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | Headers and CSP, HTTPS, the session cookie, the data that the pages keep in the browser (its owner, the keys of the drafts, and the logout that deletes it), the CSRF token of every POST route (it walks the routes of the application), the routes of each role, the files of course repos that are served, sizes of requests, and identifiers out of range.
 
 | `test_users.py`
-| Login and logout, limits of failed logins, suspended and deleted users, sessions that end when their user changes, preferences with the change of the password, and the language of the interface.
+| Login and logout, limits of failed logins, suspended and deleted users, sessions that end when their user changes, the sessions of each user in their browsers (their devices, list, end, limit, and activity), preferences with the change of the password, and the language of the interface.
 
 | `test_admin.py`
 | The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, the forms of single sign-on providers, and the Reports page with its tile.
@@ -215,7 +215,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The side panel: the information of a problem that the buttons of the problem page and of the course contents show and hide, its place beside the page, between the header and the footer of the site while the page scrolls, its edges and size, dragged and kept after a reload, Escape, the bottom of narrow windows, and the buttons hidden without scripts.
 
 | `browser/test_page_behavior.py`
-| The login and logout, the search while typing of the users page, the filters of the contents of a course and of the lists of courses, the links between problems, pages, and their course, the answers to the questions of a page without leaving it, also in fields of numbers and texts, the matrices laid out as tables or lists by the width of the page, the confirmation before suspending a user, the form of a section (weeks, dates, numbers, methods of enrollment, and the values remembered), the enrollment with a password, and the Repositories section.
+| The login and logout, the end of another session of the user from the preferences, the search while typing of the users page, the filters of the contents of a course and of the lists of courses, the links between problems, pages, and their course, the answers to the questions of a page without leaving it, also in fields of numbers and texts, the matrices laid out as tables or lists by the width of the page, the confirmation before suspending a user, the form of a section (weeks, dates, numbers, methods of enrollment, and the values remembered), the enrollment with a password, and the Repositories section.
 |===
 
 [[browser]]

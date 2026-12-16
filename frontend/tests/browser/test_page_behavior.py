@@ -1,4 +1,5 @@
-""" Behavior of the pages in a browser, besides the problem page: the login, the searches while
+""" Behavior of the pages in a browser, besides the problem page: the login, the sessions of the
+user in the preferences, the searches while
 typing and the filters of lists, the tabs and pages of the lists of courses of the home page, the
 progress of a course, the pages of a course among its materials and their questions, fields, and
 matrices, the confirmations of actions, the form of the sections, the page of a section with the
@@ -37,6 +38,32 @@ def test_login_and_logout(page: Page, student):
     page.wait_for_url('**/')
     page.goto('/user')
     expect(page.locator('#login_button')).to_be_visible()
+
+def test_ending_another_session(page: Page, browser, browser_context_args, student):
+    """ The preferences list the sessions of the user, with their times in the time of the
+    browser, and end another one after asking, which goes to the login at its next request """
+    context = browser.new_context(**browser_context_args)
+    try:
+        other = context.new_page()
+        log_in(other, student)
+        log_in(page, student)
+        page.goto('/user')
+        rows = page.locator('fieldset.sessions tbody tr')
+        expect(rows).to_have_count(2)
+        expect(rows.first).to_contain_text('this device')
+        expect(rows.first.locator('time').first).not_to_contain_text('UTC')
+        page.once('dialog', lambda dialog: dialog.dismiss())
+        rows.nth(1).get_by_role('button').click()
+        expect(rows).to_have_count(2)
+        page.once('dialog', lambda dialog: dialog.accept())
+        rows.nth(1).get_by_role('button').click()
+        expect(rows).to_have_count(1)
+        expect(page.locator('#end_other_sessions')).to_be_disabled()
+        other.goto('/user')
+        expect(other.locator('#login_button')).to_be_visible()
+        expect(other.locator('.flash_messages')).to_contain_text('This session was ended')
+    finally:
+        context.close()
 
 def test_link_of_a_problem_without_session(page: Page, student, course_repo):
     """ A student without session who opens the link of a problem logs in, and gets the problem

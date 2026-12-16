@@ -1,7 +1,7 @@
 """ Users: login and logout, the limits of failed logins, suspended and deleted users, sessions
-that end when their user changes, the preferences with the change of the password, and the
-language of the interface. See "Users", "Login attempts", and "Administrators" in
-design/readme.adoc """
+that end when their user changes, the sessions of each user in their browsers, which they end
+from their preferences, the preferences with the change of the password, and the language of the
+interface. See "Users", "Login attempts", "Sessions", and "Administrators" in design/readme.adoc """
 import datetime
 import html
 import os
@@ -12,6 +12,7 @@ import pytest
 import conftest
 import support
 from db import db
+from user_sessions import ACTIVITY_RESOLUTION, MAX_SESSIONS_PER_USER, UserSession
 from users import LOGIN_WINDOW, MAX_FAILURES_PER_ADDRESS, MAX_FAILURES_PER_USER, LoginAttempt, User
 
 def log_in(client, username: str, password: str, next_url: str = None, address: str = None):
@@ -264,6 +265,134 @@ def test_sessions_take_the_new_roles(client, student):
     client.get('/')
     user = session_user(client)
     assert user['roles'] == ['student', 'professor'] and user['fullname'] == 'Ann Li'
+
+# Sessions -----------------------------------------------------------------------------------------
+
+# User agents of browsers and the name of their device in the list of sessions
+USER_AGENTS = {
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+        'Chrome/131.0.0.0 Safari/537.36': 'Chrome on Windows',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
+        'Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0': 'Edge on Windows',
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) '
+        'Version/18.1 Safari/605.1.15': 'Safari on macOS',
+    'Mozilla/5.0 (X11; Ubuntu; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0':
+        'Firefox on Linux',
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) '
+        'Chrome/131.0.0.0 Mobile Safari/537.36': 'Chrome on Android',
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like '
+        'Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1': 'Chrome on iOS',
+    'curl/8.7.1': 'Unknown browser',
+}
+
+def sessions_of(username: str) -> list:
+    """ Return the sessions of the user in the database, detached, the most recently used first """
+    with conftest.app.app_context():
+        user_id = db.session.scalar(db.select(User.id).filter_by(username=username))
+        sessions = UserSession.of_user(user_id)
+        db.session.expunge_all()
+        return sessions
+
+def age_session(session_id: int, age: datetime.timedelta):
+    """ Make the last activity of the session as old as age """
+    with conftest.app.app_context():
+        db.session.execute(db.update(UserSession).filter_by(id=session_id)
+            .values(last_active=LoginAttempt.now() - age))
+        db.session.commit()
+
+def test_logins_start_sessions(client, student, log_events):
+    """ A login stores a session of the user with the browser and address of the request, which
+    the logout ends """
+    agent = next(iter(USER_AGENTS))
+    client.environ_base['HTTP_USER_AGENT'] = agent
+    log_in(client, student.username, student.password)
+    sessions = sessions_of(student.username)
+    assert len(sessions) == 1 and sessions[0].user_agent == agent
+    assert sessions[0].address == '127.0.0.1' and sessions[0].created == sessions[0].last_active
+    with client.session_transaction(base_url=support.BASE_URL) as session:
+        assert session['session_guid'] == sessions[0].session_guid
+    client.post('/logout')
+    assert not sessions_of(student.username)
+    assert [event['event'] for event in log_events('login', 'logout')] == ['login', 'logout']
+
+@pytest.mark.parametrize('agent, device', USER_AGENTS.items())
+def test_devices_of_sessions(agent, device):
+    """ The list of sessions names the browser and system of each one by its user agent """
+    with conftest.app.test_request_context():
+        assert UserSession(user_agent=agent).device() == device
+
+def test_preferences_list_the_sessions(client, student):
+    """ The preferences list the sessions of the user, this one marked, and a button to end each
+    other one and all of them """
+    other = conftest.app.test_client()
+    other_id = other.login(student)
+    this_id = client.login(student)
+    page = client.get('/user').text
+    assert page.count('<tr aria-current') == 1 and '(this device)' in page
+    assert re.search(r'<tr aria-current="?true"?>\s*<th scope="?row"?>Unknown browser\s*'
+        r'<small class="?this_device"?>\(this device\)', page)
+    assert f'/user/session/{other_id}/end' in page and f'/user/session/{this_id}/end' not in page
+    assert re.search(r'id="?end_other_sessions"?[^>]*>', page)[0].count('disabled') == 0
+
+def test_ending_another_session(client, student, log_events):
+    """ A user ends another session of theirs, which ends at its next request, deletes the data of
+    the pages in its browser, and tells why """
+    other = conftest.app.test_client()
+    other_id = other.login(student)
+    client.login(student)
+    response = client.post(f'/user/session/{other_id}/end')
+    assert response.status_code == 302 and len(sessions_of(student.username)) == 1
+    assert log_events('session_end')[0]['data'] == { 'sessions': [other_id] }
+    response = other.get('/')
+    assert response.status_code == 200 and session_user(other) is None
+    assert 'This session was ended from another one' in response.text
+    assert response.headers['Clear-Site-Data'] == '"storage"'
+    assert log_events('logout')[-1]['data'] == { 'reason': 'ended' }
+    assert session_user(client)
+
+def test_ending_the_other_sessions(client, student, make_user):
+    """ A user ends all their sessions but this one, and never the ones of other users, nor this
+    one, which logs out """
+    others = [conftest.app.test_client() for _ in range(2)]
+    for other in others:
+        other.login(student)
+    bob = make_user('bob')
+    bob_id = conftest.app.test_client().login(bob)
+    this_id = client.login(student)
+    client.post(f'/user/session/{bob_id}/end')
+    client.post(f'/user/session/{this_id}/end')
+    client.post(f'/user/session/{2 ** 40}/end')
+    assert len(sessions_of(student.username)) == 3 and len(sessions_of('bob')) == 1
+    client.post('/user/session/end-others')
+    assert [session.id for session in sessions_of(student.username)] == [this_id]
+    assert all(session_user(other) is None for other in others if other.get('/'))
+    assert len(sessions_of('bob')) == 1
+
+def test_limit_of_sessions(client, student):
+    """ A login ends the least recently used sessions of the user beyond the limit, e.g. of
+    browsers closed without logging out """
+    first = client.login(student)
+    for _ in range(MAX_SESSIONS_PER_USER):
+        client.logout()
+        log_in(client, student.username, student.password)
+    sessions = sessions_of(student.username)
+    assert len(sessions) == MAX_SESSIONS_PER_USER and first not in [row.id for row in sessions]
+
+def test_activity_of_sessions(client, student, backend):
+    """ The requests of the user write the last activity of their session, at most once per
+    ACTIVITY_RESOLUTION, but not the status of the backends that the pages ask for by
+    themselves """
+    assert backend
+    session_id = client.login(student)
+    age_session(session_id, ACTIVITY_RESOLUTION * 2)
+    before = sessions_of(student.username)[0].last_active
+    client.get('/status')
+    assert sessions_of(student.username)[0].last_active == before
+    client.get('/user')
+    after = sessions_of(student.username)[0].last_active
+    assert after > before
+    client.get('/user')
+    assert sessions_of(student.username)[0].last_active == after
 
 # Preferences --------------------------------------------------------------------------------------
 

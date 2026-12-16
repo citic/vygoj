@@ -35,3 +35,40 @@
     color: var(--label-color);
   }
 }
+
+/* Sessions of the user in their browsers, below the preferences: a table with a button to end
+   each other session, and the actions on all of them above it. A phone shows only the browser and
+   the last activity of each one */
+.user_preferences fieldset.sessions {
+  & .address,
+  & .created {
+    display: none;
+  }
+
+  @container page (width >= 640px) {
+    & .address,
+    & .created {
+      display: table-cell;
+    }
+  }
+
+  & .session_actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+
+  & table {
+    width: 100%;
+  }
+
+  & .this_device {
+    color: var(--label-color);
+  }
+
+  & td.actions {
+    text-align: center;
+  }
+}

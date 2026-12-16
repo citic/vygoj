@@ -10,3 +10,20 @@ document.querySelector('.user_preferences form')?.addEventListener('change', ({ 
     root.dataset.colorScheme = target.value;
   }
 });
+
+// The buttons that end sessions ask first, with the text of their data-confirm
+document.getElementById('session_form')?.addEventListener('submit', (event) => {
+  const text = event.submitter?.dataset.confirm;
+  // eslint-disable-next-line no-alert -- a native dialog is enough to confirm a rare action
+  if (text && !window.confirm(text)) {
+    event.preventDefault();
+  }
+});
+
+// The times of the sessions come in UTC, and are shown in the time of the browser
+document.querySelectorAll('.user_preferences .sessions time').forEach((time) => {
+  const date = new Date(time.dateTime);
+  if (!Number.isNaN(date.getTime())) {
+    time.textContent = date.toLocaleString(root.lang, { dateStyle: 'medium', timeStyle: 'short' });
+  }
+});

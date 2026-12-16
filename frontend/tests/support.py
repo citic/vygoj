@@ -24,6 +24,7 @@ from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
 from reports import BACKEND_LIMITS
+from user_sessions import UserSession, now
 from users import password_stamp
 
 # Address of the frontend in the requests of the tests. HTTPS, as in production: Talisman redirects
@@ -78,10 +79,21 @@ class Client(flask.testing.FlaskClient):
         secret_key = self.application.config['SECRET_KEY']
         return itsdangerous.URLSafeTimedSerializer(secret_key, salt='wtf-csrf-token').dumps(raw)
 
-    def login(self, user: TestUser):
-        """ Log the user in, as a login with its password does, without the time of its hash """
+    def login(self, user: TestUser) -> int:
+        """ Log the user in, as a login with its password does (a new session of the user, as
+        UserSession.start() stores it), without the time of its hash. Return the id of the
+        session """
+        guid = secrets.token_hex(16)
+        with self.application.app_context():
+            user_session = UserSession(user_id=user.id, session_guid=guid, created=now(),
+                last_active=now(), address='127.0.0.1', user_agent='Werkzeug test client')
+            db.session.add(user_session)
+            db.session.commit()
+            session_id = user_session.id
         with self.session_transaction(base_url=BASE_URL) as session:
             session['user'] = user.session()
+            session['session_guid'] = guid
+        return session_id
 
     def logout(self):
         """ End the session """

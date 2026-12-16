@@ -46,6 +46,46 @@
             {#{ it.form.delete_account(class="button danger") }#}
           </p>
         </form>
+        {#- The sessions of the user in their browsers, the most recently used first. The buttons end
+            the other ones (user_sessions.py), after asking (data-confirm, preferences.js). Times are
+            in UTC, and preferences.js writes them in the time of the browser. A phone shows only
+            the browser and the last activity (user.css) #}
+        <form method="post" id="session_form" action="{{ url_for('end_other_user_sessions') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <fieldset class="sessions">
+            <legend>{{ _('Sessions') }}</legend>
+            <p class="session_actions">
+              <button type="submit" class="button outline reject" id="end_other_sessions" data-confirm="{{ _('End your sessions in the other browsers? They will have to log in again.') }}"{% if it.sessions|length < 2 %} disabled{% endif %}>{{ _('End other sessions') }}</button>
+            </p>
+            <table class="data_table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ _('Browser') }}</th>
+                  <th scope="col" class="address">{{ _('Address') }}</th>
+                  <th scope="col" class="created">{{ _('Started') }}</th>
+                  <th scope="col" class="last_active">{{ _('Last activity') }}</th>
+                  <th scope="col" class="actions">{{ _('Actions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+            {%- for session in it.sessions %}
+              {%- set current = session.id == it.current_session.id %}
+                <tr{% if current %} aria-current="true"{% endif %}>
+                  <th scope="row">{{ session.device() }}{% if current %} <small class="this_device">({{ _('this device') }})</small>{% endif %}</th>
+                  <td class="address">{{ session.address }}</td>
+                  <td class="created"><time datetime="{{ session.created.isoformat() }}">{{ session.utc(session.created).strftime('%Y-%m-%d %H:%M UTC') }}</time></td>
+                  <td class="last_active"><time datetime="{{ session.last_active.isoformat() }}">{{ session.utc(session.last_active).strftime('%Y-%m-%d %H:%M UTC') }}</time></td>
+                  <td class="actions">
+                  {%- if not current %}
+                    <button type="submit" formaction="{{ url_for('end_user_session', session_id=session.id) }}" class="small quiet reject material-symbols-outlined" title="{{ _('End session') }}" aria-label="{{ _('End the session of %(browser)s', browser=session.device()) }}" data-confirm="{{ _('End the session of %(browser)s? It will have to log in again.', browser=session.device()) }}">delete</button>
+                  {%- endif %}
+                  </td>
+                </tr>
+            {%- endfor %}
+              </tbody>
+            </table>
+          </fieldset>
+        </form>
       </main>
     {%- else %}
       <main class="login">

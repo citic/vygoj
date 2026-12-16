@@ -33,6 +33,7 @@ from settings import (SettingsError, config_file as settings_file, load_settings
 from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
+from user_sessions import SessionController
 from db import db
 from activity_log import LogController, log_event
 
@@ -413,6 +414,16 @@ def user():
     if flask.request.method == 'GET':
         log_event('visit')
     return UserForm.show_form(SsoProvider.listed())
+
+@app.route('/user/session/<int:session_id>/end', methods=['POST'])
+def end_user_session(session_id):
+    """ User ends another session of theirs, e.g. one forgotten open in a computer lab """
+    return SessionController.end(session_id)
+
+@app.route('/user/session/end-others', methods=['POST'])
+def end_other_user_sessions():
+    """ User ends every session of theirs but this one """
+    return SessionController.end_others()
 
 @app.route('/user/repo')
 def get_repo():
