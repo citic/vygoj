@@ -434,11 +434,6 @@ def end_other_user_sessions():
     """ User ends every session of theirs but this one """
     return SessionController.end_others()
 
-@app.route('/user/session/trust', methods=['POST'])
-def trust_user_session():
-    """ User trusts the computer of this session or not """
-    return SessionController.trust()
-
 @app.route('/user/session/active', methods=['POST'])
 def user_session_activity():
     """ A page tells that the user is active in it, so the session does not end """

@@ -73,20 +73,25 @@ def session_cookie(page: Page) -> dict:
     return next(cookie for cookie in page.context.cookies() if cookie['name'] == name)
 
 def test_trusting_this_computer(page: Page, student):
-    """ The checkbox of the preferences trusts the computer of the session as soon as it changes,
-    and then the session cookie lasts after the browser closes """
+    """ The checkbox of the sessions in the preferences trusts the computer of the session when the
+    user saves the preferences, and then the session cookie lasts after the browser closes """
     log_in(page, student)
     page.goto('/user')
-    expect(page.locator('#save_trust')).to_be_hidden()
-    assert session_cookie(page)['expires'] == -1
+    sessions = page.locator('fieldset.sessions')
+    expect(page.locator('form.fieldset_columns > fieldset').last).to_have_class('sessions')
+    assert sessions.bounding_box()['width'] == page.locator('form.fieldset_columns'
+        ).bounding_box()['width']
     page.check('#trusted')
-    expect(page.locator('.flash_messages li', has_text='This computer will stay logged in.')
+    assert session_cookie(page)['expires'] == -1
+    page.click('#confirm_button')
+    expect(page.locator('.flash_messages li', has_text='Preferences updated successfully.')
         ).to_be_visible()
     expect(page.locator('#trusted')).to_be_checked()
-    expect(page.locator('fieldset.sessions tbody th')).to_contain_text('(this device, trusted)')
+    expect(sessions.locator('tbody th')).to_contain_text('(this device, trusted)')
     assert session_cookie(page)['expires'] > 0
     page.uncheck('#trusted')
-    expect(page.locator('.flash_messages li', has_text='minutes without activity')
+    page.click('#confirm_button')
+    expect(page.locator('.flash_messages li', has_text='Preferences updated successfully.')
         ).to_be_visible()
     expect(page.locator('#trusted')).not_to_be_checked()
     assert session_cookie(page)['expires'] == -1

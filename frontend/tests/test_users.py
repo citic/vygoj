@@ -410,10 +410,14 @@ def session_cookie(response) -> str:
     return next(cookie for cookie in response.headers.getlist('Set-Cookie')
         if cookie.startswith(f'{name}='))
 
-def trust(client, trusted: bool):
-    """ Send the form that trusts the computer of the session of the client or not, and return
-    the response """
-    return client.post('/user/session/trust', data={ 'trusted': 'y' } if trusted else {})
+def trust_checkbox(client) -> str:
+    """ Return the tag of the checkbox of the trust of this computer in the preferences """
+    return re.search(r'<input[^>]*id="?trusted"?[^>]*>', client.get('/user').text)[0]
+
+def trust(client, user, trusted: bool):
+    """ Save the preferences of the logged user, trusting the computer of the session of the
+    client or not, and return the response """
+    return preferences(client, user, **({ 'trusted': 'y' } if trusted else {}))
 
 def test_idle_sessions_end(client, student, log_events):
     """ A session that is not trusted ends after SESSION_IDLE_MINUTES without activity, and
@@ -430,16 +434,17 @@ def test_idle_sessions_end(client, student, log_events):
     assert not sessions_of(student.username)
 
 def test_trusted_sessions(client, student, log_events):
-    """ A user trusts the computer of the session in the preferences: its cookie lasts after the
-    browser closes, and the session after SESSION_IDLE_MINUTES without activity, until
+    """ A user trusts the computer of the session, saved with the preferences: its cookie lasts
+    after the browser closes, and the session after SESSION_IDLE_MINUTES without activity, until
     TRUSTED_SESSION_DAYS without use """
     session_id = client.login(student)
-    response = trust(client, True)
+    assert 'checked' not in trust_checkbox(client)
+    response = trust(client, student, True)
     assert response.status_code == 302 and 'Expires=' in session_cookie(response)
-    assert ('success', 'This computer will stay logged in.') in client.flashes()
-    assert log_events('session_trust')[-1]['data'] == { 'trusted': True }
+    assert ('success', 'Preferences updated successfully.') in client.flashes()
+    assert log_events('preferences')[-1]['data']['trusted'] is True
     assert sessions_of(student.username)[0].trusted
-    assert re.search(r'<input[^>]*id="?trusted"?[^>]* checked', client.get('/user').text)
+    assert 'checked' in trust_checkbox(client)
     age_session(session_id, idle_limit() * 2)
     response = client.get('/')
     assert session_user(client) and 'Expires=' in session_cookie(response)
@@ -453,12 +458,10 @@ def test_untrusted_sessions(client, student, log_events):
     """ A user stops trusting the computer of the session: its cookie ends with the browser, and
     the session after SESSION_IDLE_MINUTES without activity """
     session_id = client.login(student)
-    trust(client, True)
-    response = trust(client, False)
+    trust(client, student, True)
+    response = trust(client, student, False)
     assert response.status_code == 302 and 'Expires=' not in session_cookie(response)
-    assert ('success', 'This computer will log out after 30 minutes without activity.') in (
-        client.flashes())
-    assert log_events('session_trust')[-1]['data'] == { 'trusted': False }
+    assert log_events('preferences')[-1]['data']['trusted'] is False
     assert not sessions_of(student.username)[0].trusted
     age_session(session_id, idle_limit() + ACTIVITY_RESOLUTION)
     client.get('/')
@@ -467,7 +470,7 @@ def test_untrusted_sessions(client, student, log_events):
 def test_logins_are_not_trusted(client, student):
     """ A login after a trusted session in the same browser is not trusted """
     client.login(student)
-    trust(client, True)
+    trust(client, student, True)
     client.post('/logout')
     response = log_in(client, student.username, student.password)
     assert 'Expires=' not in session_cookie(response)
@@ -552,18 +555,20 @@ def test_preferences(client, student, log_events):
     assert session_user(client)['language'] == 'es'
     data = log_events('preferences')[0]['data']
     assert data == { 'color_scheme': 'dark', 'font': 'inter', 'language': 'es',
-        'fullname': ['Ann', 'Ann Li'] }
+        'fullname': ['Ann', 'Ann Li'], 'trusted': False }
     assert support.page_language(client.get('/')) == 'es'
 
 @pytest.mark.parametrize('fields', [{ 'fullname': '   ' }, { 'font': 'comic_sans' },
     { 'language': 'fr' }, { 'color_scheme': 'blue' }, { 'fullname': 'x' * 129 }])
 def test_invalid_preferences(client, student, fields):
-    """ Invalid preferences show the form again, and change nothing """
+    """ Invalid preferences show the form again, and change nothing, not even the trust of the
+    computer of the session """
     client.login(student)
-    response = preferences(client, student, **fields)
+    response = preferences(client, student, trusted='y', **fields)
     assert response.status_code == 200
     user = db_user(student.username)
     assert (user.fullname, user.font, user.language) == ('Ann', 'anaheim', 'default')
+    assert not sessions_of(student.username)[0].trusted
 
 def test_password_change(client, student, log_events):
     """ The new password needs the current one. This session goes on, and the other sessions of

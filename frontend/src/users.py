@@ -470,6 +470,9 @@ class UserForm(flask_wtf.FlaskForm):
     language = wtforms.RadioField(lazy_gettext('Language'),
         choices=choices([('default', lazy_gettext('Default')), *LANGUAGES.items()]),
         default='default')
+    # The user trusts the computer of this session (a personal device), so it stays logged in
+    # (user_sessions.py). It belongs to the session, not to the user
+    trusted = wtforms.BooleanField(lazy_gettext('I trust this computer (it is my personal device)'))
     # Save button. SubmitField renders <input type=submit> element
     update = wtforms.SubmitField(lazy_gettext('Save'), id='confirm_button')
     # Login button, enabled when user is not logged in
@@ -488,8 +491,9 @@ class UserForm(flask_wtf.FlaskForm):
         # Page to go after logging in, e.g. the problem where the student wanted to run code. The
         # login form has no action, so it posts to this URL and keeps the next parameter
         next_url = safe_next_url(flask.request.args.get('next'))
-        # Fill the form with the data of the logged in user, if any
-        form = UserForm(data=user)
+        current = UserSession.current() if user else None
+        # Fill the form with the data of the logged in user, if any, and of their session
+        form = UserForm(data={ **user, 'trusted': current.trusted } if current else user)
         if not user:
             # User is not logged in, the password field is required to login. The list of
             # validators is shared by every form, so it is replaced instead of extended: otherwise
@@ -510,7 +514,6 @@ class UserForm(flask_wtf.FlaskForm):
             # Invalid preferences show the form again with their errors
             if UserForm.update_preferences(form, user):
                 return flask.redirect(flask.url_for('user'))
-        current = UserSession.current() if user else None
         if user:
             # User is logged in, and wants to change preferences, update some labels
             form.password.label.text = gettext('Current password')
@@ -530,8 +533,9 @@ class UserForm(flask_wtf.FlaskForm):
     @staticmethod
     def update_preferences(form: 'UserForm', user: dict) -> bool:
         """ Save the preferences, the full name, and the new password chosen in the form for the
-        logged in user. Return False, with the errors in the fields of the form, if they are not
-        valid. The username identifies the user, so it is not changed """
+        logged in user, and the trust of the computer of their session. Return False, with the
+        errors in the fields of the form, if they are not valid. The username identifies the user,
+        so it is not changed """
         fullname = (form.fullname.data or '').strip()
         if not fullname:
             form.fullname.errors.append(gettext('Type your full name'))
@@ -550,7 +554,8 @@ class UserForm(flask_wtf.FlaskForm):
         values = { **preferences, 'fullname': fullname }
         # The log has the full name before and after, as the changes of administrators
         # (user_update), and tells that the password changed, never the password nor its hash
-        data = dict(preferences)
+        trusted = bool(form.trusted.data)
+        data = { **preferences, 'trusted': trusted }
         if fullname != user.get('fullname'):
             data['fullname'] = [user.get('fullname'), fullname]
         if new_password:
@@ -559,6 +564,7 @@ class UserForm(flask_wtf.FlaskForm):
             # This session stays open, the other sessions of the user end at their next request
             user['password_stamp'] = password_stamp(values['password_hash'])
         db.session.execute(db.update(User).filter_by(username=user['email']).values(**values))
+        UserSession.trust_current(trusted)
         db.session.commit()
         user.update(preferences, fullname=fullname)
         flask.session['user'] = user

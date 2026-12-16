@@ -400,6 +400,15 @@ def field_html(html: str, name: str) -> str:
             return html[match.start():match.start() + tag.end() + 1]
     return ''
 
+# Attributes of the pages with random values of the session (its owner of the data in the browser,
+# its CSRF tokens, and its key of the drafts), which may contain a text of a question by chance
+RANDOM_VALUES = re.compile(r'(data-storage-owner|data-csrf-token|data-draft-key)=("[^"]*"|[^\s>]*)'
+    r'|<input[^>]*name="?csrf_token"?[^>]*>')
+
+def without_random_values(html: str) -> str:
+    """ Return the HTML of a page without the values of its attributes that are random """
+    return RANDOM_VALUES.sub(lambda match: f'{match[1]}=' if match[1] else '', html)
+
 @needs_asciidoctor
 def test_fields_of_a_page(client, professor, fields):
     """ The fields of a question are inputs inline with its text, also in tables, without answer
@@ -417,9 +426,10 @@ def test_fields_of_a_page(client, professor, fields):
         question_html(page, 'root'))
     assert field_html(question_html(page, 'arrow'), 'arrow')
     assert field_html(question_html(page, 'header'), 'file') and 'A macro' in page
+    checked = without_random_values(page)
     for text in ('rewind', 'fseek', '1.41', 'p-&gt;next', 'p->next', 'stdio.h', '42',
             'Out of the questions: .', 'number:[', 'Removed the fields'):
-        assert (text in page) == (text == 'Out of the questions: .'), text
+        assert (text in checked) == (text == 'Out of the questions: .'), text
     for language in ('en', 'es'):
         check_page(client, FIELDS_URL, headers={ 'Accept-Language': language })
     client.login(professor)

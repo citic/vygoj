@@ -36,10 +36,13 @@
   }
 }
 
-/* Sessions of the user in their browsers, below the preferences: a table with a button to end
-   each other session, and the actions on all of them above it. A phone shows only the browser and
-   the last activity of each one */
-.user_preferences fieldset.sessions {
+/* Sessions of the user in their browsers, the last fieldset of the preferences, as wide as the
+   form, though it has a checkbox (fieldset_columns of form.css): a table with a button to end each
+   other session, and the trust of this one and the end of the others above it. A phone shows only
+   the browser and the last activity of each one */
+.user_preferences .fieldset_columns > fieldset.sessions {
+  flex: 1 1 100%;
+
   & .address,
   & .created {
     display: none;

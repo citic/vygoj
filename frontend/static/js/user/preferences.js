@@ -11,7 +11,8 @@ document.querySelector('.user_preferences form')?.addEventListener('change', ({ 
   }
 });
 
-// The buttons that end sessions ask first, with the text of their data-confirm
+// The buttons that end sessions ask first, with the text of their data-confirm. They are in the
+// fieldset of the sessions of the preferences, but belong to this form (their form attribute)
 document.getElementById('session_form')?.addEventListener('submit', (event) => {
   const text = event.submitter?.dataset.confirm;
   // eslint-disable-next-line no-alert -- a native dialog is enough to confirm a rare action
@@ -19,16 +20,6 @@ document.getElementById('session_form')?.addEventListener('submit', (event) => {
     event.preventDefault();
   }
 });
-
-// The trust of this computer is saved as soon as its checkbox changes, so its button is only for
-// browsers without scripts
-const saveTrust = document.getElementById('save_trust');
-if (saveTrust) {
-  saveTrust.hidden = true;
-  document.getElementById('trusted').addEventListener('change', () => {
-    saveTrust.form.requestSubmit(saveTrust);
-  });
-}
 
 // The times of the sessions come in UTC, and are shown in the time of the browser
 document.querySelectorAll('.user_preferences .sessions time').forEach((time) => {

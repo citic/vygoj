@@ -2740,15 +2740,6 @@ msgstr ""
 msgid "This attempt was already answered: reload the page."
 msgstr "Este intento ya se respondió: recargue la página."
 
-#, python-format
-msgid "This computer will log out after %(minutes)d minutes without activity."
-msgstr ""
-"Esta computadora cerrará la sesión después de %(minutes)d minutos sin "
-"actividad."
-
-msgid "This computer will stay logged in."
-msgstr "Esta computadora mantendrá la sesión abierta."
-
 msgid ""
 "This problem cannot be run because its files exceed the limits of the "
 "judge"
@@ -3865,4 +3856,13 @@ msgstr ""
 #~ "opciones o de un campo debe tener"
 #~ " hasta 64 letras sin tildes, dígitos,"
 #~ " _, + o -"
+
+#~ msgid "This computer will log out after %(minutes)d minutes without activity."
+#~ msgstr ""
+#~ "Esta computadora cerrará la sesión "
+#~ "después de %(minutes)d minutos sin "
+#~ "actividad."
+
+#~ msgid "This computer will stay logged in."
+#~ msgstr "Esta computadora mantendrá la sesión abierta."
 

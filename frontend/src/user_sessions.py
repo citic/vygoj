@@ -117,6 +117,18 @@ class UserSession(db.Model):
         return db.session.scalar(db.select(UserSession).filter_by(session_guid=guid))
 
     @staticmethod
+    def trust_current(trusted: bool):
+        """ Trust the computer of the session of this request or not, in the transaction of the
+        request, which the caller commits. The cookie of a trusted session lasts
+        TRUSTED_SESSION_DAYS, also after the browser closes (PERMANENT_SESSION_LIFETIME of
+        main.py), and the others end with the browser """
+        guid = flask.session.get('session_guid')
+        if isinstance(guid, str):
+            db.session.execute(db.update(UserSession).filter_by(session_guid=guid)
+                .values(trusted=trusted))
+            flask.session.permanent = trusted
+
+    @staticmethod
     def end_current():
         """ Delete the session of this request, if any, in a transaction of its own """
         guid = flask.session.get('session_guid')
@@ -168,25 +180,10 @@ class UserSession(db.Model):
         return browser or system or gettext('Unknown browser')
 
 class SessionController:
-    """ The routes of the sessions in the preferences of the user (main.py): trust the computer of
-    this one, or end one of their other sessions, or all of them, which end at their next request;
-    and the signal of the activity of the user in a page """
-
-    @staticmethod
-    def trust():
-        """ Trust the computer of this session or not, as the checkbox of the form says. The
-        cookie of a trusted session lasts TRUSTED_SESSION_DAYS, also after the browser closes
-        (PERMANENT_SESSION_LIFETIME of main.py), and the others end with the browser """
-        current = UserSession.current()
-        if current:
-            trusted = bool(flask.request.form.get('trusted'))
-            execute_apart(db.update(UserSession).filter_by(id=current.id).values(trusted=trusted))
-            flask.session.permanent = trusted
-            log_event('session_trust', { 'trusted': trusted })
-            flask.flash(gettext('This computer will stay logged in.') if trusted else gettext(
-                'This computer will log out after %(minutes)d minutes without activity.',
-                minutes=app.config['SESSION_IDLE_MINUTES']), 'success')
-        return flask.redirect(flask.url_for('user'))
+    """ The routes of the sessions in the preferences of the user (main.py): end one of their other
+    sessions, or all of them, which end at their next request; and the signal of the activity of
+    the user in a page. The trust of the computer of this one is saved with the other preferences
+    (UserForm.update_preferences() of users.py) """
 
     @staticmethod
     def active():

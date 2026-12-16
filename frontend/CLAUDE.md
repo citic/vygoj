@@ -34,10 +34,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   sessions without a row and the expired ones (`expired()`: `SESSION_IDLE_MINUTES` without
   activity, or `TRUSTED_SESSION_DAYS` without use if the user trusts its computer, with a
   permanent cookie), keeping the data of the pages in the browser for the latter, and writes
-  their last activity (`touch()`, not for `PASSIVE_ENDPOINTS`); `SessionController` trusts the
-  computer of the session, ends the other sessions of the user from the list of their
-  preferences, and answers the signals of activity of the pages (`static/js/session-activity.js`,
-  every `activity_interval()` seconds at most) (see "Sessions" in `design/readme.adoc`).
+  their last activity (`touch()`, not for `PASSIVE_ENDPOINTS`); `trust_current()` saves the
+  trust of the computer of the session with the preferences (`UserForm` of `users.py`);
+  `SessionController` ends the other sessions of the user from the list of their preferences,
+  and answers the signals of activity of the pages (`static/js/session-activity.js`, every
+  `activity_interval()` seconds at most) (see "Sessions" in `design/readme.adoc`).
 - `src/browser_storage.py`: what keeps the data of a user in the browser from other users of it:
   `storage_owner()`, the owner of the data, which the pages of logged users tell
   (`data-storage-owner` of `base.html`, checked by `static/js/storage-owner.js`), and
