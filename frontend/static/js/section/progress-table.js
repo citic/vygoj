@@ -4,15 +4,31 @@ import {
   gradeText, showGrade, someAttempted, weightedProgress,
 } from '../progress.js';
 
+// Kinds of contents whose grades link to the review of the student (student_review.py), where the
+// professor sees their solution or their answers
+const REVIEWED_TYPES = ['problem', 'page'];
+// Fragment of the URL of the page of a student (student-concepts.js) that names a concept to
+// assess, which its code follows
+const CONCEPT_FRAGMENT = 'concept=';
+// Milliseconds to wait for a new assessment before going to the page of its student
+const ASSESS_TIMEOUT = 10000;
+
+// The URL of the row of the concept of the code in the page of a student, of the given URL
+function conceptUrl(studentUrl, code) {
+  return `${studentUrl}#${CONCEPT_FRAGMENT}${encodeURIComponent(code)}`;
+}
+
 // Kinds of the items of the tables of the page of a section besides its students
 // (section_progress.py), by the data-kind of their table: the activities of its version of the
 // course, numbered as the course page, in its units (its sections), weighed by their points, whose
 // grades link to the reviews of the students; and the concepts of its concept map, by their code,
-// in its topics, weighed by their weight. Each kind has the field that a word of the search names
-// before a colon to filter only its items (e.g. activity:2.3 or concept:loop), as student does for
-// the students, the type of its units, the key, points, and labels of each item (read()), the
-// types of the items whose grades link to the reviews, and the texts of the summary headers and
-// of the button that transposes the table
+// in its topics, weighed by their weight, whose achievements link to their rows in the pages of
+// the students, and whose empty cells open a new assessment there (assess). Each kind has the
+// field that a word of the search names before a colon to filter only its items (e.g. activity:2.3
+// or concept:loop), as student does for the students, the type of its units, the key, points, and
+// labels of each item (read()), the URL of the link of the grade of a student in an item that is
+// not a unit (gradeUrl(), null for none), and the texts of the summary headers and of the button
+// that transposes the table
 const KINDS = {
   activities: {
     field: 'activity',
@@ -22,7 +38,9 @@ const KINDS = {
     }) => ({
       key: name, points, short: String(number), long: `${number} ${title}`,
     }),
-    reviewed: ['problem', 'page'],
+    gradeUrl: (studentUrl, { type, name }) => (REVIEWED_TYPES.includes(type)
+      ? `${studentUrl}/${type}/${encodeURIComponent(name)}` : null),
+    assess: false,
     total: _('Progress'),
     totalTitle: _('Progress of each student in the course: the points earned of all the points of its activities'),
     averageTitle: _('Average of the students who attempted each activity'),
@@ -34,7 +52,8 @@ const KINDS = {
     read: ({ code, title, weight }) => ({
       key: code, points: weight, short: String(code), long: String(title || code),
     }),
-    reviewed: [],
+    gradeUrl: (studentUrl, { name }) => conceptUrl(studentUrl, name),
+    assess: true,
     total: _('Grade'),
     totalTitle: _('Grade of each student in the concepts: the achievement of every concept of the course, weighed by its weight'),
     averageTitle: _('Average of the students assessed in each concept'),
@@ -183,7 +202,9 @@ function columnResizer(axis, focusable) {
 // average of the totals in the corner where both meet, without the students who attempted
 // nothing. The totals and averages have two decimals. The last row has the color of the headers
 // (courses.css). Every grade takes the color of its level (progress.js), and the names of the
-// students link to their pages in the section (section_student.py).
+// students link to their pages in the section (section_student.py), as the grades of the
+// activities to their reviews, and the achievements of the concepts to their rows in those pages,
+// where the empty cells of the concepts open a new assessment (assess()).
 // The kind with more items goes in the rows, unless the professor chose the other one with the
 // button of the corner, and the headers show short labels (the number of an activity, the code of
 // a concept, the username of a student) or long ones (with the title, the name, the full name) as
@@ -282,6 +303,8 @@ export default class ProgressTable {
     this.table.addEventListener('click', ({ target }) => {
       if (target.closest('.transpose')) {
         this.transpose();
+      } else if (target.closest('.assess')) {
+        this.assess(target.closest('.assess'));
       }
     });
     this.table.addEventListener('pointerdown', (event) => this.startResize(event));
@@ -338,19 +361,64 @@ export default class ProgressTable {
       ? `/section/${this.section}/student/${student.id}` : null;
   }
 
-  // Makes the grade of a student in an activity, in the cell of the row and column, a link to the
-  // review of the activity for the student, where the professor sees their solution or answers.
-  // Units, activities that the student has not attempted (empty cells), and concepts have no link
+  // Makes the grade of a student in an item, in the cell of the row and column, a link: to the
+  // review of an activity for the student, where the professor sees their solution or answers, or
+  // to the row of a concept in the page of the student. The empty cell of a concept gets the
+  // button that assesses it (assessButton()). Units, and activities that the student has not
+  // attempted (empty cells), have no link
   linkCell(cell, row, column) {
     const [content, student] = this.rows === 'contents' ? [row, column] : [column, row];
-    const url = this.studentUrl(student);
-    if (!cell.textContent || content.unit || !this.kind.reviewed.includes(content.type) || !url) {
+    const studentUrl = this.studentUrl(student);
+    const url = studentUrl && !content.unit ? this.kind.gradeUrl(studentUrl, content) : null;
+    if (!url) {
       return;
     }
-    const link = document.createElement('a');
-    link.href = `${url}/${content.type}/${encodeURIComponent(content.name)}`;
-    link.textContent = cell.textContent;
-    cell.replaceChildren(link);
+    if (cell.textContent) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.textContent = cell.textContent;
+      cell.replaceChildren(link);
+    } else if (this.kind.assess) {
+      cell.append(ProgressTable.assessButton(studentUrl, content, student));
+    }
+  }
+
+  // The button of the empty cell of a student in a concept, which shows under the pointer or the
+  // keyboard focus (courses.css), with the name of the concept and of the student in its title
+  static assessButton(studentUrl, content, student) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'assess small quiet confirm material-symbols-outlined';
+    button.dataset.student = studentUrl;
+    button.dataset.concept = content.name;
+    button.title = _('New assessment of %(concept)s for %(student)s', {
+      concept: content.long, student: student.long,
+    });
+    button.ariaLabel = button.title;
+    button.textContent = 'add_circle';
+    return button;
+  }
+
+  // Opens a new assessment of the concept of the button for its student, unless their last one is
+  // still open (POST .../concept/<code>/new of section_student.py), and goes to the row of the
+  // concept in the page of the student, which focuses its first level, so the professor types the
+  // levels at once. A request that fails still goes there: the page shows the state of the concept,
+  // e.g. with its [+]
+  async assess(button) {
+    const { student, concept } = button.dataset;
+    button.disabled = true;
+    try {
+      await fetch(`${student}/concept/${encodeURIComponent(concept)}/new`, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': this.table.dataset.csrfToken },
+        signal: AbortSignal.timeout(ASSESS_TIMEOUT),
+      });
+    } catch {
+      // The page of the student tells the state of the concept anyway
+    }
+    // A page that the browser restores when the professor goes back has the button enabled
+    button.disabled = false;
+    window.location.assign(conceptUrl(student, concept));
   }
 
   // Reads the orientation and the widths kept for this section, checked: localStorage is not

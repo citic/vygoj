@@ -8,6 +8,7 @@ changes, the new assessments, and the activity log; and the Concepts tab of the 
 (src/courses/section_progress.py). The pages in a browser are in browser/test_concept_assessment.py
 """
 import datetime
+import html
 import json
 import re
 
@@ -116,6 +117,14 @@ def assessments() -> list:
         return [(row.concept_code, row.explains, row.applies, row.transfers, row.student_notes)
             for row in db.session.scalars(db.select(ConceptAssessment)
                 .order_by(ConceptAssessment.id))]
+
+def page_state(page: str, concept: str) -> dict:
+    """ Return the state of the concept of the given code in the page of a student, as its row has
+    it for the script of the page """
+    match = re.search(rf'data-concept="?{concept}"? data-level="?\d"? data-state=(?:'
+        r"""'([^']*)'|"([^"]*)")""", page)
+    assert match, f'the page has no state of {concept}'
+    return json.loads(html.unescape(match[1] or match[2]))
 
 def age_assessments(minutes: int):
     """ Make the last changes of the assessments of the database older """
@@ -243,9 +252,17 @@ def test_lock_and_new_assessments(client, student_page):
     """ An assessment closes after the minutes of the scale without changes: its changes are
     answered with 409 and the state of the concept, whose [+] opens a new one, which starts empty
     and counts the levels of earlier assessments until the professor records new ones. [+] does
-    not open another one while the last one is open """
+    not open another one while the last one is open. The state of an open assessment tells the
+    seconds until it closes, which each change starts again, so the page closes it then """
     url = f'{student_page}/concept/addition'
-    client.post_json(url, { 'explains': 3, 'applies': 2 })
+    lock = DEFAULT_SCALE.lock_minutes * 60
+    state = client.post_json(url, { 'explains': 3, 'applies': 2 }).get_json()['state']
+    assert lock - 5 < state['closes_in'] <= lock
+    age_assessments(DEFAULT_SCALE.lock_minutes // 2)
+    state = page_state(client.get(student_page).text, 'addition')
+    assert lock // 2 - 5 < state['closes_in'] <= lock // 2
+    state = client.post_json(url, { 'student_notes': 'Good' }).get_json()['state']
+    assert lock - 5 < state['closes_in'] <= lock
     age_assessments(DEFAULT_SCALE.lock_minutes + 1)
     response = client.post_json(url, { 'applies': 1 })
     assert response.status_code == 409
@@ -253,6 +270,7 @@ def test_lock_and_new_assessments(client, student_page):
     assert answer['error'] == ('The last assessment of this concept closed: press + to start a new '
         'one.')
     assert (answer['state']['editable'], answer['state']['can_open']) == (False, True)
+    assert answer['state']['closes_in'] is None
     page = client.get(student_page).text
     assert re.search(r'class="?new_assessment[^>]*>add<', page)
     assert re.search(r'name="?explains"?[^>]* value="?3"?[^>]* disabled', page)
@@ -265,7 +283,7 @@ def test_lock_and_new_assessments(client, student_page):
     assert state['achievement']['text'] == '37'
     assert list(state['inherited']) == ['applies']
     assert len(client.post(f'{url}/new').get_json()['state']['history']) == 2
-    assert assessments() == [('addition', 3, 2, None, ''), ('addition', 1, None, None, '')]
+    assert assessments() == [('addition', 3, 2, None, 'Good'), ('addition', 1, None, None, '')]
 
 # Concepts of a section ----------------------------------------------------------------------------
 

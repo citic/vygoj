@@ -4,8 +4,10 @@ concepts tells that they were saved, and the achievement, the total row, and the
 student in the section change; the notes save themselves when the field is left; after an
 assessment closes, [+] opens a new one, which shows the levels of the earlier one as placeholders,
 and the dates of the history show the earlier assessment, read only; the definition of a concept
-shows below its name when it is clicked; the headers stick to the window; and the search filters
-the concepts. The Concepts tab of the page of the section shows the achievement of its students.
+shows below its name when it is clicked; an open assessment closes by itself when the server closes
+it; the headers stick to the window; and the search filters
+the concepts. The Concepts tab of the page of the section shows the achievement of its students,
+whose cells go to the rows of the concepts in the pages of the students, and open new assessments.
 The server side is in test_concept_assessment.py """
 import re
 
@@ -16,6 +18,7 @@ import conftest
 import support
 from test_concept_assessment import age_assessments, assessments
 from browser.helpers import log_in
+from courses.concept_assessment import DEFAULT_SCALE
 
 app = conftest.app
 
@@ -108,6 +111,41 @@ def test_headers_stick_to_the_window(page: Page, row: Locator):
     page.set_viewport_size({ 'width': 600, 'height': 240 })
     expect(frame).to_have_attribute('data-wide', '')
 
+def test_assessment_closes_by_itself(page: Page, row: Locator):
+    """ The last assessment of a concept closes in the page when the server closes it, the minutes
+    of the scale after its last change, without a reload: its fields turn read only, and [+] shows,
+    which opens a new one. Each change starts those minutes again """
+    # The status of the backend answers at once: the minutes that the clock skips start the checks
+    # of the status, whose timeouts would fire before a slow answer
+    page.route('**/status', lambda route: route.fulfill(json={ 'status': 'offline' }))
+    page.clock.install()
+    page.reload()
+    fields = fields_of(row)
+    minutes = DEFAULT_SCALE.lock_minutes
+    fields['explains'].fill('3')
+    fields['explains'].press('Tab')
+    expect(page.locator('#save_status')).to_have_text('Saved')
+    page.clock.fast_forward(minutes // 2 * 60_000)
+    age_assessments(minutes // 2)
+    fields['applies'].fill('2')
+    fields['applies'].press('Tab')
+    expect(row.locator('.achievement')).to_have_text('57%')
+    # The change started the minutes again: a minute before them, the assessment is still open
+    page.clock.fast_forward((minutes - 1) * 60_000)
+    expect(fields['explains']).to_be_enabled()
+    expect(row.locator('.new_assessment')).to_be_hidden()
+    age_assessments(minutes)
+    page.clock.fast_forward(62_000)
+    expect(row.locator('.new_assessment')).to_be_visible()
+    expect(fields['explains']).to_be_disabled()
+    expect(fields['student_notes']).to_be_disabled()
+    expect(fields['explains']).to_have_value('3')
+    row.locator('.new_assessment').click()
+    expect(row.locator('.history option')).to_have_count(2)
+    expect(fields['explains']).to_be_enabled()
+    expect(fields['explains']).to_have_value('')
+    expect(fields['explains']).to_be_focused()
+
 def test_new_assessments(page: Page, row: Locator):
     """ After an assessment closed, [+] opens a new one, empty, with the earlier levels as
     placeholders; the dates of the history show the earlier assessment read only, and the last
@@ -163,13 +201,11 @@ def test_concepts_of_the_section(page: Page, row: Locator, student):
     expect(rows.locator('th')).to_have_text(['Basics', 'Addition', 'Output', 'files', 'Cursor'])
     expect(rows.nth(0).locator('td')).to_have_text(['14', '14.17'])
     expect(rows.nth(1).locator('td')).to_have_text(['57', '56.67'])
-    expect(rows.nth(2).locator('td')).to_have_text(['', ''])
+    expect(rows.nth(2).locator('td.average')).to_have_text('')
     expect(rows.nth(1).locator('td').first).to_have_attribute('data-grade-level', 'failed')
     expect(table.locator('tfoot th')).to_have_text('Grade')
     expect(table.locator('tfoot td')).to_have_text(['14.17', '14.17'])
     expect(table.locator('thead th.average')).to_have_text('Average')
-    # The concepts have no reviews: only the names of the students are links
-    expect(table.locator('td a')).to_have_count(0)
     search = page.locator('#concepts input[type="search"]')
     search.fill('concept:outp')
     expect(rows.filter(visible=True).locator('th')).to_have_text(['Basics', 'Output'])
@@ -180,3 +216,55 @@ def test_concepts_of_the_section(page: Page, row: Locator, student):
     table.locator('thead a.label').first.click()
     page.wait_for_url(student_url)
     expect(row.locator('.achievement')).to_have_text('57%')
+
+def test_assess_from_the_section(page: Page, row: Locator, student):
+    """ In the Concepts tab of the page of a section, the achievement of a student in a concept
+    links to the row of the concept in their page, which shows it and focuses its first level, or
+    its [+] after its last assessment closed. The empty cell of a concept draws (+) under the
+    pointer, without background, which opens a new assessment of the student in the concept,
+    unless their last one is still open, and goes to its row, focused, so the professor types the
+    levels at once """
+    fields_of(row)['explains'].click()
+    page.keyboard.type('32')
+    expect(page.locator('#save_status')).to_have_text('Saved')
+    student_path = re.sub(r'^https?://[^/]+', '', page.url)
+    section_url = page.url.split('/student/')[0]
+    page.goto(f'{section_url}#concepts')
+    cells = page.locator('#concepts_table tbody tr').locator('td:not(.average)')
+    link = cells.nth(1).locator('a')
+    expect(link).to_have_text('57')
+    expect(link).to_have_attribute('href', f'{student_path}#concept=addition')
+    link.click()
+    page.wait_for_url('**#concept=addition')
+    expect(page.locator('tr[data-concept="addition"] [name="explains"]')).to_be_focused()
+    expect(page.locator('tr[data-target]')).to_have_attribute('data-concept', 'addition')
+    page.goto(f'{section_url}#concepts')
+    # (+) is only drawn under the pointer, in the cells of the concepts, not in the ones of topics
+    expect(cells.nth(3).locator('.assess')).to_have_count(0)
+    button = cells.nth(2).locator('button.assess')
+    expect(button).to_have_attribute('title', f'New assessment of Output for {student.fullname}')
+    expect(button).to_have_css('opacity', '0')
+    cells.nth(2).hover()
+    expect(button).to_have_css('opacity', '1')
+    # Only its icon, without the background of quiet buttons, also under the pointer
+    button.hover()
+    expect(button).to_have_css('background-color', 'rgba(0, 0, 0, 0)')
+    button.click()
+    page.wait_for_url('**#concept=output')
+    output = page.locator('tr[data-concept="output"]')
+    expect(output.locator('.history option')).to_have_count(1)
+    expect(output.locator('[name="explains"]')).to_be_focused()
+    assert [row[0] for row in assessments()] == ['addition', 'output']
+    # After the last assessment closed: the link focuses [+], and (+) opens a new assessment
+    age_assessments(DEFAULT_SCALE.lock_minutes)
+    page.goto(f'{section_url}#concepts')
+    cells.nth(1).locator('a').click()
+    page.wait_for_url('**#concept=addition')
+    expect(page.locator('tr[data-concept="addition"] .new_assessment')).to_be_focused()
+    page.goto(f'{section_url}#concepts')
+    cells.nth(2).locator('.assess').click()
+    page.wait_for_url('**#concept=output')
+    expect(output.locator('.history option')).to_have_count(2)
+    expect(output.locator('[name="explains"]')).to_be_focused()
+    page.keyboard.type('2')
+    expect(output.locator('.achievement')).to_have_text('20%')

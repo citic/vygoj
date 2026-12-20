@@ -67,17 +67,20 @@ class StudentConcepts:
     def state(self, concept: Concept) -> dict:
         """ Return the state of the assessments of the concept for the page: their history in the
         order of their dates, whether the professor may change the last one (or the first one,
-        which they start by typing), whether [+] may open a new one, the levels of earlier
-        assessments that count for the dimensions that the last one has not recorded, with their
-        time, and the achievement of the concept """
+        which they start by typing), whether [+] may open a new one, the seconds until the last one
+        closes while it is open (None otherwise), so the page closes it then, the levels of
+        earlier assessments that count for the dimensions that the last one has not recorded, with
+        their time, and the achievement of the concept """
         record = self.record(concept.code)
         latest = record.latest()
-        is_open = latest is not None and latest.is_open(self.scale)
+        seconds_left = latest.seconds_left(self.scale) if latest is not None else 0
+        is_open = seconds_left > 0
         return {
             'concept': concept.code,
             'history': [assessment_view(assessment) for assessment in record.assessments],
             'editable': latest is None or is_open,
             'can_open': latest is not None and not is_open,
+            'closes_in': round(seconds_left, 1) if is_open else None,
             'inherited': { dimension: { 'level': level, 'time': assessment.created.isoformat() }
                 for dimension, (level, assessment) in record.last_levels().items()
                 if assessment is not latest },

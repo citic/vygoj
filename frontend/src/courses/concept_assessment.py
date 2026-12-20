@@ -132,7 +132,13 @@ class ConceptAssessment(db.Model):
     def is_open(self, scale: AssessmentScale = DEFAULT_SCALE) -> bool:
         """ True if the professor may still change the assessment: they changed it less than the
         minutes of the scale ago """
-        return now() - self.updated < datetime.timedelta(minutes=scale.lock_minutes)
+        return self.seconds_left(scale) > 0
+
+    def seconds_left(self, scale: AssessmentScale = DEFAULT_SCALE) -> float:
+        """ Return the seconds until the assessment closes, the minutes of the scale after its last
+        change: 0 or less when it closed """
+        closing = self.updated + datetime.timedelta(minutes=scale.lock_minutes)
+        return (closing - now()).total_seconds()
 
     def level(self, dimension: str) -> int | None:
         """ Return the level of the dimension, or None if the professor has not recorded it """

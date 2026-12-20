@@ -32,16 +32,20 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   its students in the activities or in the concepts (`KINDS`, by the `data-kind` of the table),
   which the professor transposes, resizes, and filters, and which scrolls sideways in its frame
   while it is wider than the page; the grades of problems and pages are links to the review of
-  their student, and the names of the students to their pages (see "Page of a section" and
-  "Review of a student" in `design/readme.adoc`).
+  their student, the achievements of the concepts to their rows in the pages of the students
+  (`#concept=<code>`), whose empty cells draw (+) under the pointer, which opens a new assessment
+  and goes there, and the names of the students are links to their pages (see "Page of a
+  section" and "Review of a student" in `design/readme.adoc`).
   `student-concepts.js` (`ConceptTable`) is the table of the concepts of the page of a student
   (`section_student.html`): its levels move to the next field and save themselves when their
   field is left, its notes 5 seconds after the last key, the saves of a row one after another,
-  with the state of the saves of the page in the header of the concepts, [+] opens a new
+  with the state of the saves of the page in the header of the concepts, the last assessment of
+  a concept closes when the server closes it (the `closes_in` of its state), [+] opens a new
   assessment, the dates of the history show the earlier ones, read only, and the grade of the
   student in the section below their name follows the answers; its frame scrolls it sideways only
   while it is wider than the page, as the one of `ProgressTable`, so its headers stick to the
-  window (see "Assessment of concepts" in `design/readme.adoc`).
+  window; and the concept of the fragment of the URL (`#concept=<code>`) shows in the middle of
+  the window with its first level focused (see "Assessment of concepts" in `design/readme.adoc`).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.

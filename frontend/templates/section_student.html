@@ -35,12 +35,13 @@
 {#- The row of a concept: its name, whose definition, if any, shows as its title and below it when
     the professor clicks it, the dates of its assessments, the levels of the last one in each
     dimension, with the ones of earlier assessments that count as placeholders, its achievement,
-    and the notes of the last one, disabled when it closed. data-history has every assessment,
-    which student-concepts.js shows when the professor chooses its date #}
+    and the notes of the last one, disabled when it closed. data-state has the state of the
+    concept (section_student.py), with every assessment, which student-concepts.js shows when the
+    professor chooses its date, and the seconds until the last one closes, when the page closes it #}
 {%- macro concept_row(row) %}
 {%- set state = row.state %}
 {%- set latest = state.history[-1] if state.history else {} %}
-            <tr class="concept" data-concept="{{ row.code }}" data-level="{{ row.level }}" data-history='{{ state.history|tojson }}'>
+            <tr class="concept" data-concept="{{ row.code }}" data-level="{{ row.level }}" data-state='{{ state|tojson }}'>
 {%- if row.definition %}
               <th scope="row" class="name"><details class="definition"><summary title="{{ row.definition }}">{{ concept_name(row) }}</summary><p>{{ row.definition }}</p></details></th>
 {%- else %}

@@ -380,7 +380,8 @@
    the background of the headers, where the colors of the levels of the grades keep their
    contrast, and the rows between them alternating the page and the surface of the cards, with
    their headers, the units of the course and the topics of its concepts in bold, and the last
-   column, the other summary, after a darker line. The names of the students link to their pages. The headers of the rows and the
+   column, the other summary, after a darker line. The names of the students link to their pages,
+   and so do the achievements of the concepts, to their rows. The headers of the rows and the
    columns are as wide as --header-width and --cell-width, which the separators at their edges
    set, with their labels cropped without marks. Lines separate all the rows and columns. Sticky
    cells have opaque backgrounds, so the cells that scroll under them do not show */
@@ -512,6 +513,35 @@
 
   & :is(th, td) > :any-link:hover {
     text-decoration: underline;
+  }
+
+  /* The button of an empty cell of a concept, which opens a new assessment of its student
+     (progress-table.js): as wide as its cell, so a touch on the cell presses it, and only drawn
+     while the pointer is over the cell or the keyboard focuses it, or faint without a pointer that
+     hovers, e.g. in a phone, so the empty cells stay quiet. Only its icon shows, without the tint
+     of quiet buttons (form.css), which would fill the cell: under the pointer, the icon takes the
+     color of its action */
+  & td > .assess {
+    display: block;
+    width: 100%;
+    padding: 0;
+    font-size: 1.125rem;
+    opacity: 0;
+  }
+
+  & td:hover > .assess,
+  & td > .assess:focus-visible {
+    opacity: 1;
+  }
+
+  & td > button.assess:is(:hover, :focus-visible):not([disabled]) {
+    background: none;
+  }
+
+  @media (hover: none) {
+    & td > .assess {
+      opacity: 0.4;
+    }
   }
 
   /* The separator at the end of a header, which the pointer drags and the arrows move, marked
@@ -1740,5 +1770,11 @@
 
   & .concept_table tr[data-past] :is(input, textarea) {
     background-color: var(--readonly-bg);
+  }
+
+  /* The concept of the fragment of the URL, from the table of the concepts of the section, on a
+     tint of the accent */
+  & .concept_table tr.concept[data-target] > :is(th, td) {
+    background-color: color-mix(in srgb, var(--accent) 12%, Canvas);
   }
 }

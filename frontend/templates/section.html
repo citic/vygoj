@@ -99,8 +99,9 @@
     topics and concepts of its concept map), in a table of those items and its students, which
     static/js/section/progress-table.js makes from data-progress (section_progress.py) in the
     orientation that the professor chooses with the button of its corner, with the total of each
-    student and the average of each item, and filters with the search above it. Without students
-    or items, it says why there is no table (no_items) #}
+    student and the average of each item, and filters with the search above it. The empty cells
+    of the concepts open a new assessment with the CSRF token of the table. Without students or
+    items, it says why there is no table (no_items) #}
 {%- macro progress_panel(kind, caption, hint, no_items='') %}
 {%- set progress = it.progress[kind] if it.progress else none %}
 {%- if progress is none %}
@@ -114,7 +115,7 @@
 {{- macros.search_field('', hint, url_for('get_section', section_id=it.section.id, _anchor=kind), kind) }}
             </form>
             <div class="table_frame" id="{{ kind }}_frame">
-              <table id="{{ kind }}_table" class="progress_table" data-kind="{{ kind }}" data-section="{{ it.section.id }}" data-progress='{{ progress|tojson }}'>
+              <table id="{{ kind }}_table" class="progress_table" data-kind="{{ kind }}" data-section="{{ it.section.id }}"{% if kind == 'concepts' %} data-csrf-token="{{ csrf_token() }}"{% endif %} data-progress='{{ progress|tojson }}'>
                 <caption>{{ caption }}</caption>
               </table>
             </div>

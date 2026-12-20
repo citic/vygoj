@@ -1430,6 +1430,10 @@ msgstr "Nueva evaluación"
 msgid "New assessment of %(concept)s"
 msgstr "Nueva evaluación de %(concept)s"
 
+#, python-format
+msgid "New assessment of %(concept)s for %(student)s"
+msgstr "Nueva evaluación de %(concept)s para %(student)s"
+
 msgid "New file"
 msgstr "Nuevo archivo"
 

@@ -3,12 +3,14 @@
 // dimension of a concept, one digit from 0 to 3, which moves to the next field and saves itself
 // when the field is left, and the notes, which save themselves after NOTES_DELAY without typing or
 // when the field is left; the header of the column of the concepts tells whether the changes were
-// saved. [+] opens a new assessment of a concept after its last one closed, and the dates of its
-// history show its earlier assessments, read only. The server answers the state of the concept,
-// the last row of the table, and the grade of the student in the section, which the page shows.
+// saved. The last assessment of a concept closes in the page when the server closes it, [+] opens
+// a new one after it closed, and the dates of its history show its earlier assessments, read only.
+// The server answers the state of the concept, the last row of the table, and the grade of the
+// student in the section, which the page shows.
 // The search above the table filters its concepts by their name, code, or topics. The frame of
 // the table scrolls it sideways only while it is wider than the page, so its headers stick to
-// the window
+// the window. The concept of the fragment of the URL (#concept=<code>, from the table of the
+// concepts of the section) shows in the middle of the window, ready to assess
 import _ from '../i18n.js';
 import { fold, searchWords, setupPageFilter } from '../filter.js';
 
@@ -19,6 +21,14 @@ const LEVEL_FIELDS = ['explains', 'applies', 'transfers'];
 const NOTE_FIELDS = ['student_notes', 'professor_notes'];
 // A level that the professor types: one digit from 0 to 3
 const LEVEL_PATTERN = /^[0-3]$/;
+// The fragment of the URL that names a concept to assess, e.g. #concept=loop. It names no element:
+// after it loads a page whose fragment names one that does not take the focus, e.g. a row,
+// Chromium removes the focus from the field that the page focused
+const TARGET_PATTERN = /^concept=(.+)$/;
+// Milliseconds after the time when the server closes an assessment to close it in the page, so the
+// server has closed it when [+] asks for a new one, and the longest delay of setTimeout()
+const CLOSE_MARGIN = 1000;
+const MAX_DELAY = 2 ** 31 - 1;
 // Format of the times of the assessments, in the language of the page and the time zone of the
 // browser
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' };
@@ -87,6 +97,9 @@ class ConceptTable {
     this.states = new Map();
     // Timers of the notes that will save themselves, Map of HTMLTextAreaElement to number
     this.timers = new Map();
+    // Timers that close the open assessments when the server closes them, Map of
+    // HTMLTableRowElement to number
+    this.closers = new Map();
     // The last save of each row: the saves of a row go one after another, so the last change wins,
     // Map of HTMLTableRowElement to Promise
     this.queues = new Map();
@@ -102,8 +115,9 @@ class ConceptTable {
     // Whether a change was saved since the page loaded, so the header tells it, boolean
     this.saved = false;
     table.querySelectorAll('tr.concept').forEach((row) => {
-      const history = JSON.parse(row.dataset.history);
-      this.states.set(row, { history, editable: !row.querySelector('textarea').disabled });
+      const state = JSON.parse(row.dataset.state);
+      this.states.set(row, state);
+      this.scheduleClose(row, state.closes_in);
       ConceptTable.showTimes(row);
     });
     const observer = new ResizeObserver(() => this.fitFrame());
@@ -125,6 +139,31 @@ class ConceptTable {
         event.preventDefault();
       }
     });
+    this.showTarget();
+    window.addEventListener('hashchange', () => this.showTarget());
+  }
+
+  // Marks the concept of the fragment of the URL, if any (data-target), shows it in the middle of
+  // the window, away from the headers and the last row that stick to it, and focuses its first
+  // level that the professor may type, or else its [+] after its last assessment closed, so they
+  // assess it at once
+  showTarget() {
+    let code = null;
+    try {
+      code = TARGET_PATTERN.exec(decodeURIComponent(window.location.hash.slice(1)))?.[1];
+    } catch {
+      code = null;
+    }
+    const row = [...this.states.keys()].find((concept) => concept.dataset.concept === code);
+    this.states.forEach((state, concept) => {
+      concept.toggleAttribute('data-target', concept === row);
+    });
+    if (!row) {
+      return;
+    }
+    row.scrollIntoView({ block: 'center' });
+    row.querySelector('input[type="number"]:not(:disabled), .new_assessment:not([hidden])')
+      ?.focus({ preventScroll: true });
   }
 
   // Lets the frame scroll the table sideways while the table is wider than the page (data-wide of
@@ -201,6 +240,34 @@ class ConceptTable {
         button.disabled = false;
         row.querySelector('input[type="number"]:not(:disabled)')?.focus();
       });
+    }
+  }
+
+  // Closes the last assessment of the row in the page when the server closes it, CLOSE_MARGIN after
+  // the seconds that it told (none for an assessment that is not open), replacing an earlier timer.
+  // A delay that setTimeout() does not take waits for the next load of the page
+  scheduleClose(row, seconds) {
+    clearTimeout(this.closers.get(row));
+    this.closers.delete(row);
+    const delay = seconds * 1000 + CLOSE_MARGIN;
+    if (typeof seconds === 'number' && delay <= MAX_DELAY) {
+      this.closers.set(row, setTimeout(() => this.closeRow(row), delay));
+    }
+  }
+
+  // Shows the last assessment of the row closed, as the server does after its minutes without
+  // changes: its fields read only, and [+]. A note of the row that waits for its timer saves
+  // instead, and the server answers whether it arrived in time, as it does for a save that it has
+  // not answered yet
+  closeRow(row) {
+    this.closers.delete(row);
+    const waiting = ConceptTable.fields(row).filter((field) => this.timers.has(field));
+    waiting.forEach((field) => this.saveNote(field));
+    if (waiting.length === 0 && !(this.rowSaves.get(row) > 0)) {
+      const state = this.states.get(row);
+      this.applyState(row, {
+        ...state, editable: false, can_open: true, closes_in: null,
+      }, false);
     }
   }
 
@@ -301,12 +368,14 @@ class ConceptTable {
 
   // Shows the state of the assessments of the concept of the row: the dates of its history, the
   // levels of earlier assessments that count as placeholders, [+] after its last assessment closed,
-  // its achievement, and the fields of the last assessment, enabled while it is open; reset fills
-  // them with its values. An earlier assessment that the professor looks at stays shown, read only
+  // its achievement, and the fields of the last assessment, enabled while it is open, until it
+  // closes (scheduleClose()); reset fills them with its values. An earlier assessment that the
+  // professor looks at stays shown, read only
   applyState(row, state, reset) {
     const select = row.querySelector('.history');
     const past = !reset && 'past' in row.dataset ? select.value : null;
     this.states.set(row, state);
+    this.scheduleClose(row, state.closes_in);
     select.replaceChildren(...state.history.toReversed().map(({ id, time }) => {
       const option = document.createElement('option');
       option.value = id;
