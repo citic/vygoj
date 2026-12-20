@@ -1,0 +1,123 @@
+{% import 'macros.html' as macros %}
+{% extends 'base.html' %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/courses.css">
+{%- endblock %}
+
+{#- The levels of a dimension that the professor types, with the help that each one means #}
+{%- set level_names = [_('Does not achieve it yet'), _('Achieves it with much help'), _('Achieves it with little help'), _('Achieves it without help')] %}
+{%- set dimension_names = {'explains': _('Explains'), 'applies': _('Applies'), 'transfers': _('Transfers')} %}
+
+{#- The cell of the date of the assessments of a concept: the dates of its history, the last one
+    selected, which student-concepts.js shows in the time zone of the browser, and lets the
+    professor choose an earlier one to see it, read only; and [+], which opens a new assessment
+    after the last one closed (can_open) #}
+{%- macro date_cell(row) %}
+{%- set state = row.state %}
+              <td class="date">
+                <select class="history" aria-label="{{ _('Assessments of %(concept)s', concept=row.name) }}"{% if not state.history %} hidden{% endif %}>
+{%- for assessment in state.history|reverse %}
+                  <option value="{{ assessment.id }}" data-time="{{ assessment.time }}">{{ assessment.utc }}</option>
+{%- endfor %}
+                </select>
+                <button type="button" class="new_assessment small quiet confirm material-symbols-outlined" title="{{ _('New assessment') }}" aria-label="{{ _('New assessment of %(concept)s', concept=row.name) }}"{% if not state.can_open %} hidden{% endif %}>add</button>
+              </td>
+{%- endmacro %}
+
+{#- The row of a concept: its name, the dates of its assessments, the levels of the last one in
+    each dimension, with the ones of earlier assessments that count as placeholders, its
+    achievement, and the notes of the last one, disabled when it closed. data-history has every
+    assessment, which student-concepts.js shows when the professor chooses its date #}
+{%- macro concept_row(row) %}
+{%- set state = row.state %}
+{%- set latest = state.history[-1] if state.history else {} %}
+            <tr class="concept" data-concept="{{ row.code }}" data-level="{{ row.level }}" data-history='{{ state.history|tojson }}'>
+              <th scope="row" class="name"><span class="concept_name">{{ row.name }}</span>{% if row.weight != 1 %} <small class="weight" title="{{ _('Weight of the concept in the grade') }}">×{{ row.weight }}</small>{% endif %} <output class="save_status"></output></th>
+{{- date_cell(row) }}
+{%- for dimension in it.dimensions %}
+{%-   set inherited = state.inherited.get(dimension) %}
+              <td class="{{ dimension }}"><input type="number" name="{{ dimension }}" min="0" max="3" step="1" inputmode="numeric" value="{{ latest.get(dimension) if latest.get(dimension) is not none else '' }}" placeholder="{{ inherited.level if inherited else '' }}" aria-label="{{ dimension_names[dimension] }}: {{ row.name }}"{% if inherited %} data-inherited-time="{{ inherited.time }}"{% endif %}{% if not state.editable %} disabled{% endif %}></td>
+{%- endfor %}
+              <td class="achievement"{% if state.achievement.level %} data-grade-level="{{ state.achievement.level }}"{% endif %}>{% if state.achievement.text %}{{ state.achievement.text }}%{% endif %}</td>
+              <td class="student_notes"><textarea name="student_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the student') }}: {{ row.name }}"{% if not state.editable %} disabled{% endif %}>{{ latest.get('student_notes', '') }}</textarea></td>
+              <td class="professor_notes"><textarea name="professor_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the professor') }}: {{ row.name }}"{% if not state.editable %} disabled{% endif %}>{{ latest.get('professor_notes', '') }}</textarea></td>
+            </tr>
+{%- endmacro %}
+
+{%- block main %}
+      {#- The page of a student of a section for its professor (section_student.py): the concepts of
+          the concept map of the version of the course of the section, with the assessments of the
+          student, which save themselves while the professor changes them (student-concepts.js) #}
+      <main class="student_page">
+        <h2>{{ it.title }}</h2>
+        <p class="student_facts">{{ it.review.student.username }} · {{ it.review.section_name() }} · {{ _('Code of the section') }}: <code>{{ it.review.section_code }}</code></p>
+        <section class="student_concepts" id="concepts">
+          <h3>{{ _('Concepts') }}</h3>
+{%- if not it.rows %}
+          <p class="empty">{{ _('The course has no concept map: its professor writes it in the configuration file of the course (concept_map).') }}</p>
+{%- else %}
+          {#- How to assess: the levels that the professor types in each dimension, the weights of
+              the dimensions, and when an assessment closes #}
+          <details class="scale">
+            <summary><h4>{{ _('How to assess') }}</h4></summary>
+            <dl class="levels">
+{%- for name in level_names|reverse %}
+              <dt>{{ loop.revindex0 }}</dt><dd>{{ name }}</dd>
+{%- endfor %}
+            </dl>
+{%- set weights -%}
+{%- for dimension, weight in it.weights %}{{ dimension_names[dimension] }} {{ weight }}%{{ ', ' if not loop.last }}{% endfor -%}
+{%- endset %}
+            <p>{{ _('Type the level that the student reached in each dimension of a concept, by the help that they needed in the interview. The achievement of a concept weighs the last level of each dimension: %(weights)s.', weights=weights) }}</p>
+            <p>{{ ngettext('Changes save themselves. An assessment closes after %(num)s minute without changes; + opens a new one, which starts empty: the levels of earlier assessments count until you type new ones, and show in gray.', 'Changes save themselves. An assessment closes after %(num)s minutes without changes; + opens a new one, which starts empty: the levels of earlier assessments count until you type new ones, and show in gray.', it.scale.lock_minutes) }}</p>
+          </details>
+          <form class="list_search" role="search" aria-controls="concept_table" hidden>
+{{- macros.search_field('', _('Filter, e.g. loop'), url_for('get_section_student', section_id=it.review.section.id, user_id=it.review.student.id), 'concepts') }}
+          </form>
+          <ul class="message_log" id="save_messages" aria-live="polite"></ul>
+          <div class="table_frame">
+            <table id="concept_table" class="concept_table" data-url="{{ url_for('get_section_student', section_id=it.review.section.id, user_id=it.review.student.id) }}/concept" data-csrf-token="{{ csrf_token() }}">
+              <caption>{{ _('Concepts of the student') }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="name">{{ _('Concept') }}</th>
+                  <th scope="col" class="date">{{ _('Date') }}</th>
+{%- for dimension in it.dimensions %}
+                  <th scope="col" class="{{ dimension }}">{{ dimension_names[dimension] }}</th>
+{%- endfor %}
+                  <th scope="col" class="achievement">{{ _('Achievement') }}</th>
+                  <th scope="col" class="student_notes">{{ _('Notes for the student') }}</th>
+                  <th scope="col" class="professor_notes">{{ _('Notes for the professor') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%- for row in it.rows %}
+{%-   if row.topic %}
+                <tr class="topic" data-level="{{ row.level }}"><th scope="rowgroup" colspan="{{ 5 + it.dimensions|length }}"><span class="topic_name">{{ row.name }}</span></th></tr>
+{%-   else %}
+{{- concept_row(row) }}
+{%-   endif %}
+{%- endfor %}
+              </tbody>
+              <tfoot>
+                <tr class="total">
+                  <th scope="row" class="name">{{ _('Total') }}</th>
+                  <td class="date"></td>
+{%- for name in it.dimensions + ('achievement',) %}
+{%-   set grade = it.total[name] if it.total else none %}
+                  <td class="{{ name }}"{% if grade and grade.level %} data-grade-level="{{ grade.level }}"{% endif %}>{% if grade and grade.text %}{{ grade.text }}%{% endif %}</td>
+{%- endfor %}
+                  <td class="notes" colspan="2"></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+          <p class="empty" id="concepts_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
+{%- endif %}
+        </section>
+      </main>
+{%- endblock %}
+{%- block scripts %}
+  {{ super() }}
+    <script src="/js/section/student-concepts.js" type="module" async></script>
+{%- endblock %}

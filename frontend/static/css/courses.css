@@ -1446,3 +1446,162 @@
     margin-top: 1rem;
   }
 }
+
+/* Page of a student of a section for its professor (section_student.html): their username and
+   section below their name, and the assessments of their concepts (.student_concepts) */
+.student_page {
+  & > .student_facts {
+    margin: 0.25rem 0;
+    color: var(--muted-text);
+  }
+}
+
+/* Concepts of a student in their page: how to assess them, which folds, with the levels as names
+   and values, the search, the messages of the saves that failed, and their table in a frame as
+   the cards, which scrolls sideways when it is wider than the page */
+.student_concepts {
+  & > .scale {
+    margin-block: 0.5rem;
+  }
+
+  & > .scale h4 {
+    margin: 0;
+  }
+
+  & > .scale .levels {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.125rem 0.75rem;
+    margin: 0.5rem 0;
+  }
+
+  & > .scale .levels dt {
+    font-weight: 600;
+    text-align: end;
+  }
+
+  & > .scale .levels dd {
+    margin: 0;
+  }
+
+  & > form.list_search {
+    margin-top: 0.5rem;
+  }
+
+  & > .table_frame {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--card-border);
+    border-radius: 0.5rem;
+  }
+
+  & > .empty {
+    margin: 0;
+    color: var(--muted-text);
+  }
+
+  /* The table of the concepts (student-concepts.js), in the colors of the tables of data: the
+     headers of the columns and the total row on the background of the headers, and the topics on
+     the surface of the cards, indented by their level (--depth), their concepts one step more.
+     The levels are narrow fields of one digit, whose placeholders, in gray, are the levels of
+     earlier assessments that count; the notes grow with their text. An earlier assessment shows
+     read only (data-past), and each row tells the state of its saves below its name */
+  & .concept_table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The caption names the table for assistive technologies; its heading already shows it */
+  & .concept_table > caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & .concept_table :is(th, td) {
+    padding: 0.25rem 0.5rem;
+    border-bottom: 1px solid var(--toolbar-border);
+    font-weight: normal;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  & .concept_table :is(thead, tfoot) :is(th, td) {
+    background-color: var(--table-head-bg);
+    white-space: nowrap;
+  }
+
+  /* The grades of the total row keep the colors of their levels */
+  & .concept_table :is(thead, tfoot) th {
+    color: var(--table-head-text);
+  }
+
+  & .concept_table :is(.explains, .applies, .transfers, .achievement) {
+    text-align: center;
+  }
+
+  & .concept_table tr[data-level="2"] {
+    --depth: 1;
+  }
+
+  & .concept_table tr[data-level="3"] {
+    --depth: 2;
+  }
+
+  & .concept_table tr:not([data-level="1"], [data-level="2"], [data-level="3"]) {
+    --depth: 3;
+  }
+
+  & .concept_table tr.topic > th {
+    padding-inline-start: calc(0.5rem + var(--depth, 0) * 1.25em);
+    background-color: var(--card-bg);
+    font-weight: 600;
+  }
+
+  & .concept_table tr.concept > th {
+    padding-inline-start: calc(0.5rem + (var(--depth, 0) + 1) * 1.25em);
+  }
+
+  & .concept_table :is(.weight, .save_status) {
+    color: var(--muted-text);
+  }
+
+  & .concept_table .save_status {
+    display: block;
+    font-size: 0.75rem;
+  }
+
+  & .concept_table .save_status[data-status="error"] {
+    color: var(--error);
+  }
+
+  & .concept_table td.date {
+    white-space: nowrap;
+  }
+
+  & .concept_table .history {
+    max-width: 12rem;
+  }
+
+  & .concept_table input[type="number"] {
+    width: 3.5em;
+    text-align: center;
+  }
+
+  & .concept_table textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 12rem;
+    field-sizing: content;
+    resize: vertical;
+  }
+
+  & .concept_table tr[data-past] :is(input, textarea) {
+    background-color: var(--readonly-bg);
+  }
+}

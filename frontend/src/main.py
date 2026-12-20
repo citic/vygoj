@@ -19,6 +19,7 @@ from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES
 from courses.material_points import grade_level
 from courses.section_controller import SectionController
+from courses.section_student import SectionStudentController
 from courses.student_review import ReviewController
 from limits import Limits
 from pages.page_controller import PageController
@@ -346,6 +347,23 @@ def get_review_page(section_id, user_id, name):
     """ The professor of a section sees the answers of a student in a page, read only """
     require_login()
     return ReviewController.get_page(section_id, user_id, name)
+
+@app.route(REVIEW_URL)
+def get_section_student(section_id, user_id):
+    """ The professor of a section sees the page of a student, with the assessments of their
+    concepts """
+    require_login()
+    return SectionStudentController.show(section_id, user_id)
+
+@app.route(f'{REVIEW_URL}/concept/<concept>', methods=['POST'])
+def save_concept_assessment(section_id, user_id, concept):
+    """ The page of a student saved a change of the assessment of a concept """
+    return SectionStudentController.save(section_id, user_id, concept)
+
+@app.route(f'{REVIEW_URL}/concept/<concept>/new', methods=['POST'])
+def open_concept_assessment(section_id, user_id, concept):
+    """ The professor of a section opens a new assessment of a concept of a student """
+    return SectionStudentController.open_new(section_id, user_id, concept)
 
 @app.route('/course/<course_name>/files/<path:filename>')
 @talisman(content_security_policy=FILE_CSP)

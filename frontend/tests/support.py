@@ -198,6 +198,11 @@ SAMPLE_CATALOG = {
     'progra1': {
         'type': 'course', 'name': 'CI0112', 'title': 'Programming I', 'languages': ['c', 'py'],
         'description': 'Introduction to programming', 'image': 'img/course.svg',
+        # Concepts of the page of each student for the professor (section_student.html)
+        'concept_map': { 'topics': {
+            'basics': { 'name': { 'en': 'Basics', 'es': 'Bases' }, 'concepts': {
+                    'addition': 'Addition', 'output': { 'name': 'Output', 'weight': 2 } },
+                'topics': { 'files': { 'concepts': { 'cursor': 'Cursor' } } } } } },
         'contents': [{
             'type': 'section', 'folder': 'intro', 'name': 'intro', 'title': 'Introduction',
             'contents': [
@@ -400,7 +405,8 @@ PAGES = {
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors'],
     'professor': ['/', '/user', '/course/CI0112', '/problem/CI0112/sum', '/problem/CI0112/echo',
         '/problem/CI0112/picture', '/page/CI0112/cursors', '/course/CI0112/section/new',
-        '/section/{section_id}', '/section/{section_id}/student/{student_id}/problem/sum',
+        '/section/{section_id}', '/section/{section_id}/student/{student_id}',
+        '/section/{section_id}/student/{student_id}/problem/sum',
         '/section/{section_id}/student/{student_id}/page/cursors'],
     'admin': ['/', '/user', '/admin/users', '/admin/users/1', '/admin/users?q=role:student',
         '/admin/sso/new', '/admin/sso/ucr', '/admin/reports', '/course/CI0112',

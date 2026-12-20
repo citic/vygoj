@@ -1,0 +1,220 @@
+""" Assessment of the concepts of the students of a section by its professor (#228,
+src/courses/concept_assessment.py and section_student.py): the fields of an assessment, the
+achievement of a concept, which counts the last level of each dimension, and the grade of the
+concepts of a student; the page of a student with the concepts of the sample course, who may open
+it, the saves of its levels and notes, the lock of an assessment after its minutes without
+changes, the new assessments, and the activity log. The page in a browser is in
+browser/test_concept_assessment.py """
+import datetime
+import re
+
+import pytest
+
+import conftest
+import support
+from courses.concept_assessment import (DEFAULT_SCALE, MAX_NOTES_LENGTH, AssessmentScale,
+    ConceptAssessment, ConceptRecord, check_fields, concepts_grade, grade_text, now)
+from courses.concept_map import read_concept_map
+from db import db
+
+app = conftest.app
+
+def assessment(**levels) -> ConceptAssessment:
+    """ Return an assessment of now with the given levels, without the database """
+    time = now()
+    return ConceptAssessment(created=time, updated=time, **levels)
+
+# Fields and grades --------------------------------------------------------------------------------
+
+def test_fields_of_an_assessment():
+    """ A change of an assessment is an object with some of its fields: levels from 0 to 3, or
+    None to clear them, and notes of up to MAX_NOTES_LENGTH characters """
+    fields = { 'explains': 3, 'applies': None, 'transfers': 0, 'student_notes': 'Good',
+        'professor_notes': '' }
+    assert check_fields(fields) == fields
+    assert check_fields({ 'student_notes': 'x' * MAX_NOTES_LENGTH })
+    for body in (None, [], 'explains', {}, { 'grade': 3 }, { 'explains': 4 }, { 'explains': -1 },
+            { 'explains': '3' }, { 'explains': True }, { 'explains': 2.0 },
+            { 'student_notes': None }, { 'student_notes': 3 },
+            { 'professor_notes': 'x' * (MAX_NOTES_LENGTH + 1) }, { 'student_notes': 'a\0b' }):
+        with pytest.raises(ValueError):
+            check_fields(body)
+
+def test_achievement_of_a_concept():
+    """ The achievement of a concept weighs the last level that the professor recorded in each
+    dimension, also in an earlier assessment, by the weights of the dimensions (30, 40, 30): the
+    last level counts, not the highest one, and a dimension without levels counts 0. A concept
+    without levels has no achievement """
+    assert ConceptRecord().achievement() is None
+    assert ConceptRecord([assessment()]).achievement() is None
+    record = ConceptRecord([assessment(explains=3, applies=2)])
+    assert record.achievement() == pytest.approx(30 + 40 * 2 / 3)
+    record.assessments.append(assessment(explains=1, transfers=0))
+    assert record.fractions() == pytest.approx({ 'explains': 1 / 3, 'applies': 2 / 3,
+        'transfers': 0 })
+    assert record.achievement() == pytest.approx(10 + 40 * 2 / 3)
+    levels = record.last_levels()
+    assert { dimension: level for dimension, (level, _) in levels.items() } == {
+        'explains': 1, 'applies': 2, 'transfers': 0 }
+    assert levels['applies'][1] is record.assessments[0]
+    scale = AssessmentScale(level_points=(0, 2, 3, 4),
+        dimension_weights=(('explains', 1), ('applies', 1), ('transfers', 2)))
+    assert record.achievement(scale) == pytest.approx(100 * (0.5 / 4 + 0.75 / 4))
+
+def test_grade_of_the_concepts():
+    """ The grade of the concepts of a student weighs the achievement of every concept of the map
+    by its weight, with 0 for the ones without levels, and so each dimension; a map whose concepts
+    weigh nothing gives no grade """
+    concept_map = read_concept_map({ 'topics': { 'basics': { 'concepts': {
+        'a': 'A', 'b': { 'name': 'B', 'weight': 3 }, 'c': { 'name': 'C', 'weight': 0 } } } } })
+    records = { 'a': ConceptRecord([assessment(explains=3, applies=3, transfers=3)]),
+        'c': ConceptRecord([assessment(explains=3)]) }
+    grade = concepts_grade(concept_map, records, DEFAULT_SCALE)
+    assert grade == pytest.approx({ 'achievement': 25, 'explains': 25, 'applies': 25,
+        'transfers': 25 })
+    assert concepts_grade(concept_map, {}, DEFAULT_SCALE)['achievement'] == 0
+    assert concepts_grade(read_concept_map({ 'topics': { 'basics': None } }), records) is None
+
+def test_text_of_grades():
+    """ Grades are rounded half up, as the scripts of the pages do """
+    assert [grade_text(2.5), grade_text(56.666, 2), grade_text(0.125, 2), grade_text(None)] == [
+        '3', '56.67', '0.13', '']
+
+# Page of a student --------------------------------------------------------------------------------
+
+@pytest.fixture(name='student_page')
+def fixture_student_page(client, professor, student, course_repo) -> str:
+    """ The student enrolled in a section of the sample course, and its professor logged in.
+    Return the URL of the page of the student """
+    assert course_repo
+    section_id = support.add_section(app)
+    support.enroll(app, student, section_id)
+    client.login(professor)
+    return f'/section/{section_id}/student/{student.id}'
+
+def assessments() -> list:
+    """ Return the assessments of the database as (concept, explains, applies, transfers,
+    student notes), in the order of their ids """
+    with app.app_context():
+        return [(row.concept_code, row.explains, row.applies, row.transfers, row.student_notes)
+            for row in db.session.scalars(db.select(ConceptAssessment)
+                .order_by(ConceptAssessment.id))]
+
+def age_assessments(minutes: int):
+    """ Make the last changes of the assessments of the database older """
+    with app.app_context():
+        db.session.execute(db.update(ConceptAssessment).values(
+            updated=ConceptAssessment.updated - datetime.timedelta(minutes=minutes)))
+        db.session.commit()
+
+def test_page_of_a_student(client, student_page, student, log_events):
+    """ The page of a student shows the concepts of the map of the course in the tree of their
+    topics, the concepts of a topic before the topics inside it, with their weight when it is not
+    1, and an empty table of assessments; its visit is logged with the id of the student """
+    response = client.get(student_page)
+    assert response.status_code == 200
+    assert re.search(r'<h2>([^<]*)</h2>', response.text)[1] == student.fullname
+    assert re.search(r'data-role="?professor', response.text)
+    assert re.findall(r'<tr class="?(topic|concept)"? (?:data-concept="?(\w+)"? )?'
+        r'data-level="?(\d)', response.text) == [('topic', '', '1'), ('concept', 'addition', '1'),
+        ('concept', 'output', '1'), ('topic', '', '2'), ('concept', 'cursor', '2')]
+    assert support.cells(response, 'concept_name', 'span') == ['Addition', 'Output', 'Cursor']
+    assert support.cells(response, 'topic_name', 'span') == ['Basics', 'files']
+    assert support.cells(response, 'weight', 'small') == ['×2']
+    assert support.cells(response, 'achievement') == ['', '', '', '0.00%']
+    assert re.search(r'<td class="?achievement"? data-grade-level="?unattempted', response.text)
+    event = log_events('visit')[-1]
+    assert event['data'] == { 'review_user_id': student.id }
+    assert event['section_code'] == '2026b00001'
+
+def test_who_may_assess(client, student_page, make_user, student, admin):
+    """ Only the professor of the course opens the page of a student of its sections and assesses
+    them: other professors, administrators, and the student get 403, anonymous visitors log in
+    first, and a student who is not enrolled in the section or a concept that the map does not
+    have get 404 """
+    section_id, user_id = re.findall(r'\d+', student_page)
+    outsider = make_user('bob')
+    for url in (f'/section/{section_id}/student/{outsider.id}',
+            f'/section/{int(section_id) + 1}/student/{user_id}'):
+        assert client.get(url).status_code == 404, url
+    assert client.post_json(f'{student_page}/concept/nothing', { 'explains': 3 }).status_code == 404
+    assert client.post(f'{student_page}/concept/nothing/new').status_code == 404
+    for user in (make_user('pat', roles=('professor',)), admin, student):
+        client.login(user)
+        assert client.get(student_page).status_code == 403
+        assert client.post_json(f'{student_page}/concept/addition',
+            { 'explains': 3 }).status_code == 403
+        assert client.post(f'{student_page}/concept/addition/new').status_code == 403
+    client.logout()
+    assert client.get(student_page).status_code == 302
+    assert not assessments()
+
+def test_saves_of_an_assessment(client, student_page, student, log_events):
+    """ The first change of a concept opens its first assessment, and the next ones change it,
+    each answered with the state of the concept and the total row; the log keeps the levels after
+    each change and the names of the notes that changed, never their text, and a change that
+    changes nothing is not logged """
+    url = f'{student_page}/concept/addition'
+    answer = client.post_json(url, { 'explains': 3 }).get_json()
+    state = answer['state']
+    assert (len(state['history']), state['editable'], state['can_open']) == (1, True, False)
+    assert state['achievement'] == { 'text': '30', 'level': 'failed' }
+    assert answer['total']['achievement']['text'] == '7.50'
+    assert answer['total']['explains']['text'] == '25.00'
+    answer = client.post_json(url, { 'applies': 2, 'student_notes': 'Use examples' }).get_json()
+    assert answer['state']['achievement']['text'] == '57'
+    assert answer['state']['history'][-1]['student_notes'] == 'Use examples'
+    assert client.post_json(url, { 'applies': 2 }).status_code == 200
+    answer = client.post_json(url, { 'explains': None }).get_json()
+    assert answer['state']['achievement']['text'] == '27'
+    assert assessments() == [('addition', None, 2, None, 'Use examples')]
+    events = log_events('concept_assess')
+    assert len(events) == 3
+    assert [event['data']['new'] for event in events] == [True, False, False]
+    assert events[1]['data'] == { 'assessed_user_id': student.id, 'concept': 'addition',
+        'assessment_id': state['history'][0]['id'], 'new': False, 'explains': 3, 'applies': 2,
+        'transfers': None, 'notes': ['student_notes'] }
+    assert (events[1]['course'], events[1]['section_code']) == ('CI0112', '2026b00001')
+    assert 'Use examples' not in str(log_events())
+    response = client.get(student_page)
+    assert 'Use examples</textarea>' in response.text
+    assert support.cells(response, 'achievement')[0] == '27%'
+
+def test_invalid_changes(client, student_page):
+    """ Changes that are not fields of an assessment are rejected with 400, and save nothing """
+    url = f'{student_page}/concept/addition'
+    for body in ([], {}, { 'explains': 4 }, { 'explains': '3' }, { 'grade': 1 },
+            { 'professor_notes': 'x' * (MAX_NOTES_LENGTH + 1) }):
+        response = client.post_json(url, body)
+        assert response.status_code == 400, body
+        assert response.get_json()['error'] == 'The values of the assessment are not valid.'
+    assert client.post(url, data='{', content_type='application/json').status_code == 400
+    assert not assessments()
+
+def test_lock_and_new_assessments(client, student_page):
+    """ An assessment closes after the minutes of the scale without changes: its changes are
+    answered with 409 and the state of the concept, whose [+] opens a new one, which starts empty
+    and counts the levels of earlier assessments until the professor records new ones. [+] does
+    not open another one while the last one is open """
+    url = f'{student_page}/concept/addition'
+    client.post_json(url, { 'explains': 3, 'applies': 2 })
+    age_assessments(DEFAULT_SCALE.lock_minutes + 1)
+    response = client.post_json(url, { 'applies': 1 })
+    assert response.status_code == 409
+    answer = response.get_json()
+    assert answer['error'] == ('The last assessment of this concept closed: press + to start a new '
+        'one.')
+    assert (answer['state']['editable'], answer['state']['can_open']) == (False, True)
+    page = client.get(student_page).text
+    assert re.search(r'class="?new_assessment[^>]*>add<', page)
+    assert re.search(r'name="?explains"?[^>]* value="?3"?[^>]* disabled', page)
+    state = client.post(f'{url}/new').get_json()['state']
+    assert (len(state['history']), state['editable'], state['can_open']) == (2, True, False)
+    assert {dimension: value['level'] for dimension, value in state['inherited'].items()} == {
+        'explains': 3, 'applies': 2 }
+    assert state['achievement']['text'] == '57'
+    state = client.post_json(url, { 'explains': 1 }).get_json()['state']
+    assert state['achievement']['text'] == '37'
+    assert list(state['inherited']) == ['applies']
+    assert len(client.post(f'{url}/new').get_json()['state']['history']) == 2
+    assert assessments() == [('addition', 3, 2, None, ''), ('addition', 1, None, None, '')]

@@ -85,7 +85,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | Users added to the database (`support.TestUser`, with their password in plain text). `make_user(username, roles, password, **columns)` makes others; a password of `None` makes a user of single sign-on.
 
 | `make_repo`, `course_repo`
-| Professor repos whose clone is made in the data folder of the test, as a pull leaves it (`support.CourseRepoBuilder`), with the courses of their configuration file prepared. `course_repo` is the repo of `professor` with the sample course `CI0112` of `support.SAMPLE_FILES`: a section with the problems `sum` (test cases of files, one of them hidden), `echo` (without test cases), and `picture` (a statement with HTML that the sanitizer cleans, and an image), and the page `cursors` (a lesson in AsciiDoc, `intro/_lessons/cursors.adoc`, with a video, an image, and an included file). Its `commit(files, removed)` changes the repo and syncs its courses, as a pull.
+| Professor repos whose clone is made in the data folder of the test, as a pull leaves it (`support.CourseRepoBuilder`), with the courses of their configuration file prepared. `course_repo` is the repo of `professor` with the sample course `CI0112` of `support.SAMPLE_FILES`: a section with the problems `sum` (test cases of files, one of them hidden), `echo` (without test cases), and `picture` (a statement with HTML that the sanitizer cleans, and an image), and the page `cursors` (a lesson in AsciiDoc, `intro/_lessons/cursors.adoc`, with a video, an image, and an included file), and a concept map of three concepts in two topics, one inside the other. Its `commit(files, removed)` changes the repo and syncs its courses, as a pull.
 
 | `site`
 | The users of each kind, the sample course with a section where the student is enrolled, and a single sign-on provider: what the pages of `support.PAGES` need, which `test_pages.py` and `browser/test_scripts.py` open for each kind of user.
@@ -174,6 +174,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_concept_map.py`
 | The concept map of a course in the catalog (#228): its tree of topics, the forms of its concepts, names in the language of the user, the parts that are not valid skipped with a warning, cycles of relations, and its limits; and the concepts of problems and pages, joined from their entry and their files and checked against the map, the warnings in their pages for the professor only, and their names in the information panel. The tests of pages need Asciidoctor.
 
+| `test_concept_assessment.py`
+| The assessment of the concepts of the students of a section by its professor (#228): the fields of a change, the achievement of a concept, which counts the last level of each dimension, and the grade of the concepts of a student; the page of a student with the concepts of the sample course in their topics, who may open it, the saves of levels and notes and their `concept_assess` events without the text of the notes, invalid changes, and the lock of an assessment after its minutes without changes, with the new assessments of [+].
+
 | `test_saves.py`
 | The Save button of the problem page (#223): saves that commit the solution and the test cases of the user without a backend, run, nor grade, saves without changes, the action of their commits and their `save` event, the branch of the section of a student, visitors, and invalid saves. Full repos and a low disk are in `test_repos.py`, and reviews in `test_review.py`. It uses the helpers of runs of `test_problems.py`.
 
@@ -216,6 +219,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_review.py`
 | The review of a student: the link of a grade in the table of the section opens the last version of the solution of the student, with the slider of their versions and their grade, which a run of the professor does not change; the change of the professor stays in its tab, and a new tab starts with the last version of the student again; the links to the next material and back to the section; and a page with the answers of the student, read only, whose _Answer keys_ button shows and hides the keys. The test of the page needs Asciidoctor.
+
+| `browser/test_concept_assessment.py`
+| The page of a student for the professor of their section: typed levels that move to the next field and save themselves, the state of the saves of the row, the achievement and the total row, a note saved when its field is left, a new assessment after the last one closed, with the earlier levels as placeholders, the earlier assessment shown read only, and the search of the concepts.
 
 | `browser/test_side_panel.py`
 | The side panel: the information of a problem that the buttons of the problem page and of the course contents show and hide, its place beside the page, between the header and the footer of the site while the page scrolls, its edges and size, dragged and kept after a reload, Escape, the bottom of narrow windows, and the buttons hidden without scripts.

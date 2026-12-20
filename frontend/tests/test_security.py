@@ -15,7 +15,7 @@ import support
 # Values of the variables of each route, to request every route of the frontend
 ROUTE_VALUES = { 'name': 'CI0112', 'course': 'CI0112', 'course_name': 'CI0112', 'problem': 'sum',
     'problem_name': 'sum', 'page': 'cursors', 'page_name': 'cursors', 'filename': 'img/a.png',
-    'commit': '0' * 40, 'kind': 'solutions', 'alias': 'ucr', 'language': 'es' }
+    'commit': '0' * 40, 'kind': 'solutions', 'alias': 'ucr', 'language': 'es', 'concept': 'output' }
 
 def route_url(rule) -> str:
     """ Return a URL of the rule of a route, with sample values of its variables """

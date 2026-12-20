@@ -365,6 +365,18 @@ msgstr "Cuenta"
 msgid "Accounts"
 msgstr "Cuentas"
 
+msgid "Achievement"
+msgstr "Logro"
+
+msgid "Achieves it with little help"
+msgstr "Lo logra con poca ayuda"
+
+msgid "Achieves it with much help"
+msgstr "Lo logra con mucha ayuda"
+
+msgid "Achieves it without help"
+msgstr "Lo logra sin ayuda"
+
 msgid "Actions"
 msgstr "Acciones"
 
@@ -480,6 +492,9 @@ msgstr "Respuestas de %(name)s en el %(section)s, solo para lectura."
 msgid "Answers of each student"
 msgstr "Respuestas de cada estudiante"
 
+msgid "Applies"
+msgstr "Aplica"
+
 msgid "Archive date"
 msgstr "Fecha de archivado"
 
@@ -488,6 +503,10 @@ msgstr "Se archiva el"
 
 msgid "Arguments, one per line"
 msgstr "Argumentos, uno por línea"
+
+#, python-format
+msgid "Assessments of %(concept)s"
+msgstr "Evaluaciones de %(concept)s"
 
 msgid "Assistant"
 msgstr "Asistente"
@@ -549,6 +568,26 @@ msgstr "Suficiencia (ya domina las nociones y hace examen)"
 
 msgid "Change password"
 msgstr "Cambiar contraseña"
+
+#, python-format
+msgid ""
+"Changes save themselves. An assessment closes after %(num)s minute "
+"without changes; + opens a new one, which starts empty: the levels of "
+"earlier assessments count until you type new ones, and show in gray."
+msgid_plural ""
+"Changes save themselves. An assessment closes after %(num)s minutes "
+"without changes; + opens a new one, which starts empty: the levels of "
+"earlier assessments count until you type new ones, and show in gray."
+msgstr[0] ""
+"Los cambios se guardan solos. Una evaluación se cierra tras %(num)s "
+"minuto sin cambios; + abre una nueva, que empieza vacía: los niveles de "
+"evaluaciones anteriores cuentan hasta que escriba otros, y se muestran en"
+" gris."
+msgstr[1] ""
+"Los cambios se guardan solos. Una evaluación se cierra tras %(num)s "
+"minutos sin cambios; + abre una nueva, que empieza vacía: los niveles de "
+"evaluaciones anteriores cuentan hasta que escriba otros, y se muestran en"
+" gris."
 
 #, python-format
 msgid ""
@@ -614,8 +653,14 @@ msgstr "Esquema de colores"
 msgid "Command line arguments"
 msgstr "Argumentos de la línea de comandos"
 
+msgid "Concept"
+msgstr "Concepto"
+
 msgid "Concepts"
 msgstr "Conceptos"
+
+msgid "Concepts of the student"
+msgstr "Conceptos del estudiante"
 
 msgid "Configured in config.py"
 msgstr "Configurado en config.py"
@@ -722,6 +767,9 @@ msgstr "Cortar"
 msgid "Dark mode"
 msgstr "Modo oscuro"
 
+msgid "Date"
+msgstr "Fecha"
+
 msgid "Dates"
 msgstr "Fechas"
 
@@ -823,6 +871,9 @@ msgstr ""
 
 msgid "Do you want to revert to the initial code?"
 msgstr "¿Desea volver al código inicial?"
+
+msgid "Does not achieve it yet"
+msgstr "Aún no lo logra"
 
 msgid "Double click or F2 renames it"
 msgstr "Doble clic o F2 lo renombra"
@@ -938,6 +989,9 @@ msgstr "Error esperado"
 msgid "Expected output"
 msgstr "Salida esperada"
 
+msgid "Explains"
+msgstr "Explica"
+
 msgid "Fields marked with * are required."
 msgstr "Los campos marcados con * son obligatorios."
 
@@ -952,6 +1006,9 @@ msgstr "Archivos de su solución"
 
 msgid "Filter"
 msgstr "Filtrar"
+
+msgid "Filter, e.g. loop"
+msgstr "Filtrar, p. ej. ciclo"
 
 msgid "Filter, e.g. student:ana or activity:2.3"
 msgstr "Filtrar, p. ej. student:ana o activity:2.3"
@@ -1028,6 +1085,9 @@ msgstr "Ocultar la contraseña"
 
 msgid "Home"
 msgstr "Inicio"
+
+msgid "How to assess"
+msgstr "Cómo evaluar"
 
 msgid "I trust this computer (it is my personal device)"
 msgstr "Confío en esta computadora (es mi dispositivo personal)"
@@ -1223,6 +1283,10 @@ msgstr ""
 "Letras, dígitos, _ o - (no al inicio), y una de las extensiones "
 "%(extensions)s"
 
+#, python-format
+msgid "Level of %(time)s"
+msgstr "Nivel del %(time)s"
+
 msgid "Light mode"
 msgstr "Modo claro"
 
@@ -1327,6 +1391,13 @@ msgstr "Nombre del nuevo archivo"
 msgid "New SSO provider"
 msgstr "Nuevo proveedor de SSO"
 
+msgid "New assessment"
+msgstr "Nueva evaluación"
+
+#, python-format
+msgid "New assessment of %(concept)s"
+msgstr "Nueva evaluación de %(concept)s"
+
 msgid "New file"
 msgstr "Nuevo archivo"
 
@@ -1396,9 +1467,18 @@ msgstr "No encontrado"
 msgid "Not measured yet"
 msgstr "Aún sin medir"
 
+msgid "Not saved"
+msgstr "Sin guardar"
+
 #, python-format
 msgid "Not saved: %(error)s"
 msgstr "No se guardó: %(error)s"
+
+msgid "Notes for the professor"
+msgstr "Notas para el docente"
+
+msgid "Notes for the student"
+msgstr "Observaciones para el estudiante"
 
 msgid "Nothing in the contents matches the search."
 msgstr "Nada del contenido coincide con la búsqueda."
@@ -1775,6 +1855,9 @@ msgstr "Guardado"
 
 msgid "Saving"
 msgstr "Guardando"
+
+msgid "Saving..."
+msgstr "Guardando..."
 
 msgid "Scopes"
 msgstr "Ámbitos"
@@ -2182,6 +2265,14 @@ msgstr "El navegador bloqueó el portapapeles. Use Ctrl+X, Ctrl+C o Ctrl+V."
 
 #, python-format
 msgid ""
+"The change of %(concept)s could not be saved. Check your connection and "
+"try again."
+msgstr ""
+"No se pudo guardar el cambio de %(concept)s. Revise su conexión e intente"
+" de nuevo."
+
+#, python-format
+msgid ""
 "The concept %(concept)s is not in the concept map of the course: add it "
 "to the map, or fix its code"
 msgstr ""
@@ -2357,6 +2448,13 @@ msgstr ""
 " de recinto."
 
 msgid ""
+"The course has no concept map: its professor writes it in the "
+"configuration file of the course (concept_map)."
+msgstr ""
+"El curso no tiene mapa conceptual: su docente lo escribe en el archivo de"
+" configuración del curso (concept_map)."
+
+msgid ""
 "The course has no graded activities yet: problems with test cases or "
 "pages with questions."
 msgstr ""
@@ -2511,6 +2609,11 @@ msgstr[0] ""
 msgstr[1] ""
 "El juez está ocupado, y sus ejecuciones recientes tomaron más que su "
 "parte de él. Intente de nuevo en %(num)d minutos."
+
+msgid "The last assessment of this concept closed: press + to start a new one."
+msgstr ""
+"La última evaluación de este concepto se cerró: presione + para empezar "
+"una nueva."
 
 msgid ""
 "The longest of the duration is suggested; change it if your institution "
@@ -2869,6 +2972,9 @@ msgstr ""
 "Los totales de una encuesta anónima se muestran a partir de %(count)s "
 "respuestas, así nunca revelan lo que respondió un estudiante."
 
+msgid "The values of the assessment are not valid."
+msgstr "Los valores de la evaluación no son válidos."
+
 msgid ""
 "The version of the course could not be prepared. Pull the repository and "
 "try again."
@@ -2975,6 +3081,12 @@ msgstr ""
 "Demasiados intentos fallidos de inicio de sesión. Espere %(minutes)d "
 "minutos e intente de nuevo."
 
+msgid "Total"
+msgstr "Total"
+
+msgid "Transfers"
+msgstr "Transfiere"
+
 msgid "Trust the emails of this provider even if they are not marked as verified"
 msgstr ""
 "Confiar en los correos de este proveedor aunque no estén marcados como "
@@ -2988,6 +3100,16 @@ msgstr "Tutoría (seguimiento individual)"
 
 msgid "Two months"
 msgstr "Bimestral"
+
+#, python-format
+msgid ""
+"Type the level that the student reached in each dimension of a concept, "
+"by the help that they needed in the interview. The achievement of a "
+"concept weighs the last level of each dimension: %(weights)s."
+msgstr ""
+"Escriba el nivel que el estudiante alcanzó en cada dimensión de un "
+"concepto, según la ayuda que necesitó en la entrevista. El logro de un "
+"concepto pondera el último nivel de cada dimensión: %(weights)s."
 
 msgid "Type your full name"
 msgstr "Escriba su nombre completo"
@@ -3122,6 +3244,9 @@ msgstr "Advertencias"
 
 msgid "Weeks"
 msgstr "Semanas"
+
+msgid "Weight of the concept in the grade"
+msgstr "Peso del concepto en la calificación"
 
 msgid "What this test case of mine checks. The next run saves it"
 msgstr "Qué verifica este caso de prueba mío. La próxima ejecución lo guarda"

@@ -99,6 +99,22 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     of the student, read only, with the answer keys behind a button.
     `ProblemController.get_problem()` and `PageController.get_page()` take the review (see
     "Review of a student" in `design/readme.adoc`).
+  - `concept_assessment.py`: the assessment of the concepts of the students of a section by its
+    professor (#228): `ConceptAssessment` (`concept_assessments` table: a row per assessment of a
+    concept of a student, in the code of their section, with its date, the level of each dimension
+    of `DIMENSIONS`, 0 to 3 or none, and the notes for the student and for the professor), open
+    while it changed less than the `lock_minutes` of `AssessmentScale` ago, `ConceptRecord`, the
+    assessments of a concept, whose achievement weighs the last level of each dimension, also of
+    an earlier assessment, `concepts_grade()`, the grade of the concepts of a student weighed by
+    their weight, and `check_fields()`, the fields of a change, checked.
+  - `section_student.py`: `StudentConcepts` and `SectionStudentController`, the page of a student
+    of a section for its professor (`/section/<id>/student/<user_id>`,
+    `templates/section_student.html`, `static/js/section/student-concepts.js`), checked by
+    `StudentReview.find()`: the concepts of the map in the tree of their topics, with the
+    assessments of the student, which save themselves (`POST .../concept/<code>`, and
+    `.../concept/<code>/new` for a new one, 409 after the last one closed), and the
+    `concept_assess` event, without the text of the notes (see "Assessment of concepts" in
+    `design/readme.adoc`).
   - `concept_map.py`: `read_concept_map()`, the concept map of a course (`concept_map` of its
     entry in the catalog, #228): a `ConceptMap` with its tree of `Topic`, its `Concept` by code,
     and its relations (`is_a`, `depends_on`), bounded and checked (cycles too), whose warnings
