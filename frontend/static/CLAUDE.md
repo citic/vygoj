@@ -36,7 +36,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`#concept=<code>`), whose empty cells draw (+) under the pointer, which opens a new assessment
   and goes there, and the names of the students are links to their pages (see "Page of a
   section" and "Review of a student" in `design/readme.adoc`).
-  `student-concepts.js` (`ConceptTable`) is the table of the concepts of the page of a student
+  `student-concepts.js` (`EditableConceptTable`, which extends `ConceptTable` of
+  `js/concept-table.js`) is the table of the concepts of the page of a student
   (`section_student.html`): its levels move to the next field and save themselves when their
   field is left, its notes 5 seconds after the last key, the saves of a row one after another,
   with the state of the saves of the page in the header of the concepts, the last assessment of
@@ -46,8 +47,18 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   while it is wider than the page, as the one of `ProgressTable`, so its headers stick to the
   window; and the concept of the fragment of the URL (`#concept=<code>`) shows in the middle of
   the window with its first level focused (see "Assessment of concepts" in `design/readme.adoc`).
+- `js/concept-table.js`: `ConceptTable`, the table of the concepts of a student with their
+  assessments (`templates/concept_macros.html`), read only: the dates of the history of a concept
+  show its earlier assessments and the last one again, the times in the time zone of the browser,
+  the levels of earlier assessments that count in gray, the notes for the student a paragraph per
+  line, its search, and its frame, which scrolls it sideways only while it is wider than the page.
+  It is the Concepts tab of the course page, and the base of the table of the professor
+  (`section/student-concepts.js`) (see "Assessment of concepts" in `design/readme.adoc`).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
-  `page/` for the pages of courses, `user/`).
+  `page/` for the pages of courses, `user/`). `course/course.js` also selects the tab of the
+  course page, Activities or Concepts, by the fragment of the URL (`#concepts`; the fragments of
+  Activities are the materials that Return to the course scrolls to), with `selectPanel()` of
+  `<tab-control>`, as `section-page.js` does.
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
   `.page_content`, the area of the page between its header and footer, is the container of the
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not

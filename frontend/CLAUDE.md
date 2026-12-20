@@ -61,7 +61,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `NO_SECTION_CODE`; `course_view()` decides both without loading the course, and
     `section_code_of()` gives the code for the activity log), and caches each version by name
     and commit, read from that commit of the clone (`CourseRepo.read_catalog()`), with its commit
-    and repo in the `commit` and `repo` of the `vyg.Course`.
+    and repo in the `commit` and `repo` of the `vyg.Course`. The course page (`get_course()`) has
+    the tabs Activities, its contents, and Concepts, the concepts of its map with the assessments
+    of the user, read only (`concepts_table()`), only when the map has concepts.
   - `repo_course.py`: courses are in version control, and the database has the courses found in the
     repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
     hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
@@ -114,7 +116,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     assessments of a concept, whose achievement weighs the last level of each dimension, also of
     an earlier assessment, `concepts_grade()`, the grade of the concepts of a student weighed by
     their weight, and `check_fields()`, the fields of a change, checked.
-  - `section_student.py`: `StudentConcepts` and `SectionStudentController`, the page of a student
+  - `student_concepts.py`: `StudentConcepts`, the concepts of the map of a course with the
+    assessments of a student in a section, read only: the rows of their table in the tree of
+    their topics, with the state of each concept, and the total row (`table()`), which the
+    Concepts tab of the course page shows (`templates/concept_macros.html`,
+    `static/js/concept-table.js`), with only the notes for the student (`NOTES`).
+  - `section_student.py`: `EditableConcepts` (`StudentConcepts` with the notes for the professor
+    and the state of the lock) and `SectionStudentController`, the page of a student
     of a section for its professor (`/section/<id>/student/<user_id>`,
     `templates/section_student.html`, `static/js/section/student-concepts.js`), checked by
     `StudentReview.find()`: the grade of the student in the section, and the concepts of the map
@@ -431,7 +439,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
   pages extend it and fill blocks. Views pass data to templates in a single `it` object.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`) do not extend
-  it.
+  it. `macros.html` and `concept_macros.html` (the table of the concepts of a student, editable
+  for the professor and read only in the course page) hold macros that pages import; a template
+  with texts at its top level is imported `with context`, since Jinja keeps the module of a
+  template imported without it, with the texts in the language of its first page.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and
   then `config/config.py` (or the file of the `VYGOJ_CONFIG` environment variable, which the tests
   use): local, git-ignored settings that replace only the defaults that differ.

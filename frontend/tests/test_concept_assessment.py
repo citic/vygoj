@@ -4,8 +4,9 @@ achievement of a concept, which counts the last level of each dimension, and the
 concepts of a student; the grade of a student in a section (src/courses/section_grade.py); the
 page of a student with the concepts of the sample course and the grade of the student, who may
 open it, the saves of its levels and notes, the lock of an assessment after its minutes without
-changes, the new assessments, and the activity log; and the Concepts tab of the page of a section
-(src/courses/section_progress.py). The pages in a browser are in browser/test_concept_assessment.py
+changes, the new assessments, and the activity log; the Concepts tab of the page of a section
+(src/courses/section_progress.py); and the Concepts tab of the course page, read only
+(src/courses/student_concepts.py). The pages in a browser are in browser/test_concept_assessment.py
 """
 import datetime
 import html
@@ -323,7 +324,8 @@ def test_concepts_of_a_section(client, student_page, student, make_user):
 
 def test_section_without_concepts(client, professor, student, course_repo):
     """ The page of a section of a course without concepts has no Concepts tab, and the page of a
-    student of the section links back to its Activities tab """
+    student of the section links back to its Activities tab; the course page has no tabs, only its
+    contents """
     catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
     del catalog['progra1']['concept_map']
     course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
@@ -336,3 +338,60 @@ def test_section_without_concepts(client, professor, student, course_repo):
     assert re.search(r'<p class="?student_count"?>Students: 1</p>', response.text)
     page = client.get(f'/section/{section_id}/student/{student.id}').text
     assert re.search(rf'href="?/section/{section_id}#activities"?', page)
+    client.login(student)
+    page = client.get(f'/course/{support.SAMPLE_COURSE}').text
+    assert re.search(r'<table class="?contents', page)
+    assert 'tab-control' not in page and 'concept_table' not in page
+
+# Concepts in the course page ----------------------------------------------------------------------
+
+def test_concepts_in_the_course_page(client, student_page, student, make_user):
+    """ The course page of a student has the tabs Activities and Concepts: the concepts of the map
+    with their assessments, read only, each one with the levels of its last assessment and the
+    ones of earlier assessments that count, in gray, its achievement, and its notes for the student
+    as text, a paragraph per line, with every assessment in its state for the dates of its history,
+    never with the notes for the professor; and the total row. Another student of the section sees
+    only their own assessments """
+    url = f'{student_page}/concept/addition'
+    client.post_json(url, { 'explains': 3, 'applies': 2, 'student_notes': 'Use examples\n\nAgain',
+        'professor_notes': 'Shy student' })
+    age_assessments(DEFAULT_SCALE.lock_minutes + 1)
+    client.post(f'{url}/new')
+    client.post_json(url, { 'explains': 1, 'student_notes': 'Better', 'professor_notes': 'Calm' })
+    client.login(student)
+    response = client.get(f'/course/{support.SAMPLE_COURSE}')
+    page = response.text
+    assert re.search(r'id="?activities_tab', page) and re.search(r'id="?concepts_tab', page)
+    assert re.search(r'<table class="?contents', page)
+    assert re.findall(r'<tr class="?(topic|concept)"? (?:data-concept="?(\w+)"? )?'
+        r'data-level="?(\d)', page) == [('topic', '', '1'), ('concept', 'addition', '1'),
+        ('concept', 'output', '1'), ('topic', '', '2'), ('concept', 'cursor', '2')]
+    assert not re.search(r'<input [^>]*type="?number|<textarea|new_assessment', page)
+    assert re.search(r'<th scope="?col"? class="?student_notes"?>Observations</th>', page)
+    assert support.cells(response, 'explains')[0] == '1'
+    assert re.search(r'<td class="?applies"? data-inherited-time="?[^">]+"?>2</td>', page)
+    assert support.cells(response, 'transfers')[0] == ''
+    assert support.cells(response, 'achievement') == ['37%', '', '', '9.17%']
+    assert re.search(r'<td class="?student_notes"?><p>Better(</p>)?</td>', page)
+    state = page_state(page, 'addition')
+    assert sorted(state) == ['achievement', 'concept', 'history', 'inherited']
+    assert [view['student_notes'] for view in state['history']] == ['Use examples\n\nAgain',
+        'Better']
+    assert not any('professor_notes' in view for view in state['history'])
+    assert 'Shy student' not in page and 'Calm' not in page
+    zoe = make_user('zoe')
+    support.enroll(app, zoe, int(student_page.split('/')[2]))
+    client.login(zoe)
+    response = client.get(f'/course/{support.SAMPLE_COURSE}')
+    assert support.cells(response, 'achievement') == ['', '', '', '0.00%']
+    assert re.search(r'<td class="?achievement"? data-grade-level="?unattempted', response.text)
+    assert 'Better' not in response.text
+
+def test_concepts_in_the_course_page_of_its_professor(client, student_page):
+    """ The professor of the course sees the concepts of its map in the course page, as its
+    students do, without assessments: they assess students of sections, never themselves """
+    client.post_json(f'{student_page}/concept/addition', { 'explains': 3 })
+    response = client.get(f'/course/{support.SAMPLE_COURSE}')
+    assert re.search(r'id="?concepts_tab', response.text)
+    assert support.cells(response, 'achievement') == ['', '', '', '0.00%']
+    assert page_state(response.text, 'addition')['history'] == []

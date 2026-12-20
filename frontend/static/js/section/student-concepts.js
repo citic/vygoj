@@ -1,23 +1,24 @@
 // The table of the concepts of a student in their page for the professor of their section
-// (section_student.html, src/courses/section_student.py). The professor types the level of each
+// (section_student.html, src/courses/section_student.py), the one of the course page (ConceptTable
+// of concept-table.js) with fields and the notes for the professor. The professor types the level
+// of each
 // dimension of a concept, one digit from 0 to 3, which moves to the next field and saves itself
 // when the field is left, and the notes, which save themselves after NOTES_DELAY without typing or
 // when the field is left; the header of the column of the concepts tells whether the changes were
 // saved. The last assessment of a concept closes in the page when the server closes it, [+] opens
 // a new one after it closed, and the dates of its history show its earlier assessments, read only.
 // The server answers the state of the concept, the last row of the table, and the grade of the
-// student in the section, which the page shows.
-// The search above the table filters its concepts by their name, code, or topics. The frame of
-// the table scrolls it sideways only while it is wider than the page, so its headers stick to
-// the window. The concept of the fragment of the URL (#concept=<code>, from the table of the
-// concepts of the section) shows in the middle of the window, ready to assess
+// student in the section, which the page shows. The concept of the fragment of the URL
+// (#concept=<code>, from the table of the concepts of the section) shows in the middle of the
+// window, ready to assess
 import _ from '../i18n.js';
-import { fold, searchWords, setupPageFilter } from '../filter.js';
+import ConceptTable, {
+  LEVEL_FIELDS, inheritedTitle, localTime, showGrade,
+} from '../concept-table.js';
 
 // Milliseconds without typing in a note before it saves itself
 const NOTES_DELAY = 5000;
-// Fields of an assessment, in the order of the row: the levels of the dimensions and the notes
-const LEVEL_FIELDS = ['explains', 'applies', 'transfers'];
+// The notes of an assessment, which follow its levels in the row
 const NOTE_FIELDS = ['student_notes', 'professor_notes'];
 // A level that the professor types: one digit from 0 to 3
 const LEVEL_PATTERN = /^[0-3]$/;
@@ -29,9 +30,6 @@ const TARGET_PATTERN = /^concept=(.+)$/;
 // server has closed it when [+] asks for a new one, and the longest delay of setTimeout()
 const CLOSE_MARGIN = 1000;
 const MAX_DELAY = 2 ** 31 - 1;
-// Format of the times of the assessments, in the language of the page and the time zone of the
-// browser
-const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' };
 // Texts of the states of the saves of the page
 const SAVE_STATES = {
   unsaved: _('Not saved'),
@@ -44,22 +42,6 @@ const CATEGORY_ICONS = {
   warning: ['warning', _('Warning')],
   error: ['error', _('Error')],
 };
-
-// The time of an ISO text in the time zone and the language of the browser
-function localTime(iso) {
-  return new Date(iso).toLocaleString(document.documentElement.lang, TIME_FORMAT);
-}
-
-// Shows a grade of the server, { text, level }, in the cell: its text as a percentage in the color
-// of its level, or nothing without a grade
-function showGrade(cell, { text, level }) {
-  cell.textContent = text ? `${text}%` : '';
-  if (level) {
-    cell.dataset.gradeLevel = level;
-  } else {
-    delete cell.dataset.gradeLevel;
-  }
-}
 
 // Shows the grade of the student in the section that the server answers, below their name: its
 // bar, its percentage, and the grades of its parts
@@ -77,10 +59,9 @@ function showSectionGrade({ text, level, parts }) {
   });
 }
 
-class ConceptTable {
+class EditableConceptTable extends ConceptTable {
   constructor(table) {
-    // The table of the concepts, HTMLTableElement
-    this.table = table;
+    super(table);
     // URL of the concepts of the student, which the code of each concept follows, string
     this.url = table.dataset.url;
     // Token of the requests that change data, string
@@ -90,11 +71,6 @@ class ConceptTable {
     // State of the saves of the page, in the header of the column of the concepts,
     // HTMLOutputElement
     this.status = document.getElementById('save_status');
-    // Frame of the table, which scrolls it sideways while it is wider than the page, HTMLElement
-    this.frame = table.closest('.table_frame');
-    // State of the assessments of each concept, as the server answers it, Map of
-    // HTMLTableRowElement to Object
-    this.states = new Map();
     // Timers of the notes that will save themselves, Map of HTMLTextAreaElement to number
     this.timers = new Map();
     // Timers that close the open assessments when the server closes them, Map of
@@ -114,17 +90,8 @@ class ConceptTable {
     this.errors = new Set();
     // Whether a change was saved since the page loaded, so the header tells it, boolean
     this.saved = false;
-    table.querySelectorAll('tr.concept').forEach((row) => {
-      const state = JSON.parse(row.dataset.state);
-      this.states.set(row, state);
-      this.scheduleClose(row, state.closes_in);
-      ConceptTable.showTimes(row);
-    });
-    const observer = new ResizeObserver(() => this.fitFrame());
-    observer.observe(table);
-    observer.observe(this.frame);
+    this.states.forEach((state, row) => this.scheduleClose(row, state.closes_in));
     table.addEventListener('input', (event) => this.typed(event.target));
-    table.addEventListener('change', (event) => this.changed(event.target));
     table.addEventListener('click', (event) => this.clicked(event.target));
     // Notes that wait to save themselves save when the page hides, and leaving the page before
     // the server answers asks first
@@ -166,27 +133,9 @@ class ConceptTable {
       ?.focus({ preventScroll: true });
   }
 
-  // Lets the frame scroll the table sideways while the table is wider than the page (data-wide of
-  // courses.css); otherwise the frame only clips it, so the headers and the last row stick to the
-  // window, not to the frame
-  fitFrame() {
-    this.frame.toggleAttribute('data-wide', this.table.offsetWidth > this.frame.clientWidth);
-  }
-
   // The fields of the assessment in a row, in their order
   static fields(row) {
     return [...row.querySelectorAll('input[type="number"], textarea')];
-  }
-
-  // Shows the times of the history of the row, and of the levels of earlier assessments that
-  // count, in the time zone of the browser (the server writes them in UTC)
-  static showTimes(row) {
-    row.querySelectorAll('.history option').forEach((option) => {
-      option.textContent = localTime(option.dataset.time);
-    });
-    row.querySelectorAll('input[data-inherited-time]').forEach((input) => {
-      input.title = _('Level of %(time)s', { time: localTime(input.dataset.inheritedTime) });
-    });
   }
 
   // A level of one digit moves to the next field, and a note saves itself after NOTES_DELAY
@@ -201,7 +150,7 @@ class ConceptTable {
       this.timers.set(target, setTimeout(() => this.saveNote(target), NOTES_DELAY));
       this.showStatus();
     } else if (target.type === 'number' && LEVEL_PATTERN.test(target.value)) {
-      const fields = ConceptTable.fields(row);
+      const fields = EditableConceptTable.fields(row);
       const next = fields[fields.indexOf(target) + 1];
       next?.focus();
       if (next?.type === 'number') {
@@ -218,7 +167,7 @@ class ConceptTable {
       return;
     }
     if (target.classList.contains('history')) {
-      this.showAssessment(row);
+      super.changed(target);
     } else if (target.tagName === 'TEXTAREA') {
       this.saveNote(target);
     } else if (target.type === 'number') {
@@ -261,7 +210,7 @@ class ConceptTable {
   // not answered yet
   closeRow(row) {
     this.closers.delete(row);
-    const waiting = ConceptTable.fields(row).filter((field) => this.timers.has(field));
+    const waiting = EditableConceptTable.fields(row).filter((field) => this.timers.has(field));
     waiting.forEach((field) => this.saveNote(field));
     if (waiting.length === 0 && !(this.rowSaves.get(row) > 0)) {
       const state = this.states.get(row);
@@ -388,7 +337,7 @@ class ConceptTable {
       const input = row.querySelector(`input[name="${name}"]`);
       const inherited = state.inherited[name];
       input.placeholder = inherited ? String(inherited.level) : '';
-      input.title = inherited ? _('Level of %(time)s', { time: localTime(inherited.time) }) : '';
+      input.title = inherited ? inheritedTitle(inherited.time) : '';
     });
     row.querySelector('.new_assessment').hidden = !state.can_open;
     showGrade(row.querySelector('.achievement'), state.achievement);
@@ -398,12 +347,12 @@ class ConceptTable {
       return;
     }
     if (reset) {
-      ConceptTable.fill(row, state.history.at(-1) ?? {});
+      EditableConceptTable.fill(row, state.history.at(-1) ?? {});
     }
-    ConceptTable.fields(row).forEach((field) => {
+    EditableConceptTable.fields(row).forEach((field) => {
       field.disabled = !state.editable;
     });
-    delete row.dataset.past;
+    row.removeAttribute('data-past');
   }
 
   // Shows the answer of the server for the row: the state of its concept, the last row, and the
@@ -427,23 +376,21 @@ class ConceptTable {
     });
   }
 
-  // Shows the assessment of the date chosen in the history of the row: an earlier one read only
-  // (data-past), or the last one as it is
+  // Saves the notes that wait for their timers before it shows the assessment of the date chosen
+  // in the history of the row
   showAssessment(row) {
     this.flush();
+    super.showAssessment(row);
+  }
+
+  // Fills the fields of the row with the assessment, disabled for an earlier one, or for the last
+  // one after it closed
+  show(row, assessment, isLatest) {
     const state = this.states.get(row);
-    const { value } = row.querySelector('.history');
-    const assessment = state.history.find(({ id }) => String(id) === value);
-    const isLatest = assessment === state.history.at(-1);
-    ConceptTable.fill(row, assessment);
-    ConceptTable.fields(row).forEach((field) => {
+    EditableConceptTable.fill(row, assessment);
+    EditableConceptTable.fields(row).forEach((field) => {
       field.disabled = !isLatest || !state.editable;
     });
-    if (isLatest) {
-      delete row.dataset.past;
-    } else {
-      row.dataset.past = '';
-    }
   }
 
   // Shows the message of the concept of the given category, or removes it without a text
@@ -467,41 +414,10 @@ class ConceptTable {
     item.append(icon, paragraph);
     this.messages.append(item);
   }
-
-  // Shows the concepts whose name, code, or topics have every word of the search, and the topics
-  // of the ones that it shows; without a search, every row
-  filter(form) {
-    const words = searchWords(form);
-    // The topics of the row and the topics that hold them, as { row, level, name }
-    const topics = [];
-    let shown = 0;
-    [...this.table.tBodies[0].rows].forEach((row) => {
-      const level = Number(row.dataset.level);
-      if (row.classList.contains('topic')) {
-        while (topics.length > 0 && topics.at(-1).level >= level) {
-          topics.pop();
-        }
-        topics.push({ row, level, name: fold(row.textContent) });
-        row.hidden = words.length > 0;
-      } else {
-        const text = [...topics.map((topic) => topic.name), fold(row.dataset.concept),
-          fold(row.querySelector('.concept_name').textContent)].join(' ');
-        row.hidden = !words.every((word) => text.includes(word));
-        if (!row.hidden) {
-          shown += 1;
-          topics.forEach((topic) => {
-            topic.row.hidden = false;
-          });
-        }
-      }
-    });
-    document.getElementById('concepts_empty').hidden = shown > 0 || words.length === 0;
-  }
 }
 
 const table = document.getElementById('concept_table');
 if (table) {
-  const concepts = new ConceptTable(table);
-  const form = document.querySelector('.student_concepts .list_search');
-  setupPageFilter(form, () => concepts.filter(form));
+  // eslint-disable-next-line no-new -- the table listens to its rows and its search
+  new EditableConceptTable(table);
 }

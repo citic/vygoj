@@ -8,6 +8,7 @@ from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, s
 from courses.material_points import (course_points, earned_points, some_attempted,
     total_points, weighted_progress)
 from courses.repo_course import RepoCourse, parse_courses
+from courses.student_concepts import StudentConcepts
 from repos.disk_space import DiskReport
 from repos.git_repo import GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
@@ -324,9 +325,21 @@ class CourseController:
             'earned_points': earned_points(grades, points),
             # The problem where the user ran new code last, where the course page scrolls to
             'last_problem': CourseController.last_problem(course.name, code),
+            'concepts': CourseController.concepts_table(course, code),
         }
         # print(json.dumps(it, indent=2))
         return flask.render_template('course.html', it=it)
+
+    @staticmethod
+    def concepts_table(course, code: str) -> dict | None:
+        ''' Return the table of the concepts of the map of the course with the assessments of the
+        logged user in the section of the given code, read only, for the Concepts tab of the course
+        page (courses/student_concepts.py), or None if the map has no concepts, without querying
+        the database. The professor and administrators, who see the course without a section,
+        have no assessments: they see the map as the students do '''
+        if not (course.concept_map and course.concept_map.concepts):
+            return None
+        return StudentConcepts(course, User.logged_id(), code).table()
 
     @staticmethod
     def last_problem(course_name: str, code: str) -> str | None:

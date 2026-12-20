@@ -5,10 +5,11 @@ student in the section change; the notes save themselves when the field is left;
 assessment closes, [+] opens a new one, which shows the levels of the earlier one as placeholders,
 and the dates of the history show the earlier assessment, read only; the definition of a concept
 shows below its name when it is clicked; an open assessment closes by itself when the server closes
-it; the headers stick to the window; and the search filters
-the concepts. The Concepts tab of the page of the section shows the achievement of its students,
-whose cells go to the rows of the concepts in the pages of the students, and open new assessments.
-The server side is in test_concept_assessment.py """
+it; the headers stick to the window; and the search filters the concepts. The Concepts tab of the
+page of the section shows the achievement of its students, whose cells go to the rows of the
+concepts in the pages of the students, and open new assessments. The Concepts tab of the course
+page shows the concepts of the student read only. The server side is in
+test_concept_assessment.py """
 import re
 
 import pytest
@@ -268,3 +269,78 @@ def test_assess_from_the_section(page: Page, row: Locator, student):
     expect(output.locator('[name="explains"]')).to_be_focused()
     page.keyboard.type('2')
     expect(output.locator('.achievement')).to_have_text('20%')
+
+def assess_twice(page: Page, row: Locator, student):
+    """ Assess the concept of the row twice, the second time only its first level, with notes for
+    the student in both, and open the course page as the student """
+    fields = fields_of(row)
+    fields['explains'].fill('3')
+    fields['applies'].fill('2')
+    fields['student_notes'].fill('Use examples')
+    fields['student_notes'].press('Tab')
+    expect(page.locator('#save_status')).to_have_text('Saved')
+    age_assessments(DEFAULT_SCALE.lock_minutes + 1)
+    page.reload()
+    row.locator('.new_assessment').click()
+    expect(fields['explains']).to_be_enabled()
+    fields['explains'].fill('1')
+    fields['student_notes'].fill('Better\n\nKeep going')
+    fields['student_notes'].press('Tab')
+    expect(page.locator('#save_status')).to_have_text('Saved')
+    page.context.clear_cookies()
+    log_in(page, student)
+    page.goto(f'/course/{support.SAMPLE_COURSE}')
+
+def test_concepts_in_the_course_page(page: Page, row: Locator, student):
+    """ The Concepts tab of the course page of a student shows their concepts read only: the levels
+    of the last assessment of a concept, with the ones of earlier assessments that count in gray and
+    their time in their title, and its notes for the student, a paragraph per line; a date of its
+    history shows an earlier assessment, and the last one again """
+    assess_twice(page, row, student)
+    page.click('#concepts_tab')
+    concept = page.locator('tr[data-concept="addition"]')
+    applies = concept.locator('td.applies')
+    notes = concept.locator('td.student_notes p')
+    expect(concept.locator('td.explains')).to_have_text('1')
+    expect(applies).to_have_text('2')
+    expect(applies).to_have_attribute('title', re.compile(r'^Level of \w'))
+    expect(notes).to_have_text(['Better', 'Keep going'])
+    expect(concept.locator('.achievement')).to_have_text('37%')
+    expect(page.locator('tfoot .achievement')).to_have_text('9.17%')
+    expect(concept.locator('.history option')).to_have_count(2)
+    expect(concept.locator('.history option').first).not_to_have_text(re.compile('UTC'))
+    concept.locator('.history').select_option(index=1)
+    expect(concept.locator('td.explains')).to_have_text('3')
+    expect(applies).to_have_text('2')
+    expect(applies).not_to_have_attribute('data-inherited-time', re.compile('.'))
+    expect(notes).to_have_text(['Use examples'])
+    expect(concept).to_have_attribute('data-past', '')
+    concept.locator('.history').select_option(index=0)
+    expect(concept.locator('td.explains')).to_have_text('1')
+    expect(applies).to_have_attribute('data-inherited-time', re.compile('.'))
+    expect(notes).to_have_text(['Better', 'Keep going'])
+    expect(concept).not_to_have_attribute('data-past', '')
+
+def test_tabs_of_the_course_page(page: Page, row: Locator, student):
+    """ The course page of a course with concepts starts in the Activities tab; the URL keeps the
+    Concepts tab, so a reload shows it, and the fragment of a problem, as Return to the course gives
+    it, shows the Activities tab. The search of the concepts filters them """
+    assess_twice(page, row, student)
+    expect(page.locator('#activities')).to_be_visible()
+    expect(page.locator('#concepts')).to_be_hidden()
+    page.click('#concepts_tab')
+    expect(page).to_have_url(re.compile(rf'/course/{support.SAMPLE_COURSE}#concepts$'))
+    page.reload()
+    expect(page.locator('#concepts')).to_be_visible()
+    page.fill('#concepts_search', 'files')
+    expect(page.locator('tr[data-concept="cursor"]')).to_be_visible()
+    expect(page.locator('tr[data-concept="addition"]')).to_be_hidden()
+    page.click('#activities_tab')
+    expect(page).to_have_url(re.compile(rf'/course/{support.SAMPLE_COURSE}$'))
+    expect(page.locator('#activities')).to_be_visible()
+    page.goto(f'/course/{support.SAMPLE_COURSE}#sum')
+    expect(page.locator('#activities')).to_be_visible()
+    expect(page.locator('#concepts')).to_be_hidden()
+    page.goto(f'/course/{support.SAMPLE_COURSE}#concepts')
+    expect(page.locator('#concepts')).to_be_visible()
+    expect(page.locator('#concepts_tab')).to_have_attribute('aria-selected', 'true')

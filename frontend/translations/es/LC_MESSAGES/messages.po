@@ -671,6 +671,9 @@ msgstr "Concepto"
 msgid "Concepts"
 msgstr "Conceptos"
 
+msgid "Concepts of the course"
+msgstr "Conceptos del curso"
+
 msgid "Concepts of the student"
 msgstr "Conceptos del estudiante"
 
@@ -1522,6 +1525,9 @@ msgstr "Nada del contenido coincide con la búsqueda."
 msgid "Nothing matches the filter."
 msgstr "Nada coincide con el filtro."
 
+msgid "Observations"
+msgstr "Observaciones"
+
 msgid "Offer"
 msgstr "Ofrecer"
 
@@ -1628,6 +1634,9 @@ msgstr "Páginas"
 
 msgid "Pages of the sections"
 msgstr "Páginas de los grupos"
+
+msgid "Parts of the course"
+msgstr "Partes del curso"
 
 msgid "Parts of the section"
 msgstr "Partes del grupo"

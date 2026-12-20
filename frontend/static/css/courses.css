@@ -561,6 +561,176 @@
   }
 }
 
+/* The table of the concepts (concept-table.js and student-concepts.js), in the colors of the
+   tables of data: the headers of the columns and the total row on the background of the headers,
+   and the topics on
+   the surface of the cards, indented by their level (--depth), their concepts one step more.
+   The header of the concepts tells the state of the saves, and the ones of the dimensions tell
+   their levels in their title, with a dotted underline. A concept with a definition shows it in
+   its title, and below its name when it is clicked (details.definition). For the professor, the
+   levels are narrow fields of one digit, whose placeholders, in gray, are the levels of earlier
+   assessments that count, and the notes grow with their text. An earlier assessment shows read
+   only (data-past).
+   Its cells keep their borders while they stick (separate, not collapse) */
+.concept_table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+
+  /* The caption names the table for assistive technologies; its heading already shows it */
+  & > caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & :is(th, td) {
+    padding: 0.25rem 0.5rem;
+    border-bottom: 1px solid var(--toolbar-border);
+    font-weight: normal;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  & :is(thead, tfoot) :is(th, td) {
+    position: sticky;
+    z-index: 2;
+    background-color: var(--table-head-bg);
+    white-space: nowrap;
+  }
+
+  & thead :is(th, td) {
+    top: var(--sticky-top, 0);
+    border-bottom-color: var(--card-border);
+  }
+
+  & tfoot :is(th, td) {
+    bottom: var(--sticky-bottom, 0);
+    border-bottom: none;
+  }
+
+  /* The grades of the total row keep the colors of their levels */
+  & :is(thead, tfoot) th {
+    color: var(--table-head-text);
+  }
+
+  & thead th[title] {
+    cursor: help;
+    text-decoration: underline dotted;
+    text-underline-offset: 0.25em;
+  }
+
+  & :is(.explains, .applies, .transfers, .achievement) {
+    text-align: center;
+  }
+
+  & tr[data-level="2"] > th {
+    --depth: 1;
+  }
+
+  & tr[data-level="3"] > th {
+    --depth: 2;
+  }
+
+  & tr:not([data-level="1"], [data-level="2"], [data-level="3"]) > th {
+    --depth: 3;
+  }
+
+  & tr.topic > th {
+    padding-inline-start: calc(0.5rem + var(--depth, 0) * 1.25em);
+    background-color: var(--card-bg);
+    font-weight: 600;
+  }
+
+  & tr.concept > th {
+    padding-inline-start: calc(0.5rem + (var(--depth, 0) + 1) * 1.25em);
+  }
+
+  & .definition > summary {
+    display: inline;
+  }
+
+  & .definition .concept_name {
+    text-decoration: underline dotted;
+    text-underline-offset: 0.25em;
+  }
+
+  & .definition > p {
+    max-width: 24rem;
+    margin: 0.25rem 0 0;
+    color: var(--muted-text);
+    font-size: 0.85rem;
+  }
+
+  & :is(.weight, .save_status) {
+    color: var(--muted-text);
+  }
+
+  & .save_status {
+    margin-inline-start: 0.5rem;
+    font-size: 0.75rem;
+  }
+
+  & .save_status[data-status="error"] {
+    color: var(--error);
+  }
+
+  & td.date {
+    white-space: nowrap;
+  }
+
+  & .history {
+    max-width: 12rem;
+  }
+
+  & input[type="number"] {
+    width: 3.5em;
+    text-align: center;
+  }
+
+  & textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 12rem;
+    field-sizing: content;
+    resize: vertical;
+  }
+
+  & tr[data-past] :is(input, textarea) {
+    background-color: var(--readonly-bg);
+  }
+
+  /* The concept of the fragment of the URL, from the table of the concepts of the section, on a
+     tint of the accent */
+  & tr.concept[data-target] > :is(th, td) {
+    background-color: color-mix(in srgb, var(--accent) 12%, Canvas);
+  }
+
+  /* Read only (the course page): the levels of earlier assessments that count in gray, with their
+     time in their title, and the notes for the student as text, a paragraph per line */
+  & td[data-inherited-time] {
+    color: var(--muted-text);
+    cursor: help;
+  }
+
+  & td.student_notes {
+    min-width: 12rem;
+  }
+
+  & td.student_notes > p {
+    margin: 0;
+  }
+
+  & td.student_notes > p + p {
+    margin-top: 0.25rem;
+  }
+}
+
 /* Sections of a course in its card (section_table of macros.html), below a line: a table with
    light lines between its rows and the names of its columns in small capitals, as the contents of
    a course, and the actions of each row as quiet icons (Update and Edit, or Enroll) at its end. In
@@ -1357,7 +1527,7 @@
    courses, and the search of the selected list at the right of the tabs. The tabs are lighter
    than the ones of the problem page: only the selected one has a border, open to the line above
    the list */
-:is(.course_lists, .repositories, .section_page) tab-control {
+:is(.course_lists, .repositories, .section_page, .course) tab-control {
   & > [role="tablist"] {
     gap: 0.25rem;
     max-height: none;
@@ -1577,13 +1747,7 @@
 }
 
 /* Concepts of a student in their page: how to assess them, which folds, with the levels as names
-   and values, the search, the messages of the saves that failed, and their table in a frame as
-   the cards, as wide as the page. The page scrolls the table, while its headers stay at the top
-   of the window and its total row at the bottom (position: sticky), so the frame only clips its
-   corners (clip, which does not scroll); while the table is wider than the page, the frame
-   scrolls it sideways (data-wide, set by student-concepts.js), which keeps them sticky in
-   Chromium, while Safari and Firefox keep them at the top and bottom of the table, as the table
-   of the progress of a section (.student_progress) */
+   and values, above the search and the table of the concepts (below) */
 .student_concepts {
   & > .scale {
     margin-block: 0.5rem;
@@ -1608,7 +1772,18 @@
   & > .scale .levels dd {
     margin: 0;
   }
+}
 
+/* The concepts of a student (concept_macros.html), in their page for the professor
+   (.student_concepts) and in the Concepts tab of the course page (.course_concepts): the search,
+   the messages of the
+   saves that failed, and their table in a frame as the cards, as wide as the page. The page
+   scrolls the table, while its headers stay at the top of the window and its total row at the
+   bottom (position: sticky), so the frame only clips its corners (clip, which does not scroll);
+   while the table is wider than the page, the frame scrolls it sideways (data-wide, set by
+   concept-table.js), which keeps them sticky in Chromium, while Safari and Firefox keep them at
+   the top and bottom of the table, as the table of the progress of a section (.student_progress) */
+:is(.student_concepts, .course_concepts) {
   & > form.list_search {
     margin-top: 0.5rem;
   }
@@ -1627,154 +1802,5 @@
   & > .empty {
     margin: 0;
     color: var(--muted-text);
-  }
-
-  /* The table of the concepts (student-concepts.js), in the colors of the tables of data: the
-     headers of the columns and the total row on the background of the headers, and the topics on
-     the surface of the cards, indented by their level (--depth), their concepts one step more.
-     The header of the concepts tells the state of the saves, and the ones of the dimensions tell
-     their levels in their title, with a dotted underline. A concept with a definition shows it in
-     its title, and below its name when it is clicked (details.definition). The levels are narrow
-     fields of one digit, whose placeholders, in gray, are the levels of earlier assessments that
-     count; the notes grow with their text. An earlier assessment shows read only (data-past).
-     Its cells keep their borders while they stick (separate, not collapse) */
-  & .concept_table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    font-size: 0.9rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* The caption names the table for assistive technologies; its heading already shows it */
-  & .concept_table > caption {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  & .concept_table :is(th, td) {
-    padding: 0.25rem 0.5rem;
-    border-bottom: 1px solid var(--toolbar-border);
-    font-weight: normal;
-    text-align: start;
-    vertical-align: top;
-  }
-
-  & .concept_table :is(thead, tfoot) :is(th, td) {
-    position: sticky;
-    z-index: 2;
-    background-color: var(--table-head-bg);
-    white-space: nowrap;
-  }
-
-  & .concept_table thead :is(th, td) {
-    top: var(--sticky-top, 0);
-    border-bottom-color: var(--card-border);
-  }
-
-  & .concept_table tfoot :is(th, td) {
-    bottom: var(--sticky-bottom, 0);
-    border-bottom: none;
-  }
-
-  /* The grades of the total row keep the colors of their levels */
-  & .concept_table :is(thead, tfoot) th {
-    color: var(--table-head-text);
-  }
-
-  & .concept_table thead th[title] {
-    cursor: help;
-    text-decoration: underline dotted;
-    text-underline-offset: 0.25em;
-  }
-
-  & .concept_table :is(.explains, .applies, .transfers, .achievement) {
-    text-align: center;
-  }
-
-  & .concept_table tr[data-level="2"] {
-    --depth: 1;
-  }
-
-  & .concept_table tr[data-level="3"] {
-    --depth: 2;
-  }
-
-  & .concept_table tr:not([data-level="1"], [data-level="2"], [data-level="3"]) {
-    --depth: 3;
-  }
-
-  & .concept_table tr.topic > th {
-    padding-inline-start: calc(0.5rem + var(--depth, 0) * 1.25em);
-    background-color: var(--card-bg);
-    font-weight: 600;
-  }
-
-  & .concept_table tr.concept > th {
-    padding-inline-start: calc(0.5rem + (var(--depth, 0) + 1) * 1.25em);
-  }
-
-  & .concept_table .definition > summary {
-    display: inline;
-  }
-
-  & .concept_table .definition .concept_name {
-    text-decoration: underline dotted;
-    text-underline-offset: 0.25em;
-  }
-
-  & .concept_table .definition > p {
-    max-width: 24rem;
-    margin: 0.25rem 0 0;
-    color: var(--muted-text);
-    font-size: 0.85rem;
-  }
-
-  & .concept_table :is(.weight, .save_status) {
-    color: var(--muted-text);
-  }
-
-  & .concept_table .save_status {
-    margin-inline-start: 0.5rem;
-    font-size: 0.75rem;
-  }
-
-  & .concept_table .save_status[data-status="error"] {
-    color: var(--error);
-  }
-
-  & .concept_table td.date {
-    white-space: nowrap;
-  }
-
-  & .concept_table .history {
-    max-width: 12rem;
-  }
-
-  & .concept_table input[type="number"] {
-    width: 3.5em;
-    text-align: center;
-  }
-
-  & .concept_table textarea {
-    box-sizing: border-box;
-    width: 100%;
-    min-width: 12rem;
-    field-sizing: content;
-    resize: vertical;
-  }
-
-  & .concept_table tr[data-past] :is(input, textarea) {
-    background-color: var(--readonly-bg);
-  }
-
-  /* The concept of the fragment of the URL, from the table of the concepts of the section, on a
-     tint of the accent */
-  & .concept_table tr.concept[data-target] > :is(th, td) {
-    background-color: color-mix(in srgb, var(--accent) 12%, Canvas);
   }
 }

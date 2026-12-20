@@ -1,3 +1,5 @@
+import '../components/tab-control.js';
+import ConceptTable from '../concept-table.js';
 import { fold, searchWords, setupPageFilter } from '../filter.js';
 import {
   gradeLevel, gradeText, someAttempted, weightedProgress,
@@ -13,14 +15,16 @@ import {
 // progress, and pages without questions have no points, as weighted_progress() of
 // src/courses/material_points.py computes the total of the home page. Each percentage takes the
 // color of its level (gradeLevel() of progress.js), or gray while the user has attempted none of
-// its materials, so a 0 of nothing attempted does not look as a failure
+// its materials, so a 0 of nothing attempted does not look as a failure. A course whose concept map
+// has concepts shows its contents in the Activities tab, and the Concepts tab has the concepts of
+// the map with the assessments of the user, read only (ConceptTable of concept-table.js)
 class CourseManager {
   static main() {
     const course = { element: document.getElementById('course_progress'), level: 1, problems: [] };
     const groups = [course];
     // Sections that contain the current row, from the course to the innermost one
     const open = [course];
-    document.querySelectorAll('.course tbody tr').forEach((row) => {
+    document.querySelectorAll('.course .contents tbody tr').forEach((row) => {
       const level = Number(row.dataset.level);
       while (open.at(-1).level >= level) {
         open.pop();
@@ -65,7 +69,7 @@ class CourseManager {
   // The filter of the contents applies while the user types (filter.js). The browser may restore
   // the text of the search when the user goes back to the page, so the contents start filtered
   static setupSearch() {
-    setupPageFilter(document.querySelector('.course .list_search'), CourseManager.filter);
+    setupPageFilter(document.getElementById('contents_search'), CourseManager.filter);
     if (CourseManager.words().length > 0) {
       CourseManager.filter();
     }
@@ -73,7 +77,7 @@ class CourseManager {
 
   // The folded words of the search of the contents, none if there is no search
   static words() {
-    return searchWords(document.querySelector('.course .list_search'));
+    return searchWords(document.getElementById('contents_search'));
   }
 
   // Shows only the rows whose number and title contain every word of the search, ignoring case and
@@ -83,10 +87,10 @@ class CourseManager {
   // with the sections that the user had collapsed
   static filter() {
     const words = CourseManager.words();
-    const rows = document.querySelectorAll('.course tbody tr');
+    const rows = document.querySelectorAll('.course .contents tbody tr');
     const buttons = document.querySelectorAll('[data-type="section"] button');
     // The X is shown while there is a search, so a hidden X means that this search is new
-    const clearLink = document.querySelector('.course .list_search .clear');
+    const clearLink = document.querySelector('#contents_search .clear');
     if (clearLink.hidden || words.length === 0) {
       buttons.forEach((button) => button.setAttribute('aria-expanded', true));
     }
@@ -204,6 +208,34 @@ class CourseManager {
     row.scrollIntoView({ block: 'center' });
   }
 
+  // Selects the tab of the fragment of the URL (#concepts), or else Activities, the first one,
+  // whose fragments are the problems and pages to scroll to (scrollToMaterial()), also when the
+  // fragment changes. The URL keeps the tab that the user chooses, without a fragment for
+  // Activities, so a reload shows it. Without concepts, the page has no tabs
+  static setupTabs() {
+    const tabControl = document.querySelector('.course tab-control');
+    if (!tabControl) {
+      return;
+    }
+    const showTab = () => {
+      if (!tabControl.selectPanel(window.location.hash.slice(1))) {
+        tabControl.selectedIndex = 0;
+      }
+    };
+    showTab();
+    window.addEventListener('hashchange', showTab);
+    tabControl.addEventListener('change', ({ target }) => {
+      if (target === tabControl) {
+        const index = tabControl.selectedIndex;
+        const url = new URL(window.location.href);
+        url.hash = index > 0 ? tabControl.panelOf(index).id : '';
+        window.history.replaceState(null, '', url);
+      }
+    });
+    // eslint-disable-next-line no-new -- the table listens to its rows and its search
+    new ConceptTable(document.getElementById('concept_table'));
+  }
+
   // The titles of the collapsed sections are kept in localStorage, one per line, by course
   static save() {
     const collapsed = document.querySelectorAll('[data-type="section"] [aria-expanded="false"]');
@@ -246,4 +278,6 @@ class CourseManager {
   }
 }
 
+// The tabs start at once, so the one of the URL shows before the images of the page load
+CourseManager.setupTabs();
 window.addEventListener('load', CourseManager.main);

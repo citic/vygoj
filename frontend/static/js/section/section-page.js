@@ -11,17 +11,9 @@ import ProgressTable from './progress-table.js';
 
 const tabControl = document.querySelector('.section_page tab-control');
 
-// Selects the tab of the panel with the id, if the page has it
-function selectTab(id) {
-  const index = tabControl.panels.findIndex((panel) => panel.id === id);
-  if (index >= 0) {
-    tabControl.selectedIndex = index;
-  }
-}
-
 if (tabControl) {
-  selectTab(window.location.hash.slice(1));
-  window.addEventListener('hashchange', () => selectTab(window.location.hash.slice(1)));
+  tabControl.selectPanel(window.location.hash.slice(1));
+  window.addEventListener('hashchange', () => tabControl.selectPanel(window.location.hash.slice(1)));
   tabControl.addEventListener('change', ({ target }) => {
     if (target === tabControl) {
       const { id } = tabControl.panelOf(tabControl.selectedIndex);

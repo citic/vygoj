@@ -4,36 +4,35 @@ assessments of the student, which the professor records there with dynamic asses
 (courses/concept_assessment.py). Only the professor of the course opens it, for the students of the
 section (StudentReview.find()), and every change saves itself: a level or a note changes the open
 assessment of its concept, or opens the first one, and [+] opens a new one after the last one
-closed. The page also shows the grade of the student in the section (courses/section_grade.py).
-See "Assessment of concepts" in design/readme.adoc """
-import datetime
-
+closed. Its table is the one of the Concepts tab of the course page (courses/student_concepts.py),
+with fields, and the notes for the professor. The page also shows the grade of the student in the
+section (courses/section_grade.py). See "Assessment of concepts" in design/readme.adoc """
 import flask
-from flask_babel import get_locale, gettext
+from flask_babel import gettext
 
 from activity_log import log_event
-from courses.concept_assessment import (DEFAULT_SCALE, DIMENSIONS, AssessmentScale,
-    ConceptAssessment, ConceptRecord, check_fields, concepts_grade, grade_view)
-from courses.concept_map import Concept, ConceptMap
+from courses.concept_assessment import (DEFAULT_SCALE, DIMENSIONS, NOTE_FIELDS, AssessmentScale,
+    ConceptAssessment, check_fields, concepts_grade, grade_view)
+from courses.concept_map import Concept
 from courses.course_controller import CourseController
 from courses.material_points import some_attempted, weighted_progress
 from courses.section_grade import part_weights, section_grade
+from courses.student_concepts import StudentConcepts
 from courses.student_review import StudentReview
 from db import db
 from users import Progress
 
-class StudentConcepts:
-    """ The concepts of the course of a student of a section, with their assessments """
+class EditableConcepts(StudentConcepts):
+    """ The concepts of the course of a student of a section, with their assessments, which the
+    professor of the section changes, with every note """
+
+    NOTES = NOTE_FIELDS
 
     def __init__(self, review: StudentReview, scale: AssessmentScale = DEFAULT_SCALE):
         """ The concepts of the student of the review, in the version of the course of their
         section, assessed with the given scale """
+        super().__init__(review.course, review.student.id, review.section_code, scale)
         self.review = review
-        self.scale = scale
-        self.concept_map = review.course.concept_map or ConceptMap()
-        self.records = ConceptAssessment.of_student(review.student.id, review.course.name,
-            review.section_code)
-        self.language = str(get_locale())
 
     def concept(self, code: str) -> Concept:
         """ Return the concept of the given code, or stop the request with 404 if the map does not
@@ -43,63 +42,18 @@ class StudentConcepts:
             flask.abort(404)
         return concept
 
-    def rows(self) -> list:
-        """ Return the rows of the table of concepts, in the order of the tree of the map: each
-        topic, its concepts, and then the topics inside it, with their level (1 for the topics of
-        the map), as {'topic': True, 'code', 'name', 'level'} and {'topic': False, 'code', 'name',
-        'definition', 'level', 'weight', 'state'}, its texts in the language of the user """
-        rows = []
-        for topic in self.concept_map.walk():
-            rows.append({ 'topic': True, 'code': topic.code, 'level': topic.level,
-                'name': self.concept_map.text(topic.name, self.language) })
-            for code in topic.concepts:
-                concept = self.concept_map.concepts[code]
-                rows.append({ 'topic': False, 'code': code, 'level': topic.level,
-                    'name': self.concept_map.text(concept.name, self.language),
-                    'definition': self.concept_map.text(concept.definition, self.language),
-                    'weight': concept.weight, 'state': self.state(concept) })
-        return rows
-
-    def record(self, code: str) -> ConceptRecord:
-        """ Return the assessments of the concept of the given code, or an empty record """
-        return self.records.setdefault(code, ConceptRecord())
-
     def state(self, concept: Concept) -> dict:
-        """ Return the state of the assessments of the concept for the page: their history in the
-        order of their dates, whether the professor may change the last one (or the first one,
-        which they start by typing), whether [+] may open a new one, the seconds until the last one
-        closes while it is open (None otherwise), so the page closes it then, the levels of
-        earlier assessments that count for the dimensions that the last one has not recorded, with
-        their time, and the achievement of the concept """
-        record = self.record(concept.code)
-        latest = record.latest()
+        """ Return the state of the assessments of the concept for the page (StudentConcepts), and
+        whether the professor may change the last one (or the first one, which they start by
+        typing), whether [+] may open a new one, and the seconds until the last one closes while
+        it is open (None otherwise), so the page closes it then """
+        latest = self.record(concept.code).latest()
         seconds_left = latest.seconds_left(self.scale) if latest is not None else 0
         is_open = seconds_left > 0
-        return {
-            'concept': concept.code,
-            'history': [assessment_view(assessment) for assessment in record.assessments],
+        return { **super().state(concept),
             'editable': latest is None or is_open,
             'can_open': latest is not None and not is_open,
-            'closes_in': round(seconds_left, 1) if is_open else None,
-            'inherited': { dimension: { 'level': level, 'time': assessment.created.isoformat() }
-                for dimension, (level, assessment) in record.last_levels().items()
-                if assessment is not latest },
-            'achievement': grade_view(record.achievement(self.scale)),
-        }
-
-    def total(self) -> dict | None:
-        """ Return the grade of the concepts of the student, and of each dimension, for the last
-        row of the table, with two decimals, or None if the concepts of the map weigh nothing. It
-        is a gray 0 while no concept that weighs has levels, not a failure """
-        grade = concepts_grade(self.concept_map, self.records, self.scale)
-        attempted = self.concepts_attempted()
-        return grade and { name: grade_view(value, 2, attempted) for name, value in grade.items() }
-
-    def concepts_attempted(self) -> bool:
-        """ Return whether some concept of the map that weighs has levels """
-        return any(concept.weight > 0 and code in self.records
-            and self.records[code].achievement(self.scale) is not None
-            for code, concept in self.concept_map.concepts.items())
+            'closes_in': round(seconds_left, 1) if is_open else None }
 
     def grade(self) -> dict:
         """ Return the grade of the student in the section, which the page shows below their name:
@@ -144,15 +98,6 @@ class StudentConcepts:
         self.record(concept.code).assessments.append(assessment)
         return assessment
 
-def assessment_view(assessment: ConceptAssessment) -> dict:
-    """ Return an assessment for the page: its id, its time, which the page shows in the time zone
-    of the browser, or in UTC without scripts, its levels, and its notes """
-    created = assessment.created.astimezone(datetime.timezone.utc)
-    return { 'id': assessment.id, 'time': assessment.created.isoformat(),
-        'utc': created.strftime('%Y-%m-%d %H:%M UTC'),
-        **{ dimension: assessment.level(dimension) for dimension in DIMENSIONS },
-        'student_notes': assessment.student_notes, 'professor_notes': assessment.professor_notes }
-
 class SectionStudentController:
     """ The routes of the page of a student of a section (main.py), which check that the logged
     user is the professor of the section and the user its student (StudentReview.find()) """
@@ -163,7 +108,7 @@ class SectionStudentController:
         review = StudentReview.find(section_id, user_id)
         log_event('visit', { 'review_user_id': review.student.id }, course=review.course.name,
             section_code=review.section_code)
-        concepts = StudentConcepts(review)
+        concepts = EditableConcepts(review)
         return flask.render_template('section_student.html', it={
             'user': flask.session.get('user'),
             'title': review.student_name(),
@@ -171,16 +116,15 @@ class SectionStudentController:
                 { 'href': flask.url_for('get_index', _anchor='taught_courses'),
                     'text': review.course.name },
                 # The table of the concepts of the section, or of its activities without them
-                { 'href': review.back_url('concepts' if concepts.concept_map.concepts
+                { 'href': review.back_url('concepts' if concepts.has_concepts()
                     else 'activities'), 'text': review.section_code },
                 { 'href': flask.url_for('get_section_student', section_id=section_id,
                     user_id=user_id), 'text': review.student.username },
             ],
             'review': review,
-            'rows': concepts.rows(),
-            'total': concepts.total(),
+            # The table of the concepts, which the Concepts tab of the course page shows too
+            'concepts': concepts.table(),
             'grade': concepts.grade(),
-            'dimensions': DIMENSIONS,
             'scale': concepts.scale,
             # The weight of each dimension in the achievement of a concept, as a percentage
             'weights': [(dimension, f'{round(100 * weight, 1):g}')
@@ -192,7 +136,7 @@ class SectionStudentController:
         """ Change the fields of the JSON body in the open assessment of the concept, or in a new
         one if the concept has none, and answer its state, or 409 with it if its last assessment
         closed, or 400 if the fields are not valid """
-        concepts = StudentConcepts(StudentReview.find(section_id, user_id))
+        concepts = EditableConcepts(StudentReview.find(section_id, user_id))
         concept = concepts.concept(concept_code)
         try:
             fields = check_fields(flask.request.get_json(silent=True))
@@ -216,7 +160,7 @@ class SectionStudentController:
     def open_new(section_id: int, user_id: int, concept_code: str):
         """ Open a new empty assessment of the concept, unless its last one is still open, and
         answer its state """
-        concepts = StudentConcepts(StudentReview.find(section_id, user_id))
+        concepts = EditableConcepts(StudentReview.find(section_id, user_id))
         concept = concepts.concept(concept_code)
         latest = concepts.record(concept.code).latest()
         if latest is None or not latest.is_open(concepts.scale):

@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% import 'macros.html' as macros %}
+{% import 'concept_macros.html' as concept_macros with context %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
 {%- endblock %}
@@ -50,6 +51,29 @@
   {%- endfor %}
 {%- endmacro %}
 
+{#- The search of the contents and their table: the activities of the course #}
+{%- macro contents() %}
+          {#- Filter of the contents, which course.js applies while the user types, and shows: the
+              server does not filter them, so without scripts it would do nothing #}
+          <form class="list_search" id="contents_search" role="search" aria-controls="contents_rows" hidden>
+{{- macros.search_field('', _('Search the contents, e.g. 2.3'), url_for('get_course', name=it.course.name)) }}
+          </form>
+          <table class="contents" data-course="{{ it.course.name }}"{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
+            <thead>
+              <tr>
+                <th scope="col" class="name"><button type="button" id="toggle_all" aria-expanded="true">{{ _('Contents') }}</button></th>
+                <th scope="col" class="deadline">{{ _('Deadline') }}</th>
+                <th scope="col" class="points">{{ _('Points') }}</th>
+                <th scope="col" class="progress">{{ _('Progress') }}</th>
+              </tr>
+            </thead>
+            <tbody id="contents_rows">
+{{- course_rows(it.course.contents, 3) }}
+            </tbody>
+          </table>
+          <p class="empty" id="contents_empty" hidden>{{ _('Nothing in the contents matches the search.') }}</p>
+{%- endmacro %}
+
 {%- block main %}
       <main class="course">
         <article class="description">
@@ -77,25 +101,25 @@
 {%- endif %}
             </dl>
           </header>
-          {#- Filter of the contents, which course.js applies while the user types, and shows: the
-              server does not filter them, so without scripts it would do nothing #}
-          <form class="list_search" role="search" aria-controls="contents_rows" hidden>
-{{- macros.search_field('', _('Search the contents, e.g. 2.3'), url_for('get_course', name=it.course.name)) }}
-          </form>
-          <table class="contents" data-course="{{ it.course.name }}"{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
-            <thead>
-              <tr>
-                <th scope="col" class="name"><button type="button" id="toggle_all" aria-expanded="true">{{ _('Contents') }}</button></th>
-                <th scope="col" class="deadline">{{ _('Deadline') }}</th>
-                <th scope="col" class="points">{{ _('Points') }}</th>
-                <th scope="col" class="progress">{{ _('Progress') }}</th>
-              </tr>
-            </thead>
-            <tbody id="contents_rows">
-{{- course_rows(it.course.contents, 3) }}
-            </tbody>
-          </table>
-          <p class="empty" id="contents_empty" hidden>{{ _('Nothing in the contents matches the search.') }}</p>
+{%- if it.concepts %}
+          {#- The activities and the concepts of the course, each one in its tab (course.js): the
+              concepts of its map with the assessments of the logged user, read only
+              (concept_macros.html) #}
+          <tab-control class="course_tabs">
+            <div class="tabs" role="tablist" aria-label="{{ _('Parts of the course') }}">
+              <button type="button" id="activities_tab" role="tab" aria-controls="activities" aria-selected="true">{{ _('Activities') }}</button>
+              <button type="button" id="concepts_tab" role="tab" aria-controls="concepts" aria-selected="false">{{ _('Concepts') }}</button>
+            </div>
+            <section id="activities" class="course_activities" role="tabpanel" aria-labelledby="activities_tab">
+{{- contents() }}
+            </section>
+            <section id="concepts" class="course_concepts" role="tabpanel" aria-labelledby="concepts_tab" hidden>
+{{- concept_macros.concept_table(it.concepts, _('Concepts of the course'), url_for('get_course', name=it.course.name, _anchor='concepts')) }}
+            </section>
+          </tab-control>
+{%- else %}
+{{- contents() }}
+{%- endif %}
         </article>
       </main>
 {%- endblock %}

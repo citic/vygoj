@@ -1,0 +1,100 @@
+""" The concepts of the concept map of a course with the assessments of a student in a section
+(#228), read only: the rows of their table, in the tree of the topics of the map, each concept with
+its definition and the state of its assessments, and the total row. The Concepts tab of the course
+page shows them to the student, with the notes for the student and never the ones for the
+professor, which stay in the server (NOTES), and the page of the student for the professor of
+their section extends them (EditableConcepts of courses/section_student.py), with every note. See
+"Assessment of concepts" in design/readme.adoc """
+import datetime
+
+from flask_babel import get_locale
+
+from courses.concept_assessment import (DEFAULT_SCALE, DIMENSIONS, AssessmentScale,
+    ConceptAssessment, ConceptRecord, concepts_grade, grade_view)
+from courses.concept_map import Concept, ConceptMap
+
+class StudentConcepts:
+    """ The concepts of the course of a student of a section, with their assessments, read only """
+
+    # The notes of the assessments that the page shows: only the ones for the student
+    NOTES = ('student_notes',)
+
+    def __init__(self, course, user_id: int | None, section_code: str,
+            scale: AssessmentScale = DEFAULT_SCALE):
+        """ The concepts of the version of the course (vyg.Course), with the assessments of the
+        user of the given id in the section of the given code, none without a user, assessed with
+        the given scale """
+        self.course = course
+        self.scale = scale
+        self.concept_map = course.concept_map or ConceptMap()
+        self.records = ConceptAssessment.of_student(user_id, course.name, section_code) \
+            if user_id is not None else {}
+        self.language = str(get_locale())
+
+    def has_concepts(self) -> bool:
+        """ Return whether the map of the course has concepts """
+        return bool(self.concept_map.concepts)
+
+    def table(self) -> dict:
+        """ Return the table of the concepts for the page: its rows, its total row, and the
+        dimensions of the assessments, in the order of its columns """
+        return { 'rows': self.rows(), 'total': self.total(), 'dimensions': DIMENSIONS }
+
+    def rows(self) -> list:
+        """ Return the rows of the table of concepts, in the order of the tree of the map: each
+        topic, its concepts, and then the topics inside it, with their level (1 for the topics of
+        the map), as {'topic': True, 'code', 'name', 'level'} and {'topic': False, 'code', 'name',
+        'definition', 'level', 'weight', 'state'}, its texts in the language of the user """
+        rows = []
+        for topic in self.concept_map.walk():
+            rows.append({ 'topic': True, 'code': topic.code, 'level': topic.level,
+                'name': self.concept_map.text(topic.name, self.language) })
+            for code in topic.concepts:
+                concept = self.concept_map.concepts[code]
+                rows.append({ 'topic': False, 'code': code, 'level': topic.level,
+                    'name': self.concept_map.text(concept.name, self.language),
+                    'definition': self.concept_map.text(concept.definition, self.language),
+                    'weight': concept.weight, 'state': self.state(concept) })
+        return rows
+
+    def record(self, code: str) -> ConceptRecord:
+        """ Return the assessments of the concept of the given code, or an empty record """
+        return self.records.setdefault(code, ConceptRecord())
+
+    def state(self, concept: Concept) -> dict:
+        """ Return the state of the assessments of the concept for the page: their history in the
+        order of their dates, the levels of earlier assessments that count for the dimensions that
+        the last one has not recorded, with their time, and the achievement of the concept """
+        record = self.record(concept.code)
+        latest = record.latest()
+        return {
+            'concept': concept.code,
+            'history': [self.view(assessment) for assessment in record.assessments],
+            'inherited': { dimension: { 'level': level, 'time': assessment.created.isoformat() }
+                for dimension, (level, assessment) in record.last_levels().items()
+                if assessment is not latest },
+            'achievement': grade_view(record.achievement(self.scale)),
+        }
+
+    def view(self, assessment: ConceptAssessment) -> dict:
+        """ Return an assessment for the page: its id, its time, which the page shows in the time
+        zone of the browser, or in UTC without scripts, its levels, and its notes of NOTES """
+        created = assessment.created.astimezone(datetime.timezone.utc)
+        return { 'id': assessment.id, 'time': assessment.created.isoformat(),
+            'utc': created.strftime('%Y-%m-%d %H:%M UTC'),
+            **{ dimension: assessment.level(dimension) for dimension in DIMENSIONS },
+            **{ notes: getattr(assessment, notes) for notes in self.NOTES } }
+
+    def total(self) -> dict | None:
+        """ Return the grade of the concepts of the student, and of each dimension, for the last
+        row of the table, with two decimals, or None if the concepts of the map weigh nothing. It
+        is a gray 0 while no concept that weighs has levels, not a failure """
+        grade = concepts_grade(self.concept_map, self.records, self.scale)
+        attempted = self.concepts_attempted()
+        return grade and { name: grade_view(value, 2, attempted) for name, value in grade.items() }
+
+    def concepts_attempted(self) -> bool:
+        """ Return whether some concept of the map that weighs has levels """
+        return any(concept.weight > 0 and code in self.records
+            and self.records[code].achievement(self.scale) is not None
+            for code, concept in self.concept_map.concepts.items())

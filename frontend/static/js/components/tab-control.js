@@ -83,6 +83,16 @@ class TabControl extends HTMLElement {
     list.scrollTop += top - list.getBoundingClientRect().top - (list.clientHeight - height) / 2;
   }
 
+  // Selects the tab of the panel of the given id without telling the page, e.g. the one of the
+  // fragment of the URL, and returns whether the tab control has it
+  selectPanel(id) {
+    const index = this.panels.findIndex((panel) => panel.id === id);
+    if (index >= 0) {
+      this.selectedIndex = index;
+    }
+    return index >= 0;
+  }
+
   // Selects the tab at the index and tells the page with a change event
   select(index) {
     this.selectedIndex = index;
