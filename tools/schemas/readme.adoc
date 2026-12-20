@@ -149,6 +149,7 @@ The entries of the catalog have the fields of the table, whose statuses are the 
 |`image` |course |text |[blue]#supported# |Image at the left of the title of the course, relative to the root of the repo (e.g. `img/progra1.svg`), or a path of the site (`/img/logo2.svg`, the gavel of VygOJ, by default).
 |`banner` |course |text |[blue]#supported# |Wide image at the right of the card of the course and behind the summary of the course page, relative to the root of the repo.
 |`authors` |course |list of texts |[blue]#supported# |Authors of the course: their full names or emails, up to 32 texts of up to 120 characters.
+|`locales` |course |list of texts |[blue]#supported# |Natural languages of the texts of the course (its titles, statements, pages, and concept map), by their codes of two letters of ISO 639-1, the main one first, e.g. `[es, en]`: up to 8 different codes. The texts of its concept map are in these languages, and the ones that lack the language of the user are shown in the main one. Its pages mark its titles and statements with the main one (the `lang` attribute of HTML), for browsers and screen readers. The judge ignores a value that is not such a list, with a warning for the professor. Optional; its programming languages are `languages`.
 |`languages` |course, section, problem |list of texts |[blue]#supported# |Languages by extension or name, as `languages` in <<problem>>, which replace the ones of the course and of the outer sections: each problem gets the ones of them that it supports, or else all of them.
 |`contents` |course, section |list of objects |[blue]#supported# |Materials of the course or section, in their order.
 |`concept_map` |course |object |[blue]#supported# |The concepts that the students of the course learn, in a tree of topics, and the relations between them (<<concept_map>>, {issues}/228[#228]).
@@ -208,12 +209,13 @@ concurrency:
 
 The `concept_map` of a course ({issues}/228[#228]) has the concepts that its students learn, which its problems and pages cite by their code in `concepts`, and which the professor of a section assesses for each student. Its `topics` only order the concepts: each topic has its `name`, its `concepts`, and the `topics` inside it, after its concepts. Topics and concepts are objects by their code, in their order, and a code is written as the name of a material (`[A-Za-z0-9_+-]{1,64}`). A concept is in one topic, and its code is unique in the map; a topic and a concept may share a code.
 
-A concept is nothing (its code is its name), its name (the short form), or an object with its fields (the long form): `name`, `definition`, `synonyms`, and `weight` in the grade of the concepts of a student, 1 by default and up to 1000 (0 leaves it out). A name or definition is a text, the same in every language, or one per language by its code of two letters, e.g. `{es: Ciclo, en: Loop}`: users see the one of their language, or else the English one, or else the first one. Names have up to 200 characters, and definitions up to 2000. `synonyms` is a list of up to 32 names, or one list per language.
+A concept is nothing (its code is its name), its name (the short form), or an object with its fields (the long form): `name`, `definition`, `synonyms`, and `weight` in the grade of the concepts of a student, 1 by default and up to 1000 (0 leaves it out). A name or definition is a text, the same in every language, or one per language by its code of two letters, e.g. `{es: Ciclo, en: Loop}`: users see the one of their language, or else the one of the main locale of the course (the first one of its `locales`, or English without them), or else the first one. In a course with `locales`, the judge ignores the texts in other languages, with a warning for the professor. Names have up to 200 characters, and definitions up to 2000. `synonyms` is a list of up to 32 names, or one list per language.
 
 `relations` is a list of up to 4000 relations between two concepts of the map: `{from: a, type: is_a, to: b}` (b is more general than a) or `{from: a, type: depends_on, to: b}` (b is a prerequisite of a). The relations of a type must not make cycles. The map, its topics, and the long form of concepts take `notes` and `todo` too, which the judge ignores.
 
 [source,yaml]
 ----
+locales: [es, en]
 concept_map:
   topics:
     data_io:

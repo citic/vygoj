@@ -64,6 +64,9 @@ WARNING_TEXTS = {
     'invalid_file': lazy_gettext('%(file)s is not valid, so it was ignored: %(error)s'),
     'invalid_item_name': lazy_gettext('The question %(question)s was left out: the name '
         '%(name)s of an item must have up to 64 letters without accents, digits, _, +, or -'),
+    'invalid_locales': lazy_gettext('The configuration file of the course: ignored locales, which '
+        'must be a list of up to %(count)s different languages of the texts of the course, by '
+        'their codes of two letters, the main one first, e.g. [es, en]'),
     'invalid_name': lazy_gettext('The name %(name)s must have up to 64 letters without accents, '
         'digits, _, +, or -, so nobody can run the problem'),
     'invalid_number_field': lazy_gettext('The question %(question)s was left out: its field '
@@ -234,6 +237,9 @@ WARNING_TEXTS = {
         '%(number)s: the map has no concept %(concept)s'),
     'unknown_test': lazy_gettext('%(file)s: ignored %(test)s of tests: no input file of the tests '
         'folder has its numbers'),
+    'unknown_text_locale': lazy_gettext('The concept map: ignored the texts in %(language)s, the '
+        'first one in %(place)s: the languages of the texts must be locales of the course '
+        '(%(locales)s)'),
     'unmarked_options': lazy_gettext('The question %(question)s was left out: every option of '
         'its list must start with ( ) or (x), and every item of a checklist with [ ] or [x]'),
     'unnamed_items': lazy_gettext('The question %(question)s was left out: it has several '

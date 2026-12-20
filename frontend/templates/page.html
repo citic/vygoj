@@ -11,7 +11,7 @@
 {%- endif %}
         {#- The title of the page in the configuration file of the course, or else the one at the
             start of its content #}
-        <h2>{{ it.page.title or it.page.content_title or it.page.name }}</h2>
+        <h2{{ macros.content_lang(it.page.get_course()) }}>{{ it.page.title or it.page.content_title or it.page.name }}</h2>
 {%- if it.points > 0 %}
         {#- The points that the answers of the user earned, which question-form.js updates #}
         <p class="points" id="page_points" aria-live="polite">{{ _('%(earned)s/%(total)s points', earned=it.earned_points, total=it.points) }}</p>
@@ -33,7 +33,7 @@
 {%- endif %}
         {#- Written by the course authors and cleaned by the sanitizer (sanitize.py), in parts around
             the banks of questions, each one with the questions drawn for the user #}
-        <article class="statement">
+        <article class="statement"{{ macros.content_lang(it.page.get_course()) }}>
 {%- for part in it.page.content_parts %}
 {{-   part|safe }}
 {%-   if loop.index0 < it.banks|length %}

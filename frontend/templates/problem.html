@@ -23,7 +23,7 @@
         <button type="button" class="small quiet neutral material-symbols-outlined material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.problem.get_course().name, problem_name=it.problem.name) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Information') }}" aria-label="{{ _('Information of %(problem)s', problem=title) }}" hidden>info</button>
         {#- The title of the problem, or the one at the start of its statement, folds the statement #}
         <details class="description" open>
-          <summary><h2>{{ title }}</h2></summary>
+          <summary><h2{{ macros.content_lang(it.problem.get_course()) }}>{{ title }}</h2></summary>
 {%- if it.warnings %}
           {#- Only the professor of the course sees what the judge skipped of the problem folder #}
           <aside class="config_warnings" aria-label="{{ _('Problems of the configuration of this problem') }}">
@@ -34,7 +34,7 @@
             </ul>
           </aside>
 {%- endif %}
-          <div class="statement">{{ it.problem.statement|safe }}</div>
+          <div class="statement"{{ macros.content_lang(it.problem.get_course()) }}>{{ it.problem.statement|safe }}</div>
         </details>
         <details class="solution" open>
           <summary><h2>{{ _('Solution of %(name)s', name=it.review.student_name()) if it.review else _('Your solution') }}</h2></summary>

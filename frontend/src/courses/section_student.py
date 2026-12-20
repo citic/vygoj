@@ -14,7 +14,7 @@ from flask_babel import get_locale, gettext
 from activity_log import log_event
 from courses.concept_assessment import (DEFAULT_SCALE, DIMENSIONS, AssessmentScale,
     ConceptAssessment, ConceptRecord, check_fields, concepts_grade, grade_view)
-from courses.concept_map import Concept, ConceptMap, localized
+from courses.concept_map import Concept, ConceptMap
 from courses.course_controller import CourseController
 from courses.material_points import some_attempted, weighted_progress
 from courses.section_grade import part_weights, section_grade
@@ -54,12 +54,12 @@ class StudentConcepts:
         while pending:
             topic = pending.pop()
             rows.append({ 'topic': True, 'code': topic.code, 'level': topic.level,
-                'name': localized(topic.name, self.language) })
+                'name': self.concept_map.text(topic.name, self.language) })
             for code in topic.concepts:
                 concept = self.concept_map.concepts[code]
                 rows.append({ 'topic': False, 'code': code, 'level': topic.level,
-                    'name': localized(concept.name, self.language),
-                    'definition': localized(concept.definition, self.language),
+                    'name': self.concept_map.text(concept.name, self.language),
+                    'definition': self.concept_map.text(concept.definition, self.language),
                     'weight': concept.weight, 'state': self.state(concept) })
             pending.extend(reversed(topic.topics))
         return rows

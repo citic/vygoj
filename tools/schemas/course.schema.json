@@ -30,6 +30,14 @@
       "description": "Authors of the course: their full names or emails.",
       "$ref": "problem.schema.json#/$defs/names"
     },
+    "locales": {
+      "description": "Natural languages of the texts of the course (its statements, pages, and concept map), the main one first, e.g. [es, en]. The texts of the concept map are in these languages, and the ones that lack the language of the user are shown in the main one. Its programming languages are languages.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/locale" },
+      "minItems": 1,
+      "maxItems": 8,
+      "uniqueItems": true
+    },
     "languages": {
       "description": "Languages of the problems inside, by extension or name: a problem gets the ones that it supports, or else these ones. Materials without languages take the ones of the material that contains them.",
       "type": "array",
@@ -366,7 +374,7 @@
                   "type": "object",
                   "minProperties": 1,
                   "maxProperties": 8,
-                  "propertyNames": { "$ref": "#/$defs/language" },
+                  "propertyNames": { "$ref": "#/$defs/locale" },
                   "additionalProperties": { "$ref": "#/$defs/definition" }
                 }
               ]
@@ -379,7 +387,7 @@
                   "type": "object",
                   "minProperties": 1,
                   "maxProperties": 8,
-                  "propertyNames": { "$ref": "#/$defs/language" },
+                  "propertyNames": { "$ref": "#/$defs/locale" },
                   "additionalProperties": { "$ref": "#/$defs/synonym_list" }
                 }
               ]
@@ -410,13 +418,13 @@
           "type": "object",
           "minProperties": 1,
           "maxProperties": 8,
-          "propertyNames": { "$ref": "#/$defs/language" },
+          "propertyNames": { "$ref": "#/$defs/locale" },
           "additionalProperties": { "$ref": "#/$defs/map_name" }
         }
       ]
     },
-    "language": {
-      "description": "A language of the texts of the concept map, by its code of two letters of ISO 639-1, e.g. es or en.",
+    "locale": {
+      "description": "A natural language of the texts of the course, by its code of two letters of ISO 639-1, e.g. es or en.",
       "type": "string",
       "pattern": "^[a-z]{2}$"
     },

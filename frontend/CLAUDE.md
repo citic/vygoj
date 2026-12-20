@@ -62,15 +62,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `section_code_of()` gives the code for the activity log), and caches each version by name
     and commit, read from that commit of the clone (`CourseRepo.read_catalog()`), with its commit
     and repo in the `commit` and `repo` of the `vyg.Course`.
-  - `repo_course.py`: courses are in version control, and the database has the courses found in
-    the repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
+  - `repo_course.py`: courses are in version control, and the database has the courses found in the
+    repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
     hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
     turn the configuration file of a clone into rows after each clone or pull (see "Professor
-    repositories and courses" in `design/readme.adoc`). `parse_courses()` first checks the fields
-    that the entries of courses and sections set for their problems (`check_course_defaults()`),
-    and keeps their warnings in those materials (see "Fields for the problems of a course"). A
-    change of the fields of the catalog changes `tools/schemas/course.schema.json` too, and one
-    of its includes `tools/schemas/catalog.schema.json` (`tests/test_schemas.py`).
+    repositories and courses" in `design/readme.adoc`), with the `locales` of each course
+    (`read_locales()`: the natural languages of its texts, the main one first, which the
+    `content_lang()` macro of `macros.html` puts in the `lang` attribute of its titles and
+    statements; its programming languages are `languages`). `parse_courses()` first checks the
+    fields that the entries of courses and sections set for their problems
+    (`check_course_defaults()`), and keeps their warnings in those materials (see "Fields for the
+    problems of a course"). A change of the fields of the catalog changes
+    `tools/schemas/course.schema.json` too, and one of its includes
+    `tools/schemas/catalog.schema.json` (`tests/test_schemas.py`).
   - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
     duration, weeks, optional year, term, dates, institution, campus and its code, number,
     modality, enrollment methods and password hash, cost, and the commit that it shows),
@@ -118,13 +122,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `section_grade.py`: `section_grade()`, the grade of a student in a section: the grades of its
     parts (the progress in the activities and the grade of the concepts) weighed by
     `PART_WEIGHTS` (40 and 60), only the parts that the course has (`part_weights()`).
-  - `concept_map.py`: `read_concept_map()`, the concept map of a course (`concept_map` of its
-    entry in the catalog, #228): a `ConceptMap` with its tree of `Topic`, its `Concept` by code,
-    and its relations (`is_a`, `depends_on`), bounded and checked (cycles too), whose warnings
-    `parse_courses()` keeps in the course, in the `concept_map` of the `vyg.Course`; and the
-    concepts of problems and pages, the ones of their entry joined with the ones of their file
-    (`join_concepts()`, warned when the map lacks them) and their names in the language of the
-    user (`concept_names()`) (see "Concept maps" in `design/readme.adoc`).
+  - `concept_map.py`: `read_concept_map()`, the concept map of a course (`concept_map` of its entry
+    in the catalog, #228): a `ConceptMap` with its tree of `Topic`, its `Concept` by code, and its
+    relations (`is_a`, `depends_on`), bounded and checked (cycles too), its texts in the locales of
+    the course (`in_locales()`), shown in the language of the user or else in its main locale
+    (`text()`), whose warnings `parse_courses()` keeps in the course, in the `concept_map` of the
+    `vyg.Course`; and the concepts of problems and pages, the ones of their entry joined with the
+    ones of their file (`join_concepts()`, warned when the map lacks them) and their names in the
+    language of the user (`concept_names()`) (see "Concept maps" in `design/readme.adoc`).
   - `course_config.py`: `CourseConfig(ConfigFile)`, the file of the root of a repo with its
     courses, which may include the file of each course (`{"include": "courses/progra1.yaml"}`,
     paths relative to the root, one level, `MAX_INCLUDES` files and `MAX_SIZE` bytes in all); the

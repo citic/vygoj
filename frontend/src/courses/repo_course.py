@@ -15,7 +15,7 @@ identify courses by name. A course whose name another repo has already is skippe
 import datetime
 
 import vyg
-from courses.concept_map import read_concept_map
+from courses.concept_map import LANGUAGE_PATTERN, MAX_LANGUAGES, read_concept_map
 from db import db
 from problems.problem_config import check_defaults
 from repos.professor_repo import ProfessorRepo
@@ -101,22 +101,38 @@ def add_warnings(course: vyg.Course, warnings: list):
             material = material.contents[index]
         material.add_warning(code, params)
 
+def read_locales(value, course: vyg.Course) -> list:
+    """ Return the locales of the entry of a course in the catalog (an unchecked value): the
+    natural languages of its texts, up to MAX_LANGUAGES different codes of ISO 639-1, the main one
+    first, e.g. ['es', 'en'], or an empty list without them. A value that is not such a list is
+    ignored with a warning for the professor """
+    if value is None:
+        return []
+    if (isinstance(value, list) and 0 < len(value) <= MAX_LANGUAGES
+            and all(isinstance(code, str) and LANGUAGE_PATTERN.fullmatch(code) for code in value)
+            and len(set(value)) == len(value)):
+        return list(value)
+    course.add_warning('invalid_locales', {'count': MAX_LANGUAGES})
+    return []
+
 def parse_courses(catalog: dict, folder: str) -> tuple:
     """ Return the valid courses of the catalog of a repo (the object of its configuration file),
     with the files in the folder, as {name: vyg.Course}, and the number of courses that are not
     valid: their contents are not a valid tree of materials, or their names are not valid or
     repeated. The fields that the entries of the courses and sections set for their problems are
     checked first, and the invalid ones are removed from the catalog, with a warning for the
-    professor in the problems inside them, and so is the concept map of each course
-    (courses/concept_map.py) """
+    professor in the problems inside them, and so are the locales of each course (read_locales())
+    and its concept map (courses/concept_map.py), whose texts are in those locales """
     courses, invalid = {}, 0
     for contents in catalog.values():
         try:
             warnings = check_course_defaults(contents)
             course = vyg.Course(contents, folder)
             add_warnings(course, warnings)
-            # The warnings of the concept map stay in the course too, so its problems show them
-            course.concept_map = read_concept_map(contents.get('concept_map'))
+            # The warnings of the locales and the concept map stay in the course, so its problems
+            # show them
+            course.locales = read_locales(contents.get('locales'), course)
+            course.concept_map = read_concept_map(contents.get('concept_map'), course.locales)
             for code, params in course.concept_map.warnings:
                 course.add_warning(code, params)
         # Repos are written by professors, so any error of their contents skips the course, never

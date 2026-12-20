@@ -3,6 +3,7 @@ warnings of the parts that the judge skips, the concepts that problems and pages
 their entry in the catalog and their own files and checked against the map, and their names in the
 information panel. See "Concept maps" in design/readme.adoc """
 import json
+import re
 
 import pytest
 
@@ -274,3 +275,61 @@ def test_warnings_of_the_map(client, professor, admin, course_repo):
     client.login(admin)
     page = client.get('/problem/CI0112/sum')
     assert page.status_code == 200 and 'The concept map' not in page.text
+
+# Locales ------------------------------------------------------------------------------------------
+
+def test_texts_in_the_locales_of_the_course():
+    """ The texts of the map of a course with locales show in the language of the user, or else in
+    the main locale of the course, its first one; without locales, in English, or else in the first
+    language of the text. The texts in languages that are not locales of the course are ignored,
+    with a warning for the first one of each language, and a text without languages left is named
+    by its code """
+    with_locales = read_concept_map(MAP, ['es', 'en'])
+    assert not with_locales.warnings
+    assert with_locales.name('stdout', 'fr') == 'Salida estándar'
+    assert read_concept_map(MAP).name('stdout', 'fr') == 'Standard output'
+    only_spanish = read_concept_map(MAP, ['es'])
+    assert only_spanish.warnings == [('unknown_text_locale',
+        { 'language': 'en', 'place': 'io', 'locales': 'es' })]
+    assert only_spanish.name('stdout', 'en') == 'Salida estándar'
+    assert only_spanish.concepts['printf'].synonyms == { 'es': ['imprimir'] }
+    english = read_concept_map({ 'topics': { 'io': { 'concepts': {
+        'stdin': { 'en': 'Standard input' }, 'loop': { 'name': 'Loop',
+            'synonyms': { 'en': ['iteration'], 'fr': ['boucle'] } } } } } }, ['es'])
+    assert [params['language'] for _, params in english.warnings] == ['en', 'fr']
+    assert english.name('stdin', 'en') == 'stdin'
+    assert english.concepts['loop'].synonyms == []
+
+@pytest.mark.parametrize('value', ['es', [], ['es', 'es'], ['spa'], ['ES'], [None],
+    ['es', 'en', 'fr', 'de', 'it', 'pt', 'ca', 'gl', 'eu']])
+def test_invalid_locales(value):
+    """ Locales that are not a list of up to 8 different codes of two letters are ignored, with a
+    warning for the professor in the course """
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    catalog['progra1']['locales'] = value
+    courses, invalid = parse_courses(catalog, 'repo')
+    course = courses[support.SAMPLE_COURSE]
+    assert invalid == 0 and course.locales == []
+    assert [code for code, _ in course.get_warnings()] == ['invalid_locales']
+
+@needs_asciidoctor
+def test_language_of_the_contents(client, professor, course_repo):
+    """ The titles and statements of the problems and pages of a course with locales, the title of
+    its course page, and the title and description of its card in the home page are marked with
+    its main locale, for browsers and assistive technologies; the ones of a course without locales
+    are not """
+    client.login(professor)
+    for locales, mark in ((None, ''), (['es', 'en'], ' lang="?es"?')):
+        catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+        catalog['progra1']['locales'] = locales
+        course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
+        problem = client.get('/problem/CI0112/sum').text
+        assert re.search(rf'<summary><h2{mark}>Sum of two numbers</h2>', problem)
+        assert re.search(rf'<div class="?statement"?{mark}>', problem)
+        page = client.get('/page/CI0112/cursors').text
+        assert re.search(rf'<h2{mark}>Files and cursors</h2>', page)
+        assert re.search(rf'<article class="?statement"?{mark}>', page)
+        assert re.search(rf'<h2{mark}>Programming I</h2>', client.get('/course/CI0112').text)
+        home = client.get('/').text
+        assert re.search(rf'<span class="?course_title"?{mark}>Programming I</span>', home)
+        assert re.search(rf'<p class="?description"?{mark}>Introduction to programming', home)

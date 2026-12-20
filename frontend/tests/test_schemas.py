@@ -264,7 +264,7 @@ def test_names_of_materials():
     assert COURSE_SCHEMA['$defs']['name']['pattern'] == f'^{NAME_PATTERN.pattern}$'
 
 def test_concept_maps():
-    """ The schema bounds the concept map of a course as the judge (#228) """
+    """ The schema bounds the concept map and the locales of a course as the judge (#228) """
     definitions = COURSE_SCHEMA['$defs']
     assert definitions['relation']['properties']['type']['enum'] == list(concept_map.RELATION_TYPES)
     assert definitions['relation']['required'] == list(concept_map.RELATION_FIELDS)
@@ -273,7 +273,8 @@ def test_concept_maps():
     assert definitions['map_name']['maxLength'] == concept_map.MAX_NAME_LENGTH
     assert definitions['definition']['maxLength'] == concept_map.MAX_DEFINITION_LENGTH
     assert definitions['synonym_list']['maxItems'] == concept_map.MAX_SYNONYMS
-    assert definitions['language']['pattern'] == f'^{concept_map.LANGUAGE_PATTERN.pattern}$'
+    assert definitions['locale']['pattern'] == f'^{concept_map.LANGUAGE_PATTERN.pattern}$'
+    assert COURSE_SCHEMA['properties']['locales']['maxItems'] == concept_map.MAX_LANGUAGES
     assert definitions['localized_name']['oneOf'][1]['maxProperties'] == concept_map.MAX_LANGUAGES
     long_form = definitions['concept']['oneOf'][2]['properties']
     assert long_form['weight']['maximum'] == concept_map.MAX_WEIGHT
@@ -302,6 +303,7 @@ VALID_COURSES = [
     course_with({ 'type': 'problem', 'folder': 'sum', 'concepts': ['stdin', 'printf'] },
         { 'type': 'page', 'file': 'io.adoc', 'concepts': ['stdout'] }, concept_map=CONCEPT_MAP),
     course_with(concept_map={}),
+    course_with(locales=['es', 'en'], concept_map=CONCEPT_MAP),
     course_with({ 'type': 'section', 'folder': '5.1-concurrency', 'tools': ['helgrind', 'lint'],
         'min_threads': 2, 'contents': [{ 'type': 'problem', 'folder': 'philosophers' }] },
         tools=['lint'], tests={ 'default': { 'points': 10 } }),
@@ -354,6 +356,10 @@ def test_valid_courses(course):
     course_with({ 'type': 'page', 'name': 'intro' }),
     course_with({ 'type': 'page', 'file': 'intro.adoc', 'max_duration': 2.0 }),
     course_with({ 'type': 'page', 'file': 'intro.adoc', 'concepts': 'stdin' }),
+    course_with(locales='es'),
+    course_with(locales=[]),
+    course_with(locales=['es', 'es']),
+    course_with(locales=['spa']),
     course_with(concept_map=[]),
     course_with(concept_map={ 'concepts': { 'loop': 'Loop' } }),
     course_with(concept_map={ 'topics': { 'loops': { 'concept': { 'loop': 'Loop' } } } }),

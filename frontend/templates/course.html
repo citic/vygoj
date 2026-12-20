@@ -58,7 +58,7 @@
             <img class="banner" src="{{ it.course.file_url(it.course.banner) }}" alt="">
 {%- endif %}
             <img class="picture" src="{{ it.course.file_url(it.course.image) }}" data-fallback="/img/logo2.svg" alt="" width="64" height="60">
-            <h2>{{ it.course.title }}</h2>
+            <h2{{ macros.content_lang(it.course) }}>{{ it.course.title }}</h2>
             <dl>
               <dt>{{ _('Code') }}</dt>
               <dd>{{ it.course.name }}</dd>

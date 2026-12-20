@@ -19,7 +19,9 @@ concept_map, e.g. in YAML:
 
 Topics only order the concepts. Problems and pages cite concepts by their code, the key of each one
 in concepts (join_concepts()), and the professor of a section assesses them. Texts are a string,
-the same in every language, or one per language (localized()). The catalog is written by hand, so
+the same in every language, or one per language, in the locales of the course if it has them,
+whose first one is the language of the texts that lack the one of the user (localized(),
+ConceptMap.text()). The catalog is written by hand, so
 read_concept_map() checks the map: what is not valid is skipped with a warning for the professor
 (content/material_warnings.py), which the problems of the course show, and the map is bounded, so
 a mistake never breaks the course. See "Concept maps" in design/readme.adoc """
@@ -52,9 +54,10 @@ MAX_WARNINGS = 20
 MAX_ATTRIBUTE_LENGTH = 4096
 # Most similar concepts that the warning about an unknown one suggests, and how similar they are
 SIMILAR_CUTOFF = 0.6
-# Languages of the texts, two letters of ISO 639-1, e.g. es or en, as the languages of the interface
-# (users.py), so a mistake in a field, e.g. nam: for name:, is not a language, and the one of a
-# text that does not have the language of the user, DEFAULT_LANGUAGE of users.py
+# Languages of the texts and the locales of courses, two letters of ISO 639-1, e.g. es or en, as the
+# languages of the interface (users.py), so a mistake in a field, e.g. nam: for name:, is not a
+# language; and the one of a text that does not have the language of the user in a course without
+# locales, DEFAULT_LANGUAGE of users.py
 LANGUAGE_PATTERN = re.compile(r'[a-z]{2}')
 FALLBACK_LANGUAGE = 'en'
 # Kinds of the relations between concepts: A is_a B (B is more general than A), and A depends_on B
@@ -110,12 +113,13 @@ def check_weight(value) -> int | float:
         raise ValueError(value)
     return value
 
-def localized(text: str | dict, language: str) -> str:
-    """ Return a text of the map in the given language (e.g. es), or else in FALLBACK_LANGUAGE, or
-    else in the first language that it has. A string is the same in every language """
+def localized(text: str | dict, language: str, fallback: str = FALLBACK_LANGUAGE) -> str:
+    """ Return a text of the map in the given language (e.g. es), or else in the fallback one (the
+    main locale of the course), or else in the first language that it has. A string is the same in
+    every language """
     if isinstance(text, str):
         return text
-    return text.get(language) or text.get(FALLBACK_LANGUAGE) or next(iter(text.values()))
+    return text.get(language) or text.get(fallback) or next(iter(text.values()))
 
 @dataclasses.dataclass
 class Concept:
@@ -144,7 +148,12 @@ class ConceptMap:
     (read_concept_map()), with the warnings of the parts that it skipped. A course without a map
     has an empty one """
 
-    def __init__(self):
+    def __init__(self, locales: list = ()):
+        """ An empty map of a course with the given locales (none: any language) """
+        # Languages of the texts of the course, the main one first, which is the language of the
+        # texts that lack the one of the user (FALLBACK_LANGUAGE without them), str[]
+        self.locales = list(locales)
+        self.fallback = self.locales[0] if self.locales else FALLBACK_LANGUAGE
         # Topics of the first level, in their order, Topic[]
         self.topics = []
         # Concepts by their code, in the order of the tree: the concepts of each topic before the
@@ -160,12 +169,34 @@ class ConceptMap:
         self._hidden_warnings = 0
         self._given = set()
         self._topic_count = 0
+        # Languages of texts that are not locales of the course, warned once each
+        self._unknown_locales = set()
+
+    def text(self, text: str | dict, language: str) -> str:
+        """ Return a text of the map in the given language, or else in the main locale of the
+        course (localized()) """
+        return localized(text, language, self.fallback)
 
     def name(self, code: str, language: str) -> str:
         """ Return the name of the concept of the given code in the language, or the code if the
         map does not have it """
         concept = self.concepts.get(code)
-        return localized(concept.name, language) if concept else code
+        return self.text(concept.name, language) if concept else code
+
+    def in_locales(self, value, place: str):
+        """ Return a text or the synonyms of a topic or concept of the given place without the
+        languages that are not locales of the course, with a warning for the first text of each
+        one, or None if no language is left. A value that is the same in every language, or one of
+        a course without locales, stays as it is """
+        if not isinstance(value, dict) or not self.locales:
+            return value
+        for language in value:
+            if language not in self.locales and language not in self._unknown_locales:
+                self._unknown_locales.add(language)
+                self.warn('unknown_text_locale', language=language, place=place,
+                    locales=', '.join(self.locales))
+        return { language: text for language, text in value.items()
+            if language in self.locales } or None
 
     def warn(self, warning: str, /, *, once: bool = False, **params):
         """ Keep the warning of the given code and parameters for the professor, or count it
@@ -206,10 +237,11 @@ class ConceptMap:
         if data.get(field) is None:
             return None
         try:
-            return check_text(data[field], max_length)
+            text = check_text(data[field], max_length)
         except ValueError:
             self.warn('invalid_concept_map_field', place=place, field=field, kind='map_text')
             return None
+        return self.in_locales(text, place)
 
     def read_topics(self, value, place: str, level: int) -> list:
         """ Return the topics of the given object, by their code, inside the topic of the given
@@ -290,6 +322,7 @@ class ConceptMap:
                 except ValueError:
                     self.warn('invalid_concept_map_field', place=code, field=field,
                         kind=f'map_{field}')
+        concept.synonyms = self.in_locales(concept.synonyms, code) or []
         return concept
 
     def read_relations(self, value):
@@ -349,11 +382,11 @@ class ConceptMap:
             text = ', '.join(shown[:10]) + (', ...' if len(shown) > 10 else '')
             self.warn('relation_cycle', type=kind, concepts=text)
 
-def read_concept_map(value) -> ConceptMap:
-    """ Return the concept map of the concept_map of the entry of a course in the catalog, with
-    the warnings of what it skipped: an empty map without it, or with a value that is not an
-    object """
-    concept_map = ConceptMap()
+def read_concept_map(value, locales: list = ()) -> ConceptMap:
+    """ Return the concept map of the concept_map of the entry of a course in the catalog, whose
+    texts are in the given locales of the course (none: any language), with the warnings of what it
+    skipped: an empty map without it, or with a value that is not an object """
+    concept_map = ConceptMap(locales)
     if value is not None:
         if isinstance(value, dict):
             concept_map.read(value)

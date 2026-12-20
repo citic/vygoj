@@ -2389,6 +2389,16 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The concept map: ignored the texts in %(language)s, the first one in "
+"%(place)s: the languages of the texts must be locales of the course "
+"(%(locales)s)"
+msgstr ""
+"El mapa conceptual: se ignoraron los textos en %(language)s, el primero "
+"en %(place)s: los idiomas de los textos deben ser locales del curso "
+"(%(locales)s)"
+
+#, python-format
+msgid ""
 "The concept map: the relations %(type)s make a cycle among the concepts "
 "%(concepts)s, e.g. a %(type)s b and b %(type)s a: remove one of them"
 msgstr ""
@@ -2402,6 +2412,16 @@ msgid ""
 msgstr ""
 "El archivo de configuración del curso: se ignoró concept_map, que debe "
 "ser un objeto con topics y relations"
+
+#, python-format
+msgid ""
+"The configuration file of the course: ignored locales, which must be a "
+"list of up to %(count)s different languages of the texts of the course, "
+"by their codes of two letters, the main one first, e.g. [es, en]"
+msgstr ""
+"El archivo de configuración del curso: se ignoró locales, que debe ser "
+"una lista de hasta %(count)s idiomas distintos de los textos del curso, "
+"por sus códigos de dos letras, el principal primero, p. ej. [es, en]"
 
 #, python-format
 msgid ""

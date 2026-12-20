@@ -1,3 +1,7 @@
+{#- The lang attribute of an element with the texts of the authors of a course: the main locale of
+    the course (its first one), or nothing if the course has no locales #}
+{%- macro content_lang(course) %}{% if course and course.locales %} lang="{{ course.locales[0] }}"{% endif %}{% endmacro %}
+
 {#- Tab of a list of courses of the home page, with the number of its courses, in the tab control
     of the lists. name is the id of its panel (course_panel) #}
 {%- macro course_tab(name, title, entries, selected) %}
@@ -42,8 +46,8 @@
                       <img class="banner" src="{{ course.file_url(course.banner) }}" alt="">
 {%- endif %}
                       <img class="picture" src="{{ course.file_url(course.image) }}" data-fallback="/img/logo2.svg" alt="" width="64" height="60">
-                      <h3><span class="code">{{ course.name }}</span> {{ course.title }}</h3>
-                      <p class="description">{{ course.description }}</p>
+                      <h3><span class="code">{{ course.name }}</span> <span class="course_title"{{ content_lang(course) }}>{{ course.title }}</span></h3>
+                      <p class="description"{{ content_lang(course) }}>{{ course.description }}</p>
                       <ul class="facts">
 {%- if course.authors %}
                         <li class="instructors"><span class="symbol material-symbols-outlined" aria-hidden="true">person</span>
