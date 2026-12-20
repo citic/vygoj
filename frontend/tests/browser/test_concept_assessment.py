@@ -5,7 +5,8 @@ student in the section change; the notes save themselves when the field is left;
 assessment closes, [+] opens a new one, which shows the levels of the earlier one as placeholders,
 and the dates of the history show the earlier assessment, read only; the definition of a concept
 shows below its name when it is clicked; the headers stick to the window; and the search filters
-the concepts. The server side is in test_concept_assessment.py """
+the concepts. The Concepts tab of the page of the section shows the achievement of its students.
+The server side is in test_concept_assessment.py """
 import re
 
 import pytest
@@ -139,3 +140,43 @@ def test_new_assessments(page: Page, row: Locator):
     expect(fields['explains']).to_be_enabled()
     assert assessments() == [('addition', 3, None, None, 'Use examples'),
         ('addition', 1, None, None, '')]
+
+def test_concepts_of_the_section(page: Page, row: Locator, student):
+    """ The page of a student links back to the Concepts tab of the page of the section: a table of
+    the topics and concepts of the course in the rows, and the students in the columns, with the
+    achievement of each concept, the grade of each topic and of the concepts of each student
+    weighed by the weights of the concepts ((56.67 × 1) / 4 = 14.17), and the averages of the
+    students assessed. The names of the students link to their pages, and the search filters the
+    concepts (concept:) and the students """
+    fields = fields_of(row)
+    fields['explains'].click()
+    page.keyboard.type('32')
+    expect(page.locator('#save_status')).to_have_text('Saved')
+    student_url = page.url
+    page.locator('.breadcrumbs a', has_text='2026b00001').click()
+    page.wait_for_url('**/section/*#concepts')
+    expect(page.locator('#concepts')).to_be_visible()
+    expect(page.locator('#activities')).to_be_hidden()
+    table = page.locator('#concepts_table')
+    expect(table).to_have_attribute('data-rows', 'contents')
+    rows = table.locator('tbody tr')
+    expect(rows.locator('th')).to_have_text(['Basics', 'Addition', 'Output', 'files', 'Cursor'])
+    expect(rows.nth(0).locator('td')).to_have_text(['14', '14.17'])
+    expect(rows.nth(1).locator('td')).to_have_text(['57', '56.67'])
+    expect(rows.nth(2).locator('td')).to_have_text(['', ''])
+    expect(rows.nth(1).locator('td').first).to_have_attribute('data-grade-level', 'failed')
+    expect(table.locator('tfoot th')).to_have_text('Grade')
+    expect(table.locator('tfoot td')).to_have_text(['14.17', '14.17'])
+    expect(table.locator('thead th.average')).to_have_text('Average')
+    # The concepts have no reviews: only the names of the students are links
+    expect(table.locator('td a')).to_have_count(0)
+    search = page.locator('#concepts input[type="search"]')
+    search.fill('concept:outp')
+    expect(rows.filter(visible=True).locator('th')).to_have_text(['Basics', 'Output'])
+    search.fill('concept:ann')
+    expect(page.locator('#concepts_empty')).to_be_visible()
+    search.fill(student.username)
+    expect(rows.filter(visible=True)).to_have_count(5)
+    table.locator('thead a.label').first.click()
+    page.wait_for_url(student_url)
+    expect(row.locator('.achievement')).to_have_text('57%')

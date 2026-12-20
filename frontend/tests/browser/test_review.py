@@ -37,7 +37,7 @@ def test_review_of_a_solution(page: Page, professor, student, section_id, backen
     and the middle link returns to the progress of the section """
     log_in(page, professor)
     page.goto(f'/section/{section_id}')
-    link = page.locator('#progress_table tbody tr').nth(1).locator('td a')
+    link = page.locator('#activities_table tbody tr').nth(1).locator('td a')
     expect(link).to_have_text('100')
     link.click()
     url = f'/section/{section_id}/student/{student.id}/problem/sum'
@@ -65,8 +65,8 @@ def test_review_of_a_solution(page: Page, professor, student, section_id, backen
     page.wait_for_url(f'**/section/{section_id}/student/{student.id}/problem/echo')
     expect(page.locator('.review_notice')).to_be_visible()
     page.locator('.materials a[title="Return to the progress of the section"]').click()
-    page.wait_for_url(f'**/section/{section_id}#students')
-    expect(page.locator('#progress_table')).to_be_visible()
+    page.wait_for_url(f'**/section/{section_id}#activities')
+    expect(page.locator('#activities_table')).to_be_visible()
 
 @needs_asciidoctor
 def test_answer_keys_of_a_review(page: Page, client, professor, student, course_repo):

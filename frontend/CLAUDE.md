@@ -82,18 +82,21 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     solutions of its students, and `Enrollment` (`enrollments`: one section per course and user).
   - `section_controller.py`: `SectionForm` and `SectionController`, the form where professors
     offer a course in new sections (several numbers at once), the page of a section for its
-    professor (`templates/section.html`), with the progress of its students and its form in two
-    tabs (`static/js/section/section-page.js` and `section.js`; the fields of the code of a
-    section with students are read only), the update of a section to the last pull, confirmed
+    professor (`templates/section.html`), with the progress of its students in the activities
+    and in the concepts and its form in three tabs (`static/js/section/section-page.js` and
+    `section.js`; the fields of the code of a section with students are read only), the update of a section to the last pull, confirmed
     first when the changes of its pages affect answers of its students
     (`templates/section_update.html`, `pages/page_changes.py`), which goes back to the home page
     or to the page of the section (`return_to=section`), and the enrollment in open
     sections (from their start date, password limited as logins).
   - `section_progress.py`: `section_progress()`, the progress of the students of a section that
-    its page shows: the units and graded materials of the version of the course of the section,
-    numbered as the course page (`graded_contents()`), and its students with their ids and
-    grades, which `static/js/section/progress-table.js` shows in a table, the grades as links to
-    their reviews (see "Page of a section" in `design/readme.adoc`).
+    the Activities and Concepts tabs of its page show: the units and graded materials of the
+    version of the course of the section, numbered as the course page (`graded_contents()`), or
+    the topics and concepts of its concept map (`concept_contents()`), and its students with
+    their ids and grades (`activity_progress()`) or the achievement of their concepts
+    (`concept_progress()`), which `static/js/section/progress-table.js` shows in a table each,
+    the grades of the activities as links to their reviews, and the names of the students as
+    links to their pages (see "Page of a section" in `design/readme.adoc`).
   - `student_review.py`: `StudentReview` and `ReviewController`, the review of a student of a
     section by its professor, from the links of the grades of the table of its progress
     (`/section/<id>/student/<user_id>/problem/<name>` and `.../page/<name>`, with the subpaths of

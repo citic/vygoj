@@ -368,6 +368,9 @@ msgstr "Cuentas"
 msgid "Achievement"
 msgstr "Logro"
 
+msgid "Achievement of the students in the concepts of the course"
+msgstr "Logro de los estudiantes en los conceptos del curso"
+
 msgid "Achieves it with little help"
 msgstr "Lo logra con poca ayuda"
 
@@ -532,8 +535,11 @@ msgstr "Cursos disponibles"
 msgid "Average"
 msgstr "Promedio"
 
-msgid "Average of the students who attempted each content"
-msgstr "Promedio de los estudiantes que intentaron cada contenido"
+msgid "Average of the students assessed in each concept"
+msgstr "Promedio de los estudiantes evaluados en cada concepto"
+
+msgid "Average of the students who attempted each activity"
+msgstr "Promedio de los estudiantes que intentaron cada actividad"
 
 msgid "Average time"
 msgstr "Tiempo promedio"
@@ -1022,6 +1028,9 @@ msgstr "Filtrar, p. ej. ciclo"
 msgid "Filter, e.g. student:ana or activity:2.3"
 msgstr "Filtrar, p. ej. student:ana o activity:2.3"
 
+msgid "Filter, e.g. student:ana or concept:loop"
+msgstr "Filtrar, p. ej. student:ana o concept:loop"
+
 msgid "Font"
 msgstr "Tipografía"
 
@@ -1079,6 +1088,13 @@ msgstr "Calificación"
 #, python-format
 msgid "Grade in the section, which weighs %(weights)s"
 msgstr "Calificación en el grupo, que pondera %(weights)s"
+
+msgid ""
+"Grade of each student in the concepts: the achievement of every concept "
+"of the course, weighed by its weight"
+msgstr ""
+"Calificación de cada estudiante en los conceptos: el logro de cada "
+"concepto del curso, ponderado por su peso"
 
 msgid "Grade of the student in this problem"
 msgstr "Calificación del estudiante en este problema"
@@ -1969,8 +1985,11 @@ msgstr ""
 msgid "Show"
 msgstr "Mostrar"
 
-msgid "Show the contents in the rows"
-msgstr "Mostrar los contenidos en las filas"
+msgid "Show the activities in the rows"
+msgstr "Mostrar las actividades en las filas"
+
+msgid "Show the concepts in the rows"
+msgstr "Mostrar los conceptos en las filas"
 
 msgid "Show the last version of the course"
 msgstr "Mostrar la última versión del curso"
@@ -4279,4 +4298,10 @@ msgstr ""
 
 #~ msgid "This computer will stay logged in."
 #~ msgstr "Esta computadora mantendrá la sesión abierta."
+
+#~ msgid "Average of the students who attempted each content"
+#~ msgstr "Promedio de los estudiantes que intentaron cada contenido"
+
+#~ msgid "Show the contents in the rows"
+#~ msgstr "Mostrar los contenidos en las filas"
 

@@ -510,7 +510,7 @@ def taught_section(student, make_user) -> int:
 
 def test_section_page_from_the_home_page(page: Page, professor, student, make_user,
         course_repo):
-    """ A row of a taught section of the home page opens the Students tab of the page of the
+    """ A row of a taught section of the home page opens the Activities tab of the page of the
     section, and its Edit icon the Settings tab. The tab that the professor chooses goes to the
     URL """
     assert course_repo
@@ -521,17 +521,17 @@ def test_section_page_from_the_home_page(page: Page, professor, student, make_us
     # The link of the row covers its cells, so the click on the period goes to the link
     row.locator('.period').click(force=True)
     page.wait_for_url(f'**/section/{section_id}')
-    expect(page.locator('#students')).to_be_visible()
+    expect(page.locator('#activities')).to_be_visible()
     expect(page.locator('#settings')).to_be_hidden()
-    expect(page.locator('#students_tab .count')).to_have_text('2')
+    expect(page.locator('.student_count')).to_have_text('Students: 2')
     page.go_back()
     row.locator('.edit').click()
     page.wait_for_url(f'**/section/{section_id}#settings')
     expect(page.locator('#settings #section_form')).to_be_visible()
-    expect(page.locator('#students')).to_be_hidden()
-    page.click('#students_tab')
-    expect(page.locator('#students')).to_be_visible()
-    assert page.url.endswith(f'/section/{section_id}#students')
+    expect(page.locator('#activities')).to_be_hidden()
+    page.click('#activities_tab')
+    expect(page.locator('#activities')).to_be_visible()
+    assert page.url.endswith(f'/section/{section_id}#activities')
 
 def test_progress_of_the_students_of_a_section(page: Page, professor, student, make_user,
         course_repo):
@@ -539,7 +539,8 @@ def test_progress_of_the_students_of_a_section(page: Page, professor, student, m
     the students, with the grades in the colors of their levels, empty where a student has not
     attempted an activity; the unit and the total weigh the grades by points, the total is the
     points earned of all the points, not the average of the grades, and the averages count only
-    the students who attempted each content. The totals and averages have two decimals:
+    the students who attempted each content, and the names of the students link to their pages.
+    The totals and averages have two decimals:
     (57.5 × 3 + 100) / 4 = 68.125 for ann, 75 for bob, 71.5625 in average, and 100 for picture,
     which only ann attempted.
     Lines separate every column. The first and last rows share the background of the headers,
@@ -548,10 +549,13 @@ def test_progress_of_the_students_of_a_section(page: Page, professor, student, m
     section_id = taught_section(student, make_user)
     log_in(page, professor)
     page.goto(f'/section/{section_id}')
-    table = page.locator('#progress_table')
+    table = page.locator('#activities_table')
     expect(table).to_have_attribute('data-rows', 'contents')
-    # The columns are as wide as the longest username: the full name shows where it fits
+    # The columns are as wide as the longest username: the full name shows where it fits. The
+    # names link to the pages of the students
     expect(table.locator('thead th[scope="col"] .label')).to_have_text(['Ann', 'bob'])
+    expect(table.locator('thead th[scope="col"] a.label').first).to_have_attribute('href',
+        f'/section/{section_id}/student/{student.id}')
     rows = table.locator('tbody tr')
     expect(rows.locator('th')).to_have_text(['1 Introduction', '1.1 Sum of two numbers',
         '1.3 Picture'])
@@ -585,7 +589,7 @@ def test_progress_of_students_without_attempts(page: Page, professor, student, m
     support.enroll(app, make_user('carl'), section_id)
     log_in(page, professor)
     page.goto(f'/section/{section_id}')
-    table = page.locator('#progress_table')
+    table = page.locator('#activities_table')
     expect(table).to_have_attribute('data-rows', 'contents')
     rows = table.locator('tbody tr')
     expect(rows.nth(0).locator('td')).to_have_text(['68', '75', '', '71.56'])
@@ -608,9 +612,9 @@ def test_the_page_scrolls_the_progress_of_a_section(page: Page, professor, stude
     section_id = taught_section(student, make_user)
     log_in(page, professor)
     page.goto(f'/section/{section_id}')
-    table = page.locator('#progress_table')
+    table = page.locator('#activities_table')
     expect(table.locator('tfoot td').first).to_have_text('68.13')
-    frame = page.locator('#progress_frame')
+    frame = page.locator('#activities_frame')
     assert frame.evaluate('(frame) => frame.scrollHeight <= frame.clientHeight')
     # A window that ends below the headers of the columns, above the last row, which sticks to
     # its bottom
@@ -636,9 +640,9 @@ def test_a_wide_progress_of_a_section_scrolls_sideways(page: Page, professor, st
     log_in(page, professor)
     page.set_viewport_size({ 'width': 420, 'height': 120 })
     page.goto(f'/section/{section_id}')
-    table = page.locator('#progress_table')
-    frame = page.locator('#progress_frame')
-    expect(page.locator('#progress_frame[data-wide]')).to_have_count(1)
+    table = page.locator('#activities_table')
+    frame = page.locator('#activities_frame')
+    expect(page.locator('#activities_frame[data-wide]')).to_have_count(1)
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
     frame.evaluate('(frame) => { frame.scrollLeft = frame.scrollWidth; }')
     assert frame.evaluate('(frame) => frame.scrollLeft') > 0
@@ -649,7 +653,7 @@ def test_a_wide_progress_of_a_section_scrolls_sideways(page: Page, professor, st
     assert page.evaluate('window.scrollY') == top + 40
     assert abs(table.locator('thead th').first.bounding_box()['y']) <= 1
     page.set_viewport_size({ 'width': 1280, 'height': 720 })
-    expect(page.locator('#progress_frame[data-wide]')).to_have_count(0)
+    expect(page.locator('#activities_frame[data-wide]')).to_have_count(0)
 
 def test_transpose_and_filter_the_progress_of_a_section(page: Page, professor, student,
         make_user, course_repo):
@@ -661,7 +665,7 @@ def test_transpose_and_filter_the_progress_of_a_section(page: Page, professor, s
     section_id = taught_section(student, make_user)
     log_in(page, professor)
     page.goto(f'/section/{section_id}')
-    table = page.locator('#progress_table')
+    table = page.locator('#activities_table')
     table.locator('.transpose').click()
     expect(table).to_have_attribute('data-rows', 'students')
     expect(table.locator('.transpose')).to_be_focused()
@@ -678,7 +682,7 @@ def test_transpose_and_filter_the_progress_of_a_section(page: Page, professor, s
     expect(labels.nth(1)).to_have_text('1.1 Sum of two numbers')
     page.keyboard.press('Home')
     expect(labels.nth(1)).to_have_text('1.1')
-    search = page.locator('#students input[type="search"]')
+    search = page.locator('#activities input[type="search"]')
     rows = table.locator('tbody tr')
     search.fill('bob')
     expect(rows.filter(visible=True).locator('th')).to_have_text(['Bob Brown'])
@@ -687,8 +691,8 @@ def test_transpose_and_filter_the_progress_of_a_section(page: Page, professor, s
     expect(rows.filter(visible=True)).to_have_count(2)
     expect(labels.filter(visible=True)).to_have_text(['1', '1.3'])
     search.fill('activity:ann')
-    expect(page.locator('#progress_empty')).to_be_visible()
-    expect(page.locator('#progress_frame')).to_be_hidden()
+    expect(page.locator('#activities_empty')).to_be_visible()
+    expect(page.locator('#activities_frame')).to_be_hidden()
     search.fill('student:ann 1.1')
     expect(rows.filter(visible=True).locator('th')).to_have_text(['Ann'])
     expect(labels.filter(visible=True)).to_have_text(['1', '1.1'])

@@ -4,15 +4,18 @@ achievement of a concept, which counts the last level of each dimension, and the
 concepts of a student; the grade of a student in a section (src/courses/section_grade.py); the
 page of a student with the concepts of the sample course and the grade of the student, who may
 open it, the saves of its levels and notes, the lock of an assessment after its minutes without
-changes, the new assessments, and the activity log. The page in a browser is in
-browser/test_concept_assessment.py """
+changes, the new assessments, and the activity log; and the Concepts tab of the page of a section
+(src/courses/section_progress.py). The pages in a browser are in browser/test_concept_assessment.py
+"""
 import datetime
+import json
 import re
 
 import pytest
 
 import conftest
 import support
+from test_courses import section_progress
 from courses.concept_assessment import (DEFAULT_SCALE, MAX_NOTES_LENGTH, AssessmentScale,
     ConceptAssessment, ConceptRecord, check_fields, concepts_grade, grade_text, now)
 from courses.concept_map import read_concept_map
@@ -263,3 +266,55 @@ def test_lock_and_new_assessments(client, student_page):
     assert list(state['inherited']) == ['applies']
     assert len(client.post(f'{url}/new').get_json()['state']['history']) == 2
     assert assessments() == [('addition', 3, 2, None, ''), ('addition', 1, None, None, '')]
+
+# Concepts of a section ----------------------------------------------------------------------------
+
+def test_concepts_of_a_section(client, student_page, student, make_user):
+    """ The Concepts tab of the page of a section has the topics and concepts of the map of the
+    course in the order of its tree, with their levels and the weights of the concepts, and the
+    students of the section with the achievement of the concepts that have levels, also in an
+    earlier assessment, by their code; the page of a student links back to that tab. Only the
+    students of the section count, and only in their own section """
+    section_page = student_page.split('/student/')[0]
+    zoe = make_user('zoe', fullname='Albert Zoe')
+    support.enroll(app, zoe, int(section_page.rsplit('/', 1)[1]))
+    client.post_json(f'{student_page}/concept/addition', { 'explains': 3, 'applies': 2 })
+    age_assessments(DEFAULT_SCALE.lock_minutes)
+    client.post(f'{student_page}/concept/addition/new')
+    client.post_json(f'{student_page}/concept/addition', { 'explains': 1 })
+    client.post_json(f'{student_page}/concept/output', { 'student_notes': 'Soon' })
+    with app.app_context():
+        db.session.add(ConceptAssessment(user_id=zoe.id, course=support.SAMPLE_COURSE,
+            section_code='2025b00001', concept_code='output', created=now(), updated=now(),
+            explains=3))
+        db.session.commit()
+    response = client.get(section_page)
+    assert re.search(r'id="?concepts_tab', response.text)
+    progress = section_progress(response, 'concepts')
+    assert progress['contents'] == [
+        { 'code': 'basics', 'title': 'Basics', 'type': 'topic', 'level': 1 },
+        { 'code': 'addition', 'title': 'Addition', 'type': 'concept', 'level': 2, 'weight': 1 },
+        { 'code': 'output', 'title': 'Output', 'type': 'concept', 'level': 2, 'weight': 2 },
+        { 'code': 'files', 'title': 'files', 'type': 'topic', 'level': 2 },
+        { 'code': 'cursor', 'title': 'Cursor', 'type': 'concept', 'level': 3, 'weight': 1 }]
+    assert progress['students'] == [
+        { 'id': zoe.id, 'username': 'zoe', 'fullname': 'Albert Zoe', 'grades': {} },
+        { 'id': student.id, 'username': student.username, 'fullname': student.fullname,
+            'grades': { 'addition': 36.67 } }]
+    assert re.search(rf'href="?{section_page}#concepts"?', client.get(student_page).text)
+
+def test_section_without_concepts(client, professor, student, course_repo):
+    """ The page of a section of a course without concepts has no Concepts tab, and the page of a
+    student of the section links back to its Activities tab """
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    del catalog['progra1']['concept_map']
+    course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
+    section_id = support.add_section(app)
+    support.enroll(app, student, section_id)
+    client.login(professor)
+    response = client.get(f'/section/{section_id}')
+    assert re.search(r'id="?activities_tab', response.text)
+    assert 'concepts_tab' not in response.text and 'data-kind="concepts"' not in response.text
+    assert re.search(r'<p class="?student_count"?>Students: 1</p>', response.text)
+    page = client.get(f'/section/{section_id}/student/{student.id}').text
+    assert re.search(rf'href="?/section/{section_id}#activities"?', page)

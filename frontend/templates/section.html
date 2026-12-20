@@ -94,52 +94,65 @@
         </form>
 {%- endmacro %}
 
-{#- The progress of the students of the section in the Students tab of its page: a table of the
-    units and graded activities of its version of the course and its students, which
+{#- The progress of the students of the section in a tab of its page, the one of the given kind:
+    activities (the units and graded activities of its version of the course) or concepts (the
+    topics and concepts of its concept map), in a table of those items and its students, which
     static/js/section/progress-table.js makes from data-progress (section_progress.py) in the
-    orientation that the professor chooses with the button of its corner, with the total
-    progress of each student and the average of each activity, and filters with the search above
-    it. Without students or graded activities, it says why there is no table #}
-{%- macro section_students() %}
-{%- set progress = it.progress %}
+    orientation that the professor chooses with the button of its corner, with the total of each
+    student and the average of each item, and filters with the search above it. Without students
+    or items, it says why there is no table (no_items) #}
+{%- macro progress_panel(kind, caption, hint, no_items='') %}
+{%- set progress = it.progress[kind] if it.progress else none %}
 {%- if progress is none %}
             <p class="empty">{{ _('The version of the course of the section cannot be read. Pull the repository and try again.') }}</p>
 {%- elif not progress.students %}
             <p class="empty">{{ _('The section has no students yet.') }}</p>
 {%- elif not progress.contents %}
-            <p class="empty">{{ _('The course has no graded activities yet: problems with test cases or pages with questions.') }}</p>
+            <p class="empty">{{ no_items }}</p>
 {%- else %}
-            <form class="list_search" role="search" aria-controls="progress_table" hidden>
-{{- macros.search_field('', _('Filter, e.g. student:ana or activity:2.3'), url_for('get_section', section_id=it.section.id), 'progress') }}
+            <form class="list_search" role="search" aria-controls="{{ kind }}_table" hidden>
+{{- macros.search_field('', hint, url_for('get_section', section_id=it.section.id, _anchor=kind), kind) }}
             </form>
-            <div class="table_frame" id="progress_frame">
-              <table id="progress_table" class="progress_table" data-section="{{ it.section.id }}" data-progress='{{ progress|tojson }}'>
-                <caption>{{ _('Progress of the students in the activities of the course') }}</caption>
+            <div class="table_frame" id="{{ kind }}_frame">
+              <table id="{{ kind }}_table" class="progress_table" data-kind="{{ kind }}" data-section="{{ it.section.id }}" data-progress='{{ progress|tojson }}'>
+                <caption>{{ caption }}</caption>
               </table>
             </div>
-            <p class="empty" id="progress_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
+            <p class="empty" id="{{ kind }}_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
 {%- endif %}
 {%- endmacro %}
 
 {%- block main %}
 {%- if it.section %}
-      {#- The page of a section for its professor: the progress of its students and its form, in
-          two tabs. The server selects Students, or Settings after the form was sent, and
-          section-page.js the one of the URL, e.g. /section/5#settings from the Edit icon of the
-          home page #}
+      {#- The page of a section for its professor: the progress of its students in its activities
+          and in its concepts (only in a course with concepts), and its form, each one in a tab.
+          The server selects Activities, or Settings after the form was sent, and section-page.js
+          the one of the URL, e.g. /section/5#settings from the Edit icon of the home page, or
+          #concepts from the page of a student #}
       <main class="section_page">
         <h2>{{ it.title }}</h2>
         {#- The code of the section names the folders of the solutions of its students #}
         <p class="section_code">{{ _('Code of the section') }}: <code>{{ it.section_code }}</code></p>
+{%- if it.progress is not none %}
+        <p class="student_count">{{ _('Students') }}: {{ it.progress.students }}</p>
+{%- endif %}
 {{- section_version() }}
         <tab-control class="section_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Parts of the section') }}">
-            <button type="button" id="students_tab" role="tab" aria-controls="students" aria-selected="{{ 'true' if it.selected_tab == 'students' else 'false' }}">{{ _('Students') }}{% if it.progress is not none %}<span class="count">{{ it.progress.students|length }}</span>{% endif %}</button>
+            <button type="button" id="activities_tab" role="tab" aria-controls="activities" aria-selected="{{ 'true' if it.selected_tab == 'activities' else 'false' }}">{{ _('Activities') }}</button>
+{%- if it.progress and it.progress.concepts %}
+            <button type="button" id="concepts_tab" role="tab" aria-controls="concepts" aria-selected="false">{{ _('Concepts') }}</button>
+{%- endif %}
             <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'true' if it.selected_tab == 'settings' else 'false' }}">{{ _('Settings') }}</button>
           </div>
-          <section id="students" class="student_progress" role="tabpanel" aria-labelledby="students_tab"{% if it.selected_tab != 'students' %} hidden{% endif %}>
-{{- section_students() }}
+          <section id="activities" class="student_progress" role="tabpanel" aria-labelledby="activities_tab"{% if it.selected_tab != 'activities' %} hidden{% endif %}>
+{{- progress_panel('activities', _('Progress of the students in the activities of the course'), _('Filter, e.g. student:ana or activity:2.3'), _('The course has no graded activities yet: problems with test cases or pages with questions.')) }}
           </section>
+{%- if it.progress and it.progress.concepts %}
+          <section id="concepts" class="student_progress" role="tabpanel" aria-labelledby="concepts_tab" hidden>
+{{- progress_panel('concepts', _('Achievement of the students in the concepts of the course'), _('Filter, e.g. student:ana or concept:loop')) }}
+          </section>
+{%- endif %}
           <section id="settings" class="section_form" role="tabpanel" aria-labelledby="settings_tab"{% if it.selected_tab != 'settings' %} hidden{% endif %}>
 {{- section_form() }}
           </section>

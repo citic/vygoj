@@ -447,8 +447,8 @@ class SectionController:
     @staticmethod
     def render(form: SectionForm, repo_course: RepoCourse, section: CourseSection | None):
         """ Show the form of a new section (section is None), or the page of the given one: the
-        progress of its students in a tab, and its form in another one, which is selected after
-        the professor sent it (e.g. with errors) """
+        progress of its students in its activities and in its concepts, each one in a tab, and its
+        form in another one, which is selected after the professor sent it (e.g. with errors) """
         if section is None:
             title = gettext('Offer %(name)s in a new section', name=repo_course.name)
         else:
@@ -463,11 +463,12 @@ class SectionController:
             'section_code': section_code(section) if section else None,
             # Weeks of each duration, so section.js estimates the end and archive dates
             'weeks': DURATION_WEEKS,
-            # The contents of the version of the course of the section and its students with
-            # their grades (section_progress.py), None if that version cannot be loaded
+            # The tables of the activities and the concepts of the version of the course of the
+            # section with the grades of its students (section_progress.py), None if that version
+            # cannot be loaded
             'progress': section_progress(section) if section else None,
             # The tab of the page of a section that the server selects. The script of the page
             # selects the one of the URL instead, e.g. #settings from the Edit icon of the home page
-            'selected_tab': 'settings' if form.is_submitted() else 'students',
+            'selected_tab': 'settings' if form.is_submitted() else 'activities',
             'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
         })

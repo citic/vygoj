@@ -49,10 +49,7 @@ class StudentConcepts:
         the map), as {'topic': True, 'code', 'name', 'level'} and {'topic': False, 'code', 'name',
         'definition', 'level', 'weight', 'state'}, its texts in the language of the user """
         rows = []
-        # The map bounds the levels of its topics (MAX_TOPIC_DEPTH), so the stack is bounded too
-        pending = list(reversed(self.concept_map.topics))
-        while pending:
-            topic = pending.pop()
+        for topic in self.concept_map.walk():
             rows.append({ 'topic': True, 'code': topic.code, 'level': topic.level,
                 'name': self.concept_map.text(topic.name, self.language) })
             for code in topic.concepts:
@@ -61,7 +58,6 @@ class StudentConcepts:
                     'name': self.concept_map.text(concept.name, self.language),
                     'definition': self.concept_map.text(concept.definition, self.language),
                     'weight': concept.weight, 'state': self.state(concept) })
-            pending.extend(reversed(topic.topics))
         return rows
 
     def record(self, code: str) -> ConceptRecord:
@@ -171,7 +167,9 @@ class SectionStudentController:
             'breadcrumbs': [
                 { 'href': flask.url_for('get_index', _anchor='taught_courses'),
                     'text': review.course.name },
-                { 'href': review.back_url(), 'text': review.section_code },
+                # The table of the concepts of the section, or of its activities without them
+                { 'href': review.back_url('concepts' if concepts.concept_map.concepts
+                    else 'activities'), 'text': review.section_code },
                 { 'href': flask.url_for('get_section_student', section_id=section_id,
                     user_id=user_id), 'text': review.student.username },
             ],

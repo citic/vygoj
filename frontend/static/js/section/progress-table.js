@@ -4,9 +4,43 @@ import {
   gradeText, showGrade, someAttempted, weightedProgress,
 } from '../progress.js';
 
-// Fields that a word of the search may name before a colon, so it filters only the students or
-// only the contents, e.g. student:ana or activity:2.3
-const FIELDS = ['student', 'activity'];
+// Kinds of the items of the tables of the page of a section besides its students
+// (section_progress.py), by the data-kind of their table: the activities of its version of the
+// course, numbered as the course page, in its units (its sections), weighed by their points, whose
+// grades link to the reviews of the students; and the concepts of its concept map, by their code,
+// in its topics, weighed by their weight. Each kind has the field that a word of the search names
+// before a colon to filter only its items (e.g. activity:2.3 or concept:loop), as student does for
+// the students, the type of its units, the key, points, and labels of each item (read()), the
+// types of the items whose grades link to the reviews, and the texts of the summary headers and
+// of the button that transposes the table
+const KINDS = {
+  activities: {
+    field: 'activity',
+    unitType: 'section',
+    read: ({
+      number, title, name, points,
+    }) => ({
+      key: name, points, short: String(number), long: `${number} ${title}`,
+    }),
+    reviewed: ['problem', 'page'],
+    total: _('Progress'),
+    totalTitle: _('Progress of each student in the course: the points earned of all the points of its activities'),
+    averageTitle: _('Average of the students who attempted each activity'),
+    itemsInRows: _('Show the activities in the rows'),
+  },
+  concepts: {
+    field: 'concept',
+    unitType: 'topic',
+    read: ({ code, title, weight }) => ({
+      key: code, points: weight, short: String(code), long: String(title || code),
+    }),
+    reviewed: [],
+    total: _('Grade'),
+    totalTitle: _('Grade of each student in the concepts: the achievement of every concept of the course, weighed by its weight'),
+    averageTitle: _('Average of the students assessed in each concept'),
+    itemsInRows: _('Show the concepts in the rows'),
+  },
+};
 // Smallest widths of the column of the headers of the rows and of the other columns, the largest
 // width of both, and the largest ones that they take by default, in em
 const MIN_HEADER_WIDTH = 3;
@@ -21,9 +55,6 @@ const LONG_LABEL_ROOM = 3;
 // Steps of the arrow keys on the separators of the columns, in em, and with Shift
 const KEY_STEP = 0.5;
 const BIG_KEY_STEP = 4;
-// Kinds of contents whose grades link to the review of the student (student_review.py), where the
-// professor sees their solution or their answers
-const REVIEWED_TYPES = ['problem', 'page'];
 // Decimals of the summaries of the last row and column: the totals of the students, the averages
 // of the contents, and the average of the totals
 const SUMMARY_DECIMALS = 2;
@@ -41,37 +72,42 @@ function storedWidth(value) {
 }
 
 // The field and the text of a word of the search, e.g. ['student', 'ana'] for student:ana, or a
-// null field for a word without one of FIELDS
-function splitField(word) {
+// null field for a word without one of the given fields
+function splitField(word, fields) {
   const colon = word.indexOf(':');
   const field = word.slice(0, colon);
-  return colon > 0 && FIELDS.includes(field) ? [field, word.slice(colon + 1)] : [null, word];
+  return colon > 0 && fields.includes(field) ? [field, word.slice(colon + 1)] : [null, word];
 }
 
-// The units and graded activities of the version of the course of a section (the contents, as
-// section_progress.py of the server sends them, numbered as the course page), with the units
-// that contain each one, and the activities inside each unit
-function readContents(contents) {
+// The items of a kind of KINDS (the contents, as section_progress.py of the server sends them: the
+// units and graded activities of the version of the course of a section, or the topics and
+// concepts of its concept map), with their depth below the items of the first level, the units
+// that contain each one, and the items inside each unit that are not units (its activities)
+function readContents(contents, kind) {
   // Units that contain the current content, from the outermost one
   const open = [];
+  const top = Number(contents[0]?.level);
   return contents.map((content, index) => {
     const level = Number(content.level);
     while (open.length && open.at(-1).level >= level) {
       open.pop();
     }
-    const unit = content.type === 'section';
-    const long = `${content.number} ${content.title}`;
+    const unit = content.type === kind.unitType;
+    const {
+      key, points, short, long,
+    } = kind.read(content);
     const item = {
       index,
       type: content.type,
       unit,
       level,
-      name: content.name,
-      points: Number(content.points ?? 0),
-      short: String(content.number),
+      depth: Math.max(level - top, 0) || 0,
+      name: key,
+      points: Number(points ?? 0),
+      short,
       long,
       title: long,
-      search: fold(long),
+      search: fold(`${short} ${long}`),
       units: [...open],
       activities: [],
     };
@@ -94,29 +130,13 @@ function readStudents(students) {
     id: Number.isSafeInteger(id) && id > 0 ? id : null,
     type: 'student',
     unit: false,
-    level: 3,
+    depth: 0,
     short: String(username),
     long: String(fullname || username),
     title: fullname ? `${fullname} (${username})` : String(username),
     search: fold(`${username} ${fullname}`),
     grades: grades && typeof grades === 'object' ? grades : {},
   }));
-}
-
-// The header of the totals of the students (Progress) or of the averages of the contents
-// (Average), in the last column or in the last row
-function summaryHeader(kind, axis = 'column') {
-  const header = document.createElement('th');
-  header.scope = axis === 'row' ? 'row' : 'col';
-  header.className = kind;
-  if (kind === 'total') {
-    header.textContent = _('Progress');
-    header.title = _('Progress of each student in the course: the points earned of all the points of its activities');
-  } else {
-    header.textContent = _('Average');
-    header.title = _('Average of the students who attempted each content');
-  }
-  return header;
 }
 
 // A cell with a grade in the color of its level, empty for no grade (null), with the classes of
@@ -150,23 +170,26 @@ function columnResizer(axis, focusable) {
   return resizer;
 }
 
-// The progress of the students of a section in the Students tab of its page (section.html): a
-// table of the units and graded activities of the version of the course of the section and of its
-// students, whose cells are their grades, empty for the activities that a student has not
-// attempted, and for the units where they attempted none. The grade of a unit weighs the grades
-// of its activities by their points, as the course page does, and so does the progress of each
-// student in the course, the points that they earned of all the points of its activities: the
-// total of each student, in the last row or column, a gray 0 for the ones who attempted nothing.
-// The average of each content, in the other one, is the one of the students who attempted it, as
-// the average of the totals in the corner where both meet, without the students who attempted
+// The progress of the students of a section in a tab of its page (section.html): a table of the
+// items of a kind of KINDS (its contents: the units and graded activities of the version of the
+// course of the section, in the Activities tab, or the topics and concepts of its concept map, in
+// the Concepts tab) and of its students, whose cells are their grades (the achievement of a
+// concept), empty for the items that a student has not attempted (or a concept without levels),
+// and for the units where they attempted none. The grade of a unit weighs the grades of its items
+// by their points (the weights of the concepts), as the course page does, and so does the total of
+// each student: the points that they earned of all the points of the activities, or the grade of
+// their concepts, in the last row or column, a gray 0 for the ones who attempted nothing. The
+// average of each item, in the other one, is the one of the students who attempted it, as the
+// average of the totals in the corner where both meet, without the students who attempted
 // nothing. The totals and averages have two decimals. The last row has the color of the headers
-// (courses.css). Every grade takes the color of its level (progress.js).
+// (courses.css). Every grade takes the color of its level (progress.js), and the names of the
+// students link to their pages in the section (section_student.py).
 // The kind with more items goes in the rows, unless the professor chose the other one with the
-// button of the corner, and the headers show short labels (the number of a content, the username
-// of a student) or long ones (with the title, the full name) as their width lets, which the
-// professor drags at their edges, cropped without marks. The orientation and the widths of each
-// one are kept in localStorage, by section. The search above the table filters the students and
-// the contents whose texts contain its words
+// button of the corner, and the headers show short labels (the number of an activity, the code of
+// a concept, the username of a student) or long ones (with the title, the name, the full name) as
+// their width lets, which the professor drags at their edges, cropped without marks. The
+// orientation and the widths of each one are kept in localStorage, by section and table. The
+// search above the table filters the students and the items whose texts contain its words
 export default class ProgressTable {
   // The table, HTMLTableElement, and its frame, which the filter hides when nothing matches, and
   // which scrolls the table sideways while it is wider than the page, HTMLElement
@@ -180,7 +203,14 @@ export default class ProgressTable {
 
   empty;
 
-  // Units and activities, and students, as items of the rows or columns, Object[]
+  // The kind of the contents of the table, one of KINDS, Object, and the id of the section, which
+  // the links to its students take (NaN if it is not valid), number
+  kind;
+
+  section;
+
+  // Units and activities (or topics and concepts), and students, as items of the rows or columns,
+  // Object[]
   contents;
 
   students;
@@ -230,11 +260,14 @@ export default class ProgressTable {
     this.table = table;
     this.frame = table.parentElement;
     this.form = document.querySelector(`form[aria-controls="${table.id}"]`);
-    this.empty = document.getElementById('progress_empty');
+    const kind = Object.hasOwn(KINDS, table.dataset.kind) ? table.dataset.kind : 'activities';
+    this.kind = KINDS[kind];
+    this.empty = document.getElementById(`${kind}_empty`);
+    this.section = Number(table.dataset.section);
     const { contents, students } = JSON.parse(table.dataset.progress);
-    this.contents = readContents(contents);
+    this.contents = readContents(contents, this.kind);
     this.students = readStudents(students);
-    this.key = `section:${table.dataset.section}:progress`;
+    this.key = `section:${table.dataset.section}:${kind}`;
     this.computeGrades();
   }
 
@@ -298,19 +331,24 @@ export default class ProgressTable {
     return gradeCell(this.totals[index], ['total'], options);
   }
 
+  // The URL of the page of the student in the section (section_student.py), or null if the ids
+  // are not valid
+  studentUrl(student) {
+    return student.id !== null && Number.isSafeInteger(this.section) && this.section > 0
+      ? `/section/${this.section}/student/${student.id}` : null;
+  }
+
   // Makes the grade of a student in an activity, in the cell of the row and column, a link to the
   // review of the activity for the student, where the professor sees their solution or answers.
-  // Units, and activities that the student has not attempted (empty cells), have no link
+  // Units, activities that the student has not attempted (empty cells), and concepts have no link
   linkCell(cell, row, column) {
     const [content, student] = this.rows === 'contents' ? [row, column] : [column, row];
-    const section = Number(this.table.dataset.section);
-    if (!cell.textContent || content.unit || !REVIEWED_TYPES.includes(content.type)
-      || student.id === null || !Number.isSafeInteger(section)) {
+    const url = this.studentUrl(student);
+    if (!cell.textContent || content.unit || !this.kind.reviewed.includes(content.type) || !url) {
       return;
     }
     const link = document.createElement('a');
-    link.href = `/section/${section}/student/${student.id}/${content.type}/`
-      + `${encodeURIComponent(content.name)}`;
+    link.href = `${url}/${content.type}/${encodeURIComponent(content.name)}`;
     link.textContent = cell.textContent;
     cell.replaceChildren(link);
   }
@@ -370,7 +408,7 @@ export default class ProgressTable {
       headRow.append(header);
       this.columnCells[index].push(header);
     });
-    headRow.append(contentsInRows ? summaryHeader('average') : summaryHeader('total'));
+    headRow.append(this.summaryHeader(contentsInRows ? 'average' : 'total'));
     const body = document.createElement('tbody');
     this.rowElements = this.rowItems.map((row) => {
       const element = body.insertRow();
@@ -388,8 +426,7 @@ export default class ProgressTable {
     });
     const foot = document.createElement('tfoot');
     const footRow = foot.insertRow();
-    footRow.append(contentsInRows ? summaryHeader('total', 'row')
-      : summaryHeader('average', 'row'));
+    footRow.append(this.summaryHeader(contentsInRows ? 'total' : 'average', 'row'));
     this.columnItems.forEach((column, index) => {
       const cell = contentsInRows ? this.totalCell(column.index)
         : averageCell(this.averages[column.index]);
@@ -409,6 +446,22 @@ export default class ProgressTable {
     this.filter();
   }
 
+  // The header of the totals of the students (Progress of the activities, Grade of the concepts) or
+  // of the averages of the items (Average), in the last column or in the last row
+  summaryHeader(summary, axis = 'column') {
+    const header = document.createElement('th');
+    header.scope = axis === 'row' ? 'row' : 'col';
+    header.className = summary;
+    if (summary === 'total') {
+      header.textContent = this.kind.total;
+      header.title = this.kind.totalTitle;
+    } else {
+      header.textContent = _('Average');
+      header.title = this.kind.averageTitle;
+    }
+    return header;
+  }
+
   // The corner of the table, with the button that transposes it and the separator that sets the
   // width of the headers of the rows
   corner() {
@@ -418,7 +471,7 @@ export default class ProgressTable {
     button.type = 'button';
     button.className = 'transpose small quiet neutral material-symbols-outlined';
     button.title = this.rows === 'contents' ? _('Show the students in the rows')
-      : _('Show the contents in the rows');
+      : this.kind.itemsInRows;
     button.ariaLabel = button.title;
     button.textContent = 'pivot_table_chart';
     corner.append(button, columnResizer('header', true));
@@ -426,7 +479,7 @@ export default class ProgressTable {
   }
 
   // The header of the item in a row or in a column, with its label, which fitLabels() makes short
-  // or long, and its whole text in its title
+  // or long, and its whole text in its title. The label of a student is a link to their page
   header(item, axis) {
     const header = document.createElement('th');
     header.scope = axis === 'row' ? 'row' : 'col';
@@ -435,10 +488,15 @@ export default class ProgressTable {
     }
     header.title = item.title;
     if (axis === 'row') {
-      // Rows of contents are indented by their depth in the course, as the course page does
-      header.style.setProperty('--depth', item.level - 3);
+      // Rows of contents are indented by their depth in the course or in the concept map, as the
+      // course page does
+      header.style.setProperty('--depth', item.depth);
     }
-    const label = document.createElement('span');
+    const url = item.type === 'student' ? this.studentUrl(item) : null;
+    const label = document.createElement(url ? 'a' : 'span');
+    if (url) {
+      label.href = url;
+    }
     label.className = 'label';
     label.textContent = item.long;
     header.append(label);
@@ -592,7 +650,8 @@ export default class ProgressTable {
 
   // Shows only the students and contents that contain the words of the search, ignoring case and
   // accents: student:ana looks only in the usernames and full names of the students, activity:2.3
-  // only in the numbers and titles of the contents, and a word without a field in both, and
+  // only in the numbers and titles of the activities (concept:loop in the codes and names of the
+  // concepts and topics), and a word without a field in both, and
   // filters each kind where it is found (several students may match, e.g. two named Ana, and more
   // words narrow them). A unit that matches shows its contents, and a content shows the units that
   // contain it. The totals and averages stay the ones of the whole section
@@ -602,13 +661,14 @@ export default class ProgressTable {
     const studentWords = [];
     const contentWords = [];
     let found = true;
-    words.map(splitField).forEach(([field, word]) => {
+    const fields = ['student', this.kind.field];
+    words.map((word) => splitField(word, fields)).forEach(([field, word]) => {
       if (!word) {
         return;
       }
       const inStudents = field === 'student'
         || (!field && this.students.some((student) => student.search.includes(word)));
-      const inContents = field === 'activity'
+      const inContents = field === this.kind.field
         || (!field && this.contents.some((content) => content.search.includes(word)));
       if (inStudents) {
         studentWords.push(word);

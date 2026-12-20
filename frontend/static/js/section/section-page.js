@@ -1,8 +1,9 @@
 import '../components/tab-control.js';
 import ProgressTable from './progress-table.js';
 
-// Page of a section for its professor (section.html): the progress of its students and the form of
-// the section, each one in a tab. The tab of the URL is selected (#students or #settings, e.g. the
+// Page of a section for its professor (section.html): the progress of its students in the
+// activities and in the concepts of the course, each one in a table, and the form of the section,
+// each one in a tab. The tab of the URL is selected (#activities, #concepts, or #settings, e.g. the
 // Edit icon of the home page opens #settings), or else the one that the server selected (Settings
 // after the form was sent), and the URL keeps the tab that the professor chooses, so a reload
 // shows it. The form itself is set up by section.js. The update of the section to the last
@@ -37,7 +38,6 @@ update?.addEventListener('submit', (event) => {
   }
 });
 
-const table = document.getElementById('progress_table');
-if (table) {
+document.querySelectorAll('.section_page .progress_table').forEach((table) => {
   new ProgressTable(table).start();
-}
+});

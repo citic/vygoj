@@ -183,6 +183,16 @@ class ConceptMap:
         concept = self.concepts.get(code)
         return self.text(concept.name, language) if concept else code
 
+    def walk(self):
+        """ Yield the topics of the map in the order of the tree: each topic before the topics
+        inside it. The map bounds the levels of its topics (MAX_TOPIC_DEPTH), so its stack is
+        bounded too """
+        pending = list(reversed(self.topics))
+        while pending:
+            topic = pending.pop()
+            yield topic
+            pending.extend(reversed(topic.topics))
+
     def in_locales(self, value, place: str):
         """ Return a text or the synonyms of a topic or concept of the given place without the
         languages that are not locales of the course, with a warning for the first text of each

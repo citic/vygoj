@@ -98,12 +98,23 @@ class ConceptAssessment(db.Model):
     def of_student(user_id: int, course: str, section_code: str) -> dict:
         """ Return the assessments of the user in the given course, in the section of the given
         code, as {concept code: ConceptRecord} """
-        rows = db.session.scalars(db.select(ConceptAssessment).filter_by(user_id=user_id,
-            course=course, section_code=section_code).order_by(ConceptAssessment.created,
+        return ConceptAssessment.of_users(course, section_code, [user_id]).get(user_id, {})
+
+    @staticmethod
+    def of_users(course: str, section_code: str, user_ids: list) -> dict:
+        """ Return the assessments of the given users in the given course, in the section of the
+        given code, as {user id: {concept code: ConceptRecord}}. Users without assessments are not
+        in it. The professor of a section sees them (section_progress.py) """
+        if not user_ids:
+            return {}
+        rows = db.session.scalars(db.select(ConceptAssessment).filter(
+            ConceptAssessment.course == course, ConceptAssessment.section_code == section_code,
+            ConceptAssessment.user_id.in_(user_ids)).order_by(ConceptAssessment.created,
             ConceptAssessment.id))
         records = {}
         for assessment in rows:
-            records.setdefault(assessment.concept_code, ConceptRecord()).assessments.append(
+            concepts = records.setdefault(assessment.user_id, {})
+            concepts.setdefault(assessment.concept_code, ConceptRecord()).assessments.append(
                 assessment)
         return records
 

@@ -27,11 +27,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of the page of a section), and `weightedProgress()`, the progress weighed by the points of the
   materials, for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
-  new section), `section-page.js`, its tabs (Students and Settings, chosen by the fragment of the
-  URL), and `progress-table.js` (`ProgressTable`), the table of the progress of its students,
+  new section), `section-page.js`, its tabs (Activities, Concepts, and Settings, chosen by the
+  fragment of the URL), and `progress-table.js` (`ProgressTable`), the table of the progress of
+  its students in the activities or in the concepts (`KINDS`, by the `data-kind` of the table),
   which the professor transposes, resizes, and filters, and which scrolls sideways in its frame
   while it is wider than the page; the grades of problems and pages are links to the review of
-  their student (see "Page of a section" and "Review of a student" in `design/readme.adoc`).
+  their student, and the names of the students to their pages (see "Page of a section" and
+  "Review of a student" in `design/readme.adoc`).
   `student-concepts.js` (`ConceptTable`) is the table of the concepts of the page of a student
   (`section_student.html`): its levels move to the next field and save themselves when their
   field is left, its notes 5 seconds after the last key, the saves of a row one after another,

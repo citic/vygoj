@@ -86,9 +86,10 @@ class StudentReview:
         return flask.url_for(f'get_review_{material.type}', section_id=self.section.id,
             user_id=self.student.id, name=material.name)
 
-    def back_url(self) -> str:
-        """ Return the URL of the table of the progress of the section, where the review started """
-        return flask.url_for('get_section', section_id=self.section.id, _anchor='students')
+    def back_url(self, tab: str = 'activities') -> str:
+        """ Return the URL of the page of the section in the tab of its table where the review
+        started: activities, or concepts for the page of the student """
+        return flask.url_for('get_section', section_id=self.section.id, _anchor=tab)
 
     def breadcrumbs(self, material: vyg.Material) -> list:
         """ Return the breadcrumbs of the review of the material: the course, which the home page

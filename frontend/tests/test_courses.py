@@ -543,10 +543,12 @@ def test_locked_fields_that_are_not_valid(teaching, student, fields):
 
 # Page of a section --------------------------------------------------------------------------------
 
-def section_progress(response) -> dict:
-    """ Return the progress of the students of the page of a section, which its table receives """
-    match = re.search(r"""data-progress=(?:'([^']*)'|"([^"]*)")""", response.text)
-    assert match, 'the page has no table of progress'
+def section_progress(response, kind: str = 'activities') -> dict:
+    """ Return the progress of the students of the page of a section that the table of the given
+    kind receives: activities or concepts """
+    match = re.search(rf"""data-kind="?{kind}"?[^>]*data-progress=(?:'([^']*)'|"([^"]*)")""",
+        response.text)
+    assert match, f'the page has no table of the progress in {kind}'
     return json.loads(html.unescape(match[1] or match[2]))
 
 def selected_tab(response) -> str:
@@ -572,7 +574,7 @@ def test_section_page_shows_the_progress_of_its_students(teaching, make_user, st
             grade=100)])
         db.session.commit()
     response = teaching.get(f'/section/{section_id}')
-    assert response.status_code == 200 and selected_tab(response) == 'students'
+    assert response.status_code == 200 and selected_tab(response) == 'activities'
     progress = section_progress(response)
     assert progress['contents'] == [
         { 'number': '1', 'title': 'Introduction', 'type': 'section', 'level': 3 },
