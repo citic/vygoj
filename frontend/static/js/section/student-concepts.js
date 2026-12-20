@@ -2,11 +2,13 @@
 // (section_student.html, src/courses/section_student.py). The professor types the level of each
 // dimension of a concept, one digit from 0 to 3, which moves to the next field and saves itself
 // when the field is left, and the notes, which save themselves after NOTES_DELAY without typing or
-// when the field is left; the row tells whether its changes were saved. [+] opens a new assessment
-// of a concept after its last one closed, and the dates of its history show its earlier
-// assessments, read only. The server answers the state of the concept and the last row of the
-// table, which the page shows. The search above the table filters its concepts by their name,
-// code, or topics
+// when the field is left; the header of the column of the concepts tells whether the changes were
+// saved. [+] opens a new assessment of a concept after its last one closed, and the dates of its
+// history show its earlier assessments, read only. The server answers the state of the concept,
+// the last row of the table, and the grade of the student in the section, which the page shows.
+// The search above the table filters its concepts by their name, code, or topics. The frame of
+// the table scrolls it sideways only while it is wider than the page, so its headers stick to
+// the window
 import _ from '../i18n.js';
 import { fold, searchWords, setupPageFilter } from '../filter.js';
 
@@ -20,7 +22,7 @@ const LEVEL_PATTERN = /^[0-3]$/;
 // Format of the times of the assessments, in the language of the page and the time zone of the
 // browser
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' };
-// Texts of the states of the saves of a row
+// Texts of the states of the saves of the page
 const SAVE_STATES = {
   unsaved: _('Not saved'),
   saving: _('Saving...'),
@@ -49,6 +51,22 @@ function showGrade(cell, { text, level }) {
   }
 }
 
+// Shows the grade of the student in the section that the server answers, below their name: its
+// bar, its percentage, and the grades of its parts
+function showSectionGrade({ text, level, parts }) {
+  const grade = document.getElementById('section_grade');
+  grade.querySelector('progress').value = Number(text) || 0;
+  const data = grade.querySelector('data');
+  data.value = text;
+  showGrade(data, { text, level });
+  Object.entries(parts).forEach(([part, value]) => {
+    const cell = document.querySelector(`.grade_parts .${part}`);
+    if (cell) {
+      showGrade(cell, value);
+    }
+  });
+}
+
 class ConceptTable {
   constructor(table) {
     // The table of the concepts, HTMLTableElement
@@ -59,6 +77,11 @@ class ConceptTable {
     this.csrfToken = table.dataset.csrfToken;
     // Messages of the saves that failed, one per concept, HTMLUListElement
     this.messages = document.getElementById('save_messages');
+    // State of the saves of the page, in the header of the column of the concepts,
+    // HTMLOutputElement
+    this.status = document.getElementById('save_status');
+    // Frame of the table, which scrolls it sideways while it is wider than the page, HTMLElement
+    this.frame = table.closest('.table_frame');
     // State of the assessments of each concept, as the server answers it, Map of
     // HTMLTableRowElement to Object
     this.states = new Map();
@@ -74,11 +97,18 @@ class ConceptTable {
     // Rows with a save that failed among the ones that have not ended yet, Set of
     // HTMLTableRowElement
     this.failed = new Set();
+    // Rows whose last saves failed, until their next ones work, Set of HTMLTableRowElement
+    this.errors = new Set();
+    // Whether a change was saved since the page loaded, so the header tells it, boolean
+    this.saved = false;
     table.querySelectorAll('tr.concept').forEach((row) => {
       const history = JSON.parse(row.dataset.history);
       this.states.set(row, { history, editable: !row.querySelector('textarea').disabled });
       ConceptTable.showTimes(row);
     });
+    const observer = new ResizeObserver(() => this.fitFrame());
+    observer.observe(table);
+    observer.observe(this.frame);
     table.addEventListener('input', (event) => this.typed(event.target));
     table.addEventListener('change', (event) => this.changed(event.target));
     table.addEventListener('click', (event) => this.clicked(event.target));
@@ -95,6 +125,13 @@ class ConceptTable {
         event.preventDefault();
       }
     });
+  }
+
+  // Lets the frame scroll the table sideways while the table is wider than the page (data-wide of
+  // courses.css); otherwise the frame only clips it, so the headers and the last row stick to the
+  // window, not to the frame
+  fitFrame() {
+    this.frame.toggleAttribute('data-wide', this.table.offsetWidth > this.frame.clientWidth);
   }
 
   // The fields of the assessment in a row, in their order
@@ -123,7 +160,7 @@ class ConceptTable {
     if (target.tagName === 'TEXTAREA') {
       clearTimeout(this.timers.get(target));
       this.timers.set(target, setTimeout(() => this.saveNote(target), NOTES_DELAY));
-      ConceptTable.showStatus(row, 'unsaved');
+      this.showStatus();
     } else if (target.type === 'number' && LEVEL_PATTERN.test(target.value)) {
       const fields = ConceptTable.fields(row);
       const next = fields[fields.indexOf(target) + 1];
@@ -185,7 +222,7 @@ class ConceptTable {
   save(row, path, fields, reset = false) {
     this.pending += 1;
     this.rowSaves.set(row, (this.rowSaves.get(row) ?? 0) + 1);
-    ConceptTable.showStatus(row, 'saving');
+    this.showStatus();
     const saved = (this.queues.get(row) ?? Promise.resolve())
       .then(() => this.post(row, path, fields, reset))
       .then((ok) => this.finish(row, ok));
@@ -193,8 +230,8 @@ class ConceptTable {
     return saved;
   }
 
-  // Ends a save of the row. When its last save ends, the row tells whether all of them were saved,
-  // or that a note waits for its timer, and the message of a failed one stays until they all work
+  // Ends a save of the row. When its last save ends, the row has an error if one of them failed,
+  // whose message stays until they all work, and the header tells the state of the page
   finish(row, ok) {
     this.pending -= 1;
     const left = this.rowSaves.get(row) - 1;
@@ -202,16 +239,34 @@ class ConceptTable {
     if (!ok) {
       this.failed.add(row);
     }
-    if (left > 0) {
-      return;
+    if (left === 0) {
+      if (this.failed.delete(row)) {
+        this.errors.add(row);
+      } else {
+        this.errors.delete(row);
+        this.showMessage(row.dataset.concept);
+        this.saved = true;
+      }
     }
-    if (this.failed.delete(row)) {
-      ConceptTable.showStatus(row, 'error');
-      return;
+    this.showStatus();
+  }
+
+  // Shows the state of the saves of the page in the header of the column of the concepts: saving
+  // while the server has not answered one, not saved while a row has an error or a note waits for
+  // its timer, and saved after a save worked
+  showStatus() {
+    let status = '';
+    if (this.pending > 0) {
+      status = 'saving';
+    } else if (this.errors.size > 0) {
+      status = 'error';
+    } else if (this.timers.size > 0) {
+      status = 'unsaved';
+    } else if (this.saved) {
+      status = 'saved';
     }
-    this.showMessage(row.dataset.concept);
-    const typing = [...this.timers.keys()].some((field) => row.contains(field));
-    ConceptTable.showStatus(row, typing ? 'unsaved' : 'saved');
+    this.status.dataset.status = status;
+    this.status.textContent = SAVE_STATES[status] ?? '';
   }
 
   // Sends the fields of the row, and shows the answer: the state of its concept, also when its last
@@ -282,12 +337,16 @@ class ConceptTable {
     delete row.dataset.past;
   }
 
-  // Shows the answer of the server for the row: the state of its concept, and the last row
-  apply(row, { state, total }, reset) {
+  // Shows the answer of the server for the row: the state of its concept, the last row, and the
+  // grade of the student in the section
+  apply(row, { state, total, grade }, reset) {
     this.applyState(row, state, reset);
+    if (grade) {
+      showSectionGrade(grade);
+    }
     if (total) {
-      Object.entries(total).forEach(([name, grade]) => {
-        showGrade(this.table.querySelector(`tfoot .${name}`), grade);
+      Object.entries(total).forEach(([name, value]) => {
+        showGrade(this.table.querySelector(`tfoot .${name}`), value);
       });
     }
   }
@@ -316,13 +375,6 @@ class ConceptTable {
     } else {
       row.dataset.past = '';
     }
-  }
-
-  // Shows the state of the saves of the row: unsaved, saving, saved, or error
-  static showStatus(row, status) {
-    const output = row.querySelector('.save_status');
-    output.dataset.status = status;
-    output.textContent = SAVE_STATES[status];
   }
 
   // Shows the message of the concept of the given category, or removes it without a text

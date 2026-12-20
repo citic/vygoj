@@ -110,11 +110,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `section_student.py`: `StudentConcepts` and `SectionStudentController`, the page of a student
     of a section for its professor (`/section/<id>/student/<user_id>`,
     `templates/section_student.html`, `static/js/section/student-concepts.js`), checked by
-    `StudentReview.find()`: the concepts of the map in the tree of their topics, with the
-    assessments of the student, which save themselves (`POST .../concept/<code>`, and
-    `.../concept/<code>/new` for a new one, 409 after the last one closed), and the
-    `concept_assess` event, without the text of the notes (see "Assessment of concepts" in
-    `design/readme.adoc`).
+    `StudentReview.find()`: the grade of the student in the section, and the concepts of the map
+    in the tree of their topics, with their definitions and the assessments of the student, which
+    save themselves (`POST .../concept/<code>`, and `.../concept/<code>/new` for a new one, 409
+    after the last one closed), and the `concept_assess` event, without the text of the notes
+    (see "Assessment of concepts" in `design/readme.adoc`).
+  - `section_grade.py`: `section_grade()`, the grade of a student in a section: the grades of its
+    parts (the progress in the activities and the grade of the concepts) weighed by
+    `PART_WEIGHTS` (40 and 60), only the parts that the course has (`part_weights()`).
   - `concept_map.py`: `read_concept_map()`, the concept map of a course (`concept_map` of its
     entry in the catalog, #228): a `ConceptMap` with its tree of `Topic`, its `Concept` by code,
     and its relations (`is_a`, `depends_on`), bounded and checked (cycles too), whose warnings

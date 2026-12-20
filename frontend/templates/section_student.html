@@ -7,6 +7,11 @@
 {#- The levels of a dimension that the professor types, with the help that each one means #}
 {%- set level_names = [_('Does not achieve it yet'), _('Achieves it with much help'), _('Achieves it with little help'), _('Achieves it without help')] %}
 {%- set dimension_names = {'explains': _('Explains'), 'applies': _('Applies'), 'transfers': _('Transfers')} %}
+{#- What the student does in each dimension, which the title of its column tells with the levels,
+    one per line (&#10;) #}
+{%- set dimension_hints = {'explains': _('Explains the concept in their own words'), 'applies': _('Applies the concept to solve a problem'), 'transfers': _('Transfers the concept to a new situation')} %}
+{%- set scale_lines %}{% for name in level_names|reverse %}&#10;{{ loop.revindex0 }}: {{ name }}{% endfor %}{% endset %}
+{%- set part_names = {'activities': _('Activities'), 'concepts': _('Concepts')} %}
 
 {#- The cell of the date of the assessments of a concept: the dates of its history, the last one
     selected, which student-concepts.js shows in the time zone of the browser, and lets the
@@ -24,15 +29,23 @@
               </td>
 {%- endmacro %}
 
-{#- The row of a concept: its name, the dates of its assessments, the levels of the last one in
-    each dimension, with the ones of earlier assessments that count as placeholders, its
-    achievement, and the notes of the last one, disabled when it closed. data-history has every
-    assessment, which student-concepts.js shows when the professor chooses its date #}
+{#- The name of a concept, with its weight when it is not 1 #}
+{%- macro concept_name(row) %}<span class="concept_name">{{ row.name }}</span>{% if row.weight != 1 %} <small class="weight" title="{{ _('Weight of the concept in the grade') }}">×{{ row.weight }}</small>{% endif %}{% endmacro %}
+
+{#- The row of a concept: its name, whose definition, if any, shows as its title and below it when
+    the professor clicks it, the dates of its assessments, the levels of the last one in each
+    dimension, with the ones of earlier assessments that count as placeholders, its achievement,
+    and the notes of the last one, disabled when it closed. data-history has every assessment,
+    which student-concepts.js shows when the professor chooses its date #}
 {%- macro concept_row(row) %}
 {%- set state = row.state %}
 {%- set latest = state.history[-1] if state.history else {} %}
             <tr class="concept" data-concept="{{ row.code }}" data-level="{{ row.level }}" data-history='{{ state.history|tojson }}'>
-              <th scope="row" class="name"><span class="concept_name">{{ row.name }}</span>{% if row.weight != 1 %} <small class="weight" title="{{ _('Weight of the concept in the grade') }}">×{{ row.weight }}</small>{% endif %} <output class="save_status"></output></th>
+{%- if row.definition %}
+              <th scope="row" class="name"><details class="definition"><summary title="{{ row.definition }}">{{ concept_name(row) }}</summary><p>{{ row.definition }}</p></details></th>
+{%- else %}
+              <th scope="row" class="name">{{ concept_name(row) }}</th>
+{%- endif %}
 {{- date_cell(row) }}
 {%- for dimension in it.dimensions %}
 {%-   set inherited = state.inherited.get(dimension) %}
@@ -49,8 +62,20 @@
           the concept map of the version of the course of the section, with the assessments of the
           student, which save themselves while the professor changes them (student-concepts.js) #}
       <main class="student_page">
-        <h2>{{ it.title }}</h2>
-        <p class="student_facts">{{ it.review.student.username }} · {{ it.review.section_name() }} · {{ _('Code of the section') }}: <code>{{ it.review.section_code }}</code></p>
+        {#- The name of the student, their username and section, and their grade in the section, as
+            the card of the course shows it to them, with the grades and weights of its parts.
+            student-concepts.js updates them after each change #}
+        <header class="student_header">
+          <h2>{{ it.title }}</h2>
+          <p class="student_facts">{{ it.review.student.username }} · {{ it.review.section_name() }} · {{ _('Code of the section') }}: <code>{{ it.review.section_code }}</code></p>
+{%- set weights %}{% for part, weight in it.grade.weights.items() %}{{ part_names[part] }} {{ weight }}%{{ ', ' if not loop.last }}{% endfor %}{% endset %}
+          <p class="progress" id="section_grade" title="{{ _('Grade in the section, which weighs %(weights)s', weights=weights) }}"><span class="label">{{ _('Grade') }}</span><progress value="{{ it.grade.text or 0 }}" max="100" aria-hidden="true"></progress><data value="{{ it.grade.text }}" data-grade-level="{{ it.grade.level }}">{{ it.grade.text }}%</data></p>
+          <dl class="grade_parts">
+{%- for part, grade in it.grade.parts.items() %}
+            <dt>{{ part_names[part] }} <small class="part_weight">({{ it.grade.weights[part] }}%)</small></dt><dd class="{{ part }}" data-grade-level="{{ grade.level }}">{{ grade.text }}%</dd>
+{%- endfor %}
+          </dl>
+        </header>
         <section class="student_concepts" id="concepts">
           <h3>{{ _('Concepts') }}</h3>
 {%- if not it.rows %}
@@ -80,10 +105,10 @@
               <caption>{{ _('Concepts of the student') }}</caption>
               <thead>
                 <tr>
-                  <th scope="col" class="name">{{ _('Concept') }}</th>
+                  <th scope="col" class="name">{{ _('Concept') }} <output class="save_status" id="save_status"></output></th>
                   <th scope="col" class="date">{{ _('Date') }}</th>
 {%- for dimension in it.dimensions %}
-                  <th scope="col" class="{{ dimension }}">{{ dimension_names[dimension] }}</th>
+                  <th scope="col" class="{{ dimension }}" title="{{ dimension_hints[dimension] }}{{ scale_lines }}">{{ dimension_names[dimension] }}</th>
 {%- endfor %}
                   <th scope="col" class="achievement">{{ _('Achievement') }}</th>
                   <th scope="col" class="student_notes">{{ _('Notes for the student') }}</th>

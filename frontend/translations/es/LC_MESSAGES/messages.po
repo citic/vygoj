@@ -394,6 +394,9 @@ msgstr "¿Activar al usuario %(username)s? Podrá iniciar sesión de nuevo."
 msgid "Active"
 msgstr "Activo"
 
+msgid "Activities"
+msgstr "Actividades"
+
 msgid "Activity log"
 msgstr "Bitácora"
 
@@ -494,6 +497,9 @@ msgstr "Respuestas de cada estudiante"
 
 msgid "Applies"
 msgstr "Aplica"
+
+msgid "Applies the concept to solve a problem"
+msgstr "Aplica el concepto para resolver un problema"
 
 msgid "Archive date"
 msgstr "Fecha de archivado"
@@ -992,6 +998,9 @@ msgstr "Salida esperada"
 msgid "Explains"
 msgstr "Explica"
 
+msgid "Explains the concept in their own words"
+msgstr "Explica el concepto con sus propias palabras"
+
 msgid "Fields marked with * are required."
 msgstr "Los campos marcados con * son obligatorios."
 
@@ -1063,6 +1072,13 @@ msgstr ""
 
 msgid "Given by the team of the provider"
 msgstr "Lo entrega el equipo del proveedor"
+
+msgid "Grade"
+msgstr "Calificación"
+
+#, python-format
+msgid "Grade in the section, which weighs %(weights)s"
+msgstr "Calificación en el grupo, que pondera %(weights)s"
 
 msgid "Grade of the student in this problem"
 msgstr "Calificación del estudiante en este problema"
@@ -3086,6 +3102,9 @@ msgstr "Total"
 
 msgid "Transfers"
 msgstr "Transfiere"
+
+msgid "Transfers the concept to a new situation"
+msgstr "Transfiere el concepto a una situación nueva"
 
 msgid "Trust the emails of this provider even if they are not marked as verified"
 msgstr ""

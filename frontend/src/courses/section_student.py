@@ -4,7 +4,8 @@ assessments of the student, which the professor records there with dynamic asses
 (courses/concept_assessment.py). Only the professor of the course opens it, for the students of the
 section (StudentReview.find()), and every change saves itself: a level or a note changes the open
 assessment of its concept, or opens the first one, and [+] opens a new one after the last one
-closed. See "Assessment of concepts" in design/readme.adoc """
+closed. The page also shows the grade of the student in the section (courses/section_grade.py).
+See "Assessment of concepts" in design/readme.adoc """
 import datetime
 
 import flask
@@ -14,8 +15,12 @@ from activity_log import log_event
 from courses.concept_assessment import (DEFAULT_SCALE, DIMENSIONS, AssessmentScale,
     ConceptAssessment, ConceptRecord, check_fields, concepts_grade, grade_view)
 from courses.concept_map import Concept, ConceptMap, localized
+from courses.course_controller import CourseController
+from courses.material_points import some_attempted, weighted_progress
+from courses.section_grade import part_weights, section_grade
 from courses.student_review import StudentReview
 from db import db
+from users import Progress
 
 class StudentConcepts:
     """ The concepts of the course of a student of a section, with their assessments """
@@ -42,7 +47,7 @@ class StudentConcepts:
         """ Return the rows of the table of concepts, in the order of the tree of the map: each
         topic, its concepts, and then the topics inside it, with their level (1 for the topics of
         the map), as {'topic': True, 'code', 'name', 'level'} and {'topic': False, 'code', 'name',
-        'level', 'weight', 'state'} """
+        'definition', 'level', 'weight', 'state'}, its texts in the language of the user """
         rows = []
         # The map bounds the levels of its topics (MAX_TOPIC_DEPTH), so the stack is bounded too
         pending = list(reversed(self.concept_map.topics))
@@ -53,8 +58,9 @@ class StudentConcepts:
             for code in topic.concepts:
                 concept = self.concept_map.concepts[code]
                 rows.append({ 'topic': False, 'code': code, 'level': topic.level,
-                    'name': localized(concept.name, self.language), 'weight': concept.weight,
-                    'state': self.state(concept) })
+                    'name': localized(concept.name, self.language),
+                    'definition': localized(concept.definition, self.language),
+                    'weight': concept.weight, 'state': self.state(concept) })
             pending.extend(reversed(topic.topics))
         return rows
 
@@ -87,15 +93,40 @@ class StudentConcepts:
         row of the table, with two decimals, or None if the concepts of the map weigh nothing. It
         is a gray 0 while no concept that weighs has levels, not a failure """
         grade = concepts_grade(self.concept_map, self.records, self.scale)
-        attempted = any(concept.weight > 0 and code in self.records
-            and self.records[code].achievement(self.scale) is not None
-            for code, concept in self.concept_map.concepts.items())
+        attempted = self.concepts_attempted()
         return grade and { name: grade_view(value, 2, attempted) for name, value in grade.items() }
 
+    def concepts_attempted(self) -> bool:
+        """ Return whether some concept of the map that weighs has levels """
+        return any(concept.weight > 0 and code in self.records
+            and self.records[code].achievement(self.scale) is not None
+            for code, concept in self.concept_map.concepts.items())
+
+    def grade(self) -> dict:
+        """ Return the grade of the student in the section, which the page shows below their name:
+        its value, its text rounded half up as the card of the course in the home page, and its
+        level; the grades of its parts (the progress in the activities, the same that the course
+        page shows the student, and the grade of the concepts), only the ones of the course; and
+        the weight of each one, as percentages. It is a gray 0 while the student has attempted
+        nothing """
+        review = self.review
+        grades = Progress.of_users(review.course.name, review.section_code,
+            [review.student.id]).get(review.student.id, {})
+        points = CourseController.material_points(review.course)
+        concepts = concepts_grade(self.concept_map, self.records, self.scale)
+        parts = { 'activities': weighted_progress(grades, points),
+            'concepts': concepts and concepts['achievement'] }
+        attempted = { 'activities': some_attempted(grades, points),
+            'concepts': self.concepts_attempted() }
+        weights = part_weights(parts)
+        return { **grade_view(section_grade(parts), 0, any(attempted.values())),
+            'parts': { part: grade_view(parts[part], 0, attempted[part]) for part in weights },
+            'weights': { part: f'{round(weight, 1):g}' for part, weight in weights.items() } }
+
     def answer(self, concept: Concept) -> dict:
-        """ Return the answer of a change of the assessments of the concept: its state and the
-        total row of the table """
-        return { 'state': self.state(concept), 'total': self.total() }
+        """ Return the answer of a change of the assessments of the concept: its state, the total
+        row of the table, and the grade of the student in the section """
+        return { 'state': self.state(concept), 'total': self.total(), 'grade': self.grade() }
 
     def log(self, assessment: ConceptAssessment, changed: list, new: bool):
         """ Log the change of the assessment, with the student, the concept, whether the
@@ -147,6 +178,7 @@ class SectionStudentController:
             'review': review,
             'rows': concepts.rows(),
             'total': concepts.total(),
+            'grade': concepts.grade(),
             'dimensions': DIMENSIONS,
             'scale': concepts.scale,
             # The weight of each dimension in the achievement of a concept, as a percentage

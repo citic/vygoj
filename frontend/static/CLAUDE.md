@@ -35,9 +35,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `student-concepts.js` (`ConceptTable`) is the table of the concepts of the page of a student
   (`section_student.html`): its levels move to the next field and save themselves when their
   field is left, its notes 5 seconds after the last key, the saves of a row one after another,
-  with their state below the name of the concept, [+] opens a new assessment, and the dates of the
-  history show the earlier ones, read only (see "Assessment of concepts" in
-  `design/readme.adoc`).
+  with the state of the saves of the page in the header of the concepts, [+] opens a new
+  assessment, the dates of the history show the earlier ones, read only, and the grade of the
+  student in the section below their name follows the answers; its frame scrolls it sideways only
+  while it is wider than the page, as the one of `ProgressTable`, so its headers stick to the
+  window (see "Assessment of concepts" in `design/readme.adoc`).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.

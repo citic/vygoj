@@ -201,7 +201,8 @@ SAMPLE_CATALOG = {
         # Concepts of the page of each student for the professor (section_student.html)
         'concept_map': { 'topics': {
             'basics': { 'name': { 'en': 'Basics', 'es': 'Bases' }, 'concepts': {
-                    'addition': 'Addition', 'output': { 'name': 'Output', 'weight': 2 } },
+                    'addition': { 'name': 'Addition', 'definition': 'Adds two numbers' },
+                    'output': { 'name': 'Output', 'weight': 2 } },
                 'topics': { 'files': { 'concepts': { 'cursor': 'Cursor' } } } } } },
         'contents': [{
             'type': 'section', 'folder': 'intro', 'name': 'intro', 'title': 'Introduction',
