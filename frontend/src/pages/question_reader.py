@@ -101,11 +101,10 @@ class QuestionReader:
         # The ids of the questions read, which are unique in the page
         self.ids = set()
 
-    def read_banks(self, json_text: str) -> list:
-        """ Return the banks in the JSON (vyg.QuestionBank), in the order of their marks, None
-        for the ones without valid questions. Raise ValueError, KeyError, or TypeError if the
-        JSON is not the one that questions_block.rb writes """
-        data = vyg.from_json(json_text)
+    def read_banks(self, data: dict) -> list:
+        """ Return the banks in the data of the JSON of questions_block.rb (vyg.QuestionBank),
+        in the order of their marks, None for the ones without valid questions. Raise ValueError,
+        KeyError, TypeError, or AttributeError if the data is not the one that it writes """
         if data['nested']:
             self.page.add_warning('nested_banks', {'count': data['nested']})
         if data['stray_fields']:

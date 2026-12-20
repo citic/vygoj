@@ -81,7 +81,7 @@ progra2:
 |`weight` |problem |number |[darkorange]#pending# {issues}/47[#47] |Weight of the problem in the grade. The judge checks it, but does not use it yet: the progress weighs the points of the test cases.
 |`initial` |problem |object |[darkorange]#pending# {issues}/201[#201] |Settings of the files of the initial code, by name: the files of the `initial/` folder of the problem, or else the default code of the judge (`frontend/static/initial/`, e.g. `Solution.java`). `editable` has the lines that students may edit, counted from 1, as integer ranges, and the other lines of the file are read only, e.g. `initial: {Solution.java: {editable: "41:46"}}`. `editable` takes integer ranges, as the keys of `tests`.
 |`authors` |problem |list of texts |[blue]#supported# |Full names of the authors of the problem, for its information panel. Required, with one author at least.
-|`concepts` |problem |list of texts |[blue]#supported#; [darkorange]#pending# {issues}/207[#207] |Concepts that the problem practices, for its information panel. {issues}/207[#207] will use them to filter the contents of the course by concept. Required, may be empty.
+|`concepts` |problem |list of texts |[blue]#supported#; [darkorange]#pending# {issues}/207[#207] |Codes of the concepts of the concept map of the course that the problem practices (<<concept_map>>), e.g. `[loop, condition]`, joined with the ones of its entry in the catalog: its information panel shows their names in the language of the user, and the judge warns the professor about the ones that the map does not have. {issues}/207[#207] will use them to filter the contents of the course by concept. Required, may be empty. The schema takes up to 32 codes, written as the names of materials; the judge takes up to 32 texts of up to 120 characters, so a course without a map shows them as they are written.
 |`creation_date` |problem |text |[blue]#supported# |Date when the problem was written, `YYYY-MM-DD`, e.g. `"2026-12-05"`, for its information panel. Required.
 |`recommended_time` |problem |text |[blue]#supported# |Time that a student should take to solve it, e.g. `"1h 30m 0s"`, for its information panel. Omitted when unknown.
 |`average_time` |problem |text |[blue]#supported#; [darkorange]#pending# {issues}/208[#208] |Time that students took on average, in the same format, for its information panel, until the judge measures it ({issues}/208[#208]).
@@ -100,7 +100,7 @@ progra2:
 * Unknown fields are errors, e.g. `autors` or `descr`, and so are the fields that the course sets (`type`, `folder`, `name`, and `contents`). The judge ignores the former and skips the latter with a warning.
 * `languages` and the keys of `initial_code_for` are the extensions and names of the languages of VygOJ in lowercase, or their names as VygOJ writes them (`C++`). The judge accepts them in any case.
 * `solution_test_points` is more than 0. The judge takes at most its limit of `max_solution_tests` (`MAX_SOLUTION_TESTS`, 32 by default), and requires no more than `max_solution_tests` (none when it is 0), with a warning.
-* `authors` and `concepts` have up to 32 texts of up to 120 characters, each one with a character that is not a space, `creation_date` a date that exists, and the hours of the times up to 4 digits. The judge skips the field with a warning otherwise; the schema cannot tell a date that does not exist, e.g. `"2026-02-31"`.
+* `authors` has up to 32 texts of up to 120 characters, each one with a character that is not a space, `concepts` up to 32 codes written as the names of materials (the judge takes texts of up to 120 characters, and warns about the ones that the concept map of the course does not have), `creation_date` a date that exists, and the hours of the times up to 4 digits. The judge skips the field with a warning otherwise; the schema cannot tell a date that does not exist, e.g. `"2026-02-31"`.
 * `tools` are the ones that the backend runs: `asan`, `tsan`, `ubsan`, `memcheck`, `helgrind`, and `lint`, in a list or in a text separated by spaces. The backend ignores other words.
 * The keys of `tests` are `default` or integer ranges of the numbers of test cases: integers of up to 9 digits separated by commas, each one alone, as a range `first:last`, both included, or as `first:` to the end, up to 1000 characters. `"0,1,10:15,88,97:"` is 0, 1, 10 to 15, 88, and from 97 on. They are better written in quotes (`"004"`, `"10:15"`): YAML 1.1 reads `004` as the integer 4, `008` as a text, and `10:15` as a number in base 60 (the judge reads them all as texts). The schema cannot tell a range that ends before it starts (`9:5`), which the judge skips with a warning. A complete test case, in a list of `tests`, needs its `stdout`.
 
@@ -151,6 +151,8 @@ The entries of the catalog have the fields of the table, whose statuses are the 
 |`authors` |course |list of texts |[blue]#supported# |Authors of the course: their full names or emails, up to 32 texts of up to 120 characters.
 |`languages` |course, section, problem |list of texts |[blue]#supported# |Languages by extension or name, as `languages` in <<problem>>, which replace the ones of the course and of the outer sections: each problem gets the ones of them that it supports, or else all of them.
 |`contents` |course, section |list of objects |[blue]#supported# |Materials of the course or section, in their order.
+|`concept_map` |course |object |[blue]#supported# |The concepts that the students of the course learn, in a tree of topics, and the relations between them (<<concept_map>>, {issues}/228[#228]).
+|`concepts` |problem, page |list of texts |[blue]#supported# |Codes of the concepts of the concept map that the material practices or teaches, e.g. `[loop, condition]`, as `concepts` in <<problem>>. The ones of a problem are joined with the ones of its configuration file, and the ones of a page with the `:concepts:` attribute of its file in AsciiDoc, e.g. `:concepts: loop, condition`.
 |`folder` |section, problem |text |[blue]#supported# |Folder of the section or problem, relative to the folder of the section that holds it, or to the root of the repo. Required in a problem.
 |`file` |page |text |[blue]#supported# |File of the page, `.adoc`, `.md`, or `.html`, relative to the folder of the section that holds it, or to the root of the repo, e.g. `_lessons/file_concept.adoc`. Its folder is the folder of the page. Required.
 |`start`, `finish` |section, problem, page |text or number |[darkorange]#pending# {issues}/47[#47], {issues}/214[#214] |Dates when the material opens and closes: a date, or a number of weeks from the start of the section, as in <<problem>>.
@@ -200,6 +202,38 @@ concurrency:
           folder: philosophers
           todo: Add test cases with 5 philosophers
 ----
+
+[[concept_map]]
+=== Concept map of a course
+
+The `concept_map` of a course ({issues}/228[#228]) has the concepts that its students learn, which its problems and pages cite by their code in `concepts`, and which the professor of a section assesses for each student. Its `topics` only order the concepts: each topic has its `name`, its `concepts`, and the `topics` inside it, after its concepts. Topics and concepts are objects by their code, in their order, and a code is written as the name of a material (`[A-Za-z0-9_+-]{1,64}`). A concept is in one topic, and its code is unique in the map; a topic and a concept may share a code.
+
+A concept is nothing (its code is its name), its name (the short form), or an object with its fields (the long form): `name`, `definition`, `synonyms`, and `weight` in the grade of the concepts of a student, 1 by default and up to 1000 (0 leaves it out). A name or definition is a text, the same in every language, or one per language by its code of two letters, e.g. `{es: Ciclo, en: Loop}`: users see the one of their language, or else the English one, or else the first one. Names have up to 200 characters, and definitions up to 2000. `synonyms` is a list of up to 32 names, or one list per language.
+
+`relations` is a list of up to 4000 relations between two concepts of the map: `{from: a, type: is_a, to: b}` (b is more general than a) or `{from: a, type: depends_on, to: b}` (b is a prerequisite of a). The relations of a type must not make cycles. The map, its topics, and the long form of concepts take `notes` and `todo` too, which the judge ignores.
+
+[source,yaml]
+----
+concept_map:
+  topics:
+    data_io:
+      name: {es: Datos y entrada/salida, en: Data and input/output}
+      concepts:
+        data_type: {es: Tipo de datos, en: Data type}           # short form
+        stdin: Standard input                                   # the same in every language
+        printf:                                                 # long form
+          name: {es: Salida con formato, en: Formatted output}
+          synonyms: {es: [imprimir], en: [print]}
+          weight: 2
+      topics:
+        files:
+          concepts:
+            fopen:                                              # named by its code
+  relations:
+    - {from: printf, type: depends_on, to: data_type}
+----
+
+The judge reads the map with a limit of 1000 concepts, 200 topics, 8 levels of topics inside topics, and the limits above, and skips what is not valid with a warning for the professor, which the problems of the course show: an unknown field, a value of another type, an invalid or repeated code, a relation with an unknown type or concept, or a cycle (whose relations stay). The schema rejects the same mistakes, and also the fields of the long form mixed with languages, e.g. `{name: Loop, es: Ciclo}`.
 
 [[editors]]
 == Validation in editors
@@ -253,5 +287,5 @@ The judge does not read the schemas, nor depends on `jsonschema`: `frontend/src/
 
 * A new field, or a new option of a field, goes to `problem.schema.json` in the same change, with a description, and to the table of <<problem>> with its status. The description of a pending field that the judge ignores starts with `Pending (` and its issues, and the one of an ignored or unknown field with `Metadata:`. When the judge uses a field, its description loses that start, and its status becomes supported.
 * A new field of the entries of the catalog goes to `course.schema.json` and to the table of <<catalog>>, and a change of its includes to `catalog.schema.json`. A new field that courses and sections set for their problems (`vyg.INHERITED_FIELDS`) goes to `problem_fields` of `course.schema.json`, which refers to its definition in `problem.schema.json`.
-* `frontend/tests/test_schemas.py` (`make test-quick` in `frontend/`, with `jsonschema` and `referencing` in its `TEST_DEPS`) checks that the schema of problems has the fields of the judge (`PROBLEM_FIELDS` and `TEST_FIELDS`) and no other besides the metadata and the pending fields, their options, the bounds of the points (`vyg.MAX_POINTS`), the languages of VygOJ, and the tools of the backend; that the schema of courses has the fields that problems take (`vyg.INHERITED_FIELDS` and `vyg.INHERITED_TEST_FIELDS`) and the names of the judge (`NAME_PATTERN`); that the judge accepts every path of an include that the schema of the catalog accepts (`include_path()`); that every `$ref` resolves; and that the schemas accept and reject a few examples, and the judge takes the valid courses without warnings.
+* `frontend/tests/test_schemas.py` (`make test-quick` in `frontend/`, with `jsonschema` and `referencing` in its `TEST_DEPS`) checks that the schema of problems has the fields of the judge (`PROBLEM_FIELDS` and `TEST_FIELDS`) and no other besides the metadata and the pending fields, their options, the bounds of the points (`vyg.MAX_POINTS`), the languages of VygOJ, and the tools of the backend; that the schema of courses has the fields that problems take (`vyg.INHERITED_FIELDS` and `vyg.INHERITED_TEST_FIELDS`) and the names of the judge (`NAME_PATTERN`); that the schema of the concept map has the fields, relations, and limits of `frontend/src/courses/concept_map.py`; that the judge accepts every path of an include that the schema of the catalog accepts (`include_path()`); that every `$ref` resolves; and that the schemas accept and reject a few examples, and the judge takes the valid courses without warnings.
 * Editors and validators read the schemas of the `main` branch by their URL (their `$id`), so a change reaches them when it is pushed to `main`.

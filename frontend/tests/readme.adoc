@@ -171,6 +171,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_problem_defaults.py`
 | The fields that a course and its sections set in the catalog for the problems inside them (#220): their precedence, lists replaced whole, the default test case merged field by field, invalid values skipped with warnings for the professor only, inherited values of the test cases of students adjusted without warnings, the problem that the backend receives, and the points of the course page. It uses the helpers of `test_problems.py` and `test_courses.py`.
 
+| `test_concept_map.py`
+| The concept map of a course in the catalog (#228): its tree of topics, the forms of its concepts, names in the language of the user, the parts that are not valid skipped with a warning, cycles of relations, and its limits; and the concepts of problems and pages, joined from their entry and their files and checked against the map, the warnings in their pages for the professor only, and their names in the information panel. The tests of pages need Asciidoctor.
+
 | `test_saves.py`
 | The Save button of the problem page (#223): saves that commit the solution and the test cases of the user without a backend, run, nor grade, saves without changes, the action of their commits and their `save` event, the branch of the section of a student, visitors, and invalid saves. Full repos and a low disk are in `test_repos.py`, and reviews in `test_review.py`. It uses the helpers of runs of `test_problems.py`.
 
@@ -196,7 +199,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `static/js/vyg.js` mirrors the shared model, every language of VygOJ is supported, and the catalogs of translations have every text of the interface with its placeholders.
 
 | `test_schemas.py`
-| The schemas of `tools/schemas/` agree with the judge (#221): the fields of problems and of their test cases, the fields that courses, sections, and the entries of problems set for their problems, the names of materials, and the paths of included files. Their references resolve, and they accept and reject examples of problems, courses, and catalogs; the judge takes the valid courses without warnings.
+| The schemas of `tools/schemas/` agree with the judge (#221): the fields of problems and of their test cases, the fields that courses, sections, and the entries of problems set for their problems, the names of materials, the paths of included files, and the fields and limits of concept maps. Their references resolve, and they accept and reject examples of problems, courses, and catalogs; the judge takes the valid courses without warnings.
 |===
 
 The tests of the client are in `browser/` (<<browser>>):

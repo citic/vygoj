@@ -46,6 +46,10 @@ class Course(Resource):
         # (frontend/src/problems/problem_version.py)
         self.commit = ''
         self.repo = ''
+        # The concept map of the course: its concepts in a tree of topics, and the relations
+        # between them, which the frontend reads from the concept_map of its entry
+        # (frontend/src/courses/concept_map.py). None until it is read
+        self.concept_map = None
         # Courses may have an allusive image for helping users to identify it. Courses without it
         # show the gavel of VygOJ. vygoj.json is written by hand, so values that are not texts are
         # ignored

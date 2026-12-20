@@ -156,8 +156,8 @@
       "minItems": 1
     },
     "concepts": {
-      "description": "Concepts that the problem practices, for its information panel. Pending (citic/vygoj#207): to filter the contents of the course by concept.",
-      "$ref": "#/$defs/names"
+      "description": "Concepts that the problem practices, for its information panel and the assessment of concepts (citic/vygoj#228), joined with the ones of its entry in the catalog. Pending (citic/vygoj#207): to filter the contents of the course by concept.",
+      "$ref": "#/$defs/concept_codes"
     },
     "creation_date": {
       "description": "Date when the problem was written, YYYY-MM-DD, for its information panel.",
@@ -278,6 +278,12 @@
     "duration": {
       "type": "string",
       "pattern": "^[0-9]{1,4}h [0-5]?[0-9]m [0-5]?[0-9]s$"
+    },
+    "concept_codes": {
+      "description": "Up to 32 codes of concepts of the concept map of the course (concept_map of course.schema.json), written as the names of materials, e.g. [loop, condition]. The judge keeps the ones that the map does not have, and warns their professor about them.",
+      "type": "array",
+      "maxItems": 32,
+      "items": { "type": "string", "pattern": "^[A-Za-z0-9_+-]{1,64}$" }
     },
     "names": {
       "description": "Up to 32 texts of up to 120 characters, e.g. full names of people.",

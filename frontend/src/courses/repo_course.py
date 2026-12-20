@@ -15,6 +15,7 @@ identify courses by name. A course whose name another repo has already is skippe
 import datetime
 
 import vyg
+from courses.concept_map import read_concept_map
 from db import db
 from problems.problem_config import check_defaults
 from repos.professor_repo import ProfessorRepo
@@ -106,13 +107,18 @@ def parse_courses(catalog: dict, folder: str) -> tuple:
     valid: their contents are not a valid tree of materials, or their names are not valid or
     repeated. The fields that the entries of the courses and sections set for their problems are
     checked first, and the invalid ones are removed from the catalog, with a warning for the
-    professor in the problems inside them """
+    professor in the problems inside them, and so is the concept map of each course
+    (courses/concept_map.py) """
     courses, invalid = {}, 0
     for contents in catalog.values():
         try:
             warnings = check_course_defaults(contents)
             course = vyg.Course(contents, folder)
             add_warnings(course, warnings)
+            # The warnings of the concept map stay in the course too, so its problems show them
+            course.concept_map = read_concept_map(contents.get('concept_map'))
+            for code, params in course.concept_map.warnings:
+                course.add_warning(code, params)
         # Repos are written by professors, so any error of their contents skips the course, never
         # the others nor the job
         except Exception: # pylint: disable=broad-exception-caught

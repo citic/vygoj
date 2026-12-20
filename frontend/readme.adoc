@@ -528,6 +528,35 @@ progra2:
 
 `courses/progra1.yaml` has the course as it would be under its key (`type: course`, `name`, `contents`...), and every path in it, as `folder` or `image`, is relative to the root of the repository, not to the folder of the file. Included files are real files of the repository, not symbolic links, and cannot include others. A configuration file includes up to 64 files, of up to 1 MiB together with it. A course whose file cannot be included is skipped, and the messages of the pull tell why.
 
+A course may have a concept map in its entry, `concept_map`: the concepts that its students learn, ordered in topics, which may have topics inside them, and the relations between the concepts. Problems and pages cite the concepts that they practice or teach by their code, in `concepts`, and the information panel of a problem shows their names in the language of the user. The professor of a section will assess the concepts of each student in a next version (#228). For example:
+
+[source,yaml]
+----
+concept_map:
+  topics:
+    data_io:
+      name: {es: Datos y entrada/salida, en: Data and input/output}
+      concepts:
+        variable: Variable                                   # the same in every language
+        stream: {es: Flujo, en: Stream}                      # one name per language
+        stdin: {es: Entrada estándar, en: Standard input}
+        printf:
+          name: {es: Salida con formato, en: Formatted output}
+          synonyms: {es: [imprimir], en: [print]}
+          weight: 2                  # in the grade of the concepts, 1 by default
+      topics:
+        files:                       # a topic inside data_io
+          concepts:
+            fopen: {es: Abrir un archivo, en: Open a file}
+  relations:
+    - {from: printf, type: depends_on, to: variable}    # printf needs variable first
+    - {from: stdin, type: is_a, to: stream}            # stdin is a kind of stream
+contents:
+  - {type: problem, folder: hello, concepts: [printf]}
+----
+
+Topics only order the concepts, and the professor assesses the concepts. Codes are written as the names of problems, and a concept is in one topic. A concept is its name, the same in every language or one per language, or an object with its `name`, `definition`, `synonyms`, and `weight`; users see the name in their language, or else the English one. A map has up to 1000 concepts and 200 topics. The problem pages tell the professor the mistakes of the map, such as a concept in two topics, a misspelled field, a relation with a concept that the map does not have, or relations that go in a circle, and the course keeps working without the wrong parts. They also tell the concepts of problems and pages that the map does not have, with the most similar code of the map. link:../tools/schemas/readme.adoc#concept_map[The readme of the schemas] has every field.
+
 In the _Professor repositories_ tab of the _Repositories_ section of the home page (beside the _Student repository_ tab, below the SSH key), professors add the SSH address of each repository (e.g. `git@github.com:ann/courses.git`), and give read access to the SSH key that the section shows. _Clone_ copies the repository to VygOJ, and _Pull_ brings its changes later; both convert the pages of its courses written in AsciiDoc, so students do not wait for them, and a page that did not change is not converted again. The messages of the section tell the courses found, or what is wrong. A repository cannot be named `student_repo`, `ssh`, `jobs`, or `cache`, which are other folders of the professor in VygOJ.
 
 Professors offer a course in sections (groups): _Offer_ opens a form with the duration of the section (intensive, monthly, two months, quarter, four months, semester, annual, or indefinite) and its weeks (the longest of the duration is suggested, e.g. 20 for a semester, which may be changed to 16), its optional year and its term (I, II, III), optional start, end, and archive dates, its institution, campus, campus code (00 to 99, e.g. 11 for Sede Rodrigo Facio), and numbers (001 to 999; several numbers separated by spaces, such as `003 005 006`, offer several sections at once), its modality of study (regular, tutoring, challenge exam, adaptive, or self-paced), how students enroll (by themselves, with an optional password, or by the professor), and its cost and currency. Required fields have a red asterisk, and _Offer_ is enabled when they are filled. Students enroll from the start date; the end date is the end of the lessons (without it, the section is available forever), and the archive date closes the enrollment. The form estimates the end and archive dates from the start date and the weeks, and remembers its values in the browser for the next section. A course may be offered in many sections. Each section shows the version of the course of the last _Pull_ when it was offered: later changes reach its students only when the professor presses _Update_ in the section. A click on the row of a section opens its page in the _Students_ tab, and _Edit_ in the _Settings_ tab, the form of the section again, with its code: the year, term, campus code, and number together, e.g. `2026b11002` (section 002 of the second term of 2026 in campus 11), which names the folders of the solutions of its students. Once the section has students, its year, term, campus code, and number cannot change. Enrollment by the professor (a list of emails or a CSV file) and payments are not available yet.
@@ -581,7 +610,7 @@ The folder may have a configuration file too, with the same names as the one of 
 ----
 title: Dining philosophers
 authors: [Ada Lovelace]     # information of the problem, for its panel
-concepts: [threads, mutual exclusion]
+concepts: [thread, mutual_exclusion]   # codes of the concept map of the course
 creation_date: "2026-12-05"
 recommended_time: 1h 30m 0s
 languages: [c, cpp]         # by extension or name, in any case
@@ -596,7 +625,7 @@ min_solution_tests: 2         # test cases that each student must write
 
 Each test case is worth 1 point unless the configuration file sets others: `default` for every test case, and the number of a test case for its own, which has priority. A problem is worth the sum of the points of its test cases, which the contents of the course show in a column, and the summary of the course shows the points that the student earned of its total, below their progress. Each run grades the problem with the percentage of its points that the passed test cases earned, and the progress of a section and of the course is the percentage of the points of their problems and pages that the student earned, so a problem weighs its points (pages weigh the points of their questions, <<page_questions>>). The problem page shows its grade next to the Run button after the first run of the student, as the course page shows it, in the color of its level (<<professor_repos>>). Problems without test cases are not graded. Hidden test cases are not shown to students, but their points count.
 
-The information button, an `i` in a circle at the end of the title of the problem page and after each problem of the contents of the course, shows the information of the problem in the side panel, and pressing it again hides the panel. It shows the `authors` of the problem, the `concepts` that it practices, its `creation_date`, the `recommended_time` to solve it, and the `average_time` that students took, written in the configuration file as above (a missing one is not shown), and a table of its test cases: the number of each one, with an eye crossed out if it is hidden, a bar as long as its points beside the others, green, blue, or orange by its `difficulty` (`easy`, `medium`, or `hard`; gray without one), and its `description`, a column that shows only when a test case has one. The problem page also shows the description of the selected test case before its input. Students see the descriptions of the hidden test cases too, so write them as public texts, without hints that should stay secret. The last row has the points of the test cases that each student must write, if any. Lists have up to 32 texts of up to 120 characters, dates are `YYYY-MM-DD`, times are hours, minutes, and seconds, as `1h 30m 0s`, and descriptions have up to 500 characters; a wrong value is skipped, with a warning for the professor.
+The information button, an `i` in a circle at the end of the title of the problem page and after each problem of the contents of the course, shows the information of the problem in the side panel, and pressing it again hides the panel. It shows the `authors` of the problem, the `concepts` that it practices (the ones of its entry in the configuration file of the course and of its own file, named as the concept map of the course names them, <<professor_repos>>), its `creation_date`, the `recommended_time` to solve it, and the `average_time` that students took, written in the configuration file as above (a missing one is not shown), and a table of its test cases: the number of each one, with an eye crossed out if it is hidden, a bar as long as its points beside the others, green, blue, or orange by its `difficulty` (`easy`, `medium`, or `hard`; gray without one), and its `description`, a column that shows only when a test case has one. The problem page also shows the description of the selected test case before its input. Students see the descriptions of the hidden test cases too, so write them as public texts, without hints that should stay secret. The last row has the points of the test cases that each student must write, if any. Lists have up to 32 texts of up to 120 characters, dates are `YYYY-MM-DD`, times are hours, minutes, and seconds, as `1h 30m 0s`, and descriptions have up to 500 characters; a wrong value is skipped, with a warning for the professor.
 
 The side panel is on the right of every page, between the header and the footer of the site, hidden until a button opens it, and the page gets narrower beside it; it stays in the window while the page scrolls. The icons of its header put it on the left, top, bottom, or right of the page, dragging its inner border (or its arrow keys, after Tab) makes it wider or higher, and its `×` or Escape closes it. The browser remembers its place and size; on a phone it is on the bottom. Later it will show the help and the feedback of the site too.
 
@@ -639,7 +668,7 @@ contents:
       - {type: problem, folder: format_date}
 ----
 
-The page is named after its file (`file_concept`), unless its entry sets a `name`; its name follows the rules of the names of problems, and no other page or problem of the course may have it. The page shows the first heading of its file as its title (e.g. `= Concepto de archivo`), unless its entry sets a `title`, which the contents of the course show too; without it, they show the name of the page. Its images and videos are files of the folder of its file, e.g. `video::file_concept.mp4[]` plays `_lessons/file_concept.mp4`, and an AsciiDoc page may include other files of that folder (`include::`), with the limits of time and memory of statements. The page tells its professor, and nobody else, why it is empty, e.g. a file that does not exist, or one that takes Asciidoctor more than 30 seconds.
+The page is named after its file (`file_concept`), unless its entry sets a `name`; its name follows the rules of the names of problems, and no other page or problem of the course may have it. The page shows the first heading of its file as its title (e.g. `= Concepto de archivo`), unless its entry sets a `title`, which the contents of the course show too; without it, they show the name of the page. Its images and videos are files of the folder of its file, e.g. `video::file_concept.mp4[]` plays `_lessons/file_concept.mp4`, and an AsciiDoc page may include other files of that folder (`include::`), with the limits of time and memory of statements. The page tells its professor, and nobody else, why it is empty, e.g. a file that does not exist, or one that takes Asciidoctor more than 30 seconds. The concepts that a page teaches are the ones of the `concepts` of its entry and of the `:concepts:` attribute of its file in AsciiDoc, in its header, e.g. `:concepts: stdin, fopen` (<<professor_repos>>).
 
 [[page_questions]]
 An AsciiDoc page may have banks of questions that students answer in the page, which VygOJ grades: a sidebar block (`****`) with the `questions` style, e.g. one after each video of a lesson:

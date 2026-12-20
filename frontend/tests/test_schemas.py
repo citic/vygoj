@@ -17,6 +17,7 @@ from referencing import Registry, Resource
 import conftest
 import support
 import vyg
+from courses import concept_map
 from courses.course_config import include_path
 from courses.repo_course import check_course_defaults, parse_courses
 from problems.integer_ranges import MAX_LENGTH, IntegerRanges
@@ -128,6 +129,10 @@ def test_information():
     names = SCHEMA['$defs']['names']
     assert names['maxItems'] == MAX_INFO_ITEMS
     assert names['items']['maxLength'] == MAX_INFO_TEXT_LENGTH
+    # Concepts are codes of the concept map of the course, which the judge checks against it
+    codes = SCHEMA['$defs']['concept_codes']
+    assert codes['maxItems'] == MAX_INFO_ITEMS
+    assert codes['items']['pattern'] == f'^{NAME_PATTERN.pattern}$'
     test = SCHEMA['$defs']['test']['properties']
     assert test['description']['maxLength'] == MAX_DESCRIPTION_LENGTH
     assert test['difficulty']['enum'] == list(DIFFICULTIES)
@@ -200,6 +205,7 @@ def test_valid_problems(fields):
     { 'authors': ['x' * 121] },
     { 'authors': ['  '] },
     { 'concepts': ['loops'] * 33 },
+    { 'concepts': ['nested loops'] },
     { 'recommended_time': '10000h 0m 0s' },
     { 'tests': { 'default': { 'description': 'd' * 501 } } },
     { 'initial': { 'Solution.java': { 'editable': 2506 } } },
@@ -257,8 +263,45 @@ def test_names_of_materials():
     """ The names of courses and of their materials are the ones that the judge accepts """
     assert COURSE_SCHEMA['$defs']['name']['pattern'] == f'^{NAME_PATTERN.pattern}$'
 
+def test_concept_maps():
+    """ The schema bounds the concept map of a course as the judge (#228) """
+    definitions = COURSE_SCHEMA['$defs']
+    assert definitions['relation']['properties']['type']['enum'] == list(concept_map.RELATION_TYPES)
+    assert definitions['relation']['required'] == list(concept_map.RELATION_FIELDS)
+    assert definitions['concept_map']['properties']['relations']['maxItems'] == (
+        concept_map.MAX_RELATIONS)
+    assert definitions['map_name']['maxLength'] == concept_map.MAX_NAME_LENGTH
+    assert definitions['definition']['maxLength'] == concept_map.MAX_DEFINITION_LENGTH
+    assert definitions['synonym_list']['maxItems'] == concept_map.MAX_SYNONYMS
+    assert definitions['language']['pattern'] == f'^{concept_map.LANGUAGE_PATTERN.pattern}$'
+    assert definitions['localized_name']['oneOf'][1]['maxProperties'] == concept_map.MAX_LANGUAGES
+    long_form = definitions['concept']['oneOf'][2]['properties']
+    assert long_form['weight']['maximum'] == concept_map.MAX_WEIGHT
+    assert set(long_form) == set(concept_map.CONCEPT_FIELDS)
+    assert set(definitions['topic']['properties']) == set(concept_map.TOPIC_FIELDS)
+    assert set(definitions['concept_map']['properties']) == set(concept_map.MAP_FIELDS)
+
+# A concept map with every form of its topics, concepts, and texts
+CONCEPT_MAP = { 'notes': ['First draft'], 'topics': {
+    'basics': None,
+    'io': { 'name': { 'es': 'Datos y entrada/salida', 'en': 'Data and input/output' },
+        'todo': 'Review', 'concepts': {
+            'variable': None,
+            'stdin': 'Standard input',
+            'stdout': { 'es': 'Salida estándar', 'en': 'Standard output' },
+            'printf': { 'name': 'printf', 'definition': { 'en': 'Writes formatted text' },
+                'synonyms': { 'es': ['imprimir'], 'en': ['print'] }, 'weight': 2,
+                'notes': ['Also puts'] },
+            'scanf': { 'weight': 0.5, 'synonyms': ['read'] } },
+        'topics': { 'files': { 'concepts': { 'fopen': 'fopen' } } } } },
+    'relations': [{ 'from': 'printf', 'type': 'depends_on', 'to': 'stdout' },
+        { 'from': 'fopen', 'type': 'is_a', 'to': 'stdin' }] }
+
 VALID_COURSES = [
     support.SAMPLE_CATALOG['progra1'],
+    course_with({ 'type': 'problem', 'folder': 'sum', 'concepts': ['stdin', 'printf'] },
+        { 'type': 'page', 'file': 'io.adoc', 'concepts': ['stdout'] }, concept_map=CONCEPT_MAP),
+    course_with(concept_map={}),
     course_with({ 'type': 'section', 'folder': '5.1-concurrency', 'tools': ['helgrind', 'lint'],
         'min_threads': 2, 'contents': [{ 'type': 'problem', 'folder': 'philosophers' }] },
         tools=['lint'], tests={ 'default': { 'points': 10 } }),
@@ -284,7 +327,8 @@ def test_valid_courses(course):
     assert COURSE_VALIDATOR.is_valid(course), validation_errors(COURSE_VALIDATOR, course)
     assert CATALOG_VALIDATOR.is_valid({ 'concurrency': course })
     assert not check_course_defaults(copy.deepcopy(course))
-    assert parse_courses({ 'concurrency': copy.deepcopy(course) }, 'repo')[1] == 0
+    courses, invalid = parse_courses({ 'concurrency': copy.deepcopy(course) }, 'repo')
+    assert invalid == 0 and not courses[course['name']].get_warnings()
 
 @pytest.mark.parametrize('course', [
     { 'type': 'course', 'contents': [] },
@@ -309,6 +353,20 @@ def test_valid_courses(course):
     course_with({ 'type': 'problem', 'folder': 'sum', 'name': 'sum two' }),
     course_with({ 'type': 'page', 'name': 'intro' }),
     course_with({ 'type': 'page', 'file': 'intro.adoc', 'max_duration': 2.0 }),
+    course_with({ 'type': 'page', 'file': 'intro.adoc', 'concepts': 'stdin' }),
+    course_with(concept_map=[]),
+    course_with(concept_map={ 'concepts': { 'loop': 'Loop' } }),
+    course_with(concept_map={ 'topics': { 'loops': { 'concept': { 'loop': 'Loop' } } } }),
+    course_with(concept_map={ 'topics': { 'loops': { 'concepts': { 'for loop': 'For' } } } }),
+    course_with(concept_map={ 'topics': { 'loops': { 'concepts': { 'loop': 5 } } } }),
+    course_with(concept_map={ 'topics': { 'loops': { 'concepts': {
+        'loop': { 'Spanish': 'Ciclo' } } } } }),
+    course_with(concept_map={ 'topics': { 'loops': { 'concepts': {
+        'loop': { 'name': 'Loop', 'es': 'Ciclo' } } } } }),
+    course_with(concept_map={ 'topics': { 'loops': { 'concepts': {
+        'loop': { 'weight': -1 } } } } }),
+    course_with(concept_map={ 'relations': [{ 'from': 'a', 'type': 'part_of', 'to': 'b' }] }),
+    course_with(concept_map={ 'relations': [{ 'from': 'a', 'to': 'b' }] }),
 ])
 def test_invalid_courses(course):
     """ Courses without type or name, with unknown fields, typos, values of other types, or

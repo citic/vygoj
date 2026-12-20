@@ -155,6 +155,16 @@ msgstr ""
 
 #, python-format
 msgid ""
+"%(file)s: ignored its attribute :concepts:, which must have up to 32 "
+"codes of concepts separated by commas or spaces, e.g. :concepts: loop, "
+"condition"
+msgstr ""
+"%(file)s: se ignoró su atributo :concepts:, que debe tener hasta 32 "
+"códigos de conceptos separados por comas o espacios, p. ej. :concepts: "
+"loop, condition"
+
+#, python-format
+msgid ""
 "%(file)s: ignored min_solution_tests, because students write test cases "
 "only in problems with test cases"
 msgstr ""
@@ -2172,6 +2182,130 @@ msgstr "El navegador bloqueó el portapapeles. Use Ctrl+X, Ctrl+C o Ctrl+V."
 
 #, python-format
 msgid ""
+"The concept %(concept)s is not in the concept map of the course: add it "
+"to the map, or fix its code"
+msgstr ""
+"El concepto %(concept)s no está en el mapa conceptual del curso: "
+"agréguelo al mapa o corrija su código"
+
+#, python-format
+msgid ""
+"The concept %(concept)s is not in the concept map of the course: did you "
+"mean %(similar)s?"
+msgstr ""
+"El concepto %(concept)s no está en el mapa conceptual del curso: ¿quiso "
+"decir %(similar)s?"
+
+#, python-format
+msgid ""
+"The concept map has %(count)s more warnings, not shown: fix the ones "
+"above first"
+msgstr ""
+"El mapa conceptual tiene %(count)s advertencias más, que no se muestran: "
+"corrija primero las anteriores"
+
+#, python-format
+msgid "The concept map has more than %(count)s concepts, so it ignored the rest"
+msgstr ""
+"El mapa conceptual tiene más de %(count)s conceptos, así que se ignoró el"
+" resto"
+
+#, python-format
+msgid "The concept map has more than %(count)s relations, so it ignored the rest"
+msgstr ""
+"El mapa conceptual tiene más de %(count)s relaciones, así que se ignoró "
+"el resto"
+
+#, python-format
+msgid "The concept map has more than %(count)s topics, so it ignored the rest"
+msgstr ""
+"El mapa conceptual tiene más de %(count)s temas, así que se ignoró el "
+"resto"
+
+#, python-format
+msgid ""
+"The concept map has topics more than %(count)s levels deep, so it ignored"
+" the deeper ones"
+msgstr ""
+"El mapa conceptual tiene temas a más de %(count)s niveles de profundidad,"
+" así que se ignoraron los más profundos"
+
+#, python-format
+msgid ""
+"The concept map: ignored %(code)s in %(place)s: the code of a topic or "
+"concept must have up to 64 letters without accents, digits, _, +, or -"
+msgstr ""
+"El mapa conceptual: se ignoró %(code)s en %(place)s: el código de un tema"
+" o concepto debe tener hasta 64 letras sin tildes, dígitos, _, + o -"
+
+#, python-format
+msgid ""
+"The concept map: ignored the concept %(concept)s, which another topic "
+"already has: each concept is in one topic"
+msgstr ""
+"El mapa conceptual: se ignoró el concepto %(concept)s, que ya tiene otro "
+"tema: cada concepto está en un tema"
+
+#, python-format
+msgid ""
+"The concept map: ignored the field %(field)s of %(place)s, which it does "
+"not have: check its spelling and its indentation"
+msgstr ""
+"El mapa conceptual: se ignoró el campo %(field)s de %(place)s, que no "
+"tiene: revise su ortografía y su sangría"
+
+#, python-format
+msgid ""
+"The concept map: ignored the field %(field)s of %(place)s, which must be "
+"%(kind)s"
+msgstr ""
+"El mapa conceptual: se ignoró el campo %(field)s de %(place)s, que debe "
+"ser %(kind)s"
+
+#, python-brace-format, python-format
+msgid ""
+"The concept map: ignored the relation %(number)s, which must be an object"
+" with from, type (is_a or depends_on), and to, e.g. {from: loop, type: "
+"depends_on, to: condition}"
+msgstr ""
+"El mapa conceptual: se ignoró la relación %(number)s, que debe ser un "
+"objeto con from, type (is_a o depends_on) y to, p. ej. {from: loop, type:"
+" depends_on, to: condition}"
+
+#, python-format
+msgid ""
+"The concept map: ignored the relation %(number)s: the map has no concept "
+"%(concept)s"
+msgstr ""
+"El mapa conceptual: se ignoró la relación %(number)s: el mapa no tiene el"
+" concepto %(concept)s"
+
+#, python-format
+msgid ""
+"The concept map: the relations %(type)s make a cycle among the concepts "
+"%(concepts)s, e.g. a %(type)s b and b %(type)s a: remove one of them"
+msgstr ""
+"El mapa conceptual: las relaciones %(type)s forman un ciclo entre los "
+"conceptos %(concepts)s, p. ej. a %(type)s b y b %(type)s a: elimine una "
+"de ellas"
+
+msgid ""
+"The configuration file of the course: ignored concept_map, which must be "
+"an object with topics and relations"
+msgstr ""
+"El archivo de configuración del curso: se ignoró concept_map, que debe "
+"ser un objeto con topics y relations"
+
+#, python-format
+msgid ""
+"The configuration file of the course: ignored the concepts of "
+"%(material)s, which must be %(kind)s"
+msgstr ""
+"El archivo de configuración del curso: se ignoraron los conceptos de "
+"%(material)s, que deben ser %(kind)s"
+
+#, python-format
+msgid ""
 "The configuration file of the course: ignored the field %(field)s of "
 "%(material)s for its problems, which must be %(kind)s"
 msgstr ""
@@ -3234,6 +3368,12 @@ msgstr "Suyos: %(count)s"
 msgid "a date that exists, written YYYY-MM-DD, e.g. \"2026-12-05\""
 msgstr "una fecha que exista, escrita AAAA-MM-DD, p. ej. \"2026-12-05\""
 
+#, python-brace-format
+msgid "a list of relations, e.g. [{from: loop, type: depends_on, to: condition}]"
+msgstr ""
+"una lista de relaciones, p. ej. [{from: loop, type: depends_on, to: "
+"condition}]"
+
 msgid "a list of test cases or an object of settings"
 msgstr "una lista de casos de prueba o un objeto de ajustes"
 
@@ -3243,11 +3383,22 @@ msgstr "una lista de textos"
 msgid "a list of up to 32 texts of up to 120 characters"
 msgstr "una lista de hasta 32 textos de hasta 120 caracteres"
 
+#, python-brace-format
+msgid ""
+"a list of up to 32 texts, or one per language, e.g. {es: [Bucle], en: "
+"[Iteration]}"
+msgstr ""
+"una lista de hasta 32 textos, o una por idioma, p. ej. {es: [Bucle], en: "
+"[Iteration]}"
+
 msgid "a number"
 msgstr "un número"
 
 msgid "a number from -1000000 to 1000000"
 msgstr "un número de -1000000 a 1000000"
+
+msgid "a number from 0 to 1000"
+msgstr "un número de 0 a 1000"
 
 msgid "a number more than 0, up to 1000000"
 msgstr "un número mayor que 0, hasta 1000000"
@@ -3266,6 +3417,14 @@ msgstr "un texto o una lista de textos"
 
 msgid "a text or a number of weeks"
 msgstr "un texto o un número de semanas"
+
+#, python-brace-format
+msgid ""
+"a text, or one per language, e.g. {es: Ciclo, en: Loop}, of up to 200 "
+"characters, or 2000 in a definition"
+msgstr ""
+"un texto, o uno por idioma, p. ej. {es: Ciclo, en: Loop}, de hasta 200 "
+"caracteres, o 2000 en una definición"
 
 msgid "a time such as \"1h 30m 0s\""
 msgstr "un tiempo como \"1h 30m 0s\""
@@ -3294,6 +3453,25 @@ msgstr "un entero de 1 a 10"
 
 msgid "an integer or \"stdin\""
 msgstr "un entero o \"stdin\""
+
+#, python-brace-format
+msgid ""
+"an object of concepts by their code, e.g. {loop: Loop, condition: {name: "
+"Condition}}"
+msgstr ""
+"un objeto de conceptos por su código, p. ej. {loop: Ciclo, condition: "
+"{name: Condición}}"
+
+#, python-brace-format
+msgid ""
+"an object of topics by their code, e.g. {loops: {name: Loops, concepts: "
+"{...}}}"
+msgstr ""
+"un objeto de temas por su código, p. ej. {loops: {name: Ciclos, concepts:"
+" {...}}}"
+
+msgid "an object with the fields name, concepts, and topics"
+msgstr "un objeto con los campos name, concepts y topics"
 
 #, python-brace-format
 msgid ""

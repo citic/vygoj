@@ -18,6 +18,10 @@ class Page(Resource, material_type='page'):
         # files that it includes and its images and videos are relative to it, so several pages
         # may share a folder
         self.file = Page.entry_file(json_dict)
+        # Codes of the concepts of the concept map of the course that the page teaches or asks
+        # about: the ones of its entry, and the frontend adds the :concepts: attribute of its
+        # AsciiDoc file when it loads the page
+        self.concepts = json_dict.get('concepts', [])
         # The content of the page in HTML, which the frontend converts from its file when it loads
         # the page, in parts around its banks of questions: the HTML before the first bank, between
         # each two banks, and after the last one. A page without banks has one part

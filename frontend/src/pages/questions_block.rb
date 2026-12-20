@@ -238,13 +238,16 @@ class FieldMacro < Asciidoctor::Extensions::InlineMacroProcessor
   end
 end
 
-# Writes the questions of the document before its HTML, between two lines with the token
+# Writes the questions of the document before its HTML, between two lines with the token, with
+# its concepts attribute (e.g. :concepts: loop, condition), the codes of the concepts of the course
+# that the page teaches, or nil
 class QuestionsOutput < Asciidoctor::Extensions::Postprocessor
   def process(document, output)
     data = document.instance_variable_get(:@vygoj_questions)
     return output unless data
     json = JSON.generate({ 'banks' => data['banks'], 'nested' => data['nested'],
-      'stray_fields' => document.instance_variable_get(:@vygoj_stray_fields) || 0 })
+      'stray_fields' => document.instance_variable_get(:@vygoj_stray_fields) || 0,
+      'concepts' => document.attr('concepts') })
     "#{data['token']}\n#{json}\n#{data['token']}\n#{output}"
   end
 end

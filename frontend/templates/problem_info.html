@@ -15,9 +15,9 @@
     <dt>{{ ngettext('Author', 'Authors', fields.authors|length) }}</dt>
     <dd class="authors">{{ fields.authors|join(', ') }}</dd>
 {%-   endif %}
-{%-   if fields.concepts %}
+{%-   if it.concepts %}
     <dt>{{ _('Concepts') }}</dt>
-    <dd class="concepts">{{ fields.concepts|join(', ') }}</dd>
+    <dd class="concepts">{{ it.concepts|join(', ') }}</dd>
 {%-   endif %}
 {%-   if fields.creation_date %}
     <dt>{{ _('Created') }}</dt>

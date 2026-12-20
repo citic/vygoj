@@ -18,6 +18,7 @@ from content.document import (FORMATS, ConversionError, convert_file, renumber_h
     take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
+from courses.concept_map import entry_concepts, join_concepts
 from problems.problem_config import (DEFAULT_TEST, PROBLEM_FIELDS, SOLUTION_TEST_FIELDS,
     ProblemConfig, is_valid)
 from repos.git_tree import GitTree, join_path
@@ -110,6 +111,10 @@ class ProblemLoader:
         """ Load problem data from its folder, in the version of its course. Only load() calls it,
         on a copy that no other thread sees until it is loaded. Raise GitError if git fails """
         ProblemLoader.add_catalog_warnings(problem)
+        # The concepts of its entry in the catalog, which the ones of its file join below instead
+        # of replacing them, as merge() does with its other fields
+        catalog_concepts = entry_concepts(problem, problem.concepts)
+        problem.concepts = []
         path = material_path(problem)
         if path is not None:
             folder = MaterialFolder(problem, course_tree(problem.get_course()), path)
@@ -131,6 +136,7 @@ class ProblemLoader:
             # The catalog of the course may set them, unchecked
             ProblemLoader.choose_solution_tests(problem, ProblemConfig(None,
                 problem.default_test()), bool(problem.tests))
+        problem.concepts = join_concepts(problem, catalog_concepts, problem.concepts)
         # Runs, grades, and student repos keep problems by name, so its professor is told that
         # students cannot run it (problem_error() of problem_controller.py)
         if not NAME_PATTERN.fullmatch(problem.name):

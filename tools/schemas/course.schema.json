@@ -37,6 +37,7 @@
     },
     "tests": { "$ref": "#/$defs/default_tests" },
     "contents": { "$ref": "#/$defs/contents" },
+    "concept_map": { "$ref": "#/$defs/concept_map" },
     "notes": {
       "description": "Metadata: notes and comments for the authors. The judge ignores them.",
       "$ref": "problem.schema.json#/$defs/texts"
@@ -192,6 +193,10 @@
           "type": "array",
           "items": { "$ref": "problem.schema.json#/$defs/language" }
         },
+        "concepts": {
+          "description": "Concepts that the problem practices, joined with the ones of its configuration file.",
+          "$ref": "problem.schema.json#/$defs/concept_codes"
+        },
         "start": {
           "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it opens: a date, or a number of weeks from the start of the section.",
           "$ref": "problem.schema.json#/properties/start"
@@ -257,6 +262,10 @@
           "description": "Title of the page, instead of the first heading of its file.",
           "type": "string"
         },
+        "concepts": {
+          "description": "Concepts that the page teaches or asks about, joined with the ones of the :concepts: attribute of its file in AsciiDoc, e.g. :concepts: loop, condition.",
+          "$ref": "problem.schema.json#/$defs/concept_codes"
+        },
         "description": { "description": "Description of the page.", "type": "string" },
         "start": {
           "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it opens: a date, or a number of weeks from the start of the section.",
@@ -278,6 +287,155 @@
           "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
           "$ref": "#/$defs/text_or_texts"
         }
+      }
+    },
+    "concept_map": {
+      "description": "The concept map of the course (citic/vygoj#228): the concepts that its students learn, which its problems and pages cite by their code, ordered in a tree of topics, and the relations between them. The professor of a section assesses the concepts of each student. The judge skips the parts that are not valid with a warning for the professor, which the problems of the course show.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "topics": { "$ref": "#/$defs/topics" },
+        "relations": {
+          "description": "Relations between concepts of the map, up to 4000, without cycles of a type.",
+          "type": "array",
+          "maxItems": 4000,
+          "items": { "$ref": "#/$defs/relation" }
+        },
+        "notes": {
+          "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+          "$ref": "problem.schema.json#/$defs/texts"
+        },
+        "todo": {
+          "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+          "$ref": "#/$defs/text_or_texts"
+        }
+      }
+    },
+    "topics": {
+      "description": "Topics by their code, in their order, up to 200 in the map, and 8 levels of topics inside topics. Topics only order the concepts: the professor assesses the concepts.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/topic" }
+    },
+    "topic": {
+      "description": "A topic: its name, its concepts, and the topics inside it, after its concepts. Nothing for a topic without them yet.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Name of the topic: its code by default.",
+          "$ref": "#/$defs/localized_name"
+        },
+        "concepts": { "$ref": "#/$defs/concepts" },
+        "topics": { "$ref": "#/$defs/topics" },
+        "notes": {
+          "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+          "$ref": "problem.schema.json#/$defs/texts"
+        },
+        "todo": {
+          "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+          "$ref": "#/$defs/text_or_texts"
+        }
+      }
+    },
+    "concepts": {
+      "description": "Concepts by their code, in their order, up to 1000 in the map. A code is unique in the map, and a concept is in one topic.",
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/concept" }
+    },
+    "concept": {
+      "description": "A concept: nothing (its code is its name), its name, or an object with its fields.",
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/localized_name" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "name": {
+              "description": "Name of the concept: its code by default.",
+              "$ref": "#/$defs/localized_name"
+            },
+            "definition": {
+              "description": "Definition of the concept: a text of up to 2000 characters, the same in every language, or one per language.",
+              "oneOf": [
+                { "$ref": "#/$defs/definition" },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 8,
+                  "propertyNames": { "$ref": "#/$defs/language" },
+                  "additionalProperties": { "$ref": "#/$defs/definition" }
+                }
+              ]
+            },
+            "synonyms": {
+              "description": "Other names of the concept, up to 32: a list, the same in every language, or one list per language, e.g. {es: [Bucle], en: [Iteration]}.",
+              "oneOf": [
+                { "$ref": "#/$defs/synonym_list" },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 8,
+                  "propertyNames": { "$ref": "#/$defs/language" },
+                  "additionalProperties": { "$ref": "#/$defs/synonym_list" }
+                }
+              ]
+            },
+            "weight": {
+              "description": "Weight of the concept in the grade of the concepts of a student: 1 by default, 0 to leave it out.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1000
+            },
+            "notes": {
+              "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+              "$ref": "problem.schema.json#/$defs/texts"
+            },
+            "todo": {
+              "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+              "$ref": "#/$defs/text_or_texts"
+            }
+          }
+        }
+      ]
+    },
+    "localized_name": {
+      "description": "A name of up to 200 characters, the same in every language, or one per language, e.g. {es: Ciclo, en: Loop}. Users see the one of their language, or else the English one, or else the first one.",
+      "oneOf": [
+        { "$ref": "#/$defs/map_name" },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 8,
+          "propertyNames": { "$ref": "#/$defs/language" },
+          "additionalProperties": { "$ref": "#/$defs/map_name" }
+        }
+      ]
+    },
+    "language": {
+      "description": "A language of the texts of the concept map, by its code of two letters of ISO 639-1, e.g. es or en.",
+      "type": "string",
+      "pattern": "^[a-z]{2}$"
+    },
+    "map_name": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" },
+    "definition": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S" },
+    "synonym_list": {
+      "type": "array",
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/map_name" }
+    },
+    "relation": {
+      "description": "A relation between two concepts of the map: from is_a to (to is more general than from), or from depends_on to (to is a prerequisite of from).",
+      "type": "object",
+      "required": ["from", "type", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/name" },
+        "type": { "enum": ["is_a", "depends_on"] },
+        "to": { "$ref": "#/$defs/name" }
       }
     },
     "text_or_texts": {

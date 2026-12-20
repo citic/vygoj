@@ -8,11 +8,13 @@ import vyg
 # problem_config.py, and the fields that the entries of its course and sections in the
 # configuration file of the course set for it, check_defaults() of problem_config.py) or of a page
 # (page_loader.py, and its questions, question_reader.py), shown to the professor of the course,
-# and of the changes of a page that affect the answers of the sections that show another version of
-# it (page_changes.py). Their parameters are the name of the file, the field, the number of the
-# test case or of the bank of questions (from 1), the id of the question, its item (question.item),
-# the kind of value expected, the error found, a limit (size, seconds), the numbers of the
-# sections, or the name of the course or section that set a field for its problems (material)
+# of the changes of a page that affect the answers of the sections that show another version of
+# it (page_changes.py), and of the concept map of the course and the concepts that a problem or
+# page cites (courses/concept_map.py). Their parameters are the name of the file, the field, the
+# number of the test case, of the bank of questions, or of the relation (from 1), the id of the
+# question, its item (question.item), the kind of value expected, the error found, a limit (size,
+# seconds), the numbers of the sections, the name of the course or section that set a field for
+# its problems (material), or the code of a concept and the topic or map where it is (place)
 WARNING_TEXTS = {
     'anonymous_without_survey': lazy_gettext('The bank of questions %(bank)s: ignored '
         'the option anonymous, which only surveys take, e.g. [questions%%survey%%anonymous]'),
@@ -28,6 +30,8 @@ WARNING_TEXTS = {
     'conversion_memory': lazy_gettext('%(file)s was not converted to HTML, so it is empty: '
         'asciidoctor needs more than %(size)s bytes of memory for it. Check that its include:: '
         'and attributes do not repeat a text too many times'),
+    'deep_topics': lazy_gettext('The concept map has topics more than %(count)s '
+        'levels deep, so it ignored the deeper ones'),
     'empty_bank': lazy_gettext('The bank of questions %(bank)s has no valid questions, so it was '
         'left out: start each question with a block with an id, e.g. [[cursor_count]]'),
     'fixed_field': lazy_gettext('%(file)s: ignored the field %(field)s, which the course sets'),
@@ -38,12 +42,21 @@ WARNING_TEXTS = {
         'can run the problem'),
     'invalid_bank_attribute': lazy_gettext('The bank of questions %(bank)s: ignored '
         '%(name)s=%(value)s, which must be %(kind)s'),
+    'invalid_concept_code': lazy_gettext('The concept map: ignored %(code)s in %(place)s: '
+        'the code of a topic or concept must have up to 64 letters without accents, digits, _, '
+        '+, or -'),
+    'invalid_concept_map': lazy_gettext('The configuration file of the course: ignored '
+        'concept_map, which must be an object with topics and relations'),
+    'invalid_concept_map_field': lazy_gettext('The concept map: ignored the field %(field)s of '
+        '%(place)s, which must be %(kind)s'),
     'invalid_default': lazy_gettext('The configuration file of the course: ignored the field '
         '%(field)s of %(material)s for its problems, which must be %(kind)s'),
     'invalid_default_tests': lazy_gettext('The configuration file of the course: ignored the '
         'fields of tests of %(material)s other than default, and the ones of default other than '
         'points, hidden, min_threads, max_threads, min_duration, and max_duration, the ones that '
         'the problems inside it take'),
+    'invalid_entry_concepts': lazy_gettext('The configuration file of the course: ignored the '
+        'concepts of %(material)s, which must be %(kind)s'),
     'invalid_field': lazy_gettext('%(file)s: ignored the field %(field)s, which must be '
         '%(kind)s'),
     'invalid_field_attribute': lazy_gettext('The question %(question)s: ignored '
@@ -56,11 +69,17 @@ WARNING_TEXTS = {
     'invalid_number_field': lazy_gettext('The question %(question)s was left out: its field '
         'number:[%(values)s] must have up to 20 numbers or ranges separated by commas, e.g. '
         'number:[8], number:[4:5,8], number:[-1.5:2.5], or number:[0:]'),
+    'invalid_page_concepts': lazy_gettext('%(file)s: ignored its attribute :concepts:, which '
+        'must have up to 32 codes of concepts separated by commas or spaces, e.g. :concepts: '
+        'loop, condition'),
     'invalid_page_name': lazy_gettext('The name %(name)s of the page must have up to 64 letters '
         'without accents, digits, _, +, or -: rename its file, or set its name in the '
         'configuration file of the course'),
     'invalid_question_id': lazy_gettext('The question %(question)s was left out: its id must have '
         'up to 64 letters without accents, digits, _, +, or -'),
+    'invalid_relation': lazy_gettext('The concept map: ignored the relation %(number)s, '
+        'which must be an object with from, type (is_a or depends_on), and to, e.g. {from: loop, '
+        'type: depends_on, to: condition}'),
     'invalid_test': lazy_gettext('%(file)s: ignored the test case %(test)s of tests, which must '
         'be an object'),
     'invalid_test_field': lazy_gettext('%(file)s: ignored the field %(field)s of the test case '
@@ -99,6 +118,8 @@ WARNING_TEXTS = {
     'missing_output': lazy_gettext('%(file)s has no output file in the tests folder, so its test '
         'case was skipped'),
     'missing_page_file': lazy_gettext('%(file)s does not exist, so the page is empty'),
+    'more_concept_map_warnings': lazy_gettext('The concept map has %(count)s more '
+        'warnings, not shown: fix the ones above first'),
     'nested_banks': lazy_gettext('Removed the banks of questions inside other banks '
         '(%(count)s): close each bank before the next one'),
     'nested_items': lazy_gettext('The question %(question)s was left out: an item of its '
@@ -135,6 +156,11 @@ WARNING_TEXTS = {
     'question_removed': lazy_gettext('In %(sections)s, students answered the question '
         '%(question)s, which this version of the page does not have: after an update, those '
         'answers will not be shown nor counted'),
+    'relation_cycle': lazy_gettext('The concept map: the relations %(type)s make a cycle '
+        'among the concepts %(concepts)s, e.g. a %(type)s b and b %(type)s a: remove one of '
+        'them'),
+    'repeated_concept': lazy_gettext('The concept map: ignored the concept %(concept)s, which '
+        'another topic already has: each concept is in one topic'),
     'repeated_item': lazy_gettext('The question %(question)s was left out: it has several '
         'items named %(name)s'),
     'repeated_question': lazy_gettext('The question %(question)s was left out: another question of '
@@ -148,6 +174,8 @@ WARNING_TEXTS = {
         'may be the main one, the one that runs, so it is %(file)s, the first by name: name the '
         'main file %(main)s, or write the entry point of the program (e.g. main) in only one of '
         'them'),
+    'similar_concept': lazy_gettext('The concept %(concept)s is not in the concept map of '
+        'the course: did you mean %(similar)s?'),
     'skipped_initial_file': lazy_gettext('Students do not get %(file)s of the initial code: '
         'solutions have only the files that their language takes (e.g. .c and .h in C, and one '
         '.ale file in Alecci), named with letters without accents, digits, _, and -, and no '
@@ -175,16 +203,26 @@ WARNING_TEXTS = {
     'tests_too_big': lazy_gettext('The test cases have more than %(size)s bytes together, so '
         'nobody can run the problem'),
     'too_big': lazy_gettext('%(file)s is larger than %(size)s bytes, so it was ignored'),
+    'too_many_concepts': lazy_gettext('The concept map has more than %(count)s concepts, '
+        'so it ignored the rest'),
     'too_many_initial_entries': lazy_gettext('The initial folder has more than %(count)s files, '
         'so nobody can run the problem'),
     'too_many_initial_files': lazy_gettext('The initial code of %(language)s has more than '
         '%(count)s files, the most of a solution, so nobody can run the problem'),
     'too_many_items': lazy_gettext('The question %(question)s was left out: a question may '
         'have up to %(count)s items'),
+    'too_many_relations': lazy_gettext('The concept map has more than %(count)s '
+        'relations, so it ignored the rest'),
     'too_many_solution_tests': lazy_gettext('%(file)s: max_solution_tests is more than the '
         '%(count)s test cases that students may write in the judge, so they may write %(count)s'),
     'too_many_tests': lazy_gettext('The problem has more than %(count)s test cases, so nobody can '
         'run it'),
+    'too_many_topics': lazy_gettext('The concept map has more than %(count)s topics, so it '
+        'ignored the rest'),
+    'unknown_concept': lazy_gettext('The concept %(concept)s is not in the concept map of '
+        'the course: add it to the map, or fix its code'),
+    'unknown_concept_map_field': lazy_gettext('The concept map: ignored the field %(field)s '
+        'of %(place)s, which it does not have: check its spelling and its indentation'),
     'unknown_field_attribute': lazy_gettext('The question %(question)s: ignored '
         '%(name)s=%(value)s of a field: write the texts that have commas or = between quotes, '
         'e.g. text:["x=1"]'),
@@ -192,6 +230,8 @@ WARNING_TEXTS = {
         'does not have'),
     'unknown_page_format': lazy_gettext('%(file)s is not AsciiDoc (.adoc), Markdown (.md), nor '
         'HTML (.html), so the page is empty'),
+    'unknown_relation_concept': lazy_gettext('The concept map: ignored the relation '
+        '%(number)s: the map has no concept %(concept)s'),
     'unknown_test': lazy_gettext('%(file)s: ignored %(test)s of tests: no input file of the tests '
         'folder has its numbers'),
     'unmarked_options': lazy_gettext('The question %(question)s was left out: every option of '
@@ -220,6 +260,22 @@ KIND_TEXTS = {
     'initial_code': lazy_gettext('an object with the files of each language, an object of names '
         'and codes, named as the files of its solutions'),
     'integer': lazy_gettext('an integer'),
+    'map_concepts': lazy_gettext('an object of concepts by their code, e.g. '
+        '{loop: Loop, condition: {name: Condition}}'),
+    'map_relations': lazy_gettext('a list of relations, e.g. [{from: loop, '
+        'type: depends_on, to: condition}]'),
+    # MAX_SYNONYMS and MAX_NAME_LENGTH of courses/concept_map.py
+    'map_synonyms': lazy_gettext('a list of up to 32 texts, or one per language, e.g. {es: '
+        '[Bucle], en: [Iteration]}'),
+    # MAX_NAME_LENGTH and MAX_DEFINITION_LENGTH of courses/concept_map.py
+    'map_text': lazy_gettext('a text, or one per language, e.g. {es: Ciclo, en: Loop}, of up '
+        'to 200 characters, or 2000 in a definition'),
+    'map_topic': lazy_gettext('an object with the fields name, concepts, and '
+        'topics'),
+    'map_topics': lazy_gettext('an object of topics by their code, e.g. '
+        '{loops: {name: Loops, concepts: {...}}}'),
+    # MAX_WEIGHT of courses/concept_map.py
+    'map_weight': lazy_gettext('a number from 0 to 1000'),
     # MAX_INFO_ITEMS and MAX_INFO_TEXT_LENGTH of problems/problem_config.py
     'names': lazy_gettext('a list of up to 32 texts of up to 120 characters'),
     'none_lines': lazy_gettext('"none" or "lines"'),

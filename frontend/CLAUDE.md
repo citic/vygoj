@@ -99,6 +99,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     of the student, read only, with the answer keys behind a button.
     `ProblemController.get_problem()` and `PageController.get_page()` take the review (see
     "Review of a student" in `design/readme.adoc`).
+  - `concept_map.py`: `read_concept_map()`, the concept map of a course (`concept_map` of its
+    entry in the catalog, #228): a `ConceptMap` with its tree of `Topic`, its `Concept` by code,
+    and its relations (`is_a`, `depends_on`), bounded and checked (cycles too), whose warnings
+    `parse_courses()` keeps in the course, in the `concept_map` of the `vyg.Course`; and the
+    concepts of problems and pages, the ones of their entry joined with the ones of their file
+    (`join_concepts()`, warned when the map lacks them) and their names in the language of the
+    user (`concept_names()`) (see "Concept maps" in `design/readme.adoc`).
   - `course_config.py`: `CourseConfig(ConfigFile)`, the file of the root of a repo with its
     courses, which may include the file of each course (`{"include": "courses/progra1.yaml"}`,
     paths relative to the root, one level, `MAX_INCLUDES` files and `MAX_SIZE` bytes in all); the
@@ -190,7 +197,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     commit nor the sections use (see "Converted pages" in `design/readme.adoc`).
   - `questions_block.rb`: the Asciidoctor extension that takes the banks of questions
     (`[questions]` sidebars) out of a page, leaves a mark of a random token in their place, and
-    writes them in JSON before its HTML, with their answer keys. Its inline macro `number:[...]`
+    writes them in JSON before its HTML, with their answer keys and the `:concepts:` attribute of
+    the page. Its inline macro `number:[...]`
     and `text:[...]` collects the fields of each part of a question, and leaves a mark of the
     token in their place too. A list with the `items` style after a single choice is a matrix,
     which takes that choice as its categories, and a checklist a multiple selection.

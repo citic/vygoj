@@ -13,6 +13,7 @@ from content.document import (FAILED, FORMATS, ConversionError, convert_asciidoc
     heading_levels, renumber_headings, take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
+from courses.concept_map import attribute_concepts, entry_concepts, join_concepts
 from pages.page_cache import PAGE_EXTENSIONS, PageCache, page_conversion_hash
 from pages.question_reader import QuestionReader, place_banks, split_output
 from repos.git_tree import normal_path
@@ -100,25 +101,30 @@ class PageLoader:
         page.content_title, content = take_title(sanitize_html(content, files_url))
         # The headings of the questions are renumbered with the ones of the page, as one text
         levels = heading_levels(content) | heading_levels(json_text)
-        banks = PageLoader.read_banks(page, json_text, token,
+        banks, attribute = PageLoader.read_output(page, json_text, token,
             lambda html: renumber_headings(sanitize_html(html, files_url), levels))
         page.content_parts, page.banks = place_banks(renumber_headings(content, levels), token,
             banks)
+        # The concepts of its entry in the catalog and of the attribute of its file, both
+        page.concepts = join_concepts(page, entry_concepts(page, page.concepts),
+            attribute_concepts(page, attribute, page.file))
         page.file_loaded = True
 
     @staticmethod
-    def read_banks(page: vyg.Page, json_text: str, token: str, clean) -> list:
+    def read_output(page: vyg.Page, json_text: str, token: str, clean) -> tuple:
         """ Return the banks of questions of the page in the given JSON of questions_block.rb, of
-        the conversion of the given token, with their HTML cleaned by the given function, or an
-        empty list with a warning if the JSON is not valid """
+        the conversion of the given token, with their HTML cleaned by the given function, and the
+        :concepts: attribute of its file (unchecked, None without it), or no banks and None, with
+        a warning, if the JSON is not valid """
         if not json_text:
-            return []
+            return [], None
         try:
-            return QuestionReader(page, clean, token).read_banks(json_text)
+            data = vyg.from_json(json_text)
+            return QuestionReader(page, clean, token).read_banks(data), data.get('concepts')
         except (ValueError, KeyError, TypeError, AttributeError):
             app.logger.exception('page %s: its questions could not be read', page.name)
             page.add_warning('page_failed', {'file': page.file})
-            return []
+            return [], None
 
     @staticmethod
     def convert(page: vyg.Page, folder_path: str, name: str) -> str:
