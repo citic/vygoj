@@ -9,6 +9,7 @@ from courses.assessment_scheme import AssessmentScheme
 from courses.material_points import course_points, earned_points, total_points
 from courses.repo_course import RepoCourse, parse_courses
 from courses.student_concepts import StudentConcepts
+from courses.student_tasks import StudentTasks
 from repos.disk_space import DiskReport
 from repos.git_repo import GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
@@ -265,19 +266,22 @@ class CourseController:
         grades, which the course page shows (grade_of()), for the card of the course '''
         _, section, code = CourseController.course_view(course.name)
         return CourseController.grade_of(course, section, code,
-            Progress.load(course.name, code))[1]
+            Progress.load(course.name, code))[2]
 
     @staticmethod
     def grade_of(course, section, code: str, grades: dict) -> tuple:
         ''' Return the concepts of the course with the assessments of the logged user in the
-        section of the given code (StudentConcepts), and their grade in the section, from their
-        grades in its problems and pages, weighed by the assessment scheme of the section, or by
-        the defaults without section (the professor and administrators see the course without
-        one). The concepts are not queried without concepts in the map '''
+        section of the given code (StudentConcepts), the components of tasks of the assessment
+        scheme of the section with their grades of the user (StudentTasks), and their grade in the
+        section, from their grades in its problems and pages, weighed by that scheme, or by the
+        defaults without section (the professor and administrators see the course without one).
+        The concepts are not queried without concepts in the map '''
         scheme = AssessmentScheme.of_section(section)
-        concepts = StudentConcepts(course, User.logged_id(), code, scheme.scale())
-        return concepts, concepts.grade(grades, CourseController.material_points(course),
-            scheme.component_weights(), scheme.component_names())
+        user_id = User.logged_id()
+        concepts = StudentConcepts(course, user_id, code, scheme.scale())
+        tasks = StudentTasks(scheme, user_id, code)
+        return concepts, tasks, concepts.grade(grades, CourseController.material_points(course),
+            scheme.component_weights(), scheme.component_names(), tasks.component_grades())
 
     @staticmethod
     def material_points(course) -> dict:
@@ -322,7 +326,7 @@ class CourseController:
             flask.abort(404)
         points = CourseController.material_points(course)
         grades = Progress.load(course.name, code)
-        concepts, grade = CourseController.grade_of(course, section, code, grades)
+        concepts, tasks, grade = CourseController.grade_of(course, section, code, grades)
         it = {
             'user': flask.session.get('user'),
             'breadcrumbs': [
@@ -349,6 +353,9 @@ class CourseController:
             # administrators, who see the course without a section, have no assessments: they see
             # the map as the students do
             'concepts': concepts.table() if concepts.has_concepts() else None,
+            # The components of tasks of the scheme of the section with the grades of the logged
+            # user, read only, for the Others tab, or None if the scheme has none with tasks
+            'tasks': tasks.table() if tasks.has_tasks() else None,
         }
         # print(json.dumps(it, indent=2))
         return flask.render_template('course.html', it=it)

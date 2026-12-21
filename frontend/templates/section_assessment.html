@@ -2,7 +2,9 @@
     the settings of its page (section.html, which includes it): its components in a table, the
     two of the catalog first, whose numbers of assessment tasks come from the version of the
     course of the section, and the components of tasks that the professor adds with the (+) of a
-    row, below it, and removes with its (−), and the scale of the assessments of the concepts,
+    row, below it, and removes with its (−) while their tasks have no grades (their numbers of
+    tasks and of the ones that count cannot go down then either), and the scale of the
+    assessments of the concepts,
     only in a course with concepts. static/js/section/assessment.js adds and removes the rows (a
     copy of the template, with __index__ in place of the position of the row), numbers them,
     sums the tasks and the weights, which must be 100, hides the scale while the concepts weigh
@@ -25,15 +27,20 @@
 {%- macro component_row(row, kind, number) %}
 {%- set tasks = kind == 'tasks' %}
 {%- set count = form.counts.get(kind) %}
+{#- The component and the number of its last graded task, if its tasks have grades, and the least
+    number of its best tasks that may count #}
+{%- set component, graded = (form.graded.get(row.component_id.data) if tasks else none) or (none, 0) %}
+{%- set counted = component.counted if component and component.counted is not none and component.counted < component.task_count else 1 %}
             <tr class="component" data-kind="{{ kind }}"{% if not tasks and count is not none %} data-count="{{ count }}"{% endif %}>
               <th scope="row" class="number"><span class="position">{{ number }}</span>
 {%- if kind != 'activities' %} <button type="button" class="add small quiet confirm material-symbols-outlined" title="{{ _('Add a component below') }}" aria-label="{{ _('Add a component below') }}" hidden>add</button>{% endif %}
-{%- if tasks %} <button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('Remove the component') }}" aria-label="{{ _('Remove the component') }}" hidden>remove</button>{{ row.component_id() }}{% endif %}</th>
+{%- if tasks and graded %} <button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('The component has grades: it cannot be removed.') }}" aria-label="{{ _('Remove the component') }}" disabled hidden>remove</button>{{ row.component_id() }}
+{%- elif tasks %} <button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('Remove the component') }}" aria-label="{{ _('Remove the component') }}" hidden>remove</button>{{ row.component_id() }}{% endif %}</th>
               <td class="task_count">
-{%- if tasks %}{{ row.task_count(min=0, max=100, step=1, inputmode='numeric', required=True, **{'aria-label': _('Tasks'), 'aria-invalid': 'true' if row.task_count.errors else false}) }}{{ field_errors(row.task_count) }}
+{%- if tasks %}{{ row.task_count(min=graded, max=100, step=1, inputmode='numeric', required=True, **{'aria-label': _('Tasks'), 'aria-invalid': 'true' if row.task_count.errors else false}) }}{{ field_errors(row.task_count) }}
 {%- else %}{{ '—' if count is none else count }}{% endif %}</td>
               <td class="counted">
-{%- if tasks %}{{ row.counted(min=1, max=100, step=1, inputmode='numeric', **{'aria-label': _('Counted'), 'aria-invalid': 'true' if row.counted.errors else false}) }}{{ field_errors(row.counted) }}{% endif %}</td>
+{%- if tasks %}{{ row.counted(min=counted, max=100, step=1, inputmode='numeric', **{'aria-label': _('Counted'), 'aria-invalid': 'true' if row.counted.errors else false}) }}{{ field_errors(row.counted) }}{% endif %}</td>
               <td class="name">
 {%- if tasks %}{{ row.name(maxlength=60, required=True, placeholder=_('e.g. Quizzes'), **{'aria-label': _('Component'), 'aria-invalid': 'true' if row.name.errors else false}) }}{{ field_errors(row.name) }}
 {%- else %}{{ concept_macros.component_names[kind] }}{% endif %}</td>

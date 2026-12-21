@@ -2,15 +2,15 @@ import '../components/tab-control.js';
 import ProgressTable from './progress-table.js';
 
 // Page of a section for its professor (section.html): the progress of its students in the
-// activities and in the concepts of the course, each one in a table, and its settings, each one
-// in a tab, with the form of the section (General) and the form of its assessment scheme
-// (Assessment) in two tabs of the settings. The tab of the URL is selected (#activities,
-// #concepts, #settings, e.g. from the Edit icon of the home page, #general, or #assessment, which
-// select the Settings tab too), or else the one that the server selected (the tab of a form after
-// it was sent), and the URL keeps the tab that the professor chooses, so a reload shows it. The
-// forms themselves are set up by section.js and assessment.js. The update of the section to the
-// last version of its course, which cannot be undone from the page, asks first, as the home page
-// does
+// activities and in the concepts of the course, and in the tasks of the other components of its
+// assessment scheme, each one in a table, and its settings, each one in a tab, with the form of
+// the section (General) and the form of its assessment scheme (Assessment) in two tabs of the
+// settings. The tab of the URL is selected (#activities, #concepts, #others, #settings, e.g. from
+// the Edit icon of the home page, #general, or #assessment, which select the Settings tab too),
+// or else the one that the server selected (the tab of a form after it was sent), and the URL
+// keeps the tab that the professor chooses, so a reload shows it. The forms themselves are set up
+// by section.js and assessment.js. The update of the section to the last version of its course,
+// which cannot be undone from the page, asks first, as the home page does
 
 const tabControl = document.querySelector('.section_page .section_tabs');
 const settingsTabs = document.querySelector('.section_page .settings_tabs');

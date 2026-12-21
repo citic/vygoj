@@ -32,21 +32,29 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   names by their positions, the sums of the tasks and of the weights, invalid while the weights
   are not 100 (`setCustomValidity()`), the scale of the concepts hidden and disabled while they
   weigh nothing, with the points of each level never below the ones of the level before it
-  (`min`), and _Apply_ enabled while the form is valid and changed, `section-page.js`, its tabs
-  (Activities, Concepts, and Settings, whose own tabs are General and Assessment, chosen by the
-  fragment of the URL), and `progress-table.js` (`ProgressTable`), the table of the
-  progress of its students in the activities or in the concepts (`KINDS`, by the `data-kind` of the
-  table), which the professor transposes, resizes, and filters, and which scrolls sideways in its
-  frame while it is wider than the page; the grades of problems and pages are links to the review of
-  their student, the achievements of the concepts to their rows in the pages of the students
-  (`#concept=<code>`), whose empty cells draw (+) under the pointer, which opens a new assessment
-  and goes there, and the names of the students are links to their pages (see "Page of a section"
-  and "Review of a student" in `design/readme.adoc`).
+  (`min`), the (−) of the components with grades disabled, with the least numbers of tasks and
+  of the ones that count that keep their grades (`min`), and _Apply_ enabled while the form is
+  valid and changed, `section-page.js`, its tabs (Activities, Concepts, Others, and Settings,
+  whose own tabs are General and Assessment, chosen by the fragment of the URL), and
+  `progress-table.js` (`ProgressTable`), the table of the progress of its students in the
+  activities, in the concepts, or in the tasks of the components of tasks of its scheme (`KINDS`,
+  by the `data-kind` of the table), which the professor transposes, resizes, and filters, and
+  which scrolls sideways in its frame while it is wider than the page; the grades of problems and
+  pages are links to the review of their student, the achievements of the concepts to their rows
+  in the pages of the students (`#concept=<code>`), whose empty cells draw (+) under the pointer,
+  which opens a new assessment and goes there, the scores of the tasks to their rows there
+  (`#task=<component id>.<number>`), the grade of a component averages the best tasks that count
+  of each student, with the others crossed out (`data-dropped`), and the names of the students are
+  links to their pages (see "Page of a section" and "Review of a student" in
+  `design/readme.adoc`).
   `student-concepts.js` (`EditableConceptTable`, which extends `ConceptTable` of
   `js/concept-table.js`) is the table of the concepts of the page of a student
   (`section_student.html`): its levels move to the next field and save themselves when their
-  field is left, its notes 5 seconds after the last key, the saves of a row one after another,
-  with the state of the saves of the page in the header of the concepts, the (i) buttons of the
+  field is left, its notes 5 seconds after the last key, the saves of a row one after another
+  (`RowSaves` of `row-saves.js`, shared with `task-grades.js`: the timers of the notes, the queue
+  of each row, the timeout of each save, the state of the saves and the messages of the failed
+  ones, and the question before leaving while a save waits), with the state of the saves of the
+  page in the header of the concepts, the (i) buttons of the
   headers of the dimensions show how to assess them in the side panel
   (`templates/assessment_scale.html`), the last assessment of a concept closes when the server
   closes it (the `closes_in` of its state), [+] opens a new assessment, the dates of the history
@@ -55,6 +63,14 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   is wider than the page, as the one of `ProgressTable`, so its headers stick to the
   window; and the concept of the fragment of the URL (`#concept=<code>`) shows in the middle of
   the window with its first level focused (see "Assessment of concepts" in `design/readme.adoc`).
+  `task-grades.js` (`TaskGrades`) is the Others tab of that page, when the assessment scheme of
+  the section has components of tasks (`templates/task_macros.html`): the scores of the tasks save
+  themselves when their field is left, and their notes as the ones of the concepts; the answer
+  updates the date of the task, the grade of its component, and the tasks that do not count,
+  crossed out; it selects the tab of the fragment of the URL (`#concepts`, `#others`, a concept, or
+  a task, `#task=<component id>.<number>`, whose score it focuses) and keeps the one that the
+  professor chooses there. `section-grade.js` shows the grade of the student in the section below
+  their name, with its components, from the answers of both.
 - `js/concept-table.js`: `ConceptTable`, the table of the concepts of a student with their
   assessments (`templates/concept_macros.html`), read only: the dates of the history of a concept
   show its earlier assessments and the last one again, the times in the time zone of the browser,
@@ -65,10 +81,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`). `course/course.js` also shows the progress of the
   course in the total row of the contents and after the title of their column (the summary shows
-  the grade of the section, from the server), and selects the tab of the course page, Activities
-  or Concepts, by the fragment of the URL (`#concepts`; the fragments of Activities are the
-  materials that Return to the course scrolls to), with `selectPanel()` of
-  `<tab-control>`, as `section-page.js` does.
+  the grade of the section, from the server), and selects the tab of the course page, Activities,
+  Concepts, or Others, by the fragment of the URL (`#concepts`, `#others`; the fragments of
+  Activities are the materials that Return to the course scrolls to), with `selectPanel()` of
+  `<tab-control>`, as `section-page.js` does, and shows the dates of the tasks of Others in the
+  time zone of the browser.
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
   `.page_content`, the area of the page between its header and footer, is the container of the
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not

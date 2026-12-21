@@ -4,8 +4,10 @@ its page (section.html): its components in a table, a row each, the two of the c
 section) and the components of assessment tasks that the professor adds below them, with their
 weights, which sum 100, and the scale of the assessments of the concepts
 (courses/assessment_scheme.py). The rows of the table are the entries of a FieldList, in their
-order; the kind of each one comes from its position, never from the request. SectionController
-applies it (POST /section/<id>/assessment) """
+order; the kind of each one comes from its position, never from the request. The changes keep the
+grades of the tasks (courses/task_grade.py): a component with grades is not removed, nor loses its
+graded tasks, nor counts fewer of its best ones (check_graded()). SectionController applies it
+(POST /section/<id>/assessment) """
 
 import flask_wtf
 import wtforms
@@ -19,6 +21,7 @@ from courses.assessment_scheme import (CATALOG_KINDS, DIMENSION_FIELDS, LEVEL_FI
 from courses.concept_assessment import DIMENSIONS, ConceptAssessment
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, section_code
+from courses.task_grade import TaskGrade
 
 def strip(text: str | None) -> str | None:
     """ Return the text without spaces at its ends, the filter of the texts of the form """
@@ -66,15 +69,17 @@ class AssessmentForm(flask_wtf.FlaskForm):
         MAX_LOCK_MINUTES, MIN_LOCK_MINUTES)
     apply = wtforms.SubmitField(lazy_gettext('Apply'))
 
-    def __init__(self, *args, counts: dict, rubric_locked: bool, **kwargs):
+    def __init__(self, *args, counts: dict, rubric_locked: bool, graded: dict, **kwargs):
         """ The form of a scheme, with the number of tasks of each component of the catalog in the
-        version of the course of the section ({kind: count}, None if it cannot be loaded), and
-        whether the rubric of the concepts (the weights of the dimensions and the points of the
-        levels) is locked, since the section has assessments with levels: its fields are read only
-        and keep the values of the scheme, whatever a request sends """
+        version of the course of the section ({kind: count}, None if it cannot be loaded), whether
+        the rubric of the concepts (the weights of the dimensions and the points of the levels) is
+        locked, since the section has assessments with levels: its fields are read only and keep
+        the values of the scheme, whatever a request sends, and the components of tasks with
+        grades (graded_components()) """
         super().__init__(*args, **kwargs)
         self.counts = counts
         self.rubric_locked = rubric_locked
+        self.graded = graded
         if rubric_locked:
             for name in RUBRIC_FIELDS:
                 field = getattr(self, name)
@@ -123,6 +128,7 @@ class AssessmentForm(flask_wtf.FlaskForm):
             if count == 0 and not row.weight.errors and row.weight.data:
                 row.weight.errors.append(gettext('A component without assessment tasks must weigh'
                     ' nothing.'))
+        self.check_graded(rows)
         weights = [row.weight for row in rows]
         if (not any(field.errors for field in weights)
                 and sum(field.data for field in weights) != TOTAL_WEIGHT):
@@ -146,6 +152,37 @@ class AssessmentForm(flask_wtf.FlaskForm):
         elif (row.counted.data is not None and not row.counted.errors
                 and not row.task_count.errors and row.counted.data > row.task_count.data):
             row.counted.errors.append(gettext('Count at most the tasks of the component.'))
+
+    def check_graded(self, rows: list) -> None:
+        """ Check that the rows keep the grades of the tasks of the components that have them: the
+        row of each one stays, with at least the number of its last graded task, and with as many
+        tasks that count, if only its best ones counted or count now (a change of all of them to
+        all of them is a change of the number of tasks). Errors go to the field, and the ones of
+        the removed components to form_errors """
+        kept = set()
+        for row, kind in zip(rows, self.kinds()):
+            component_id = row.component_id.data if kind == TASKS else None
+            if component_id not in self.graded or component_id in kept:
+                continue
+            kept.add(component_id)
+            component, number = self.graded[component_id]
+            if row.task_count.errors or row.task_count.data is None:
+                continue
+            if row.task_count.data < number:
+                row.task_count.errors.append(gettext('Task %(number)d has grades: the component'
+                    ' needs at least %(number)d tasks.', number=number))
+            elif not row.counted.errors:
+                before = best_counted(component.counted, component.task_count)
+                after = best_counted(row.counted.data, row.task_count.data)
+                if ((before or after) and (after or row.task_count.data)
+                        < (before or component.task_count)):
+                    row.counted.errors.append(gettext('The tasks of the component have grades:'
+                        ' at least %(counted)d of them must count.',
+                        counted=before or component.task_count))
+        for component_id, (component, _) in self.graded.items():
+            if component_id not in kept:
+                self.form_errors.append(gettext('The component %(name)s has grades: it cannot be'
+                    ' removed.', name=component.name))
 
     def check_scale(self) -> bool:
         """ Check the scale of the concepts when it counts (concepts_weigh()): its fields are
@@ -197,6 +234,10 @@ class AssessmentForm(flask_wtf.FlaskForm):
             values.update({ name: getattr(self, name).data for name in names })
         return values
 
+def best_counted(counted: int | None, task_count: int) -> int | None:
+    """ Return how many of the best tasks of a component count, or None if all of them count """
+    return counted if counted is not None and counted < task_count else None
+
 def course_counts(course) -> dict:
     """ Return the number of assessment tasks of each component of the catalog in the course
     (vyg.Course): its problems and pages that have points, and its concepts that weigh, as
@@ -221,9 +262,19 @@ def rubric_in_use(section: CourseSection) -> bool:
         or_(*(getattr(ConceptAssessment, dimension).isnot(None) for dimension in DIMENSIONS))
     ).first() is not None
 
+def graded_components(section: CourseSection) -> dict:
+    """ Return the components of tasks of the scheme of the section whose tasks have grades (a
+    score or notes), with the number of their last graded task, as {component id: (component,
+    number)} """
+    components = { component.id: component for component in section.assessment_scheme.components
+        if component.kind == TASKS }
+    graded = TaskGrade.graded_tasks(list(components), section_code(section))
+    return { component_id: (components[component_id], number)
+        for component_id, number in graded.items() }
+
 def assessment_form(section: CourseSection, sent: bool = True) -> AssessmentForm:
     """ Return the form of the assessment scheme of the section, with its values, or the ones of
     the request if it was sent (not for the form of the section) """
     return AssessmentForm(**({} if sent else { 'formdata': None }),
         data=section.assessment_scheme.values(), counts=catalog_counts(section),
-        rubric_locked=rubric_in_use(section))
+        rubric_locked=rubric_in_use(section), graded=graded_components(section))

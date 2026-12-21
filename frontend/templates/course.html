@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% import 'macros.html' as macros %}
 {% import 'concept_macros.html' as concept_macros with context %}
+{% import 'task_macros.html' as task_macros with context %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
 {%- endblock %}
@@ -118,21 +119,35 @@
 {%- endfor %}
             </dl>
           </header>
-{%- if it.concepts %}
-          {#- The activities and the concepts of the course, each one in its tab (course.js): the
-              concepts of its map with the assessments of the logged user, read only
-              (concept_macros.html) #}
+{%- if it.concepts or it.tasks %}
+          {#- The activities, the concepts, and the other components of the grade of the course, each
+              one in its tab (course.js): the concepts of its map with the assessments of the logged
+              user (concept_macros.html), and the components of tasks of the assessment scheme of
+              their section with their grades (task_macros.html), read only, only when there are
+              some #}
           <tab-control class="course_tabs">
             <div class="tabs" role="tablist" aria-label="{{ _('Parts of the course') }}">
               <button type="button" id="activities_tab" role="tab" aria-controls="activities" aria-selected="true">{{ _('Activities') }}</button>
+{%- if it.concepts %}
               <button type="button" id="concepts_tab" role="tab" aria-controls="concepts" aria-selected="false">{{ _('Concepts') }}</button>
+{%- endif %}
+{%- if it.tasks %}
+              <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="false">{{ _('Others') }}</button>
+{%- endif %}
             </div>
             <section id="activities" class="course_activities" role="tabpanel" aria-labelledby="activities_tab">
 {{- contents() }}
             </section>
+{%- if it.concepts %}
             <section id="concepts" class="course_concepts" role="tabpanel" aria-labelledby="concepts_tab" hidden>
 {{- concept_macros.concept_table(it.concepts, _('Concepts of the course'), url_for('get_course', name=it.course.name, _anchor='concepts')) }}
             </section>
+{%- endif %}
+{%- if it.tasks %}
+            <section id="others" class="course_tasks" role="tabpanel" aria-labelledby="others_tab" hidden>
+{{- task_macros.task_components(it.tasks, 3) }}
+            </section>
+{%- endif %}
           </tab-control>
 {%- else %}
 {{- contents() }}

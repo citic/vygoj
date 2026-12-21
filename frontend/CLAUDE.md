@@ -64,8 +64,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     and repo in the `commit` and `repo` of the `vyg.Course`. The course page (`get_course()`) has
     the grade of the user in their section in its summary (`grade_of()`, by the assessment scheme
     of the section, also in the card of the course in the home page, `course_grade()`), and the
-    tabs Activities, its contents, and Concepts, the concepts of its map with the assessments of the
-    user, read only, only when the map has concepts.
+    tabs Activities, its contents, Concepts, the concepts of its map with the assessments of the
+    user, read only, only when the map has concepts, and Others, the components of tasks of the
+    scheme of the section with the grades of the user (`StudentTasks`), read only, only when it
+    has some with tasks.
   - `repo_course.py`: courses are in version control, and the database has the courses found in the
     repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
     hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
@@ -91,21 +93,25 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     rows (`assessment_components`: position, kind, weight, and description of each component of
     the grade, at most `MAX_COMPONENTS`: the activities and concepts of the catalog first, then
     the components of assessment tasks of the professor, with their name, number of tasks, and
-    how many count); grades and achievements are computed from it each time, so a change applies
-    to the whole section at once (#229, see "Assessment schemes" in `design/readme.adoc`).
+    how many count, whose grades are in `task_grade.py`); grades and achievements are computed
+    from it each time, so a change applies to the whole section at once (#229, see "Assessment
+    schemes" in `design/readme.adoc`).
   - `assessment_form.py`: `AssessmentForm`, the form of the assessment scheme of a section in the
     Assessment tab of the settings of its page (`templates/section_assessment.html`): its
     components, a `FieldList` row each whose kind comes from its position, their rules
     (`check_components()`: names, tasks, weights that sum 100) and the scale of the concepts
     (`check_scale()`), read only once the section assessed concepts with levels
-    (`rubric_in_use()`), and the number of tasks of the components of the catalog in the course
+    (`rubric_in_use()`), the components with grades in their tasks, which are not removed, nor lose
+    their graded tasks, nor count fewer of their best ones (`check_graded()`,
+    `graded_components()`), and the number of tasks of the components of the catalog in the course
     (`course_counts()`, `catalog_counts()`).
   - `section_controller.py`: `SectionForm` and `SectionController`, the form where professors offer
     a course in new sections (several numbers at once), each with an assessment scheme with the
     defaults (`default_weights()`), the page of a section for its professor
-    (`templates/section.html`), with the progress of its students in the activities and in the
-    concepts and its settings in three tabs, the settings with two tabs of their own: General, the
-    form of the section, and Assessment, the form of its scheme (`apply_assessment()`,
+    (`templates/section.html`), with the progress of its students in the activities, in the
+    concepts, and in the tasks of the other components of its scheme, and its settings in tabs,
+    the settings with two tabs of their own: General, the form of the section, and Assessment, the
+    form of its scheme (`apply_assessment()`,
     `POST /section/<id>/assessment`, logged as `assessment_apply`)
     (`static/js/section/section-page.js`, `section.js`, and `assessment.js`; the fields of the
     code of a section with students are read only), the update
@@ -114,13 +120,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     home page or to the page of the section (`return_to=section`), and the enrollment in open
     sections (from their start date, password limited as logins).
   - `section_progress.py`: `section_progress()`, the progress of the students of a section that
-    the Activities and Concepts tabs of its page show: the units and graded materials of the
-    version of the course of the section, numbered as the course page (`graded_contents()`), or
-    the topics and concepts of its concept map (`concept_contents()`), and its students with
-    their ids and grades (`activity_progress()`) or the achievement of their concepts
-    (`concept_progress()`), which `static/js/section/progress-table.js` shows in a table each,
-    the grades of the activities as links to their reviews, and the names of the students as
-    links to their pages (see "Page of a section" in `design/readme.adoc`).
+    the Activities, Concepts, and Others tabs of its page show: the units and graded materials of
+    the version of the course of the section, numbered as the course page (`graded_contents()`),
+    the topics and concepts of its concept map (`concept_contents()`), or the components of tasks
+    of its assessment scheme and their tasks (`task_contents()`), and its students with their ids
+    and grades (`activity_progress()`), the achievement of their concepts (`concept_progress()`),
+    or the scores of their tasks (`task_progress()`), which `static/js/section/progress-table.js`
+    shows in a table each, the grades of the activities as links to their reviews, and the names
+    of the students as links to their pages (see "Page of a section" in `design/readme.adoc`).
   - `student_review.py`: `StudentReview` and `ReviewController`, the review of a student of a
     section by its professor, from the links of the grades of the table of its progress
     (`/section/<id>/student/<user_id>/problem/<name>` and `.../page/<name>`, with the subpaths of
@@ -144,9 +151,25 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     their topics, with the state of each concept, and the total row (`table()`), which the
     Concepts tab of the course page shows (`templates/concept_macros.html`,
     `static/js/concept-table.js`), with only the notes for the student (`NOTES`), and the grade
-    of the student in the section (`grade()`).
+    of the student in the section (`grade()`, with the grades of the components of tasks of
+    `StudentTasks`).
+  - `task_grade.py`: the grades of the tasks of the components of tasks of the assessment scheme
+    of a section (#229): `TaskGrade` (`task_grades` table: a row per task of a component of a
+    student, in the code of their section, with its score, 0 to 100 or none, the notes for the
+    student, the professor who changed it last, kept as null after their user is deleted, and
+    when), `best_tasks()`, the grade of a component, the average of the best tasks that count of a
+    student, a task without score counting 0, and the ones that do not count, and
+    `check_task_fields()`, the fields of a change, checked.
+  - `student_tasks.py`: `StudentTasks`, the components of tasks of the scheme of a section with the
+    grades of a student, read only: the rows of their tables (`table()`), with the state of each
+    component (its grade and the tasks that do not count), which the Others tab of the course page
+    shows (`templates/task_macros.html`), and their grades for the grade of the student in the
+    section (`component_grades()`).
   - `section_student.py`: `EditableConcepts` (`StudentConcepts` with the notes for the professor
-    and the state of the lock) and `SectionStudentController`, the page of a student
+    and the state of the lock), `EditableTasks` (`StudentTasks` that the professor changes:
+    `POST .../task/<component_id>/<number>`, the `task_grade` event, without the text of the
+    notes, in the Others tab of the page, `templates/task_macros.html`,
+    `static/js/section/task-grades.js`) and `SectionStudentController`, the page of a student
     of a section for its professor (`/section/<id>/student/<user_id>`,
     `templates/section_student.html`, `static/js/section/student-concepts.js`), checked by
     `StudentReview.find()`: the grade of the student in the section, and the concepts of the map
@@ -158,7 +181,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the section), from the buttons of the headers of the dimensions.
   - `section_grade.py`: `section_grade()`, the grade of a student in a section: the grades of its
     components (the progress in the activities, the grade of the concepts, and the components of
-    tasks, 0 until their tasks have grades) weighed by the weights of the assessment scheme of the
+    tasks, the average of their best tasks that count, `best_tasks()`) weighed by the weights of the assessment scheme of the
     section (`COMPONENT_WEIGHTS`, 40 and 60, by default, or `ACTIVITY_WEIGHTS` in a course without
     concepts, `default_weights()`), only the components that the course has
     (`component_weights()`), and `grade_summary()`, the grade for the pages, with the names of the
@@ -339,7 +362,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `refresh_session()` in `users.py` logs out suspended and deleted users at their next request.
   Tables with data of users declare their foreign key with `ondelete='CASCADE'`, so deleting a
   user deletes it, and the folder of the user in `DATA_FOLDER` is deleted after the commit, with
-  the clones of their professor repos.
+  the clones of their professor repos; the key of the user who changed a row of another user
+  declares `ondelete='SET NULL'`, so the row stays (`grader_id` of `task_grades`).
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge
@@ -469,9 +493,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
   pages extend it and fill blocks. Views pass data to templates in a single `it` object.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`,
-  `assessment_scale.html`) do not extend it. `macros.html` and `concept_macros.html` (the table of
-  the concepts of a student, editable for the professor and read only in the course page) hold
-  macros that pages import; a template with texts at its top level is imported `with context`, since
+  `assessment_scale.html`) do not extend it. `macros.html`, `concept_macros.html` (the table of
+  the concepts of a student, editable for the professor and read only in the course page), and
+  `task_macros.html` (the tables of the tasks of the components of tasks of a student, the same)
+  hold macros that pages import; a template with texts at its top level is imported `with context`, since
   Jinja keeps the module of a template imported without it, with the texts in the language of its
   first page.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and

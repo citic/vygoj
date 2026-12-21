@@ -1,18 +1,32 @@
 {% import 'concept_macros.html' as concept_macros with context %}
+{% import 'task_macros.html' as task_macros with context %}
 {% extends 'base.html' %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
 {%- endblock %}
 
+{#- The concepts of the student, or why there are none. How to assess them shows in the side
+    panel, from the buttons of the headers of the dimensions (assessment_scale.html) #}
+{%- macro concepts(student_url) %}
+{%- if not it.concepts.rows %}
+          <p class="empty">{{ _('The course has no concept map: its professor writes it in the configuration file of the course (concept_map).') }}</p>
+{%- else %}
+{{- concept_macros.concept_table(it.concepts, _('Concepts of the student'), student_url, student_url ~ '/concept', url_for('get_assessment_scale', section_id=it.review.section.id)) }}
+{%- endif %}
+{%- endmacro %}
+
 {%- block main %}
       {#- The page of a student of a section for its professor (section_student.py): the concepts of
           the concept map of the version of the course of the section, with the assessments of the
-          student, which save themselves while the professor changes them (student-concepts.js) #}
+          student, which save themselves while the professor changes them (student-concepts.js),
+          and, when the assessment scheme of the section has components of tasks, the grades of
+          their tasks in the Others tab (task_macros.html), which save themselves too
+          (task-grades.js, which selects the tab of the fragment of the URL) #}
       <main class="student_page">
         {#- The name of the student, their username and section, and their grade in the section, as
             the card of the course shows it to them, with the grades and weights of its
-            components, each one by its key (data-component). student-concepts.js updates them
-            after each change #}
+            components, each one by its key (data-component). section-grade.js updates them after
+            each change #}
         <header class="student_header">
           <h2>{{ it.title }}</h2>
           <p class="student_facts">{{ it.review.student.username }} · {{ it.review.section_name() }} · {{ _('Code of the section') }}: <code>{{ it.review.section_code }}</code></p>
@@ -24,20 +38,32 @@
 {%- endfor %}
           </dl>
         </header>
+{%- set student_url = url_for('get_section_student', section_id=it.review.section.id, user_id=it.review.student.id) %}
+{%- if it.tasks %}
+        <tab-control class="student_tabs">
+          <div class="tabs" role="tablist" aria-label="{{ _('Assessments of the student') }}">
+            <button type="button" id="concepts_tab" role="tab" aria-controls="concepts" aria-selected="true">{{ _('Concepts') }}</button>
+            <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="false">{{ _('Others') }}</button>
+          </div>
+          <section class="student_concepts" id="concepts" role="tabpanel" aria-labelledby="concepts_tab">
+{{- concepts(student_url) }}
+          </section>
+          <section class="student_tasks" id="others" role="tabpanel" aria-labelledby="others_tab" data-csrf-token="{{ csrf_token() }}" hidden>
+{{- task_macros.task_components(it.tasks, 3, student_url ~ '/task') }}
+          </section>
+        </tab-control>
+{%- else %}
         <section class="student_concepts" id="concepts">
           <h3>{{ _('Concepts') }}</h3>
-{%- if not it.concepts.rows %}
-          <p class="empty">{{ _('The course has no concept map: its professor writes it in the configuration file of the course (concept_map).') }}</p>
-{%- else %}
-          {#- How to assess the concepts shows in the side panel, from the buttons of the headers of
-              the dimensions (assessment_scale.html) #}
-{%- set student_url = url_for('get_section_student', section_id=it.review.section.id, user_id=it.review.student.id) %}
-{{- concept_macros.concept_table(it.concepts, _('Concepts of the student'), student_url, student_url ~ '/concept', url_for('get_assessment_scale', section_id=it.review.section.id)) }}
-{%- endif %}
+{{- concepts(student_url) }}
         </section>
+{%- endif %}
       </main>
 {%- endblock %}
 {%- block scripts %}
   {{ super() }}
     <script src="/js/section/student-concepts.js" type="module" async></script>
+{%- if it.tasks %}
+    <script src="/js/section/task-grades.js" type="module" async></script>
+{%- endif %}
 {%- endblock %}

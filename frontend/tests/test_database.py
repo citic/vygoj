@@ -174,8 +174,13 @@ def test_names_of_constraints(test_database):
     finally:
         engine.dispose()
 
+# Foreign keys to the users who changed a row of other users, which forget them when they are
+# deleted, keeping the row: the professor who graded a task of a student
+AUTHOR_KEYS = { 'task_grades_grader_id_fkey' }
+
 def test_data_of_users_is_deleted_with_them(test_database):
-    """ Every foreign key to users deletes its rows with the user """
+    """ Every foreign key to users deletes its rows with the user, but the ones of the authors of
+    changes of the rows of other users, which forget them """
     engine = sqlalchemy.create_engine(test_database)
     try:
         inspector = sqlalchemy.inspect(engine)
@@ -183,6 +188,7 @@ def test_data_of_users_is_deleted_with_them(test_database):
             for key in inspector.get_foreign_keys(table) if key['referred_table'] == 'users']
         assert keys
         for table, key in keys:
-            assert key['options'].get('ondelete') == 'CASCADE', (table, key['name'])
+            expected = 'SET NULL' if key['name'] in AUTHOR_KEYS else 'CASCADE'
+            assert key['options'].get('ondelete') == expected, (table, key['name'])
     finally:
         engine.dispose()

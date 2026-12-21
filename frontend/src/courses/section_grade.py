@@ -2,7 +2,8 @@
 assessment scheme weighed by their weights (courses/assessment_scheme.py): the progress in the
 activities of the course (its graded problems and pages, courses/material_points.py), the grade of
 the concepts of its concept map (courses/concept_assessment.py), and the components of assessment
-tasks that the professor adds. A component that the course does not have weighs nothing, so a
+tasks that the professor adds, the average of the best tasks that count of the student
+(courses/task_grade.py). A component that the course does not have weighs nothing, so a
 course without concepts that weigh is graded by its other components alone. See "Assessment of
 concepts" in design/readme.adoc """
 

@@ -1,0 +1,69 @@
+{#- The components of tasks of the assessment scheme of a section with the grades of a student
+    (#229, student_tasks.py table()): a section for each component, with its name, weight, how many
+    of its tasks count, and its description, and a table of its tasks, a row each, with its score,
+    its notes for the student, and the date of its last change, and its grade in the last row. The
+    tasks that do not count, outside the best ones of the student, are crossed out (data-dropped).
+    For the professor of the section (save_url, the grades of the tasks of the student), the scores
+    and notes are fields that save themselves (static/js/section/task-grades.js), with the state of
+    their saves and their messages above the components; otherwise they are read only, the Others
+    tab of the course page. heading is the level of the headings of the components #}
+{%- import 'concept_macros.html' as concept_macros with context %}
+
+{#- How many tasks of the component count #}
+{%- macro counted_text(component) %}
+{%- if component.counted and component.counted < component.task_count %}{{ _('The best %(counted)d of its %(count)d tasks count.', counted=component.counted, count=component.task_count) }}
+{%- else %}{{ ngettext('Its task counts.', 'Its %(num)d tasks count.', component.task_count) }}{% endif %}
+{%- endmacro %}
+
+{%- macro task_components(components, heading=4, save_url=none) %}
+{%- set editable = save_url is not none %}
+{%- if editable %}
+          <p class="task_status"><output class="save_status" id="task_save_status"></output></p>
+          <ul class="message_log" id="task_messages" aria-live="polite"></ul>
+{%- endif %}
+{%- for component in components %}
+          <section class="task_component" data-component="{{ component.key }}" data-component-id="{{ component.id }}" data-name="{{ component.name }}"{% if editable %} data-url="{{ save_url }}/{{ component.id }}"{% endif %}>
+            <h{{ heading }}>{{ component.name }} <small class="component_weight">({{ component.weight }}%)</small></h{{ heading }}>
+            <p class="counted">{{ counted_text(component) }}</p>
+{%- if component.description %}
+            <p class="description">{{ component.description }}</p>
+{%- endif %}
+            <div class="table_frame">
+              <table class="task_table data_table">
+                <caption>{{ _('Tasks of %(component)s', component=component.name) }}</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="number">{{ _('Task') }}</th>
+                    <th scope="col" class="score">{{ _('Score') }}</th>
+                    <th scope="col" class="student_notes">{{ _('Notes for the student') if editable else _('Observations') }}</th>
+                    <th scope="col" class="date">{{ _('Date') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+{%- for task in component.tasks %}
+                  <tr class="task" data-task="{{ task.number }}"{% if task.number in component.state.dropped %} data-dropped{% endif %}>
+                    <th scope="row" class="number">{{ task.number }}</th>
+{%-   if editable %}
+                    <td class="score"><input type="number" name="score" min="0" max="100" step="0.01" inputmode="decimal" value="{{ task.view.text }}" aria-label="{{ _('Score of task %(number)d of %(component)s', number=task.number, component=component.name) }}"></td>
+                    <td class="student_notes"><textarea name="student_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the student of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.student_notes }}</textarea></td>
+{%-   else %}
+                    <td class="score"{% if task.view.level %} data-grade-level="{{ task.view.level }}"{% endif %}>{{ task.view.text }}</td>
+                    <td class="student_notes">{{ concept_macros.notes_text(task.student_notes) }}</td>
+{%-   endif %}
+                    <td class="date">{% if task.time %}<time datetime="{{ task.time }}">{{ task.utc }}</time>{% endif %}</td>
+                  </tr>
+{%- endfor %}
+                </tbody>
+                <tfoot>
+                  <tr class="total">
+                    <th scope="row" class="number">{{ _('Grade') }}</th>
+{%- set grade = component.state.grade %}
+                    <td class="grade"{% if grade.level %} data-grade-level="{{ grade.level }}"{% endif %}>{% if grade.text %}{{ grade.text }}%{% endif %}</td>
+                    <td class="notes" colspan="2"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </section>
+{%- endfor %}
+{%- endmacro %}

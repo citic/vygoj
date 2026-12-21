@@ -377,7 +377,7 @@
   }
 }
 
-/* Progress of the students of a section in its activities or in its concepts, each one in its tab:
+/* Progress of the students of a section in its activities, concepts, or tasks, each one in its tab:
    the search at the right above the table, and the table in a frame as the cards, as high and wide
    as the table, up to the width of the page: the page scrolls it, while its headers and totals
    stay in the window. The frame crops the
@@ -414,9 +414,9 @@
   }
 }
 
-/* Table of the progress of the students of a section in its activities or in its concepts
+/* Table of the progress of the students of a section in its activities, concepts, or tasks
    (progress-table.js), in the colors of the tables of data (site.css): the headers of the columns
-   and the last row, the totals of the students or the averages of the activities or concepts, on
+   and the last row, the totals of the students or the averages of the items, on
    the background of the headers, where the colors of the levels of the grades keep their
    contrast, and the rows between them alternating the page and the surface of the cards, with
    their headers, the units of the course and the topics of its concepts in bold, and the last
@@ -582,6 +582,12 @@
     & td > .assess {
       opacity: 0.4;
     }
+  }
+
+  /* The scores of the tasks that do not count, outside the best ones of their student in their
+     component (progress-table.js), crossed out, also their links */
+  & td[data-dropped] {
+    text-decoration: line-through;
   }
 
   /* The separator at the end of a header, which the pointer drags and the arrows move, marked
@@ -1597,7 +1603,7 @@
    courses, and the search of the selected list at the right of the tabs. The tabs are lighter
    than the ones of the problem page: only the selected one has a border, open to the line above
    the list */
-:is(.course_lists, .repositories, .section_page, .course) tab-control {
+:is(.course_lists, .repositories, .section_page, .course, .student_page) tab-control {
   & > [role="tablist"] {
     gap: 0.25rem;
     max-height: none;
@@ -1724,8 +1730,14 @@
    name of the student, their username and section below it, and their grade in the section at
    the right, as the card of the course shows it to them (a bar and its percentage), with the
    grades of its parts below it; one below the other in narrow pages. Then the assessments of
-   their concepts (.student_concepts) */
+   their concepts (.student_concepts), and, when the assessment scheme of the section has
+   components of tasks, the tabs of the concepts and of the grades of those tasks
+   (.student_tasks) */
 .student_page {
+  & > tab-control {
+    margin-top: 1rem;
+  }
+
   & > .student_header {
     display: grid;
     grid-template: "title" "facts" "grade" "components" / 1fr;
@@ -1944,5 +1956,112 @@
     & tfoot output[data-status="invalid"] {
       color: var(--error-text);
     }
+  }
+}
+
+/* The table of the tasks of a component (task_macros.html), a table of data: the number, the score
+   (a field for the professor), the notes for the student (a field that grows with its text), the
+   date of the last change, and the grade of the component in the last row. The scores of the
+   tasks that do not count, outside the best ones of the student, are crossed out (data-dropped),
+   and the task of the fragment of the URL, from the table of the section, is on a tint of the
+   accent (data-target) */
+.task_table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+
+  /* The caption names the table for assistive technologies; the heading of its component already
+     shows it */
+  & > caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & :is(.number, .score, .grade, .date) {
+    width: 1%;
+    white-space: nowrap;
+  }
+
+  & :is(td.score, td.grade) {
+    text-align: end;
+  }
+
+  & td.score > input[name="score"] {
+    width: 6.5em;
+    text-align: end;
+  }
+
+  & td.student_notes {
+    min-width: 12rem;
+  }
+
+  & > tbody > tr > td.student_notes > p {
+    margin: 0;
+  }
+
+  & > tbody > tr > td.student_notes > p + p {
+    margin-top: 0.25rem;
+  }
+
+  & tr.task > td.student_notes > textarea {
+    box-sizing: border-box;
+    width: 100%;
+    field-sizing: content;
+    resize: vertical;
+  }
+
+  & tr[data-dropped] > td.score,
+  & tr[data-dropped] > td.score > input {
+    text-decoration: line-through;
+  }
+
+  & > tbody > tr.task[data-target] > :is(th, td) {
+    background-color: color-mix(in srgb, var(--accent) 12%, Canvas);
+  }
+}
+
+/* The components of tasks of a student (task_macros.html), in the Others tab of their page for the
+   professor (.student_tasks) and of the course page (.course_tasks): the state of the saves and
+   their messages above them, and a section for each component, with its name and weight, how
+   many of its tasks count, its description, and the table of its tasks, which its frame scrolls
+   sideways while it is wider than the page */
+:is(.student_tasks, .course_tasks) {
+  & > .task_status {
+    margin: 0.5rem 0 0;
+    color: var(--muted-text);
+    font-size: 0.75rem;
+  }
+
+  & .save_status[data-status="error"] {
+    color: var(--error);
+  }
+
+  & > .task_component {
+    margin-top: 1.25rem;
+  }
+
+  & :is(h3, h4) > small {
+    color: var(--muted-text);
+    font-size: 0.8em;
+    font-weight: normal;
+  }
+
+  & .task_component > p:is(.counted, .description) {
+    max-width: 48rem;
+    margin: 0.25rem 0;
+  }
+
+  & .task_component > .counted {
+    color: var(--muted-text);
+    font-size: 0.9rem;
+  }
+
+  & .task_component > .table_frame {
+    max-width: 100%;
+    margin-top: 0.5rem;
+    overflow-x: auto;
   }
 }

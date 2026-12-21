@@ -5,8 +5,11 @@ assessments of the student, which the professor records there with dynamic asses
 section (StudentReview.find()), and every change saves itself: a level or a note changes the open
 assessment of its concept, or opens the first one, and [+] opens a new one after the last one
 closed. Its table is the one of the Concepts tab of the course page (courses/student_concepts.py),
-with fields, and the notes for the professor. The page also shows the grade of the student in the
-section (courses/section_grade.py). See "Assessment of concepts" in design/readme.adoc """
+with fields, and the notes for the professor. Its Others tab has the components of tasks of the
+assessment scheme of the section (#229), whose scores and notes for the student the professor types
+there, and which save themselves too (EditableTasks, courses/task_grade.py). The page also shows the
+grade of the student in the section (courses/section_grade.py). See "Assessment of concepts" and
+"Assessment schemes" in design/readme.adoc """
 import flask
 from flask_babel import gettext
 
@@ -18,8 +21,10 @@ from courses.course_controller import CourseController
 from courses.section_controller import SectionController
 from courses.student_concepts import StudentConcepts
 from courses.student_review import StudentReview
+from courses.student_tasks import StudentTasks
+from courses.task_grade import TaskGrade, check_task_fields, now
 from db import db
-from users import Progress
+from users import Progress, User
 
 class EditableConcepts(StudentConcepts):
     """ The concepts of the course of a student of a section, with their assessments, which the
@@ -56,15 +61,18 @@ class EditableConcepts(StudentConcepts):
             'can_open': latest is not None and not is_open,
             'closes_in': round(seconds_left, 1) if is_open else None }
 
-    def student_grade(self) -> dict:
+    def student_grade(self, tasks: StudentTasks = None) -> dict:
         """ Return the grade of the student in the section, which the page shows below their name,
         as the card of the course in the home page shows it to them (StudentConcepts.grade()),
-        weighed by the assessment scheme of the section """
+        weighed by the assessment scheme of the section, with the given grades of its components
+        of tasks, or else the ones of the database """
         review = self.review
         grades = Progress.of_users(review.course.name, review.section_code,
             [review.student.id]).get(review.student.id, {})
+        tasks = tasks or StudentTasks(self.scheme, review.student.id, review.section_code)
         return self.grade(grades, CourseController.material_points(review.course),
-            self.scheme.component_weights(), self.scheme.component_names())
+            self.scheme.component_weights(), self.scheme.component_names(),
+            tasks.component_grades())
 
     def answer(self, concept: Concept) -> dict:
         """ Return the answer of a change of the assessments of the concept: its state, the total
@@ -89,6 +97,57 @@ class EditableConcepts(StudentConcepts):
         self.record(concept.code).assessments.append(assessment)
         return assessment
 
+class EditableTasks(StudentTasks):
+    """ The components of tasks of the scheme of the section of a student, with their grades,
+    which the professor of the section changes """
+
+    def __init__(self, review: StudentReview):
+        """ The components of tasks of the scheme of the section of the student of the review,
+        with their grades """
+        super().__init__(review.section.assessment_scheme, review.student.id,
+            review.section_code)
+        self.review = review
+
+    def component(self, component_id: int):
+        """ Return the component of tasks of the given id, or stop the request with 404 if the
+        scheme does not have it, or it has no tasks """
+        component = next((component for component in self.components
+            if component.id == component_id and component.task_count), None)
+        if component is None:
+            flask.abort(404)
+        return component
+
+    def task_grade(self, component, number: int) -> TaskGrade:
+        """ Return the grade of the task of the given number of the component, a new one in the
+        session if it has none, or stop the request with 404 if the component does not have the
+        task """
+        if not 1 <= number <= component.task_count:
+            flask.abort(404)
+        grade = self.grades_of(component).get(number)
+        if grade is None:
+            review = self.review
+            grade = TaskGrade(component_id=component.id, user_id=review.student.id,
+                section_code=review.section_code, task_number=number, student_notes='',
+                updated=now())
+            db.session.add(grade)
+            self.grades_of(component)[number] = grade
+        return grade
+
+    def answer(self, component, number: int) -> dict:
+        """ Return the answer of a change of the grade of a task of the component: the grade of
+        the task, the state of the component, and the grade of the student in the section """
+        return { 'task': self.task_view(component, number), 'component': self.state(component),
+            'grade': EditableConcepts(self.review).student_grade(self) }
+
+    def log(self, grade: TaskGrade, changed: list):
+        """ Log the change of the grade of the task, with the student, the component, the task,
+        its score after the change, and whether its notes changed, never their text """
+        log_event('task_grade', { 'assessed_user_id': self.review.student.id,
+            'component_id': grade.component_id, 'task_number': grade.task_number,
+            'score': grade.score,
+            'notes': [field for field in changed if field.endswith('_notes')] },
+            course=self.review.course.name, section_code=self.review.section_code)
+
 class SectionStudentController:
     """ The routes of the page of a student of a section (main.py), which check that the logged
     user is the professor of the section and the user its student (StudentReview.find()) """
@@ -100,6 +159,7 @@ class SectionStudentController:
         log_event('visit', { 'review_user_id': review.student.id }, course=review.course.name,
             section_code=review.section_code)
         concepts = EditableConcepts(review)
+        tasks = EditableTasks(review)
         return flask.render_template('section_student.html', it={
             'user': flask.session.get('user'),
             'title': review.student_name(),
@@ -115,7 +175,10 @@ class SectionStudentController:
             'review': review,
             # The table of the concepts, which the Concepts tab of the course page shows too
             'concepts': concepts.table(),
-            'grade': concepts.student_grade(),
+            # The components of tasks of the scheme of the section with the grades of the student,
+            # for the Others tab, or None if it has none with tasks
+            'tasks': tasks.table() if tasks.has_tasks() else None,
+            'grade': concepts.student_grade(tasks),
         })
 
     @staticmethod
@@ -160,6 +223,29 @@ class SectionStudentController:
         db.session.commit()
         concepts.log(assessment, changed, new)
         return concepts.answer(concept)
+
+    @staticmethod
+    def save_task(section_id: int, user_id: int, component_id: int, number: int):
+        """ Change the fields of the JSON body (score and student_notes) in the grade of the task of
+        the given number of the component of tasks of the given id, and answer its state, or 400
+        if the fields are not valid. A change that changes nothing is not stored nor logged """
+        tasks = EditableTasks(StudentReview.find(section_id, user_id))
+        component = tasks.component(component_id)
+        try:
+            fields = check_task_fields(flask.request.get_json(silent=True))
+        except ValueError:
+            return { 'error': gettext('The values of the grade are not valid.') }, 400
+        grade = tasks.task_grade(component, number)
+        new = grade.id is None
+        changed = grade.change(fields, User.logged_id())
+        if changed:
+            db.session.commit()
+            tasks.log(grade, changed)
+        elif new:
+            # An empty grade is not stored
+            db.session.expunge(grade)
+            del tasks.grades_of(component)[number]
+        return tasks.answer(component, number)
 
     @staticmethod
     def open_new(section_id: int, user_id: int, concept_code: str):

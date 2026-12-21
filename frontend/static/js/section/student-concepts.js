@@ -1,23 +1,22 @@
 // The table of the concepts of a student in their page for the professor of their section
 // (section_student.html, src/courses/section_student.py), the one of the course page (ConceptTable
 // of concept-table.js) with fields and the notes for the professor. The professor types the level
-// of each
-// dimension of a concept, one digit from 0 to 3, which moves to the next field and saves itself
-// when the field is left, and the notes, which save themselves after NOTES_DELAY without typing or
-// when the field is left; the header of the column of the concepts tells whether the changes were
-// saved. The last assessment of a concept closes in the page when the server closes it, [+] opens
-// a new one after it closed, and the dates of its history show its earlier assessments, read only.
-// The server answers the state of the concept, the last row of the table, and the grade of the
-// student in the section, which the page shows. The concept of the fragment of the URL
-// (#concept=<code>, from the table of the concepts of the section) shows in the middle of the
-// window, ready to assess
+// of each dimension of a concept, one digit from 0 to 3, which moves to the next field and saves
+// itself when the field is left, and the notes, which save themselves after a pause or when the
+// field is left (RowSaves); the header of the column of the concepts tells whether the changes
+// were saved. The last assessment of a concept closes in the page when the server closes it, [+]
+// opens a new one after it closed, and the dates of its history show its earlier assessments,
+// read only. The server answers the state of the concept, the last row of the table, and the
+// grade of the student in the section, which the page shows (section-grade.js). The concept of
+// the fragment of the URL (#concept=<code>, from the table of the concepts of the section) shows
+// in the middle of the window, ready to assess
 import _ from '../i18n.js';
 import ConceptTable, {
   LEVEL_FIELDS, inheritedTitle, localTime, showGrade,
 } from '../concept-table.js';
+import RowSaves, { SAVE_TIMEOUT } from './row-saves.js';
+import showSectionGrade from './section-grade.js';
 
-// Milliseconds without typing in a note before it saves itself
-const NOTES_DELAY = 5000;
 // The notes of an assessment, which follow its levels in the row
 const NOTE_FIELDS = ['student_notes', 'professor_notes'];
 // A level that the professor types: one digit from 0 to 3
@@ -30,34 +29,6 @@ const TARGET_PATTERN = /^concept=(.+)$/;
 // server has closed it when [+] asks for a new one, and the longest delay of setTimeout()
 const CLOSE_MARGIN = 1000;
 const MAX_DELAY = 2 ** 31 - 1;
-// Texts of the states of the saves of the page
-const SAVE_STATES = {
-  unsaved: _('Not saved'),
-  saving: _('Saving...'),
-  saved: _('Saved'),
-  error: _('Not saved'),
-};
-// Icons of the messages of the saves, as the message_log of site.css
-const CATEGORY_ICONS = {
-  warning: ['warning', _('Warning')],
-  error: ['error', _('Error')],
-};
-
-// Shows the grade of the student in the section that the server answers, below their name: its
-// bar, its percentage, and the grades of its components
-function showSectionGrade({ text, level, components }) {
-  const grade = document.getElementById('section_grade');
-  grade.querySelector('progress').value = Number(text) || 0;
-  const data = grade.querySelector('data');
-  data.value = text;
-  showGrade(data, { text, level });
-  Object.entries(components).forEach(([key, value]) => {
-    const cell = document.querySelector(`.grade_components [data-component="${key}"]`);
-    if (cell) {
-      showGrade(cell, value);
-    }
-  });
-}
 
 class EditableConceptTable extends ConceptTable {
   constructor(table) {
@@ -66,46 +37,16 @@ class EditableConceptTable extends ConceptTable {
     this.url = table.dataset.url;
     // Token of the requests that change data, string
     this.csrfToken = table.dataset.csrfToken;
-    // Messages of the saves that failed, one per concept, HTMLUListElement
-    this.messages = document.getElementById('save_messages');
-    // State of the saves of the page, in the header of the column of the concepts,
-    // HTMLOutputElement
-    this.status = document.getElementById('save_status');
-    // Timers of the notes that will save themselves, Map of HTMLTextAreaElement to number
-    this.timers = new Map();
+    // The saves of the rows, with their state in the header of the column of the concepts and the
+    // messages of the ones that failed, one per concept, RowSaves
+    const status = document.getElementById('save_status');
+    this.saves = new RowSaves(status, document.getElementById('save_messages'));
     // Timers that close the open assessments when the server closes them, Map of
     // HTMLTableRowElement to number
     this.closers = new Map();
-    // The last save of each row: the saves of a row go one after another, so the last change wins,
-    // Map of HTMLTableRowElement to Promise
-    this.queues = new Map();
-    // Saves that the server has not answered yet, number
-    this.pending = 0;
-    // Saves of each row that have not ended yet, Map of HTMLTableRowElement to number
-    this.rowSaves = new Map();
-    // Rows with a save that failed among the ones that have not ended yet, Set of
-    // HTMLTableRowElement
-    this.failed = new Set();
-    // Rows whose last saves failed, until their next ones work, Set of HTMLTableRowElement
-    this.errors = new Set();
-    // Whether a change was saved since the page loaded, so the header tells it, boolean
-    this.saved = false;
     this.states.forEach((state, row) => this.scheduleClose(row, state.closes_in));
     table.addEventListener('input', (event) => this.typed(event.target));
     table.addEventListener('click', (event) => this.clicked(event.target));
-    // Notes that wait to save themselves save when the page hides, and leaving the page before
-    // the server answers asks first
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        this.flush();
-      }
-    });
-    window.addEventListener('beforeunload', (event) => {
-      this.flush();
-      if (this.pending > 0) {
-        event.preventDefault();
-      }
-    });
     this.showTarget();
     window.addEventListener('hashchange', () => this.showTarget());
   }
@@ -138,17 +79,14 @@ class EditableConceptTable extends ConceptTable {
     return [...row.querySelectorAll('input[type="number"], textarea')];
   }
 
-  // A level of one digit moves to the next field, and a note saves itself after NOTES_DELAY
-  // without typing
+  // A level of one digit moves to the next field, and a note saves itself after a pause
   typed(target) {
     const row = target.closest('tr.concept');
     if (!row) {
       return;
     }
     if (target.tagName === 'TEXTAREA') {
-      clearTimeout(this.timers.get(target));
-      this.timers.set(target, setTimeout(() => this.saveNote(target), NOTES_DELAY));
-      this.showStatus();
+      this.saves.delay(target, () => this.saveNote(target));
     } else if (target.type === 'number' && LEVEL_PATTERN.test(target.value)) {
       const fields = EditableConceptTable.fields(row);
       const next = fields[fields.indexOf(target) + 1];
@@ -210,9 +148,9 @@ class EditableConceptTable extends ConceptTable {
   // not answered yet
   closeRow(row) {
     this.closers.delete(row);
-    const waiting = EditableConceptTable.fields(row).filter((field) => this.timers.has(field));
+    const waiting = EditableConceptTable.fields(row).filter((field) => this.saves.waiting(field));
     waiting.forEach((field) => this.saveNote(field));
-    if (waiting.length === 0 && !(this.rowSaves.get(row) > 0)) {
+    if (waiting.length === 0 && !this.saves.busy(row)) {
       const state = this.states.get(row);
       this.applyState(row, {
         ...state, editable: false, can_open: true, closes_in: null,
@@ -222,67 +160,15 @@ class EditableConceptTable extends ConceptTable {
 
   // Saves the note now, without waiting for its timer
   saveNote(field) {
-    clearTimeout(this.timers.get(field));
-    this.timers.delete(field);
+    this.saves.cancel(field);
     this.save(field.closest('tr'), '', { [field.name]: field.value });
-  }
-
-  // Saves the notes that wait for their timers
-  flush() {
-    [...this.timers.keys()].forEach((field) => this.saveNote(field));
   }
 
   // Sends the fields to the URL of the concept of the row plus the path, after the saves of the
   // row that the server has not answered yet, and shows the state that it answers. reset fills the
   // fields with the last assessment of the answer, e.g. a new one, which starts empty
   save(row, path, fields, reset = false) {
-    this.pending += 1;
-    this.rowSaves.set(row, (this.rowSaves.get(row) ?? 0) + 1);
-    this.showStatus();
-    const saved = (this.queues.get(row) ?? Promise.resolve())
-      .then(() => this.post(row, path, fields, reset))
-      .then((ok) => this.finish(row, ok));
-    this.queues.set(row, saved);
-    return saved;
-  }
-
-  // Ends a save of the row. When its last save ends, the row has an error if one of them failed,
-  // whose message stays until they all work, and the header tells the state of the page
-  finish(row, ok) {
-    this.pending -= 1;
-    const left = this.rowSaves.get(row) - 1;
-    this.rowSaves.set(row, left);
-    if (!ok) {
-      this.failed.add(row);
-    }
-    if (left === 0) {
-      if (this.failed.delete(row)) {
-        this.errors.add(row);
-      } else {
-        this.errors.delete(row);
-        this.showMessage(row.dataset.concept);
-        this.saved = true;
-      }
-    }
-    this.showStatus();
-  }
-
-  // Shows the state of the saves of the page in the header of the column of the concepts: saving
-  // while the server has not answered one, not saved while a row has an error or a note waits for
-  // its timer, and saved after a save worked
-  showStatus() {
-    let status = '';
-    if (this.pending > 0) {
-      status = 'saving';
-    } else if (this.errors.size > 0) {
-      status = 'error';
-    } else if (this.timers.size > 0) {
-      status = 'unsaved';
-    } else if (this.saved) {
-      status = 'saved';
-    }
-    this.status.dataset.status = status;
-    this.status.textContent = SAVE_STATES[status] ?? '';
+    return this.saves.save(row, row.dataset.concept, () => this.post(row, path, fields, reset));
   }
 
   // Sends the fields of the row, and shows the answer: the state of its concept, also when its last
@@ -296,6 +182,7 @@ class EditableConceptTable extends ConceptTable {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': this.csrfToken },
         body: JSON.stringify(fields),
+        signal: AbortSignal.timeout(SAVE_TIMEOUT),
       });
       // Errors out of the controller, e.g. a session that ended, may answer HTML
       const answer = await response.json().catch(() => ({}));
@@ -304,13 +191,14 @@ class EditableConceptTable extends ConceptTable {
       }
       if (!response.ok) {
         const category = response.status === 409 ? 'warning' : 'error';
-        this.showMessage(concept, category, `${name}: ${answer.error ?? response.statusText}`);
+        const text = `${name}: ${answer.error ?? response.statusText}`;
+        this.saves.showMessage(concept, category, text);
       }
       return response.ok;
     } catch {
       const text = _('The change of %(concept)s could not be saved. Check your connection and '
         + 'try again.', { concept: name });
-      this.showMessage(concept, 'error', text);
+      this.saves.showMessage(concept, 'error', text);
       return false;
     }
   }
@@ -379,7 +267,7 @@ class EditableConceptTable extends ConceptTable {
   // Saves the notes that wait for their timers before it shows the assessment of the date chosen
   // in the history of the row
   showAssessment(row) {
-    this.flush();
+    this.saves.flush();
     super.showAssessment(row);
   }
 
@@ -391,28 +279,6 @@ class EditableConceptTable extends ConceptTable {
     EditableConceptTable.fields(row).forEach((field) => {
       field.disabled = !isLatest || !state.editable;
     });
-  }
-
-  // Shows the message of the concept of the given category, or removes it without a text
-  showMessage(concept, category, text) {
-    this.messages.querySelector(`[data-concept="${CSS.escape(concept)}"]`)?.remove();
-    if (!text) {
-      return;
-    }
-    const item = document.createElement('li');
-    item.dataset.category = category;
-    item.dataset.concept = concept;
-    const [iconName, label] = CATEGORY_ICONS[category];
-    const icon = document.createElement('span');
-    icon.className = 'icon';
-    icon.setAttribute('role', 'img');
-    icon.setAttribute('aria-label', label);
-    icon.title = label;
-    icon.textContent = iconName;
-    const paragraph = document.createElement('p');
-    paragraph.textContent = text;
-    item.append(icon, paragraph);
-    this.messages.append(item);
   }
 }
 

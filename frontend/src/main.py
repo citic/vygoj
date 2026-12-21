@@ -365,6 +365,11 @@ def save_concept_assessment(section_id, user_id, concept):
     """ The page of a student saved a change of the assessment of a concept """
     return SectionStudentController.save(section_id, user_id, concept)
 
+@app.route(f'{REVIEW_URL}/task/<int:component_id>/<int:number>', methods=['POST'])
+def save_task_grade(section_id, user_id, component_id, number):
+    """ The page of a student saved a change of the grade of a task of a component of tasks """
+    return SectionStudentController.save_task(section_id, user_id, component_id, number)
+
 @app.route(f'{REVIEW_URL}/concept/<concept>/new', methods=['POST'])
 def open_concept_assessment(section_id, user_id, concept):
     """ The professor of a section opens a new assessment of a concept of a student """

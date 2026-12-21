@@ -1,5 +1,5 @@
 import '../components/tab-control.js';
-import ConceptTable from '../concept-table.js';
+import ConceptTable, { localTime } from '../concept-table.js';
 import { fold, searchWords, setupPageFilter } from '../filter.js';
 import {
   gradeLevel, gradeText, someAttempted, weightedProgress,
@@ -17,9 +17,11 @@ import {
 // server shows in the summary of the course. The progress of the course shows after the title of
 // its column and in the total row. Each percentage takes the color of its level (gradeLevel() of
 // progress.js), or gray while the user has attempted none of its materials, so a 0 of nothing
-// attempted does not look as a failure. A course whose concept map has concepts shows its contents
-// in the Activities tab, and the Concepts tab has the concepts of the map with the assessments of
-// the user, read only (ConceptTable of concept-table.js)
+// attempted does not look as a failure. A course whose concept map has concepts, or whose section
+// has components of tasks in its assessment scheme, shows its contents in the Activities tab, the
+// Concepts tab has the concepts of the map with the assessments of the user, read only
+// (ConceptTable of concept-table.js), and the Others tab the grades of the user in the tasks of
+// those components (task_macros.html), with their dates in the time zone of the browser
 class CourseManager {
   static main() {
     const course = {
@@ -220,10 +222,11 @@ class CourseManager {
     row.scrollIntoView({ block: 'center' });
   }
 
-  // Selects the tab of the fragment of the URL (#concepts), or else Activities, the first one,
-  // whose fragments are the problems and pages to scroll to (scrollToMaterial()), also when the
-  // fragment changes. The URL keeps the tab that the user chooses, without a fragment for
-  // Activities, so a reload shows it. Without concepts, the page has no tabs
+  // Selects the tab of the fragment of the URL (#concepts, #others), or else Activities, the first
+  // one, whose fragments are the problems and pages to scroll to (scrollToMaterial()), also when
+  // the fragment changes. The URL keeps the tab that the user chooses, without a fragment for
+  // Activities, so a reload shows it. Without concepts nor components of tasks, the page has no
+  // tabs
   static setupTabs() {
     const tabControl = document.querySelector('.course tab-control');
     if (!tabControl) {
@@ -244,8 +247,14 @@ class CourseManager {
         window.history.replaceState(null, '', url);
       }
     });
-    // eslint-disable-next-line no-new -- the table listens to its rows and its search
-    new ConceptTable(document.getElementById('concept_table'));
+    const conceptTable = document.getElementById('concept_table');
+    if (conceptTable) {
+      // eslint-disable-next-line no-new -- the table listens to its rows and its search
+      new ConceptTable(conceptTable);
+    }
+    document.querySelectorAll('.course_tasks time[datetime]').forEach((time) => {
+      time.textContent = localTime(time.dateTime);
+    });
   }
 
   // The titles of the collapsed sections are kept in localStorage, one per line, by course

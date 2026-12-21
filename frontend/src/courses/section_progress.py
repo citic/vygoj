@@ -7,23 +7,29 @@ in them; the page weighs the grades of the units and of the course by the points
 materials, as course.js does. The Concepts tab has the topics and concepts of the concept map of
 that version, in the order of its tree, and the achievement of the students in each concept
 (courses/concept_assessment.py); the page weighs the grades of the topics and of the concepts by the
-weights of the concepts, as concepts_grade() does """
+weights of the concepts, as concepts_grade() does. The Others tab has the components of tasks of
+the assessment scheme of the section and their tasks (#229), and the scores of the students in
+them (courses/task_grade.py); the page averages the best tasks that count of each component, and
+weighs the components by their weights """
 
 from flask_babel import get_locale
 
+from courses.assessment_scheme import TASKS
 from courses.concept_assessment import DEFAULT_SCALE, AssessmentScale, ConceptAssessment
 from courses.concept_map import ConceptMap, Topic
 from courses.course_controller import MATERIAL_TYPES, CourseController
 from courses.course_section import CourseSection, Enrollment, section_code
+from courses.task_grade import TaskGrade
 from db import db
 from users import Progress, User
 
 def section_progress(section: CourseSection) -> dict | None:
     """ Return the progress of the students of the section, as the tabs of its page get it: the
     number of its students, and the data of the table of each tab, as {students: count,
-    activities: {contents: [...], students: [...]}, concepts: {...}}, whose concepts are None in a
-    course without concepts (activity_progress() and concept_progress()). Return None if the
-    version of the course of the section cannot be loaded """
+    activities: {contents: [...], students: [...]}, concepts: {...}, others: {...}}, whose concepts
+    are None in a course without concepts, and whose others are None without components of tasks
+    (activity_progress(), concept_progress(), and task_progress()). Return None if the version of
+    the course of the section cannot be loaded """
     course = CourseController.load_course(section.course, section)
     if course is None:
         return None
@@ -34,6 +40,7 @@ def section_progress(section: CourseSection) -> dict | None:
         'activities': activity_progress(course, code, students),
         'concepts': concept_progress(course.name, course.concept_map or ConceptMap(), code,
             students, section.assessment_scheme.scale()),
+        'others': task_progress(section.assessment_scheme, code, students),
     }
 
 def student_rows(students: list, grades: dict) -> list:
@@ -113,6 +120,40 @@ def has_concepts(topic: Topic) -> bool:
     """ Return whether the topic or the topics inside it have concepts. The map bounds the levels
     of its topics (MAX_TOPIC_DEPTH), so the recursion is bounded too """
     return bool(topic.concepts) or any(has_concepts(inner) for inner in topic.topics)
+
+def task_progress(scheme, code: str, students: list) -> dict | None:
+    """ Return the scores of the students of the section of the given code in the tasks of the
+    components of tasks of its scheme (AssessmentScheme), for the Others tab of its page:
+    {contents: [...], students: [...]} (task_contents(), and student_rows() with the scores of the
+    tasks that have one, by the id of their component and their number, e.g. 12.3), or None if
+    the scheme has no components with tasks """
+    components = [component for component in scheme.components
+        if component.kind == TASKS and component.task_count]
+    if not components:
+        return None
+    rows = TaskGrade.of_users([component.id for component in components], code,
+        [user.id for user in students])
+    grades = { user_id: { f'{component_id}.{number}': grade.score
+        for component_id, tasks in by_component.items() for number, grade in tasks.items()
+        if grade.score is not None } for user_id, by_component in rows.items() }
+    return { 'contents': task_contents(components), 'students': student_rows(students, grades) }
+
+def task_contents(components: list) -> list:
+    """ Return the components of tasks and their tasks, in the order of the scheme: each component,
+    with its key as name, its title (its name), its number (its position in the table of the
+    scheme, from 1), type, level (1), weight, and the number of its tasks that count, and then its
+    tasks, with their name (the id of the component and their number), title, number (e.g. 3.2),
+    type, and level (2) """
+    rows = []
+    for component in components:
+        number = component.position + 1
+        rows.append({ 'name': component.key(), 'title': component.name, 'number': str(number),
+            'type': 'component', 'level': 1, 'weight': component.weight,
+            'counted': component.counted or component.task_count })
+        rows += [{ 'name': f'{component.id}.{task}', 'title': f'{component.name} {task}',
+            'number': f'{number}.{task}', 'type': 'task', 'level': 2 }
+            for task in range(1, component.task_count + 1)]
+    return rows
 
 def section_students(section_id: int) -> list:
     """ Return the users enrolled in the section, sorted by their full name and username """

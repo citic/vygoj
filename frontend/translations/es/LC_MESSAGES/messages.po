@@ -38,6 +38,10 @@ msgid "%(commits)s versions of %(problems)s problems, the last one on %(time)s."
 msgstr "%(commits)s versiones de %(problems)s problemas, la última el %(time)s."
 
 #, python-format
+msgid "%(component)s, task %(number)s"
+msgstr "%(component)s, actividad %(number)s"
+
+#, python-format
 msgid "%(earned)s/%(total)s points"
 msgstr "%(earned)s/%(total)s puntos"
 
@@ -558,6 +562,9 @@ msgstr "Evaluación del grupo %(number)s de %(name)s aplicada."
 msgid "Assessments of %(concept)s"
 msgstr "Evaluaciones de %(concept)s"
 
+msgid "Assessments of the student"
+msgstr "Evaluaciones del estudiante"
+
 msgid "Assistant"
 msgstr "Asistente"
 
@@ -578,6 +585,9 @@ msgstr "Promedio"
 
 msgid "Average of the students assessed in each concept"
 msgstr "Promedio de los estudiantes evaluados en cada concepto"
+
+msgid "Average of the students graded in each task"
+msgstr "Promedio de los estudiantes calificados en cada actividad"
 
 msgid "Average of the students who attempted each activity"
 msgstr "Promedio de los estudiantes que intentaron cada actividad"
@@ -1087,6 +1097,9 @@ msgstr "Filtrar, p. ej. student:ana o activity:2.3"
 msgid "Filter, e.g. student:ana or concept:loop"
 msgstr "Filtrar, p. ej. student:ana o concept:loop"
 
+msgid "Filter, e.g. student:ana or task:3.2"
+msgstr "Filtrar, p. ej. student:ana o task:3.2"
+
 msgid "Font"
 msgstr "Tipografía"
 
@@ -1154,6 +1167,13 @@ msgid ""
 msgstr ""
 "Calificación de cada estudiante en los conceptos: el logro de cada "
 "concepto del curso, ponderado por su peso"
+
+msgid ""
+"Grade of each student in the other components: the average of the best "
+"tasks that count of each component, weighed by its weight"
+msgstr ""
+"Calificación de cada estudiante en los demás rubros: el promedio de las "
+"mejores actividades que cuentan de cada rubro, ponderado por su peso"
 
 msgid "Grade of the student in this problem"
 msgstr "Calificación del estudiante en este problema"
@@ -1338,6 +1358,9 @@ msgstr ""
 "No cuenta para los casos de prueba requeridos: repite la entrada del caso"
 " de prueba %(number)s"
 
+msgid "It does not count: the best tasks of the component count"
+msgstr "No cuenta: cuentan las mejores actividades del rubro"
+
 #, python-format
 msgid "It takes %(size)s of its %(limit)s."
 msgstr "Ocupa %(size)s de sus %(limit)s."
@@ -1345,6 +1368,12 @@ msgstr "Ocupa %(size)s de sus %(limit)s."
 #, python-format
 msgid "It took %(seconds)s s"
 msgstr "Tardó %(seconds)s s"
+
+#, python-format
+msgid "Its task counts."
+msgid_plural "Its %(num)d tasks count."
+msgstr[0] "Cuenta su actividad."
+msgstr[1] "Cuentan sus %(num)d actividades."
 
 msgid "Kinds of repositories"
 msgstr "Tipos de repositorios"
@@ -1589,6 +1618,12 @@ msgstr "Notas para el docente"
 msgid "Notes for the student"
 msgstr "Observaciones para el estudiante"
 
+#, python-format
+msgid "Notes for the student of task %(number)d of %(component)s"
+msgstr ""
+"Observaciones para el estudiante de la actividad %(number)d de "
+"%(component)s"
+
 msgid "Nothing in the contents matches the search."
 msgstr "Nada del contenido coincide con la búsqueda."
 
@@ -1693,6 +1728,9 @@ msgstr "Origen"
 
 msgid "Origin saved."
 msgstr "Origen guardado."
+
+msgid "Others"
+msgstr "Otros"
 
 msgid "Output"
 msgstr "Salida"
@@ -1998,6 +2036,16 @@ msgstr "Guardando..."
 msgid "Scopes"
 msgstr "Ámbitos"
 
+msgid "Score"
+msgstr "Nota"
+
+#, python-format
+msgid "Score of task %(number)d of %(component)s"
+msgstr "Nota de la actividad %(number)d de %(component)s"
+
+msgid "Scores of the students in the assessment tasks of the section"
+msgstr "Notas de los estudiantes en las actividades evaluativas del grupo"
+
 msgid "Search courses, e.g. CI0112"
 msgstr "Buscar cursos, p. ej. CI0112"
 
@@ -2109,6 +2157,9 @@ msgstr "Mostrar las respuestas correctas de las preguntas"
 
 msgid "Show the students in the rows"
 msgstr "Mostrar los estudiantes en las filas"
+
+msgid "Show the tasks in the rows"
+msgstr "Mostrar las actividades en las filas"
 
 #, python-format
 msgid "Showing %(first)d to %(last)d of %(total)d"
@@ -2262,8 +2313,21 @@ msgstr "Suspendido"
 msgid "TSV example"
 msgstr "Ejemplo TSV"
 
+msgid "Task"
+msgstr "Actividad"
+
+#, python-format
+msgid "Task %(number)d has grades: the component needs at least %(number)d tasks."
+msgstr ""
+"La actividad %(number)d tiene calificaciones: el rubro necesita al menos "
+"%(number)d actividades."
+
 msgid "Tasks"
 msgstr "Cantidad"
+
+#, python-format
+msgid "Tasks of %(component)s"
+msgstr "Actividades de %(component)s"
 
 msgid "Term"
 msgstr "Ciclo lectivo"
@@ -2417,6 +2481,10 @@ msgstr ""
 "El banco de preguntas %(bank)s: se ignoró la opción anonymous, que solo "
 "aceptan las encuestas, p. ej. [questions%%survey%%anonymous]"
 
+#, python-format
+msgid "The best %(counted)d of its %(count)d tasks count."
+msgstr "Cuentan las mejores %(counted)d de sus %(count)d actividades."
+
 msgid "The browser blocked the clipboard. Use Ctrl+X, Ctrl+C or Ctrl+V."
 msgstr "El navegador bloqueó el portapapeles. Use Ctrl+X, Ctrl+C o Ctrl+V."
 
@@ -2427,6 +2495,21 @@ msgid ""
 msgstr ""
 "No se pudo guardar el cambio de %(concept)s. Revise su conexión e intente"
 " de nuevo."
+
+#, python-format
+msgid ""
+"The change of %(task)s could not be saved. Check your connection and try "
+"again."
+msgstr ""
+"No se pudo guardar el cambio de %(task)s. Revise su conexión e intente de"
+" nuevo."
+
+#, python-format
+msgid "The component %(name)s has grades: it cannot be removed."
+msgstr "El rubro %(name)s tiene calificaciones: no se puede quitar."
+
+msgid "The component has grades: it cannot be removed."
+msgstr "El rubro tiene calificaciones: no se puede quitar."
 
 #, python-format
 msgid ""
@@ -3133,6 +3216,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The tasks of the component have grades: at least %(counted)d of them must"
+" count."
+msgstr ""
+"Las actividades del rubro tienen calificaciones: deben contar al menos "
+"%(counted)d de ellas."
+
+#, python-format
+msgid ""
 "The test case %(test)s has more than %(size)s bytes, which slows down the"
 " runs and the page of the problem: prefer smaller test cases"
 msgstr ""
@@ -3161,6 +3252,9 @@ msgstr ""
 
 msgid "The values of the assessment are not valid."
 msgstr "Los valores de la evaluación no son válidos."
+
+msgid "The values of the grade are not valid."
+msgstr "Los valores de la calificación no son válidos."
 
 msgid ""
 "The version of the course could not be prepared. Pull the repository and "
