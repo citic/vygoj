@@ -1879,7 +1879,9 @@
    in its frame while it is wider than the page, with fields as wide as their columns, the buttons
    that add and remove components beside the number of each row, and the totals in its footer, the
    one of the weights red while it is not 100, and the scale of the concepts, hidden while they
-   weigh nothing */
+   weigh nothing. The rubrics and the scales of levels follow the schemes, in fieldsets of the same
+   look, with their criteria and levels in tables; the header of the values of the levels tells
+   minimums in a continuous scale */
 .assessment_form {
   /* Fieldsets are flex boxes (form.css), which would show the scale while it is hidden */
   & > .concept_scale[hidden] {
@@ -1888,7 +1890,7 @@
 
   /* Fieldsets are as wide as their content by default, which would widen the page instead of
      scrolling the table in its frame */
-  & > .scheme {
+  & > :is(.scheme, .rubric, .scale) {
     min-inline-size: 0;
   }
 
@@ -1902,21 +1904,22 @@
     width: 8rem;
   }
 
-  & > .scheme > legend > :is(.copy, .remove_scheme) {
+  & > :is(.scheme, .rubric, .scale) > legend > :is(.copy, .remove_scheme, .remove_item) {
     margin-inline-start: 0.5rem;
     vertical-align: middle;
   }
 
-  & > .scheme > legend > :is(.copy, .remove_scheme)[hidden] {
+  & > :is(.scheme, .rubric, .scale) > legend > :is(.copy, .remove_scheme, .remove_item)[hidden] {
     display: none;
   }
 
-  & > .scheme > :is(.owner_note, .users_note) {
+  & > :is(.scheme, .rubric, .scale) > :is(.owner_note, .users_note, .locked_note) {
     margin: 0 0 0.75rem;
     color: var(--muted-text);
   }
 
-  & > .scheme > :is(.scheme_name, .scheme_description) {
+  & > :is(.scheme, .rubric, .scale) > :is(.scheme_name, .scheme_description, .rubric_name,
+    .rubric_description, .scale_name, .scale_description, .scale_kind) {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -1927,22 +1930,39 @@
     }
   }
 
-  & > .scheme > .scheme_name input {
+  & > :is(.scheme, .rubric, .scale) > :is(.scheme_name, .rubric_name, .scale_name) input,
+  & > .scale > .scale_kind select {
     max-width: 30rem;
   }
 
-  & > .scheme > .scheme_description textarea {
+  & > :is(.scheme, .rubric, .scale) > :is(.scheme_description, .rubric_description,
+    .scale_description) textarea {
     field-sizing: content;
     resize: vertical;
   }
 
-  & > .scheme > .scheme_name .name_hint[data-status="invalid"] {
+  & > :is(.scheme, .rubric, .scale) > :is(.scheme_name, .rubric_name, .scale_name)
+    .name_hint[data-status="invalid"] {
     color: var(--error-text);
   }
 
+  /* The header of the values of the levels: minimums in a continuous scale */
+  & > .scale:not([data-kind="continuous"]) .value > .continuous,
+  & > .scale[data-kind="continuous"] .value > .discrete {
+    display: none;
+  }
+
+  /* The table of the components has more columns */
   & .components_table {
-    width: 100%;
     min-width: 44rem;
+  }
+
+  & :is(.criteria_table, .levels_table) {
+    min-width: 36rem;
+  }
+
+  & :is(.components_table, .criteria_table, .levels_table) {
+    width: 100%;
 
     & :is(th, td) {
       padding: 0.375rem 0.5rem;
@@ -1982,6 +2002,10 @@
       width: 4.5rem;
     }
 
+    & .value input {
+      width: 6rem;
+    }
+
     & td.weight {
       white-space: nowrap;
     }
@@ -1991,13 +2015,21 @@
       min-width: 8rem;
     }
 
-    & .breakdown select {
+    & :is(.breakdown, .scale) select {
       width: 100%;
       min-width: 9rem;
     }
 
-    /* The baseline of a text area is its bottom edge, so it takes the top of its line instead */
+    /* The cell of a breakdown that cannot change, or the span of a (−), shows why in its title:
+       browsers may not show the title of a disabled control under the pointer */
+    & [data-locked] > :disabled {
+      pointer-events: none;
+    }
+
+    /* The baseline of a text area is its bottom edge, so it takes the top of its line instead. Its
+       border and padding are inside its width, so it keeps the gap of the cells */
     & .description textarea {
+      box-sizing: border-box;
       width: 100%;
       min-width: 10rem;
       vertical-align: top;
@@ -2020,9 +2052,12 @@
   }
 }
 
-/* The table of the tasks of a component (task_macros.html), a table of data: the number, the score
-   (a field for the professor), the notes for the student (a field that grows with its text), the
-   date of the last change, and the grade of the component in the last row. The scores of the
+/* The table of the tasks of a component (task_macros.html), a table of data: the number, the level
+   of each criterion of the rubric of the component, if any (a list of the levels of a discrete
+   scale, or a field of the value of a continuous one with its level after it, for the professor),
+   the score (a field for the professor without rubric), the notes for the student and for the
+   professor (fields that grow with their text), the date of the last change, and the grade of the
+   component in the last row. The scores of the
    tasks that do not count, outside the best ones of the student, are crossed out (data-dropped),
    and the task of the fragment of the URL, from the table of the section, is on a tint of the
    accent (data-target) */
@@ -2055,7 +2090,35 @@
     text-align: end;
   }
 
-  & td.student_notes {
+  & th.criterion > .criterion_weight {
+    color: var(--muted-text);
+  }
+
+  & td.criterion {
+    white-space: nowrap;
+  }
+
+  /* The list of the levels of a criterion as high as the other fields, with their thin border */
+  & tr.task > td.criterion > select {
+    box-sizing: border-box;
+    height: calc(1lh + 16px);
+    padding: 0 4px;
+    border: 1px solid var(--card-border);
+    border-radius: 0.375rem;
+    font: inherit;
+  }
+
+  & tr.task > td.criterion > input[name="criterion"] {
+    width: 6.5em;
+    text-align: end;
+  }
+
+  & td.criterion > .level {
+    color: var(--muted-text);
+  }
+
+  & td.student_notes,
+  & td.professor_notes {
     min-width: 12rem;
   }
 
@@ -2067,7 +2130,7 @@
     margin-top: 0.25rem;
   }
 
-  & tr.task > td.student_notes > textarea {
+  & tr.task > td:is(.student_notes, .professor_notes) > textarea {
     box-sizing: border-box;
     width: 100%;
     field-sizing: content;
@@ -2135,5 +2198,42 @@
     max-width: 100%;
     margin-top: 0.5rem;
     overflow-x: auto;
+  }
+
+  /* The rubric of a component, folded: its description, its criteria, and the levels of each of
+     its scales with their descriptors, in tables of data titled by their captions */
+  & .task_component > details.rubric {
+    margin-top: 0.75rem;
+
+    & > .description {
+      max-width: 48rem;
+      margin: 0.25rem 0;
+    }
+
+    & > .table_frame {
+      max-width: 100%;
+      margin-top: 0.75rem;
+      overflow-x: auto;
+    }
+
+    & caption {
+      padding-bottom: 0.25rem;
+      font-weight: 600;
+      text-align: start;
+    }
+
+    & caption > .scale_description {
+      display: block;
+      font-weight: normal;
+    }
+
+    & td.description {
+      min-width: 12rem;
+      max-width: 36rem;
+    }
+
+    & :is(td.weight, td.value) {
+      text-align: end;
+    }
   }
 }

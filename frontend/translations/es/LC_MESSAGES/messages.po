@@ -42,6 +42,10 @@ msgid "%(component)s, task %(number)s"
 msgstr "%(component)s, actividad %(number)s"
 
 #, python-format
+msgid "%(criterion)s of task %(number)d of %(component)s"
+msgstr "%(criterion)s de la actividad %(number)d de %(component)s"
+
+#, python-format
 msgid "%(earned)s/%(total)s points"
 msgstr "%(earned)s/%(total)s puntos"
 
@@ -375,6 +379,13 @@ msgstr ""
 msgid "A number, e.g. 3.14 or 3,14"
 msgstr "Un número, p. ej. 3.14 o 3,14"
 
+msgid "A rubric has at least one criterion."
+msgstr "Una rúbrica tiene al menos un criterio."
+
+#, python-format
+msgid "A scale has at least %(count)d levels."
+msgstr "Una escala tiene al menos %(count)d niveles."
+
 msgid ""
 "A scheme cannot break down a component of itself, nor of a scheme that "
 "breaks down one of its components."
@@ -459,6 +470,12 @@ msgstr "Agregar proveedor de SSO"
 msgid "Add a component below"
 msgstr "Agregar un rubro debajo"
 
+msgid "Add a criterion below"
+msgstr "Agregar un criterio debajo"
+
+msgid "Add a level below"
+msgstr "Agregar un nivel debajo"
+
 msgid "Add a test case"
 msgstr "Agregar un caso de prueba"
 
@@ -520,18 +537,24 @@ msgstr ""
 msgid "Annual"
 msgstr "Anual"
 
-msgid ""
-"Another assessment scheme has one of these names. Change it and apply "
-"again."
-msgstr ""
-"Otro esquema de evaluación tiene uno de estos nombres. Cámbielo y aplique"
-" de nuevo."
-
 msgid "Another assessment scheme has this name."
 msgstr "Otro esquema de evaluación tiene este nombre."
 
+msgid ""
+"Another assessment scheme, rubric, or scale has one of these names. "
+"Change it and apply again."
+msgstr ""
+"Otro esquema de evaluación, rúbrica o escala tiene uno de estos nombres. "
+"Cámbielo y aplique de nuevo."
+
 msgid "Another component has this name."
 msgstr "Otro rubro tiene este nombre."
+
+msgid "Another criterion has this name."
+msgstr "Otro criterio tiene este nombre."
+
+msgid "Another level has this name."
+msgstr "Otro nivel tiene este nombre."
 
 msgid "Another provider has this alias"
 msgstr "Otro proveedor tiene este alias"
@@ -542,6 +565,12 @@ msgid ""
 msgstr ""
 "Otra solicitud agregó algunos de estos usuarios al mismo tiempo. Importe "
 "el archivo de nuevo para ver qué pasó con cada fila."
+
+msgid "Another rubric has this name."
+msgstr "Otra rúbrica tiene este nombre."
+
+msgid "Another scale has this name."
+msgstr "Otra escala tiene este nombre."
 
 msgid "Another user has this email"
 msgstr "Otro usuario tiene este correo"
@@ -708,6 +737,15 @@ msgstr ""
 msgid "Choose a breakdown of the list."
 msgstr "Elija un desglose de la lista."
 
+msgid "Choose a kind of scale."
+msgstr "Elija un tipo de escala."
+
+msgid "Choose a scale"
+msgstr "Elija una escala"
+
+msgid "Choose a scale of the list."
+msgstr "Elija una escala de la lista."
+
 msgid "Choose an answer for each item."
 msgstr "Elija una respuesta para cada ítem."
 
@@ -797,6 +835,13 @@ msgstr "Conexión"
 msgid "Contents"
 msgstr "Contenido"
 
+msgid ""
+"Continuous: you type a value from 0 to 100, whose level is the highest "
+"one whose minimum it reaches"
+msgstr ""
+"Continua: usted escribe un valor de 0 a 100, cuyo nivel es el más alto "
+"cuyo mínimo alcanza"
+
 msgid "Copied"
 msgstr "Copiado"
 
@@ -808,6 +853,9 @@ msgstr "Copiar la clave SSH"
 
 msgid "Copy the password"
 msgstr "Copiar la contraseña"
+
+msgid "Copy the rubric or scale of another section to change it."
+msgstr "Copie la rúbrica o la escala de otro grupo para cambiarla."
 
 msgid "Copy the scheme of another section to change it."
 msgstr "Copie el esquema de otro grupo para cambiarlo."
@@ -872,6 +920,12 @@ msgstr[1] "Curso %(name)s ofrecido en los grupos %(numbers)s."
 msgid "Courses"
 msgstr "Cursos"
 
+msgid "Create a rubric"
+msgstr "Crear rúbrica"
+
+msgid "Create a scale"
+msgstr "Crear escala"
+
 msgid "Create a scheme"
 msgstr "Crear esquema"
 
@@ -880,6 +934,12 @@ msgstr "Crear una cuenta a los usuarios que no están registrados en VygOJ"
 
 msgid "Created"
 msgstr "Creado"
+
+msgid "Criteria"
+msgstr "Criterios"
+
+msgid "Criterion"
+msgstr "Criterio"
 
 msgid "Currency"
 msgstr "Moneda"
@@ -955,8 +1015,17 @@ msgstr "Describa qué verifica"
 msgid "Description"
 msgstr "Descripción"
 
+msgid "Description of the rubric"
+msgstr "Descripción de la rúbrica"
+
+msgid "Description of the scale"
+msgstr "Descripción de la escala"
+
 msgid "Description of the scheme"
 msgstr "Descripción del esquema"
+
+msgid "Descriptor"
+msgstr "Descriptor"
 
 msgid "Diagnostics"
 msgstr "Diagnósticos"
@@ -969,6 +1038,9 @@ msgstr "Dificultad"
 
 msgid "Dimensions"
 msgstr "Dimensiones"
+
+msgid "Direct grade"
+msgstr "Calificación directa"
 
 msgid "Director"
 msgstr "Director"
@@ -985,6 +1057,9 @@ msgstr "Desconectado: %(error)s"
 
 msgid "Discovery URL or issuer"
 msgstr "URL de descubrimiento o issuer"
+
+msgid "Discrete: you choose one of its levels"
+msgstr "Discreta: usted elige uno de sus niveles"
 
 msgid "Disk"
 msgstr "Disco"
@@ -1043,6 +1118,15 @@ msgid ""
 msgstr ""
 "Cada uno necesita su salida o su error esperados, y una entrada distinta "
 "de los casos de prueba visibles y de tus otros casos"
+
+msgid ""
+"Each task of the components that use the rubric is graded with a level of"
+" each criterion, by the scale of the criterion. The weights of the "
+"criteria share the grade of the task, as percentages."
+msgstr ""
+"Cada actividad de los rubros que usan la rúbrica se califica con un nivel"
+" de cada criterio, según la escala del criterio. Los pesos de los "
+"criterios reparten la calificación de la actividad, en porcentajes."
 
 msgid "Easy"
 msgstr "Fácil"
@@ -1255,11 +1339,11 @@ msgid "Home"
 msgstr "Inicio"
 
 msgid ""
-"How the component is graded: a score from 0 to 100 for each task, or the "
-"components of another scheme"
+"How the component is graded: a score from 0 to 100 for each task, a "
+"rubric for each task, or the components of another scheme"
 msgstr ""
-"Cómo se califica el rubro: una nota de 0 a 100 en cada actividad, o los "
-"rubros de otro esquema"
+"Cómo se califica el rubro: una calificación de 0 a 100 en cada actividad,"
+" una rúbrica en cada actividad, o los rubros de otro esquema"
 
 msgid "How to assess"
 msgstr "Cómo evaluar"
@@ -1425,6 +1509,13 @@ msgstr ""
 msgid "It does not count: the best tasks of the component count"
 msgstr "No cuenta: cuentan las mejores actividades del rubro"
 
+msgid ""
+"It graded tasks already, so only its name and description change. Copy it"
+" to change more."
+msgstr ""
+"Ya calificó actividades, así que solo cambian su nombre y su descripción."
+" Cópiela para cambiar más."
+
 #, python-format
 msgid "It takes %(size)s of its %(limit)s."
 msgstr "Ocupa %(size)s de sus %(limit)s."
@@ -1438,6 +1529,9 @@ msgid "Its task counts."
 msgid_plural "Its %(num)d tasks count."
 msgstr[0] "Cuenta su actividad."
 msgstr[1] "Cuentan sus %(num)d actividades."
+
+msgid "Kind"
+msgstr "Tipo"
 
 msgid "Kinds of repositories"
 msgstr "Tipos de repositorios"
@@ -1470,6 +1564,9 @@ msgid ""
 msgstr ""
 "Letras, dígitos, _ o - (no al inicio), y una de las extensiones "
 "%(extensions)s"
+
+msgid "Level"
+msgstr "Nivel"
 
 #, python-format
 msgid "Level %(level)d"
@@ -1532,6 +1629,12 @@ msgstr "Ingreso cancelado."
 msgid "Logout"
 msgstr "Cerrar sesión"
 
+msgid "Make a copy of the rubric for this section, which you may change"
+msgstr "Hacer una copia de la rúbrica para este grupo, que usted puede cambiar"
+
+msgid "Make a copy of the scale for this section, which you may change"
+msgstr "Hacer una copia de la escala para este grupo, que usted puede cambiar"
+
 msgid "Make a copy of the scheme for this section, which you may change"
 msgstr "Hacer una copia del esquema para este grupo, que usted puede cambiar"
 
@@ -1551,6 +1654,9 @@ msgstr "Materiales del curso"
 
 msgid "Medium"
 msgstr "Media"
+
+msgid "Minimum"
+msgstr "Mínimo"
 
 msgid "Minutes that close an assessment"
 msgstr "Minutos que cierran una evaluación"
@@ -1597,8 +1703,17 @@ msgstr "Nombre"
 msgid "Name of the new file"
 msgstr "Nombre del nuevo archivo"
 
+msgid "Name of the rubric"
+msgstr "Nombre de la rúbrica"
+
+msgid "Name of the scale"
+msgstr "Nombre de la escala"
+
 msgid "Name of the scheme"
 msgstr "Nombre del esquema"
+
+msgid "Nested schemes"
+msgstr "Esquemas anidados"
 
 msgid "New SSO provider"
 msgstr "Nuevo proveedor de SSO"
@@ -1692,6 +1807,10 @@ msgstr "No se guardó: %(error)s"
 
 msgid "Notes for the professor"
 msgstr "Notas para el docente"
+
+#, python-format
+msgid "Notes for the professor of task %(number)d of %(component)s"
+msgstr "Notas para el docente de la actividad %(number)d de %(component)s"
 
 msgid "Notes for the student"
 msgstr "Observaciones para el estudiante"
@@ -1797,6 +1916,20 @@ msgid "Optional. Students type it to enroll; without it, any user may enroll."
 msgstr ""
 "Opcional. Los estudiantes la escriben para inscribirse; sin ella, "
 "cualquier usuario se puede inscribir."
+
+msgid ""
+"Optional. With a name, the other sections of your courses may use the "
+"rubric."
+msgstr ""
+"Opcional. Con un nombre, los otros grupos de sus cursos pueden usar la "
+"rúbrica."
+
+msgid ""
+"Optional. With a name, the other sections of your courses may use the "
+"scale."
+msgstr ""
+"Opcional. Con un nombre, los otros grupos de sus cursos pueden usar la "
+"escala."
 
 msgid ""
 "Optional. With a name, the other sections of your courses may use the "
@@ -1990,8 +2123,22 @@ msgstr ""
 " en producción."
 
 #, python-format
+msgid "Read only: it is the rubric of %(section)s. Copy it to change it."
+msgstr "Solo lectura: es la rúbrica de %(section)s. Cópiela para cambiarla."
+
+#, python-format
+msgid "Read only: it is the scale of %(section)s. Copy it to change it."
+msgstr "Solo lectura: es la escala de %(section)s. Cópiela para cambiarla."
+
+#, python-format
 msgid "Read only: it is the scheme of %(section)s. Copy it to change it."
 msgstr "Solo lectura: es el esquema de %(section)s. Cópielo para cambiarlo."
+
+msgid "Read only: the section of this rubric was deleted. Copy it to change it."
+msgstr "Solo lectura: el grupo de esta rúbrica se eliminó. Cópiela para cambiarla."
+
+msgid "Read only: the section of this scale was deleted. Copy it to change it."
+msgstr "Solo lectura: el grupo de esta escala se eliminó. Cópiela para cambiarla."
 
 msgid "Read only: the section of this scheme was deleted. Copy it to change it."
 msgstr "Solo lectura: el grupo de este esquema se eliminó. Cópielo para cambiarlo."
@@ -2019,6 +2166,12 @@ msgstr "Quitar"
 
 msgid "Remove the component"
 msgstr "Quitar el rubro"
+
+msgid "Remove the criterion"
+msgstr "Quitar el criterio"
+
+msgid "Remove the level"
+msgstr "Quitar el nivel"
 
 msgid "Remove the password"
 msgstr "Quitar la contraseña"
@@ -2084,6 +2237,20 @@ msgstr "Respuesta correcta"
 msgid "Roles"
 msgstr "Roles"
 
+msgid "Rubric"
+msgstr "Rúbrica"
+
+#, python-format
+msgid "Rubric of %(component)s"
+msgstr "Rúbrica de %(component)s"
+
+#, python-format
+msgid "Rubric: %(name)s"
+msgstr "Rúbrica: %(name)s"
+
+msgid "Rubrics"
+msgstr "Rúbricas"
+
 msgid "Run"
 msgstr "Ejecutar"
 
@@ -2134,6 +2301,21 @@ msgstr "Guardando"
 msgid "Saving..."
 msgstr "Guardando..."
 
+msgid "Scale"
+msgstr "Escala"
+
+#, python-format
+msgid "Scale %(number)d"
+msgstr "Escala %(number)d"
+
+#, python-format
+msgid "Scale of %(criterion)s"
+msgstr "Escala de %(criterion)s"
+
+#, python-format
+msgid "Scale: %(name)s"
+msgstr "Escala: %(name)s"
+
 msgid "Scheme"
 msgstr "Esquema"
 
@@ -2147,17 +2329,14 @@ msgid "Scopes"
 msgstr "Ámbitos"
 
 msgid "Score"
-msgstr "Nota"
-
-msgid "Score of each task"
-msgstr "Nota de cada actividad"
+msgstr "Calificación"
 
 #, python-format
 msgid "Score of task %(number)d of %(component)s"
-msgstr "Nota de la actividad %(number)d de %(component)s"
+msgstr "Calificación de la actividad %(number)d de %(component)s"
 
 msgid "Scores of the students in the assessment tasks of the section"
-msgstr "Notas de los estudiantes en las actividades evaluativas del grupo"
+msgstr "Calificaciones de los estudiantes en las actividades evaluativas del grupo"
 
 msgid "Search courses, e.g. CI0112"
 msgstr "Buscar cursos, p. ej. CI0112"
@@ -2649,6 +2828,11 @@ msgstr ""
 msgid "The component %(name)s has grades: it cannot be removed."
 msgstr "El rubro %(name)s tiene calificaciones: no se puede quitar."
 
+msgid "The component has graded tasks already: its breakdown cannot change."
+msgstr ""
+"Ya hay actividades calificadas en este rubro: su desglose no puede "
+"cambiar."
+
 msgid "The component has grades: it cannot be removed."
 msgstr "El rubro tiene calificaciones: no se puede quitar."
 
@@ -2919,6 +3103,12 @@ msgstr ""
 "El archivo debe ser CSV o TSV en UTF-8 de hasta 1 MiB y %(rows)d "
 "usuarios, con las columnas username y email, y opcionalmente %(columns)s."
 
+msgid "The first level of a continuous scale starts at 0."
+msgstr "El primer nivel de una escala continua empieza en 0."
+
+msgid "The form has a rubric or a scale twice."
+msgstr "El formulario tiene una rúbrica o una escala dos veces."
+
 msgid "The form has a scheme twice."
 msgstr "El formulario tiene un esquema dos veces."
 
@@ -3018,6 +3208,19 @@ msgid "The last assessment of this concept closed: press + to start a new one."
 msgstr ""
 "La última evaluación de este concepto se cerró: presione + para empezar "
 "una nueva."
+
+msgid ""
+"The levels from the lowest one, each with its value, which goes up from a"
+" level to the next one, and its descriptor, which tells what a student "
+"shows at that level. In a discrete scale, a level gives the share of its "
+"value in the value of the top level; in a continuous one, the value of a "
+"level is its minimum, from 0, and you type the value of each criterion."
+msgstr ""
+"Los niveles desde el más bajo, cada uno con su valor, que sube de un "
+"nivel al siguiente, y su descriptor, que dice lo que un estudiante "
+"muestra en ese nivel. En una escala discreta, un nivel da la parte que su"
+" valor es del valor del nivel máximo; en una continua, el valor de un "
+"nivel es su mínimo, desde 0, y usted escribe el valor de cada criterio."
 
 msgid ""
 "The longest of the duration is suggested; change it if your institution "
@@ -3388,11 +3591,6 @@ msgstr ""
 "Las actividades del rubro tienen calificaciones: deben contar al menos "
 "%(counted)d de ellas."
 
-msgid "The tasks of the component have grades: its breakdown cannot change."
-msgstr ""
-"Las actividades del rubro tienen calificaciones: su desglose no puede "
-"cambiar."
-
 #, python-format
 msgid ""
 "The test case %(test)s has more than %(size)s bytes, which slows down the"
@@ -3420,6 +3618,9 @@ msgid ""
 msgstr ""
 "Los totales de una encuesta anónima se muestran a partir de %(count)s "
 "respuestas, así nunca revelan lo que respondió un estudiante."
+
+msgid "The value of a level must be higher than the one of the level before it."
+msgstr "El valor de un nivel debe ser mayor que el del nivel anterior."
 
 msgid "The values of the assessment are not valid."
 msgstr "Los valores de la evaluación no son válidos."
@@ -3458,6 +3659,10 @@ msgstr "Los pesos deben sumar 100%%."
 #, python-format
 msgid "The weights of the components must sum %(total)d%%."
 msgstr "Los pesos de los rubros deben sumar %(total)d%%."
+
+#, python-format
+msgid "The weights of the criteria must sum %(total)d%%."
+msgstr "Los pesos de los criterios deben sumar %(total)d%%."
 
 #, python-format
 msgid "The weights of the dimensions must sum %(total)d%%."
@@ -3676,6 +3881,9 @@ msgstr "Usuarios por disco"
 msgid "Users file"
 msgstr "Archivo de usuarios"
 
+msgid "Value"
+msgstr "Valor"
+
 msgid ""
 "Values of that claim that mean professor, separated by commas. Other new "
 "users are students."
@@ -3817,6 +4025,12 @@ msgstr ""
 
 msgid "Write the name of the component."
 msgstr "Escriba el nombre del rubro."
+
+msgid "Write the name of the criterion."
+msgstr "Escriba el nombre del criterio."
+
+msgid "Write the name of the level."
+msgstr "Escriba el nombre del nivel."
 
 msgid "Write the number of assessment tasks."
 msgstr "Escriba el número de actividades evaluativas."
@@ -4017,6 +4231,9 @@ msgstr ""
 msgid "a new component"
 msgstr "un rubro nuevo"
 
+msgid "a new criterion"
+msgstr "un criterio nuevo"
+
 msgid "a number"
 msgstr "un número"
 
@@ -4126,6 +4343,12 @@ msgstr "no se pudo conectar con el servidor"
 #, python-format
 msgid "could not connect to the server (%(message)s)"
 msgstr "no se pudo conectar con el servidor (%(message)s)"
+
+msgid "e.g. Clarity"
+msgstr "p. ej. Claridad"
+
+msgid "e.g. Good"
+msgstr "p. ej. Bueno"
 
 msgid "e.g. Quizzes"
 msgstr "p. ej. Quices"
@@ -4810,4 +5033,33 @@ msgstr ""
 #~ "estudiante, cuántas. Los cambios se "
 #~ "aplican de inmediato a todas las "
 #~ "calificaciones del grupo."
+
+#~ msgid "Score of each task"
+#~ msgstr "Nota de cada actividad"
+
+#~ msgid "The tasks of the component have grades: its breakdown cannot change."
+#~ msgstr ""
+#~ "Las actividades del rubro tienen "
+#~ "calificaciones: su desglose no puede "
+#~ "cambiar."
+
+#~ msgid ""
+#~ "Another assessment scheme has one of "
+#~ "these names. Change it and apply "
+#~ "again."
+#~ msgstr ""
+#~ "Otro esquema de evaluación tiene uno "
+#~ "de estos nombres. Cámbielo y aplique "
+#~ "de nuevo."
+
+#~ msgid ""
+#~ "How the component is graded: a "
+#~ "score from 0 to 100 for each "
+#~ "task, or the components of another "
+#~ "scheme"
+#~ msgstr ""
+#~ "Cómo se califica el rubro: una "
+#~ "calificación de 0 a 100 en cada"
+#~ " actividad, o los rubros de otro "
+#~ "esquema"
 

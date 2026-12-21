@@ -81,7 +81,7 @@ def test_nested_scheme(teaching_section, log_events):
     assert root[4][2] == ('scheme', 'Projects', None, 20, nested[0])
     assert nested[1:] == ('P2pr27a', True, section_id, [('tasks', 'Project 1', 1, 40, None),
         ('tasks', 'Project 2', 1, 60, None)])
-    after = log_events('assessment_apply')[0]['data']['after']
+    after = log_events('assessment_apply')[0]['data']['after']['schemes']
     assert [values['name'] for values in after] == ['Progra2-27a', 'P2pr27a']
     page = check_page(client, f'/section/{section_id}').text
     assert re.search(rf'<fieldset class="?scheme"? data-ref="?s{nested[0]}"? data-depth="?1"?>'
@@ -242,7 +242,7 @@ def test_graded_nested_components_keep_their_grades(client, projects_page):
     response = apply_assessment(client, section_id, breakdown(0, f's{nested}',
         [{ **rows[0], 'breakdown': 'n2' }, rows[1]], 'P2pr27a'),
         breakdown(1, 'n2', [{ 'name': 'Part', 'task_count': 1, 'weight': 100 }]), **kept)
-    assert 'The tasks of the component have grades: its breakdown cannot change.' in (
+    assert 'The component has graded tasks already: its breakdown cannot change.' in (
         response.text.replace('&#39;', "'"))
     response = apply_assessment(client, section_id,
         task_row(2, 'Projects', 2, 20, component_id=projects, breakdown=''), **CATALOG_WEIGHTS)
@@ -258,7 +258,9 @@ def test_locked_breakdowns(client, projects_page):
     nested = tree(section_id)[1][0]
     page = client.get(f'/section/{section_id}').text
     for name in ('components-2-breakdown', 'breakdowns-0-components-0-breakdown'):
-        assert re.search(rf'<select name="?{name}"?[^>]* disabled>', page)
+        assert re.search(r'<td class="?breakdown"? title="?The component has graded tasks'
+            rf' already: its breakdown cannot change.?"? data-locked>\s*<select name="?{name}"?'
+            r'[^>]* disabled>', page)
     assert re.search(r'<select name="?breakdowns-0-components-1-breakdown"? [^>]*'
         r'aria-label="?Breakdown"?>', page)
     row = { key.replace('components-2-', 'components-3-'): value

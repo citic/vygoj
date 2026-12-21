@@ -1,0 +1,323 @@
+""" The rubrics and the scales of levels of the assessment tasks (#229): a component of tasks of an
+assessment scheme (courses/assessment_scheme.py) takes a score from 0 to 100 for each task, its
+direct grade, or a rubric, whose criteria (at most MAX_CRITERIA) share the grade of the task by
+their weights, which sum 100, and the professor grades each criterion with a level of its scale.
+A scale has at most MAX_LEVELS levels, each with its name, its value, and its descriptor, which the
+criteria that use it share: in a discrete scale the professor chooses a level, whose fraction is
+its value ÷ the value of the top level (e.g. 0 to 3), and in a continuous one the professor types
+a value from 0 to 100, whose level is the highest one whose minimum (its value) it reaches, and
+whose fraction is the value ÷ 100 (e.g. the bands of a final grade). The grade of a task is the
+sum of the weights of the criteria × their fractions, a criterion without value counting 0.
+
+Rubrics and scales belong to the section that made them, as the schemes: only its page changes
+them, and with a name the other sections of the courses of its professor may use them. Once a
+rubric grades a task of some section (in_use()), its criteria and the levels of their scales
+cannot change, only their names and descriptions: the stored grades would mean something else.
+Copy makes a new one to change. See "Rubrics and scales" in design/readme.adoc """
+
+import math
+
+from courses.assessment_scheme import (MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, TOTAL_WEIGHT,
+    AssessmentComponent)
+from courses.course_section import CourseSection
+from courses.scheme_tree import MAX_LISTED, sections_using
+from courses.task_grade import MAX_CRITERION_VALUES, MAX_SCORE, SCORE_DECIMALS, TaskGrade
+from courses.repo_course import RepoCourse
+from db import db
+from repos.professor_repo import ProfessorRepo
+
+# Most criteria of a rubric, and most levels of a scale (#229)
+MAX_CRITERIA = MAX_CRITERION_VALUES
+MAX_LEVELS = 10
+# Fewest levels of a scale: one level would always give the same fraction
+MIN_LEVELS = 2
+# Kinds of scales: the professor chooses one of their levels, or types a value from 0 to 100
+DISCRETE = 'discrete'
+CONTINUOUS = 'continuous'
+SCALE_KINDS = (DISCRETE, CONTINUOUS)
+# Values of the levels and of the criteria: from 0 to MAX_VALUE, with VALUE_DECIMALS
+MAX_VALUE = 100
+VALUE_DECIMALS = 2
+
+def check_number(value) -> float:
+    """ Return the value as a number from 0 to MAX_VALUE rounded to VALUE_DECIMALS, or raise
+    ValueError if it is not such a number (JSON gives int, float, or bool) """
+    if (not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value)
+            or not 0 <= value <= MAX_VALUE):
+        raise ValueError('invalid value')
+    return round(float(value), VALUE_DECIMALS)
+
+class Scale(db.Model):
+    """ A scale of levels, discrete or continuous, which the criteria of rubrics use """
+    __tablename__ = 'scales'
+    __table_args__ = (
+        db.CheckConstraint("name <> ''", name='scales_name_check'),
+        db.CheckConstraint('kind IN (' + ', '.join(f"'{kind}'" for kind in SCALE_KINDS) + ')',
+            name='scales_kind_check'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    # The course of the section that made it, which deleting the course deletes, as its schemes
+    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'),
+        nullable=False)
+    # The section that made it, the only one that changes it, or None after it is deleted
+    owner_section_id = db.Column(db.Integer,
+        db.ForeignKey('course_sections.id', ondelete='SET NULL'), index=True)
+    # Its name, unique without regard to case, so other sections choose it, or None for a scale
+    # that only its section uses; and what it assesses, or empty
+    name = db.Column(db.String(MAX_NAME_LENGTH))
+    description = db.Column(db.String(MAX_DESCRIPTION_LENGTH), nullable=False, server_default='')
+    # One of SCALE_KINDS
+    kind = db.Column(db.String(16), nullable=False)
+    levels = db.relationship('ScaleLevel', order_by='ScaleLevel.position',
+        cascade='all, delete-orphan', passive_deletes=True)
+    owner_section = db.relationship(CourseSection)
+
+    def top(self) -> float:
+        """ Return the value of a whole criterion: the one of the top level of a discrete scale,
+        or MAX_VALUE in a continuous one """
+        return self.levels[-1].value if self.kind == DISCRETE else MAX_VALUE
+
+    def fraction(self, value: float) -> float:
+        """ Return the fraction of a criterion that a valid value of the scale gives """
+        return value / self.top() if self.top() > 0 else 0
+
+    def check_value(self, value) -> float:
+        """ Return a value of a criterion with the scale, rounded, or raise ValueError if it is
+        not one: the value of a level of a discrete scale, or a number from 0 to MAX_VALUE """
+        number = check_number(value)
+        if self.kind == DISCRETE and all(level.value != number for level in self.levels):
+            raise ValueError('not a level of the scale')
+        return number
+
+    def level_of(self, value: float | None):
+        """ Return the level of a value of the scale (ScaleLevel), or None: the level of that value
+        in a discrete scale, or the highest one whose minimum the value reaches in a continuous
+        one """
+        if value is None:
+            return None
+        if self.kind == DISCRETE:
+            return next((level for level in self.levels if level.value == value), None)
+        return next((level for level in reversed(self.levels) if level.value <= value), None)
+
+    def values(self) -> dict:
+        """ Return the fields of the scale that the professor fills, for the form of the schemes
+        and the activity log """
+        return { 'scale_id': self.id, 'name': self.name, 'description': self.description or '',
+            'kind': self.kind, 'levels': [{ 'name': level.name, 'value': level.value,
+                'description': level.description or '' } for level in self.levels] }
+
+    def update(self, values: dict, locked: bool) -> None:
+        """ Change the scale to the given values, as values() gives them, already checked: its
+        name and description, and, unless it is locked, its kind and its levels, the rows of the
+        levels changed in their positions """
+        self.name = values['name']
+        self.description = values['description']
+        if locked:
+            return
+        self.kind = values['kind']
+        rows = values['levels']
+        levels = self.levels[:len(rows)]
+        levels += [ScaleLevel() for _ in range(len(rows) - len(levels))]
+        for position, (level, row) in enumerate(zip(levels, rows)):
+            level.position = position
+            level.name = row['name']
+            level.value = row['value']
+            level.description = row['description']
+        self.levels = levels
+
+    @staticmethod
+    def used_ids(scale_ids) -> set:
+        """ Return the ids of the given scales that a rubric in use has (Rubric.used_ids()) """
+        if not scale_ids:
+            return set()
+        used = db.select(AssessmentComponent.rubric_id).join(TaskGrade,
+            TaskGrade.component_id == AssessmentComponent.id).where(
+            TaskGrade.criterion_values.is_not(None))
+        return set(db.session.scalars(db.select(RubricCriterion.scale_id).where(
+            RubricCriterion.scale_id.in_(scale_ids), RubricCriterion.rubric_id.in_(used))))
+
+class ScaleLevel(db.Model):
+    """ A level of a scale: its name, its value, and its descriptor, which tells what a student
+    shows at this level """
+    __tablename__ = 'scale_levels'
+    __table_args__ = (
+        # Deferred, so the levels of a scale may change their positions in a transaction
+        db.UniqueConstraint('scale_id', 'position', name='scale_levels_position_key',
+            deferrable=True, initially='DEFERRED'),
+        db.CheckConstraint(f'position BETWEEN 0 AND {MAX_LEVELS - 1}',
+            name='scale_levels_position_check'),
+        db.CheckConstraint("name <> ''", name='scale_levels_name_check'),
+        db.CheckConstraint(f'value BETWEEN 0 AND {MAX_VALUE}', name='scale_levels_value_check'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    scale_id = db.Column(db.Integer, db.ForeignKey('scales.id', ondelete='CASCADE'),
+        nullable=False)
+    # Its place in the scale, from 0, the lowest level first
+    position = db.Column(db.SmallInteger, nullable=False)
+    name = db.Column(db.String(MAX_NAME_LENGTH), nullable=False)
+    # The value of the level in a discrete scale, or its minimum in a continuous one; the values
+    # go up from a level to the next one
+    value = db.Column(db.Float, nullable=False)
+    # Its descriptor, for the professor and the students, or empty
+    description = db.Column(db.String(MAX_DESCRIPTION_LENGTH), nullable=False, server_default='')
+
+class Rubric(db.Model):
+    """ A rubric: its criteria, whose weights share the grade of a task """
+    __tablename__ = 'rubrics'
+    __table_args__ = (
+        db.CheckConstraint("name <> ''", name='rubrics_name_check'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    # The course and the section that made it, its name, and its description, as the ones of a
+    # scale
+    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'),
+        nullable=False)
+    owner_section_id = db.Column(db.Integer,
+        db.ForeignKey('course_sections.id', ondelete='SET NULL'), index=True)
+    name = db.Column(db.String(MAX_NAME_LENGTH))
+    description = db.Column(db.String(MAX_DESCRIPTION_LENGTH), nullable=False, server_default='')
+    criteria = db.relationship('RubricCriterion', order_by='RubricCriterion.position',
+        cascade='all, delete-orphan', passive_deletes=True)
+    owner_section = db.relationship(CourseSection)
+
+    def check_values(self, values) -> list:
+        """ Return the values of the criteria of a grade (unchecked), each one checked by its
+        scale (Scale.check_value()), or None, or raise ValueError if they are not a list of a
+        value for each criterion """
+        if not isinstance(values, list) or len(values) != len(self.criteria):
+            raise ValueError('not a value for each criterion')
+        return [None if value is None else criterion.scale.check_value(value)
+            for criterion, value in zip(self.criteria, values)]
+
+    def score(self, values: list | None) -> float | None:
+        """ Return the score of a task from the checked values of its criteria: the sum of the
+        weights of the criteria × their fractions, from 0 to MAX_SCORE, a criterion without value
+        counting 0, or None if none has a value """
+        if values is None or all(value is None for value in values):
+            return None
+        total = sum(criterion.weight * criterion.scale.fraction(value)
+            for criterion, value in zip(self.criteria, values) if value is not None)
+        return round(min(max(total * MAX_SCORE / TOTAL_WEIGHT, 0), MAX_SCORE), SCORE_DECIMALS)
+
+    def scales(self) -> list:
+        """ Return the scales of the criteria, each one once, in their order """
+        found = {}
+        for criterion in self.criteria:
+            found.setdefault(criterion.scale_id, criterion.scale)
+        return list(found.values())
+
+    def values(self) -> dict:
+        """ Return the fields of the rubric that the professor fills, for the form of the schemes
+        and the activity log """
+        return { 'rubric_id': self.id, 'name': self.name, 'description': self.description or '',
+            'criteria': [{ 'name': criterion.name, 'description': criterion.description or '',
+                'weight': criterion.weight, 'scale_id': criterion.scale_id }
+                for criterion in self.criteria] }
+
+    def update(self, values: dict, locked: bool) -> None:
+        """ Change the rubric to the given values, as values() gives them but with the scale of
+        each criterion (a Scale) in place of its id, already checked: its name and description,
+        and, unless it is locked, its criteria, the rows changed in their positions """
+        self.name = values['name']
+        self.description = values['description']
+        if locked:
+            return
+        rows = values['criteria']
+        criteria = self.criteria[:len(rows)]
+        criteria += [RubricCriterion() for _ in range(len(rows) - len(criteria))]
+        for position, (criterion, row) in enumerate(zip(criteria, rows)):
+            criterion.position = position
+            criterion.name = row['name']
+            criterion.description = row['description']
+            criterion.weight = row['weight']
+            criterion.scale = row['scale']
+        self.criteria = criteria
+
+    @staticmethod
+    def used_ids(rubric_ids) -> set:
+        """ Return the ids of the given rubrics that graded a task of some section: a grade of a
+        component that uses it has values of its criteria """
+        if not rubric_ids:
+            return set()
+        return set(db.session.scalars(db.select(AssessmentComponent.rubric_id).join(TaskGrade,
+            TaskGrade.component_id == AssessmentComponent.id).where(
+            AssessmentComponent.rubric_id.in_(rubric_ids),
+            TaskGrade.criterion_values.is_not(None)).distinct()))
+
+class RubricCriterion(db.Model):
+    """ A criterion of a rubric: its name, its description, its weight, and the scale of its
+    levels """
+    __tablename__ = 'rubric_criteria'
+    __table_args__ = (
+        db.UniqueConstraint('rubric_id', 'position', name='rubric_criteria_position_key',
+            deferrable=True, initially='DEFERRED'),
+        db.CheckConstraint(f'position BETWEEN 0 AND {MAX_CRITERIA - 1}',
+            name='rubric_criteria_position_check'),
+        db.CheckConstraint("name <> ''", name='rubric_criteria_name_check'),
+        db.CheckConstraint(f'weight BETWEEN 0 AND {TOTAL_WEIGHT}',
+            name='rubric_criteria_weight_check'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    rubric_id = db.Column(db.Integer, db.ForeignKey('rubrics.id', ondelete='CASCADE'),
+        nullable=False)
+    position = db.Column(db.SmallInteger, nullable=False)
+    name = db.Column(db.String(MAX_NAME_LENGTH), nullable=False)
+    description = db.Column(db.String(MAX_DESCRIPTION_LENGTH), nullable=False, server_default='')
+    # Integer percentage of the grade of a task
+    weight = db.Column(db.SmallInteger, nullable=False)
+    # The scale of its levels, which is not deleted while a criterion uses it
+    scale_id = db.Column(db.Integer, db.ForeignKey('scales.id'), nullable=False, index=True)
+    scale = db.relationship(Scale)
+
+def available_items(model, user_id: int) -> list:
+    """ Return the rubrics or the scales (model) with a name of the courses of the repos of the
+    professor of the given id, by their names, at most MAX_LISTED """
+    courses = db.select(RepoCourse.id).join(ProfessorRepo,
+        RepoCourse.repo_id == ProfessorRepo.id).where(ProfessorRepo.user_id == user_id)
+    return db.session.scalars(db.select(model).where(model.course_id.in_(courses),
+        model.name.is_not(None)).order_by(db.func.lower(model.name), model.id)
+        .limit(MAX_LISTED)).all()
+
+def item_name_taken(model, name: str, item_id: int | None = None) -> bool:
+    """ Return whether a rubric or a scale (model) other than the one of the given id has the
+    name, without regard to case """
+    query = db.select(model.id).where(db.func.lower(model.name) == name.lower())
+    if item_id is not None:
+        query = query.where(model.id != item_id)
+    return db.session.scalars(query.limit(1)).first() is not None
+
+def sections_using_rubrics(rubric_ids) -> list:
+    """ Return the sections whose tree of schemes has a component that uses some of the rubrics
+    of the given ids """
+    if not rubric_ids:
+        return []
+    return sections_using(set(db.session.scalars(db.select(AssessmentComponent.scheme_id).where(
+        AssessmentComponent.rubric_id.in_(rubric_ids)))))
+
+def rubric_ids_of_scales(scale_ids) -> set:
+    """ Return the ids of the rubrics that have a criterion with some of the scales of the given
+    ids """
+    if not scale_ids:
+        return set()
+    return set(db.session.scalars(db.select(RubricCriterion.rubric_id).where(
+        RubricCriterion.scale_id.in_(scale_ids))))
+
+def remove_unused_items(section: CourseSection) -> None:
+    """ Delete the rubrics without name of the section that no component uses anymore, and then
+    its scales without name that no criterion uses, which a change left """
+    used_rubrics = db.select(AssessmentComponent.rubric_id).where(
+        AssessmentComponent.rubric_id.is_not(None))
+    for rubric in db.session.scalars(db.select(Rubric).where(
+            Rubric.owner_section_id == section.id, Rubric.name.is_(None),
+            Rubric.id.not_in(used_rubrics))).all():
+        db.session.delete(rubric)
+    db.session.flush()
+    for scale in db.session.scalars(db.select(Scale).where(Scale.owner_section_id == section.id,
+            Scale.name.is_(None),
+            Scale.id.not_in(db.select(RubricCriterion.scale_id)))).all():
+        db.session.delete(scale)
+    db.session.flush()
+
+# Names are unique without regard to case
+db.Index('scales_name_key', db.func.lower(Scale.name), unique=True)
+db.Index('rubrics_name_key', db.func.lower(Rubric.name), unique=True)

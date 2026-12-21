@@ -2,16 +2,19 @@
 a student in their tasks (#229, courses/task_grade.py), read only: for each component of tasks, its
 name, description, weight, and grade, and a row for each task, with its score, its notes for the
 student, and the time of its last change; the tasks that do not count, outside the best ones of
-the student, are marked (dropped). A component of a scheme has its name, description, weight, and
-grade, the components of its breakdown weighed by their weights, and the components of its
-breakdown inside it, at most MAX_DEPTH levels. The Others tab of the course page shows them to the
-student, and the page of the student for the professor of their section edits them (EditableTasks
-of courses/section_student.py). They also give the grade of each component, which the grade of the
-student in the section weighs (StudentConcepts.grade()). See "Assessment schemes" in
-design/readme.adoc """
+the student, are marked (dropped). A component graded with a rubric (courses/rubric.py) also has
+its criteria and the levels of their scales, with their descriptors, which the student reads, and
+each task the value and level of each criterion. A component of a scheme has its name,
+description, weight, and grade, the components of its breakdown weighed by their weights, and the
+components of its breakdown inside it, at most MAX_DEPTH levels. The Others tab of the course page
+shows them to the student, and the page of the student for the professor of their section edits
+them (EditableTasks of courses/section_student.py). They also give the grade of each component,
+which the grade of the student in the section weighs (StudentConcepts.grade()). See "Assessment
+schemes" in design/readme.adoc """
 from courses.assessment_scheme import ADDED_KINDS, MAX_DEPTH, SCHEME, TASKS
 from courses.concept_assessment import grade_view
 from courses.material_points import grade_level
+from courses.rubric import Rubric, Scale
 from courses.task_grade import TaskGrade, best_tasks
 
 # Decimals of the grades of the components in their tables, as the totals of the concepts
@@ -24,6 +27,43 @@ def score_view(score: float | None) -> dict:
         return { 'text': '', 'level': '' }
     return { 'text': f'{score:g}', 'level': grade_level(score) }
 
+def value_text(value: float | None) -> str:
+    """ Return the text of a value of a criterion or of a level, without needless decimals """
+    return '' if value is None else f'{value:g}'
+
+def scale_view(scale: Scale) -> dict:
+    """ Return a scale for the pages: its name, description, kind, and levels, with their names,
+    values, and descriptors """
+    return { 'name': scale.name or '', 'description': scale.description, 'kind': scale.kind,
+        'levels': [{ 'name': level.name, 'value': level.value, 'text': value_text(level.value),
+            'description': level.description } for level in scale.levels] }
+
+def rubric_view(rubric: Rubric) -> dict:
+    """ Return a rubric for the pages: its name, description, criteria (their names,
+    descriptions, weights, and the views and the positions of their scales), and scales """
+    scales = rubric.scales()
+    views = [scale_view(scale) for scale in scales]
+    return { 'name': rubric.name or '', 'description': rubric.description,
+        'criteria': [criterion_view(criterion, scales.index(criterion.scale), views)
+            for criterion in rubric.criteria],
+        'scales': views }
+
+def criterion_view(criterion, position: int, scales: list) -> dict:
+    """ Return a criterion of a rubric for the pages: its name, description, weight, and the
+    position of its scale in the given views of the scales of the rubric, with its kind and
+    levels """
+    return { 'name': criterion.name, 'description': criterion.description,
+        'weight': criterion.weight, 'scale': position, 'kind': scales[position]['kind'],
+        'levels': scales[position]['levels'] }
+
+def criteria_view(rubric: Rubric, values: list | None) -> list:
+    """ Return the values of the criteria of a grade with the rubric for the pages: the value, its
+    text, and the name of its level, empty for a criterion without value """
+    values = values or [None] * len(rubric.criteria)
+    return [{ 'value': value, 'text': value_text(value),
+        'level': getattr(criterion.scale.level_of(value), 'name', '') }
+        for criterion, value in zip(rubric.criteria, values)]
+
 def added_components(scheme) -> list:
     """ Return the components that the professor added to the scheme, in their order """
     return [component for component in scheme.components if component.kind in ADDED_KINDS]
@@ -31,6 +71,9 @@ def added_components(scheme) -> list:
 class StudentTasks:
     """ The components that the professor added to the scheme of a section, and the ones of their
     nested schemes, with the grades of a student, read only """
+    # The notes of the grades that the pages show: only the ones for the student, who reads them in
+    # the course page; the notes for the professor stay in the server
+    NOTES = ('student_notes',)
 
     def __init__(self, scheme, user_id: int | None, course: str, section_code: str):
         """ The components of the scheme (AssessmentScheme), with the grades of the user of the
@@ -91,11 +134,15 @@ class StudentTasks:
 
     def task_view(self, component, number: int) -> dict:
         """ Return the grade of a task of the component for the page: its number, its score as a
-        number and as a view (score_view()), its notes for the student, and the time of its last
-        change, None for a task without grade """
+        number and as a view (score_view()), the values of the criteria of its rubric, if any
+        (criteria_view()), its notes of NOTES, and the time of its last change, None for a task
+        without grade """
         grade = self.grades_of(component).get(number)
-        view = grade.view() if grade else { 'score': None, 'student_notes': '', 'time': None,
-            'utc': '' }
+        view = grade.view(self.NOTES) if grade else { 'score': None,
+            **{ field: '' for field in self.NOTES }, 'time': None, 'utc': '' }
+        if component.rubric is not None:
+            view['criteria'] = criteria_view(component.rubric,
+                grade.criterion_values if grade else None)
         return { 'number': number, **view, 'view': score_view(view['score']) }
 
     def table(self) -> list:
@@ -106,8 +153,8 @@ class StudentTasks:
         """ Return the views of the given components that have tasks: their key, id, kind, number
         (their position from 1, after the number of their component of a scheme, e.g. 4.2),
         name, description, weight, and state, and, for a component of tasks, its number of tasks,
-        how many count, and its tasks, or, for a component of a scheme, the name of its breakdown
-        and the views of its components """
+        how many count, its rubric, if any (rubric_view()), and its tasks, or, for a component of
+        a scheme, the name of its breakdown and the views of its components """
         views = []
         for component in components:
             if not component.task_total():
@@ -118,6 +165,7 @@ class StudentTasks:
                 'weight': component.weight, 'state': self.state(component) }
             if component.kind == TASKS:
                 view.update({ 'task_count': component.task_count, 'counted': component.counted,
+                    'rubric': rubric_view(component.rubric) if component.rubric else None,
                     'tasks': [self.task_view(component, task)
                         for task in range(1, component.task_count + 1)] })
             elif depth < MAX_DEPTH:

@@ -6,87 +6,44 @@
 // removes it, up to the maximum of components of a scheme (data-max-components), and keeping one
 // in a nested scheme; the fields are named by the positions of their schemes and rows
 // (breakdowns-N-components-M-weight, components-M-weight in the scheme of the section), so they
-// follow the order of the page. The breakdown of a component is the score of each task, or a
+// follow the order of the page. The breakdown of a component is the score of each task (its direct
+// grade), a rubric (rubric-fieldsets.js, whose fieldsets follow the ones of the schemes), or a
 // scheme, whose number of tasks is the one of its tree; Create a scheme adds a new nested scheme
-// at the end, copied from its template, up to data-max-breakdowns. The schemes of other sections
-// are read only (disabled), and Copy makes them a new scheme of the section, which takes their
-// place in the components that the professor may change. The name of a scheme is checked while
-// the professor types it (data-name-url). The total row of each scheme sums its tasks and its
-// weights, which are invalid while they do not sum 100, a component counts at most its tasks, and
-// one without tasks weighs nothing. The scale of the concepts hides while they weigh nothing, and
-// its fields are disabled then, so the server keeps it as it is; its weights sum 100 too, and the
-// points of each level never go below the ones of the level before it. Apply is enabled while the
-// form is valid and changed. The server checks every field again, and the tree
+// after the other ones, copied from its template, up to data-max-breakdowns. The schemes of other
+// sections are read only (disabled), and Copy makes them a new scheme of the section, which takes
+// their place in the components that the professor may change. The name of a scheme, rubric, or
+// scale is checked while the professor types it (data-name-url). The total row of each scheme
+// sums its tasks and its weights, which are invalid while they do not sum 100, a component counts
+// at most its tasks, and one without tasks weighs nothing. The scale of the concepts hides while
+// they weigh nothing, and its fields are disabled then, so the server keeps it as it is; its
+// weights sum 100 too, and the points of each level never go below the ones of the level before
+// it. Apply is enabled while the form is valid and changed. The server checks every field again,
+// and the tree
 import _ from '../i18n.js';
+import {
+  NAMED, addOptions, copyOf, editable, integerOf, labelOptions, rename, showSum,
+} from './form-tables.js';
+import RubricFieldsets from './rubric-fieldsets.js';
 
-// Sum of the weights of the components, and of the dimensions of the concepts
-const TOTAL_WEIGHT = 100;
 // Fields of the points of the levels of the assessments of concepts, from the lowest
 const LEVEL_FIELDS = ['level0_points', 'level1_points', 'level2_points', 'level3_points'];
 // The prefix of the fields of a row: the one of its nested scheme, if any, and its position
 const ROW_PREFIX = /^(?:breakdowns-(?:\d+|__scheme__)-)?components-(?:\d+|__index__)-/;
 // The prefix of the fields of a nested scheme
 const SCHEME_PREFIX = /^breakdowns-(?:\d+|__scheme__)-/;
-// Attributes that have the names of the fields, and the selector of the elements that have them
-const NAMING_ATTRIBUTES = ['name', 'id', 'for', 'aria-describedby'];
-const NAMED = NAMING_ATTRIBUTES.map((name) => `[${name}]`).join(', ');
-// The ref of a new scheme, and the one of a copy of the scheme of the section
+// The ref of a scheme, of a new scheme, and the one of a copy of the scheme of the section
+const SCHEME_REF = /^[sn]\d+$/;
 const NEW_REF = /^n(\d+)$/;
 const NEW_ROOT = 'n0';
+// The fields of the names of the schemes, rubrics, and scales, and their paragraphs
+const NAME_PARAGRAPHS = '.scheme_name, .rubric_name, .scale_name';
+const NAME_FIELDS = NAME_PARAGRAPHS.split(', ').map((selector) => `${selector} input`).join(', ');
 // Most levels of nested schemes, which bound the sums of their tasks
 const MAX_DEPTH = 3;
 // Milliseconds without keys before the name of a scheme is checked, and the most that a check
 // waits for the server
 const NAME_DELAY = 400;
 const NAME_TIMEOUT = 10000;
-
-/**
- * Return the integer of the field, or 0 if it has none
- * @param {HTMLInputElement} field
- * @returns {number}
- */
-function integerOf(field) {
-  return Number.parseInt(field?.value, 10) || 0;
-}
-
-/**
- * Show the sum of the weights of the fields of the output, and make the last one invalid while
- * it is not TOTAL_WEIGHT, so the form cannot be sent
- * @param {HTMLOutputElement} output
- * @param {HTMLInputElement[]} fields
- */
-function showSum(output, fields) {
-  const total = fields.reduce((sum, field) => sum + integerOf(field), 0);
-  const valid = total === TOTAL_WEIGHT;
-  output.value = String(total);
-  output.dataset.status = valid ? 'valid' : 'invalid';
-  fields.at(-1)?.setCustomValidity(valid ? '' : output.dataset.error);
-}
-
-/**
- * Replace the prefix of the naming attributes of the elements
- * @param {Element[]} elements
- * @param {RegExp} pattern
- * @param {string} prefix
- */
-function rename(elements, pattern, prefix) {
-  elements.forEach((element) => {
-    NAMING_ATTRIBUTES.filter((name) => element.hasAttribute(name)).forEach((name) => {
-      element.setAttribute(name, element.getAttribute(name).replace(pattern, prefix));
-    });
-  });
-}
-
-/**
- * Return whether the professor may change the breakdown: it is in the page, in a scheme that is
- * not read only
- * @param {HTMLSelectElement} select
- * @returns {boolean}
- */
-function editable(select) {
-  const fieldset = select.closest('fieldset');
-  return Boolean(fieldset) && !fieldset.disabled && !select.disabled;
-}
 
 class AssessmentFormManager {
   // The form of the schemes, HTMLFormElement
@@ -121,6 +78,9 @@ class AssessmentFormManager {
   // The values of the form when the page loaded, string
   initialValues;
 
+  // The fieldsets of the rubrics and of the scales of levels, RubricFieldsets
+  rubrics;
+
   constructor(form) {
     this.form = form;
     this.rowTemplate = form.querySelector('#component_template');
@@ -138,6 +98,7 @@ class AssessmentFormManager {
     this.form.addEventListener('click', (event) => this.clicked(event));
     this.form.addEventListener('input', ({ target }) => this.typed(target));
     this.form.addEventListener('change', ({ target }) => this.changed(target));
+    this.rubrics = new RubricFieldsets(form, this);
     this.renumber();
     this.update();
     this.initialValues = this.values();
@@ -204,8 +165,7 @@ class AssessmentFormManager {
     if (AssessmentFormManager.rows(fieldset).length >= this.maxComponents) {
       return;
     }
-    const added = this.rowTemplate.content.firstElementChild.cloneNode(true);
-    added.querySelectorAll('button').forEach((element) => { element.hidden = false; });
+    const added = copyOf(this.rowTemplate);
     added.querySelector(`td.breakdown option[value="${CSS.escape(fieldset.dataset.ref)}"]`)
       ?.remove();
     row.after(added);
@@ -224,20 +184,21 @@ class AssessmentFormManager {
     }
   }
 
-  // The names of the schemes are checked while the professor types them, and the names of the
-  // components name the nested schemes that break them down
+  // The names of the schemes, rubrics, and scales are checked while the professor types them,
+  // and the names of the components and of the criteria name the nested schemes, rubrics, and
+  // scales that they choose
   typed(target) {
-    if (target.matches('.scheme_name input')) {
+    if (target.matches(NAME_FIELDS)) {
       this.scheduleNameCheck(target);
     }
-    if (target.matches('.scheme_name input, td.name input')) {
+    if (target.matches(`${NAME_FIELDS}, td.name input`)) {
       this.updateLabels();
     }
     this.update();
   }
 
-  // Adds a new nested scheme at the end for the component of the breakdown, which chooses it, or
-  // goes back to its choice if the page has the most nested schemes
+  // Adds a new nested scheme after the other schemes for the component of the breakdown, which
+  // chooses it, or goes back to its choice if the page has the most nested schemes
   createScheme(select) {
     if (this.fieldsets().length - 1 >= this.maxBreakdowns) {
       select.value = select.dataset.previous ?? '';
@@ -245,13 +206,11 @@ class AssessmentFormManager {
     }
     this.newSchemes += 1;
     const ref = `n${this.newSchemes}`;
-    const fieldset = this.schemeTemplate.content.firstElementChild.cloneNode(true);
+    const fieldset = copyOf(this.schemeTemplate);
     fieldset.dataset.ref = ref;
     fieldset.querySelector('input[name$="-ref"]').value = ref;
-    fieldset.querySelectorAll('legend button, .components_table button').forEach((button) => {
-      button.hidden = false;
-    });
-    this.rowTemplate.before(fieldset);
+    (this.form.querySelector(':scope > fieldset:is(.rubric, .scale)') ?? this.rowTemplate)
+      .before(fieldset);
     this.addOption(ref);
     select.value = ref;
     this.renumber();
@@ -262,13 +221,11 @@ class AssessmentFormManager {
   // Adds the option of the nested scheme of the ref to the breakdowns of the other schemes,
   // before Create a scheme
   addOption(ref) {
-    this.selects().filter((select) => select.closest('fieldset')?.dataset.ref !== ref)
-      .forEach((select) => {
-        const option = document.createElement('option');
-        option.value = ref;
-        option.dataset.taskTotal = '0';
-        select.querySelector('option[value="new"]').before(option);
-      });
+    addOptions(
+      this.selects().filter((select) => select.closest('fieldset')?.dataset.ref !== ref),
+      ref,
+      'new',
+    ).forEach((option) => { option.dataset.taskTotal = '0'; });
   }
 
   // Removes a new nested scheme, and the breakdowns that chose it take the score of each task
@@ -311,6 +268,10 @@ class AssessmentFormManager {
         element.removeAttribute('data-graded');
         element.removeAttribute('title');
       });
+      row.querySelectorAll('[data-locked]').forEach((element) => {
+        element.removeAttribute('data-locked');
+        element.removeAttribute('title');
+      });
       row.querySelectorAll('.task_count input, .counted input').forEach((input) => {
         input.min = input.closest('.counted') ? '1' : '0';
       });
@@ -351,6 +312,7 @@ class AssessmentFormManager {
         button.disabled = nested && rows.length <= 1;
       });
     });
+    this.rubrics?.renumber();
   }
 
   // The name of each nested scheme, or else the names of the components that it breaks down,
@@ -365,17 +327,13 @@ class AssessmentFormManager {
       const title = _('Breakdown of %(component)s', { component });
       fieldset.querySelector('legend .title').textContent = title;
       const label = fieldset.querySelector('.scheme_name input').value.trim() || title;
-      this.selects().forEach((select) => {
-        const option = select.querySelector(`option[value="${CSS.escape(ref)}"]`);
-        if (option) {
-          option.textContent = label;
-        }
-      });
+      labelOptions(this.selects(), ref, label);
     });
+    this.rubrics.updateLabels();
   }
 
-  // Checks the name of a scheme after a pause: it must not be the name of another scheme of the
-  // page, nor of a stored one (the server answers)
+  // Checks the name of a scheme, rubric, or scale after a pause: it must not be the name of
+  // another one of its kind in the page, nor of a stored one (the server answers)
   scheduleNameCheck(field) {
     const check = this.nameChecks.get(field);
     clearTimeout(check?.timer);
@@ -387,18 +345,19 @@ class AssessmentFormManager {
 
   async checkName(field, controller) {
     const name = field.value.trim();
-    const others = [...this.form.querySelectorAll('.scheme_name input')]
-      .filter((other) => other !== field && !other.disabled
+    const paragraph = field.closest(NAME_PARAGRAPHS);
+    const others = [...this.form.querySelectorAll(`.${paragraph.className} input`)]
+      .filter((other) => other !== field && editable(other)
         && other.value.trim().toLowerCase() === name.toLowerCase());
     if (name && others.length) {
-      this.showNameState(field, false, _('Another assessment scheme has this name.'));
+      this.showNameState(field, false, paragraph.querySelector('.name_hint').dataset.taken);
       return;
     }
     if (!name) {
       this.showNameState(field, true, '');
       return;
     }
-    const { ref } = field.closest('fieldset.scheme').dataset;
+    const { ref } = paragraph.closest('fieldset').dataset;
     const url = `${this.nameUrl}?${new URLSearchParams({ name, ref })}`;
     const timeout = setTimeout(() => controller.abort(), NAME_TIMEOUT);
     try {
@@ -416,7 +375,7 @@ class AssessmentFormManager {
 
   // Shows whether the name of the field is free, with the error below it, or else the hint
   showNameState(field, available, error) {
-    const hint = field.closest('.scheme_name').querySelector('.name_hint');
+    const hint = field.closest(NAME_PARAGRAPHS).querySelector('.name_hint');
     hint.textContent = available ? hint.dataset.hint : error;
     hint.dataset.status = available ? 'valid' : 'invalid';
     field.setAttribute('aria-invalid', String(!available));
@@ -437,7 +396,7 @@ class AssessmentFormManager {
     }
     return AssessmentFormManager.rows(fieldset).reduce((sum, row) => {
       const select = row.querySelector('td.breakdown select');
-      if (select?.value && select.value !== 'new') {
+      if (SCHEME_REF.test(select?.value ?? '')) {
         return sum + this.taskTotal(select.value, depth + 1);
       }
       return sum + integerOf(row.querySelector('.task_count input'));
@@ -450,6 +409,7 @@ class AssessmentFormManager {
   update() {
     this.fieldsets().forEach((fieldset) => this.updateScheme(fieldset));
     this.selects().forEach((select) => { select.dataset.previous = select.value; });
+    this.rubrics.update();
     this.updateScale();
     this.updateCopies();
     this.updateApplyButton();
@@ -461,6 +421,8 @@ class AssessmentFormManager {
   updateScheme(fieldset) {
     const rows = AssessmentFormManager.rows(fieldset);
     const weightTotal = fieldset.querySelector('tfoot .weight_total');
+    // The error of the weight of each component, before the one of the sum
+    const errors = [];
     let tasks = 0;
     rows.forEach((row) => {
       const count = row.querySelector('.task_count input');
@@ -470,7 +432,7 @@ class AssessmentFormManager {
       let number = Number.parseInt(row.dataset.count, 10) || 0;
       let known = 'count' in row.dataset;
       if (select) {
-        const scheme = Boolean(select.value) && select.value !== 'new';
+        const scheme = SCHEME_REF.test(select.value);
         row.dataset.kind = scheme ? 'scheme' : 'tasks';
         [count, counted].forEach((field) => {
           field.hidden = scheme;
@@ -485,10 +447,10 @@ class AssessmentFormManager {
       }
       tasks += number;
       const empty = known && number === 0 && integerOf(weight) > 0;
-      weight.setCustomValidity(empty ? weightTotal.dataset.emptyError : '');
+      errors.push(empty ? weightTotal.dataset.emptyError : '');
     });
     fieldset.querySelector('tfoot .task_total').value = String(tasks);
-    showSum(weightTotal, rows.map((row) => row.querySelector('.weight input')));
+    showSum(weightTotal, rows.map((row) => row.querySelector('.weight input')), errors);
   }
 
   // The scale of the concepts shows while they weigh, or their weight is not a number yet, and

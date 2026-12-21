@@ -6,9 +6,11 @@ table, a row each, the two of the catalog first (activities and concepts, whose 
 come from the version of the course of the section), and the components that the professor adds
 below them, with their weights, which sum 100, and the scale of the assessments of the concepts
 (courses/assessment_scheme.py). A nested scheme has the same fields, without the catalog nor the
-scale. The breakdown of each added component is its score (a component of tasks) or a nested
-scheme (a component of a scheme), chosen among the nested schemes of the tree, the ones with a
-name of the courses of the professor, and the new ones of the form.
+scale. The breakdown of each added component is a score for each task (a component of tasks,
+its direct grade), a rubric for each task (a component of tasks too, courses/rubric_form.py,
+whose rubrics and scales follow the schemes in the form), or a nested scheme (a component of a
+scheme), chosen among the nested schemes of the tree, the ones with a name of the courses of the
+professor, and the new ones of the form.
 
 Each scheme of the form has a ref: s and its id, or n and a number for a new one (n0, a copy of
 the scheme of the section). Only the schemes that the section owns are editable: the page shows
@@ -16,7 +18,8 @@ the others read only, with Copy, which makes an editable copy, a new scheme of t
 rows of a table are the entries of a FieldList, in their order; the kind of each one comes from
 its position and its breakdown, never from the request. The changes keep the grades of the tasks
 (courses/task_grade.py) of every section that uses the schemes: a component with grades is not
-removed, nor changes its breakdown, nor loses its graded tasks, nor counts fewer of its best ones,
+removed, nor changes its breakdown (its rubric too), nor loses its graded tasks, nor counts fewer
+of its best ones,
 and its scheme stays in the tree of those sections (check_grades()). SectionController applies it
 (POST /section/<id>/assessment) """
 
@@ -35,26 +38,25 @@ from courses.assessment_scheme import (ADDED_KINDS, CATALOG_KINDS, DIMENSION_FIE
 from courses.concept_assessment import DIMENSIONS, ConceptAssessment
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, section_code
-from courses.scheme_tree import (SchemeGraph, available_schemes, lost_grades, name_taken,
-    section_label, sections_using)
+from courses.rubric import Rubric
+from courses.rubric_form import (MAX_RUBRICS, MAX_SCALES, RubricFieldsets,
+    RubricForm, RubricItems, ScaleForm, rubric_data, rubric_key, scale_data)
+from courses.scheme_tree import (SchemeGraph, available_schemes, choosable_trees, lost_grades,
+    name_taken, section_label, sections_using)
 from courses.task_grade import TaskGrade
 from db import db
+from forms import none_if_empty, strip
 
 # The ref of a scheme in the form: s and the id of a stored scheme, or n and a number for a new
 # one, which the page gives; NEW_ROOT is a copy of the scheme of the section
 REF = re.compile(r'(?P<kind>[sn])(?P<number>[0-9]{1,9})')
 NEW_ROOT = 'n0'
+# A breakdown of a component: the ref of a scheme, or of a rubric (RUBRIC_REF of
+# courses/rubric_form.py)
+BREAKDOWN_PATTERN = re.compile(r'^(?:[sn]|rn?)[0-9]{1,9}$')
 # Fields of the form of the scheme of a section, which a nested scheme does not have but its name,
 # description, and components
 ROOT_FIELDS = ('ref', 'name', 'description', 'components', *SCALE_FIELDS)
-
-def strip(text: str | None) -> str | None:
-    """ Return the text without spaces at its ends, the filter of the texts of the form """
-    return text.strip() if isinstance(text, str) else text
-
-def none_if_empty(text: str | None) -> str | None:
-    """ Return the text, or None for an empty one: a scheme without name """
-    return text or None
 
 def ref_field() -> wtforms.HiddenField:
     """ Return the hidden field of the ref of a scheme """
@@ -88,10 +90,10 @@ def parse_ref(ref: str | None):
 
 class ComponentForm(wtforms.Form):
     """ A row of the table of the components of a scheme. The components of the catalog take only
-    their weight and description; the other ones also their name, and their breakdown: none for a
-    component of tasks, with their number of tasks and how many of them count, or the ref of a
-    scheme. component_id tells which component of the scheme the row is, or nothing for a new
-    one """
+    their weight and description; the other ones also their name, and their breakdown: none (a
+    score for each task) or the ref of a rubric for a component of tasks, with their number of
+    tasks and how many of them count, or the ref of a scheme. component_id tells which component
+    of the scheme the row is, or nothing for a new one """
     component_id = wtforms.IntegerField(widget=wtforms.widgets.HiddenInput(),
         validators=[validators.Optional()])
     task_count = wtforms.IntegerField(lazy_gettext('Tasks'),
@@ -101,7 +103,7 @@ class ComponentForm(wtforms.Form):
     name = wtforms.StringField(lazy_gettext('Component'), filters=[strip],
         validators=[validators.Length(max=MAX_NAME_LENGTH)])
     breakdown = wtforms.StringField(lazy_gettext('Breakdown'), filters=[strip],
-        validators=[validators.Optional(), validators.Regexp(f'^{REF.pattern}$',
+        validators=[validators.Optional(), validators.Regexp(BREAKDOWN_PATTERN,
             message=lazy_gettext('Choose a breakdown of the list.'))])
     description = wtforms.TextAreaField(lazy_gettext('Description'), filters=[strip],
         validators=[validators.Length(max=MAX_DESCRIPTION_LENGTH)])
@@ -133,9 +135,10 @@ class SchemeEntry:
 
     def kinds(self) -> list:
         """ Return the kind of each row: by its position, the components of the catalog first in
-        the scheme of a section, and else by its breakdown """
+        the scheme of a section, and else by its breakdown, a scheme or else tasks """
         catalog = () if self.nested else CATALOG_KINDS
-        return [catalog[index] if index < len(catalog) else SCHEME if row.breakdown.data else TASKS
+        return [catalog[index] if index < len(catalog) else SCHEME
+            if parse_ref(row.breakdown.data) is not None else TASKS
             for index, row in enumerate(self.rows())]
 
     def component_ids(self) -> list:
@@ -152,16 +155,15 @@ class SchemeEntry:
 
     def keep_unsent_breakdowns(self) -> None:
         """ Give each row whose breakdown was not sent (a breakdown with grades, disabled in the
-        page) the breakdown of its stored component, found by its id, or else the score of each
-        task: WTForms would keep the one of the object data, which FieldList pairs with the rows
-        by their order, so a row added above it would shift them """
+        page) the breakdown of its stored component, found by its id (its nested scheme or its
+        rubric), or else the score of each task: WTForms would keep the one of the object data,
+        which FieldList pairs with the rows by their order, so a row added above it would shift
+        them """
         stored = { component.id: component for component in self.stored.components } \
             if self.stored else {}
         for row, component_id in zip(self.rows(), self.component_ids()):
             if row.breakdown.raw_data == []:
-                component = stored.get(component_id)
-                row.breakdown.data = f's{component.breakdown_id}' \
-                    if component is not None and component.breakdown_id else ''
+                row.breakdown.data = breakdown_ref(stored.get(component_id))
 
     def graph_rows(self) -> list:
         """ Return the rows of the scheme for SchemeGraph """
@@ -170,10 +172,11 @@ class SchemeEntry:
             'breakdown': parse_ref(row.breakdown.data) if kind == SCHEME else None }
             for row, kind, component_id in zip(self.rows(), self.kinds(), self.component_ids())]
 
-    def values(self, schemes: dict) -> dict:
+    def values(self, schemes: dict, rubrics: dict) -> dict:
         """ Return the values of the valid scheme for AssessmentScheme.update(), with the scheme of
         the breakdown of each component of a scheme, taken from the given schemes ({key:
-        AssessmentScheme}) or else stored """
+        AssessmentScheme}) or else stored, and the rubric of each component of tasks that has
+        one, taken from the given rubrics ({key: Rubric}) or else stored """
         rows = []
         for row, kind, component_id in zip(self.rows(), self.kinds(), self.component_ids()):
             added = kind in ADDED_KINDS
@@ -184,7 +187,8 @@ class SchemeEntry:
                 'task_count': row.task_count.data if kind == TASKS else None,
                 'counted': row.counted.data if kind == TASKS else None,
                 'breakdown': (schemes.get(key) or db.session.get(AssessmentScheme, key))
-                    if key is not None else None })
+                    if key is not None else None,
+                'rubric': component_rubric(row, kind, rubrics) })
         return { 'name': self.fields.name.data, 'description': self.fields.description.data or '',
             'components': rows }
 
@@ -212,6 +216,10 @@ class AssessmentForm(flask_wtf.FlaskForm):
     shown = wtforms.IntegerField(widget=wtforms.widgets.HiddenInput(),
         validators=[validators.Optional()])
     breakdowns = wtforms.FieldList(wtforms.FormField(BreakdownForm), max_entries=MAX_BREAKDOWNS)
+    # The rubrics and the scales of levels that the section changes or makes
+    # (courses/rubric_form.py)
+    rubrics = wtforms.FieldList(wtforms.FormField(RubricForm), max_entries=MAX_RUBRICS)
+    scales = wtforms.FieldList(wtforms.FormField(ScaleForm), max_entries=MAX_SCALES)
     apply = wtforms.SubmitField(lazy_gettext('Apply'))
 
     # What the form knows of the section and of the user takes more arguments than the limit
@@ -252,6 +260,7 @@ class AssessmentForm(flask_wtf.FlaskForm):
         self.graph = None
         self.lost = []
         self.choosable = None
+        self.rubric_items = RubricItems(self)
 
     # Rows and schemes ---------------------------------------------------------------------------
 
@@ -289,9 +298,10 @@ class AssessmentForm(flask_wtf.FlaskForm):
 
     def validate(self, extra_validators=None) -> bool:
         """ Check the fields, and the rules between them: the refs of the schemes and their names
-        (check_schemes()), the rows of each one (check_components()), the scale (check_scale()),
-        the tree and the grades (check_tree()). Errors of a whole table go to the form_errors of
-        its scheme, and the ones of the tree to the ones of the form """
+        (check_schemes()), the rubrics and the scales of levels (RubricItems.check()), the rows of
+        each scheme (check_components()), the scale of the concepts (check_scale()), the tree and
+        the grades (check_tree()). Errors of a whole table go to the form_errors of its scheme,
+        and the ones of the tree to the ones of the form """
         extra_validators = extra_validators or {}
         if self.root_editable:
             valid = super().validate(extra_validators)
@@ -303,10 +313,11 @@ class AssessmentForm(flask_wtf.FlaskForm):
             valid = all(results)
         # Every check runs, so the page shows all the errors at once
         schemes = self.check_schemes()
+        rubrics = self.rubric_items.check()
         checks = [self.check_components(entry) for entry in self.entries]
         scale = self.check_scale() if self.root_editable else True
         tree = valid and schemes and all(checks) and self.check_tree()
-        return valid and schemes and all(checks) and scale and tree
+        return valid and schemes and rubrics and all(checks) and scale and tree
 
     def check_schemes(self) -> bool:
         """ Find the schemes of the form (entries): the scheme of the section, if it is editable,
@@ -392,7 +403,11 @@ class AssessmentForm(flask_wtf.FlaskForm):
                         ' of itself.'))
                 elif not self.may_choose(key):
                     row.breakdown.errors.append(gettext('Choose a breakdown of the list.'))
-        elif row.task_count.data is None and not row.task_count.errors:
+            return
+        if (row.breakdown.data and not row.breakdown.errors
+                and not self.rubric_items.may_choose_rubric(rubric_key(row.breakdown.data))):
+            row.breakdown.errors.append(gettext('Choose a breakdown of the list.'))
+        if row.task_count.data is None and not row.task_count.errors:
             row.task_count.errors.append(gettext('Write the number of assessment tasks.'))
         elif (row.counted.data is not None and not row.counted.errors
                 and not row.task_count.errors and row.counted.data > row.task_count.data):
@@ -410,22 +425,14 @@ class AssessmentForm(flask_wtf.FlaskForm):
         """ Return the ids of the stored nested schemes that a component may choose (may_choose()),
         read once """
         if self.choosable is None:
-            trees = [self.section.assessment_scheme]
             shown = db.session.get(AssessmentScheme, self.shown.data) \
                 if isinstance(self.shown.data, int) else self.shown_scheme
-            if shown is not None and shown.id in self.choosable_root_ids():
-                trees.append(shown)
-            self.choosable = { scheme.id for tree in trees for scheme, depth in tree.walk()
-                if depth > 0 }
+            self.choosable = { scheme.id
+                for tree in choosable_trees(self.section, shown, self.user_id)
+                for scheme, depth in tree.walk() if depth > 0 }
             self.choosable |= { scheme.id
                 for scheme in available_schemes(self.user_id, nested=True) }
         return self.choosable
-
-    def choosable_root_ids(self) -> set:
-        """ Return the ids of the schemes of sections that the section may use: its own, and the
-        ones with a name of the courses of the professor """
-        return { self.section.assessment_scheme_id,
-            *(scheme.id for scheme in available_schemes(self.user_id, nested=False)) }
 
     def check_scale(self) -> bool:
         """ Check the scale of the concepts when it counts (concepts_weigh()): its fields are
@@ -534,13 +541,15 @@ class AssessmentForm(flask_wtf.FlaskForm):
         and make the section use its new scheme. Return the schemes that it changed or made """
         used = set(self.graph.keys(self.root_key()))
         entries = [entry for entry in self.entries if entry.stored or entry.key in used]
+        rubrics = self.rubric_items.store({ rubric_key(row.breakdown.data) for entry in entries
+            for row, kind in zip(entry.rows(), entry.kinds()) if kind == TASKS })
         schemes = {}
         for entry in entries:
             schemes[entry.key] = entry.stored or AssessmentScheme(
                 course_id=self.section.course_id, nested=entry.nested,
                 owner_section=self.section)
         for entry in entries:
-            values = entry.values(schemes)
+            values = entry.values(schemes, rubrics)
             if not entry.nested:
                 values.update(self.scale_values())
             schemes[entry.key].update(values)
@@ -554,13 +563,15 @@ class SchemeFieldsets:
     """ The schemes of the form of the schemes of a section as its page shows them
     (section_assessment.html): a fieldset each, in the order of the tree of the scheme of the
     section (items), the schemes that the breakdowns of the components may choose besides the
-    score (options), and the stored components whose tasks have grades (graded) """
+    score (options), the stored components whose tasks have grades (graded), and the rubrics and
+    scales of levels after them (rubrics, RubricFieldsets) """
 
     def __init__(self, form: AssessmentForm):
         self.form = form
         self.items = self.find()
         self.options = self.breakdown_options()
         self.graded = self.graded_numbers()
+        self.rubrics = RubricFieldsets(form, self.items)
 
     def find(self) -> list:
         """ Return the schemes that the page shows, in the order of the tree of the scheme of the
@@ -582,7 +593,7 @@ class SchemeFieldsets:
             parent = pending.pop(0)
             for row in (entry.form for entry in parent['fields'].components.entries):
                 ref = row.breakdown.data
-                if not ref or parent['depth'] >= MAX_DEPTH:
+                if parse_ref(ref) is None or parent['depth'] >= MAX_DEPTH:
                     continue
                 if ref in found:
                     found[ref]['parents'].append(row.name.data)
@@ -683,9 +694,10 @@ def changeable_breakdown(key, stored: AssessmentScheme | None, section: CourseSe
 
 def check_graded_row(row: ComponentForm, kind: str, component, number: int) -> None:
     """ Check the row of a component of tasks whose tasks have grades, up to the task of the given
-    number (AssessmentForm.check_grades()) """
-    if kind != TASKS:
-        row.breakdown.errors.append(gettext('The tasks of the component have grades: its'
+    number (AssessmentForm.check_grades()): it keeps its breakdown, also its rubric or its direct
+    grade """
+    if kind != TASKS or rubric_key(row.breakdown.data) != component.rubric_id:
+        row.breakdown.errors.append(gettext('The component has graded tasks already: its'
             ' breakdown cannot change.'))
     elif row.task_count.errors or row.task_count.data is None:
         return
@@ -729,11 +741,29 @@ def best_counted(counted: int | None, task_count: int) -> int | None:
     """ Return how many of the best tasks of a component count, or None if all of them count """
     return counted if counted is not None and counted < task_count else None
 
+def breakdown_ref(component) -> str:
+    """ Return the breakdown of a stored component (AssessmentComponent) as the form gives it: the
+    ref of its nested scheme or of its rubric, or empty for a direct grade or no component """
+    if component is not None and component.breakdown_id:
+        return f's{component.breakdown_id}'
+    if component is not None and component.rubric_id:
+        return f'r{component.rubric_id}'
+    return ''
+
+def component_rubric(row: ComponentForm, kind: str, rubrics: dict) -> Rubric | None:
+    """ Return the rubric of the breakdown of a valid row of a component of tasks, taken from the
+    given rubrics of the form ({key: Rubric}) or else stored, or None for a direct grade """
+    key = rubric_key(row.breakdown.data) if kind == TASKS else None
+    if key is None:
+        return None
+    return rubrics.get(key) or db.session.get(Rubric, key)
+
 def row_data(values: dict) -> dict:
     """ Return the data of a row of the form from the values of a component
     (AssessmentComponent.values()): its breakdown as a ref """
-    breakdown = values.get('breakdown_id')
-    return { **values, 'breakdown': f's{breakdown}' if breakdown else '' }
+    breakdown, rubric = values.get('breakdown_id'), values.get('rubric_id')
+    return { **values, 'breakdown': f's{breakdown}' if breakdown
+        else f'r{rubric}' if rubric else '' }
 
 def breakdown_data(scheme: AssessmentScheme) -> dict:
     """ Return the data of the fields of a stored nested scheme """
@@ -744,17 +774,35 @@ def breakdown_data(scheme: AssessmentScheme) -> dict:
 
 def form_data(scheme: AssessmentScheme, section: CourseSection, editable: bool) -> dict:
     """ Return the data of the form for the tree of the scheme, shown in the page of the section,
-    with its nested schemes that the section owns as editable ones, unless none is editable """
+    with its nested schemes, rubrics, and scales of levels that the section owns as editable
+    ones, unless none is editable """
     values = scheme.values()
     breakdowns = [breakdown_data(nested) for nested, depth in scheme.walk()
         if depth > 0 and editable and nested.owner_section_id == section.id]
+    rubrics, scales = tree_items(scheme) if editable else ([], [])
     return { **values, 'ref': f's{scheme.id}',
         'components': [row_data(row) for row in values['components']],
-        'breakdowns': breakdowns[:MAX_BREAKDOWNS] }
+        'breakdowns': breakdowns[:MAX_BREAKDOWNS],
+        'rubrics': [rubric_data(rubric) for rubric in rubrics
+            if rubric.owner_section_id == section.id][:MAX_RUBRICS],
+        'scales': [scale_data(scale) for scale in scales
+            if scale.owner_section_id == section.id][:MAX_SCALES] }
 
-def tree_values(scheme: AssessmentScheme) -> list:
-    """ Return the values of the schemes of the tree of the scheme, for the activity log """
-    return [nested.values() for nested, _ in scheme.walk()]
+def tree_items(scheme: AssessmentScheme) -> tuple:
+    """ Return the rubrics of the components of the tree of the scheme, and the scales of their
+    criteria, each one once, in their order, as ([Rubric], [Scale]) """
+    rubrics = list(dict.fromkeys(component.rubric for component in scheme.task_components()
+        if component.rubric is not None))
+    scales = list(dict.fromkeys(scale for rubric in rubrics for scale in rubric.scales()))
+    return rubrics, scales
+
+def tree_values(scheme: AssessmentScheme) -> dict:
+    """ Return the values of the schemes of the tree of the scheme, and of the rubrics and scales
+    of levels that its components use, for the activity log """
+    rubrics, scales = tree_items(scheme)
+    return { 'schemes': [nested.values() for nested, _ in scheme.walk()],
+        'rubrics': [rubric.values() for rubric in rubrics],
+        'scales': [scale.values() for scale in scales] }
 
 def course_counts(course) -> dict:
     """ Return the number of assessment tasks of each component of the catalog in the course

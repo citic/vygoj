@@ -17,13 +17,19 @@
     removes the rows and the new schemes (copies of the templates, with __index__ in place of the
     position of the row and __scheme__ in place of the one of the scheme), numbers them, sums the
     tasks and the weights of each scheme, which must be 100, hides the scale while the concepts
-    weigh nothing, and enables Apply while the form is valid and changed #}
+    weigh nothing, and enables Apply while the form is valid and changed. The breakdown of a
+    component of tasks may be a rubric instead (rubric_form.py): after the fieldsets of the schemes,
+    a fieldset for each rubric that the components use, with its criteria, and one for each scale
+    of levels that their criteria use, with its levels, read only the ones of other sections, and
+    the criteria and levels of the ones that graded tasks already, with Copy
+    (static/js/section/rubric-fieldsets.js) #}
 {%- import 'macros.html' as macros %}
 {%- import 'concept_macros.html' as concept_macros with context %}
 {%- set form = it.assessment %}
 {%- set fieldsets = it.scheme_fieldsets.items %}
 {%- set options = it.scheme_fieldsets.options %}
 {%- set graded = it.scheme_fieldsets.graded %}
+{%- set items = it.scheme_fieldsets.rubrics %}
 {%- set root = fieldsets[0] %}
 {%- set previewing = root.scheme is not none and root.scheme.id != it.section.assessment_scheme_id %}
 {%- set totals = {} %}
@@ -36,17 +42,25 @@
 {%- endfor %}
 {%- endmacro %}
 
-{#- The breakdown of a row of a component that the professor added: the score of each task, or a
-    nested scheme of the list but the one of the row (own_ref), or a new one. A component with
-    grades keeps it #}
+{#- The breakdown of a row of a component that the professor added: the score of each task (its
+    direct grade), a rubric of the list or a new one, or a nested scheme of the list but the one of
+    the row (own_ref), or a new one. A component with grades keeps it #}
 {%- macro breakdown_select(row, own_ref, locked) %}
-{%- set attributes = {'aria-label': _('Breakdown'), 'aria-invalid': 'true' if row.breakdown.errors else false, 'title': _('The tasks of the component have grades: its breakdown cannot change.') if locked else false} %}
+{%- set attributes = {'aria-label': _('Breakdown'), 'aria-invalid': 'true' if row.breakdown.errors else false, 'title': _('The component has graded tasks already: its breakdown cannot change.') if locked else false} %}
                 <select name="{{ row.breakdown.name }}" id="{{ row.breakdown.id }}"{% for name, value in attributes.items() if value %} {{ name }}="{{ value }}"{% endfor %}{% if locked %} disabled{% endif %}>
-                  <option value=""{% if not row.breakdown.data %} selected{% endif %}>{{ _('Score of each task') }}</option>
-{%- for option in options if option.ref != own_ref %}
-                  <option value="{{ option.ref }}" data-task-total="{{ option.task_total }}"{% if option.ref == row.breakdown.data %} selected{% endif %}>{{ option.label }}</option>
+                  <option value=""{% if not row.breakdown.data %} selected{% endif %}>{{ _('Direct grade') }}</option>
+                  <optgroup label="{{ _('Rubrics') }}" class="rubrics">
+{%- for option in items.rubric_options %}
+                    <option value="{{ option.ref }}"{% if option.ref == row.breakdown.data %} selected{% endif %}>{{ option.label }}</option>
 {%- endfor %}
-                  <option value="new" class="create">{{ _('Create a scheme') }}</option>
+                    <option value="new_rubric" class="create">{{ _('Create a rubric') }}</option>
+                  </optgroup>
+                  <optgroup label="{{ _('Nested schemes') }}" class="schemes">
+{%- for option in options if option.ref != own_ref %}
+                    <option value="{{ option.ref }}" data-task-total="{{ option.task_total }}"{% if option.ref == row.breakdown.data %} selected{% endif %}>{{ option.label }}</option>
+{%- endfor %}
+                    <option value="new" class="create">{{ _('Create a scheme') }}</option>
+                  </optgroup>
                 </select>
 {%- endmacro %}
 
@@ -68,7 +82,8 @@
             <tr class="component" data-kind="{{ kind }}"{% if not added and count is not none %} data-count="{{ count }}"{% endif %}>
               <th scope="row" class="number"><span class="position">{{ number }}</span>
 {%- if kind != 'activities' %} <button type="button" class="add small quiet confirm material-symbols-outlined" title="{{ _('Add a component below') }}" aria-label="{{ _('Add a component below') }}" hidden>add</button>{% endif %}
-{%- if grades %} <button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('The component has grades: it cannot be removed.') }}" aria-label="{{ _('Remove the component') }}" data-graded disabled hidden>remove</button>{{ row.component_id() }}
+{#- Browsers may not show the title of a disabled button: its span shows it #}
+{%- if grades %} <span class="remove_lock" title="{{ _('The component has grades: it cannot be removed.') }}" data-locked><button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('The component has grades: it cannot be removed.') }}" aria-label="{{ _('Remove the component') }}" data-graded disabled hidden>remove</button></span>{{ row.component_id() }}
 {%- elif added %} <button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('Remove the component') }}" aria-label="{{ _('Remove the component') }}" hidden>remove</button>{{ row.component_id() }}{% endif %}</th>
               <td class="task_count">
 {%- if added %}{{ row.task_count(min=last, max=100, step=1, inputmode='numeric', required=True, hidden=kind == 'scheme', disabled=kind == 'scheme', **{'aria-label': _('Tasks'), 'aria-invalid': 'true' if row.task_count.errors else false}) }}<output class="task_total"{% if kind != 'scheme' %} hidden{% endif %}>{{ totals.get(row.breakdown.data, 0) }}</output>{{ field_errors(row.task_count) }}
@@ -78,7 +93,7 @@
               <td class="name">
 {%- if added %}{{ row.name(maxlength=60, required=True, placeholder=_('e.g. Quizzes'), **{'aria-label': _('Component'), 'aria-invalid': 'true' if row.name.errors else false}) }}{{ field_errors(row.name) }}
 {%- else %}{{ concept_macros.component_names[kind] }}{% endif %}</td>
-              <td class="breakdown">
+              <td class="breakdown"{% if grades is not none %} title="{{ _('The component has graded tasks already: its breakdown cannot change.') }}" data-locked{% endif %}>
 {%- if added %}{{ breakdown_select(row, own_ref, grades is not none) }}{{ field_errors(row.breakdown) }}{% endif %}</td>
               <td class="description">{{ row.description(rows=1, maxlength=1000, **{'aria-label': _('Description'), 'aria-invalid': 'true' if row.description.errors else false}) }}{{ field_errors(row.description) }}</td>
               <td class="weight">{{ row.weight(min=0, max=100, step=1, inputmode='numeric', required=True, **{'aria-label': _('Weight'), 'aria-invalid': 'true' if row.weight.errors else false}) }} <span class="unit">%</span>{{ field_errors(row.weight) }}</td>
@@ -110,7 +125,7 @@
             <p class="scheme_name">
               <label for="{{ name_id }}">{{ _('Name of the scheme') }}</label>
               {{ fields.name(id=name_id, maxlength=60, autocomplete='off', **{'aria-describedby': name_id ~ '_hint', 'aria-invalid': 'true' if fields.name.errors else false}) }}
-              <small class="hint name_hint" id="{{ name_id }}_hint" data-hint="{{ hint }}"{% if fields.name.errors %} data-status="invalid"{% endif %}>{{ fields.name.errors|first if fields.name.errors else hint }}</small>
+              <small class="hint name_hint" id="{{ name_id }}_hint" data-hint="{{ hint }}" data-taken="{{ _('Another assessment scheme has this name.') }}"{% if fields.name.errors %} data-status="invalid"{% endif %}>{{ fields.name.errors|first if fields.name.errors else hint }}</small>
             </p>
             <p class="scheme_description">
               <label for="{{ description_id }}">{{ _('Description of the scheme') }}</label>
@@ -127,7 +142,7 @@
                     <th scope="col" class="task_count" title="{{ _('Number of assessment tasks') }}">{{ _('Tasks') }}</th>
                     <th scope="col" class="counted" title="{{ _('Only the best tasks of each student count; empty: all of them') }}">{{ _('Counted') }}</th>
                     <th scope="col" class="name">{{ _('Component') }}</th>
-                    <th scope="col" class="breakdown" title="{{ _('How the component is graded: a score from 0 to 100 for each task, or the components of another scheme') }}">{{ _('Breakdown') }}</th>
+                    <th scope="col" class="breakdown" title="{{ _('How the component is graded: a score from 0 to 100 for each task, a rubric for each task, or the components of another scheme') }}">{{ _('Breakdown') }}</th>
                     <th scope="col" class="description">{{ _('Description') }}</th>
                     <th scope="col" class="weight">{{ _('Weight') }}</th>
                   </tr>
@@ -135,7 +150,7 @@
                 <tbody>
 {%- for entry in entries %}
 {%- set row = entry.form %}
-{%- set kind = ('activities', 'concepts')[loop.index0] if is_root and loop.index0 < 2 else ('scheme' if row.breakdown.data else 'tasks') %}
+{%- set kind = ('activities', 'concepts')[loop.index0] if is_root and loop.index0 < 2 else ('scheme' if row.breakdown.data and row.breakdown.data[0] in 'sn' else 'tasks') %}
 {{- component_row(row, kind, loop.index, fieldset.ref) }}
 {%- endfor %}
                 </tbody>
@@ -148,6 +163,172 @@
                       <small class="field_error">{{ error }}</small>
 {%- endfor %}</td>
                     <td class="weight"><output class="weight_total" data-error="{{ _('The weights of the components must sum %(total)d%%.', total=100) }}" data-empty-error="{{ _('A component without assessment tasks must weigh nothing.') }}"{% if weights|sum != 100 %} data-status="invalid"{% endif %}>{{ weights|sum }}</output>%</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </fieldset>
+{%- endmacro %}
+
+{#- The notes of a rubric or of a scale: the section that owns it, which makes it read only (the
+    texts read_only, with the section, and deleted, without it), or the other sections that use
+    it, and whether it graded tasks already, which makes its rows read only #}
+{%- macro item_notes(fieldset, read_only, deleted) %}
+{%- if fieldset.owner is not none %}
+            <p class="owner_note">{{ read_only if fieldset.owner else deleted }}</p>
+{%- endif %}
+{%- if fieldset.users %}
+            <p class="users_note">{{ _('Other sections use it, so its changes apply to them too: %(sections)s.', sections=fieldset.users|join(', ')) }}</p>
+{%- endif %}
+{%- if fieldset.locked and fieldset.editable %}
+            <p class="locked_note">{{ _('It graded tasks already, so only its name and description change. Copy it to change more.') }}</p>
+{%- endif %}
+{%- endmacro %}
+
+{#- The field of the name of a rubric or of a scale (kind: rubric or scale), with its hint, which
+    tells whether another one has it while the professor types it #}
+{%- macro item_name(kind, field, label, hint, taken) %}
+            <p class="{{ kind }}_name">
+              <label for="{{ field.id }}">{{ label }}</label>
+              {{ field(maxlength=60, autocomplete='off', **{'aria-describedby': field.id ~ '_hint', 'aria-invalid': 'true' if field.errors else false}) }}
+              <small class="hint name_hint" id="{{ field.id }}_hint" data-hint="{{ hint }}" data-taken="{{ taken }}"{% if field.errors %} data-status="invalid"{% endif %}>{{ field.errors|first if field.errors else hint }}</small>
+            </p>
+{%- endmacro %}
+
+{#- The buttons of a row of a criterion or of a level: its number, (+) to add one below it, and (−)
+    to remove it, disabled while its rubric or scale graded tasks (locked) #}
+{%- macro row_number(number, add_label, remove_label, locked) %}
+              <th scope="row" class="number"><span class="position">{{ number }}</span> <button type="button" class="add small quiet confirm material-symbols-outlined" title="{{ add_label }}" aria-label="{{ add_label }}"{% if locked %} disabled{% endif %} hidden>add</button> <button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ remove_label }}" aria-label="{{ remove_label }}"{% if locked %} disabled{% endif %} hidden>remove</button></th>
+{%- endmacro %}
+
+{#- A row of the table of the criteria of a rubric: its name, description, scale (one of the list,
+    or a new one), and weight #}
+{%- macro criterion_row(row, number, locked) %}
+            <tr class="criterion">
+{{- row_number(number, _('Add a criterion below'), _('Remove the criterion'), locked) }}
+              <td class="name">{{ row.name(maxlength=60, required=True, disabled=locked, placeholder=_('e.g. Clarity'), **{'aria-label': _('Criterion'), 'aria-invalid': 'true' if row.name.errors else false}) }}{{ field_errors(row.name) }}</td>
+              <td class="description">{{ row.description(rows=1, maxlength=1000, disabled=locked, **{'aria-label': _('Description'), 'aria-invalid': 'true' if row.description.errors else false}) }}{{ field_errors(row.description) }}</td>
+              <td class="scale">
+                <select name="{{ row.scale.name }}" id="{{ row.scale.id }}" aria-label="{{ _('Scale') }}" required{% if row.scale.errors %} aria-invalid="true"{% endif %}{% if locked %} disabled{% endif %}>
+                  <option value=""{% if not row.scale.data %} selected{% endif %}>{{ _('Choose a scale') }}</option>
+{%- for option in items.scale_options %}
+                  <option value="{{ option.ref }}"{% if option.ref == row.scale.data %} selected{% endif %}>{{ option.label }}</option>
+{%- endfor %}
+                  <option value="new_scale" class="create">{{ _('Create a scale') }}</option>
+                </select>{{ field_errors(row.scale) }}</td>
+              <td class="weight">{{ row.weight(min=0, max=100, step=1, inputmode='numeric', required=True, disabled=locked, **{'aria-label': _('Weight'), 'aria-invalid': 'true' if row.weight.errors else false}) }} <span class="unit">%</span>{{ field_errors(row.weight) }}</td>
+            </tr>
+{%- endmacro %}
+
+{#- A row of the table of the levels of a scale: its name, value (its minimum in a continuous
+    scale), and descriptor #}
+{%- macro level_row(row, number, locked) %}
+            <tr class="level">
+{{- row_number(number, _('Add a level below'), _('Remove the level'), locked) }}
+              <td class="name">{{ row.name(maxlength=60, required=True, disabled=locked, placeholder=_('e.g. Good'), **{'aria-label': _('Level'), 'aria-invalid': 'true' if row.name.errors else false}) }}{{ field_errors(row.name) }}</td>
+              <td class="value">{{ row.value(min=0, max=100, step=0.01, inputmode='decimal', required=True, disabled=locked, **{'aria-label': _('Value'), 'aria-invalid': 'true' if row.value.errors else false}) }}{{ field_errors(row.value) }}</td>
+              <td class="description">{{ row.description(rows=1, maxlength=1000, disabled=locked, **{'aria-label': _('Descriptor'), 'aria-invalid': 'true' if row.description.errors else false}) }}{{ field_errors(row.description) }}</td>
+            </tr>
+{%- endmacro %}
+
+{#- The legend of a rubric or of a scale: its title, Copy for one of another section or one that
+    graded tasks already, and Remove for a new one #}
+{%- macro item_legend(fieldset, copy_title) %}
+            <legend><span class="title">{{ fieldset.title }}</span>
+{%- if not fieldset.editable or fieldset.locked %} <button type="button" class="copy small outline neutral" title="{{ copy_title }}" hidden>{{ _('Copy') }}</button>{% endif %}
+{%- if fieldset.stored is none %} <button type="button" class="remove_item small outline reject" hidden>{{ _('Remove') }}</button>{% endif %}</legend>
+{%- endmacro %}
+
+{#- A fieldset of a rubric (RubricFieldsets.find()): its name, description, and criteria in a table,
+    whose weights sum 100 #}
+{%- macro rubric_fieldset(fieldset) %}
+{%- set fields = fieldset.fields %}
+{%- set locked = fieldset.locked %}
+{%- set weights = fields.criteria.entries|map(attribute='form.weight.data')|select('number')|list %}
+          <fieldset class="rubric" data-ref="{{ fieldset.ref }}"{% if not fieldset.editable %} disabled{% endif %}{% if locked %} data-locked{% endif %}>
+{{- item_legend(fieldset, _('Make a copy of the rubric for this section, which you may change')) }}
+{{- item_notes(fieldset, _('Read only: it is the rubric of %(section)s. Copy it to change it.', section=fieldset.owner), _('Read only: the section of this rubric was deleted. Copy it to change it.')) }}
+            {{ fields.ref(id=false) }}
+{{- item_name('rubric', fields.name, _('Name of the rubric'), _('Optional. With a name, the other sections of your courses may use the rubric.'), _('Another rubric has this name.')) }}
+            <p class="rubric_description">
+              {{ fields.description.label }}
+              {{ fields.description(rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}
+            </p>
+            <p class="hint">{{ _('Each task of the components that use the rubric is graded with a level of each criterion, by the scale of the criterion. The weights of the criteria share the grade of the task, as percentages.') }}</p>
+            <div class="table_frame">
+              <table class="criteria_table data_table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="number">#</th>
+                    <th scope="col" class="name">{{ _('Criterion') }}</th>
+                    <th scope="col" class="description">{{ _('Description') }}</th>
+                    <th scope="col" class="scale">{{ _('Scale') }}</th>
+                    <th scope="col" class="weight">{{ _('Weight') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+{%- for entry in fields.criteria.entries %}
+{{- criterion_row(entry.form, loop.index, locked) }}
+{%- endfor %}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row" class="number">{{ _('Total') }}</th>
+                    <td class="name"><output class="row_total">{{ fields.criteria.entries|length }}</output></td>
+                    <td class="errors" colspan="2">
+{%- for error in fields.form_errors %}
+                      <small class="field_error">{{ error }}</small>
+{%- endfor %}</td>
+                    <td class="weight"><output class="weight_total" data-error="{{ _('The weights of the criteria must sum %(total)d%%.', total=100) }}"{% if weights|sum != 100 %} data-status="invalid"{% endif %}>{{ weights|sum }}</output>%</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </fieldset>
+{%- endmacro %}
+
+{#- A fieldset of a scale of levels (RubricFieldsets.find()): its name, description, kind, and
+    levels in a table, from the lowest one #}
+{%- macro scale_fieldset(fieldset) %}
+{%- set fields = fieldset.fields %}
+{%- set locked = fieldset.locked %}
+          <fieldset class="scale" data-ref="{{ fieldset.ref }}" data-kind="{{ fields.kind.data }}"{% if not fieldset.editable %} disabled{% endif %}{% if locked %} data-locked{% endif %}>
+{{- item_legend(fieldset, _('Make a copy of the scale for this section, which you may change')) }}
+{{- item_notes(fieldset, _('Read only: it is the scale of %(section)s. Copy it to change it.', section=fieldset.owner), _('Read only: the section of this scale was deleted. Copy it to change it.')) }}
+            {{ fields.ref(id=false) }}
+{{- item_name('scale', fields.name, _('Name of the scale'), _('Optional. With a name, the other sections of your courses may use the scale.'), _('Another scale has this name.')) }}
+            <p class="scale_description">
+              {{ fields.description.label }}
+              {{ fields.description(rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}
+            </p>
+            <p class="scale_kind">
+              {{ fields.kind.label }}
+              {{ fields.kind(disabled=locked, **{'aria-invalid': 'true' if fields.kind.errors else false}) }}{{ field_errors(fields.kind) }}
+            </p>
+            <p class="hint">{{ _('The levels from the lowest one, each with its value, which goes up from a level to the next one, and its descriptor, which tells what a student shows at that level. In a discrete scale, a level gives the share of its value in the value of the top level; in a continuous one, the value of a level is its minimum, from 0, and you type the value of each criterion.') }}</p>
+            <div class="table_frame">
+              <table class="levels_table data_table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="number">#</th>
+                    <th scope="col" class="name">{{ _('Level') }}</th>
+                    <th scope="col" class="value"><span class="discrete">{{ _('Value') }}</span><span class="continuous">{{ _('Minimum') }}</span></th>
+                    <th scope="col" class="description">{{ _('Descriptor') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+{%- for entry in fields.levels.entries %}
+{{- level_row(entry.form, loop.index, locked) }}
+{%- endfor %}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row" class="number">{{ _('Total') }}</th>
+                    <td class="name"><output class="row_total">{{ fields.levels.entries|length }}</output></td>
+                    <td class="errors" colspan="2">
+{%- for error in fields.form_errors %}
+                      <small class="field_error">{{ error }}</small>
+{%- endfor %}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -227,7 +408,7 @@
           </fieldset>
         </form>
 {%- endif %}
-        <form method="post" id="assessment_form" class="assessment_form" action="{{ url_for('apply_assessment', section_id=it.section.id, _anchor='assessment') }}" data-max-components="{{ form.components.max_entries }}" data-max-breakdowns="{{ form.breakdowns.max_entries }}" data-name-url="{{ url_for('check_scheme_name', section_id=it.section.id) }}">
+        <form method="post" id="assessment_form" class="assessment_form" action="{{ url_for('apply_assessment', section_id=it.section.id, _anchor='assessment') }}" data-max-components="{{ form.components.max_entries }}" data-max-breakdowns="{{ form.breakdowns.max_entries }}" data-max-rubrics="{{ form.rubrics.max_entries }}" data-max-scales="{{ form.scales.max_entries }}" data-max-criteria="{{ items.max_criteria }}" data-max-levels="{{ items.max_levels }}" data-name-url="{{ url_for('check_scheme_name', section_id=it.section.id) }}">
           {#- The form of the section has the token too, with the id of WTForms #}
           {{ form.csrf_token(id='assessment_csrf_token') }}
 {%- if previewing %}
@@ -239,11 +420,29 @@
 {{- concept_scale(fieldset.editable) }}
 {%- endif %}
 {%- endfor %}
+{%- for fieldset in items.rubrics %}
+{{- rubric_fieldset(fieldset) }}
+{%- endfor %}
+{%- for fieldset in items.scales %}
+{{- scale_fieldset(fieldset) }}
+{%- endfor %}
           <template id="component_template">
 {{- component_row(form.blank_row(), 'tasks', '', '') }}
           </template>
           <template id="breakdown_template">
 {{- scheme_fieldset({'fields': form.blank_breakdown(), 'ref': '', 'scheme': none, 'editable': true, 'depth': 1, 'parents': [], 'users': [], 'owner': none}) }}
+          </template>
+          <template id="rubric_template">
+{{- rubric_fieldset({'fields': items.blank_rubric(), 'ref': '', 'stored': none, 'editable': true, 'locked': false, 'title': _('Rubric of %(component)s', component=_('a new component')), 'users': [], 'owner': none}) }}
+          </template>
+          <template id="scale_template">
+{{- scale_fieldset({'fields': items.blank_scale(), 'ref': '', 'stored': none, 'editable': true, 'locked': false, 'title': _('Scale of %(criterion)s', criterion=_('a new criterion')), 'users': [], 'owner': none}) }}
+          </template>
+          <template id="criterion_template">
+{{- criterion_row(items.blank_criterion(), '', false) }}
+          </template>
+          <template id="level_template">
+{{- level_row(items.blank_level(), '', false) }}
           </template>
           <p class="actions">
             {{ form.apply(class="button confirm") }}

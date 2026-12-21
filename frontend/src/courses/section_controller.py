@@ -24,6 +24,9 @@ from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH
 from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
     assessment_form, choosable_roots, choose_scheme, course_counts, tree_values)
 from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
+from courses.rubric import (Rubric, Scale, item_name_taken, remove_unused_items,
+    rubric_ids_of_scales, sections_using_rubrics)
+from courses.rubric_form import rubric_key, scale_key
 from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
 from courses.course_controller import CourseController
 from courses.repo_course import RepoCourse
@@ -78,6 +81,20 @@ class CampusCodeField(wtforms.StringField):
         if isinstance(self.data, int):
             return self.data
         return int((self.data or '').strip() or 0)
+
+def taken_name_error(name: str, ref: str) -> str | None:
+    """ Return the error of a name that another scheme, rubric, or scale has, by the kind of the
+    given ref of the form of the schemes of a section (but the one of the ref), or None """
+    rubric_id, scale_id = rubric_key(ref), scale_key(ref)
+    if rubric_id is not None:
+        if item_name_taken(Rubric, name, rubric_id if isinstance(rubric_id, int) else None):
+            return gettext('Another rubric has this name.')
+    elif scale_id is not None:
+        if item_name_taken(Scale, name, scale_id if isinstance(scale_id, int) else None):
+            return gettext('Another scale has this name.')
+    elif name_taken(name, int(ref[1:]) if ref[:1] == 's' and ref[1:].isdigit() else None):
+        return gettext('Another assessment scheme has this name.')
+    return None
 
 def padded_numbers(numbers: list) -> str:
     """ Return the numbers of sections with 3 digits, separated by spaces, e.g. 003 005 """
@@ -344,15 +361,15 @@ class SectionController:
         form = assessment_form(section, User.logged_id())
         if form.validate_on_submit():
             before = tree_values(section.assessment_scheme)
-            stored = { entry.stored.id: entry.stored.values() for entry in form.entries
-                if entry.stored is not None }
+            stored = [entry.stored for entry in (*form.entries, *form.rubric_items.rubrics,
+                *form.rubric_items.scales) if entry.stored is not None]
+            values = [item.values() for item in stored]
             form.store()
             if not SectionController.commit_schemes(section):
-                form.form_errors.append(gettext('Another assessment scheme has one of these'
-                    ' names. Change it and apply again.'))
+                form.form_errors.append(gettext('Another assessment scheme, rubric, or scale has'
+                    ' one of these names. Change it and apply again.'))
             else:
-                changed = [scheme_id for scheme_id, values in stored.items()
-                    if db.session.get(AssessmentScheme, scheme_id).values() != values]
+                changed = [item for item, old in zip(stored, values) if item.values() != old]
                 SectionController.applied(section, before, changed)
                 return flask.redirect(flask.url_for('get_section', section_id=section.id,
                     _anchor='assessment'))
@@ -385,11 +402,13 @@ class SectionController:
 
     @staticmethod
     def commit_schemes(section: CourseSection) -> bool:
-        """ Delete the schemes without name of the section that a change left unused, and commit
-        the change. Return False, after a rollback, if another scheme took a name meanwhile """
+        """ Delete the schemes, rubrics, and scales without name of the section that a change left
+        unused, and commit the change. Return False, after a rollback, if another scheme, rubric,
+        or scale took a name meanwhile """
         try:
             db.session.flush()
             remove_unused(section)
+            remove_unused_items(section)
             db.session.commit()
             return True
         except IntegrityError:
@@ -397,18 +416,23 @@ class SectionController:
             return False
 
     @staticmethod
-    def applied(section: CourseSection, before: list, changed: list) -> None:
+    def applied(section: CourseSection, before: dict, changed: list) -> None:
         """ Log the tree of the scheme of the section before and after a change, if it changed,
         and tell the professor that it was applied, also to the other sections that use the
-        changed schemes (their ids) """
+        changed schemes, rubrics, or scales """
         after = tree_values(section.assessment_scheme)
         if after != before:
             log_event('assessment_apply', { 'section_id': section.id, 'before': before,
                 'after': after }, course=section.course.name, section_code=section_code(section))
         flask.flash(gettext('Assessment of section %(number)s of %(name)s applied.',
             number=section.padded_number(), name=section.course.name), 'success')
-        others = [section_label(other) for other in sections_using(changed)
-            if other.id != section.id] if changed else []
+        schemes = [item.id for item in changed if isinstance(item, AssessmentScheme)]
+        rubrics = { item.id for item in changed if isinstance(item, Rubric) }
+        rubrics |= rubric_ids_of_scales([item.id for item in changed if isinstance(item, Scale)])
+        users = { other.id: other for other in (*sections_using(schemes),
+            *sections_using_rubrics(rubrics)) } if changed else {}
+        others = [section_label(other) for other in sorted(users.values(), key=lambda s: s.id)
+            if other.id != section.id]
         if others:
             flask.flash(gettext('The changes also apply to the sections that use the same'
                 ' schemes, whose students must agree to them too: %(sections)s.',
@@ -416,21 +440,18 @@ class SectionController:
 
     @staticmethod
     def check_scheme_name(section_id: int):
-        """ Answer whether a name of a scheme (?name=...) is free for the form of the schemes of
-        a section of the logged professor: no other scheme has it, without regard to case, but
-        the one of the given ref (?ref=s<id>), as JSON: {available, error} """
+        """ Answer whether a name of a scheme, rubric, or scale (?name=...) is free for the form
+        of the schemes of a section of the logged professor: no other scheme, rubric, or scale,
+        by the kind of the given ref, has it, without regard to case, but the one of the ref
+        (?ref=s<id>, r<id>, l<id>, or the ref of a new one), as JSON: {available, error} """
         SectionController.own_section(section_id)
         name = flask.request.args.get('name', '', type=str).strip()
-        ref = flask.request.args.get('ref', '', type=str)
-        scheme_id = int(ref[1:]) if ref[:1] == 's' and ref[1:].isdigit() and len(ref) < 11 \
-            else None
+        ref = flask.request.args.get('ref', '', type=str)[:12]
         if len(name) > MAX_NAME_LENGTH:
             return { 'available': False, 'error': gettext('A name has at most %(max)d'
                 ' characters.', max=MAX_NAME_LENGTH) }
-        if name and name_taken(name, scheme_id):
-            return { 'available': False,
-                'error': gettext('Another assessment scheme has this name.') }
-        return { 'available': True, 'error': '' }
+        error = taken_name_error(name, ref) if name else None
+        return { 'available': error is None, 'error': error or '' }
 
     @staticmethod
     def update(section_id: int):

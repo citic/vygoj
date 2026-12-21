@@ -39,9 +39,19 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   scheme, invalid while the weights are not 100 (`setCustomValidity()`), the scale of the
   concepts hidden and disabled while they weigh nothing, with the points of each level never
   below the ones of the level before it (`min`), the (−) and the breakdowns of the components
-  with grades disabled, with the least numbers of tasks and
-  of the ones that count that keep their grades (`min`), and _Apply_ enabled while the form is
-  valid and changed, `section-page.js`, its tabs (Activities, Concepts, Others, and Settings,
+  with grades disabled, with a title that tells why in their span or cell (`data-locked`), and
+  the least numbers of tasks and of the ones that count that keep their grades (`min`), and
+  _Apply_ enabled while the form is valid and changed; `rubric-fieldsets.js`
+  (`RubricFieldsets`), the fieldsets of the rubrics and of the scales of levels of that form,
+  after the schemes: the (+) and (−) of the rows of their criteria and levels, which it numbers
+  and names by the positions of their fieldsets and rows, _Create a rubric_ of a breakdown and
+  _Create a scale_ of a criterion, which add a new one (_Remove_ removes it), titled by the
+  components or criteria that choose it, the sums of the weights of the criteria, the least
+  value of each level (`min`), and _Copy_ of the ones of other sections and of the ones that
+  graded tasks (`data-locked`), which adds an editable copy after them; `form-tables.js`, the
+  helpers of the tables of both (renaming the fields, the options of the selects, and the sums
+  of the weights, `showSum()`, whose last field is invalid while they are not 100, after the
+  own error of each field); `section-page.js`, its tabs (Activities, Concepts, Others, and Settings,
   whose own tabs are General and Assessment, chosen by the fragment of the URL), and
   `progress-table.js` (`ProgressTable`), the table of the progress of its students in the
   activities, in the concepts, or in the tasks of the components of tasks of its scheme (`KINDS`,
@@ -73,12 +83,16 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the window with its first level focused (see "Assessment of concepts" in `design/readme.adoc`).
   `task-grades.js` (`TaskGrades`) is the Others tab of that page, when the assessment scheme of
   the section has components of tasks (`templates/task_macros.html`): the scores of the tasks save
-  themselves when their field is left, and their notes as the ones of the concepts; the answer
-  updates the date of the task, the grade of its component and of the components of the schemes
-  above it, and the tasks that do not count, crossed out; it selects the tab of the fragment of
-  the URL (`#concepts`, `#others`, a concept, or a task, `#task=<component id>.<number>`, whose
-  score it focuses) and keeps the one that the professor chooses there. `section-grade.js` shows the grade of the student in the section below
-  their name, with its components, from the answers of both.
+  themselves when their field is left, or the values of the criteria of a component with a
+  rubric (a list of the levels of a discrete scale, or a field of the value of a continuous one),
+  which send the values of every criterion of the task (`criteria`), and their notes for the
+  student and for the professor as the ones of the concepts; the answer updates the date of the
+  task, its score and the levels of its criteria, the grade of its component and of the
+  components of the schemes above it, and the tasks that do not count, crossed out; it selects
+  the tab of the fragment of the URL (`#concepts`, `#others`, a concept, or a task,
+  `#task=<component id>.<number>`, whose score or first criterion it focuses) and keeps the one
+  that the professor chooses there. `section-grade.js` shows the grade of the student in the
+  section below their name, with its components, from the answers of both.
 - `js/concept-table.js`: `ConceptTable`, the table of the concepts of a student with their
   assessments (`templates/concept_macros.html`), read only: the dates of the history of a concept
   show its earlier assessments and the last one again, the times in the time zone of the browser,

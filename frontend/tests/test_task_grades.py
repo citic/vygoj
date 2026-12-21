@@ -45,17 +45,21 @@ def test_best_tasks():
     ({ 'score': 100, 'student_notes': '' }, { 'score': 100.0, 'student_notes': '' }),
     ({ 'score': None }, { 'score': None }),
     ({ 'student_notes': 'Good' }, { 'student_notes': 'Good' }),
-    ({ 'student_notes': 'x' * MAX_NOTES_LENGTH }, { 'student_notes': 'x' * MAX_NOTES_LENGTH })])
+    ({ 'student_notes': 'x' * MAX_NOTES_LENGTH }, { 'student_notes': 'x' * MAX_NOTES_LENGTH }),
+    ({ 'professor_notes': 'Copied?' }, { 'professor_notes': 'Copied?' }),
+    ({ 'score': 50, 'professor_notes': '' }, { 'score': 50.0, 'professor_notes': '' })])
 def test_fields_of_a_task_grade(body, fields):
     """ A change of the grade of a task has a score from 0 to 100, rounded to two decimals, or
-    None to clear it, and the notes for the student """
+    None to clear it, and the notes for the student and for the professor """
     assert check_task_fields(body) == fields
 
 @pytest.mark.parametrize('body', [None, [], 'score', {}, { 'other': 1 },
     { 'score': 80, 'other': 1 }, { 'score': True }, { 'score': '80' }, { 'score': -1 },
     { 'score': 100.01 }, { 'score': float('nan') }, { 'score': float('inf') },
     { 'student_notes': 3 }, { 'student_notes': None }, { 'student_notes': 'a\0b' },
-    { 'student_notes': 'x' * (MAX_NOTES_LENGTH + 1) }])
+    { 'student_notes': 'x' * (MAX_NOTES_LENGTH + 1) }, { 'professor_notes': 1 },
+    { 'professor_notes': None }, { 'professor_notes': 'a\0b' },
+    { 'professor_notes': 'x' * (MAX_NOTES_LENGTH + 1) }])
 def test_invalid_fields_of_a_task_grade(body):
     """ A change that is not an object with some of the fields, or with values out of their
     types or ranges, is rejected """
@@ -101,7 +105,8 @@ def task_grades() -> list:
 def test_page_of_a_student_with_tasks(client, tasks_page):
     """ The page of a student has the tabs Concepts and Others when the scheme of the section has
     components of tasks: the Others tab has a section per component, with its weight, the tasks
-    that count, its description, and a row per task, with a field for its score and its notes """
+    that count, its description, and a row per task, with a field for its score and its notes for
+    the student and for the professor """
     student_page, component_id = tasks_page
     response = check_page(client, student_page)
     assert re.search(r'<tab-control class="?student_tabs', response.text)
@@ -112,6 +117,8 @@ def test_page_of_a_student_with_tasks(client, tasks_page):
     assert 'Short quizzes' in response.text
     assert len(re.findall(r'<input type="?number"? name="?score"?', response.text)) == 4
     assert len(re.findall(r'aria-label="?Notes for the student of task', response.text)) == 4
+    assert len(re.findall(r'<textarea name="?professor_notes"? [^>]*aria-label="?Notes for the'
+        r' professor of task', response.text)) == 4
     assert '/js/section/task-grades.js' in response.text
 
 def test_page_of_a_student_without_tasks(client, professor, student, course_repo):
@@ -151,15 +158,20 @@ def test_saves_of_task_grades(client, tasks_page, student, log_events):
     assert answer['components'][key]['grade']['text'] == '30.00'
     assert task_grades() == [(1, None, '', True), (2, None, 'Good work', True),
         (4, 90, '', True)]
+    # The notes for the professor alone keep a grade too
+    answer = client.post_json(f'{url}/3', { 'professor_notes': 'Asked for more time' }).get_json()
+    assert answer['task']['professor_notes'] == 'Asked for more time'
     events = log_events('task_grade')
-    assert len(events) == 4
+    assert len(events) == 5
+    assert events[4]['data']['notes'] == ['professor_notes']
+    assert 'Asked for more time' not in str(log_events())
     assert events[0]['data'] == { 'assessed_user_id': student.id, 'component_id': component_id,
         'task_number': 1, 'score': 80, 'notes': [] }
     assert events[2]['data']['notes'] == ['student_notes'] and events[2]['data']['score'] is None
     assert (events[0]['course'], events[0]['section_code']) == ('CI0112', '2026b00001')
     assert 'Good work' not in str(log_events())
     page = client.get(student_page).text
-    assert 'Good work</textarea>' in page
+    assert 'Good work</textarea>' in page and 'Asked for more time</textarea>' in page
     assert re.search(r'name="?score"? [^>]*value="?90"?', page)
     assert re.search(r'<tr class="?task"? data-task="?3"? data-dropped', page)
 
@@ -204,7 +216,8 @@ def test_tasks_in_the_course_page(client, tasks_page, student, professor):
     tab """
     student_page, component_id = tasks_page
     url = f'{student_page}/task/{component_id}'
-    client.post_json(f'{url}/1', { 'score': 85.5, 'student_notes': 'Good work\nKeep it up' })
+    client.post_json(f'{url}/1', { 'score': 85.5, 'student_notes': 'Good work\nKeep it up',
+        'professor_notes': 'Private remark' })
     client.post_json(f'{url}/2', { 'score': 60 })
     client.post_json(f'{url}/3', { 'score': 70 })
     client.post_json(f'{url}/4', { 'score': 40 })
@@ -217,6 +230,7 @@ def test_tasks_in_the_course_page(client, tasks_page, student, professor):
     assert re.search(r'<td class="?student_notes"?><p>Good work(</p>)?<p>Keep it up',
         response.text)
     assert re.search(r'<tr class="?task"? data-task="?4"? data-dropped', response.text)
+    assert 'Private remark' not in response.text and 'professor_notes' not in response.text
     # The best 3: (85.5 + 70 + 60) / 3
     assert support.cells(response, 'grade') == ['71.83%']
     assert re.search(r'<dd class="?component"? data-component="?tasks2"?>Quizzes \(20%\): '
@@ -287,7 +301,9 @@ def test_graded_components_keep_their_grades(client, tasks_page):
     section_id = int(student_page.split('/')[2])
     client.post_json(f'{student_page}/task/{component_id}/3', { 'student_notes': 'Late' })
     page = client.get(f'/section/{section_id}').text
-    assert re.search(r'title="?The component has grades: it cannot be removed.?"? '
+    assert re.search(r'<span class="?remove_lock"? title="?The component has grades: it cannot be'
+        r' removed.?"? data-locked><button [^>]*title="?The component has grades: it cannot be'
+        r' removed.?"? '
         r'aria-label="?Remove the component"? data-graded disabled', page)
     for name in ('task_count', 'counted'):
         field = re.search(rf'<input [^>]*name="?components-2-{name}"?[^>]*>', page)[0]

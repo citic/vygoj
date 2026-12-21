@@ -1,11 +1,14 @@
 {#- The components that the professor added to the assessment scheme of a section with the grades
     of a student (#229, student_tasks.py table()): a section for each component of tasks, with its
     name, weight, how many of its tasks count, and its description, and a table of its tasks, a row
-    each, with its score, its notes for the student, and the date of its last change, and its grade
+    each, with its score, its notes for the student (and for the professor, only in their page),
+    and the date of its last change, and its grade
     in the last row, and a section for each component of a scheme, with its name, weight,
     description, and grade, and the sections of the components of its breakdown inside it, their
     headings one level lower. The tasks that do not count, outside the best ones of the student,
-    are crossed out (data-dropped).
+    are crossed out (data-dropped). A component graded with a rubric has a column for each
+    criterion before the score, which the server computes, and its criteria and the levels of their
+    scales, with their descriptors, below its description.
     For the professor of the section (save_url, the grades of the tasks of the student), the scores
     and notes are fields that save themselves (static/js/section/task-grades.js), with the state of
     their saves and their messages above the components; otherwise they are read only, the Others
@@ -16,6 +19,84 @@
 {%- macro counted_text(component) %}
 {%- if component.counted and component.counted < component.task_count %}{{ _('The best %(counted)d of its %(count)d tasks count.', counted=component.counted, count=component.task_count) }}
 {%- else %}{{ ngettext('Its task counts.', 'Its %(num)d tasks count.', component.task_count) }}{% endif %}
+{%- endmacro %}
+
+{#- The criteria of a rubric and the levels of their scales, with their descriptors, which fold
+    below the description of the component that it grades #}
+{%- macro rubric_details(rubric, heading) %}
+            <details class="rubric">
+              <summary><h{{ heading }}>{{ _('Rubric: %(name)s', name=rubric.name) if rubric.name else _('Rubric') }}</h{{ heading }}></summary>
+{%- if rubric.description %}
+              <p class="description">{{ rubric.description }}</p>
+{%- endif %}
+              <div class="table_frame">
+                <table class="rubric_criteria data_table">
+                  <caption>{{ _('Criteria') }}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" class="name">{{ _('Criterion') }}</th>
+                      <th scope="col" class="weight">{{ _('Weight') }}</th>
+                      <th scope="col" class="description">{{ _('Description') }}</th>
+                      <th scope="col" class="scale">{{ _('Scale') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+{%- for criterion in rubric.criteria %}
+{%- set scale = rubric.scales[criterion.scale] %}
+                    <tr>
+                      <th scope="row" class="name">{{ criterion.name }}</th>
+                      <td class="weight">{{ criterion.weight }}%</td>
+                      <td class="description">{{ criterion.description }}</td>
+                      <td class="scale">{{ scale.name or _('Scale %(number)d', number=criterion.scale + 1) }}</td>
+                    </tr>
+{%- endfor %}
+                  </tbody>
+                </table>
+              </div>
+{%- for scale in rubric.scales %}
+              <div class="table_frame">
+                <table class="scale_levels data_table" data-kind="{{ scale.kind }}">
+                  <caption>{{ _('Scale: %(name)s', name=scale.name) if scale.name else _('Scale %(number)d', number=loop.index) }}{% if scale.description %} <small class="scale_description">{{ scale.description }}</small>{% endif %}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" class="name">{{ _('Level') }}</th>
+                      <th scope="col" class="value">{{ _('Value') if scale.kind == 'discrete' else _('Minimum') }}</th>
+                      <th scope="col" class="description">{{ _('Descriptor') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+{%- for level in scale.levels %}
+                    <tr>
+                      <th scope="row" class="name">{{ level.name }}</th>
+                      <td class="value">{{ level.text }}</td>
+                      <td class="description">{{ level.description }}</td>
+                    </tr>
+{%- endfor %}
+                  </tbody>
+                </table>
+              </div>
+{%- endfor %}
+            </details>
+{%- endmacro %}
+
+{#- The cell of a criterion of a task: for the professor, a list of the levels of a discrete scale,
+    or a field of the value of a continuous one with its level after it; otherwise its level, after
+    the value of a continuous one #}
+{%- macro criterion_cell(criterion, value, label, editable) %}
+{%- if editable and criterion.kind == 'discrete' %}
+                    <td class="criterion"><select name="criterion" aria-label="{{ label }}">
+                      <option value=""{% if value.value is none %} selected{% endif %}>—</option>
+{%- for level in criterion.levels %}
+                      <option value="{{ level.text }}"{% if level.description %} title="{{ level.description }}"{% endif %}{% if level.value == value.value %} selected{% endif %}>{{ level.name }} ({{ level.text }})</option>
+{%- endfor %}
+                    </select></td>
+{%- elif editable %}
+                    <td class="criterion"><input type="number" name="criterion" min="0" max="100" step="0.01" inputmode="decimal" value="{{ value.text }}" aria-label="{{ label }}"> <small class="level">{{ value.level }}</small></td>
+{%- elif criterion.kind == 'discrete' %}
+                    <td class="criterion">{{ value.level }}</td>
+{%- else %}
+                    <td class="criterion">{{ value.text }} <small class="level">{{ value.level }}</small></td>
+{%- endif %}
 {%- endmacro %}
 
 {%- macro task_components(components, heading=4, save_url=none) %}
@@ -47,14 +128,24 @@
 {%- if component.description %}
             <p class="description">{{ component.description }}</p>
 {%- endif %}
+{%- set rubric = component.rubric %}
+{%- if rubric %}
+{{- rubric_details(rubric, [heading + 1, 6]|min) }}
+{%- endif %}
             <div class="table_frame">
-              <table class="task_table data_table">
+              <table class="task_table data_table"{% if rubric %} data-rubric{% endif %}>
                 <caption>{{ _('Tasks of %(component)s', component=component.name) }}</caption>
                 <thead>
                   <tr>
                     <th scope="col" class="number">{{ _('Task') }}</th>
+{%- for criterion in (rubric.criteria if rubric else []) %}
+                    <th scope="col" class="criterion"{% if criterion.description %} title="{{ criterion.description }}"{% endif %}>{{ criterion.name }} <small class="criterion_weight">({{ criterion.weight }}%)</small></th>
+{%- endfor %}
                     <th scope="col" class="score">{{ _('Score') }}</th>
                     <th scope="col" class="student_notes">{{ _('Notes for the student') if editable else _('Observations') }}</th>
+{%-   if editable %}
+                    <th scope="col" class="professor_notes">{{ _('Notes for the professor') }}</th>
+{%-   endif %}
                     <th scope="col" class="date">{{ _('Date') }}</th>
                   </tr>
                 </thead>
@@ -62,9 +153,17 @@
 {%- for task in component.tasks %}
                   <tr class="task" data-task="{{ task.number }}"{% if task.number in component.state.dropped %} data-dropped{% endif %}>
                     <th scope="row" class="number">{{ task.number }}</th>
-{%-   if editable %}
+{%- for criterion in (rubric.criteria if rubric else []) %}
+{{- criterion_cell(criterion, task.criteria[loop.index0], _('%(criterion)s of task %(number)d of %(component)s', criterion=criterion.name, number=task.number, component=component.name), editable) }}
+{%- endfor %}
+{%-   if editable and rubric %}
+                    <td class="score"{% if task.view.level %} data-grade-level="{{ task.view.level }}"{% endif %}>{{ task.view.text }}</td>
+                    <td class="student_notes"><textarea name="student_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the student of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.student_notes }}</textarea></td>
+                    <td class="professor_notes"><textarea name="professor_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the professor of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.professor_notes }}</textarea></td>
+{%-   elif editable %}
                     <td class="score"><input type="number" name="score" min="0" max="100" step="0.01" inputmode="decimal" value="{{ task.view.text }}" aria-label="{{ _('Score of task %(number)d of %(component)s', number=task.number, component=component.name) }}"></td>
                     <td class="student_notes"><textarea name="student_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the student of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.student_notes }}</textarea></td>
+                    <td class="professor_notes"><textarea name="professor_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the professor of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.professor_notes }}</textarea></td>
 {%-   else %}
                     <td class="score"{% if task.view.level %} data-grade-level="{{ task.view.level }}"{% endif %}>{{ task.view.text }}</td>
                     <td class="student_notes">{{ concept_macros.notes_text(task.student_notes) }}</td>
@@ -76,9 +175,12 @@
                 <tfoot>
                   <tr class="total">
                     <th scope="row" class="number">{{ _('Grade') }}</th>
+{%- if rubric %}
+                    <td class="criteria" colspan="{{ rubric.criteria|length }}"></td>
+{%- endif %}
 {%- set grade = component.state.grade %}
                     <td class="grade"{% if grade.level %} data-grade-level="{{ grade.level }}"{% endif %}>{% if grade.text %}{{ grade.text }}%{% endif %}</td>
-                    <td class="notes" colspan="2"></td>
+                    <td class="notes" colspan="{{ 3 if editable else 2 }}"></td>
                   </tr>
                 </tfoot>
               </table>

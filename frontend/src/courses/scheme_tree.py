@@ -53,6 +53,17 @@ def available_schemes(user_id: int, nested: bool) -> list:
         AssessmentScheme.nested.is_(nested)).order_by(db.func.lower(AssessmentScheme.name),
         AssessmentScheme.id).limit(MAX_LISTED)).all()
 
+def choosable_trees(section: CourseSection, shown: AssessmentScheme | None,
+        user_id: int) -> list:
+    """ Return the schemes whose trees the form of the schemes of the section may choose from: the
+    scheme of the section, and the given one that its page showed, if the section may use it (one
+    with a name of the courses of the professor of the given id) """
+    trees = [section.assessment_scheme]
+    if shown is not None and shown.id != section.assessment_scheme_id and shown.id in {
+            scheme.id for scheme in available_schemes(user_id, nested=False) }:
+        trees.append(shown)
+    return trees
+
 def name_taken(name: str, scheme_id: int | None = None) -> bool:
     """ Return whether a scheme other than the one of the given id has the name, without regard
     to case """

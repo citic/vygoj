@@ -1,14 +1,17 @@
 // The grades of the tasks of the components of tasks of a student in their page for the professor
 // of their section (#229, section_student.html, task_macros.html, src/courses/section_student.py),
 // in its Others tab: the professor types the score of each task, from 0 to 100 with up to two
-// decimals, which saves itself when its field is left (empty clears it), and the notes for the
-// student, which save themselves after a pause (RowSaves). The server answers the grade of the
-// task, the state of its component (its grade, and the tasks that do not count, crossed out) and
-// the grades of the components of nested schemes that have it inside them, by their ids, and the
-// grade of the student in the section, which the page shows. The tabs of the page (Concepts
-// and Others) follow the fragment of the URL, which keeps the one that the professor chooses, and
-// the task of the fragment (#task=<component id>.<number>, from the Others tab of the page of the
-// section) shows in the middle of the window with its score focused
+// decimals, which saves itself when its field is left (empty clears it), or, in a component
+// graded with a rubric, the level of each criterion (a list of the levels of a discrete scale, or
+// a value from 0 to 100 of a continuous one), whose values save themselves when their field
+// changes, and the score of the task, which the server computes from them, and the notes for the
+// student and for the professor, which save themselves after a pause (RowSaves). The server
+// answers the grade of the task, the state of its component (its grade, and the tasks that do not
+// count, crossed out) and the grades of the components of nested schemes that have it inside
+// them, by their ids, and the grade of the student in the section, which the page shows. The tabs
+// of the page (Concepts and Others) follow the fragment of the URL, which keeps the one that the
+// professor chooses, and the task of the fragment (#task=<component id>.<number>, from the Others
+// tab of the page of the section) shows in the middle of the window with its score focused
 import '../components/tab-control.js';
 import _ from '../i18n.js';
 import { localTime, showGrade } from '../concept-table.js';
@@ -62,7 +65,8 @@ class TaskGrades {
     }
   }
 
-  // A field that changed saves itself when it is left, a score only if it is valid
+  // A field that changed saves itself when it is left, a score or a value of a criterion only if
+  // it is valid. A criterion sends the values of every criterion of the task
   changed(target) {
     const row = target.closest('tr.task');
     if (!row) {
@@ -70,19 +74,22 @@ class TaskGrades {
     }
     if (target.tagName === 'TEXTAREA') {
       this.saveNote(target);
-    } else if (target.name === 'score') {
+    } else if (['score', 'criterion'].includes(target.name)) {
       if (!target.checkValidity()) {
         target.reportValidity();
         return;
       }
-      this.save(row, { score: target.value === '' ? null : Number(target.value) });
+      const valueOf = (field) => (field.value === '' ? null : Number(field.value));
+      this.save(row, target.name === 'score' ? { score: valueOf(target) } : {
+        criteria: [...row.querySelectorAll('[name="criterion"]')].map(valueOf),
+      });
     }
   }
 
   // Saves the note now, without waiting for its timer
   saveNote(field) {
     this.saves.cancel(field);
-    this.save(field.closest('tr.task'), { student_notes: field.value });
+    this.save(field.closest('tr.task'), { [field.name]: field.value });
   }
 
   // Sends the fields of the task of the row after its saves that have not ended
@@ -120,10 +127,26 @@ class TaskGrades {
     }
   }
 
-  // Shows the answer of the server for the task of the row: the time of its last change, the
-  // grade of its component and the tasks that do not count, the grades of the components of
-  // schemes that have it, and the grade of the student in the section
+  // Shows the answer of the server for the task of the row: the time of its last change, its
+  // score and the levels of its criteria with a rubric, the grade of its component and the tasks
+  // that do not count, the grades of the components of schemes that have it, and the grade of
+  // the student in the section
   apply(row, { task, components, grade }) {
+    if (task.criteria) {
+      const score = row.querySelector('td.score');
+      score.textContent = task.view.text;
+      if (task.view.level) {
+        score.dataset.gradeLevel = task.view.level;
+      } else {
+        delete score.dataset.gradeLevel;
+      }
+      row.querySelectorAll('td.criterion').forEach((cell, index) => {
+        const level = cell.querySelector('.level');
+        if (level) {
+          level.textContent = task.criteria[index]?.level ?? '';
+        }
+      });
+    }
     const date = row.querySelector('.date');
     if (task.time) {
       const time = document.createElement('time');
@@ -167,7 +190,7 @@ class TaskGrades {
     if (target) {
       target.toggleAttribute('data-target', true);
       target.scrollIntoView({ block: 'center' });
-      target.querySelector('input[name="score"]').focus({ preventScroll: true });
+      target.querySelector('[name="score"], [name="criterion"]').focus({ preventScroll: true });
     }
   }
 }

@@ -22,7 +22,7 @@ from courses.section_controller import SectionController
 from courses.student_concepts import StudentConcepts
 from courses.student_review import StudentReview
 from courses.student_tasks import StudentTasks
-from courses.task_grade import TaskGrade, check_task_fields, now
+from courses.task_grade import TaskGrade, check_task_fields, component_fields, now
 from db import db
 from users import Progress, User
 
@@ -100,7 +100,9 @@ class EditableConcepts(StudentConcepts):
 
 class EditableTasks(StudentTasks):
     """ The components of tasks of the scheme of the section of a student, and of its nested
-    schemes, with their grades, which the professor of the section changes """
+    schemes, with their grades, which the professor of the section changes, also their notes for
+    the professor """
+    NOTES = NOTE_FIELDS
 
     def __init__(self, review: StudentReview):
         """ The components of the scheme of the section of the student of the review, with their
@@ -129,7 +131,7 @@ class EditableTasks(StudentTasks):
             review = self.review
             grade = TaskGrade(component_id=component.id, user_id=review.student.id,
                 course=review.course.name, section_code=review.section_code, task_number=number,
-                student_notes='', updated=now())
+                student_notes='', professor_notes='', updated=now())
             db.session.add(grade)
             self.grades_of(component)[number] = grade
         return grade
@@ -145,10 +147,13 @@ class EditableTasks(StudentTasks):
 
     def log(self, grade: TaskGrade, changed: list):
         """ Log the change of the grade of the task, with the student, the component, the task,
-        its score after the change, and whether its notes changed, never their text """
+        its score after the change, the values of the criteria of its rubric, if any, and which
+        notes changed, never their text """
+        criteria = { 'criteria': grade.criterion_values } \
+            if grade.criterion_values is not None or 'criterion_values' in changed else {}
         log_event('task_grade', { 'assessed_user_id': self.review.student.id,
             'component_id': grade.component_id, 'task_number': grade.task_number,
-            'score': grade.score,
+            'score': grade.score, **criteria,
             'notes': [field for field in changed if field.endswith('_notes')] },
             course=self.review.course.name, section_code=self.review.section_code)
 
@@ -230,13 +235,15 @@ class SectionStudentController:
 
     @staticmethod
     def save_task(section_id: int, user_id: int, component_id: int, number: int):
-        """ Change the fields of the JSON body (score and student_notes) in the grade of the task of
-        the given number of the component of tasks of the given id, and answer its state, or 400
-        if the fields are not valid. A change that changes nothing is not stored nor logged """
+        """ Change the fields of the JSON body (the score, or the values of the criteria of the
+        rubric of the component, and the notes) in the grade of the task of the given number of
+        the component of tasks of the given id, and answer its state, or 400 if the fields are not
+        valid. A change that changes nothing is not stored nor logged """
         tasks = EditableTasks(StudentReview.find(section_id, user_id))
         component = tasks.component(component_id)
         try:
-            fields = check_task_fields(flask.request.get_json(silent=True))
+            fields = component_fields(component,
+                check_task_fields(flask.request.get_json(silent=True)))
         except ValueError:
             return { 'error': gettext('The values of the grade are not valid.') }, 400
         grade = tasks.task_grade(component, number)

@@ -1,0 +1,199 @@
+""" Rubrics and scales of levels in a browser (#229): in the Assessment tab of the page of a
+section, Create a rubric in the breakdown of a component adds a new rubric before the scales,
+titled by the component, and Create a scale in a criterion a new scale at the end, titled by the
+criterion; their rows are added and removed with (+) and (−), the weights of the criteria sum
+100, the options take the names, Remove removes a new one, and Apply stores them; the last
+weight of a table is invalid while they do not, and each one keeps its own error (form-tables.js).
+A rubric that graded tasks shows its criteria read only, with Copy. In the Others tab of the page
+of a student, the professor grades each criterion of a task, and the score follows. The server
+side is in test_rubrics.py """
+import pytest
+from playwright.sync_api import Locator, Page, expect
+
+import conftest
+import support
+from test_rubrics import BANDS, CONTINUOUS, add_rubric_component, labs
+from browser.helpers import log_in
+
+app = conftest.app
+
+@pytest.fixture(name='assessment')
+def fixture_assessment(page: Page, professor, course_repo) -> tuple:
+    """ The Assessment tab of the page of a section of the sample course, opened by its professor.
+    Return the form of the schemes and the id of the section """
+    assert course_repo
+    section_id = support.add_section(app)
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}#assessment')
+    return page.locator('#assessment_form'), section_id
+
+def fill_row(row: Locator, **fields):
+    """ Fill the fields of a row of a table ({class of its cell: value}) """
+    for name, value in fields.items():
+        row.locator(f'td.{name} :is(input, textarea)').fill(str(value))
+
+def test_create_a_rubric_and_a_scale(page: Page, assessment):
+    """ Create a rubric in a breakdown adds the rubric, titled by its component, and Create a scale
+    in a criterion adds the scale, titled by the criterion, which another criterion chooses by its
+    name; Apply stores both, owned by the section """
+    form, section_id = assessment
+    rows = form.locator('fieldset.components .components_table tbody tr')
+    rows.nth(1).locator('button.add').click()
+    page.fill('#components-2-name', 'Labs')
+    page.fill('#components-2-task_count', '3')
+    page.select_option('#components-2-breakdown', 'new_rubric')
+    rubric = form.locator('fieldset.rubric[data-ref="rn1"]')
+    expect(rubric.locator('legend .title')).to_have_text('Rubric of Labs')
+    expect(page.locator('#rubrics-0-name')).to_be_focused()
+    page.fill('#rubrics-0-name', 'Lab rubric')
+    expect(page.locator('#components-2-breakdown option[value="rn1"]')).to_have_text('Lab rubric')
+    criteria = rubric.locator('tbody tr')
+    fill_row(criteria.nth(0), name='Explains', weight=40)
+    criteria.nth(0).locator('button.add').click()
+    expect(page.locator('#rubrics-0-criteria-1-name')).to_be_focused()
+    fill_row(criteria.nth(1), name='Applies', weight=50)
+    weight_total = rubric.locator('tfoot .weight_total')
+    expect(weight_total).to_have_text('90')
+    expect(weight_total).to_have_attribute('data-status', 'invalid')
+    page.fill('#rubrics-0-criteria-1-weight', '60')
+    expect(weight_total).to_have_attribute('data-status', 'valid')
+    page.select_option('#rubrics-0-criteria-0-scale', 'new_scale')
+    scale = form.locator('fieldset.scale[data-ref="ln1"]')
+    expect(scale.locator('legend .title')).to_have_text('Scale of Explains')
+    expect(page.locator('#scales-0-name')).to_be_focused()
+    page.fill('#scales-0-name', 'Help')
+    levels = scale.locator('tbody tr')
+    fill_row(levels.nth(0), name='Not yet', description='Does not try it yet')
+    fill_row(levels.nth(1), name='Much help')
+    levels.nth(1).locator('button.add').click()
+    fill_row(levels.nth(2), name='Without help', value=2)
+    page.select_option('#rubrics-0-criteria-1-scale', 'ln1')
+    expect(scale.locator('legend .title')).to_have_text('Scale of Explains, Applies')
+    page.fill('#components-0-weight', '30')
+    page.fill('#components-1-weight', '50')
+    page.fill('#components-2-weight', '20')
+    apply = form.locator('.actions [type="submit"]')
+    expect(apply).to_be_enabled()
+    with page.expect_navigation():
+        apply.click()
+    expect(page.locator('.flash_messages:not(#session_ended)')).to_contain_text('applied')
+    _, stored, scales = labs(section_id)
+    scale_id = scales[0][0]
+    assert stored[1:] == ('Lab rubric', section_id, [('Explains', 40, scale_id),
+        ('Applies', 60, scale_id)])
+    assert scales == [(scale_id, 'Help', 'discrete', [('Not yet', 0), ('Much help', 1),
+        ('Without help', 2)])]
+    expect(page.locator(f'fieldset.rubric[data-ref="r{stored[0]}"] legend .title')).to_have_text(
+        'Rubric of Labs')
+
+def test_remove_a_new_rubric(page: Page, assessment):
+    """ Remove removes a new rubric, and its component goes back to the direct grade; a criterion
+    keeps one row, and a scale two """
+    form, _ = assessment
+    form.locator('fieldset.components tbody tr').nth(1).locator('button.add').click()
+    page.select_option('#components-2-breakdown', 'new_rubric')
+    rubric = form.locator('fieldset.rubric[data-ref="rn1"]')
+    expect(rubric.locator('tbody button.remove')).to_be_disabled()
+    page.select_option('#rubrics-0-criteria-0-scale', 'new_scale')
+    scale = form.locator('fieldset.scale[data-ref="ln1"]')
+    expect(scale.locator('tbody tr')).to_have_count(2)
+    expect(scale.locator('tbody button.remove').first).to_be_disabled()
+    scale.locator('legend .remove_item').click()
+    expect(scale).to_have_count(0)
+    expect(page.locator('#rubrics-0-criteria-0-scale')).to_have_value('')
+    rubric.locator('legend .remove_item').click()
+    expect(rubric).to_have_count(0)
+    expect(page.locator('#components-2-breakdown')).to_have_value('')
+    expect(page.locator('#components-2-breakdown option[value="rn1"]')).to_have_count(0)
+
+def test_weight_of_a_component_without_tasks(page: Page, assessment):
+    """ A component without tasks that weighs is invalid, also the last one while the weights sum
+    100, and so is the last weight while they do not sum 100, but not the one that was the last
+    one before a component was added below it """
+    form, _ = assessment
+    rows = form.locator('fieldset.components .components_table tbody tr')
+    rows.nth(1).locator('button.add').click()
+    page.fill('#components-2-name', 'Projects')
+    page.fill('#components-2-task_count', '0')
+    page.fill('#components-0-weight', '30')
+    page.fill('#components-1-weight', '50')
+    page.fill('#components-2-weight', '20')
+    expect(form.locator('fieldset.components tfoot .weight_total')).to_have_attribute(
+        'data-status', 'valid')
+    weight = page.locator('#components-2-weight')
+    expect(weight).to_have_js_property('validationMessage',
+        'A component without assessment tasks must weigh nothing.')
+    expect(form.locator('.actions [type="submit"]')).to_be_disabled()
+    page.fill('#components-2-task_count', '2')
+    expect(weight).to_have_js_property('validationMessage', '')
+    page.fill('#components-2-weight', '10')
+    expect(weight).to_have_js_property('validationMessage',
+        'The weights of the components must sum 100%.')
+    rows.nth(2).locator('button.add').click()
+    expect(weight).to_have_js_property('validationMessage', '')
+
+def test_copy_of_a_locked_rubric(page: Page, assessment, student):
+    """ A rubric that graded tasks shows its criteria read only with Copy, which adds an editable
+    copy after it, without name """
+    form, section_id = assessment
+    support.enroll(app, student, section_id)
+    add_rubric_component(section_id)
+    rubric_id = labs(section_id)[1][0]
+    page.goto(f'/section/{section_id}/student/{student.id}#others')
+    criterion(page, 1, 0).select_option('3')
+    expect(page.locator('#task_save_status')).to_have_text('Saved')
+    page.goto(f'/section/{section_id}#assessment')
+    locked = form.locator(f'fieldset.rubric[data-ref="r{rubric_id}"]')
+    expect(locked).to_have_attribute('data-locked', '')
+    expect(locked.locator('#rubrics-0-criteria-0-weight')).to_be_disabled()
+    expect(page.locator('#components-2-breakdown')).to_be_disabled()
+    locked.locator('legend .copy').click()
+    copy = form.locator('fieldset.rubric[data-ref="rn1"]')
+    expect(copy.locator('#rubrics-1-name')).to_be_focused()
+    expect(copy.locator('#rubrics-1-name')).to_have_value('')
+    expect(copy.locator('#rubrics-1-criteria-0-weight')).to_be_enabled()
+    expect(copy.locator('.locked_note')).to_have_count(0)
+    expect(page.locator('#components-2-breakdown')).to_have_value(f'r{rubric_id}')
+
+def criterion(page: Page, task: int, index: int) -> Locator:
+    """ Return the field of the criterion of the given index of the task of the given number """
+    return page.locator(f'#others tr.task[data-task="{task}"] [name="criterion"]').nth(index)
+
+def test_grade_with_a_rubric(page: Page, professor, student, course_repo):
+    """ The professor chooses the level of each criterion of a task, which saves itself, and the
+    score and the grade of the component follow; the rubric shows its descriptors """
+    assert course_repo
+    section_id = support.add_section(app)
+    support.enroll(app, student, section_id)
+    add_rubric_component(section_id)
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}/student/{student.id}#others')
+    row = page.locator('#others tr.task[data-task="1"]')
+    criterion(page, 1, 0).select_option('3')
+    expect(page.locator('#task_save_status')).to_have_text('Saved')
+    expect(row.locator('td.score')).to_have_text('30')
+    criterion(page, 1, 1).select_option('2')
+    expect(row.locator('td.score')).to_have_text('56.67')
+    expect(page.locator('#others tfoot .grade')).to_have_text('18.89%')
+    page.reload()
+    expect(criterion(page, 1, 1)).to_have_value('2')
+    details = page.locator('#others details.rubric')
+    details.locator('summary').click()
+    expect(details).to_contain_text('Little help descriptor')
+
+def test_grade_with_a_continuous_scale(page: Page, professor, student, course_repo):
+    """ The professor types the value of each criterion in a continuous scale, and its level shows
+    after it """
+    assert course_repo
+    section_id = support.add_section(app)
+    support.enroll(app, student, section_id)
+    add_rubric_component(section_id, CONTINUOUS, BANDS, [{ 'name': 'Grade', 'weight': 100 }])
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}/student/{student.id}#others')
+    field = criterion(page, 2, 0)
+    field.fill('75')
+    field.press('Tab')
+    expect(page.locator('#task_save_status')).to_have_text('Saved')
+    row = page.locator('#others tr.task[data-task="2"]')
+    expect(row.locator('td.criterion .level')).to_have_text('Good')
+    expect(row.locator('td.score')).to_have_text('75')

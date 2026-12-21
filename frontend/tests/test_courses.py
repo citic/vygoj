@@ -639,12 +639,14 @@ def test_apply_an_assessment_scheme(teaching, log_events):
     assert scheme_id_after == scheme_id and ids[:2] == components and len(ids) == 3
     assert values['components'][1:] == [
         { 'component_id': components[1], 'kind': 'concepts', 'task_count': None, 'counted': None,
-            'name': None, 'description': 'Oral', 'weight': 50, 'breakdown_id': None },
+            'name': None, 'description': 'Oral', 'weight': 50, 'breakdown_id': None,
+            'rubric_id': None },
         { 'component_id': ids[2], 'kind': 'tasks', 'task_count': 5, 'counted': 4,
             'name': 'Quizzes', 'description': 'Short quizzes', 'weight': 20,
-            'breakdown_id': None }]
+            'breakdown_id': None, 'rubric_id': None }]
     assert log_events('assessment_apply')[0]['data'] == { 'section_id': section_id,
-        'before': [before], 'after': [values] }
+        'before': { 'schemes': [before], 'rubrics': [], 'scales': [] },
+        'after': { 'schemes': [values], 'rubrics': [], 'scales': [] } }
     # The row of the component moves below a new one, and keeps its id
     apply_assessment(teaching, section_id, task_row(2, 'Project', 1, 10),
         task_row(3, 'Tests', 5, 10, component_id=ids[2]), **{ 'components-0-weight': '30',

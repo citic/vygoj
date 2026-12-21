@@ -1,27 +1,34 @@
 """ The grades of the assessment tasks of the components of tasks of the assessment scheme of a
 section (#229, courses/assessment_scheme.py): a score from 0 to 100 for each task of each student,
-with notes for the student, which the professor of the section types in the Others tab of the page
-of the student (courses/section_student.py), and the student reads in the Others tab of the course
-page (courses/student_tasks.py). The grade of a component is the average of the best tasks that
-count of each student, a task without score counting 0 (best_tasks()). A scheme with a name may be
-used by sections of several courses, so a grade has the course and the code of its section. See
-"Assessment schemes" in design/readme.adoc """
+with notes for the student and for the professor, which the professor of the section types in the
+Others tab of the page of the student (courses/section_student.py), and the student reads, without
+the notes for the professor, in the Others tab of the course page (courses/student_tasks.py). The
+grade of a component is the average of the best tasks that count of each student, a task without
+score counting 0 (best_tasks()). A scheme with a name may be used by sections of several courses,
+so a grade has the course and the code of its section. See "Assessment schemes" in
+design/readme.adoc """
 import datetime
 import math
 
 from courses.assessment_scheme import MAX_TASKS
-from courses.concept_assessment import MAX_NOTES_LENGTH, now
+from courses.concept_assessment import MAX_NOTES_LENGTH, NOTE_FIELDS, now
 from db import db
 
 # Highest score of a task, a percentage, and the decimals that it keeps
 MAX_SCORE = 100
 SCORE_DECIMALS = 2
-# Fields of the grade of a task that the professor changes
-TASK_FIELDS = ('score', 'student_notes')
+# Most values of the criteria of a grade: MAX_CRITERIA of courses/rubric.py, which imports this
+# module
+MAX_CRITERION_VALUES = 10
+# Fields of the grade of a task that the professor changes: its score, or the values of the
+# criteria of its rubric, and its notes for the student and for the professor, as the ones of the
+# assessments of concepts
+TASK_FIELDS = ('score', 'criteria', *NOTE_FIELDS)
 
 class TaskGrade(db.Model):
     """ The grade of a task of a component of tasks for a student of a section: its score, empty
-    while the professor has only written notes, and the notes for the student """
+    while the professor has only written notes, and the notes for the student and for the
+    professor """
     __tablename__ = 'task_grades'
     __table_args__ = (
         # Its columns are too many for a name of the convention, which PostgreSQL would cut
@@ -30,6 +37,11 @@ class TaskGrade(db.Model):
         db.CheckConstraint(f'task_number BETWEEN 1 AND {MAX_TASKS}',
             name='task_grades_task_number_check'),
         db.CheckConstraint(f'score BETWEEN 0 AND {MAX_SCORE}', name='task_grades_score_check'),
+        # The values of the criteria of a rubric, from 0 to MAX_SCORE as the values of its scales
+        # (an element without value is NULL, which the comparisons with ALL let through)
+        db.CheckConstraint(f'cardinality(criterion_values) BETWEEN 1 AND {MAX_CRITERION_VALUES}'
+            f' AND 0 <= ALL (criterion_values) AND {MAX_SCORE} >= ALL (criterion_values)',
+            name='task_grades_criterion_values_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
     # The component of the task. Deleting it (its scheme, its course) deletes its grades, but the
@@ -43,10 +55,17 @@ class TaskGrade(db.Model):
     section_code = db.Column(db.String(10), nullable=False)
     # The task of the component, from 1 to its task_count
     task_number = db.Column(db.SmallInteger, nullable=False)
-    # Its score, a percentage with SCORE_DECIMALS, or None while it has only notes
+    # Its score, a percentage with SCORE_DECIMALS, or None while it has only notes. With a
+    # rubric, the server computes it from the values of the criteria (Rubric.score())
     score = db.Column(db.Float)
-    # Notes for the student, who reads them in the course page
+    # The value of each criterion of the rubric of the component, in their order (None for a
+    # criterion without value), or None for a direct grade or a rubric without values. The
+    # criteria of a rubric that graded a task never change, so the score stays its grade
+    criterion_values = db.Column(db.ARRAY(db.Float))
+    # Notes for the student, who reads them in the course page, and for the professor, which only
+    # the professor reads
     student_notes = db.Column(db.String(MAX_NOTES_LENGTH), nullable=False, default='')
+    professor_notes = db.Column(db.String(MAX_NOTES_LENGTH), nullable=False, default='')
     # The professor who changed it last (None after their user is deleted), and when
     grader_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'))
     updated = db.Column(db.DateTime(timezone=True), nullable=False)
@@ -97,7 +116,8 @@ class TaskGrade(db.Model):
     @staticmethod
     def graded():
         """ Return the condition of the grades that the professor wrote: a score or notes """
-        return db.or_(TaskGrade.score.is_not(None), TaskGrade.student_notes != '')
+        return db.or_(TaskGrade.score.is_not(None), TaskGrade.student_notes != '',
+            TaskGrade.professor_notes != '')
 
     def change(self, fields: dict, grader_id: int) -> list:
         """ Change the grade to the given fields (check_task_fields()), by the professor of the
@@ -110,32 +130,59 @@ class TaskGrade(db.Model):
             self.updated = now()
         return changed
 
-    def view(self) -> dict:
-        """ Return the grade for the pages: its score, its notes for the student, and the time of
-        its last change, which the pages show in the time zone of the browser, or in UTC without
-        scripts """
+    def view(self, notes: tuple) -> dict:
+        """ Return the grade for the pages: its score, the given notes (the ones for the student
+        in the course page, and for the professor too in their pages), and the time of its last
+        change, which the pages show in the time zone of the browser, or in UTC without scripts """
         updated = self.updated.astimezone(datetime.timezone.utc)
-        return { 'score': self.score, 'student_notes': self.student_notes,
+        return { 'score': self.score, **{ field: getattr(self, field) for field in notes },
             'time': self.updated.isoformat(), 'utc': updated.strftime('%Y-%m-%d %H:%M UTC') }
 
 def check_task_fields(body) -> dict:
     """ Return the fields of the grade of a task in the JSON body of a request (unchecked), an
     object with some of TASK_FIELDS: the score, a number from 0 to MAX_SCORE rounded to
-    SCORE_DECIMALS, or None to clear it, and the notes for the student, a text of up to
+    SCORE_DECIMALS, or None to clear it, the values of the criteria of a rubric (criteria, a list
+    of at most MAX_CRITERION_VALUES numbers or None, which component_fields() checks with the
+    rubric), and the notes for the student and for the professor, texts of up to
     MAX_NOTES_LENGTH characters. Raise ValueError if it is not such an object, or it has none """
     if not isinstance(body, dict) or not body or not set(body) <= set(TASK_FIELDS):
         raise ValueError('not fields of the grade of a task')
     fields = dict(body)
+    criteria = fields.get('criteria', [])
+    if not isinstance(criteria, list) or len(criteria) > MAX_CRITERION_VALUES:
+        raise ValueError('invalid criteria')
     score = fields.get('score')
     if 'score' in fields and score is not None:
         if (not isinstance(score, (int, float)) or isinstance(score, bool)
                 or not math.isfinite(score) or not 0 <= score <= MAX_SCORE):
             raise ValueError('invalid score')
         fields['score'] = round(float(score), SCORE_DECIMALS)
-    notes = fields.get('student_notes', '')
-    # PostgreSQL does not keep the NUL character in texts
-    if not isinstance(notes, str) or len(notes) > MAX_NOTES_LENGTH or '\0' in notes:
-        raise ValueError('invalid student_notes')
+    for field in NOTE_FIELDS:
+        notes = fields.get(field, '')
+        # PostgreSQL does not keep the NUL character in texts
+        if not isinstance(notes, str) or len(notes) > MAX_NOTES_LENGTH or '\0' in notes:
+            raise ValueError(f'invalid {field}')
+    return fields
+
+def component_fields(component, fields: dict) -> dict:
+    """ Return the fields of a change of the grade of a task of the component (check_task_fields())
+    to store: a score for a direct grade, or else the values of the criteria of its rubric, each
+    one checked by its scale (Rubric.check_values()), None if none has a value, and the score
+    that they give (Rubric.score()). Raise ValueError for a score of a task with a rubric, or for
+    values of criteria without one """
+    fields = dict(fields)
+    rubric = component.rubric
+    if rubric is None:
+        if 'criteria' in fields:
+            raise ValueError('values of criteria without a rubric')
+        return fields
+    if 'score' in fields:
+        raise ValueError('the rubric gives the score')
+    if 'criteria' in fields:
+        values = rubric.check_values(fields.pop('criteria'))
+        fields['criterion_values'] = values if any(value is not None for value in values) \
+            else None
+        fields['score'] = rubric.score(values)
     return fields
 
 def best_tasks(scores: dict, task_count: int, counted: int | None) -> tuple:

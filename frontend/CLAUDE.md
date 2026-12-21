@@ -95,8 +95,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     position, kind, weight, and description of each component of the grade, at most
     `MAX_COMPONENTS`: the activities and concepts of the catalog first in the scheme of a
     section, then the components that the professor adds, with their name: components of
-    assessment tasks, with their number of tasks and how many count, whose grades are in
-    `task_grade.py`, and components of a scheme, broken down by a nested scheme, `breakdown_id`);
+    assessment tasks, with their number of tasks and how many count, graded with a score each or
+    with a rubric (`rubric_id`, `rubric.py`), whose grades are in `task_grade.py`, and components
+    of a scheme, broken down by a nested scheme, `breakdown_id`);
     `walk()` gives the schemes of its tree, at most `MAX_DEPTH` levels; grades and achievements
     are computed from it each time, so a change applies to every section that uses it at once
     (#229, see "Assessment schemes" in `design/readme.adoc`).
@@ -107,6 +108,21 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     section, `sections_using()`, `available_schemes()`, the schemes with a name of the courses of
     a professor, `name_taken()`, and `remove_unused()`, which deletes the schemes without name of
     a section that a change left unused.
+  - `rubric.py`: the rubrics that grade the tasks of components of tasks by criteria (#229):
+    `Rubric` (`rubrics` table) and its `RubricCriterion` rows (`rubric_criteria`: name,
+    description, weight, and scale, at most `MAX_CRITERIA`), whose `score()` sums the weights of
+    the criteria × the fractions of their values, and `Scale` (`scales`), discrete or continuous,
+    and its `ScaleLevel` rows (`scale_levels`: name, value, and descriptor, `MIN_LEVELS` to
+    `MAX_LEVELS`), which check the values of the criteria (`check_value()`) and give their levels
+    (`level_of()`); owned by the course and section that made them, with optional names unique
+    without regard to case, as schemes (`available_items()`, `item_name_taken()`,
+    `remove_unused_items()`), and locked once they graded a task (`used_ids()`): only their names
+    and descriptions change then (see "Assessment schemes" in `design/readme.adoc`).
+  - `rubric_form.py`: the rubrics and scales of the form of the schemes (`rubrics` and `scales`
+    of `AssessmentForm`, by their refs: `r<id>` or `rn<k>`, `l<id>` or `ln<k>`): `RubricItems`
+    checks them (ownership, rows, weights, values, names, and locks) and stores them, and
+    `RubricFieldsets` gives their fieldsets as the page shows them, after the schemes, with the
+    options of the breakdowns and of the scales of the criteria.
   - `assessment_form.py`: `AssessmentForm`, the form of the schemes of the tree of the scheme of
     a section in the Assessment tab of the settings of its page
     (`templates/section_assessment.html`): the scheme of the section and its nested schemes
@@ -122,7 +138,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     not removed, nor change their breakdown, nor lose their graded tasks, nor count fewer of their
     best ones, nor leave the tree of a section with their grades (`check_grades()`);
     `SchemeFieldsets`, the schemes as the page shows them, in the order of the tree, read only the
-    ones of other sections, with the options of the breakdowns and the components with grades;
+    ones of other sections, with the options of the breakdowns and the components with grades,
+    and the rubrics and scales of the tree (`rubric_form.py`);
     `choosable_roots()` and `choose_scheme()`, the schemes with a name that a section may use
     instead of its own; and the number of tasks of the components of the catalog in the course
     (`course_counts()`, `catalog_counts()`).
@@ -132,12 +149,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`templates/section.html`), with the progress of its students in the activities, in the
     concepts, and in the tasks of the other components of its scheme, and its settings in tabs,
     the settings with two tabs of their own: General, the form of the section, and Assessment, the
-    form of its schemes (`apply_assessment()`,
-    `POST /section/<id>/assessment`, logged as `assessment_apply`, with a warning of the other
-    sections that use the changed schemes), the scheme with a name that the URL shows read only
-    (`?scheme=<id>`), which the section uses with `use_scheme()`
-    (`POST /section/<id>/assessment/use`), and the check of the names of the schemes while the
-    professor types them (`GET /section/<id>/assessment/name`)
+    form of its schemes (`apply_assessment()`, `POST /section/<id>/assessment`, logged as
+    `assessment_apply`, with a warning of the other sections that use the changed schemes,
+    rubrics, and scales), the scheme with a name that the URL shows read only (`?scheme=<id>`),
+    which the section uses with `use_scheme()` (`POST /section/<id>/assessment/use`), and the
+    check of the names of the schemes, rubrics, and scales while the professor types them
+    (`GET /section/<id>/assessment/name`, by the kind of their ref)
     (`static/js/section/section-page.js`, `section.js`, and `assessment.js`; the fields of the
     code of a section with students are read only), the update
     of a section to the last pull, confirmed first when the changes of its pages affect answers of
@@ -182,17 +199,21 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `task_grade.py`: the grades of the tasks of the components of tasks of the assessment scheme
     of a section (#229): `TaskGrade` (`task_grades` table: a row per task of a component of a
     student, in the course and the code of their section, with its score, 0 to 100 or none, the
-    notes for the student, the professor who changed it last, kept as null after their user is
-    deleted, and when), `best_tasks()`, the grade of a component, the average of the best tasks
-    that count of a student, a task without score counting 0, and the ones that do not count, and
+    values of the criteria of the rubric of its component, if any (`criterion_values`, from which
+    `component_fields()` computes the score), the notes for the student and for the professor,
+    the professor who changed it last, kept as null after their user is deleted, and when),
+    `best_tasks()`, the grade of a component, the average of the best tasks that count of a
+    student, a task without score counting 0, and the ones that do not count, and
     `check_task_fields()`, the fields of a change, checked.
   - `student_tasks.py`: `StudentTasks`, the components of tasks of the tree of the scheme of a
     section with the grades of a student, read only: the rows of their tables (`table()`), the
     components of a nested scheme inside the component that it breaks down, with the state of
     each component (its grade and the tasks that do not count; the grade of a component of a
-    scheme weighs the ones of its breakdown, `component_grade()`), which the Others tab of the
-    course page shows (`templates/task_macros.html`), and their grades for the grade of the
-    student in the section (`component_grades()`).
+    scheme weighs the ones of its breakdown, `component_grade()`), and the rubric of a component
+    with its criteria, scales, and descriptors, with the values and levels of the criteria of each
+    task (`rubric_view()`, `criteria_view()`), which the Others tab of the course page shows
+    (`templates/task_macros.html`), and their grades for the grade of the student in the section
+    (`component_grades()`).
   - `section_student.py`: `EditableConcepts` (`StudentConcepts` with the notes for the professor
     and the state of the lock), `EditableTasks` (`StudentTasks` that the professor changes:
     `POST .../task/<component_id>/<number>`, the `task_grade` event, without the text of the
@@ -359,6 +380,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     student for the review of their professor.
 - `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
+  `strip()` and `none_if_empty()` are filters of their fields.
 - `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements and pages) with
   `nh3` (allow lists of tags, attributes, CSS properties, and URL schemes; only videos of the
   content folder). It rewrites relative URLs to the files route of the content.

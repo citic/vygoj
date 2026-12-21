@@ -67,6 +67,10 @@ def test_grades_of_tasks(page: Page, panel: Locator):
     expect(page.locator('#task_save_status')).to_have_text('Not saved')
     notes.press('Tab')
     expect(page.locator('#task_save_status')).to_have_text('Saved')
+    private = task(panel, 2).locator('[name="professor_notes"]')
+    private.fill('Asked for help')
+    private.press('Tab')
+    expect(page.locator('#task_save_status')).to_have_text('Saved')
     field = task(panel, 3).locator('[name="score"]')
     field.fill('101')
     field.press('Tab')
@@ -77,6 +81,7 @@ def test_grades_of_tasks(page: Page, panel: Locator):
     page.reload()
     expect(panel).to_be_visible()
     expect(notes).to_have_value('Late')
+    expect(private).to_have_value('Asked for help')
     expect(task(panel, 4).locator('[name="score"]')).to_have_value('90')
 
 def test_tasks_of_the_section(page: Page, panel: Locator, student):

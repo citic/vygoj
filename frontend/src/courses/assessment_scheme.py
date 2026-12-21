@@ -3,8 +3,9 @@ in the Assessment tab of the settings of the section (courses/assessment_form.py
 weigh the grade of a student in the section (courses/section_grade.py): the two of the catalog of
 the course, always the first ones, the progress in its activities and the grade of the concepts of
 its concept map, and the ones that the professor adds, each one a number of assessment tasks (e.g.
-14 quizzes) of which the best ones of each student may count, or a nested scheme that breaks it
-down (e.g. Projects in Project 1, 40%, and Project 2, 60%), whose components share its weight. Its
+14 quizzes) of which the best ones of each student may count, graded with a score each or with
+a rubric (courses/rubric.py), or a nested scheme that breaks it down (e.g. Projects in Project 1,
+40%, and Project 2, 60%), whose components share its weight. Its
 scale assesses the concepts (AssessmentScale of courses/concept_assessment.py): the points of each
 level, the weights of the dimensions, and the minutes without changes that close an assessment.
 Grades and achievements are computed from the scheme each time a page shows them, so a change
@@ -55,7 +56,7 @@ RUBRIC_FIELDS = DIMENSION_FIELDS + LEVEL_FIELDS
 SCALE_FIELDS = RUBRIC_FIELDS + ('lock_minutes',)
 # Fields of a component, as the form of the scheme and the activity log name them
 COMPONENT_FIELDS = ('component_id', 'kind', 'task_count', 'counted', 'name', 'description',
-    'weight', 'breakdown_id')
+    'weight', 'breakdown_id', 'rubric_id')
 
 class AssessmentScheme(db.Model):
     """ The assessment scheme of a section: the scale of the assessments of its concepts, and its
@@ -247,6 +248,9 @@ class AssessmentComponent(db.Model):
             ' weight = 0)', name='assessment_components_task_count_check'),
         db.CheckConstraint('counted BETWEEN 1 AND task_count',
             name='assessment_components_counted_check'),
+        # Only the tasks of a component of tasks take a rubric
+        db.CheckConstraint(f"rubric_id IS NULL OR kind = '{TASKS}'",
+            name='assessment_components_rubric_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
     scheme_id = db.Column(db.Integer, db.ForeignKey('assessment_schemes.id', ondelete='CASCADE'),
@@ -268,6 +272,10 @@ class AssessmentComponent(db.Model):
     # component uses it
     breakdown_id = db.Column(db.Integer, db.ForeignKey('assessment_schemes.id'), index=True)
     breakdown = db.relationship('AssessmentScheme', foreign_keys=[breakdown_id])
+    # A component of tasks: the rubric that grades each task (courses/rubric.py), which is not
+    # deleted while a component uses it, or None for a score from 0 to 100, its direct grade
+    rubric_id = db.Column(db.Integer, db.ForeignKey('rubrics.id'), index=True)
+    rubric = db.relationship('Rubric')
 
     def key(self) -> str:
         """ Return the key of the component in the grades of the pages: the kind of a component of
@@ -287,12 +295,14 @@ class AssessmentComponent(db.Model):
         the activity log """
         return { 'component_id': self.id, 'kind': self.kind, 'task_count': self.task_count,
             'counted': self.counted, 'name': self.name, 'description': self.description or '',
-            'weight': self.weight, 'breakdown_id': self.breakdown_id }
+            'weight': self.weight, 'breakdown_id': self.breakdown_id,
+            'rubric_id': self.rubric_id }
 
     def update(self, values: dict) -> None:
         """ Change the component to the given values (COMPONENT_FIELDS but its id, with the
-        breakdown scheme in place of its id), already checked: a component of the catalog takes
-        only its weight and description, and one that the professor added may change its kind """
+        breakdown scheme and the rubric in place of their ids), already checked: a component of
+        the catalog takes only its weight and description, and one that the professor added may
+        change its kind """
         self.weight = values['weight']
         self.description = values['description']
         if self.kind in ADDED_KINDS:
@@ -302,3 +312,4 @@ class AssessmentComponent(db.Model):
             self.task_count = None if scheme else values['task_count']
             self.counted = None if scheme else values['counted']
             self.breakdown = values['breakdown'] if scheme else None
+            self.rubric = None if scheme else values.get('rubric')
