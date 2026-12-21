@@ -1,8 +1,8 @@
 """ The database: the migrations of migrations/ build the schema of the models, both ways, with the
 names of their constraints, the data steps of their migrations (the grading schemes of the sections
-stored before them), and the data of users is deleted with them. The migrations run as make
-database runs them, in their own process (flask db), on a second temporary database. See
-"Database" and "Migrations" in design/readme.adoc """
+stored before them, which become assessment schemes), and the data of users is deleted with them.
+The migrations run as make database runs them, in their own process (flask db), on a second
+temporary database. See "Database" and "Migrations" in design/readme.adoc """
 import os
 import subprocess
 import sys
@@ -58,13 +58,12 @@ def test_migrations_both_ways(empty_database):
 
 # Revision before the grading schemes of the sections, whose migration gives each section one
 BEFORE_GRADING_SCHEMES = '555adfa0d94a'
+# Revision before the assessment schemes, whose migration renames the grading schemes
+BEFORE_ASSESSMENT_SCHEMES = '72f1a5ab3231'
 
-def test_sections_get_a_grading_scheme(empty_database):
-    """ The migration of the grading schemes gives each section stored before a scheme of its own,
-    with the defaults that the pages used, and its downgrade drops them """
-    flask_db, engine = empty_database
-    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
-    assert process.returncode == 0, process.stderr
+def add_sections(engine) -> int:
+    """ Add a professor, a repo of courses, a course, and two sections of it, as the revision
+    BEFORE_GRADING_SCHEMES stores them. Return the id of the course """
     with engine.begin() as connection:
         user_id = connection.scalar(sqlalchemy.text("INSERT INTO users (username, fullname,"
             " roles, status, color_scheme, font, language) VALUES ('prof', 'Prof',"
@@ -80,7 +79,16 @@ def test_sections_get_a_grading_scheme(empty_database):
             " currency, commit, created_at) VALUES (:course_id, 'semester', 2026, 'II', '', '',"
             " :number, 'regular', true, false, 0, 'USD', 'abc', now())"),
             [{ 'course_id': course_id, 'number': number } for number in (1, 2)])
-    process = flask_db('upgrade')
+    return course_id
+
+def test_sections_get_a_grading_scheme(empty_database):
+    """ The migration of the grading schemes gives each section stored before a scheme of its own,
+    with the defaults that the pages used, and its downgrade drops them """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    course_id = add_sections(engine)
+    process = flask_db('upgrade', BEFORE_ASSESSMENT_SCHEMES)
     assert process.returncode == 0, process.stderr
     with engine.connect() as connection:
         schemes = connection.execute(sqlalchemy.text("SELECT schemes.course_id,"
@@ -95,6 +103,43 @@ def test_sections_get_a_grading_scheme(empty_database):
     process = flask_db('downgrade', BEFORE_GRADING_SCHEMES)
     assert process.returncode == 0, process.stderr
     assert not { 'grading_schemes', 'grading_components' } & tables(engine)
+
+def test_grading_schemes_become_assessment_schemes(empty_database):
+    """ The migration of the assessment schemes renames the grading schemes, their components,
+    their sequences, and their constraints, keeping their rows as the components of the catalog,
+    with an empty description; its downgrade removes the components of tasks and renames them
+    back """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    assert not { 'grading_schemes', 'grading_components' } & tables(engine)
+    with engine.begin() as connection:
+        rows = connection.execute(sqlalchemy.text("SELECT components.scheme_id, kind, weight,"
+            " description, name FROM course_sections JOIN assessment_components AS components"
+            " ON components.scheme_id = course_sections.assessment_scheme_id"
+            " ORDER BY components.scheme_id, position")).all()
+        assert [row[1:] for row in rows] == [('activities', 40, '', None),
+            ('concepts', 60, '', None)] * 2
+        connection.execute(sqlalchemy.text("INSERT INTO assessment_components (scheme_id,"
+            " position, kind, weight, name, task_count) VALUES (:scheme_id, 2, 'tasks', 0,"
+            " 'Quizzes', 3)"), { 'scheme_id': rows[0][0] })
+    inspector = sqlalchemy.inspect(engine)
+    checks = { check['name'] for check in inspector.get_check_constraints('assessment_components') }
+    assert { 'assessment_components_kind_check', 'assessment_components_task_count_check',
+        'assessment_components_counted_check', 'assessment_components_weight_check' } <= checks
+    assert inspector.get_pk_constraint('assessment_schemes')['name'] == 'assessment_schemes_pkey'
+    assert [key['name'] for key in inspector.get_foreign_keys('course_sections')
+        if key['referred_table'] == 'assessment_schemes'] == [
+        'course_sections_assessment_scheme_id_fkey']
+    assert inspector.has_sequence('assessment_components_id_seq')
+    process = flask_db('downgrade', BEFORE_ASSESSMENT_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalar(sqlalchemy.text("SELECT array_agg(kind ORDER BY id)"
+            " FROM grading_components")) == ['activities', 'concepts'] * 2
 
 def test_upgrade_of_an_updated_database(empty_database):
     """ A database that is up to date does not change """

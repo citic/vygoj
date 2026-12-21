@@ -1,0 +1,128 @@
+{#- The form of the assessment scheme of a section (assessment_form.py), in the Assessment tab of
+    the settings of its page (section.html, which includes it): its components in a table, the
+    two of the catalog first, whose numbers of assessment tasks come from the version of the
+    course of the section, and the components of tasks that the professor adds with the (+) of a
+    row, below it, and removes with its (−), and the scale of the assessments of the concepts,
+    only in a course with concepts. static/js/section/assessment.js adds and removes the rows (a
+    copy of the template, with __index__ in place of the position of the row), numbers them,
+    sums the tasks and the weights, which must be 100, hides the scale while the concepts weigh
+    nothing, and enables Apply while the form is valid and changed #}
+{%- import 'macros.html' as macros %}
+{%- import 'concept_macros.html' as concept_macros with context %}
+{%- set form = it.assessment %}
+
+{#- Errors of a field, below it #}
+{%- macro field_errors(field) %}
+{%- for error in field.errors %}
+              <small class="field_error">{{ error }}</small>
+{%- endfor %}
+{%- endmacro %}
+
+{#- A row of the table of the components: a component of the catalog (activities or concepts),
+    named in the language of the user, with the number of its tasks in the course, or a component
+    of tasks, all of whose fields the professor fills. number is its position, from 1. Each field
+    is named by the header of its column #}
+{%- macro component_row(row, kind, number) %}
+{%- set tasks = kind == 'tasks' %}
+{%- set count = form.counts.get(kind) %}
+            <tr class="component" data-kind="{{ kind }}"{% if not tasks and count is not none %} data-count="{{ count }}"{% endif %}>
+              <th scope="row" class="number"><span class="position">{{ number }}</span>
+{%- if kind != 'activities' %} <button type="button" class="add small quiet confirm material-symbols-outlined" title="{{ _('Add a component below') }}" aria-label="{{ _('Add a component below') }}" hidden>add</button>{% endif %}
+{%- if tasks %} <button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('Remove the component') }}" aria-label="{{ _('Remove the component') }}" hidden>remove</button>{{ row.component_id() }}{% endif %}</th>
+              <td class="task_count">
+{%- if tasks %}{{ row.task_count(min=0, max=100, step=1, inputmode='numeric', required=True, **{'aria-label': _('Tasks'), 'aria-invalid': 'true' if row.task_count.errors else false}) }}{{ field_errors(row.task_count) }}
+{%- else %}{{ '—' if count is none else count }}{% endif %}</td>
+              <td class="counted">
+{%- if tasks %}{{ row.counted(min=1, max=100, step=1, inputmode='numeric', **{'aria-label': _('Counted'), 'aria-invalid': 'true' if row.counted.errors else false}) }}{{ field_errors(row.counted) }}{% endif %}</td>
+              <td class="name">
+{%- if tasks %}{{ row.name(maxlength=60, required=True, placeholder=_('e.g. Quizzes'), **{'aria-label': _('Component'), 'aria-invalid': 'true' if row.name.errors else false}) }}{{ field_errors(row.name) }}
+{%- else %}{{ concept_macros.component_names[kind] }}{% endif %}</td>
+              <td class="description">{{ row.description(rows=1, maxlength=1000, **{'aria-label': _('Description'), 'aria-invalid': 'true' if row.description.errors else false}) }}{{ field_errors(row.description) }}</td>
+              <td class="weight">{{ row.weight(min=0, max=100, step=1, inputmode='numeric', required=True, **{'aria-label': _('Weight'), 'aria-invalid': 'true' if row.weight.errors else false}) }} <span class="unit">%</span>{{ field_errors(row.weight) }}</td>
+            </tr>
+{%- endmacro %}
+
+{#- Fields of integers of the scale of the concepts, side by side, each with its unit after it, if
+    any, and the title of its label, if any (titles, in the order of the fields) #}
+{%- macro number_fields(fields, maximum, unit='', titles=none) %}
+            <ul class="number_fields">
+{%- for field in fields %}
+              <li class="{{ field.name }}">
+                {{ field.label(title=titles[loop.index0] if titles else false) }}
+                {{ field(min=0, max=maximum, step=1, inputmode='numeric', required=True, **{'aria-invalid': 'true' if field.errors else false}) }}{% if unit %} <span class="unit">{{ unit }}</span>{% endif %}
+{{- field_errors(field) }}
+              </li>
+{%- endfor %}
+            </ul>
+{%- endmacro %}
+
+{#- The sum of the weights of the fields, which assessment.js updates while the professor types, and
+    tells invalid (the error of data-error in the last field) when it is not 100 #}
+{%- macro weight_sum(fields) %}
+{%- set total = fields|map(attribute='data')|select('number')|sum %}
+            <p class="weight_sum">{{ _('Sum') }}: <output for="{{ fields|map(attribute='id')|join(' ') }}" data-error="{{ _('The weights must sum 100%%.') }}"{% if total != 100 %} data-status="invalid"{% endif %}>{{ total }}</output>%</p>
+{%- endmacro %}
+
+{%- set weights = form.components.entries|map(attribute='form.weight.data')|select('number')|list %}
+{%- set counts = form.counts.values()|select('number')|list + form.components.entries|map(attribute='form.task_count.data')|select('number')|list %}
+        <form method="post" id="assessment_form" class="assessment_form" action="{{ url_for('apply_assessment', section_id=it.section.id, _anchor='assessment') }}" data-max-components="{{ form.components.max_entries }}">
+          {#- The form of the section has the token too, with the id of WTForms #}
+          {{ form.csrf_token(id='assessment_csrf_token') }}
+          <fieldset class="components">
+            <legend>{{ _('Assessment components') }}</legend>
+            <p class="hint">{{ _('Weight of each component in the grade of the students, as percentages. The activities and concepts come from the course; add the components that you grade, such as quizzes or projects, with the number of their assessment tasks and, if only the best ones of each student count, how many. Changes apply at once to every grade of the section.') }}</p>
+            <div class="table_frame">
+              <table class="components_table data_table">
+                <thead>
+                  <tr>
+                    <th scope="col" class="number">#</th>
+                    <th scope="col" class="task_count" title="{{ _('Number of assessment tasks') }}">{{ _('Tasks') }}</th>
+                    <th scope="col" class="counted" title="{{ _('Only the best tasks of each student count; empty: all of them') }}">{{ _('Counted') }}</th>
+                    <th scope="col" class="name">{{ _('Component') }}</th>
+                    <th scope="col" class="description">{{ _('Description') }}</th>
+                    <th scope="col" class="weight">{{ _('Weight') }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+{%- for entry in form.components %}
+{{- component_row(entry.form, form.kinds()[loop.index0], loop.index) }}
+{%- endfor %}
+                </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row" class="number">{{ _('Total') }}</th>
+                    <td class="task_count"><output id="task_total">{{ counts|sum }}</output></td>
+                    <td class="errors" colspan="3">
+{%- for error in form.form_errors %}
+                      <small class="field_error">{{ error }}</small>
+{%- endfor %}</td>
+                    <td class="weight"><output id="weight_total" data-error="{{ _('The weights of the components must sum %(total)d%%.', total=100) }}" data-empty-error="{{ _('A component without assessment tasks must weigh nothing.') }}"{% if weights|sum != 100 %} data-status="invalid"{% endif %}>{{ weights|sum }}</output>%</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <template id="component_template">
+{{- component_row(form.blank_row(), 'tasks', '') }}
+            </template>
+          </fieldset>
+{%- if form.concepts_shown() %}
+{%- set dimension_fields = [form.explains_weight, form.applies_weight, form.transfers_weight] %}
+          {#- Hidden and disabled by assessment.js while the concepts weigh nothing, so the server
+              keeps the scale as it is #}
+          <fieldset class="concept_scale">
+            <legend>{{ _('Assessment of concepts') }}</legend>
+{%- if form.rubric_locked %}
+            <p class="locked_note">{{ _('The section has assessed concepts, so the weights of the dimensions and the points of the levels cannot change anymore.') }}</p>
+{%- endif %}
+            <p class="hint">{{ _('Weight of each dimension in the achievement of a concept, as percentages.') }}</p>
+{{- number_fields(dimension_fields, 100, '%', concept_macros.dimension_hints.values()|list) }}
+{{- weight_sum(dimension_fields) }}
+            <p class="hint">{{ _('Points of each level that you type: the achievement of a dimension is the share of the points of the top level that its level has. They never go down from a level to the next one.') }}</p>
+{{- number_fields([form.level0_points, form.level1_points, form.level2_points, form.level3_points], 100, titles=concept_macros.level_names) }}
+            {{ macros.form_field(form.lock_minutes, _('An assessment closes after these minutes without changes. More minutes open again the recent ones.'), min=1, max=1440, required=True) }}
+          </fieldset>
+{%- endif %}
+          <p class="actions">
+            {{ form.apply(class="button confirm") }}
+          </p>
+        </form>

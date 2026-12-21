@@ -4,7 +4,8 @@ achievement of a concept, which counts the last level of each dimension, and the
 concepts of a student; the grade of a student in a section (src/courses/section_grade.py); the
 page of a student with the concepts of the sample course and the grade of the student, who may
 open it, the saves of its levels and notes, the lock of an assessment after its minutes without
-changes, the new assessments, the grading scheme of the section, how to assess in the side panel,
+changes, the new assessments, the assessment scheme of the section, whose rubric locks once it
+assessed concepts, how to assess in the side panel,
 and the activity log; the Concepts tab of the page of a section
 (src/courses/section_progress.py); and the Concepts tab of the course page, read only
 (src/courses/student_concepts.py). The pages in a browser are in browser/test_concept_assessment.py
@@ -109,12 +110,17 @@ def test_summary_of_a_grade():
     assert grade_summary({ 'activities': 0, 'concepts': 80 },
         { 'activities': False, 'concepts': True }, (('activities', 100), ('concepts', 0))) == {
         'value': 0, **unattempted, 'components': { 'activities': unattempted },
-        'weights': { 'activities': '100' } }
+        'weights': { 'activities': '100' }, 'names': {} }
     summary = grade_summary({ 'activities': 50, 'concepts': 80 },
         { 'activities': True, 'concepts': True }, (('activities', 30), ('concepts', 70)))
     assert (summary['text'], summary['weights']) == ('71', { 'activities': '30', 'concepts': '70' })
 
 # Page of a student --------------------------------------------------------------------------------
+
+def component_grades(response, key: str) -> list:
+    """ Return the grades of the component of the given key in the grade of the student of the
+    page, as texts """
+    return re.findall(rf'<dd data-component="?{key}"?[^>]*>([^<]*)', response.text)
 
 @pytest.fixture(name='student_page')
 def fixture_student_page(client, professor, student, course_repo) -> str:
@@ -171,8 +177,8 @@ def test_page_of_a_student(client, student_page, student, log_events):
     assert re.search(r'<data value="?0"? data-grade-level="?unattempted"?>0%</data>', response.text)
     assert re.search(r'title="Grade in the section, which weighs Activities 40%, Concepts 60%"',
         response.text)
-    assert support.cells(response, 'activities', 'dd') == ['0%']
-    assert support.cells(response, 'concepts', 'dd') == ['0%']
+    assert component_grades(response, 'activities') == ['0%']
+    assert component_grades(response, 'concepts') == ['0%']
     assert re.search(r'<details class="?definition"?><summary title="Adds two numbers"><span '
         r'class="?concept_name"?>Addition</span></summary><p>Adds two numbers(</p>)?</details>',
         response.text)
@@ -220,7 +226,7 @@ def test_saves_of_an_assessment(client, student_page, student, log_events):
         'components': {
         'activities': { 'text': '0', 'level': 'unattempted' },
         'concepts': { 'text': '8', 'level': 'failed' } },
-        'weights': { 'activities': '40', 'concepts': '60' } }
+        'weights': { 'activities': '40', 'concepts': '60' }, 'names': {} }
     answer = client.post_json(url, { 'applies': 2, 'student_notes': 'Use examples' }).get_json()
     assert answer['state']['achievement']['text'] == '57'
     assert answer['state']['history'][-1]['student_notes'] == 'Use examples'
@@ -250,20 +256,24 @@ def test_grade_in_the_section(client, student_page, student):
         db.session.commit()
     response = client.get(student_page)
     assert re.search(r'<data value="?30"? data-grade-level="?failed"?>30%</data>', response.text)
-    assert support.cells(response, 'activities', 'dd') == ['75%']
+    assert component_grades(response, 'activities') == ['75%']
     answer = client.post_json(f'{student_page}/concept/addition', { 'explains': 3 }).get_json()
     assert (answer['grade']['text'], answer['grade']['components']['concepts']['text']) == (
         '35', '8')
 
-def set_scheme(student_page: str, **values):
-    """ Change the given fields of the grading scheme of the section of the page of a student """
+def set_scheme(student_page: str, weights: dict = None, **values):
+    """ Change the given fields of the assessment scheme of the section of the page of a student,
+    and the weights of its components of the catalog ({kind: weight}) """
     with app.app_context():
-        scheme = db.session.get(CourseSection, int(student_page.split('/')[2])).grading_scheme
-        scheme.update({ **scheme.values(), **values })
+        scheme = db.session.get(CourseSection, int(student_page.split('/')[2])).assessment_scheme
+        current = scheme.values()
+        components = [{ **row, 'weight': (weights or {}).get(row['kind'], row['weight']) }
+            for row in current['components']]
+        scheme.update({ **current, **values, 'components': components })
         db.session.commit()
 
-def test_grading_scheme_of_the_section(client, student_page):
-    """ The grading scheme of the section chooses the points of the levels and the weights of the
+def test_assessment_scheme_of_the_section(client, student_page):
+    """ The assessment scheme of the section chooses the points of the levels and the weights of the
     dimensions in the achievement of a concept, in the page of the student and in the Concepts tab
     of the page of the section, the weights of the components of the grade, and the minutes that
     close an assessment, also for the assessments recorded before it changed: more minutes open
@@ -271,14 +281,14 @@ def test_grading_scheme_of_the_section(client, student_page):
     url = f'{student_page}/concept/addition'
     answer = client.post_json(url, { 'explains': 2, 'applies': 3 }).get_json()
     assert answer['state']['achievement']['text'] == '60'
-    set_scheme(student_page, level1_points=0, level2_points=1, level3_points=2,
-        explains_weight=50, applies_weight=50, transfers_weight=0, activities_weight=0,
-        concepts_weight=100)
+    set_scheme(student_page, { 'activities': 0, 'concepts': 100 }, level1_points=0,
+        level2_points=1, level3_points=2, explains_weight=50, applies_weight=50,
+        transfers_weight=0)
     response = client.get(student_page)
     assert page_state(response.text, 'addition')['achievement']['text'] == '75'
     # Addition weighs 1 of the 4 of the concepts of the map, and the activities weigh nothing
-    assert support.cells(response, 'concepts', 'dd') == ['19%']
-    assert support.cells(response, 'activities', 'dd') == []
+    assert component_grades(response, 'concepts') == ['19%']
+    assert component_grades(response, 'activities') == []
     section_page = client.get(student_page.split('/student/')[0])
     assert [row['grades'] for row in section_progress(section_page, 'concepts')['students']] == [
         { 'addition': 75 }]
@@ -290,11 +300,66 @@ def test_grading_scheme_of_the_section(client, student_page):
     state = page_state(client.get(student_page).text, 'addition')
     assert state['editable'] and 1790 < state['closes_in'] <= 1800
 
+def test_components_of_tasks_in_the_grade(client, student_page, student):
+    """ A component of tasks that the professor adds weighs in the grade of the student with its
+    name, at 0 while its tasks have no grades, in the page of the student and in the course page,
+    after the components of the catalog """
+    set_scheme(student_page, { 'activities': 30, 'concepts': 50 })
+    with app.app_context():
+        scheme = db.session.get(CourseSection, int(student_page.split('/')[2])).assessment_scheme
+        values = scheme.values()
+        values['components'].append({ 'component_id': None, 'kind': 'tasks', 'task_count': 4,
+            'counted': 3, 'name': 'Quizzes', 'description': '', 'weight': 20 })
+        scheme.update(values)
+        db.session.commit()
+    with app.app_context():
+        db.session.add(Progress(user_id=student.id, course=support.SAMPLE_COURSE,
+            section_code='2026b00001', evaluation='sum', grade=100))
+        db.session.commit()
+    response = client.get(student_page)
+    assert re.search(r'<dt>Quizzes <small class="?component_weight"?>\(20%\)</small>(</dt>)?'
+        r'<dd data-component="?tasks2"? data-grade-level="?unattempted"?>0%', response.text)
+    # 75% of the activities weigh 30%
+    assert re.search(r'<data value="?23"? data-grade-level="?failed"?>23%</data>', response.text)
+    client.login(student)
+    page = client.get(f'/course/{support.SAMPLE_COURSE}').text
+    assert re.search(r'<dd class="?component"? data-component="?tasks2"?>Quizzes \(20%\): '
+        r'<data value="?0"? data-grade-level="?unattempted"?>0%</data>', page)
+
+def assessment_form(client, student_page: str) -> str:
+    """ Return the form of the assessment scheme of the page of the section of the page of a
+    student """
+    page = client.get(student_page.split('/student/')[0]).text
+    return re.search(r'<form [^>]*id="?assessment_form.*?</form>', page, re.DOTALL)[0]
+
+def test_rubric_in_use(client, student_page):
+    """ Once the section assessed a concept with a level, the weights of the dimensions and the
+    points of the levels of its scheme are read only, and keep their values whatever a request
+    sends; the lock minutes and the weights of the components still change """
+    form = assessment_form(client, student_page)
+    assert not re.search(r'name="?level3_points"?[^>]* readonly', form)
+    client.post_json(f'{student_page}/concept/addition', { 'student_notes': 'Soon' })
+    assert 'readonly' not in assessment_form(client, student_page)
+    client.post_json(f'{student_page}/concept/addition', { 'explains': 2 })
+    form = assessment_form(client, student_page)
+    assert re.search(r'name="?level3_points"?[^>]* readonly', form)
+    assert 'The section has assessed concepts' in form
+    section_id = int(student_page.split('/')[2])
+    response = client.post(f'/section/{section_id}/assessment', data={
+        'components-0-weight': '20', 'components-1-weight': '80', 'explains_weight': '10',
+        'applies_weight': '10', 'transfers_weight': '10', 'level0_points': '0',
+        'level1_points': '9', 'level2_points': '9', 'level3_points': '9', 'lock_minutes': '45' })
+    assert response.status_code == 302
+    with app.app_context():
+        scheme = db.session.get(CourseSection, section_id).assessment_scheme
+        assert (scheme.level_points, scheme.explains_weight, scheme.lock_minutes,
+            scheme.concepts_weight()) == ([0, 1, 2, 3], 30, 45, 80)
+
 def test_how_to_assess(client, student_page, student, make_user):
     """ How to assess the concepts is not in the page of the student, but in the side panel, from
     a button in the header of each dimension: the levels with their points, the dimensions with
     their weights, the one of the button marked, and the minutes that close an assessment, from
-    the grading scheme of the section. Only the professor of the section gets it """
+    the assessment scheme of the section. Only the professor of the section gets it """
     page = client.get(student_page).text
     assert 'How to assess</h4>' not in page
     url = f'/section/{student_page.split("/")[2]}/scale'

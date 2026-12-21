@@ -62,9 +62,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `section_code_of()` gives the code for the activity log), and caches each version by name
     and commit, read from that commit of the clone (`CourseRepo.read_catalog()`), with its commit
     and repo in the `commit` and `repo` of the `vyg.Course`. The course page (`get_course()`) has
-    the grade of the user in their section in its summary (`grade_of()`, by the grading scheme of
-    the section, also in the card of the course in the home page, `course_grade()`), and the tabs
-    Activities, its contents, and Concepts, the concepts of its map with the assessments of the
+    the grade of the user in their section in its summary (`grade_of()`, by the assessment scheme
+    of the section, also in the card of the course in the home page, `course_grade()`), and the
+    tabs Activities, its contents, and Concepts, the concepts of its map with the assessments of the
     user, read only, only when the map has concepts.
   - `repo_course.py`: courses are in version control, and the database has the courses found in the
     repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
@@ -82,22 +82,33 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
     duration, weeks, optional year, term, dates, institution, campus and its code, number,
     modality, enrollment methods and password hash, cost, the commit that it shows, and its
-    grading scheme, a new one with the defaults for each new section),
+    assessment scheme, a new one with the defaults for each new section),
     `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
     solutions of its students, and `Enrollment` (`enrollments`: one section per course and user).
-  - `grading_scheme.py`: `GradingScheme` (`grading_schemes` table: the points of the levels, the
-    weights of the dimensions, and the lock minutes of the assessments of concepts, its
-    `AssessmentScale`), which each section has, in its course, and its `GradingComponent` rows
-    (`grading_components`: kind and weight of each component of the grade, at most 10), which
-    the form of the section fills (`GRADING_FIELDS`); grades and achievements are computed from it
-    each time, so a change applies to the whole section at once (see "Grading scheme" in
-    `design/readme.adoc`).
+  - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: the points of the
+    levels, the weights of the dimensions, and the lock minutes of the assessments of concepts,
+    its `AssessmentScale`), which each section has, in its course, and its `AssessmentComponent`
+    rows (`assessment_components`: position, kind, weight, and description of each component of
+    the grade, at most `MAX_COMPONENTS`: the activities and concepts of the catalog first, then
+    the components of assessment tasks of the professor, with their name, number of tasks, and
+    how many count); grades and achievements are computed from it each time, so a change applies
+    to the whole section at once (#229, see "Assessment schemes" in `design/readme.adoc`).
+  - `assessment_form.py`: `AssessmentForm`, the form of the assessment scheme of a section in the
+    Assessment tab of the settings of its page (`templates/section_assessment.html`): its
+    components, a `FieldList` row each whose kind comes from its position, their rules
+    (`check_components()`: names, tasks, weights that sum 100) and the scale of the concepts
+    (`check_scale()`), read only once the section assessed concepts with levels
+    (`rubric_in_use()`), and the number of tasks of the components of the catalog in the course
+    (`course_counts()`, `catalog_counts()`).
   - `section_controller.py`: `SectionForm` and `SectionController`, the form where professors offer
-    a course in new sections (several numbers at once), with their grading scheme (weights that sum
-    100, points of the levels that never go down, checked by `check_grading()`), the page of a
-    section for its professor (`templates/section.html`), with the progress of its students in the
-    activities and in the concepts and its form in three tabs (`static/js/section/section-page.js`
-    and `section.js`; the fields of the code of a section with students are read only), the update
+    a course in new sections (several numbers at once), each with an assessment scheme with the
+    defaults (`default_weights()`), the page of a section for its professor
+    (`templates/section.html`), with the progress of its students in the activities and in the
+    concepts and its settings in three tabs, the settings with two tabs of their own: General, the
+    form of the section, and Assessment, the form of its scheme (`apply_assessment()`,
+    `POST /section/<id>/assessment`, logged as `assessment_apply`)
+    (`static/js/section/section-page.js`, `section.js`, and `assessment.js`; the fields of the
+    code of a section with students are read only), the update
     of a section to the last pull, confirmed first when the changes of its pages affect answers of
     its students (`templates/section_update.html`, `pages/page_changes.py`), which goes back to the
     home page or to the page of the section (`return_to=section`), and the enrollment in open
@@ -123,8 +134,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     professor (#228): `ConceptAssessment` (`concept_assessments` table: a row per assessment of a
     concept of a student, in the code of their section, with its date, the level of each dimension
     of `DIMENSIONS`, 0 to 3 or none, and the notes for the student and for the professor), open
-    while it changed less than the `lock_minutes` of the `AssessmentScale` of the grading scheme of
-    the section ago, `ConceptRecord`, the assessments of a concept, whose achievement weighs the
+    while it changed less than the `lock_minutes` of the `AssessmentScale` of the assessment scheme
+    of the section ago, `ConceptRecord`, the assessments of a concept, whose achievement weighs the
     last level of each dimension, also of an earlier assessment, `concepts_grade()`, the grade of
     the concepts of a student weighed by their weight, and `check_fields()`, the fields of a change,
     checked.
@@ -146,10 +157,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     panel (`GET /section/<id>/scale`, `templates/assessment_scale.html`, only for the professor of
     the section), from the buttons of the headers of the dimensions.
   - `section_grade.py`: `section_grade()`, the grade of a student in a section: the grades of its
-    grading components (the progress in the activities and the grade of the concepts) weighed by
-    the weights of the grading scheme of the section (`COMPONENT_WEIGHTS`, 40 and 60, by
-    default), only the components that the course has (`component_weights()`), and
-    `grade_summary()`, the grade for the pages.
+    components (the progress in the activities, the grade of the concepts, and the components of
+    tasks, 0 until their tasks have grades) weighed by the weights of the assessment scheme of the
+    section (`COMPONENT_WEIGHTS`, 40 and 60, by default, or `ACTIVITY_WEIGHTS` in a course without
+    concepts, `default_weights()`), only the components that the course has
+    (`component_weights()`), and `grade_summary()`, the grade for the pages, with the names of the
+    components of tasks.
   - `concept_map.py`: `read_concept_map()`, the concept map of a course (`concept_map` of its entry
     in the catalog, #228): a `ConceptMap` with its tree of `Topic`, its `Concept` by code, and its
     relations (`is_a`, `depends_on`), bounded and checked (cycles too), its texts in the locales of

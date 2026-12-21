@@ -13,7 +13,9 @@
     one per line (&#10;) #}
 {%- set dimension_hints = {'explains': _('Explains the concept in their own words'), 'applies': _('Applies the concept to solve a problem'), 'transfers': _('Transfers the concept to a new situation')} %}
 {%- set scale_lines %}{% for name in level_names|reverse %}&#10;{{ loop.revindex0 }}: {{ name }}{% endfor %}{% endset %}
-{#- The grading components of the grade of a student in a section (section_grade.py) #}
+{#- The names of the components of the catalog in the grade of a student in a section
+    (section_grade.py), in the language of the user: the components of tasks have the names that
+    their professor gave them (the names of grade_summary()) #}
 {%- set component_names = {'activities': _('Activities'), 'concepts': _('Concepts')} %}
 
 {#- The cell of the date of the assessments of a concept: the dates of its history, the last one

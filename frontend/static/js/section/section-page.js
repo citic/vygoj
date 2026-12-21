@@ -2,24 +2,50 @@ import '../components/tab-control.js';
 import ProgressTable from './progress-table.js';
 
 // Page of a section for its professor (section.html): the progress of its students in the
-// activities and in the concepts of the course, each one in a table, and the form of the section,
-// each one in a tab. The tab of the URL is selected (#activities, #concepts, or #settings, e.g. the
-// Edit icon of the home page opens #settings), or else the one that the server selected (Settings
-// after the form was sent), and the URL keeps the tab that the professor chooses, so a reload
-// shows it. The form itself is set up by section.js. The update of the section to the last
-// version of its course, which cannot be undone from the page, asks first, as the home page does
+// activities and in the concepts of the course, each one in a table, and its settings, each one
+// in a tab, with the form of the section (General) and the form of its assessment scheme
+// (Assessment) in two tabs of the settings. The tab of the URL is selected (#activities,
+// #concepts, #settings, e.g. from the Edit icon of the home page, #general, or #assessment, which
+// select the Settings tab too), or else the one that the server selected (the tab of a form after
+// it was sent), and the URL keeps the tab that the professor chooses, so a reload shows it. The
+// forms themselves are set up by section.js and assessment.js. The update of the section to the
+// last version of its course, which cannot be undone from the page, asks first, as the home page
+// does
 
-const tabControl = document.querySelector('.section_page tab-control');
+const tabControl = document.querySelector('.section_page .section_tabs');
+const settingsTabs = document.querySelector('.section_page .settings_tabs');
+
+// Selects the tab of the fragment of the URL: a tab of the page, or a tab of its settings, which
+// selects the Settings tab too
+function selectFragment() {
+  const id = window.location.hash.slice(1);
+  if (settingsTabs?.selectPanel(id)) {
+    tabControl.selectPanel('settings');
+  } else {
+    tabControl.selectPanel(id);
+  }
+}
+
+// Returns the id of the panel of the selected tab of the tab control
+function selectedPanel(control) {
+  return control.panelOf(control.selectedIndex).id;
+}
+
+// Writes the selected tab in the URL: the one of the settings while they are selected
+function keepTab({ target, currentTarget }) {
+  // The change events of the fields of the panels bubble to the tab controls too
+  if (target === currentTarget) {
+    const id = selectedPanel(tabControl);
+    const panel = id === 'settings' && settingsTabs ? selectedPanel(settingsTabs) : id;
+    window.history.replaceState(null, '', `#${panel}`);
+  }
+}
 
 if (tabControl) {
-  tabControl.selectPanel(window.location.hash.slice(1));
-  window.addEventListener('hashchange', () => tabControl.selectPanel(window.location.hash.slice(1)));
-  tabControl.addEventListener('change', ({ target }) => {
-    if (target === tabControl) {
-      const { id } = tabControl.panelOf(tabControl.selectedIndex);
-      window.history.replaceState(null, '', `#${id}`);
-    }
-  });
+  selectFragment();
+  window.addEventListener('hashchange', selectFragment);
+  tabControl.addEventListener('change', keepTab);
+  settingsTabs?.addEventListener('change', keepTab);
 }
 
 const update = document.querySelector('.section_page form.update');

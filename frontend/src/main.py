@@ -300,6 +300,11 @@ def get_section(section_id):
     require_login()
     return SectionController.show(section_id)
 
+@app.route('/section/<int:section_id>/assessment', methods=['POST'])
+def apply_assessment(section_id):
+    """ The professor of a section changes its assessment scheme """
+    return SectionController.apply_assessment(section_id)
+
 @app.route('/section/<int:section_id>/update', methods=['POST'])
 def update_section(section_id):
     """ The professor of a section makes it show the last version of its course """

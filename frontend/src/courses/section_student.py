@@ -29,8 +29,8 @@ class EditableConcepts(StudentConcepts):
 
     def __init__(self, review: StudentReview):
         """ The concepts of the student of the review, in the version of the course of their
-        section, assessed with the grading scheme of the section """
-        self.scheme = review.section.grading_scheme
+        section, assessed with the assessment scheme of the section """
+        self.scheme = review.section.assessment_scheme
         super().__init__(review.course, review.student.id, review.section_code,
             self.scheme.scale())
         self.review = review
@@ -59,12 +59,12 @@ class EditableConcepts(StudentConcepts):
     def student_grade(self) -> dict:
         """ Return the grade of the student in the section, which the page shows below their name,
         as the card of the course in the home page shows it to them (StudentConcepts.grade()),
-        weighed by the grading scheme of the section """
+        weighed by the assessment scheme of the section """
         review = self.review
         grades = Progress.of_users(review.course.name, review.section_code,
             [review.student.id]).get(review.student.id, {})
         return self.grade(grades, CourseController.material_points(review.course),
-            self.scheme.component_weights())
+            self.scheme.component_weights(), self.scheme.component_names())
 
     def answer(self, concept: Concept) -> dict:
         """ Return the answer of a change of the assessments of the concept: its state, the total
@@ -124,9 +124,9 @@ class SectionStudentController:
         the side panel of the pages of its students, only for its professor: the levels that they
         type, with their points, the dimensions, with their weights, the one of the dimension
         parameter marked, and the minutes without changes that close an assessment, from the
-        grading scheme of the section """
+        assessment scheme of the section """
         section = SectionController.own_section(section_id)
-        scale = section.grading_scheme.scale()
+        scale = section.assessment_scheme.scale()
         dimension = flask.request.args.get('dimension')
         return flask.render_template('assessment_scale.html', it={
             'scale': scale,

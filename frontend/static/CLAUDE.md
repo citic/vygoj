@@ -27,10 +27,14 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of the page of a section), and `weightedProgress()`, the progress weighed by the points of the
   materials, for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
-  new section), which shows the sums of the weights of its grading scheme, invalid while they are
-  not 100 (`setCustomValidity()`), and keeps the points of each level from going below the ones of
-  the level before it (`min`), `section-page.js`, its tabs (Activities, Concepts, and Settings,
-  chosen by the fragment of the URL), and `progress-table.js` (`ProgressTable`), the table of the
+  new section), `assessment.js`, the form of its assessment scheme (`section_assessment.html`):
+  the (+) and (−) buttons of the rows of its components, which it numbers and whose fields it
+  names by their positions, the sums of the tasks and of the weights, invalid while the weights
+  are not 100 (`setCustomValidity()`), the scale of the concepts hidden and disabled while they
+  weigh nothing, with the points of each level never below the ones of the level before it
+  (`min`), and _Apply_ enabled while the form is valid and changed, `section-page.js`, its tabs
+  (Activities, Concepts, and Settings, whose own tabs are General and Assessment, chosen by the
+  fragment of the URL), and `progress-table.js` (`ProgressTable`), the table of the
   progress of its students in the activities or in the concepts (`KINDS`, by the `data-kind` of the
   table), which the professor transposes, resizes, and filters, and which scrolls sideways in its
   frame while it is wider than the page; the grades of problems and pages are links to the review of
@@ -47,7 +51,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`templates/assessment_scale.html`), the last assessment of a concept closes when the server
   closes it (the `closes_in` of its state), [+] opens a new assessment, the dates of the history
   show the earlier ones, read only, and the grade of the student in the section below their name
-  follows the answers, with its grading components; its frame scrolls it sideways only while it
+  follows the answers, with its components; its frame scrolls it sideways only while it
   is wider than the page, as the one of `ProgressTable`, so its headers stick to the
   window; and the concept of the fragment of the URL (`#concept=<code>`) shows in the middle of
   the window with its first level focused (see "Assessment of concepts" in `design/readme.adoc`).

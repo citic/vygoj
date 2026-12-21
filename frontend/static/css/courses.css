@@ -293,7 +293,7 @@
     }
   }
 
-  /* Integer fields of the grading scheme side by side, each with its label above it and its
+  /* Integer fields of the scale of the concepts side by side, each with its label above it and its
      unit (%) after it */
   & .number_fields {
     display: grid;
@@ -341,7 +341,8 @@
 /* Page of a section for its professor (section.html): its code, the number of its students, and
    the version of the course below its title, with the button that updates the section at the right
    of the version when the repo has a newer one, and its tabs, the progress of its students in the
-   activities and in the concepts, and its form (.section_form, Settings) */
+   activities and in the concepts, and its settings, with its form (.section_form, General) and
+   the form of its assessment scheme (.assessment_form, Assessment) */
 .section_page {
   & > :is(.section_code, .student_count, .version) {
     margin: 0.25rem 0;
@@ -1843,5 +1844,105 @@
   & > .empty {
     margin: 0;
     color: var(--muted-text);
+  }
+}
+
+/* The tabs of the settings of a section (General and Assessment), inside its Settings tab, smaller
+   than the tabs of the page */
+.section_page .settings_tabs {
+  & [role="tab"] {
+    height: 2rem;
+    font-size: 0.875rem;
+  }
+
+  & [role="tab"][aria-selected="true"] {
+    height: 2.25rem;
+  }
+}
+
+/* Form of the assessment scheme of a section (section_assessment.html), in the Assessment tab of
+   its settings: its components in a table that scrolls sideways in its frame while it is wider
+   than the page, with fields as wide as their columns, the buttons that add and remove components
+   beside the number of each row, and the totals in its footer, the one of the weights red while it
+   is not 100, and the scale of the concepts, hidden while they weigh nothing */
+.assessment_form {
+  /* Fieldsets are flex boxes (form.css), which would show the scale while it is hidden */
+  & > .concept_scale[hidden] {
+    display: none;
+  }
+
+  /* Fieldsets are as wide as their content by default, which would widen the page instead of
+     scrolling the table in its frame */
+  & > .components {
+    min-inline-size: 0;
+  }
+
+  & .table_frame {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  & > .concept_scale > input {
+    align-self: start;
+    width: 8rem;
+  }
+
+  & .components_table {
+    width: 100%;
+    min-width: 44rem;
+
+    & :is(th, td) {
+      padding: 0.375rem 0.5rem;
+      vertical-align: baseline;
+    }
+
+    & .number {
+      width: 1%;
+      white-space: nowrap;
+    }
+
+    & .number :is(.add, .remove) {
+      min-width: 0;
+      padding: 0;
+      font-size: 1.25rem;
+      vertical-align: middle;
+    }
+
+    & .number :is(.add, .remove)[hidden] {
+      display: none;
+    }
+
+    & :is(.task_count, .counted, .weight) input {
+      width: 4.5rem;
+    }
+
+    & td.weight {
+      white-space: nowrap;
+    }
+
+    & .name input {
+      width: 100%;
+      min-width: 8rem;
+    }
+
+    & .description textarea {
+      width: 100%;
+      min-width: 10rem;
+      field-sizing: content;
+      resize: vertical;
+    }
+
+    & .field_error {
+      display: block;
+      white-space: normal;
+    }
+
+    & tfoot output {
+      font-weight: bolder;
+    }
+
+    & tfoot output[data-status="invalid"] {
+      color: var(--error-text);
+    }
   }
 }

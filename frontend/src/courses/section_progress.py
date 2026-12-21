@@ -33,7 +33,7 @@ def section_progress(section: CourseSection) -> dict | None:
         'students': len(students),
         'activities': activity_progress(course, code, students),
         'concepts': concept_progress(course.name, course.concept_map or ConceptMap(), code,
-            students, section.grading_scheme.scale()),
+            students, section.assessment_scheme.scale()),
     }
 
 def student_rows(students: list, grades: dict) -> list:
@@ -77,8 +77,8 @@ def concept_progress(course: str, concept_map: ConceptMap, code: str, students: 
     """ Return the achievement of the students of the section of the given code in the concepts
     of the map of the course, for the Concepts tab of its page: {contents: [...], students: [...]}
     (concept_contents(), and student_rows() with the achievement of the concepts that have levels,
-    by their code, with two decimals, with the scale of the grading scheme of the section), or None
-    if the map has no concepts """
+    by their code, with two decimals, with the scale of the assessment scheme of the section), or
+    None if the map has no concepts """
     if not concept_map.concepts:
         return None
     records = ConceptAssessment.of_users(course, code, [user.id for user in students])

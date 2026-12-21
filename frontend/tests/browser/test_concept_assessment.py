@@ -57,7 +57,7 @@ def test_assessment_of_a_concept(page: Page, row: Locator):
     expect(row.locator('.achievement')).to_have_text('57%')
     expect(page.locator('#save_status')).to_have_text('Saved')
     expect(page.locator('tfoot .achievement')).to_have_text('14.17%')
-    expect(page.locator('.grade_components .concepts')).to_have_text('14%')
+    expect(page.locator('.grade_components [data-component="concepts"]')).to_have_text('14%')
     expect(grade).not_to_have_text('0%')
     expect(grade).to_have_attribute('data-grade-level', 'failed')
     expect(row.locator('.history option')).to_have_count(1)

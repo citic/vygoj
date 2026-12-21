@@ -499,40 +499,61 @@ def test_section_form(page: Page, professor, course_repo):
     expect(page.locator('#number')).to_have_value('006')
     expect(page.locator('#duration')).to_have_value('quarter')
 
-def test_grading_scheme_in_the_section_form(page: Page, professor, course_repo):
-    """ The form of a section shows the sums of the weights of its grading scheme, and cannot be
-    sent while one is not 100, nor while the points of a level are fewer than the ones of the level
-    before it; it remembers them for the next section too """
+def test_assessment_scheme_of_a_section(page: Page, professor, course_repo):
+    """ The Assessment tab of the settings of a section adds a component of tasks below a row with
+    its (+), and removes it with its (−), numbering the rows; it sums the tasks and the weights,
+    red while they are not 100, hides the scale of the concepts while they weigh nothing, and
+    enables Apply while the form is valid and changed. Apply comes back to the tab """
     assert course_repo
+    section_id = support.add_section(app)
     log_in(page, professor)
-    page.goto('/course/CI0112/section/new')
-    save = page.locator('#section_form input[type="submit"]')
-    sums = page.locator('.weight_sum output')
-    expect(sums).to_have_text(['100', '100'])
-    expect(save).to_be_enabled()
-    page.fill('#concepts_weight', '50')
-    expect(sums.first).to_have_text('90')
-    expect(sums.first).to_have_attribute('data-status', 'invalid')
-    expect(save).to_be_disabled()
-    page.fill('#activities_weight', '50')
-    expect(sums.first).to_have_text('100')
-    expect(sums.first).to_have_attribute('data-status', 'valid')
-    expect(save).to_be_enabled()
-    page.fill('#level2_points', '0')
-    expect(save).to_be_disabled()
-    page.fill('#level2_points', '4')
-    expect(save).to_be_disabled()
-    page.fill('#level3_points', '6')
-    expect(save).to_be_enabled()
-    save.click()
-    page.wait_for_url('**/#taught_courses')
+    page.goto(f'/section/{section_id}#assessment')
+    form = page.locator('#assessment_form')
+    expect(form).to_be_visible()
+    apply = form.locator('input[type="submit"]')
+    weights, tasks = page.locator('#weight_total'), page.locator('#task_total')
+    rows = form.locator('.components_table tbody tr')
+    # 2 problems with points and 3 concepts
+    expect(tasks).to_have_text('5')
+    expect(weights).to_have_text('100')
+    expect(apply).to_be_disabled()
+    expect(rows.nth(0).locator('button')).to_have_count(0)
+    rows.nth(1).locator('button.add').click()
+    expect(rows.locator('.position')).to_have_text(['1', '2', '3'])
+    expect(page.locator('#components-2-name')).to_be_focused()
+    page.fill('#components-2-name', 'Quizzes')
+    page.fill('#components-2-task_count', '4')
+    expect(page.locator('#components-2-counted')).to_have_attribute('max', '4')
+    expect(tasks).to_have_text('9')
+    page.fill('#components-2-weight', '20')
+    expect(weights).to_have_text('120')
+    expect(weights).to_have_attribute('data-status', 'invalid')
+    expect(apply).to_be_disabled()
+    page.fill('#components-0-weight', '20')
+    expect(weights).to_have_attribute('data-status', 'valid')
+    expect(apply).to_be_enabled()
+    # A row added in the middle moves the next ones down, with their fields
+    rows.nth(1).locator('button.add').click()
+    expect(page.locator('#components-3-name')).to_have_value('Quizzes')
+    expect(apply).to_be_disabled()
+    rows.nth(2).locator('button.remove').click()
+    expect(rows.locator('.position')).to_have_text(['1', '2', '3'])
+    expect(page.locator('#components-2-name')).to_have_value('Quizzes')
+    scale = form.locator('.concept_scale')
+    expect(scale).to_be_visible()
+    page.fill('#components-1-weight', '0')
+    expect(scale).to_be_hidden()
+    page.fill('#components-0-weight', '80')
+    with page.expect_navigation():
+        apply.click()
+    assert page.url.endswith(f'/section/{section_id}#assessment')
+    expect(page.locator('.flash_messages:not(#session_ended)')).to_contain_text('applied')
+    expect(page.locator('#components-2-name')).to_have_value('Quizzes')
+    expect(scale).to_be_hidden()
     with app.app_context():
-        values = db.session.scalar(db.select(CourseSection)).grading_scheme.values()
-    assert [values[name] for name in ('activities_weight', 'concepts_weight', 'level2_points',
-        'level3_points')] == [50, 50, 4, 6]
-    page.goto('/course/CI0112/section/new')
-    expect(page.locator('#concepts_weight')).to_have_value('50')
-    expect(page.locator('#level3_points')).to_have_value('6')
+        values = db.session.get(CourseSection, section_id).assessment_scheme.values()
+    assert [(row['kind'], row['name'], row['weight']) for row in values['components']] == [
+        ('activities', None, 80), ('concepts', None, 0), ('tasks', 'Quizzes', 20)]
 
 def taught_section(student, make_user) -> int:
     """ Add a section of the sample course with two students and their grades: ann has 57.5 in sum
@@ -551,8 +572,8 @@ def taught_section(student, make_user) -> int:
 def test_section_page_from_the_home_page(page: Page, professor, student, make_user,
         course_repo):
     """ A row of a taught section of the home page opens the Activities tab of the page of the
-    section, and its Edit icon the Settings tab. The tab that the professor chooses goes to the
-    URL """
+    section, and its Edit icon the Settings tab, with the form of the section. The tab that the
+    professor chooses goes to the URL, also the ones of the settings """
     assert course_repo
     section_id = taught_section(student, make_user)
     log_in(page, professor)
@@ -569,9 +590,18 @@ def test_section_page_from_the_home_page(page: Page, professor, student, make_us
     page.wait_for_url(f'**/section/{section_id}#settings')
     expect(page.locator('#settings #section_form')).to_be_visible()
     expect(page.locator('#activities')).to_be_hidden()
+    # The tabs of the settings go to the URL too, and select the Settings tab
+    page.click('#assessment_tab')
+    expect(page.locator('#assessment_form')).to_be_visible()
+    expect(page.locator('#section_form')).to_be_hidden()
+    assert page.url.endswith(f'/section/{section_id}#assessment')
     page.click('#activities_tab')
     expect(page.locator('#activities')).to_be_visible()
     assert page.url.endswith(f'/section/{section_id}#activities')
+    page.click('#settings_tab')
+    assert page.url.endswith(f'/section/{section_id}#assessment')
+    page.reload()
+    expect(page.locator('#assessment_form')).to_be_visible()
 
 def test_progress_of_the_students_of_a_section(page: Page, professor, student, make_user,
         course_repo):

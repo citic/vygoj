@@ -113,8 +113,8 @@
             <dl class="total">
               <dt>{{ _('Grade') }}</dt>
               <dd class="grade" id="course_grade" data-grade-level="{{ it.grade.level }}">{{ it.grade.text }}%</dd>
-{%- for kind, grade in it.grade.components.items() %}
-              <dd class="component {{ kind }}">{{ concept_macros.component_names[kind] }} ({{ it.grade.weights[kind] }}%): <data value="{{ grade.text }}" data-grade-level="{{ grade.level }}">{{ grade.text }}%</data></dd>
+{%- for key, grade in it.grade.components.items() %}
+              <dd class="component" data-component="{{ key }}">{{ it.grade.names[key] or concept_macros.component_names[key] }} ({{ it.grade.weights[key] }}%): <data value="{{ grade.text }}" data-grade-level="{{ grade.level }}">{{ grade.text }}%</data></dd>
 {%- endfor %}
             </dl>
           </header>

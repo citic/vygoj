@@ -103,15 +103,20 @@ class StudentConcepts:
             and self.records[code].achievement(self.scale) is not None
             for code, concept in self.concept_map.concepts.items())
 
-    def grade(self, grades: dict, points: dict, weights: tuple = COMPONENT_WEIGHTS) -> dict:
+    def grade(self, grades: dict, points: dict, weights: tuple = COMPONENT_WEIGHTS,
+            names: dict = None) -> dict:
         """ Return the grade of the student in the section for the pages (grade_summary()), from
         their grades in the problems and pages of the course and the points of each one ({name:
-        value}), and the weights of the components of the grading scheme of the section: the
-        progress in the activities, as the course page shows it, and the grade of the concepts,
-        only the ones that the course has """
+        value}), and the weights and names of the components of the assessment scheme of the
+        section (AssessmentScheme.component_weights() and component_names()): the progress in the
+        activities, as the course page shows it, the grade of the concepts, only the ones that the
+        course has, and the components of assessment tasks, a gray 0 until their tasks are graded
+        (#229) """
         concepts = concepts_grade(self.concept_map, self.records, self.scale)
-        components = { 'activities': weighted_progress(grades, points),
-            'concepts': concepts and concepts['achievement'] }
-        attempted = { 'activities': some_attempted(grades, points),
-            'concepts': self.concepts_attempted() }
-        return grade_summary(components, attempted, weights)
+        components = { key: 0.0 for key, _ in weights }
+        attempted = { key: False for key in components }
+        components.update(activities=weighted_progress(grades, points),
+            concepts=concepts and concepts['achievement'])
+        attempted.update(activities=some_attempted(grades, points),
+            concepts=self.concepts_attempted())
+        return grade_summary(components, attempted, weights, names)

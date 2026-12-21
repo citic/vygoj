@@ -5,7 +5,7 @@ import flask
 from flask import current_app as app
 import vyg
 from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, section_code
-from courses.grading_scheme import GradingScheme
+from courses.assessment_scheme import AssessmentScheme
 from courses.material_points import course_points, earned_points, total_points
 from courses.repo_course import RepoCourse, parse_courses
 from courses.student_concepts import StudentConcepts
@@ -271,13 +271,13 @@ class CourseController:
     def grade_of(course, section, code: str, grades: dict) -> tuple:
         ''' Return the concepts of the course with the assessments of the logged user in the
         section of the given code (StudentConcepts), and their grade in the section, from their
-        grades in its problems and pages, weighed by the grading scheme of the section, or by the
-        defaults without section (the professor and administrators see the course without one).
-        The concepts are not queried without concepts in the map '''
-        scheme = GradingScheme.of_section(section)
+        grades in its problems and pages, weighed by the assessment scheme of the section, or by
+        the defaults without section (the professor and administrators see the course without
+        one). The concepts are not queried without concepts in the map '''
+        scheme = AssessmentScheme.of_section(section)
         concepts = StudentConcepts(course, User.logged_id(), code, scheme.scale())
         return concepts, concepts.grade(grades, CourseController.material_points(course),
-            scheme.component_weights())
+            scheme.component_weights(), scheme.component_names())
 
     @staticmethod
     def material_points(course) -> dict:

@@ -435,10 +435,7 @@ SECTION = { 'duration': 'semester', 'weeks': '16', 'year': '2026', 'term': 'II',
     'start_date': '2026-08-10', 'end_date': '2026-11-28', 'archive_date': '2027-03-01',
     'institution': ' Universidad de Costa Rica ', 'campus': 'Sede Rodrigo Facio',
     'campus_code': '11', 'number': '1', 'modality': 'regular', 'self_enroll': 'y',
-    'new_password': '', 'cost': '0', 'currency': 'USD', 'activities_weight': '40',
-    'concepts_weight': '60', 'explains_weight': '30', 'applies_weight': '40',
-    'transfers_weight': '30', 'level0_points': '0', 'level1_points': '1', 'level2_points': '2',
-    'level3_points': '3', 'lock_minutes': '120', 'save': 'Save' }
+    'new_password': '', 'cost': '0', 'currency': 'USD', 'save': 'Save' }
 
 def offer(client, **fields):
     """ Send the form of a new section of the sample course """
@@ -476,11 +473,7 @@ def test_offer_sections(teaching, course_repo, log_events):
     { 'campus_code': '100' }, { 'campus_code': 'ab' }, { 'campus_code': '-1' },
     { 'cost': '-1' }, { 'cost': '10000000000' }, { 'cost': 'free' }, { 'currency': 'BTC' },
     { 'modality': 'online' }, { 'institution': 'x' * 129 }, { 'campus': 'x' * 65 },
-    { 'new_password': 'x' * 257 }, { 'activities_weight': '' }, { 'concepts_weight': '101' },
-    { 'concepts_weight': '50' }, { 'explains_weight': '-1' }, { 'transfers_weight': '31' },
-    { 'applies_weight': '4.5' }, { 'level0_points': '' }, { 'level1_points': '101' },
-    { 'level2_points': '0' }, { 'level0_points': '0', 'level1_points': '0', 'level2_points': '0',
-        'level3_points': '0' }, { 'lock_minutes': '0' }, { 'lock_minutes': '1441' }])
+    { 'new_password': 'x' * 257 }])
 def test_invalid_sections(teaching, fields):
     """ Every field is checked in the server, and an invalid form offers no section """
     response = offer(teaching, **fields)
@@ -527,55 +520,6 @@ def test_edit_section(teaching, log_events):
     teaching.post(f'/section/{section_id}', data={ **SECTION, 'remove_password': 'y' })
     assert sections()[0].password_hash is None
 
-# Fields of a grading scheme in the form of a section, which are not the defaults
-GRADING = { 'activities_weight': '25', 'concepts_weight': '75', 'explains_weight': '20',
-    'applies_weight': '50', 'transfers_weight': '30', 'level0_points': '0', 'level1_points': '2',
-    'level2_points': '2', 'level3_points': '5', 'lock_minutes': '30' }
-
-def grading_scheme(section_id: int) -> tuple:
-    """ Return the id of the grading scheme of the section of the given id, its course, the ids of
-    its components, and its fields """
-    with app.app_context():
-        scheme = db.session.get(CourseSection, section_id).grading_scheme
-        return (scheme.id, scheme.course_id, [component.id for component in scheme.components],
-            scheme.values())
-
-def test_grading_schemes_of_sections(teaching, log_events):
-    """ Each section offered at once gets a grading scheme of its own in its course, with the
-    values of the form, which the form of the section shows and changes, keeping the rows of its
-    components, and the activity log keeps them """
-    assert offer(teaching, number='1 2', **GRADING).status_code == 302
-    first, second = [section.id for section in sections()]
-    scheme_id, course_id, components, values = grading_scheme(first)
-    assert values == { name: int(value) for name, value in GRADING.items() }
-    other = grading_scheme(second)
-    assert other[0] != scheme_id and other[1] == course_id == repo_course().id
-    assert not set(other[2]) & set(components) and other[3] == values
-    assert log_events('section_create')[0]['data']['lock_minutes'] == 30
-    page = teaching.get(f'/section/{first}').text
-    assert re.search(r'<input [^>]*name="?lock_minutes"?[^>]*value="?30"?', page)
-    assert re.search(r'<output [^>]*>100</output>%', page)
-    response = teaching.post(f'/section/{first}', data={ **SECTION, **GRADING,
-        'activities_weight': '40', 'concepts_weight': '60', 'lock_minutes': '240' })
-    assert response.status_code == 302
-    assert grading_scheme(first)[:3] == (scheme_id, course_id, components)
-    assert grading_scheme(first)[3]['lock_minutes'] == 240
-    assert log_events('section_edit')[0]['data']['changes'] == {
-        'activities_weight': [25, 40], 'concepts_weight': [75, 60], 'lock_minutes': [30, 240] }
-
-@pytest.mark.parametrize('fields, error', [
-    ({ 'concepts_weight': '50' }, 'The weights of the grade must sum 100%.'),
-    ({ 'transfers_weight': '20' }, 'The weights of the dimensions must sum 100%.'),
-    ({ 'level2_points': '0' }, 'A level must not have fewer points than the level before it.'),
-    ({ 'level1_points': '0', 'level2_points': '0', 'level3_points': '0' },
-        'The top level must have more than 0 points.')])
-def test_errors_of_grading_schemes(teaching, fields, error):
-    """ The weights of the grade and of the dimensions sum 100% each, and the points of the
-    levels never go down, with more than 0 in the top one """
-    response = offer(teaching, **fields)
-    assert response.status_code == 200 and html.escape(error) in response.text
-    assert sections() == []
-
 def test_sections_with_students_keep_their_code(teaching, student):
     """ While a section has students, its year, term, campus code, and number never change,
     whatever the request sends """
@@ -604,6 +548,202 @@ def test_locked_fields_that_are_not_valid(teaching, student, fields):
     section = sections()[0]
     assert (section.year, section.term, section.campus_code, section.number, section.weeks) == (
         2026, 'II', 11, 1, 14)
+
+# Assessment scheme of a section ------------------------------------------------------------------
+
+# The form of the assessment scheme of a section of the sample course, with the defaults
+ASSESSMENT = { 'components-0-weight': '40', 'components-0-description': '',
+    'components-1-weight': '60', 'components-1-description': '', 'explains_weight': '30',
+    'applies_weight': '40', 'transfers_weight': '30', 'level0_points': '0', 'level1_points': '1',
+    'level2_points': '2', 'level3_points': '3', 'lock_minutes': '120', 'apply': 'Apply' }
+
+def task_row(index: int, name: str, task_count, weight, **fields) -> dict:
+    """ Return the fields of a row of a component of tasks in the form of an assessment scheme, at
+    the given index of the table """
+    values = { 'name': name, 'task_count': task_count, 'weight': weight, 'counted': '',
+        'description': '', 'component_id': '', **fields }
+    return { f'components-{index}-{field}': str(value) for field, value in values.items() }
+
+def apply_assessment(client, section_id: int, *rows: dict, **fields):
+    """ Send the form of the assessment scheme of a section, with the given rows of components of
+    tasks (task_row()) and fields """
+    data = { **ASSESSMENT, **fields }
+    for row in rows:
+        data.update(row)
+    return client.post(f'/section/{section_id}/assessment', data=data)
+
+def assessment_scheme(section_id: int) -> tuple:
+    """ Return the id of the assessment scheme of the section of the given id, its course, the ids
+    of its components, and its values """
+    with app.app_context():
+        scheme = db.session.get(CourseSection, section_id).assessment_scheme
+        return (scheme.id, scheme.course_id, [component.id for component in scheme.components],
+            scheme.values())
+
+def test_assessment_schemes_of_sections(teaching, log_events):
+    """ Each section offered at once gets an assessment scheme of its own in its course, with the
+    defaults: the activities weigh 40% and the concepts 60%, since the course has concepts. The
+    activity log keeps it """
+    assert offer(teaching, number='1 2').status_code == 302
+    first, second = [section.id for section in sections()]
+    scheme_id, course_id, components, values = assessment_scheme(first)
+    assert [(row['kind'], row['weight']) for row in values['components']] == [
+        ('activities', 40), ('concepts', 60)]
+    assert (values['explains_weight'], values['level3_points'], values['lock_minutes']) == (
+        30, 3, 120)
+    other = assessment_scheme(second)
+    assert other[0] != scheme_id and other[1] == course_id == repo_course().id
+    assert not set(other[2]) & set(components)
+    assert log_events('section_create')[0]['data']['assessment_scheme'] == values
+
+def test_sections_of_courses_without_concepts(teaching, course_repo):
+    """ The activities of a course without concepts weigh 100%, and its form has no scale """
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    del catalog['progra1']['concept_map']
+    course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
+    offer(teaching)
+    section_id = sections()[0].id
+    values = assessment_scheme(section_id)[3]
+    assert [(row['kind'], row['weight']) for row in values['components']] == [
+        ('activities', 100), ('concepts', 0)]
+    page = teaching.get(f'/section/{section_id}').text
+    assert not re.search(r'class="?concept_scale', page)
+    assert re.search(r'name="?components-0-weight', page)
+
+def test_form_of_the_assessment_scheme(teaching):
+    """ The Assessment tab of the page of a section has a row per component, with the number of
+    the assessment tasks of the course (2 problems with points, and the concepts that weigh), the
+    sum of the weights, the scale of the concepts, and the template of a new row """
+    offer(teaching)
+    page = teaching.get(f'/section/{sections()[0].id}').text
+    assert re.search(r'data-kind="?activities"? data-count="?2"?', page)
+    assert re.search(r'data-kind="?concepts"? data-count="?3"?', page)
+    assert re.search(r'<output id="?weight_total"?[^>]*>100</output>%', page)
+    assert re.search(r'name="?components-__index__-name"?', page)
+    assert re.search(r'class="?concept_scale', page)
+
+def test_apply_an_assessment_scheme(teaching, log_events):
+    """ The professor adds components of tasks to the scheme of a section, which keeps the rows of
+    its components while they change, and removes them; the activity log keeps the scheme before
+    and after each change, and a change that changes nothing is not logged """
+    offer(teaching)
+    section_id = sections()[0].id
+    scheme_id, _, components, before = assessment_scheme(section_id)
+    response = apply_assessment(teaching, section_id, task_row(2, ' Quizzes ', 5, 20, counted=4,
+        description='Short quizzes'), **{ 'components-0-weight': '30',
+        'components-1-weight': '50', 'components-1-description': 'Oral' })
+    assert response.status_code == 302
+    assert response.location.endswith(f'/section/{section_id}#assessment')
+    assert ('success', 'Assessment of section 001 of CI0112 applied.') in teaching.flashes()
+    scheme_id_after, _, ids, values = assessment_scheme(section_id)
+    assert scheme_id_after == scheme_id and ids[:2] == components and len(ids) == 3
+    assert values['components'][1:] == [
+        { 'component_id': components[1], 'kind': 'concepts', 'task_count': None, 'counted': None,
+            'name': None, 'description': 'Oral', 'weight': 50 },
+        { 'component_id': ids[2], 'kind': 'tasks', 'task_count': 5, 'counted': 4,
+            'name': 'Quizzes', 'description': 'Short quizzes', 'weight': 20 }]
+    assert log_events('assessment_apply')[0]['data'] == { 'section_id': section_id,
+        'before': before, 'after': values }
+    # The row of the component moves below a new one, and keeps its id
+    apply_assessment(teaching, section_id, task_row(2, 'Project', 1, 10),
+        task_row(3, 'Tests', 5, 10, component_id=ids[2]), **{ 'components-0-weight': '30',
+        'components-1-weight': '50' })
+    _, moved, values = assessment_scheme(section_id)[1:]
+    assert moved[3] == ids[2] and [row['name'] for row in values['components'][2:]] == [
+        'Project', 'Tests']
+    apply_assessment(teaching, section_id, task_row(2, 'Project', 1, 10, component_id=moved[2]),
+        task_row(3, 'Tests', 5, 10, component_id=ids[2]), **{ 'components-0-weight': '30',
+        'components-1-weight': '50' })
+    assert len(log_events('assessment_apply')) == 2
+    apply_assessment(teaching, section_id)
+    assert assessment_scheme(section_id)[2:] == ([*components], before)
+
+def test_components_of_other_schemes(teaching):
+    """ The id of a component of another scheme makes a new component: a request never takes the
+    rows of other schemes """
+    offer(teaching, number='1 2')
+    first, second = [section.id for section in sections()]
+    apply_assessment(teaching, first, task_row(2, 'Quizzes', 5, 20),
+        **{ 'components-0-weight': '20' })
+    other = assessment_scheme(first)[2][2]
+    apply_assessment(teaching, second, task_row(2, 'Quizzes', 5, 20, component_id=other),
+        **{ 'components-0-weight': '20' })
+    assert other not in assessment_scheme(second)[2]
+    assert assessment_scheme(first)[2][2] == other
+
+def test_most_components(teaching):
+    """ A request with more than MAX_COMPONENTS rows keeps the first ones """
+    offer(teaching)
+    section_id = sections()[0].id
+    rows = [task_row(index, f'Task {index}', 1, 0) for index in range(2, 11)]
+    assert apply_assessment(teaching, section_id, *rows).status_code == 302
+    assert len(assessment_scheme(section_id)[2]) == 10
+
+def test_scale_of_concepts_that_weigh_nothing(teaching):
+    """ While the concepts weigh nothing, the form does not send their scale, and the scheme keeps
+    it as it is """
+    offer(teaching)
+    section_id = sections()[0].id
+    scale = { name: '' for name in ('explains_weight', 'applies_weight', 'transfers_weight',
+        'level0_points', 'level1_points', 'level2_points', 'level3_points', 'lock_minutes') }
+    response = apply_assessment(teaching, section_id, **scale, **{ 'components-0-weight': '100',
+        'components-1-weight': '0' })
+    assert response.status_code == 302
+    values = assessment_scheme(section_id)[3]
+    assert (values['components'][1]['weight'], values['lock_minutes']) == (0, 120)
+
+@pytest.mark.parametrize('rows, fields, error', [
+    ((), { 'components-1-weight': '50' }, 'The weights of the components must sum 100%.'),
+    ((task_row(2, '', 3, 10),), { 'components-0-weight': '30' },
+        'Write the name of the component.'),
+    ((task_row(2, 'concepts', 3, 10),), { 'components-0-weight': '30' },
+        'Another component has this name.'),
+    ((task_row(2, 'Quiz', 3, 5), task_row(3, 'QUIZ', 3, 5)), { 'components-0-weight': '30' },
+        'Another component has this name.'),
+    ((task_row(2, 'Quizzes', '', 10),), { 'components-0-weight': '30' },
+        'Write the number of assessment tasks.'),
+    ((task_row(2, 'Quizzes', 3, 10, counted=4),), { 'components-0-weight': '30' },
+        'Count at most the tasks of the component.'),
+    ((task_row(2, 'Quizzes', 0, 10),), { 'components-0-weight': '30' },
+        'A component without assessment tasks must weigh nothing.'),
+    ((task_row(2, 'Quizzes', 101, 10),), { 'components-0-weight': '30' }, ''),
+    ((task_row(2, 'x' * 61, 3, 10),), { 'components-0-weight': '30' }, ''),
+    ((), { 'components-0-weight': '' }, ''),
+    ((), { 'components-0-weight': '-10', 'components-1-weight': '110' }, ''),
+    ((), { 'components-1-description': 'x' * 1001 }, ''),
+    ((), { 'transfers_weight': '20' }, 'The weights of the dimensions must sum 100%.'),
+    ((), { 'level2_points': '0' }, 'A level must not have fewer points than the level before it.'),
+    ((), { 'level1_points': '0', 'level2_points': '0', 'level3_points': '0' },
+        'The top level must have more than 0 points.'),
+    ((), { 'lock_minutes': '' }, 'This field is required.'),
+    ((), { 'lock_minutes': '1441' }, ''), ((), { 'level1_points': '101' }, '')])
+def test_errors_of_assessment_schemes(teaching, rows, fields, error):
+    """ The weights of the components sum 100%; a component of tasks has a name, which no other
+    component has, and a number of tasks, of which it counts at most all, and weighs nothing
+    without them; the weights of the dimensions of the concepts sum 100%, and the points of the
+    levels never go down, with more than 0 in the top one. The Assessment tab shows the errors,
+    and the scheme does not change """
+    offer(teaching)
+    section_id = sections()[0].id
+    before = assessment_scheme(section_id)
+    response = apply_assessment(teaching, section_id, *rows, **fields)
+    assert response.status_code == 200
+    assert (selected_tab(response), settings_tab(response)) == ('settings', 'assessment')
+    assert html.escape(error) in response.text
+    assert re.search(r'class="?field_error', response.text)
+    assert assessment_scheme(section_id) == before
+
+def test_only_the_professor_applies_an_assessment_scheme(client, teaching, make_user, student):
+    """ Only the professor of a section changes its scheme """
+    offer(teaching)
+    section_id = sections()[0].id
+    before = assessment_scheme(section_id)
+    for user in (student, make_user('other', roles=('professor',))):
+        client.login(user)
+        response = apply_assessment(client, section_id, **{ 'components-0-weight': '100',
+            'components-1-weight': '0' })
+        assert response.status_code in (403, 404)
+    assert assessment_scheme(section_id) == before
 
 # Page of a section --------------------------------------------------------------------------------
 
@@ -657,15 +797,25 @@ def test_section_page_without_students(teaching):
     assert 'The section has no students yet.' in response.text
     assert 'data-progress' not in response.text
 
+def settings_tab(response) -> str:
+    """ Return the id of the panel of the tab of the settings that the page of a section selects:
+    general or assessment """
+    match = re.search(r'aria-controls="?(general|assessment)"? aria-selected="?true', response.text)
+    return match and match[1]
+
 def test_settings_of_the_section_page(teaching):
-    """ The form of a section posts to the Settings tab of its page, which the server selects
-    again when the form has errors """
+    """ The form of a section posts to the General tab of the settings of its page, which the
+    server selects again when the form has errors, and the form of its assessment scheme to the
+    Assessment tab """
     offer(teaching)
     section_id = sections()[0].id
     response = teaching.get(f'/section/{section_id}')
-    assert re.search(rf'action="?/section/{section_id}#settings', response.text)
+    assert (selected_tab(response), settings_tab(response)) == ('activities', 'general')
+    assert re.search(rf'action="?/section/{section_id}#general', response.text)
+    assert re.search(rf'action="?/section/{section_id}/assessment#assessment', response.text)
     response = teaching.post(f'/section/{section_id}', data={ **SECTION, 'weeks': '61' })
-    assert response.status_code == 200 and selected_tab(response) == 'settings'
+    assert response.status_code == 200
+    assert (selected_tab(response), settings_tab(response)) == ('settings', 'general')
 
 def update_form(response) -> str | None:
     """ Return the form of the page of a section that updates it to the last version of its

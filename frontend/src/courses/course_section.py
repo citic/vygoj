@@ -1,9 +1,10 @@
 """ Sections (groups) of courses: the offers of the courses of professor repos, with their students.
 When a professor offers a prepared course (courses/repo_course.py), they fill the form of a new
 section: its duration, weeks, year, term, dates, institution, campus and its code, number, modality
-of study, methods of enrollment, cost, and grading scheme (courses/grading_scheme.py). The year,
-term, campus code, and number make the code of the section (section_code(), e.g. 2026b11002),
-which names the folders of the solutions of its students in their student repos. The section shows
+of study, methods of enrollment, and cost; each section gets an assessment scheme
+(courses/assessment_scheme.py), which its professor changes later. The year, term, campus code,
+and number make the code of the section (section_code(), e.g. 2026b11002), which names the folders
+of the solutions of its students in their student repos. The section shows
 the commit of the course when it was offered, while the professor goes on changing the main branch
 of the repo, until they update it. Students enroll in a section, not in a course, and in only one
 section of each course, so /course/<name> shows them the commit of their section. Offered sections
@@ -17,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from db import db, is_id
-from courses.grading_scheme import GradingScheme
+from courses.assessment_scheme import AssessmentScheme
 from courses.repo_course import RepoCourse, now
 from repos.professor_repo import ProfessorRepo
 
@@ -126,16 +127,17 @@ class CourseSection(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=now)
     # How its professor grades its students. A scheme is deleted with its course, not with a
     # section, since the sections of a group of professors will share one (#176)
-    grading_scheme_id = db.Column(db.Integer, db.ForeignKey('grading_schemes.id'), nullable=False)
+    assessment_scheme_id = db.Column(db.Integer, db.ForeignKey('assessment_schemes.id'),
+        nullable=False)
     course = db.relationship('RepoCourse', back_populates='sections')
-    grading_scheme = db.relationship(GradingScheme)
+    assessment_scheme = db.relationship(AssessmentScheme)
 
     def __init__(self, **kwargs):
-        """ A section with the given values, and a grading scheme of its own with the defaults
+        """ A section with the given values, and an assessment scheme of its own with the defaults
         unless they give one """
         super().__init__(**kwargs)
-        if self.grading_scheme is None and self.grading_scheme_id is None:
-            self.grading_scheme = GradingScheme(course_id=self.course_id)
+        if self.assessment_scheme is None and self.assessment_scheme_id is None:
+            self.assessment_scheme = AssessmentScheme(course_id=self.course_id)
 
     @staticmethod
     def find(section_id: int) -> 'CourseSection | None':
@@ -268,16 +270,13 @@ class CourseSection(db.Model):
         return '-'.join(part for part in (str(self.year) if self.year else '', self.term) if part)
 
     def values(self) -> dict:
-        """ Return the fields of the section that the professor fills, for the activity log, with
-        dates as text, whether it has a password instead of its hash, and the fields of its grading
-        scheme """
+        """ Return the fields of the section that the professor fills in its form, for the
+        activity log, with dates as text, and whether it has a password instead of its hash """
         values = { name: getattr(self, name) for name in SECTION_FIELDS }
         values.update({ name: value.isoformat() for name, value in values.items()
             if isinstance(value, datetime.date) })
         values['cost'] = str(self.cost)
         values['password'] = self.password_hash is not None
-        if self.grading_scheme:
-            values.update(self.grading_scheme.values())
         return values
 
 def section_code(section: CourseSection) -> str:

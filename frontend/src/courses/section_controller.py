@@ -1,7 +1,8 @@
 """ Sections (groups) of courses: the form where a professor offers a prepared course in a new
-section, the page of a section for its professor, with the progress of its students and its form,
-the update of a section to the last version of its course, and the enrollment of users in the open
-sections (courses/course_section.py) """
+section, the page of a section for its professor, with the progress of its students, its form, and
+the form of its assessment scheme (courses/assessment_form.py), the update of a section to the last
+version of its course, and the enrollment of users in the open sections
+(courses/course_section.py) """
 
 import datetime
 
@@ -19,11 +20,11 @@ from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH
     MAX_INSTITUTION_LENGTH, MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER,
     MIN_WEEKS, MIN_YEAR, MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS,
     CourseSection, section_code, taken_numbers)
-from courses.concept_assessment import DEFAULT_SCALE
-from courses.grading_scheme import (COMPONENT_FIELDS, DIMENSION_FIELDS, GRADING_FIELDS,
-    LEVEL_FIELDS, MAX_LEVEL_POINTS, MAX_LOCK_MINUTES, MIN_LOCK_MINUTES, TOTAL_WEIGHT)
+from courses.assessment_form import AssessmentForm, assessment_form, course_counts
+from courses.assessment_scheme import AssessmentScheme
+from courses.course_controller import CourseController
 from courses.repo_course import RepoCourse
-from courses.section_grade import COMPONENT_WEIGHTS
+from courses.section_grade import default_weights
 from courses.section_progress import section_progress
 from db import db
 from forms import choices
@@ -75,27 +76,15 @@ class CampusCodeField(wtforms.StringField):
             return self.data
         return int((self.data or '').strip() or 0)
 
-def weight_field(label, kind: str, defaults: tuple) -> wtforms.IntegerField:
-    """ Return the field of the weight of a grading component or of a dimension (its kind), an
-    integer percentage, by default its weight in the given defaults ((kind, weight), ...) """
-    return wtforms.IntegerField(label, default=dict(defaults)[kind],
-        validators=[validators.InputRequired(), validators.NumberRange(0, TOTAL_WEIGHT)])
-
-def points_field(level: int) -> wtforms.IntegerField:
-    """ Return the field of the points of the given level of the assessments of concepts """
-    return wtforms.IntegerField(lazy_gettext('Level %(level)d', level=level),
-        default=DEFAULT_SCALE.level_points[level], validators=[validators.InputRequired(),
-            validators.NumberRange(0, MAX_LEVEL_POINTS)])
-
 def padded_numbers(numbers: list) -> str:
     """ Return the numbers of sections with 3 digits, separated by spaces, e.g. 003 005 """
     return ' '.join(f'{number:03d}' for number in numbers)
 
 class SectionForm(flask_wtf.FlaskForm):
     """ The data of a section that its professor fills when they offer a course or edit the
-    section, with its grading scheme. Sizes and ranges are the ones of the columns. The year and the
-    campus code are optional (0 without them). The password is never shown: it is stored as a
-    hash, and an empty field keeps the stored one """
+    section. Sizes and ranges are the ones of the columns. The year and the campus code are
+    optional (0 without them). The password is never shown: it is stored as a hash, and an empty
+    field keeps the stored one """
     duration = wtforms.SelectField(lazy_gettext('Duration'),
         validators=[validators.InputRequired()], default='semester',
         choices=choices(DURATIONS.items()))
@@ -140,27 +129,12 @@ class SectionForm(flask_wtf.FlaskForm):
         validators=[validators.InputRequired(), validators.NumberRange(0, MAX_COST)])
     currency = wtforms.SelectField(lazy_gettext('Currency'), choices=[],
         validators=[validators.InputRequired()])
-    # The grading scheme of the section (GRADING_FIELDS): the weights of its components and of the
-    # dimensions of the concepts, integer percentages that sum TOTAL_WEIGHT each, the points of
-    # each level, which never go down from a level to the next one, and the lock minutes
-    activities_weight = weight_field(lazy_gettext('Activities'), 'activities', COMPONENT_WEIGHTS)
-    concepts_weight = weight_field(lazy_gettext('Concepts'), 'concepts', COMPONENT_WEIGHTS)
-    explains_weight = weight_field(lazy_gettext('Explains'), 'explains',
-        DEFAULT_SCALE.dimension_weights)
-    applies_weight = weight_field(lazy_gettext('Applies'), 'applies',
-        DEFAULT_SCALE.dimension_weights)
-    transfers_weight = weight_field(lazy_gettext('Transfers'), 'transfers',
-        DEFAULT_SCALE.dimension_weights)
-    level0_points = points_field(0)
-    level1_points = points_field(1)
-    level2_points = points_field(2)
-    level3_points = points_field(3)
-    lock_minutes = wtforms.IntegerField(lazy_gettext('Minutes that close an assessment'),
-        default=DEFAULT_SCALE.lock_minutes, validators=[validators.InputRequired(),
-            validators.NumberRange(MIN_LOCK_MINUTES, MAX_LOCK_MINUTES)])
     save = wtforms.SubmitField(lazy_gettext('Save'))
 
     def __init__(self, *args, **kwargs):
+        # False for the form shown beside the form of the assessment scheme that was sent
+        # (formdata=None), which is not the one sent
+        self.bound = kwargs.get('formdata', True) is not None
         super().__init__(*args, **kwargs)
         # The currencies are a setting of the server, read in the request
         self.currency.choices = choices((code, code) for code in app.config['SECTION_CURRENCIES'])
@@ -173,6 +147,10 @@ class SectionForm(flask_wtf.FlaskForm):
                 self.year.data = datetime.date.today().year
             if self.weeks.data is None:
                 self.weeks.data = DURATION_WEEKS.get(self.duration.data)
+
+    def is_submitted(self) -> bool:
+        """ Return whether this form was sent, not the form of the assessment scheme """
+        return self.bound and super().is_submitted()
 
     def edit_one(self, locked: bool):
         """ Make the form edit a section that exists, with one number. If it is locked (the
@@ -219,38 +197,7 @@ class SectionForm(flask_wtf.FlaskForm):
         if not self.self_enroll.data and not self.manual_enroll.data:
             self.manual_enroll.errors.append(gettext('Choose at least one method of enrollment.'))
             valid = False
-        return self.check_grading() and valid
-
-    def check_grading(self) -> bool:
-        """ Check the rules between the fields of the grading scheme: the weights of the components
-        and the ones of the dimensions sum TOTAL_WEIGHT each, and the points of the levels never go
-        down, with more than 0 in the top one. Errors go to the last field of their group, or to
-        the level whose points go down, and only the fields without errors are compared """
-        valid = True
-        for names, message in ((COMPONENT_FIELDS, gettext('The weights of the grade must sum'
-                ' %(total)d%%.', total=TOTAL_WEIGHT)),
-                (DIMENSION_FIELDS, gettext('The weights of the dimensions must sum %(total)d%%.',
-                    total=TOTAL_WEIGHT))):
-            fields = [getattr(self, name) for name in names]
-            if (not any(field.errors for field in fields)
-                    and sum(field.data for field in fields) != TOTAL_WEIGHT):
-                fields[-1].errors.append(message)
-                valid = False
-        levels = [getattr(self, name) for name in LEVEL_FIELDS]
-        if not any(field.errors for field in levels):
-            for lower, higher in zip(levels, levels[1:]):
-                if higher.data < lower.data:
-                    higher.errors.append(gettext('A level must not have fewer points than the'
-                        ' level before it.'))
-            # Points that never go down are all 0 when the top level has 0
-            if not any(field.errors for field in levels) and levels[-1].data <= 0:
-                levels[-1].errors.append(gettext('The top level must have more than 0 points.'))
-            valid = valid and not any(field.errors for field in levels)
         return valid
-
-    def grading_values(self) -> dict:
-        """ Return the values of the fields of the grading scheme, by their names """
-        return { name: getattr(self, name).data for name in GRADING_FIELDS }
 
     def check_numbers(self) -> bool:
         """ Check the numbers of the sections: from 1 to 999, not repeated, at most MAX_NUMBERS,
@@ -268,9 +215,8 @@ class SectionForm(flask_wtf.FlaskForm):
         return not self.number.errors
 
     def store_in(self, section: CourseSection, number: int):
-        """ Copy the valid fields to the section, with the given number, its password if the
-        professor typed one or removed it, and its grading scheme. A locked form keeps the code of
-        the section """
+        """ Copy the valid fields to the section, with the given number, and its password if the
+        professor typed one or removed it. A locked form keeps the code of the section """
         values = { name: getattr(self, name).data for name in SECTION_FIELDS }
         values.update(year=self.year.data or NO_YEAR, campus_code=self.campus_code.code(),
             number=number)
@@ -286,17 +232,17 @@ class SectionForm(flask_wtf.FlaskForm):
             section.set_password(self.new_password.data)
         elif self.remove_password.data:
             section.set_password(None)
-        # Each section has its own scheme (CourseSection()), also the ones offered at once
-        section.grading_scheme.update(self.grading_values())
 
 class SectionController:
-    """ Routes of the sections: offer a course in a new section, show and edit a section, update
-    it, and enroll in it """
+    """ Routes of the sections: offer a course in a new section, show and edit a section and its
+    assessment scheme, update it, and enroll in it """
 
     @staticmethod
     def create(name: str):
         """ Show the form of a new section of the prepared course of the given name, and offer the
-        course in that section, which shows the commit of the last pull of its repo """
+        course in that section, which shows the commit of the last pull of its repo, with an
+        assessment scheme of its own, whose weights are the defaults for a course with concepts
+        or without them (default_weights()) """
         repo_course = SectionController.own_course(RepoCourse.find(name))
         if repo_course.hidden:
             flask.abort(404)
@@ -308,8 +254,11 @@ class SectionController:
                     'error')
                 return flask.redirect(flask.url_for('get_index'))
             sections = []
+            course = CourseController.load_course(repo_course)
+            weights = default_weights(bool(course and course_counts(course)['concepts']))
             for number in numbers:
-                section = CourseSection(course_id=repo_course.id, commit=repo_course.commit)
+                section = CourseSection(course_id=repo_course.id, commit=repo_course.commit,
+                    assessment_scheme=AssessmentScheme(course_id=repo_course.id, weights=weights))
                 form.store_in(section, number)
                 sections.append(section)
             taken = taken_numbers(sections[0], numbers)
@@ -322,7 +271,8 @@ class SectionController:
                     and SectionController.save(form, sections)):
                 for section in sections:
                     log_event('section_create', { 'section_id': section.id,
-                        **section.values(), 'commit': section.commit }, course=name,
+                        **section.values(), 'commit': section.commit,
+                        'assessment_scheme': section.assessment_scheme.values() }, course=name,
                         section_code=section_code(section))
                 flask.flash(ngettext('Course %(name)s offered in section %(numbers)s.',
                     'Course %(name)s offered in sections %(numbers)s.', len(numbers), name=name,
@@ -333,10 +283,9 @@ class SectionController:
     @staticmethod
     def show(section_id: int):
         """ Show the page of a section of the logged professor, with the progress of its students
-        and its form, and save the form """
+        and its forms, and save the form of the section """
         section = SectionController.own_section(section_id)
-        form = SectionForm(obj=section, **section.grading_scheme.values())
-        form.edit_one(bool(CourseSection.student_counts([section])))
+        form = SectionController.section_form(section)
         if form.validate_on_submit():
             old_values = section.values()
             form.store_in(section, form.number.numbers()[0])
@@ -352,7 +301,42 @@ class SectionController:
                 flask.flash(gettext('Section %(number)s of %(name)s saved.',
                     number=section.padded_number(), name=section.course.name), 'success')
                 return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
-        return SectionController.render(form, section.course, section)
+        return SectionController.render(form, section.course, section,
+            tab='general' if form.is_submitted() else None)
+
+    @staticmethod
+    def section_form(section: CourseSection, sent: bool = True) -> SectionForm:
+        """ Return the form of the section, with its values, or the ones of the request if it was
+        sent (not for the form of the assessment scheme), whose code is read only if the section
+        has students """
+        form = SectionForm(obj=section, **({} if sent else { 'formdata': None }))
+        form.edit_one(bool(CourseSection.student_counts([section])))
+        return form
+
+    @staticmethod
+    def apply_assessment(section_id: int):
+        """ Apply the form of the assessment scheme of a section of the logged professor
+        (AssessmentForm), log the scheme before and after the change (assessment_apply), which
+        backs the agreement of the students on it, and go back to the Assessment tab of the page
+        of the section, or show the form again with its errors """
+        section = SectionController.own_section(section_id)
+        form = assessment_form(section)
+        if form.validate_on_submit():
+            scheme = section.assessment_scheme
+            before = scheme.values()
+            scheme.update(form.values())
+            db.session.commit()
+            after = scheme.values()
+            if after != before:
+                log_event('assessment_apply', { 'section_id': section.id, 'before': before,
+                    'after': after }, course=section.course.name,
+                    section_code=section_code(section))
+            flask.flash(gettext('Assessment of section %(number)s of %(name)s applied.',
+                number=section.padded_number(), name=section.course.name), 'success')
+            return flask.redirect(flask.url_for('get_section', section_id=section.id,
+                _anchor='assessment'))
+        return SectionController.render(SectionController.section_form(section, sent=False),
+            section.course, section, form, tab='assessment')
 
     @staticmethod
     def update(section_id: int):
@@ -513,10 +497,14 @@ class SectionController:
             return False
 
     @staticmethod
-    def render(form: SectionForm, repo_course: RepoCourse, section: CourseSection | None):
+    def render(form: SectionForm, repo_course: RepoCourse, section: CourseSection | None,
+            assessment: AssessmentForm = None, tab: str = None):
         """ Show the form of a new section (section is None), or the page of the given one: the
         progress of its students in its activities and in its concepts, each one in a tab, and its
-        form in another one, which is selected after the professor sent it (e.g. with errors) """
+        settings in another one, with the form of the section and the form of its assessment
+        scheme (the given one, or else a new one) in two tabs. The given tab (general or
+        assessment, its tab of the settings) is selected after the professor sent its form, e.g.
+        with errors """
         if section is None:
             title = gettext('Offer %(name)s in a new section', name=repo_course.name)
         else:
@@ -535,8 +523,13 @@ class SectionController:
             # section with the grades of its students (section_progress.py), None if that version
             # cannot be loaded
             'progress': section_progress(section) if section else None,
-            # The tab of the page of a section that the server selects. The script of the page
-            # selects the one of the URL instead, e.g. #settings from the Edit icon of the home page
-            'selected_tab': 'settings' if form.is_submitted() else 'activities',
+            # The form of the assessment scheme of the section, in its settings
+            'assessment': (assessment or assessment_form(section, sent=False)) if section
+                else None,
+            # The tab of the page of a section that the server selects, and the tab of its
+            # settings. The script of the page selects the one of the URL instead, e.g. #settings
+            # from the Edit icon of the home page
+            'selected_tab': 'settings' if tab else 'activities',
+            'settings_tab': tab or 'general',
             'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
         })

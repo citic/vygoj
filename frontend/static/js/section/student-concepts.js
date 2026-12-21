@@ -51,8 +51,8 @@ function showSectionGrade({ text, level, components }) {
   const data = grade.querySelector('data');
   data.value = text;
   showGrade(data, { text, level });
-  Object.entries(components).forEach(([kind, value]) => {
-    const cell = document.querySelector(`.grade_components .${kind}`);
+  Object.entries(components).forEach(([key, value]) => {
+    const cell = document.querySelector(`.grade_components [data-component="${key}"]`);
     if (cell) {
       showGrade(cell, value);
     }

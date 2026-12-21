@@ -1,5 +1,4 @@
 {% import 'macros.html' as macros %}
-{% import 'concept_macros.html' as concept_macros with context %}
 {% extends 'base.html' %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
@@ -23,40 +22,18 @@
         </div>
 {%- endmacro %}
 
-{#- Fields of integers of the grading scheme, side by side, each with its unit after it, if any, and
-    the title of its label, if any (titles, in the order of the fields) #}
-{%- macro number_fields(fields, maximum, unit='', titles=none) %}
-            <ul class="number_fields">
-{%- for field in fields %}
-              <li class="{{ field.name }}">
-                {{ field.label(title=titles[loop.index0] if titles else false) }}
-                {{ field(min=0, max=maximum, step=1, inputmode='numeric', **{'aria-invalid': 'true' if field.errors else false}) }}{% if unit %} <span class="unit">{{ unit }}</span>{% endif %}
-{%- for error in field.errors %}
-                <small class="field_error">{{ error }}</small>
-{%- endfor %}
-              </li>
-{%- endfor %}
-            </ul>
-{%- endmacro %}
-
-{#- The sum of the weights of the fields, which section.js updates while the professor types, and
-    tells invalid (the error of data-error in the last field) when it is not 100 #}
-{%- macro weight_sum(fields) %}
-{%- set total = fields|map(attribute='data')|select('number')|sum %}
-            <p class="weight_sum">{{ _('Sum') }}: <output for="{{ fields|map(attribute='id')|join(' ') }}" data-error="{{ _('The weights must sum 100%%.') }}"{% if total != 100 %} data-status="invalid"{% endif %}>{{ total }}</output>%</p>
-{%- endmacro %}
-
-{#- The form of a new section, or of the one of the page, in its Settings tab #}
+{#- The form of a new section, or of the one of the page, in the General tab of its settings #}
 {%- macro section_form() %}
 {%- if it.form.locked %}
         <p class="locked_note">{{ _('The section has students, so its year, term, campus code, and number cannot change: they make its code, which names the folders of their solutions.') }}</p>
 {%- endif %}
         {#- section.js enables the button of the form when its required fields are filled, writes
-            the weeks of each duration (data-weeks), pads the section numbers and the campus code with zeros,
-            estimates the end and archive dates from the start date and the weeks, shows the sums of the weights of the grading scheme, remembers the values of the form for the next new section (data-new
-            fills a new one), and asks before Cancel leaves a changed form. The form of a section
-            posts to its page with #settings, so the browser shows that tab again #}
-        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
+            the weeks of each duration (data-weeks), pads the section numbers and the campus code
+            with zeros, estimates the end and archive dates from the start date and the weeks,
+            remembers the values of the form for the next new section (data-new fills a new one),
+            and asks before Cancel leaves a changed form. The form of a section posts to its page
+            with #general, so the browser shows that tab again #}
+        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='general') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
           {{ it.form.hidden_tag() }}
           <p class="required_note">{{ _('Fields marked with * are required.') }}</p>
           <fieldset class="period">
@@ -111,26 +88,6 @@
             {{ macros.form_field(it.form.cost, _('0 for a free section. Payments are not available yet.'), min=0, step='0.01') }}
             {{ macros.form_field(it.form.currency) }}
           </fieldset>
-          {#- The grading scheme of the section: the weights of the components of the grade, and how
-              the professor assesses the concepts. Changes apply at once to every grade and
-              assessment of the section, also to the ones recorded before #}
-{%- set weight_fields = [it.form.activities_weight, it.form.concepts_weight] %}
-          <fieldset class="grading">
-            <legend>{{ _('Grading components') }}</legend>
-            <p class="hint">{{ _('Weight of each component in the grade of the students, as percentages. Changes apply at once to every grade of the section.') }}</p>
-{{- number_fields(weight_fields, 100, '%') }}
-{{- weight_sum(weight_fields) }}
-          </fieldset>
-{%- set dimension_fields = [it.form.explains_weight, it.form.applies_weight, it.form.transfers_weight] %}
-          <fieldset class="concept_scale">
-            <legend>{{ _('Assessment of concepts') }}</legend>
-            <p class="hint">{{ _('Weight of each dimension in the achievement of a concept, as percentages.') }}</p>
-{{- number_fields(dimension_fields, 100, '%', concept_macros.dimension_hints.values()|list) }}
-{{- weight_sum(dimension_fields) }}
-            <p class="hint">{{ _('Points of each level that you type: the achievement of a dimension is the share of the points of the top level that its level has. They never go down from a level to the next one.') }}</p>
-{{- number_fields([it.form.level0_points, it.form.level1_points, it.form.level2_points, it.form.level3_points], 100, titles=concept_macros.level_names) }}
-            {{ macros.form_field(it.form.lock_minutes, _('An assessment closes after these minutes without changes. More minutes open again the recent ones.'), min=1, max=1440) }}
-          </fieldset>
           <p class="actions">
             {{ it.form.save(class="button confirm", value=_('Save') if it.section else _('Offer')) }}
             <a class="cancel button outline reject" href="{{ url_for('get_index') }}" data-confirm="{{ _('Leave the form? The changes will be lost.') }}">{{ _('Cancel') }}</a>
@@ -170,10 +127,12 @@
 {%- block main %}
 {%- if it.section %}
       {#- The page of a section for its professor: the progress of its students in its activities
-          and in its concepts (only in a course with concepts), and its form, each one in a tab.
-          The server selects Activities, or Settings after the form was sent, and section-page.js
-          the one of the URL, e.g. /section/5#settings from the Edit icon of the home page, or
-          #concepts from the page of a student #}
+          and in its concepts (only in a course with concepts), and its settings, each one in a
+          tab, with the form of the section (General) and the form of its assessment scheme
+          (Assessment, section_assessment.html) in two tabs. The server selects Activities, or the
+          tab of a form after it was sent, and section-page.js the one of the URL, e.g.
+          /section/5#settings from the Edit icon of the home page, #assessment, or #concepts from
+          the page of a student #}
       <main class="section_page">
         <h2>{{ it.title }}</h2>
         {#- The code of the section names the folders of the solutions of its students #}
@@ -198,8 +157,19 @@
 {{- progress_panel('concepts', _('Achievement of the students in the concepts of the course'), _('Filter, e.g. student:ana or concept:loop')) }}
           </section>
 {%- endif %}
-          <section id="settings" class="section_form" role="tabpanel" aria-labelledby="settings_tab"{% if it.selected_tab != 'settings' %} hidden{% endif %}>
+          <section id="settings" class="section_settings" role="tabpanel" aria-labelledby="settings_tab"{% if it.selected_tab != 'settings' %} hidden{% endif %}>
+            <tab-control class="settings_tabs">
+              <div class="tabs" role="tablist" aria-label="{{ _('Settings of the section') }}">
+                <button type="button" id="general_tab" role="tab" aria-controls="general" aria-selected="{{ 'true' if it.settings_tab == 'general' else 'false' }}">{{ _('General') }}</button>
+                <button type="button" id="assessment_tab" role="tab" aria-controls="assessment" aria-selected="{{ 'true' if it.settings_tab == 'assessment' else 'false' }}">{{ _('Assessment') }}</button>
+              </div>
+              <section id="general" class="section_form" role="tabpanel" aria-labelledby="general_tab"{% if it.settings_tab != 'general' %} hidden{% endif %}>
 {{- section_form() }}
+              </section>
+              <section id="assessment" class="section_form" role="tabpanel" aria-labelledby="assessment_tab"{% if it.settings_tab != 'assessment' %} hidden{% endif %}>
+{% include 'section_assessment.html' %}
+              </section>
+            </tab-control>
           </section>
         </tab-control>
       </main>
@@ -216,5 +186,6 @@
     <script src="/js/section/section.js" type="module" async></script>
 {%- if it.section %}
     <script src="/js/section/section-page.js" type="module" async></script>
+    <script src="/js/section/assessment.js" type="module" async></script>
 {%- endif %}
 {%- endblock %}

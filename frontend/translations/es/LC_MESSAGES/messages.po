@@ -347,6 +347,9 @@ msgstr ""
 "username y email, y opcionalmente fullname, password, role, status, "
 "language y font. Elíjalo o suéltelo aquí."
 
+msgid "A component without assessment tasks must weigh nothing."
+msgstr "Un rubro sin actividades evaluativas no debe pesar nada."
+
 msgid "A level must not have fewer points than the level before it."
 msgstr "Un nivel no debe tener menos puntos que el nivel anterior."
 
@@ -424,6 +427,9 @@ msgstr "Agregar"
 msgid "Add SSO provider"
 msgstr "Agregar proveedor de SSO"
 
+msgid "Add a component below"
+msgstr "Agregar un rubro debajo"
+
 msgid "Add a test case"
 msgstr "Agregar un caso de prueba"
 
@@ -485,6 +491,9 @@ msgstr ""
 msgid "Annual"
 msgstr "Anual"
 
+msgid "Another component has this name."
+msgstr "Otro rubro tiene este nombre."
+
 msgid "Another provider has this alias"
 msgstr "Otro proveedor tiene este alias"
 
@@ -520,6 +529,9 @@ msgstr "Aplica"
 msgid "Applies the concept to solve a problem"
 msgstr "Aplica el concepto para resolver un problema"
 
+msgid "Apply"
+msgstr "Aplicar"
+
 msgid "Archive date"
 msgstr "Fecha de archivado"
 
@@ -529,8 +541,18 @@ msgstr "Se archiva el"
 msgid "Arguments, one per line"
 msgstr "Argumentos, uno por línea"
 
+msgid "Assessment"
+msgstr "Evaluación"
+
+msgid "Assessment components"
+msgstr "Rubros de evaluación"
+
 msgid "Assessment of concepts"
 msgstr "Evaluación de conceptos"
+
+#, python-format
+msgid "Assessment of section %(number)s of %(name)s applied."
+msgstr "Evaluación del grupo %(number)s de %(name)s aplicada."
 
 #, python-format
 msgid "Assessments of %(concept)s"
@@ -684,6 +706,9 @@ msgstr "Esquema de colores"
 msgid "Command line arguments"
 msgstr "Argumentos de la línea de comandos"
 
+msgid "Component"
+msgstr "Rubro"
+
 msgid "Concept"
 msgstr "Concepto"
 
@@ -770,6 +795,12 @@ msgstr "No se pudo ejecutar la solución: %(error)s"
 
 msgid "Could not save your code, try again later"
 msgstr "No se pudo guardar su código, intente de nuevo más tarde"
+
+msgid "Count at most the tasks of the component."
+msgstr "Cuente a lo sumo las actividades del rubro."
+
+msgid "Counted"
+msgstr "Cuentan"
 
 #, python-format
 msgid "Course %(name)s offered in section %(numbers)s."
@@ -1088,6 +1119,9 @@ msgstr "Nombre completo"
 msgid "Fullscreen"
 msgstr "Pantalla completa"
 
+msgid "General"
+msgstr "General"
+
 msgid "Generate last solutions"
 msgstr "Generar últimas soluciones"
 
@@ -1123,9 +1157,6 @@ msgstr ""
 
 msgid "Grade of the student in this problem"
 msgstr "Calificación del estudiante en este problema"
-
-msgid "Grading components"
-msgstr "Rubros de evaluación"
 
 msgid "Hard"
 msgstr "Difícil"
@@ -1564,6 +1595,9 @@ msgstr "Nada del contenido coincide con la búsqueda."
 msgid "Nothing matches the filter."
 msgstr "Nada coincide con el filtro."
 
+msgid "Number of assessment tasks"
+msgstr "Número de actividades evaluativas"
+
 msgid "Observations"
 msgstr "Observaciones"
 
@@ -1589,6 +1623,9 @@ msgstr "A la derecha"
 
 msgid "On the top"
 msgstr "Arriba"
+
+msgid "Only the best tasks of each student count; empty: all of them"
+msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
 
 msgid "Optional, e.g. for an indefinite section."
 msgstr "Opcional, p. ej. para un grupo indefinido."
@@ -1841,6 +1878,9 @@ msgstr "Regular (mediado con lecciones con docente)"
 msgid "Rejected"
 msgstr "Rechazado"
 
+msgid "Remove the component"
+msgstr "Quitar el rubro"
+
 msgid "Remove the password"
 msgstr "Quitar la contraseña"
 
@@ -2039,6 +2079,9 @@ msgstr ""
 msgid "Settings"
 msgstr "Configuración"
 
+msgid "Settings of the section"
+msgstr "Configuración del grupo"
+
 msgid ""
 "Short name chosen in VygOJ for URLs and for SSO_CLIENT_SECRETS in "
 "config.py, e.g. ucr. It is not the client ID. It cannot be changed later."
@@ -2218,6 +2261,9 @@ msgstr "Suspendido"
 
 msgid "TSV example"
 msgstr "Ejemplo TSV"
+
+msgid "Tasks"
+msgstr "Cantidad"
 
 msgid "Term"
 msgstr "Ciclo lectivo"
@@ -3047,6 +3093,13 @@ msgstr "La revisión de un estudiante no guarda nada"
 msgid "The search failed. Try again later."
 msgstr "La búsqueda falló. Intente más tarde."
 
+msgid ""
+"The section has assessed concepts, so the weights of the dimensions and "
+"the points of the levels cannot change anymore."
+msgstr ""
+"El grupo ya evaluó conceptos, por lo que los pesos de las dimensiones y "
+"los puntos de los niveles ya no pueden cambiar."
+
 msgid "The section has no students yet."
 msgstr "El grupo aún no tiene estudiantes."
 
@@ -3138,12 +3191,12 @@ msgid "The weights must sum 100%%."
 msgstr "Los pesos deben sumar 100%%."
 
 #, python-format
-msgid "The weights of the dimensions must sum %(total)d%%."
-msgstr "Los pesos de las dimensiones deben sumar %(total)d%%."
+msgid "The weights of the components must sum %(total)d%%."
+msgstr "Los pesos de los rubros deben sumar %(total)d%%."
 
 #, python-format
-msgid "The weights of the grade must sum %(total)d%%."
-msgstr "Los pesos de la calificación deben sumar %(total)d%%."
+msgid "The weights of the dimensions must sum %(total)d%%."
+msgstr "Los pesos de las dimensiones deben sumar %(total)d%%."
 
 #, python-format
 msgid ""
@@ -3178,6 +3231,9 @@ msgstr ""
 
 msgid "This attempt was already answered: reload the page."
 msgstr "Este intento ya se respondió: recargue la página."
+
+msgid "This field is required."
+msgstr "Este campo es obligatorio."
 
 msgid ""
 "This problem cannot be run because its files exceed the limits of the "
@@ -3391,12 +3447,21 @@ msgstr "Advertencias"
 msgid "Weeks"
 msgstr "Semanas"
 
+msgid "Weight"
+msgstr "Peso"
+
 msgid ""
 "Weight of each component in the grade of the students, as percentages. "
-"Changes apply at once to every grade of the section."
+"The activities and concepts come from the course; add the components that"
+" you grade, such as quizzes or projects, with the number of their "
+"assessment tasks and, if only the best ones of each student count, how "
+"many. Changes apply at once to every grade of the section."
 msgstr ""
-"Peso de cada rubro en la calificación de los estudiantes, como "
-"porcentajes. Los cambios se aplican de inmediato a todas las "
+"Peso de cada rubro en la calificación de los estudiantes, en porcentajes."
+" Las actividades y los conceptos vienen del curso; agregue los rubros que"
+" usted califica, como quices o proyectos, con el número de sus "
+"actividades evaluativas y, si solo cuentan las mejores de cada "
+"estudiante, cuántas. Los cambios se aplican de inmediato a todas las "
 "calificaciones del grupo."
 
 msgid "Weight of each dimension in the achievement of a concept, as percentages."
@@ -3479,6 +3544,12 @@ msgstr ""
 "juez lee los cursos listados en el archivo vygoj.json o vygoj.yaml de su "
 "rama main, que aparecen en Mis cursos preparados. Después de cambiar el "
 "repositorio, presione Actualizar."
+
+msgid "Write the name of the component."
+msgstr "Escriba el nombre del rubro."
+
+msgid "Write the number of assessment tasks."
+msgstr "Escriba el número de actividades evaluativas."
 
 msgid "Write the weeks of the section."
 msgstr "Escriba las semanas del grupo."
@@ -3782,6 +3853,9 @@ msgstr "no se pudo conectar con el servidor"
 #, python-format
 msgid "could not connect to the server (%(message)s)"
 msgstr "no se pudo conectar con el servidor (%(message)s)"
+
+msgid "e.g. Quizzes"
+msgstr "p. ej. Quices"
 
 msgid ""
 "e.g. https://sso.ucr.ac.cr/realms/UCR or its /.well-known/openid-"
@@ -4421,4 +4495,22 @@ msgstr ""
 
 #~ msgid "Grading"
 #~ msgstr ""
+
+#~ msgid "Grading components"
+#~ msgstr "Rubros de evaluación"
+
+#~ msgid "The weights of the grade must sum %(total)d%%."
+#~ msgstr "Los pesos de la calificación deben sumar %(total)d%%."
+
+#~ msgid ""
+#~ "Weight of each component in the "
+#~ "grade of the students, as percentages."
+#~ " Changes apply at once to every "
+#~ "grade of the section."
+#~ msgstr ""
+#~ "Peso de cada rubro en la "
+#~ "calificación de los estudiantes, como "
+#~ "porcentajes. Los cambios se aplican de"
+#~ " inmediato a todas las calificaciones "
+#~ "del grupo."
 
