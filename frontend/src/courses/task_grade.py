@@ -21,9 +21,10 @@ SCORE_DECIMALS = 2
 # module
 MAX_CRITERION_VALUES = 10
 # Fields of the grade of a task that the professor changes: its score, or the values of the
-# criteria of its rubric, and its notes for the student and for the professor, as the ones of the
-# assessments of concepts
-TASK_FIELDS = ('score', 'criteria', *NOTE_FIELDS)
+# criteria of its rubric, or the value of its scale, and its notes for the student and for the
+# professor, as the ones of the assessments of concepts
+VALUE_FIELDS = ('score', 'criteria', 'scale_value')
+TASK_FIELDS = (*VALUE_FIELDS, *NOTE_FIELDS)
 
 class TaskGrade(db.Model):
     """ The grade of a task of a component of tasks for a student of a section: its score, empty
@@ -42,6 +43,8 @@ class TaskGrade(db.Model):
         db.CheckConstraint(f'cardinality(criterion_values) BETWEEN 1 AND {MAX_CRITERION_VALUES}'
             f' AND 0 <= ALL (criterion_values) AND {MAX_SCORE} >= ALL (criterion_values)',
             name='task_grades_criterion_values_check'),
+        db.CheckConstraint(f'scale_value BETWEEN 0 AND {MAX_SCORE}',
+            name='task_grades_scale_value_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
     # The component of the task. Deleting it (its scheme, its course) deletes its grades, but the
@@ -56,12 +59,16 @@ class TaskGrade(db.Model):
     # The task of the component, from 1 to its task_count
     task_number = db.Column(db.SmallInteger, nullable=False)
     # Its score, a percentage with SCORE_DECIMALS, or None while it has only notes. With a
-    # rubric, the server computes it from the values of the criteria (Rubric.score())
+    # rubric or a scale, the server computes it from their values (Rubric.score(), Scale.score())
     score = db.Column(db.Float)
     # The value of each criterion of the rubric of the component, in their order (None for a
     # criterion without value), or None for a direct grade or a rubric without values. The
     # criteria of a rubric that graded a task never change, so the score stays its grade
     criterion_values = db.Column(db.ARRAY(db.Float))
+    # The value of the scale of the component, or None for another breakdown or without value:
+    # the value of a level of a discrete scale, or the one that the professor typed in a
+    # continuous one. The score is its fraction (Scale.score())
+    scale_value = db.Column(db.Float)
     # Notes for the student, who reads them in the course page, and for the professor, which only
     # the professor reads
     student_notes = db.Column(db.String(MAX_NOTES_LENGTH), nullable=False, default='')
@@ -142,9 +149,10 @@ def check_task_fields(body) -> dict:
     """ Return the fields of the grade of a task in the JSON body of a request (unchecked), an
     object with some of TASK_FIELDS: the score, a number from 0 to MAX_SCORE rounded to
     SCORE_DECIMALS, or None to clear it, the values of the criteria of a rubric (criteria, a list
-    of at most MAX_CRITERION_VALUES numbers or None, which component_fields() checks with the
-    rubric), and the notes for the student and for the professor, texts of up to
-    MAX_NOTES_LENGTH characters. Raise ValueError if it is not such an object, or it has none """
+    of at most MAX_CRITERION_VALUES numbers or None) or the value of a scale (scale_value, a
+    number or None), which component_fields() checks with the rubric or the scale, and the notes
+    for the student and for the professor, texts of up to MAX_NOTES_LENGTH characters. Raise
+    ValueError if it is not such an object, or it has none """
     if not isinstance(body, dict) or not body or not set(body) <= set(TASK_FIELDS):
         raise ValueError('not fields of the grade of a task')
     fields = dict(body)
@@ -167,17 +175,20 @@ def check_task_fields(body) -> dict:
 def component_fields(component, fields: dict) -> dict:
     """ Return the fields of a change of the grade of a task of the component (check_task_fields())
     to store: a score for a direct grade, or else the values of the criteria of its rubric, each
-    one checked by its scale (Rubric.check_values()), None if none has a value, and the score
-    that they give (Rubric.score()). Raise ValueError for a score of a task with a rubric, or for
-    values of criteria without one """
+    one checked by its scale (Rubric.check_values()), None if none has a value, or the value of
+    its scale (Scale.check_value()), and the score that they give (Rubric.score(),
+    Scale.score()). Raise ValueError for the fields of another breakdown: a score of a task with a
+    rubric or a scale, values of criteria without a rubric, or a value without a scale """
     fields = dict(fields)
-    rubric = component.rubric
-    if rubric is None:
-        if 'criteria' in fields:
-            raise ValueError('values of criteria without a rubric')
-        return fields
-    if 'score' in fields:
-        raise ValueError('the rubric gives the score')
+    rubric, scale = component.rubric, component.scale
+    # The field of the values that the breakdown of the component takes
+    taken = 'criteria' if rubric else 'scale_value' if scale else 'score'
+    if any(field in fields for field in VALUE_FIELDS if field != taken):
+        raise ValueError('fields of another breakdown')
+    if 'scale_value' in fields:
+        value = fields['scale_value']
+        fields['scale_value'] = None if value is None else scale.check_value(value)
+        fields['score'] = scale.score(fields['scale_value'])
     if 'criteria' in fields:
         values = rubric.check_values(fields.pop('criteria'))
         fields['criterion_values'] = values if any(value is not None for value in values) \

@@ -1,18 +1,21 @@
 """ Rubrics and scales of levels in a browser (#229): in the Assessment tab of the page of a
 section, Create a rubric in the breakdown of a component adds a new rubric before the scales,
-titled by the component, and Create a scale in a criterion a new scale at the end, titled by the
-criterion; their rows are added and removed with (+) and (−), the weights of the criteria sum
-100, the options take the names, Remove removes a new one, and Apply stores them; the last
-weight of a table is invalid while they do not, and each one keeps its own error (form-tables.js).
-A rubric that graded tasks shows its criteria read only, with Copy. In the Others tab of the page
-of a student, the professor grades each criterion of a task, and the score follows. The server
-side is in test_rubrics.py """
+titled by the component, and Create a scale in a criterion or in a breakdown a new scale at the
+end, titled by the criterion or the component, continuous with its box checked; their rows are
+added and removed with (+) and (−), the weights of the criteria sum 100, the options take the
+names, Remove removes a new one, and Apply stores them; the last weight of a table is invalid
+while they do not, and each one keeps its own error (form-tables.js). A rubric that graded tasks
+shows its criteria read only, with Copy. In the Others tab of the page of a student, the
+professor chooses the level of each criterion of a task, or of the scale of the task, and the
+score follows; a continuous scale opens the field of the value in the range of the level, which
+is not saved while it is out of that range. The server side is in test_rubrics.py """
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
 import conftest
 import support
-from test_rubrics import BANDS, CONTINUOUS, add_rubric_component, labs
+from test_rubrics import (BANDS, CONTINUOUS, add_rubric_component, add_scale_component, labs,
+    labs_scale)
 from browser.helpers import log_in
 
 app = conftest.app
@@ -86,6 +89,38 @@ def test_create_a_rubric_and_a_scale(page: Page, assessment):
     expect(page.locator(f'fieldset.rubric[data-ref="r{stored[0]}"] legend .title')).to_have_text(
         'Rubric of Labs')
 
+def test_create_a_scale_in_a_breakdown(page: Page, assessment):
+    """ Create a scale in the breakdown of a component adds a scale at the end, titled by the
+    component, discrete until its box is checked, when its first level starts at 0; Apply stores
+    it, continuous """
+    form, section_id = assessment
+    form.locator('fieldset.components tbody tr').nth(1).locator('button.add').click()
+    page.fill('#components-2-name', 'Labs')
+    page.fill('#components-2-task_count', '3')
+    page.select_option('#components-2-breakdown', 'new_scale')
+    scale = form.locator('fieldset.scale[data-ref="ln1"]')
+    expect(scale.locator('legend .title')).to_have_text('Scale of Labs')
+    expect(scale).to_have_attribute('data-kind', 'discrete')
+    expect(page.locator('#scales-0-name')).to_be_focused()
+    page.fill('#scales-0-name', 'Bands')
+    expect(page.locator('#components-2-breakdown option[value="ln1"]')).to_have_text('Bands')
+    page.check('#scales-0-continuous')
+    expect(scale).to_have_attribute('data-kind', 'continuous')
+    expect(page.locator('#scales-0-levels-0-value')).to_have_attribute('max', '0')
+    levels = scale.locator('tbody tr')
+    fill_row(levels.nth(0), name='Fails', value=0)
+    fill_row(levels.nth(1), name='Passes', value=70)
+    page.fill('#components-0-weight', '30')
+    page.fill('#components-1-weight', '50')
+    page.fill('#components-2-weight', '20')
+    with page.expect_navigation():
+        form.locator('.actions [type="submit"]').click()
+    expect(page.locator('.flash_messages:not(#session_ended)')).to_contain_text('applied')
+    scale_id, *stored = labs_scale(section_id)[1]
+    assert stored == ['Bands', CONTINUOUS, [('Fails', 0), ('Passes', 70)]]
+    expect(page.locator('#components-2-breakdown')).to_have_value(f'l{scale_id}')
+    expect(page.locator('#scales-0-continuous')).to_be_checked()
+
 def test_remove_a_new_rubric(page: Page, assessment):
     """ Remove removes a new rubric, and its component goes back to the direct grade; a criterion
     keeps one row, and a scale two """
@@ -155,9 +190,21 @@ def test_copy_of_a_locked_rubric(page: Page, assessment, student):
     expect(copy.locator('.locked_note')).to_have_count(0)
     expect(page.locator('#components-2-breakdown')).to_have_value(f'r{rubric_id}')
 
-def criterion(page: Page, task: int, index: int) -> Locator:
-    """ Return the field of the criterion of the given index of the task of the given number """
-    return page.locator(f'#others tr.task[data-task="{task}"] [name="criterion"]').nth(index)
+def criterion(page: Page, task: int, index: int, name: str = 'criterion') -> Locator:
+    """ Return the field of the criterion of the given index of the task of the given number: its
+    value, or the list of its levels in a continuous scale (criterion_level) """
+    return page.locator(f'#others tr.task[data-task="{task}"] [name="{name}"]').nth(index)
+
+def student_page(page: Page, professor, student, add_component, *args) -> Locator:
+    """ Open the Others tab of the page of the student in a section of the sample course whose
+    component Labs is added by the given function with the given arguments, as its professor.
+    Return the row of the second task """
+    section_id = support.add_section(app)
+    support.enroll(app, student, section_id)
+    add_component(section_id, *args)
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}/student/{student.id}#others')
+    return page.locator('#others tr.task[data-task="2"]')
 
 def test_grade_with_a_rubric(page: Page, professor, student, course_repo):
     """ The professor chooses the level of each criterion of a task, which saves itself, and the
@@ -181,19 +228,65 @@ def test_grade_with_a_rubric(page: Page, professor, student, course_repo):
     details.locator('summary').click()
     expect(details).to_contain_text('Little help descriptor')
 
-def test_grade_with_a_continuous_scale(page: Page, professor, student, course_repo):
-    """ The professor types the value of each criterion in a continuous scale, and its level shows
-    after it """
+def test_criterion_with_a_continuous_scale(page: Page, professor, student, course_repo):
+    """ The professor chooses the level of a criterion in a continuous scale, which opens the field
+    of its value with the range of the level; a value out of that range is invalid and not saved
+    until the professor chooses its level """
     assert course_repo
-    section_id = support.add_section(app)
-    support.enroll(app, student, section_id)
-    add_rubric_component(section_id, CONTINUOUS, BANDS, [{ 'name': 'Grade', 'weight': 100 }])
-    log_in(page, professor)
-    page.goto(f'/section/{section_id}/student/{student.id}#others')
+    row = student_page(page, professor, student, add_rubric_component, CONTINUOUS, BANDS,
+        [{ 'name': 'Grade', 'weight': 100 }])
     field = criterion(page, 2, 0)
-    field.fill('75')
+    expect(field).to_be_disabled()
+    criterion(page, 2, 0, 'criterion_level').select_option(label='Good')
+    expect(field).to_be_enabled()
+    expect(field).to_have_attribute('placeholder', '[72.5, 82.5[')
+    field.fill('90')
+    field.press('Tab')
+    expect(field).to_have_js_property('validationMessage',
+        'Type a value in [72.5, 82.5[, or choose its level.')
+    criterion(page, 2, 0, 'criterion_level').select_option(label='Excellent')
+    expect(field).to_have_attribute('placeholder', '[92.5, 100]')
+    expect(field).to_have_js_property('validationMessage',
+        'Type a value in [92.5, 100], or choose its level.')
+    expect(row.locator('td.date')).to_have_text('')
+    criterion(page, 2, 0, 'criterion_level').select_option(label='Very good')
+    expect(page.locator('#task_save_status')).to_have_text('Saved')
+    expect(row.locator('td.score')).to_have_text('90')
+    page.reload()
+    expect(criterion(page, 2, 0, 'criterion_level').locator('option:checked')).to_have_text(
+        'Very good')
+    expect(criterion(page, 2, 0)).to_have_value('90')
+
+def test_grade_with_a_discrete_scale(page: Page, professor, student, course_repo):
+    """ The professor chooses the level of a task of a component with a discrete scale, which saves
+    itself, and the server computes its score, read only """
+    assert course_repo
+    row = student_page(page, professor, student, add_scale_component)
+    row.locator('select[name="scale_value"]').select_option('2')
+    expect(page.locator('#task_save_status')).to_have_text('Saved')
+    expect(row.locator('td.score')).to_have_text('66.67')
+    expect(row.locator('td.score input')).to_have_count(0)
+    expect(page.locator('#others tfoot .grade')).to_have_text('22.22%')
+
+def test_grade_with_a_continuous_scale(page: Page, professor, student, course_repo):
+    """ The professor chooses the level of a task of a component with a continuous scale, which
+    opens the field of its score with the range of the level, red while the value is out of it,
+    and saved when it is in it; no level clears it """
+    assert course_repo
+    row = student_page(page, professor, student, add_scale_component, CONTINUOUS, BANDS)
+    level, field = row.locator('select[name="scale_level"]'), row.locator('[name="scale_value"]')
+    expect(field).to_be_disabled()
+    level.select_option(label='Good')
+    expect(field).to_have_attribute('placeholder', '[72.5, 82.5[')
+    field.fill('85')
+    assert field.evaluate('(field) => field.matches(":invalid")')
+    field.press('Tab')
+    expect(row.locator('td.date')).to_have_text('')
+    field.fill('80')
     field.press('Tab')
     expect(page.locator('#task_save_status')).to_have_text('Saved')
-    row = page.locator('#others tr.task[data-task="2"]')
-    expect(row.locator('td.criterion .level')).to_have_text('Good')
-    expect(row.locator('td.score')).to_have_text('75')
+    expect(page.locator('#others tfoot .grade')).to_have_text('26.67%')
+    level.select_option('')
+    expect(field).to_be_disabled()
+    expect(field).to_have_value('')
+    expect(page.locator('#others tfoot .grade')).to_have_text('0.00%')

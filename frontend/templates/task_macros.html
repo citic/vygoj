@@ -8,7 +8,10 @@
     headings one level lower. The tasks that do not count, outside the best ones of the student,
     are crossed out (data-dropped). A component graded with a rubric has a column for each
     criterion before the score, which the server computes, and its criteria and the levels of their
-    scales, with their descriptors, below its description.
+    scales, with their descriptors, below its description; one graded with a scale has a column of
+    its level before the score, and its levels below its description. The professor chooses the
+    level of a criterion or of a task from a list: a discrete scale gives its value, and a
+    continuous one opens a field of the value in the range of the level.
     For the professor of the section (save_url, the grades of the tasks of the student), the scores
     and notes are fields that save themselves (static/js/section/task-grades.js), with the state of
     their saves and their messages above the components; otherwise they are read only, the Others
@@ -19,6 +22,40 @@
 {%- macro counted_text(component) %}
 {%- if component.counted and component.counted < component.task_count %}{{ _('The best %(counted)d of its %(count)d tasks count.', counted=component.counted, count=component.task_count) }}
 {%- else %}{{ ngettext('Its task counts.', 'Its %(num)d tasks count.', component.task_count) }}{% endif %}
+{%- endmacro %}
+
+{#- The table of the levels of a scale, with their descriptors, under the given caption #}
+{%- macro scale_table(scale, caption) %}
+              <div class="table_frame">
+                <table class="scale_levels data_table" data-kind="{{ scale.kind }}">
+                  <caption>{{ caption }}{% if scale.description %} <small class="scale_description">{{ scale.description }}</small>{% endif %}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col" class="name">{{ _('Level') }}</th>
+                      <th scope="col" class="value">{{ _('Value') if scale.kind == 'discrete' else _('Minimum') }}</th>
+                      <th scope="col" class="description">{{ _('Descriptor') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+{%- for level in scale.levels %}
+                    <tr>
+                      <th scope="row" class="name">{{ level.name }}</th>
+                      <td class="value">{{ level.text }}</td>
+                      <td class="description">{{ level.description }}</td>
+                    </tr>
+{%- endfor %}
+                  </tbody>
+                </table>
+              </div>
+{%- endmacro %}
+
+{#- The levels of the scale of a component, with their descriptors, which fold below its
+    description #}
+{%- macro scale_details(scale, heading) %}
+            <details class="rubric">
+              <summary><h{{ heading }}>{{ _('Scale: %(name)s', name=scale.name) if scale.name else _('Scale') }}</h{{ heading }}></summary>
+{{- scale_table(scale, _('Levels')) }}
+            </details>
 {%- endmacro %}
 
 {#- The criteria of a rubric and the levels of their scales, with their descriptors, which fold
@@ -54,44 +91,37 @@
                 </table>
               </div>
 {%- for scale in rubric.scales %}
-              <div class="table_frame">
-                <table class="scale_levels data_table" data-kind="{{ scale.kind }}">
-                  <caption>{{ _('Scale: %(name)s', name=scale.name) if scale.name else _('Scale %(number)d', number=loop.index) }}{% if scale.description %} <small class="scale_description">{{ scale.description }}</small>{% endif %}</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col" class="name">{{ _('Level') }}</th>
-                      <th scope="col" class="value">{{ _('Value') if scale.kind == 'discrete' else _('Minimum') }}</th>
-                      <th scope="col" class="description">{{ _('Descriptor') }}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-{%- for level in scale.levels %}
-                    <tr>
-                      <th scope="row" class="name">{{ level.name }}</th>
-                      <td class="value">{{ level.text }}</td>
-                      <td class="description">{{ level.description }}</td>
-                    </tr>
-{%- endfor %}
-                  </tbody>
-                </table>
-              </div>
+{{- scale_table(scale, _('Scale: %(name)s', name=scale.name) if scale.name else _('Scale %(number)d', number=loop.index)) }}
 {%- endfor %}
             </details>
 {%- endmacro %}
 
-{#- The cell of a criterion of a task: for the professor, a list of the levels of a discrete scale,
-    or a field of the value of a continuous one with its level after it; otherwise its level, after
-    the value of a continuous one #}
-{%- macro criterion_cell(criterion, value, label, editable) %}
-{%- if editable and criterion.kind == 'discrete' %}
-                    <td class="criterion"><select name="criterion" aria-label="{{ label }}">
-                      <option value=""{% if value.value is none %} selected{% endif %}>—</option>
-{%- for level in criterion.levels %}
-                      <option value="{{ level.text }}"{% if level.description %} title="{{ level.description }}"{% endif %}{% if level.value == value.value %} selected{% endif %}>{{ level.name }} ({{ level.text }})</option>
+{#- The list of the levels of a scale (levels, discrete or not) in a field of the given name, with
+    the level of the value (value_view() of student_tasks.py) chosen. Each option has the value of
+    its level, the minimum of its range in a continuous scale #}
+{%- macro level_select(name, levels, discrete, value, label) -%}
+<select name="{{ name }}" aria-label="{{ label }}">
+                      <option value=""{% if not value.level %} selected{% endif %}>—</option>
+{%- for level in levels %}
+                      <option value="{{ level.text }}"{% if level.description %} title="{{ level.description }}"{% endif %}{% if level.name == value.level %} selected{% endif %}>{{ level.name }}{% if discrete %} ({{ level.text }}){% endif %}</option>
 {%- endfor %}
-                    </select></td>
+                    </select>
+{%- endmacro %}
+
+{#- The field of the value of a continuous scale, in the range of the level that the list before it
+    chooses (static/js/section/scale-ranges.js), disabled while it chooses none #}
+{%- macro value_field(name, value, label) -%}
+<input type="number" name="{{ name }}" min="0" max="100" step="0.01" inputmode="decimal" value="{{ value.text }}" aria-label="{{ label }}"{% if not value.level %} disabled{% endif %}>
+{%- endmacro %}
+
+{#- The cell of a criterion of a task: for the professor, a list of the levels of its scale, and,
+    in a continuous one, the field of the value after it; otherwise its level, after the value of a
+    continuous one #}
+{%- macro criterion_cell(criterion, value, label, level_label, editable) %}
+{%- if editable and criterion.kind == 'discrete' %}
+                    <td class="criterion">{{ level_select('criterion', criterion.levels, true, value, label) }}</td>
 {%- elif editable %}
-                    <td class="criterion"><input type="number" name="criterion" min="0" max="100" step="0.01" inputmode="decimal" value="{{ value.text }}" aria-label="{{ label }}"> <small class="level">{{ value.level }}</small></td>
+                    <td class="criterion">{{ level_select('criterion_level', criterion.levels, false, value, level_label) }} {{ value_field('criterion', value, label) }}</td>
 {%- elif criterion.kind == 'discrete' %}
                     <td class="criterion">{{ value.level }}</td>
 {%- else %}
@@ -128,12 +158,14 @@
 {%- if component.description %}
             <p class="description">{{ component.description }}</p>
 {%- endif %}
-{%- set rubric = component.rubric %}
+{%- set rubric, scale = component.rubric, component.scale %}
 {%- if rubric %}
 {{- rubric_details(rubric, [heading + 1, 6]|min) }}
+{%- elif scale %}
+{{- scale_details(scale, [heading + 1, 6]|min) }}
 {%- endif %}
             <div class="table_frame">
-              <table class="task_table data_table"{% if rubric %} data-rubric{% endif %}>
+              <table class="task_table data_table">
                 <caption>{{ _('Tasks of %(component)s', component=component.name) }}</caption>
                 <thead>
                   <tr>
@@ -141,6 +173,9 @@
 {%- for criterion in (rubric.criteria if rubric else []) %}
                     <th scope="col" class="criterion"{% if criterion.description %} title="{{ criterion.description }}"{% endif %}>{{ criterion.name }} <small class="criterion_weight">({{ criterion.weight }}%)</small></th>
 {%- endfor %}
+{%- if scale %}
+                    <th scope="col" class="scale_level">{{ _('Level') }}</th>
+{%- endif %}
                     <th scope="col" class="score">{{ _('Score') }}</th>
                     <th scope="col" class="student_notes">{{ _('Notes for the student') if editable else _('Observations') }}</th>
 {%-   if editable %}
@@ -154,18 +189,26 @@
                   <tr class="task" data-task="{{ task.number }}"{% if task.number in component.state.dropped %} data-dropped{% endif %}>
                     <th scope="row" class="number">{{ task.number }}</th>
 {%- for criterion in (rubric.criteria if rubric else []) %}
-{{- criterion_cell(criterion, task.criteria[loop.index0], _('%(criterion)s of task %(number)d of %(component)s', criterion=criterion.name, number=task.number, component=component.name), editable) }}
+{{- criterion_cell(criterion, task.criteria[loop.index0], _('%(criterion)s of task %(number)d of %(component)s', criterion=criterion.name, number=task.number, component=component.name), _('Level of %(criterion)s of task %(number)d of %(component)s', criterion=criterion.name, number=task.number, component=component.name), editable) }}
 {%- endfor %}
-{%-   if editable and rubric %}
+{%-   set score_label = _('Score of task %(number)d of %(component)s', number=task.number, component=component.name) %}
+{%-   set continuous = scale and scale.kind == 'continuous' %}
+{%-   if scale and editable %}
+                    <td class="scale_level">{{ level_select('scale_level' if continuous else 'scale_value', scale.levels, not continuous, task.scale_value, _('Level of task %(number)d of %(component)s', number=task.number, component=component.name)) }}</td>
+{%-   elif scale %}
+                    <td class="scale_level">{{ task.scale_value.level }}</td>
+{%-   endif %}
+{%-   if editable and continuous %}
+                    <td class="score">{{ value_field('scale_value', task.scale_value, score_label) }}</td>
+{%-   elif editable and not (rubric or scale) %}
+                    <td class="score"><input type="number" name="score" min="0" max="100" step="0.01" inputmode="decimal" value="{{ task.view.text }}" aria-label="{{ score_label }}"></td>
+{%-   else %}
                     <td class="score"{% if task.view.level %} data-grade-level="{{ task.view.level }}"{% endif %}>{{ task.view.text }}</td>
-                    <td class="student_notes"><textarea name="student_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the student of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.student_notes }}</textarea></td>
-                    <td class="professor_notes"><textarea name="professor_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the professor of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.professor_notes }}</textarea></td>
-{%-   elif editable %}
-                    <td class="score"><input type="number" name="score" min="0" max="100" step="0.01" inputmode="decimal" value="{{ task.view.text }}" aria-label="{{ _('Score of task %(number)d of %(component)s', number=task.number, component=component.name) }}"></td>
+{%-   endif %}
+{%-   if editable %}
                     <td class="student_notes"><textarea name="student_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the student of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.student_notes }}</textarea></td>
                     <td class="professor_notes"><textarea name="professor_notes" rows="1" maxlength="4000" aria-label="{{ _('Notes for the professor of task %(number)d of %(component)s', number=task.number, component=component.name) }}">{{ task.professor_notes }}</textarea></td>
 {%-   else %}
-                    <td class="score"{% if task.view.level %} data-grade-level="{{ task.view.level }}"{% endif %}>{{ task.view.text }}</td>
                     <td class="student_notes">{{ concept_macros.notes_text(task.student_notes) }}</td>
 {%-   endif %}
                     <td class="date">{% if task.time %}<time datetime="{{ task.time }}">{{ task.utc }}</time>{% endif %}</td>
@@ -177,6 +220,8 @@
                     <th scope="row" class="number">{{ _('Grade') }}</th>
 {%- if rubric %}
                     <td class="criteria" colspan="{{ rubric.criteria|length }}"></td>
+{%- elif scale %}
+                    <td class="scale_level"></td>
 {%- endif %}
 {%- set grade = component.state.grade %}
                     <td class="grade"{% if grade.level %} data-grade-level="{{ grade.level }}"{% endif %}>{% if grade.text %}{{ grade.text }}%{% endif %}</td>

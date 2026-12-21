@@ -1,4 +1,4 @@
-{#- The Assessment tab of the settings of the page of a section (section.html, which includes it):
+{#- The Assessment tab of the page of a section (section.html, which includes it):
     the schemes with a name of the courses of the professor, which the section may use instead of
     its own (it.scheme_choices, shown read only with ?scheme=<id>, and applied by
     POST .../assessment/use after a confirmation), and the form of the schemes of the section
@@ -18,11 +18,11 @@
     position of the row and __scheme__ in place of the one of the scheme), numbers them, sums the
     tasks and the weights of each scheme, which must be 100, hides the scale while the concepts
     weigh nothing, and enables Apply while the form is valid and changed. The breakdown of a
-    component of tasks may be a rubric instead (rubric_form.py): after the fieldsets of the schemes,
-    a fieldset for each rubric that the components use, with its criteria, and one for each scale
-    of levels that their criteria use, with its levels, read only the ones of other sections, and
-    the criteria and levels of the ones that graded tasks already, with Copy
-    (static/js/section/rubric-fieldsets.js) #}
+    component of tasks may be a scale of levels or a rubric instead (rubric_form.py): after the
+    fieldsets of the schemes, a fieldset for each rubric that the components use, with its
+    criteria, and one for each scale of levels that the components and the criteria use, with its
+    levels, read only the ones of other sections, and the criteria and levels of the ones that
+    graded tasks already, with Copy (static/js/section/rubric-fieldsets.js) #}
 {%- import 'macros.html' as macros %}
 {%- import 'concept_macros.html' as concept_macros with context %}
 {%- set form = it.assessment %}
@@ -43,19 +43,25 @@
 {%- endmacro %}
 
 {#- The breakdown of a row of a component that the professor added: the score of each task (its
-    direct grade), a rubric of the list or a new one, or a nested scheme of the list but the one of
-    the row (own_ref), or a new one. A component with grades keeps it #}
+    direct grade), a scale or a rubric of the list or a new one, or a nested scheme of the list but
+    the one of the row (own_ref), or a new one. A component with grades keeps it #}
 {%- macro breakdown_select(row, own_ref, locked) %}
 {%- set attributes = {'aria-label': _('Breakdown'), 'aria-invalid': 'true' if row.breakdown.errors else false, 'title': _('The component has graded tasks already: its breakdown cannot change.') if locked else false} %}
                 <select name="{{ row.breakdown.name }}" id="{{ row.breakdown.id }}"{% for name, value in attributes.items() if value %} {{ name }}="{{ value }}"{% endfor %}{% if locked %} disabled{% endif %}>
                   <option value=""{% if not row.breakdown.data %} selected{% endif %}>{{ _('Direct grade') }}</option>
+                  <optgroup label="{{ _('Grading scales') }}" class="scales">
+{%- for option in items.scale_options %}
+                    <option value="{{ option.ref }}"{% if option.ref == row.breakdown.data %} selected{% endif %}>{{ option.label }}</option>
+{%- endfor %}
+                    <option value="new_scale" class="create">{{ _('Create a scale') }}</option>
+                  </optgroup>
                   <optgroup label="{{ _('Rubrics') }}" class="rubrics">
 {%- for option in items.rubric_options %}
                     <option value="{{ option.ref }}"{% if option.ref == row.breakdown.data %} selected{% endif %}>{{ option.label }}</option>
 {%- endfor %}
                     <option value="new_rubric" class="create">{{ _('Create a rubric') }}</option>
                   </optgroup>
-                  <optgroup label="{{ _('Nested schemes') }}" class="schemes">
+                  <optgroup label="{{ _('Assessment schemes') }}" class="schemes">
 {%- for option in options if option.ref != own_ref %}
                     <option value="{{ option.ref }}" data-task-total="{{ option.task_total }}"{% if option.ref == row.breakdown.data %} selected{% endif %}>{{ option.label }}</option>
 {%- endfor %}
@@ -142,7 +148,7 @@
                     <th scope="col" class="task_count" title="{{ _('Number of assessment tasks') }}">{{ _('Tasks') }}</th>
                     <th scope="col" class="counted" title="{{ _('Only the best tasks of each student count; empty: all of them') }}">{{ _('Counted') }}</th>
                     <th scope="col" class="name">{{ _('Component') }}</th>
-                    <th scope="col" class="breakdown" title="{{ _('How the component is graded: a score from 0 to 100 for each task, a rubric for each task, or the components of another scheme') }}">{{ _('Breakdown') }}</th>
+                    <th scope="col" class="breakdown" title="{{ _('How the component is graded: a score from 0 to 100 for each task, a level of a scale or a rubric for each task, or the components of another scheme') }}">{{ _('Breakdown') }}</th>
                     <th scope="col" class="description">{{ _('Description') }}</th>
                     <th scope="col" class="weight">{{ _('Weight') }}</th>
                   </tr>
@@ -287,12 +293,12 @@
           </fieldset>
 {%- endmacro %}
 
-{#- A fieldset of a scale of levels (RubricFieldsets.find()): its name, description, kind, and
-    levels in a table, from the lowest one #}
+{#- A fieldset of a scale of levels (RubricFieldsets.find()): its name, description, whether it is
+    continuous, and its levels in a table, from the lowest one #}
 {%- macro scale_fieldset(fieldset) %}
 {%- set fields = fieldset.fields %}
 {%- set locked = fieldset.locked %}
-          <fieldset class="scale" data-ref="{{ fieldset.ref }}" data-kind="{{ fields.kind.data }}"{% if not fieldset.editable %} disabled{% endif %}{% if locked %} data-locked{% endif %}>
+          <fieldset class="scale" data-ref="{{ fieldset.ref }}" data-kind="{{ fields.kind() }}"{% if not fieldset.editable %} disabled{% endif %}{% if locked %} data-locked{% endif %}>
 {{- item_legend(fieldset, _('Make a copy of the scale for this section, which you may change')) }}
 {{- item_notes(fieldset, _('Read only: it is the scale of %(section)s. Copy it to change it.', section=fieldset.owner), _('Read only: the section of this scale was deleted. Copy it to change it.')) }}
             {{ fields.ref(id=false) }}
@@ -302,10 +308,9 @@
               {{ fields.description(rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}
             </p>
             <p class="scale_kind">
-              {{ fields.kind.label }}
-              {{ fields.kind(disabled=locked, **{'aria-invalid': 'true' if fields.kind.errors else false}) }}{{ field_errors(fields.kind) }}
+              {{ fields.continuous(disabled=locked) }} {{ fields.continuous.label }}
             </p>
-            <p class="hint">{{ _('The levels from the lowest one, each with its value, which goes up from a level to the next one, and its descriptor, which tells what a student shows at that level. In a discrete scale, a level gives the share of its value in the value of the top level; in a continuous one, the value of a level is its minimum, from 0, and you type the value of each criterion.') }}</p>
+            <p class="hint">{{ _('The levels from the lowest one, each with its value, which goes up from a level to the next one, and its descriptor, which tells what a student shows at that level. In a discrete scale, a level gives the share of its value in the value of the top level; in a continuous one, the value of a level is its minimum, from 0, and you choose the level of each grade and type a value in its range.') }}</p>
             <div class="table_frame">
               <table class="levels_table data_table">
                 <thead>

@@ -2,9 +2,10 @@
 courses/assessment_form.py, courses/rubric.py): after the fieldsets of the schemes, a fieldset for
 each rubric that a component of the tree uses, with its name, its description, and its criteria in
 a table (name, description, scale, and weight; the weights sum 100), and one for each scale that
-their criteria use, with its name, its description, its kind, and its levels in a table (name,
-value, and descriptor). The breakdown of a component of tasks chooses its rubric, or creates one,
-and a criterion chooses its scale, or creates one.
+the components and the criteria use, with its name, its description, whether it is continuous,
+and its levels in a table (name, value, and descriptor). The breakdown of a component of tasks
+chooses its scale or its rubric, or creates one, and a criterion chooses its scale, or creates
+one.
 
 Each rubric or scale of the form has a ref: r and its id, or rn and a number for a new rubric, and
 l and its id, or ln and a number for a new scale. Only the ones that the section owns are
@@ -24,11 +25,11 @@ from wtforms import validators
 from courses.assessment_scheme import (MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, TOTAL_WEIGHT,
     AssessmentScheme)
 from courses.rubric import (CONTINUOUS, DISCRETE, MAX_CRITERIA, MAX_LEVELS, MAX_VALUE,
-    MIN_LEVELS, SCALE_KINDS, VALUE_DECIMALS, Rubric, Scale, available_items, item_name_taken,
-    rubric_ids_of_scales, sections_using_rubrics)
+    MIN_LEVELS, VALUE_DECIMALS, Rubric, Scale, available_items, item_name_taken,
+    sections_using_items)
 from courses.scheme_tree import choosable_trees, section_label
 from db import db
-from forms import choices, none_if_empty, strip
+from forms import none_if_empty, strip
 
 # The refs of the rubrics and of the scales of the form: r or l and the id of a stored one, or rn
 # or ln and a number for a new one, which the page gives
@@ -105,16 +106,18 @@ class RubricForm(wtforms.Form):
     criteria = wtforms.FieldList(wtforms.FormField(CriterionForm), max_entries=MAX_CRITERIA)
 
 class ScaleForm(wtforms.Form):
-    """ A scale of the form: its ref, name, description, kind, and levels. The kind of a locked
-    scale is not sent, so it is checked with the other rules (RubricItems.check_scale()) """
+    """ A scale of the form: its ref, name, description, whether it is continuous (its kind,
+    discrete without the box), and levels. A locked scale keeps the stored ones
+    (RubricItems.find()), since the page does not send them """
     ref = ref_field(SCALE_REF)
     name = name_field(lazy_gettext('Name of the scale'))
     description = text_field(lazy_gettext('Description of the scale'))
-    kind = wtforms.SelectField(lazy_gettext('Kind'), validate_choice=False, choices=choices((
-        (DISCRETE, lazy_gettext('Discrete: you choose one of its levels')),
-        (CONTINUOUS, lazy_gettext('Continuous: you type a value from 0 to 100, whose level is the'
-            ' highest one whose minimum it reaches')))))
+    continuous = wtforms.BooleanField(lazy_gettext('Continuous scale'))
     levels = wtforms.FieldList(wtforms.FormField(LevelForm), max_entries=MAX_LEVELS)
+
+    def kind(self) -> str:
+        """ Return the kind of the scale (DISCRETE or CONTINUOUS) """
+        return CONTINUOUS if self.continuous.data else DISCRETE
 
 def rubric_data(rubric: Rubric) -> dict:
     """ Return the data of the fields of a stored rubric """
@@ -125,7 +128,8 @@ def rubric_data(rubric: Rubric) -> dict:
 
 def scale_data(scale: Scale) -> dict:
     """ Return the data of the fields of a stored scale """
-    return { **scale.values(), 'ref': f'l{scale.id}' }
+    values = scale.values()
+    return { **values, 'ref': f'l{scale.id}', 'continuous': values['kind'] == CONTINUOUS }
 
 def rows_of(field_list: wtforms.FieldList) -> list:
     """ Return the forms of the rows of a table of the form """
@@ -196,7 +200,7 @@ class RubricItems:
             entry.locked = entry.key in used
             if entry.locked:
                 data = scale_data(entry.stored)
-                entry.fields.kind.process(None, data['kind'])
+                entry.fields.continuous.process(None, data['continuous'])
                 entry.fields.levels.process(None, data['levels'])
         return errors
 
@@ -249,12 +253,10 @@ class RubricItems:
 
     @staticmethod
     def check_scale(entry: ItemEntry) -> bool:
-        """ Check the kind and the levels of a scale: from MIN_LEVELS to MAX_LEVELS, each one with
-        a name that no level before it has, and a value higher than the one of the level before
-        it, the first one 0 in a continuous scale """
+        """ Check the levels of a scale: from MIN_LEVELS to MAX_LEVELS, each one with a name that no
+        level before it has, and a value higher than the one of the level before it, the first
+        one 0 in a continuous scale """
         fields = entry.fields
-        if fields.kind.data not in SCALE_KINDS:
-            fields.kind.errors = [gettext('Choose a kind of scale.')]
         rows = rows_of(fields.levels)
         if len(rows) < MIN_LEVELS:
             fields.form_errors.append(gettext('A scale has at least %(count)d levels.',
@@ -267,11 +269,10 @@ class RubricItems:
                 if higher.data <= lower.data:
                     higher.errors.append(gettext('The value of a level must be higher than the'
                         ' one of the level before it.'))
-            if fields.kind.data == CONTINUOUS and values[0].data != 0:
+            if fields.continuous.data and values[0].data != 0:
                 values[0].errors.append(gettext('The first level of a continuous scale starts'
                     ' at 0.'))
-        return (not fields.form_errors and not fields.kind.errors
-            and not any(row.errors for row in rows))
+        return not fields.form_errors and not any(row.errors for row in rows)
 
     def may_choose_rubric(self, key) -> bool:
         """ Return whether a component may be graded with the rubric of the key: a rubric of the
@@ -282,9 +283,9 @@ class RubricItems:
         return key in self.choosable_ids()[0]
 
     def may_choose_scale(self, key) -> bool:
-        """ Return whether a criterion may use the scale of the key: a scale of the form, or a
-        stored one of the rubrics that a component may choose, or one with a name of the courses
-        of the professor """
+        """ Return whether a component or a criterion may use the scale of the key: a scale of the
+        form, or a stored one of the components of the trees that the page shows or of the
+        rubrics that a component may choose, or one with a name of the courses of the professor """
         if not isinstance(key, int):
             return key is not None and any(entry.key == key for entry in self.scales)
         return key in self.choosable_ids()[1]
@@ -296,25 +297,29 @@ class RubricItems:
             form = self.form
             shown = db.session.get(AssessmentScheme, form.shown.data) \
                 if isinstance(form.shown.data, int) else form.shown_scheme
-            rubrics = { component.rubric for tree in choosable_trees(form.section, shown,
-                form.user_id) for component in tree.task_components() if component.rubric }
+            components = [component for tree in choosable_trees(form.section, shown,
+                form.user_id) for component in tree.task_components()]
+            rubrics = { component.rubric for component in components if component.rubric }
             rubrics |= { entry.stored for entry in self.rubrics if entry.stored }
             rubrics |= set(available_items(Rubric, form.user_id))
             scales = { criterion.scale for rubric in rubrics for criterion in rubric.criteria }
+            scales |= { component.scale for component in components if component.scale }
             scales |= { entry.stored for entry in self.scales if entry.stored }
             scales |= set(available_items(Scale, form.user_id))
             self.choosable = ({ rubric.id for rubric in rubrics },
                 { scale.id for scale in scales })
         return self.choosable
 
-    def store(self, used_rubrics: set) -> dict:
+    def store(self, used_rubrics: set, used_scales: set) -> tuple:
         """ Apply the valid rubrics and scales of the form to the session, without committing:
         change the stored ones, and make the new ones that the components use (the given keys of
-        rubrics) and their criteria, owned by the section. Return the rubrics, by their keys """
+        rubrics and of scales) and their criteria, and the new scales of the criteria, owned by
+        the section. Return the rubrics and the scales, by their keys, as ({key: Rubric}, {key:
+        Scale}) """
         section = self.form.section
         rubric_entries = [entry for entry in self.rubrics
             if entry.stored or entry.key in used_rubrics]
-        used_scales = { scale_key(row.scale.data) for entry in rubric_entries
+        used_scales = set(used_scales) | { scale_key(row.scale.data) for entry in rubric_entries
             if not entry.locked for row in rows_of(entry.fields.criteria) }
         scales = {}
         for entry in self.scales:
@@ -322,7 +327,7 @@ class RubricItems:
                 fields = entry.fields
                 scale = entry.stored or Scale(course_id=section.course_id, owner_section=section)
                 scale.update({ 'name': fields.name.data, 'description': fields.description.data
-                    or '', 'kind': fields.kind.data, 'levels': [{ 'name': row.name.data,
+                    or '', 'kind': fields.kind(), 'levels': [{ 'name': row.name.data,
                     'value': round(row.value.data, VALUE_DECIMALS),
                     'description': row.description.data or '' }
                     for row in rows_of(fields.levels)] }, entry.locked)
@@ -339,14 +344,15 @@ class RubricItems:
                 for row in rows_of(fields.criteria)] }, entry.locked)
             rubrics[entry.key] = rubric
             db.session.add(rubric)
-        return rubrics
+        return rubrics, scales
 
 class RubricFieldsets:
     """ The rubrics and scales of the form of the schemes of a section as its page shows them
     (section_assessment.html): a fieldset each, the rubrics in the order of the components of the
-    schemes of the page that use them, then the scales in the order of the criteria that use
-    them, the ones of the form that nothing uses yet last (rubrics, scales), and the options of
-    the breakdowns and of the scales of the criteria (rubric_options, scale_options) """
+    schemes of the page that use them, then the scales in the order of the components and of the
+    criteria that use them, the ones of the form that nothing uses yet last (rubrics, scales),
+    and the options of the breakdowns and of the scales of the criteria (rubric_options,
+    scale_options) """
 
     def __init__(self, form, schemes: list):
         """ The rubrics and scales of the given AssessmentForm, whose schemes the page shows as
@@ -355,24 +361,24 @@ class RubricFieldsets:
         # Most rows of the tables, for the page
         self.max_criteria = MAX_CRITERIA
         self.max_levels = MAX_LEVELS
-        self.rubrics = self.find(Rubric, rubric_key, form.rubrics,
-            [row for fieldset in schemes for row in rows_of(fieldset['fields'].components)],
-            'breakdown')
-        self.scales = self.find(Scale, scale_key, form.scales,
-            [row for fieldset in self.rubrics for row in rows_of(fieldset['fields'].criteria)],
-            'scale')
+        components = [(row.breakdown.data, row.name.data) for fieldset in schemes
+            for row in rows_of(fieldset['fields'].components)]
+        self.rubrics = self.find(Rubric, rubric_key, form.rubrics, components)
+        self.scales = self.find(Scale, scale_key, form.scales, components + [(row.scale.data,
+            row.name.data) for fieldset in self.rubrics
+            for row in rows_of(fieldset['fields'].criteria)])
         self.rubric_options = self.options(self.rubrics, Rubric, 'r')
         self.scale_options = self.options(self.scales, Scale, 'l')
 
-    def find(self, model, key_of, field_list, rows: list, column: str) -> list:
+    def find(self, model, key_of, field_list, choices: list) -> list:
         """ Return the fieldsets of the rubrics or scales (model, key_of, and the field_list of the
-        form) that the given rows choose in their given column, in their order, and then the ones
-        of the form that none chooses: each one a dict with its fields (from the form, or else
-        stored, read only), ref, stored one (None for a new one), whether it is editable and
-        locked, the names of the rows that choose it (parents), and the notes of its users
-        (users_of()) """
+        form) that the rows of the given choices choose ([(ref, name of the row)]), in their
+        order, and then the ones of the form that none chooses: each one a dict with its fields
+        (from the form, or else stored, read only), ref, stored one (None for a new one), whether
+        it is editable and locked, the names of the rows that choose it (parents), and the notes
+        of its users (users_of()) """
         editable = { fields.ref.data: fields for fields in rows_of(field_list) }
-        fieldsets = chosen_items(model, key_of, editable, rows, column)
+        fieldsets = chosen_items(model, key_of, editable, choices)
         used = model.used_ids([fieldset['stored'].id for fieldset in fieldsets
             if fieldset['stored'] is not None])
         for index, fieldset in enumerate(fieldsets):
@@ -395,8 +401,8 @@ class RubricFieldsets:
         if stored.owner_section_id != section.id:
             return { 'users': [], 'owner': section_label(stored.owner_section)
                 if stored.owner_section else '' }
-        rubric_ids = { stored.id } if model is Rubric else rubric_ids_of_scales({ stored.id })
-        return { 'users': [section_label(user) for user in sections_using_rubrics(rubric_ids)
+        ids = ({ stored.id }, ()) if model is Rubric else ((), { stored.id })
+        return { 'users': [section_label(user) for user in sections_using_items(*ids)
             if user.id != section.id], 'owner': None }
 
     def options(self, fieldsets: list, model, letter: str) -> list:
@@ -430,18 +436,17 @@ class RubricFieldsets:
     def blank_scale(self) -> ScaleForm:
         """ Return an empty discrete scale with MIN_LEVELS levels, whose fields have __scale__ in
         place of its position in the form """
-        return ScaleForm(formdata=None, data={ 'kind': DISCRETE,
+        return ScaleForm(formdata=None, data={ 'continuous': False,
             'levels': [{ 'value': value } for value in range(MIN_LEVELS)] },
             prefix=f'{self.form.scales.name}-__scale__-')
 
-def chosen_items(model, key_of, editable: dict, rows: list, column: str) -> list:
-    """ Return the rubrics or scales (model, key_of) that the given rows choose in their given
-    column, in their order, and then the ones of the form (editable, their fields by ref) that none
-    chooses, as item_fieldset() gives them, with the names of the rows that choose them
-    (parents) """
+def chosen_items(model, key_of, editable: dict, choices: list) -> list:
+    """ Return the rubrics or scales (model, key_of) that the rows of the given choices choose
+    ([(ref, name of the row)]), in their order, and then the ones of the form (editable, their
+    fields by ref) that none chooses, as item_fieldset() gives them, with the names of the rows
+    that choose them (parents) """
     found = {}
-    for row in rows:
-        ref = getattr(row, column).data
+    for ref, name in choices:
         # A row without a ref of a rubric or scale (a direct grade, a nested scheme) chooses none
         if key_of(ref) is None:
             continue
@@ -450,7 +455,7 @@ def chosen_items(model, key_of, editable: dict, rows: list, column: str) -> list
             if fieldset is None:
                 continue
             found[ref] = fieldset
-        found[ref]['parents'].append(row.name.data)
+        found[ref]['parents'].append(name)
     for ref, fields in editable.items():
         if ref not in found:
             found[ref] = item_fieldset(model, key_of, ref, fields)
@@ -482,4 +487,4 @@ def fieldset_title(parents: list, model) -> str:
     names = ', '.join(name for name in parents if name)
     if model is Rubric:
         return gettext('Rubric of %(component)s', component=names or gettext('a new component'))
-    return gettext('Scale of %(criterion)s', criterion=names or gettext('a new criterion'))
+    return gettext('Scale of %(names)s', names=names) if names else gettext('New scale')

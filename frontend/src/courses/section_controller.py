@@ -25,7 +25,7 @@ from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFie
     assessment_form, choosable_roots, choose_scheme, course_counts, tree_values)
 from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
 from courses.rubric import (Rubric, Scale, item_name_taken, remove_unused_items,
-    rubric_ids_of_scales, sections_using_rubrics)
+    sections_using_items)
 from courses.rubric_form import rubric_key, scale_key
 from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
 from courses.course_controller import CourseController
@@ -329,7 +329,7 @@ class SectionController:
                     number=section.padded_number(), name=section.course.name), 'success')
                 return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
         return SectionController.render(form, section.course, section,
-            tab='general' if form.is_submitted() else None)
+            tab='settings' if form.is_submitted() else None)
 
     @staticmethod
     def section_form(section: CourseSection, sent: bool = True) -> SectionForm:
@@ -428,9 +428,9 @@ class SectionController:
             number=section.padded_number(), name=section.course.name), 'success')
         schemes = [item.id for item in changed if isinstance(item, AssessmentScheme)]
         rubrics = { item.id for item in changed if isinstance(item, Rubric) }
-        rubrics |= rubric_ids_of_scales([item.id for item in changed if isinstance(item, Scale)])
+        scales = { item.id for item in changed if isinstance(item, Scale) }
         users = { other.id: other for other in (*sections_using(schemes),
-            *sections_using_rubrics(rubrics)) } if changed else {}
+            *sections_using_items(rubrics, scales)) } if changed else {}
         others = [section_label(other) for other in sorted(users.values(), key=lambda s: s.id)
             if other.id != section.id]
         if others:
@@ -615,11 +615,10 @@ class SectionController:
     def render(form: SectionForm, repo_course: RepoCourse, section: CourseSection | None,
             assessment: AssessmentForm = None, tab: str = None):
         """ Show the form of a new section (section is None), or the page of the given one: the
-        progress of its students in its activities and in its concepts, each one in a tab, and its
-        settings in another one, with the form of the section and the form of its assessment
-        scheme (the given one, or else a new one) in two tabs. The given tab (general or
-        assessment, its tab of the settings) is selected after the professor sent its form, e.g.
-        with errors """
+        progress of its students in its activities, in its concepts, and in its other tasks, the
+        form of the section (Settings), and the form of its assessment schemes (Assessment, the
+        given one, or else a new one), each one in a tab. The given tab (settings or assessment)
+        is selected after the professor sent its form, e.g. with errors """
         if section is None:
             title = gettext('Offer %(name)s in a new section', name=repo_course.name)
         else:
@@ -639,16 +638,15 @@ class SectionController:
             # section with the grades of its students (section_progress.py), None if that version
             # cannot be loaded
             'progress': section_progress(section) if section else None,
-            # The form of the schemes of the section, in its settings, its schemes as the page
+            # The form of the schemes of the section, in its Assessment tab, its schemes as the page
             # shows them, and the schemes with a name that it may use instead
             'assessment': assessment,
             'scheme_fieldsets': SchemeFieldsets(assessment) if section else None,
             'scheme_choices': choosable_roots(section, User.logged_id()) if section else [],
             'scheme_choice': SchemeChoiceForm(formdata=None) if section else None,
-            # The tab of the page of a section that the server selects, and the tab of its
-            # settings. The script of the page selects the one of the URL instead, e.g. #settings
-            # from the Edit icon of the home page
-            'selected_tab': 'settings' if tab else 'activities',
-            'settings_tab': tab or 'general',
+            # The tab of the page of a section that the server selects: the one of the form that
+            # was sent, or else Activities. The script of the page selects the one of the URL
+            # instead, e.g. #settings from the Edit icon of the home page
+            'selected_tab': tab or 'activities',
             'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
         })

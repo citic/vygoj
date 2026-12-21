@@ -341,8 +341,8 @@
 /* Page of a section for its professor (section.html): its code, the number of its students, and
    the version of the course below its title, with the button that updates the section at the right
    of the version when the repo has a newer one, and its tabs, the progress of its students in the
-   activities and in the concepts, and its settings, with its form (.section_form, General) and
-   the form of its assessment scheme (.assessment_form, Assessment) */
+   activities and in the concepts, its form (.section_form, Settings), and the form of its
+   assessment schemes (.assessment_form, Assessment) */
 .section_page {
   & > :is(.section_code, .student_count, .version) {
     margin: 0.25rem 0;
@@ -1859,21 +1859,8 @@
   }
 }
 
-/* The tabs of the settings of a section (General and Assessment), inside its Settings tab, smaller
-   than the tabs of the page */
-.section_page .settings_tabs {
-  & [role="tab"] {
-    height: 2rem;
-    font-size: 0.875rem;
-  }
-
-  & [role="tab"][aria-selected="true"] {
-    height: 2.25rem;
-  }
-}
-
 /* Form of the assessment schemes of a section (section_assessment.html), in the Assessment tab of
-   its settings: a fieldset for each scheme, with its name, whose hint turns into its error while
+   its page: a fieldset for each scheme, with its name, whose hint turns into its error while
    another scheme has it, its description, the notes of a scheme of another section or that other
    sections use, Copy and Remove in its legend, and its components in a table that scrolls sideways
    in its frame while it is wider than the page, with fields as wide as their columns, the buttons
@@ -1892,6 +1879,21 @@
      scrolling the table in its frame */
   & > :is(.scheme, .rubric, .scale) {
     min-inline-size: 0;
+  }
+
+  /* The fieldsets that the professor adds on demand take a surface of their own (site.css),
+     which the rows of their tables alternate with the page too; the scheme of the section, which
+     the form always has, keeps the one of the cards */
+  & > .scheme:not(.components) {
+    --card-bg: var(--nested-card-bg);
+  }
+
+  & > .rubric {
+    --card-bg: var(--rubric-card-bg);
+  }
+
+  & > .scale {
+    --card-bg: var(--scale-card-bg);
   }
 
   & .table_frame {
@@ -1919,7 +1921,7 @@
   }
 
   & > :is(.scheme, .rubric, .scale) > :is(.scheme_name, .scheme_description, .rubric_name,
-    .rubric_description, .scale_name, .scale_description, .scale_kind) {
+    .rubric_description, .scale_name, .scale_description) {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
@@ -1930,9 +1932,16 @@
     }
   }
 
-  & > :is(.scheme, .rubric, .scale) > :is(.scheme_name, .rubric_name, .scale_name) input,
-  & > .scale > .scale_kind select {
+  & > :is(.scheme, .rubric, .scale) > :is(.scheme_name, .rubric_name, .scale_name) input {
     max-width: 30rem;
+  }
+
+  /* The box of a continuous scale, before its label */
+  & > .scale > .scale_kind {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    margin: 0 0 0.75rem;
   }
 
   & > :is(.scheme, .rubric, .scale) > :is(.scheme_description, .rubric_description,
@@ -2053,14 +2062,14 @@
 }
 
 /* The table of the tasks of a component (task_macros.html), a table of data: the number, the level
-   of each criterion of the rubric of the component, if any (a list of the levels of a discrete
-   scale, or a field of the value of a continuous one with its level after it, for the professor),
-   the score (a field for the professor without rubric), the notes for the student and for the
-   professor (fields that grow with their text), the date of the last change, and the grade of the
-   component in the last row. The scores of the
-   tasks that do not count, outside the best ones of the student, are crossed out (data-dropped),
-   and the task of the fragment of the URL, from the table of the section, is on a tint of the
-   accent (data-target) */
+   of each criterion of the rubric of the component, or the level of its scale, if any (for the
+   professor, a list of the levels, and the field of the value of a continuous scale, red while it
+   is out of the range of its level), the score (a field for the professor without rubric, and with
+   a continuous scale), the notes for the student and for the professor (fields that grow with
+   their text), the date of the last change, and the grade of the component in the last row. The
+   scores of the tasks that do not count, outside the best ones of the student, are crossed out
+   (data-dropped), and the task of the fragment of the URL, from the table of the section, is on a
+   tint of the accent (data-target) */
 .task_table {
   width: 100%;
   font-variant-numeric: tabular-nums;
@@ -2085,7 +2094,7 @@
     text-align: end;
   }
 
-  & td.score > input[name="score"] {
+  & td.score > input:is([name="score"], [name="scale_value"]) {
     width: 6.5em;
     text-align: end;
   }
@@ -2094,12 +2103,13 @@
     color: var(--muted-text);
   }
 
-  & td.criterion {
+  & :is(td.criterion, td.scale_level) {
     white-space: nowrap;
   }
 
-  /* The list of the levels of a criterion as high as the other fields, with their thin border */
-  & tr.task > td.criterion > select {
+  /* The list of the levels of a criterion or of a task as high as the other fields, with their
+     thin border */
+  & tr.task > :is(td.criterion, td.scale_level) > select {
     box-sizing: border-box;
     height: calc(1lh + 16px);
     padding: 0 4px;
@@ -2111,6 +2121,12 @@
   & tr.task > td.criterion > input[name="criterion"] {
     width: 6.5em;
     text-align: end;
+  }
+
+  & tr.task > td > input[type="number"]:invalid {
+    border-color: var(--error);
+    background-color: color-mix(in srgb, var(--error) 12%, Canvas);
+    color: var(--error-text);
   }
 
   & td.criterion > .level {

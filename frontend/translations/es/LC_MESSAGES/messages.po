@@ -625,6 +625,9 @@ msgstr "Evaluación del grupo %(number)s de %(name)s aplicada."
 msgid "Assessment scheme"
 msgstr "Esquema de evaluación"
 
+msgid "Assessment schemes"
+msgstr "Esquemas de evaluación"
+
 #, python-format
 msgid "Assessments of %(concept)s"
 msgstr "Evaluaciones de %(concept)s"
@@ -737,9 +740,6 @@ msgstr ""
 msgid "Choose a breakdown of the list."
 msgstr "Elija un desglose de la lista."
 
-msgid "Choose a kind of scale."
-msgstr "Elija un tipo de escala."
-
 msgid "Choose a scale"
 msgstr "Elija una escala"
 
@@ -835,12 +835,8 @@ msgstr "Conexión"
 msgid "Contents"
 msgstr "Contenido"
 
-msgid ""
-"Continuous: you type a value from 0 to 100, whose level is the highest "
-"one whose minimum it reaches"
-msgstr ""
-"Continua: usted escribe un valor de 0 a 100, cuyo nivel es el más alto "
-"cuyo mínimo alcanza"
+msgid "Continuous scale"
+msgstr "Escala continua"
 
 msgid "Copied"
 msgstr "Copiado"
@@ -1058,9 +1054,6 @@ msgstr "Desconectado: %(error)s"
 msgid "Discovery URL or issuer"
 msgstr "URL de descubrimiento o issuer"
 
-msgid "Discrete: you choose one of its levels"
-msgstr "Discreta: usted elige uno de sus niveles"
-
 msgid "Disk"
 msgstr "Disco"
 
@@ -1273,9 +1266,6 @@ msgstr "Nombre completo"
 msgid "Fullscreen"
 msgstr "Pantalla completa"
 
-msgid "General"
-msgstr "General"
-
 msgid "Generate last solutions"
 msgstr "Generar últimas soluciones"
 
@@ -1319,6 +1309,9 @@ msgstr ""
 msgid "Grade of the student in this problem"
 msgstr "Calificación del estudiante en este problema"
 
+msgid "Grading scales"
+msgstr "Escalas de calificación"
+
 msgid "Hard"
 msgstr "Difícil"
 
@@ -1339,11 +1332,13 @@ msgid "Home"
 msgstr "Inicio"
 
 msgid ""
-"How the component is graded: a score from 0 to 100 for each task, a "
-"rubric for each task, or the components of another scheme"
+"How the component is graded: a score from 0 to 100 for each task, a level"
+" of a scale or a rubric for each task, or the components of another "
+"scheme"
 msgstr ""
 "Cómo se califica el rubro: una calificación de 0 a 100 en cada actividad,"
-" una rúbrica en cada actividad, o los rubros de otro esquema"
+" un nivel de una escala o una rúbrica en cada actividad, o los rubros de "
+"otro esquema"
 
 msgid "How to assess"
 msgstr "Cómo evaluar"
@@ -1530,9 +1525,6 @@ msgid_plural "Its %(num)d tasks count."
 msgstr[0] "Cuenta su actividad."
 msgstr[1] "Cuentan sus %(num)d actividades."
 
-msgid "Kind"
-msgstr "Tipo"
-
 msgid "Kinds of repositories"
 msgstr "Tipos de repositorios"
 
@@ -1573,8 +1565,16 @@ msgid "Level %(level)d"
 msgstr "Nivel %(level)d"
 
 #, python-format
+msgid "Level of %(criterion)s of task %(number)d of %(component)s"
+msgstr "Nivel de %(criterion)s de la actividad %(number)d de %(component)s"
+
+#, python-format
 msgid "Level of %(time)s"
 msgstr "Nivel del %(time)s"
+
+#, python-format
+msgid "Level of task %(number)d of %(component)s"
+msgstr "Nivel de la actividad %(number)d de %(component)s"
 
 msgid "Levels"
 msgstr "Niveles"
@@ -1712,9 +1712,6 @@ msgstr "Nombre de la escala"
 msgid "Name of the scheme"
 msgstr "Nombre del esquema"
 
-msgid "Nested schemes"
-msgstr "Esquemas anidados"
-
 msgid "New SSO provider"
 msgstr "Nuevo proveedor de SSO"
 
@@ -1738,6 +1735,9 @@ msgstr "Nuevo nombre de %(file)s"
 
 msgid "New password"
 msgstr "Nueva contraseña"
+
+msgid "New scale"
+msgstr "Escala nueva"
 
 msgid "Next"
 msgstr "Siguiente"
@@ -2313,6 +2313,10 @@ msgid "Scale of %(criterion)s"
 msgstr "Escala de %(criterion)s"
 
 #, python-format
+msgid "Scale of %(names)s"
+msgstr "Escala de %(names)s"
+
+#, python-format
 msgid "Scale: %(name)s"
 msgstr "Escala: %(name)s"
 
@@ -2418,9 +2422,6 @@ msgstr ""
 
 msgid "Settings"
 msgstr "Configuración"
-
-msgid "Settings of the section"
-msgstr "Configuración del grupo"
 
 msgid ""
 "Short name chosen in VygOJ for URLs and for SSO_CLIENT_SECRETS in "
@@ -3214,13 +3215,15 @@ msgid ""
 " level to the next one, and its descriptor, which tells what a student "
 "shows at that level. In a discrete scale, a level gives the share of its "
 "value in the value of the top level; in a continuous one, the value of a "
-"level is its minimum, from 0, and you type the value of each criterion."
+"level is its minimum, from 0, and you choose the level of each grade and "
+"type a value in its range."
 msgstr ""
 "Los niveles desde el más bajo, cada uno con su valor, que sube de un "
 "nivel al siguiente, y su descriptor, que dice lo que un estudiante "
 "muestra en ese nivel. En una escala discreta, un nivel da la parte que su"
 " valor es del valor del nivel máximo; en una continua, el valor de un "
-"nivel es su mínimo, desde 0, y usted escribe el valor de cada criterio."
+"nivel es su mínimo, desde 0, y usted escoge el nivel de cada calificación"
+" y escribe un valor en su rango."
 
 msgid ""
 "The longest of the duration is suggested; change it if your institution "
@@ -3775,6 +3778,10 @@ msgstr "Tutoría (seguimiento individual)"
 
 msgid "Two months"
 msgstr "Bimestral"
+
+#, python-format
+msgid "Type a value in %(range)s, or choose its level."
+msgstr "Escriba un valor en %(range)s, o escoja su nivel."
 
 msgid ""
 "Type the level that the student reached in each dimension of a concept, "
@@ -5062,4 +5069,69 @@ msgstr ""
 #~ "calificación de 0 a 100 en cada"
 #~ " actividad, o los rubros de otro "
 #~ "esquema"
+
+#~ msgid "Choose a kind of scale."
+#~ msgstr "Elija un tipo de escala."
+
+#~ msgid ""
+#~ "Continuous: you type a value from "
+#~ "0 to 100, whose level is the "
+#~ "highest one whose minimum it reaches"
+#~ msgstr ""
+#~ "Continua: usted escribe un valor de "
+#~ "0 a 100, cuyo nivel es el "
+#~ "más alto cuyo mínimo alcanza"
+
+#~ msgid "Discrete: you choose one of its levels"
+#~ msgstr "Discreta: usted elige uno de sus niveles"
+
+#~ msgid "General"
+#~ msgstr "General"
+
+#~ msgid ""
+#~ "How the component is graded: a "
+#~ "score from 0 to 100 for each "
+#~ "task, a rubric for each task, or"
+#~ " the components of another scheme"
+#~ msgstr ""
+#~ "Cómo se califica el rubro: una "
+#~ "calificación de 0 a 100 en cada"
+#~ " actividad, una rúbrica en cada "
+#~ "actividad, o los rubros de otro "
+#~ "esquema"
+
+#~ msgid "Kind"
+#~ msgstr "Tipo"
+
+#~ msgid "Nested schemes"
+#~ msgstr "Esquemas anidados"
+
+#~ msgid "Settings of the section"
+#~ msgstr "Configuración del grupo"
+
+#~ msgid ""
+#~ "The levels from the lowest one, "
+#~ "each with its value, which goes up"
+#~ " from a level to the next one,"
+#~ " and its descriptor, which tells what"
+#~ " a student shows at that level. "
+#~ "In a discrete scale, a level gives"
+#~ " the share of its value in the"
+#~ " value of the top level; in a"
+#~ " continuous one, the value of a "
+#~ "level is its minimum, from 0, and"
+#~ " you type the value of each "
+#~ "criterion."
+#~ msgstr ""
+#~ "Los niveles desde el más bajo, "
+#~ "cada uno con su valor, que sube"
+#~ " de un nivel al siguiente, y su"
+#~ " descriptor, que dice lo que un "
+#~ "estudiante muestra en ese nivel. En "
+#~ "una escala discreta, un nivel da "
+#~ "la parte que su valor es del "
+#~ "valor del nivel máximo; en una "
+#~ "continua, el valor de un nivel es"
+#~ " su mínimo, desde 0, y usted "
+#~ "escribe el valor de cada criterio."
 

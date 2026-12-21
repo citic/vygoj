@@ -22,7 +22,7 @@
         </div>
 {%- endmacro %}
 
-{#- The form of a new section, or of the one of the page, in the General tab of its settings #}
+{#- The form of a new section, or of the one of the page, in its Settings tab #}
 {%- macro section_form() %}
 {%- if it.form.locked %}
         <p class="locked_note">{{ _('The section has students, so its year, term, campus code, and number cannot change: they make its code, which names the folders of their solutions.') }}</p>
@@ -32,8 +32,8 @@
             with zeros, estimates the end and archive dates from the start date and the weeks,
             remembers the values of the form for the next new section (data-new fills a new one),
             and asks before Cancel leaves a changed form. The form of a section posts to its page
-            with #general, so the browser shows that tab again #}
-        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='general') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
+            with #settings, so the browser shows that tab again #}
+        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
           {{ it.form.hidden_tag() }}
           <p class="required_note">{{ _('Fields marked with * are required.') }}</p>
           <fieldset class="period">
@@ -129,10 +129,10 @@
 {%- if it.section %}
       {#- The page of a section for its professor: the progress of its students in its activities,
           in its concepts (only in a course with concepts), and in the tasks of the other
-          components of its assessment scheme (only when it has some), and its settings, each one in a
-          tab, with the form of the section (General) and the form of its assessment scheme
-          (Assessment, section_assessment.html) in two tabs. The server selects Activities, or the
-          tab of a form after it was sent, and section-page.js the one of the URL, e.g.
+          components of its assessment scheme (only when it has some), the form of the section
+          (Settings), and the form of its assessment schemes (Assessment,
+          section_assessment.html), each one in a tab. The server selects Activities, or the tab
+          of a form after it was sent, and section-page.js the one of the URL, e.g.
           /section/5#settings from the Edit icon of the home page, #assessment, or #concepts and
           #others from the page of a student #}
       <main class="section_page">
@@ -153,6 +153,7 @@
             <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="false">{{ _('Others') }}</button>
 {%- endif %}
             <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'true' if it.selected_tab == 'settings' else 'false' }}">{{ _('Settings') }}</button>
+            <button type="button" id="assessment_tab" role="tab" aria-controls="assessment" aria-selected="{{ 'true' if it.selected_tab == 'assessment' else 'false' }}">{{ _('Assessment') }}</button>
           </div>
           <section id="activities" class="student_progress" role="tabpanel" aria-labelledby="activities_tab"{% if it.selected_tab != 'activities' %} hidden{% endif %}>
 {{- progress_panel('activities', _('Progress of the students in the activities of the course'), _('Filter, e.g. student:ana or activity:2.3'), _('The course has no graded activities yet: problems with test cases or pages with questions.')) }}
@@ -167,19 +168,11 @@
 {{- progress_panel('others', _('Scores of the students in the assessment tasks of the section'), _('Filter, e.g. student:ana or task:3.2')) }}
           </section>
 {%- endif %}
-          <section id="settings" class="section_settings" role="tabpanel" aria-labelledby="settings_tab"{% if it.selected_tab != 'settings' %} hidden{% endif %}>
-            <tab-control class="settings_tabs">
-              <div class="tabs" role="tablist" aria-label="{{ _('Settings of the section') }}">
-                <button type="button" id="general_tab" role="tab" aria-controls="general" aria-selected="{{ 'true' if it.settings_tab == 'general' else 'false' }}">{{ _('General') }}</button>
-                <button type="button" id="assessment_tab" role="tab" aria-controls="assessment" aria-selected="{{ 'true' if it.settings_tab == 'assessment' else 'false' }}">{{ _('Assessment') }}</button>
-              </div>
-              <section id="general" class="section_form" role="tabpanel" aria-labelledby="general_tab"{% if it.settings_tab != 'general' %} hidden{% endif %}>
+          <section id="settings" class="section_form" role="tabpanel" aria-labelledby="settings_tab"{% if it.selected_tab != 'settings' %} hidden{% endif %}>
 {{- section_form() }}
-              </section>
-              <section id="assessment" class="section_form" role="tabpanel" aria-labelledby="assessment_tab"{% if it.settings_tab != 'assessment' %} hidden{% endif %}>
+          </section>
+          <section id="assessment" class="section_form" role="tabpanel" aria-labelledby="assessment_tab"{% if it.selected_tab != 'assessment' %} hidden{% endif %}>
 {% include 'section_assessment.html' %}
-              </section>
-            </tab-control>
           </section>
         </tab-control>
       </main>

@@ -640,10 +640,10 @@ def test_apply_an_assessment_scheme(teaching, log_events):
     assert values['components'][1:] == [
         { 'component_id': components[1], 'kind': 'concepts', 'task_count': None, 'counted': None,
             'name': None, 'description': 'Oral', 'weight': 50, 'breakdown_id': None,
-            'rubric_id': None },
+            'rubric_id': None, 'scale_id': None },
         { 'component_id': ids[2], 'kind': 'tasks', 'task_count': 5, 'counted': 4,
             'name': 'Quizzes', 'description': 'Short quizzes', 'weight': 20,
-            'breakdown_id': None, 'rubric_id': None }]
+            'breakdown_id': None, 'rubric_id': None, 'scale_id': None }]
     assert log_events('assessment_apply')[0]['data'] == { 'section_id': section_id,
         'before': { 'schemes': [before], 'rubrics': [], 'scales': [] },
         'after': { 'schemes': [values], 'rubrics': [], 'scales': [] } }
@@ -731,7 +731,7 @@ def test_errors_of_assessment_schemes(teaching, rows, fields, error):
     before = assessment_scheme(section_id)
     response = apply_assessment(teaching, section_id, *rows, **fields)
     assert response.status_code == 200
-    assert (selected_tab(response), settings_tab(response)) == ('settings', 'assessment')
+    assert selected_tab(response) == 'assessment'
     assert html.escape(error) in response.text
     assert re.search(r'class="?field_error', response.text)
     assert assessment_scheme(section_id) == before
@@ -800,25 +800,21 @@ def test_section_page_without_students(teaching):
     assert 'The section has no students yet.' in response.text
     assert 'data-progress' not in response.text
 
-def settings_tab(response) -> str:
-    """ Return the id of the panel of the tab of the settings that the page of a section selects:
-    general or assessment """
-    match = re.search(r'aria-controls="?(general|assessment)"? aria-selected="?true', response.text)
-    return match and match[1]
-
 def test_settings_of_the_section_page(teaching):
-    """ The form of a section posts to the General tab of the settings of its page, which the
-    server selects again when the form has errors, and the form of its assessment scheme to the
-    Assessment tab """
+    """ The form of a section posts to the Settings tab of its page, which the server selects
+    again when the form has errors, and the form of its assessment schemes to the Assessment tab,
+    both tabs of the page """
     offer(teaching)
     section_id = sections()[0].id
     response = teaching.get(f'/section/{section_id}')
-    assert (selected_tab(response), settings_tab(response)) == ('activities', 'general')
-    assert re.search(rf'action="?/section/{section_id}#general', response.text)
+    assert selected_tab(response) == 'activities'
+    assert re.findall(r'role="?tab"? aria-controls="?(\w+)', response.text) == ['activities',
+        'concepts', 'settings', 'assessment']
+    assert re.search(rf'action="?/section/{section_id}#settings', response.text)
     assert re.search(rf'action="?/section/{section_id}/assessment#assessment', response.text)
     response = teaching.post(f'/section/{section_id}', data={ **SECTION, 'weeks': '61' })
     assert response.status_code == 200
-    assert (selected_tab(response), settings_tab(response)) == ('settings', 'general')
+    assert selected_tab(response) == 'settings'
 
 def update_form(response) -> str | None:
     """ Return the form of the page of a section that updates it to the last version of its

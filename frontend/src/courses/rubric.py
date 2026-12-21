@@ -1,18 +1,21 @@
 """ The rubrics and the scales of levels of the assessment tasks (#229): a component of tasks of an
 assessment scheme (courses/assessment_scheme.py) takes a score from 0 to 100 for each task, its
-direct grade, or a rubric, whose criteria (at most MAX_CRITERIA) share the grade of the task by
-their weights, which sum 100, and the professor grades each criterion with a level of its scale.
+direct grade, a scale, whose level grades the whole task, as a rubric of one criterion, or a
+rubric, whose criteria (at most MAX_CRITERIA) share the grade of the task by their weights, which
+sum 100, and the professor grades each criterion with a level of its scale.
 A scale has at most MAX_LEVELS levels, each with its name, its value, and its descriptor, which the
 criteria that use it share: in a discrete scale the professor chooses a level, whose fraction is
 its value ÷ the value of the top level (e.g. 0 to 3), and in a continuous one the professor types
-a value from 0 to 100, whose level is the highest one whose minimum (its value) it reaches, and
-whose fraction is the value ÷ 100 (e.g. the bands of a final grade). The grade of a task is the
-sum of the weights of the criteria × their fractions, a criterion without value counting 0.
+a value from 0 to 100 in the range of a level, from its minimum (its value) up to the minimum of
+the next one, and whose fraction is the value ÷ 100 (e.g. the bands of a final grade). The grade
+of a task is the sum of the weights of the criteria × their fractions, a criterion without value
+counting 0, or the fraction of the value of its scale × 100.
 
 Rubrics and scales belong to the section that made them, as the schemes: only its page changes
 them, and with a name the other sections of the courses of its professor may use them. Once a
-rubric grades a task of some section (in_use()), its criteria and the levels of their scales
-cannot change, only their names and descriptions: the stored grades would mean something else.
+rubric or a scale grades a task of some section (used_ids()), its criteria and the levels of its
+scales cannot change, only their names and descriptions: the stored grades would mean something
+else.
 Copy makes a new one to change. See "Rubrics and scales" in design/readme.adoc """
 
 import math
@@ -48,7 +51,8 @@ def check_number(value) -> float:
     return round(float(value), VALUE_DECIMALS)
 
 class Scale(db.Model):
-    """ A scale of levels, discrete or continuous, which the criteria of rubrics use """
+    """ A scale of levels, discrete or continuous, which components of tasks and the criteria of
+    rubrics use """
     __tablename__ = 'scales'
     __table_args__ = (
         db.CheckConstraint("name <> ''", name='scales_name_check'),
@@ -81,9 +85,17 @@ class Scale(db.Model):
         """ Return the fraction of a criterion that a valid value of the scale gives """
         return value / self.top() if self.top() > 0 else 0
 
+    def score(self, value: float | None) -> float | None:
+        """ Return the score of a task graded with the scale from its checked value: its fraction
+        × MAX_SCORE, or None without value """
+        if value is None:
+            return None
+        return round(min(max(self.fraction(value) * MAX_SCORE, 0), MAX_SCORE), SCORE_DECIMALS)
+
     def check_value(self, value) -> float:
-        """ Return a value of a criterion with the scale, rounded, or raise ValueError if it is
-        not one: the value of a level of a discrete scale, or a number from 0 to MAX_VALUE """
+        """ Return a value of the scale, of a criterion or of a task, rounded, or raise ValueError
+        if it is not one: the value of a level of a discrete scale, or a number from 0 to
+        MAX_VALUE """
         number = check_number(value)
         if self.kind == DISCRETE and all(level.value != number for level in self.levels):
             raise ValueError('not a level of the scale')
@@ -127,14 +139,19 @@ class Scale(db.Model):
 
     @staticmethod
     def used_ids(scale_ids) -> set:
-        """ Return the ids of the given scales that a rubric in use has (Rubric.used_ids()) """
+        """ Return the ids of the given scales that graded a task of some section: a rubric in use
+        has them (Rubric.used_ids()), or a grade of a component that uses one has its value """
         if not scale_ids:
             return set()
-        used = db.select(AssessmentComponent.rubric_id).join(TaskGrade,
-            TaskGrade.component_id == AssessmentComponent.id).where(
+        graded = db.select(AssessmentComponent).join(TaskGrade,
+            TaskGrade.component_id == AssessmentComponent.id)
+        rubrics = graded.with_only_columns(AssessmentComponent.rubric_id).where(
             TaskGrade.criterion_values.is_not(None))
-        return set(db.session.scalars(db.select(RubricCriterion.scale_id).where(
-            RubricCriterion.scale_id.in_(scale_ids), RubricCriterion.rubric_id.in_(used))))
+        used = set(db.session.scalars(db.select(RubricCriterion.scale_id).where(
+            RubricCriterion.scale_id.in_(scale_ids), RubricCriterion.rubric_id.in_(rubrics))))
+        return used | set(db.session.scalars(graded.with_only_columns(
+            AssessmentComponent.scale_id).where(AssessmentComponent.scale_id.in_(scale_ids),
+            TaskGrade.scale_value.is_not(None)).distinct()))
 
 class ScaleLevel(db.Model):
     """ A level of a scale: its name, its value, and its descriptor, which tells what a student
@@ -286,13 +303,17 @@ def item_name_taken(model, name: str, item_id: int | None = None) -> bool:
         query = query.where(model.id != item_id)
     return db.session.scalars(query.limit(1)).first() is not None
 
-def sections_using_rubrics(rubric_ids) -> list:
-    """ Return the sections whose tree of schemes has a component that uses some of the rubrics
-    of the given ids """
-    if not rubric_ids:
+def sections_using_items(rubric_ids, scale_ids=()) -> list:
+    """ Return the sections whose tree of schemes has a component graded with some of the rubrics
+    of the given ids, or with some of the scales of the given ids, directly or in a criterion of
+    its rubric """
+    rubric_ids = set(rubric_ids) | rubric_ids_of_scales(scale_ids)
+    conditions = [column.in_(ids) for column, ids in ((AssessmentComponent.rubric_id, rubric_ids),
+        (AssessmentComponent.scale_id, set(scale_ids))) if ids]
+    if not conditions:
         return []
     return sections_using(set(db.session.scalars(db.select(AssessmentComponent.scheme_id).where(
-        AssessmentComponent.rubric_id.in_(rubric_ids)))))
+        db.or_(*conditions)))))
 
 def rubric_ids_of_scales(scale_ids) -> set:
     """ Return the ids of the rubrics that have a criterion with some of the scales of the given
@@ -304,7 +325,7 @@ def rubric_ids_of_scales(scale_ids) -> set:
 
 def remove_unused_items(section: CourseSection) -> None:
     """ Delete the rubrics without name of the section that no component uses anymore, and then
-    its scales without name that no criterion uses, which a change left """
+    its scales without name that no criterion nor component uses, which a change left """
     used_rubrics = db.select(AssessmentComponent.rubric_id).where(
         AssessmentComponent.rubric_id.is_not(None))
     for rubric in db.session.scalars(db.select(Rubric).where(
@@ -312,9 +333,12 @@ def remove_unused_items(section: CourseSection) -> None:
             Rubric.id.not_in(used_rubrics))).all():
         db.session.delete(rubric)
     db.session.flush()
+    # NOT IN is never true for a list with NULL
+    used_scales = db.select(AssessmentComponent.scale_id).where(
+        AssessmentComponent.scale_id.is_not(None))
     for scale in db.session.scalars(db.select(Scale).where(Scale.owner_section_id == section.id,
-            Scale.name.is_(None),
-            Scale.id.not_in(db.select(RubricCriterion.scale_id)))).all():
+            Scale.name.is_(None), Scale.id.not_in(db.select(RubricCriterion.scale_id)),
+            Scale.id.not_in(used_scales))).all():
         db.session.delete(scale)
     db.session.flush()
 

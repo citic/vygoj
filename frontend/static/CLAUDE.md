@@ -45,14 +45,15 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`RubricFieldsets`), the fieldsets of the rubrics and of the scales of levels of that form,
   after the schemes: the (+) and (−) of the rows of their criteria and levels, which it numbers
   and names by the positions of their fieldsets and rows, _Create a rubric_ of a breakdown and
-  _Create a scale_ of a criterion, which add a new one (_Remove_ removes it), titled by the
-  components or criteria that choose it, the sums of the weights of the criteria, the least
-  value of each level (`min`), and _Copy_ of the ones of other sections and of the ones that
-  graded tasks (`data-locked`), which adds an editable copy after them; `form-tables.js`, the
-  helpers of the tables of both (renaming the fields, the options of the selects, and the sums
-  of the weights, `showSum()`, whose last field is invalid while they are not 100, after the
-  own error of each field); `section-page.js`, its tabs (Activities, Concepts, Others, and Settings,
-  whose own tabs are General and Assessment, chosen by the fragment of the URL), and
+  _Create a scale_ of a breakdown or of a criterion, which add a new one (_Remove_ removes it),
+  titled by the components or criteria that choose it, the kind of each scale (`data-kind`,
+  continuous while its _Continuous scale_ box is checked), the sums of the weights of the
+  criteria, the least value of each level (`min`), and _Copy_ of the ones of other sections and
+  of the ones that graded tasks (`data-locked`), which adds an editable copy after them;
+  `form-tables.js`, the helpers of the tables of both (renaming the fields, the options of the
+  selects, and the sums of the weights, `showSum()`, whose last field is invalid while they are
+  not 100, after the own error of each field); `section-page.js`, its tabs (Activities,
+  Concepts, Others, Settings, and Assessment, chosen by the fragment of the URL), and
   `progress-table.js` (`ProgressTable`), the table of the progress of its students in the
   activities, in the concepts, or in the tasks of the components of tasks of its scheme (`KINDS`,
   by the `data-kind` of the table), which the professor transposes, resizes, and filters, and
@@ -83,15 +84,20 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the window with its first level focused (see "Assessment of concepts" in `design/readme.adoc`).
   `task-grades.js` (`TaskGrades`) is the Others tab of that page, when the assessment scheme of
   the section has components of tasks (`templates/task_macros.html`): the scores of the tasks save
-  themselves when their field is left, or the values of the criteria of a component with a
-  rubric (a list of the levels of a discrete scale, or a field of the value of a continuous one),
-  which send the values of every criterion of the task (`criteria`), and their notes for the
-  student and for the professor as the ones of the concepts; the answer updates the date of the
-  task, its score and the levels of its criteria, the grade of its component and of the
-  components of the schemes above it, and the tasks that do not count, crossed out; it selects
-  the tab of the fragment of the URL (`#concepts`, `#others`, a concept, or a task,
-  `#task=<component id>.<number>`, whose score or first criterion it focuses) and keeps the one
-  that the professor chooses there. `section-grade.js` shows the grade of the student in the
+  themselves when their field is left, or the levels of the criteria of a component with a
+  rubric, which send the values of every criterion of the task (`criteria`), or the level of the
+  task in a component with a scale (`scale_value`), chosen from a list of the levels: the value
+  of a level of a discrete scale, whose score is read only, or the range of a level of a
+  continuous one, whose value the professor types in the field after the list
+  (`scale-ranges.js`: enabled while a level is chosen, with the range of the level as its
+  placeholder, `[72.5, 82.5[`, and invalid and red while its value is out of it, so it is not
+  sent; a criterion sends its saved value meanwhile, the `defaultValue` of its field), and their
+  notes for the student and for the professor as the ones of the concepts; the answer updates
+  the date of the task, its score, the grade of its component and of the components of the
+  schemes above it, and the tasks that do not count, crossed out; it selects the tab of the
+  fragment of the URL (`#concepts`, `#others`, a concept, or a task,
+  `#task=<component id>.<number>`, whose first field it focuses) and keeps the one that the
+  professor chooses there. `section-grade.js` shows the grade of the student in the
   section below their name, with its components, from the answers of both.
 - `js/concept-table.js`: `ConceptTable`, the table of the concepts of a student with their
   assessments (`templates/concept_macros.html`), read only: the dates of the history of a concept
@@ -134,10 +140,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`COURSES_PER_PAGE`, `SECTIONS_PER_PAGE`). Search in the server only what the server splits in
   pages: each search there is a query. Cards (courses, repos, fieldsets, tables of data) share
   the frame of `--card-border` of `site.css`, and all but the tables of data its surface,
-  `--card-bg`, so they stand out from the page. Each fieldset of a form is a card as the ones of
-  the courses, with its `legend` as its title on its top border, and fields with thin borders
-  (`form.css`); hints below the fields take the `hint` class, and only the main action of a form
-  (Save, Log in) is a filled button: the others (Cancel, Logout) are `outline` buttons. Forms take
+  `--card-bg`, so they stand out from the page; the fieldsets that the professor adds on demand
+  to the form of the assessment schemes take surfaces of their own (`--nested-card-bg`,
+  `--rubric-card-bg`, `--scale-card-bg`, a square palette around the turquoise of the site).
+  Each fieldset of a form is a card as the ones of the courses, with its `legend` as its title on
+  its top border, and fields with thin borders (`form.css`); hints below the fields take the `hint`
+  class, and only the main action of a form (Save, Log in) is a filled button: the others
+  (Cancel, Logout) are `outline` buttons. Forms take
   the `fieldset_columns` class of `form.css` to place their fieldsets of radio buttons or checkboxes
   side by side when the window has space for them (the preferences and the form of a user for
   administrators).

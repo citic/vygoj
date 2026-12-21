@@ -147,13 +147,16 @@ class EditableTasks(StudentTasks):
 
     def log(self, grade: TaskGrade, changed: list):
         """ Log the change of the grade of the task, with the student, the component, the task,
-        its score after the change, the values of the criteria of its rubric, if any, and which
-        notes changed, never their text """
-        criteria = { 'criteria': grade.criterion_values } \
-            if grade.criterion_values is not None or 'criterion_values' in changed else {}
+        its score after the change, the values of the criteria of its rubric or the value of its
+        scale, if any, and which notes changed, never their text """
+        values = {}
+        if grade.criterion_values is not None or 'criterion_values' in changed:
+            values['criteria'] = grade.criterion_values
+        if grade.scale_value is not None or 'scale_value' in changed:
+            values['scale_value'] = grade.scale_value
         log_event('task_grade', { 'assessed_user_id': self.review.student.id,
             'component_id': grade.component_id, 'task_number': grade.task_number,
-            'score': grade.score, **criteria,
+            'score': grade.score, **values,
             'notes': [field for field in changed if field.endswith('_notes')] },
             course=self.review.course.name, section_code=self.review.section_code)
 
@@ -236,9 +239,9 @@ class SectionStudentController:
     @staticmethod
     def save_task(section_id: int, user_id: int, component_id: int, number: int):
         """ Change the fields of the JSON body (the score, or the values of the criteria of the
-        rubric of the component, and the notes) in the grade of the task of the given number of
-        the component of tasks of the given id, and answer its state, or 400 if the fields are not
-        valid. A change that changes nothing is not stored nor logged """
+        rubric of the component or the value of its scale, and the notes) in the grade of the task
+        of the given number of the component of tasks of the given id, and answer its state, or
+        400 if the fields are not valid. A change that changes nothing is not stored nor logged """
         tasks = EditableTasks(StudentReview.find(section_id, user_id))
         component = tasks.component(component_id)
         try:

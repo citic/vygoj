@@ -1,5 +1,5 @@
 // Form of the assessment schemes of a section (section_assessment.html), in the Assessment tab of
-// the settings of its page: a fieldset for the scheme of the section and one for each nested
+// its page: a fieldset for the scheme of the section and one for each nested
 // scheme of its tree (data-ref: s and the id of a stored scheme, or n and a number for a new one,
 // n0 for a copy of the scheme of the section). The (+) of a row adds a component of tasks below
 // it, copied from the template of the rows, and the (−) of a component that the professor added
@@ -7,8 +7,9 @@
 // in a nested scheme; the fields are named by the positions of their schemes and rows
 // (breakdowns-N-components-M-weight, components-M-weight in the scheme of the section), so they
 // follow the order of the page. The breakdown of a component is the score of each task (its direct
-// grade), a rubric (rubric-fieldsets.js, whose fieldsets follow the ones of the schemes), or a
-// scheme, whose number of tasks is the one of its tree; Create a scheme adds a new nested scheme
+// grade), a scale of levels or a rubric (rubric-fieldsets.js, whose fieldsets follow the ones of
+// the schemes), or a scheme, whose number of tasks is the one of its tree; Create a scheme adds a
+// new nested scheme
 // after the other ones, copied from its template, up to data-max-breakdowns. The schemes of other
 // sections are read only (disabled), and Copy makes them a new scheme of the section, which takes
 // their place in the components that the professor may change. The name of a scheme, rubric, or

@@ -703,7 +703,7 @@ def test_section_page_from_the_home_page(page: Page, professor, student, make_us
         course_repo):
     """ A row of a taught section of the home page opens the Activities tab of the page of the
     section, and its Edit icon the Settings tab, with the form of the section. The tab that the
-    professor chooses goes to the URL, also the ones of the settings """
+    professor chooses goes to the URL, also Assessment """
     assert course_repo
     section_id = taught_section(student, make_user)
     log_in(page, professor)
@@ -720,7 +720,6 @@ def test_section_page_from_the_home_page(page: Page, professor, student, make_us
     page.wait_for_url(f'**/section/{section_id}#settings')
     expect(page.locator('#settings #section_form')).to_be_visible()
     expect(page.locator('#activities')).to_be_hidden()
-    # The tabs of the settings go to the URL too, and select the Settings tab
     page.click('#assessment_tab')
     expect(page.locator('#assessment_form')).to_be_visible()
     expect(page.locator('#section_form')).to_be_hidden()
@@ -729,7 +728,9 @@ def test_section_page_from_the_home_page(page: Page, professor, student, make_us
     expect(page.locator('#activities')).to_be_visible()
     assert page.url.endswith(f'/section/{section_id}#activities')
     page.click('#settings_tab')
-    assert page.url.endswith(f'/section/{section_id}#assessment')
+    expect(page.locator('#section_form')).to_be_visible()
+    assert page.url.endswith(f'/section/{section_id}#settings')
+    page.goto(f'/section/{section_id}#assessment')
     page.reload()
     expect(page.locator('#assessment_form')).to_be_visible()
 

@@ -2,9 +2,10 @@
 // (section_assessment.html, #229), after the fieldsets of the schemes (assessment.js): a fieldset
 // for each rubric, with its criteria in a table (data-ref: r and the id of a stored one, or rn and
 // a number for a new one), and one for each scale, with its levels in a table (l and its id, or
-// ln and a number). The breakdown of a component of tasks chooses a rubric, and Create a rubric
-// adds a new one, before the scales, up to data-max-rubrics; the scale of a criterion chooses a
-// scale, and Create a scale adds a new one at the end, up to data-max-scales. The (+) of a row adds
+// ln and a number). The breakdown of a component of tasks chooses a scale or a rubric: Create a
+// rubric adds a new one, before the scales, up to data-max-rubrics; the scale of a criterion
+// chooses a scale too, and Create a scale of both adds a new one at the end, up to
+// data-max-scales, discrete unless its Continuous scale box is checked. The (+) of a row adds
 // a criterion or a level below it, and its (−) removes it, from one criterion and MIN_LEVELS levels
 // up to data-max-criteria and data-max-levels; the fields are named by the positions of their
 // fieldsets and rows (rubrics-N-criteria-M-weight, scales-N-levels-M-value). The weights of the
@@ -46,7 +47,7 @@ const KINDS = {
     rows: 'levels',
     newRef: /^ln(\d+)$/,
     create: 'new_scale',
-    selects: 'td.scale select',
+    selects: 'td.scale select, td.breakdown select',
     minRows: MIN_LEVELS,
   },
 };
@@ -108,15 +109,17 @@ export default class RubricFieldsets {
     return [...fieldset.querySelector('table > tbody').rows];
   }
 
-  // The selects that choose rubrics or scales (kind): in the page, and in the templates, which
-  // new rows and fieldsets copy, HTMLSelectElement[]
+  // The selects that choose rubrics or scales (kind): the breakdowns of the components, and the
+  // scales of the criteria for scales, in the page and in the templates, which new rows and
+  // fieldsets copy, HTMLSelectElement[]
   selects(kind) {
+    const breakdowns = this.manager.selects();
     if (kind === 'rubric') {
-      return this.manager.selects();
+      return breakdowns;
     }
-    return [...this.form.querySelectorAll(`:scope > fieldset ${KINDS.scale.selects}`),
+    return [...breakdowns, ...this.form.querySelectorAll(':scope > fieldset td.scale select'),
       ...['rubric', 'criterion'].map((name) => this.templates[name].content
-        .querySelector(KINDS.scale.selects))];
+        .querySelector('td.scale select'))];
   }
 
   // The (+) of a row adds a row below it, with its name focused, the (−) removes it, focusing the
@@ -154,8 +157,8 @@ export default class RubricFieldsets {
     this.manager.update();
   }
 
-  // A breakdown that chose Create a rubric, or a scale of a criterion that chose Create a scale,
-  // makes a new one; the kind of a scale changes the rules of its values
+  // A breakdown that chose Create a rubric, or a breakdown or a scale of a criterion that chose
+  // Create a scale, makes a new one; the kind of a scale changes the rules of its values
   changed(target) {
     if (target.matches(KINDS.rubric.selects) && target.value === KINDS.rubric.create) {
       this.create('rubric', target);
@@ -163,7 +166,7 @@ export default class RubricFieldsets {
       if (target.value === KINDS.scale.create) {
         this.create('scale', target);
       }
-    } else if (!target.matches('.scale_kind select')) {
+    } else if (!target.matches('.scale_kind input')) {
       return;
     }
     this.manager.updateLabels();
@@ -285,9 +288,11 @@ export default class RubricFieldsets {
         const parents = selects.filter((select) => select.value === ref)
           .map((select) => select.closest('tr')?.querySelector('td.name input')?.value.trim())
           .filter(Boolean);
-        const title = kind === 'rubric'
-          ? _('Rubric of %(component)s', { component: parents.join(', ') || _('a new component') })
-          : _('Scale of %(criterion)s', { criterion: parents.join(', ') || _('a new criterion') });
+        const names = parents.join(', ');
+        let title = _('Rubric of %(component)s', { component: names || _('a new component') });
+        if (kind === 'scale') {
+          title = names ? _('Scale of %(names)s', { names }) : _('New scale');
+        }
         fieldset.querySelector('legend .title').textContent = title;
         const name = fieldset.querySelector('p[class$="_name"] input').value.trim();
         labelOptions(selects, ref, name || title);
@@ -296,15 +301,15 @@ export default class RubricFieldsets {
   }
 
   // The weights of the criteria of each rubric sum 100; each scale tells its kind (data-kind),
-  // and the value of each level is above the one of the level before it, the first one 0 in a
-  // continuous scale
+  // continuous while its box is checked, and the value of each level is above the one of the
+  // level before it, the first one 0 in a continuous scale
   update() {
     this.fieldsets('rubric').forEach((fieldset) => {
       showSum(fieldset.querySelector('tfoot .weight_total'), RubricFieldsets.rows(fieldset)
         .map((row) => row.querySelector('.weight input')));
     });
     this.fieldsets('scale').forEach((fieldset) => {
-      const kind = fieldset.querySelector('.scale_kind select').value;
+      const kind = fieldset.querySelector('.scale_kind input').checked ? 'continuous' : 'discrete';
       fieldset.dataset.kind = kind;
       const values = RubricFieldsets.rows(fieldset).map((row) => row.querySelector('.value input'));
       values.forEach((field, index) => {
