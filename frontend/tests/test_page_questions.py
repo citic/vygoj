@@ -174,8 +174,8 @@ def test_points_of_pages_in_the_course(client, student, quiz):
     student, and a page without questions has no points """
     assert quiz
     course = client.get('/course/CI0112')
-    assert support.cells(course, 'points') == ['', '3', '0', '1', '', '5']
-    assert re.search(r'id="?course_points"?>0/9 points<', course.text)
+    assert support.cells(course, 'points') == ['', '3', '0', '1', '', '5', '0/9']
+    assert re.search(r'id="?course_points"?[^>]*>0/9<', course.text)
     answer(client, 'first', { 'first': 'Yes' })
     answer(client, 'second', { 'second': 'Yes' })
     assert quiz_grade(student) == 20

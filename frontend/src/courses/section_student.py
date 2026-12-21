@@ -11,12 +11,11 @@ import flask
 from flask_babel import gettext
 
 from activity_log import log_event
-from courses.concept_assessment import (DEFAULT_SCALE, DIMENSIONS, NOTE_FIELDS, AssessmentScale,
-    ConceptAssessment, check_fields, concepts_grade, grade_view)
+from courses.concept_assessment import (DIMENSIONS, NOTE_FIELDS, ConceptAssessment,
+    check_fields)
 from courses.concept_map import Concept
 from courses.course_controller import CourseController
-from courses.material_points import some_attempted, weighted_progress
-from courses.section_grade import part_weights, section_grade
+from courses.section_controller import SectionController
 from courses.student_concepts import StudentConcepts
 from courses.student_review import StudentReview
 from db import db
@@ -28,10 +27,12 @@ class EditableConcepts(StudentConcepts):
 
     NOTES = NOTE_FIELDS
 
-    def __init__(self, review: StudentReview, scale: AssessmentScale = DEFAULT_SCALE):
+    def __init__(self, review: StudentReview):
         """ The concepts of the student of the review, in the version of the course of their
-        section, assessed with the given scale """
-        super().__init__(review.course, review.student.id, review.section_code, scale)
+        section, assessed with the grading scheme of the section """
+        self.scheme = review.section.grading_scheme
+        super().__init__(review.course, review.student.id, review.section_code,
+            self.scheme.scale())
         self.review = review
 
     def concept(self, code: str) -> Concept:
@@ -55,31 +56,21 @@ class EditableConcepts(StudentConcepts):
             'can_open': latest is not None and not is_open,
             'closes_in': round(seconds_left, 1) if is_open else None }
 
-    def grade(self) -> dict:
-        """ Return the grade of the student in the section, which the page shows below their name:
-        its value, its text rounded half up as the card of the course in the home page, and its
-        level; the grades of its parts (the progress in the activities, the same that the course
-        page shows the student, and the grade of the concepts), only the ones of the course; and
-        the weight of each one, as percentages. It is a gray 0 while the student has attempted
-        nothing """
+    def student_grade(self) -> dict:
+        """ Return the grade of the student in the section, which the page shows below their name,
+        as the card of the course in the home page shows it to them (StudentConcepts.grade()),
+        weighed by the grading scheme of the section """
         review = self.review
         grades = Progress.of_users(review.course.name, review.section_code,
             [review.student.id]).get(review.student.id, {})
-        points = CourseController.material_points(review.course)
-        concepts = concepts_grade(self.concept_map, self.records, self.scale)
-        parts = { 'activities': weighted_progress(grades, points),
-            'concepts': concepts and concepts['achievement'] }
-        attempted = { 'activities': some_attempted(grades, points),
-            'concepts': self.concepts_attempted() }
-        weights = part_weights(parts)
-        return { **grade_view(section_grade(parts), 0, any(attempted.values())),
-            'parts': { part: grade_view(parts[part], 0, attempted[part]) for part in weights },
-            'weights': { part: f'{round(weight, 1):g}' for part, weight in weights.items() } }
+        return self.grade(grades, CourseController.material_points(review.course),
+            self.scheme.component_weights())
 
     def answer(self, concept: Concept) -> dict:
         """ Return the answer of a change of the assessments of the concept: its state, the total
         row of the table, and the grade of the student in the section """
-        return { 'state': self.state(concept), 'total': self.total(), 'grade': self.grade() }
+        return { 'state': self.state(concept), 'total': self.total(),
+            'grade': self.student_grade() }
 
     def log(self, assessment: ConceptAssessment, changed: list, new: bool):
         """ Log the change of the assessment, with the student, the concept, whether the
@@ -124,11 +115,25 @@ class SectionStudentController:
             'review': review,
             # The table of the concepts, which the Concepts tab of the course page shows too
             'concepts': concepts.table(),
-            'grade': concepts.grade(),
-            'scale': concepts.scale,
+            'grade': concepts.student_grade(),
+        })
+
+    @staticmethod
+    def show_scale(section_id: int):
+        """ Answer how to assess the concepts of the students of the section, an HTML fragment for
+        the side panel of the pages of its students, only for its professor: the levels that they
+        type, with their points, the dimensions, with their weights, the one of the dimension
+        parameter marked, and the minutes without changes that close an assessment, from the
+        grading scheme of the section """
+        section = SectionController.own_section(section_id)
+        scale = section.grading_scheme.scale()
+        dimension = flask.request.args.get('dimension')
+        return flask.render_template('assessment_scale.html', it={
+            'scale': scale,
             # The weight of each dimension in the achievement of a concept, as a percentage
-            'weights': [(dimension, f'{round(100 * weight, 1):g}')
-                for dimension, weight in concepts.scale.weights().items()],
+            'weights': { dimension: f'{round(100 * weight, 1):g}'
+                for dimension, weight in scale.weights().items() },
+            'dimension': dimension if dimension in DIMENSIONS else None,
         })
 
     @staticmethod

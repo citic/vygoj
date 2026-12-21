@@ -263,6 +263,12 @@ msgstr[0] "Queda %(num)s intento"
 msgstr[1] "Quedan %(num)s intentos"
 
 #, python-format
+msgid "%(num)s point"
+msgid_plural "%(num)s points"
+msgstr[0] "%(num)s punto"
+msgstr[1] "%(num)s puntos"
+
+#, python-format
 msgid "%(number)s of %(count)s, %(time)s"
 msgstr "%(number)s de %(count)s, %(time)s"
 
@@ -340,6 +346,9 @@ msgstr ""
 "Un archivo CSV o TSV en UTF-8 con una fila por usuario y las columnas "
 "username y email, y opcionalmente fullname, password, role, status, "
 "language y font. Elíjalo o suéltelo aquí."
+
+msgid "A level must not have fewer points than the level before it."
+msgstr "Un nivel no debe tener menos puntos que el nivel anterior."
 
 msgid "A number, e.g. 3.14 or 3,14"
 msgstr "Un número, p. ej. 3.14 o 3,14"
@@ -460,6 +469,13 @@ msgid "Already exists"
 msgstr "Ya existe"
 
 msgid ""
+"An assessment closes after these minutes without changes. More minutes "
+"open again the recent ones."
+msgstr ""
+"Una evaluación se cierra después de estos minutos sin cambios. Más "
+"minutos abren de nuevo las recientes."
+
+msgid ""
 "An educative online judge for teaching and learning computing programming"
 " with emphasis in concurrent programming paradigm"
 msgstr ""
@@ -512,6 +528,9 @@ msgstr "Se archiva el"
 
 msgid "Arguments, one per line"
 msgstr "Argumentos, uno por línea"
+
+msgid "Assessment of concepts"
+msgstr "Evaluación de conceptos"
 
 #, python-format
 msgid "Assessments of %(concept)s"
@@ -850,6 +869,9 @@ msgstr "Diferencias"
 msgid "Difficulty"
 msgstr "Dificultad"
 
+msgid "Dimensions"
+msgstr "Dimensiones"
+
 msgid "Director"
 msgstr "Director"
 
@@ -1102,6 +1124,9 @@ msgstr ""
 msgid "Grade of the student in this problem"
 msgstr "Calificación del estudiante en este problema"
 
+msgid "Grading components"
+msgstr "Rubros de evaluación"
+
 msgid "Hard"
 msgstr "Difícil"
 
@@ -1123,6 +1148,10 @@ msgstr "Inicio"
 
 msgid "How to assess"
 msgstr "Cómo evaluar"
+
+#, python-format
+msgid "How to assess: %(dimension)s"
+msgstr "Cómo evaluar: %(dimension)s"
 
 msgid "I trust this computer (it is my personal device)"
 msgstr "Confío en esta computadora (es mi dispositivo personal)"
@@ -1319,8 +1348,15 @@ msgstr ""
 "%(extensions)s"
 
 #, python-format
+msgid "Level %(level)d"
+msgstr "Nivel %(level)d"
+
+#, python-format
 msgid "Level of %(time)s"
 msgstr "Nivel del %(time)s"
+
+msgid "Levels"
+msgstr "Niveles"
 
 msgid "Light mode"
 msgstr "Modo claro"
@@ -1380,6 +1416,9 @@ msgstr "Materiales del curso"
 
 msgid "Medium"
 msgstr "Media"
+
+msgid "Minutes that close an assessment"
+msgstr "Minutos que cierran una evaluación"
 
 msgid "Modality"
 msgstr "Modalidad"
@@ -1668,6 +1707,18 @@ msgstr "Inicie sesión para ver sus cursos."
 
 msgid "Points"
 msgstr "Puntos"
+
+msgid "Points earned of the points of the course"
+msgstr "Puntos obtenidos de los puntos del curso"
+
+msgid ""
+"Points of each level that you type: the achievement of a dimension is the"
+" share of the points of the top level that its level has. They never go "
+"down from a level to the next one."
+msgstr ""
+"Puntos de cada nivel que usted escribe: el logro de una dimensión es la "
+"parte de los puntos del nivel máximo que tiene su nivel. Nunca bajan de "
+"un nivel al siguiente."
 
 #, python-format
 msgid "Preferences for %(role)s user %(email)s"
@@ -2144,6 +2195,9 @@ msgstr "Envíos"
 msgid "Success"
 msgstr "Éxito"
 
+msgid "Sum"
+msgstr "Suma"
+
 msgid "Suspend"
 msgstr "Suspender"
 
@@ -2231,6 +2285,15 @@ msgstr ""
 
 msgid "Thank you for your answer."
 msgstr "Gracias por su respuesta."
+
+msgid ""
+"The achievement of a concept weighs the last level of each dimension by "
+"these weights, as the share of the points of the top level that the level"
+" has."
+msgstr ""
+"El logro de un concepto pondera el último nivel de cada dimensión con "
+"estos pesos, como la parte de los puntos del nivel máximo que tiene el "
+"nivel."
 
 msgid "The answer could not be sent, try again later"
 msgstr "No se pudo enviar la respuesta, intente más tarde"
@@ -3032,6 +3095,9 @@ msgstr ""
 "Los casos de prueba tienen más de %(size)s bytes en total, así que nadie "
 "puede ejecutar el problema"
 
+msgid "The top level must have more than 0 points."
+msgstr "El nivel máximo debe tener más de 0 puntos."
+
 #, python-format
 msgid ""
 "The totals of an anonymous survey are shown from %(count)s answers, so "
@@ -3066,6 +3132,18 @@ msgstr ""
 "No se pudieron comparar las versiones de las páginas de %(name)s, por eso"
 " la actualización podría cambiar las respuestas que los estudiantes de la"
 " sección dieron a sus preguntas."
+
+#, python-format
+msgid "The weights must sum 100%%."
+msgstr "Los pesos deben sumar 100%%."
+
+#, python-format
+msgid "The weights of the dimensions must sum %(total)d%%."
+msgstr "Los pesos de las dimensiones deben sumar %(total)d%%."
+
+#, python-format
+msgid "The weights of the grade must sum %(total)d%%."
+msgstr "Los pesos de la calificación deben sumar %(total)d%%."
 
 #, python-format
 msgid ""
@@ -3172,15 +3250,12 @@ msgstr "Tutoría (seguimiento individual)"
 msgid "Two months"
 msgstr "Bimestral"
 
-#, python-format
 msgid ""
 "Type the level that the student reached in each dimension of a concept, "
-"by the help that they needed in the interview. The achievement of a "
-"concept weighs the last level of each dimension: %(weights)s."
+"by the help that they needed in the interview."
 msgstr ""
 "Escriba el nivel que el estudiante alcanzó en cada dimensión de un "
-"concepto, según la ayuda que necesitó en la entrevista. El logro de un "
-"concepto pondera el último nivel de cada dimensión: %(weights)s."
+"concepto, según la ayuda que necesitó en la entrevista."
 
 msgid "Type your full name"
 msgstr "Escriba su nombre completo"
@@ -3315,6 +3390,17 @@ msgstr "Advertencias"
 
 msgid "Weeks"
 msgstr "Semanas"
+
+msgid ""
+"Weight of each component in the grade of the students, as percentages. "
+"Changes apply at once to every grade of the section."
+msgstr ""
+"Peso de cada rubro en la calificación de los estudiantes, como "
+"porcentajes. Los cambios se aplican de inmediato a todas las "
+"calificaciones del grupo."
+
+msgid "Weight of each dimension in the achievement of a concept, as percentages."
+msgstr "Peso de cada dimensión en el logro de un concepto, como porcentajes."
 
 msgid "Weight of the concept in the grade"
 msgstr "Peso del concepto en la calificación"
@@ -4317,4 +4403,22 @@ msgstr ""
 
 #~ msgid "Show the contents in the rows"
 #~ msgstr "Mostrar los contenidos en las filas"
+
+#~ msgid ""
+#~ "Type the level that the student "
+#~ "reached in each dimension of a "
+#~ "concept, by the help that they "
+#~ "needed in the interview. The achievement"
+#~ " of a concept weighs the last "
+#~ "level of each dimension: %(weights)s."
+#~ msgstr ""
+#~ "Escriba el nivel que el estudiante "
+#~ "alcanzó en cada dimensión de un "
+#~ "concepto, según la ayuda que necesitó"
+#~ " en la entrevista. El logro de "
+#~ "un concepto pondera el último nivel "
+#~ "de cada dimensión: %(weights)s."
+
+#~ msgid "Grading"
+#~ msgstr ""
 

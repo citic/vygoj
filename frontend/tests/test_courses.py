@@ -203,25 +203,25 @@ def test_every_student_sees_the_problems_of_the_course(client, make_user, course
             assert f'href={link}>' in page or f'href="{link}"' in page, (username, problem)
 
 def course_points(page) -> str | None:
-    """ Return the text of the points of the course in its page, which may be minified, or None
-    if it has none """
-    match = re.search(r'id="?course_points"?>([^<]*)<', page.text)
-    return match[1] if match else None
+    """ Return the text of the points of the course in the total row of its contents, the points
+    earned of its points, which may be minified, or None if it has none """
+    match = re.search(r'id="?course_points"?[^>]*>([^<]*)<', page.text)
+    return match[1] or None if match else None
 
 def test_points_of_the_problems(client, professor, course_repo):
     """ The course page shows the points of each problem, the sum of the points of its test
-    cases (the two of sum have 1 and 2, echo has none, and picture 1), and their total, counted
-    without loading the problems, as their pages load them """
+    cases (the two of sum have 1 and 2, echo has none, and picture 1), and their total in the total
+    row, counted without loading the problems, as their pages load them """
     client.login(professor)
     page = client.get('/course/CI0112')
-    assert support.cells(page, 'points') == ['', '3', '0', '1', '']
-    assert course_points(page) == '0/4 points'
+    assert support.cells(page, 'points') == ['', '3', '0', '1', '', '0/4']
+    assert course_points(page) == '0/4'
     # A test case of its own has priority over the default of the configuration file
     course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'tests': {
         'default': { 'points': 2.5 }, '002': { 'points': 4 } } }) })
     page = client.get('/course/CI0112')
-    assert support.cells(page, 'points') == ['', '6.5', '0', '1', '']
-    assert course_points(page) == '0/7.5 points'
+    assert support.cells(page, 'points') == ['', '6.5', '0', '1', '', '0/7.5']
+    assert course_points(page) == '0/7.5'
     points, loaded = counted_points()
     # The page of the course has no questions
     assert points == { **{ problem.name: problem.calculate_total_points()
@@ -272,18 +272,21 @@ def store_grade(user, evaluation: str, grade: float):
         db.session.commit()
 
 def card_progress(client) -> tuple:
-    """ Return the progress of the card of the enrolled course in the home page, as (value,
-    level, text) """
+    """ Return the grade of the card of the enrolled course in the home page, as (value, level,
+    text) """
     home = support.course_lists(client.get('/'))['enrolled_courses']
     match = re.search(r'<data value="?([0-9.]+)"? data-grade-level="?(\w+)"?>([0-9]+%)</data>',
         home)
     return match and match.groups()
 
 def test_progress_weighs_the_points_of_the_problems(client, student, course_repo):
-    """ The progress of a course is the percentage of the points of its problems that the grades
-    earned: half of the 3 points of sum are 1.5 of the 4 points of the course (38%), and echo,
-    without test cases, weighs nothing. Before the student attempts something that weighs, its 0
-    is gray (unattempted), and a run of sum that earns nothing makes it a red 0 (failed) """
+    """ The progress in the activities of a course is the percentage of the points of its problems
+    that the grades earned: half of the 3 points of sum are 1.5 of the 4 points of the course
+    (38%), and echo, without test cases, weighs nothing. The card of the course and the summary of
+    its page show the grade of the student in their section, where the activities weigh 40% and
+    the concepts, which have no assessments, 60%. Before the student attempts something that
+    weighs, its 0 is gray (unattempted), and a run of sum that earns nothing makes it a red 0
+    (failed) """
     assert course_repo
     support.enroll(app, student, support.add_section(app))
     client.login(student)
@@ -293,10 +296,15 @@ def test_progress_weighs_the_points_of_the_problems(client, student, course_repo
     store_grade(student, 'sum', 0)
     assert card_progress(client)[1:] == ('failed', '0%')
     store_grade(student, 'sum', 50)
-    assert card_progress(client) == ('37.5', 'failed', '38%')
+    assert card_progress(client) == ('15.0', 'failed', '15%')
     page = client.get('/course/CI0112')
     assert re.search(r'data-material="?sum"? data-points="?3"? data-grade="?50.0"?', page.text)
-    assert course_points(page) == '1.5/4 points'
+    assert course_points(page) == '1.5/4'
+    assert re.search(r'id="?course_grade"? data-grade-level="?failed"?>15%<', page.text)
+    assert re.search(r'Activities \(40%\): <data value="?38"? data-grade-level="?failed"?>38%<',
+        page.text)
+    assert re.search(r'Concepts \(60%\): <data value="?0"? data-grade-level="?unattempted"?>0%<',
+        page.text)
 
 def test_course_without_points(client, professor, course_repo):
     """ A course whose problems have no points does not show its points """
@@ -305,7 +313,7 @@ def test_course_without_points(client, professor, course_repo):
     course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
     client.login(professor)
     page = client.get('/course/CI0112')
-    assert support.cells(page, 'points') == ['', '0']
+    assert support.cells(page, 'points') == ['', '0', '']
     assert course_points(page) is None
 
 def test_update_section(client, professor, course_repo, log_events):
@@ -427,7 +435,10 @@ SECTION = { 'duration': 'semester', 'weeks': '16', 'year': '2026', 'term': 'II',
     'start_date': '2026-08-10', 'end_date': '2026-11-28', 'archive_date': '2027-03-01',
     'institution': ' Universidad de Costa Rica ', 'campus': 'Sede Rodrigo Facio',
     'campus_code': '11', 'number': '1', 'modality': 'regular', 'self_enroll': 'y',
-    'new_password': '', 'cost': '0', 'currency': 'USD', 'save': 'Save' }
+    'new_password': '', 'cost': '0', 'currency': 'USD', 'activities_weight': '40',
+    'concepts_weight': '60', 'explains_weight': '30', 'applies_weight': '40',
+    'transfers_weight': '30', 'level0_points': '0', 'level1_points': '1', 'level2_points': '2',
+    'level3_points': '3', 'lock_minutes': '120', 'save': 'Save' }
 
 def offer(client, **fields):
     """ Send the form of a new section of the sample course """
@@ -465,7 +476,11 @@ def test_offer_sections(teaching, course_repo, log_events):
     { 'campus_code': '100' }, { 'campus_code': 'ab' }, { 'campus_code': '-1' },
     { 'cost': '-1' }, { 'cost': '10000000000' }, { 'cost': 'free' }, { 'currency': 'BTC' },
     { 'modality': 'online' }, { 'institution': 'x' * 129 }, { 'campus': 'x' * 65 },
-    { 'new_password': 'x' * 257 }])
+    { 'new_password': 'x' * 257 }, { 'activities_weight': '' }, { 'concepts_weight': '101' },
+    { 'concepts_weight': '50' }, { 'explains_weight': '-1' }, { 'transfers_weight': '31' },
+    { 'applies_weight': '4.5' }, { 'level0_points': '' }, { 'level1_points': '101' },
+    { 'level2_points': '0' }, { 'level0_points': '0', 'level1_points': '0', 'level2_points': '0',
+        'level3_points': '0' }, { 'lock_minutes': '0' }, { 'lock_minutes': '1441' }])
 def test_invalid_sections(teaching, fields):
     """ Every field is checked in the server, and an invalid form offers no section """
     response = offer(teaching, **fields)
@@ -511,6 +526,55 @@ def test_edit_section(teaching, log_events):
         'number': [1, 7], 'password': [False, True] }
     teaching.post(f'/section/{section_id}', data={ **SECTION, 'remove_password': 'y' })
     assert sections()[0].password_hash is None
+
+# Fields of a grading scheme in the form of a section, which are not the defaults
+GRADING = { 'activities_weight': '25', 'concepts_weight': '75', 'explains_weight': '20',
+    'applies_weight': '50', 'transfers_weight': '30', 'level0_points': '0', 'level1_points': '2',
+    'level2_points': '2', 'level3_points': '5', 'lock_minutes': '30' }
+
+def grading_scheme(section_id: int) -> tuple:
+    """ Return the id of the grading scheme of the section of the given id, its course, the ids of
+    its components, and its fields """
+    with app.app_context():
+        scheme = db.session.get(CourseSection, section_id).grading_scheme
+        return (scheme.id, scheme.course_id, [component.id for component in scheme.components],
+            scheme.values())
+
+def test_grading_schemes_of_sections(teaching, log_events):
+    """ Each section offered at once gets a grading scheme of its own in its course, with the
+    values of the form, which the form of the section shows and changes, keeping the rows of its
+    components, and the activity log keeps them """
+    assert offer(teaching, number='1 2', **GRADING).status_code == 302
+    first, second = [section.id for section in sections()]
+    scheme_id, course_id, components, values = grading_scheme(first)
+    assert values == { name: int(value) for name, value in GRADING.items() }
+    other = grading_scheme(second)
+    assert other[0] != scheme_id and other[1] == course_id == repo_course().id
+    assert not set(other[2]) & set(components) and other[3] == values
+    assert log_events('section_create')[0]['data']['lock_minutes'] == 30
+    page = teaching.get(f'/section/{first}').text
+    assert re.search(r'<input [^>]*name="?lock_minutes"?[^>]*value="?30"?', page)
+    assert re.search(r'<output [^>]*>100</output>%', page)
+    response = teaching.post(f'/section/{first}', data={ **SECTION, **GRADING,
+        'activities_weight': '40', 'concepts_weight': '60', 'lock_minutes': '240' })
+    assert response.status_code == 302
+    assert grading_scheme(first)[:3] == (scheme_id, course_id, components)
+    assert grading_scheme(first)[3]['lock_minutes'] == 240
+    assert log_events('section_edit')[0]['data']['changes'] == {
+        'activities_weight': [25, 40], 'concepts_weight': [75, 60], 'lock_minutes': [30, 240] }
+
+@pytest.mark.parametrize('fields, error', [
+    ({ 'concepts_weight': '50' }, 'The weights of the grade must sum 100%.'),
+    ({ 'transfers_weight': '20' }, 'The weights of the dimensions must sum 100%.'),
+    ({ 'level2_points': '0' }, 'A level must not have fewer points than the level before it.'),
+    ({ 'level1_points': '0', 'level2_points': '0', 'level3_points': '0' },
+        'The top level must have more than 0 points.')])
+def test_errors_of_grading_schemes(teaching, fields, error):
+    """ The weights of the grade and of the dimensions sum 100% each, and the points of the
+    levels never go down, with more than 0 in the top one """
+    response = offer(teaching, **fields)
+    assert response.status_code == 200 and html.escape(error) in response.text
+    assert sections() == []
 
 def test_sections_with_students_keep_their_code(teaching, student):
     """ While a section has students, its year, term, campus code, and number never change,

@@ -214,6 +214,42 @@
   }
 }
 
+/* How to assess the concepts of the students of a section in the side panel
+   (templates/assessment_scale.html): the levels and the dimensions as names and values, the
+   dimension of the button that opened it marked */
+.assessment_scale {
+  & h3 {
+    margin-top: 0.75rem;
+  }
+
+  & dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.75rem;
+    margin: 0.5rem 0 1rem;
+  }
+
+  & dt {
+    font-weight: 600;
+  }
+
+  & .levels dt {
+    text-align: end;
+  }
+
+  & dd {
+    margin: 0;
+  }
+
+  & :is(.points, .weight) {
+    color: var(--muted-text);
+  }
+
+  & [aria-current="true"] {
+    background-color: var(--table-head-bg);
+  }
+}
+
 /* Information of a problem in the side panel (templates/problem_info.html): its title, its facts
    as names and values, and its test cases in a table with a bar of the points of each one, in the
    color of its difficulty (green, blue, or orange, gray without one), and a legend of the colors

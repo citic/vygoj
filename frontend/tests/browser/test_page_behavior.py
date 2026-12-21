@@ -218,16 +218,18 @@ def test_course_contents_filter(page: Page, professor, course_repo):
 
 def test_course_progress_weighs_points(page: Page, student, course_repo):
     """ The course page sums the points of the problems of each section, and weighs the grade of
-    each problem by its points in the progress of its sections and of the course: half of the 3
-    points of sum are 38% of the 4 points of the course. echo, without test cases, weighs nothing
-    and shows no progress. What the student has not attempted shows a gray 0 (unattempted), not
-    a red one: the course before any attempt, and picture after the one of sum """
+    each problem by its points in the progress of its sections and of the course, which shows in
+    the total row and after the title of the column: half of the 3 points of sum are 38% of the 4
+    points of the course. echo, without test cases, weighs nothing and shows no progress. What the
+    student has not attempted shows a gray 0 (unattempted), not a red one: the course before any
+    attempt, and picture after the one of sum """
     assert course_repo
     support.enroll(app, student, support.add_section(app))
     log_in(page, student)
     page.goto('/course/CI0112')
     section = page.locator('.contents tr[data-type="section"]')
-    for progress in (page.locator('#course_progress'), section.locator('.progress')):
+    for progress in (page.locator('#course_progress'), page.locator('#activities_progress'),
+            section.locator('.progress')):
         expect(progress).to_have_text('0%')
         expect(progress).to_have_attribute('data-grade-level', 'unattempted')
     with app.app_context():
@@ -238,9 +240,12 @@ def test_course_progress_weighs_points(page: Page, student, course_repo):
     expect(section.locator('.points')).to_have_text('4')
     expect(section.locator('.progress')).to_have_text('38%')
     expect(section.locator('.progress')).to_have_attribute('data-grade-level', 'failed')
-    expect(page.locator('#course_progress')).to_have_text('38%')
-    expect(page.locator('#course_progress')).to_have_attribute('data-grade-level', 'failed')
-    expect(page.locator('#course_points')).to_have_text('1.5/4 points')
+    for progress in (page.locator('#course_progress'), page.locator('#activities_progress')):
+        expect(progress).to_have_text('38%')
+        expect(progress).to_have_attribute('data-grade-level', 'failed')
+    expect(page.locator('#course_points')).to_have_text('1.5/4')
+    # The grade of the summary weighs the activities by 40%, and the concepts, not assessed, by 60%
+    expect(page.locator('#course_grade')).to_have_text('15%')
     expect(page.locator('.progress[data-material="sum"]')).to_have_text('50%')
     picture = page.locator('.progress[data-material="picture"]')
     expect(picture).to_have_text('0%')
@@ -493,6 +498,41 @@ def test_section_form(page: Page, professor, course_repo):
     page.goto('/course/CI0112/section/new')
     expect(page.locator('#number')).to_have_value('006')
     expect(page.locator('#duration')).to_have_value('quarter')
+
+def test_grading_scheme_in_the_section_form(page: Page, professor, course_repo):
+    """ The form of a section shows the sums of the weights of its grading scheme, and cannot be
+    sent while one is not 100, nor while the points of a level are fewer than the ones of the level
+    before it; it remembers them for the next section too """
+    assert course_repo
+    log_in(page, professor)
+    page.goto('/course/CI0112/section/new')
+    save = page.locator('#section_form input[type="submit"]')
+    sums = page.locator('.weight_sum output')
+    expect(sums).to_have_text(['100', '100'])
+    expect(save).to_be_enabled()
+    page.fill('#concepts_weight', '50')
+    expect(sums.first).to_have_text('90')
+    expect(sums.first).to_have_attribute('data-status', 'invalid')
+    expect(save).to_be_disabled()
+    page.fill('#activities_weight', '50')
+    expect(sums.first).to_have_text('100')
+    expect(sums.first).to_have_attribute('data-status', 'valid')
+    expect(save).to_be_enabled()
+    page.fill('#level2_points', '0')
+    expect(save).to_be_disabled()
+    page.fill('#level2_points', '4')
+    expect(save).to_be_disabled()
+    page.fill('#level3_points', '6')
+    expect(save).to_be_enabled()
+    save.click()
+    page.wait_for_url('**/#taught_courses')
+    with app.app_context():
+        values = db.session.scalar(db.select(CourseSection)).grading_scheme.values()
+    assert [values[name] for name in ('activities_weight', 'concepts_weight', 'level2_points',
+        'level3_points')] == [50, 50, 4, 6]
+    page.goto('/course/CI0112/section/new')
+    expect(page.locator('#concepts_weight')).to_have_value('50')
+    expect(page.locator('#level3_points')).to_have_value('6')
 
 def taught_section(student, make_user) -> int:
     """ Add a section of the sample course with two students and their grades: ann has 57.5 in sum

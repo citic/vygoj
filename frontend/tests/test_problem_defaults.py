@@ -197,7 +197,7 @@ def test_points_with_the_fields_of_the_course(client, professor, course_repo):
         'tests': { 'default': { 'points': 10 } } }, {})
     client.login(professor)
     page = client.get('/course/CI0112')
-    assert support.cells(page, 'points') == ['', '22', '0', '20', '']
+    assert support.cells(page, 'points') == ['', '22', '0', '20', '', '0/42']
     points, loaded = counted_points()
     assert points == { **{ problem.name: problem.calculate_total_points()
         for problem in loaded }, 'cursors': 0 }

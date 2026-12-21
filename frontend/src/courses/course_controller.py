@@ -5,8 +5,8 @@ import flask
 from flask import current_app as app
 import vyg
 from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, section_code
-from courses.material_points import (course_points, earned_points, some_attempted,
-    total_points, weighted_progress)
+from courses.grading_scheme import GradingScheme
+from courses.material_points import course_points, earned_points, total_points
 from courses.repo_course import RepoCourse, parse_courses
 from courses.student_concepts import StudentConcepts
 from repos.disk_space import DiskReport
@@ -110,9 +110,18 @@ class CourseController:
         NO_SECTION_CODE (its professor, administrators, and managers of a hidden course, who run
         its problems without being enrolled). Their grades and answers are in that section too.
         Return (None, None) if they may not see it """
+        course, _, code = CourseController.find_section_version(name, to_enter)
+        return (course, code) if course else (None, None)
+
+    @staticmethod
+    def find_section_version(name: str, to_enter: bool = True) -> tuple:
+        """ Return the course of the given name in the version that the logged user sees, as
+        find_course_version(), the section whose commit they see (None for the last pull of the
+        main branch), and the code of the section of their solutions. Return (None, None, None) if
+        they may not see it """
         repo_course, section, code = CourseController.course_view(name, to_enter)
         course = repo_course and CourseController.load_course(repo_course, section)
-        return (course, code) if course else (None, None)
+        return (course, section, code) if course else (None, None, None)
 
     @staticmethod
     def course_view(name: str, to_enter: bool = True) -> tuple:
@@ -222,11 +231,10 @@ class CourseController:
             'taught_courses': taught if professor else None,
             # Cards of the courses where the user is enrolled, each one with their section
             'enrolled_courses': enrolled,
-            # The total progress of the user in each of those courses, in the section of their
-            # grades, which the course page shows, as {name: {value, attempted}}, without
-            # rounding, so it takes the color of its level (grade_level())
-            'progress': {entry['course'].name: CourseController.total_progress(entry['course'],
-                CourseController.section_code_of(entry['course'].name)) for entry in enrolled},
+            # The grade of the user in each of those courses, in the section of their grades,
+            # which the course page shows, as {name: grade_summary()}
+            'grades': { entry['course'].name: CourseController.course_grade(entry['course'])
+                for entry in enrolled },
             # Cards of the courses with the open sections where the user may enroll
             'available_courses': available,
             # The id of the list of courses whose tab is selected: the first one with courses. The
@@ -252,16 +260,24 @@ class CourseController:
         return flask.render_template('courses.html', it=it)
 
     @staticmethod
-    def total_progress(course, code: str) -> dict:
-        ''' Return the progress of the logged user in the course, in the section of the given
-        code, the same total that the course page shows, as { value, attempted }: the percentage
-        of the points of its problems and pages that their grades earned, or 0 if they have no
-        points, and whether the user attempted some of them, so a 0 of nothing attempted is not a
-        failure. The card of the course rounds it half up, as Math.round() in course.js '''
-        grades, points = Progress.load(course.name, code), CourseController.material_points(course)
-        progress = weighted_progress(grades, points)
-        return { 'value': progress if progress is not None else 0,
-            'attempted': some_attempted(grades, points) }
+    def course_grade(course) -> dict:
+        ''' Return the grade of the logged user in the course (vyg.Course), in the section of their
+        grades, which the course page shows (grade_of()), for the card of the course '''
+        _, section, code = CourseController.course_view(course.name)
+        return CourseController.grade_of(course, section, code,
+            Progress.load(course.name, code))[1]
+
+    @staticmethod
+    def grade_of(course, section, code: str, grades: dict) -> tuple:
+        ''' Return the concepts of the course with the assessments of the logged user in the
+        section of the given code (StudentConcepts), and their grade in the section, from their
+        grades in its problems and pages, weighed by the grading scheme of the section, or by the
+        defaults without section (the professor and administrators see the course without one).
+        The concepts are not queried without concepts in the map '''
+        scheme = GradingScheme.of_section(section)
+        concepts = StudentConcepts(course, User.logged_id(), code, scheme.scale())
+        return concepts, concepts.grade(grades, CourseController.material_points(course),
+            scheme.component_weights())
 
     @staticmethod
     def material_points(course) -> dict:
@@ -301,11 +317,12 @@ class CourseController:
     @staticmethod
     def get_course(course_name: str):
         ''' User clicked a course '''
-        course, code = CourseController.find_course_version(course_name)
+        course, section, code = CourseController.find_section_version(course_name)
         if not course: # TODO(i): and user logged in
             flask.abort(404)
         points = CourseController.material_points(course)
         grades = Progress.load(course.name, code)
+        concepts, grade = CourseController.grade_of(course, section, code, grades)
         it = {
             'user': flask.session.get('user'),
             'breadcrumbs': [
@@ -325,21 +342,16 @@ class CourseController:
             'earned_points': earned_points(grades, points),
             # The problem where the user ran new code last, where the course page scrolls to
             'last_problem': CourseController.last_problem(course.name, code),
-            'concepts': CourseController.concepts_table(course, code),
+            # The grade of the logged user in the section, which the summary of the course shows
+            'grade': grade,
+            # The table of the concepts of the map with the assessments of the logged user, read
+            # only, for the Concepts tab, or None if the map has no concepts. The professor and
+            # administrators, who see the course without a section, have no assessments: they see
+            # the map as the students do
+            'concepts': concepts.table() if concepts.has_concepts() else None,
         }
         # print(json.dumps(it, indent=2))
         return flask.render_template('course.html', it=it)
-
-    @staticmethod
-    def concepts_table(course, code: str) -> dict | None:
-        ''' Return the table of the concepts of the map of the course with the assessments of the
-        logged user in the section of the given code, read only, for the Concepts tab of the course
-        page (courses/student_concepts.py), or None if the map has no concepts, without querying
-        the database. The professor and administrators, who see the course without a section,
-        have no assessments: they see the map as the students do '''
-        if not (course.concept_map and course.concept_map.concepts):
-            return None
-        return StudentConcepts(course, User.logged_id(), code).table()
 
     @staticmethod
     def last_problem(course_name: str, code: str) -> str | None:

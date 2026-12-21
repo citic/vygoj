@@ -27,24 +27,28 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of the page of a section), and `weightedProgress()`, the progress weighed by the points of the
   materials, for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
-  new section), `section-page.js`, its tabs (Activities, Concepts, and Settings, chosen by the
-  fragment of the URL), and `progress-table.js` (`ProgressTable`), the table of the progress of
-  its students in the activities or in the concepts (`KINDS`, by the `data-kind` of the table),
-  which the professor transposes, resizes, and filters, and which scrolls sideways in its frame
-  while it is wider than the page; the grades of problems and pages are links to the review of
+  new section), which shows the sums of the weights of its grading scheme, invalid while they are
+  not 100 (`setCustomValidity()`), and keeps the points of each level from going below the ones of
+  the level before it (`min`), `section-page.js`, its tabs (Activities, Concepts, and Settings,
+  chosen by the fragment of the URL), and `progress-table.js` (`ProgressTable`), the table of the
+  progress of its students in the activities or in the concepts (`KINDS`, by the `data-kind` of the
+  table), which the professor transposes, resizes, and filters, and which scrolls sideways in its
+  frame while it is wider than the page; the grades of problems and pages are links to the review of
   their student, the achievements of the concepts to their rows in the pages of the students
   (`#concept=<code>`), whose empty cells draw (+) under the pointer, which opens a new assessment
-  and goes there, and the names of the students are links to their pages (see "Page of a
-  section" and "Review of a student" in `design/readme.adoc`).
+  and goes there, and the names of the students are links to their pages (see "Page of a section"
+  and "Review of a student" in `design/readme.adoc`).
   `student-concepts.js` (`EditableConceptTable`, which extends `ConceptTable` of
   `js/concept-table.js`) is the table of the concepts of the page of a student
   (`section_student.html`): its levels move to the next field and save themselves when their
   field is left, its notes 5 seconds after the last key, the saves of a row one after another,
-  with the state of the saves of the page in the header of the concepts, the last assessment of
-  a concept closes when the server closes it (the `closes_in` of its state), [+] opens a new
-  assessment, the dates of the history show the earlier ones, read only, and the grade of the
-  student in the section below their name follows the answers; its frame scrolls it sideways only
-  while it is wider than the page, as the one of `ProgressTable`, so its headers stick to the
+  with the state of the saves of the page in the header of the concepts, the (i) buttons of the
+  headers of the dimensions show how to assess them in the side panel
+  (`templates/assessment_scale.html`), the last assessment of a concept closes when the server
+  closes it (the `closes_in` of its state), [+] opens a new assessment, the dates of the history
+  show the earlier ones, read only, and the grade of the student in the section below their name
+  follows the answers, with its grading components; its frame scrolls it sideways only while it
+  is wider than the page, as the one of `ProgressTable`, so its headers stick to the
   window; and the concept of the fragment of the URL (`#concept=<code>`) shows in the middle of
   the window with its first level focused (see "Assessment of concepts" in `design/readme.adoc`).
 - `js/concept-table.js`: `ConceptTable`, the table of the concepts of a student with their
@@ -55,9 +59,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   It is the Concepts tab of the course page, and the base of the table of the professor
   (`section/student-concepts.js`) (see "Assessment of concepts" in `design/readme.adoc`).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
-  `page/` for the pages of courses, `user/`). `course/course.js` also selects the tab of the
-  course page, Activities or Concepts, by the fragment of the URL (`#concepts`; the fragments of
-  Activities are the materials that Return to the course scrolls to), with `selectPanel()` of
+  `page/` for the pages of courses, `user/`). `course/course.js` also shows the progress of the
+  course in the total row of the contents and after the title of their column (the summary shows
+  the grade of the section, from the server), and selects the tab of the course page, Activities
+  or Concepts, by the fragment of the URL (`#concepts`; the fragments of Activities are the
+  materials that Return to the course scrolls to), with `selectPanel()` of
   `<tab-control>`, as `section-page.js` does.
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
   `.page_content`, the area of the page between its header and footer, is the container of the

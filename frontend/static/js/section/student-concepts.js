@@ -44,15 +44,15 @@ const CATEGORY_ICONS = {
 };
 
 // Shows the grade of the student in the section that the server answers, below their name: its
-// bar, its percentage, and the grades of its parts
-function showSectionGrade({ text, level, parts }) {
+// bar, its percentage, and the grades of its components
+function showSectionGrade({ text, level, components }) {
   const grade = document.getElementById('section_grade');
   grade.querySelector('progress').value = Number(text) || 0;
   const data = grade.querySelector('data');
   data.value = text;
   showGrade(data, { text, level });
-  Object.entries(parts).forEach(([part, value]) => {
-    const cell = document.querySelector(`.grade_parts .${part}`);
+  Object.entries(components).forEach(([kind, value]) => {
+    const cell = document.querySelector(`.grade_components .${kind}`);
     if (cell) {
       showGrade(cell, value);
     }

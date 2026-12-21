@@ -1,7 +1,9 @@
 // Form of a section of a course (section.html): enables its button when the required fields are
 // filled, suggests the weeks of each duration, pads the section numbers (003 005 006) and the
-// campus code (05) with zeros, estimates the end and archive dates, remembers its values for the
-// next new section, and asks before Cancel leaves it changed. The server checks every field again
+// campus code (05) with zeros, estimates the end and archive dates, shows the sums of the weights
+// of the grading scheme, which must be 100, and keeps the points of each level from going below
+// the ones of the level before it, remembers its values for the next new section, and asks before
+// Cancel leaves it changed. The server checks every field again
 
 // Key of localStorage with the values of the last section saved in this browser
 const STORAGE_KEY = 'section:values';
@@ -11,6 +13,10 @@ const NOT_REMEMBERED = ['csrf_token', 'new_password', 'remove_password'];
 const MAX_NUMBER = 999;
 // Milliseconds that the copy button of the password says that it was copied
 const COPIED_TIME = 2000;
+// Sum of the weights of the components of the grade, and of the dimensions of the concepts
+const TOTAL_WEIGHT = 100;
+// Fields of the points of the levels of the assessments of concepts, from the lowest
+const LEVEL_FIELDS = ['level0_points', 'level1_points', 'level2_points', 'level3_points'];
 
 /**
  * Return the date of the ISO text (yyyy-mm-dd) plus the given days, as ISO text
@@ -93,7 +99,44 @@ class SectionFormManager {
     this.initialValues = this.currentValues();
     this.addListeners();
     this.setupPassword();
+    this.setupGrading();
     this.updateSaveButton();
+  }
+
+  // The sums of the weights follow their fields, and so do the lowest points of each level
+  setupGrading() {
+    const sums = [...this.form.querySelectorAll('.weight_sum output')];
+    const levels = LEVEL_FIELDS.map((name) => this.form.elements[name]);
+    const update = () => {
+      sums.forEach((sum) => SectionFormManager.updateSum(sum));
+      SectionFormManager.updateLevels(levels);
+      this.updateSaveButton();
+    };
+    this.form.addEventListener('input', ({ target }) => {
+      if (target.closest('.grading, .concept_scale')) {
+        update();
+      }
+    });
+    update();
+  }
+
+  // Show the sum of the weights of the fields of the output, and make the last one invalid while
+  // it is not TOTAL_WEIGHT, so the form cannot be sent
+  static updateSum(output) {
+    const fields = output.htmlFor.value.split(' ').map((id) => document.getElementById(id));
+    const total = fields.reduce((sum, field) => sum + (Number.parseInt(field.value, 10) || 0), 0);
+    const valid = total === TOTAL_WEIGHT;
+    output.value = String(total);
+    output.dataset.status = valid ? 'valid' : 'invalid';
+    fields.at(-1).setCustomValidity(valid ? '' : output.dataset.error);
+  }
+
+  // Each level has at least the points of the level before it, and the top one more than 0
+  static updateLevels(levels) {
+    levels.slice(1).forEach((field, index) => {
+      const lower = Number.parseInt(levels[index].value, 10) || 0;
+      field.min = String(field === levels.at(-1) ? Math.max(lower, 1) : lower);
+    });
   }
 
   // The buttons of the password work only with scripts, so they are shown here. Copy is enabled

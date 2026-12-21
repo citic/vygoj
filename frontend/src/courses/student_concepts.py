@@ -3,8 +3,10 @@
 its definition and the state of its assessments, and the total row. The Concepts tab of the course
 page shows them to the student, with the notes for the student and never the ones for the
 professor, which stay in the server (NOTES), and the page of the student for the professor of
-their section extends them (EditableConcepts of courses/section_student.py), with every note. See
-"Assessment of concepts" in design/readme.adoc """
+their section extends them (EditableConcepts of courses/section_student.py), with every note. They
+also give the grade of the student in the section (courses/section_grade.py), which the course page,
+the card of the course in the home page, and the page of the student show. See "Assessment of
+concepts" in design/readme.adoc """
 import datetime
 
 from flask_babel import get_locale
@@ -12,6 +14,8 @@ from flask_babel import get_locale
 from courses.concept_assessment import (DEFAULT_SCALE, DIMENSIONS, AssessmentScale,
     ConceptAssessment, ConceptRecord, concepts_grade, grade_view)
 from courses.concept_map import Concept, ConceptMap
+from courses.material_points import some_attempted, weighted_progress
+from courses.section_grade import COMPONENT_WEIGHTS, grade_summary
 
 class StudentConcepts:
     """ The concepts of the course of a student of a section, with their assessments, read only """
@@ -22,13 +26,13 @@ class StudentConcepts:
     def __init__(self, course, user_id: int | None, section_code: str,
             scale: AssessmentScale = DEFAULT_SCALE):
         """ The concepts of the version of the course (vyg.Course), with the assessments of the
-        user of the given id in the section of the given code, none without a user, assessed with
-        the given scale """
+        user of the given id in the section of the given code, none without a user nor concepts,
+        assessed with the given scale """
         self.course = course
         self.scale = scale
         self.concept_map = course.concept_map or ConceptMap()
         self.records = ConceptAssessment.of_student(user_id, course.name, section_code) \
-            if user_id is not None else {}
+            if user_id is not None and self.concept_map.concepts else {}
         self.language = str(get_locale())
 
     def has_concepts(self) -> bool:
@@ -98,3 +102,16 @@ class StudentConcepts:
         return any(concept.weight > 0 and code in self.records
             and self.records[code].achievement(self.scale) is not None
             for code, concept in self.concept_map.concepts.items())
+
+    def grade(self, grades: dict, points: dict, weights: tuple = COMPONENT_WEIGHTS) -> dict:
+        """ Return the grade of the student in the section for the pages (grade_summary()), from
+        their grades in the problems and pages of the course and the points of each one ({name:
+        value}), and the weights of the components of the grading scheme of the section: the
+        progress in the activities, as the course page shows it, and the grade of the concepts,
+        only the ones that the course has """
+        concepts = concepts_grade(self.concept_map, self.records, self.scale)
+        components = { 'activities': weighted_progress(grades, points),
+            'concepts': concepts and concepts['achievement'] }
+        attempted = { 'activities': some_attempted(grades, points),
+            'concepts': self.concepts_attempted() }
+        return grade_summary(components, attempted, weights)

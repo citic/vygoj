@@ -13,14 +13,21 @@ import {
 // earned: each grade weighs the points of its material (weightedProgress() of progress.js).
 // Problems whose points are not more than 0 (e.g. without test cases) weigh nothing and show no
 // progress, and pages without questions have no points, as weighted_progress() of
-// src/courses/material_points.py computes the total of the home page. Each percentage takes the
-// color of its level (gradeLevel() of progress.js), or gray while the user has attempted none of
-// its materials, so a 0 of nothing attempted does not look as a failure. A course whose concept map
-// has concepts shows its contents in the Activities tab, and the Concepts tab has the concepts of
-// the map with the assessments of the user, read only (ConceptTable of concept-table.js)
+// src/courses/material_points.py computes the progress in the activities of the grade that the
+// server shows in the summary of the course. The progress of the course shows after the title of
+// its column and in the total row. Each percentage takes the color of its level (gradeLevel() of
+// progress.js), or gray while the user has attempted none of its materials, so a 0 of nothing
+// attempted does not look as a failure. A course whose concept map has concepts shows its contents
+// in the Activities tab, and the Concepts tab has the concepts of the map with the assessments of
+// the user, read only (ConceptTable of concept-table.js)
 class CourseManager {
   static main() {
-    const course = { element: document.getElementById('course_progress'), level: 1, problems: [] };
+    const course = {
+      element: document.getElementById('course_progress'),
+      header: document.getElementById('activities_progress'),
+      level: 1,
+      problems: [],
+    };
     const groups = [course];
     // Sections that contain the current row, from the course to the innermost one
     const open = [course];
@@ -50,14 +57,19 @@ class CourseManager {
         CourseManager.show(element, score, grade !== undefined);
       }
     });
-    groups.forEach(({ element, points, problems }) => {
+    groups.forEach(({
+      element, header, points, problems,
+    }) => {
       if (points) {
         const total = problems.filter((problem) => problem.points > 0)
           .reduce((sum, problem) => sum + problem.points, 0);
         // Points may have decimals, and their sum must not show the errors of floating point
         points.textContent = String(Math.round(total * 100) / 100);
       }
-      CourseManager.show(element, weightedProgress(problems), someAttempted(problems));
+      const progress = weightedProgress(problems);
+      const attempted = someAttempted(problems);
+      [element, header].filter(Boolean)
+        .forEach((target) => CourseManager.show(target, progress, attempted));
     });
     CourseManager.restore();
     CourseManager.scrollToMaterial();

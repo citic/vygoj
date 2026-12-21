@@ -4,8 +4,9 @@ concepts tells that they were saved, and the achievement, the total row, and the
 student in the section change; the notes save themselves when the field is left; after an
 assessment closes, [+] opens a new one, which shows the levels of the earlier one as placeholders,
 and the dates of the history show the earlier assessment, read only; the definition of a concept
-shows below its name when it is clicked; an open assessment closes by itself when the server closes
-it; the headers stick to the window; and the search filters the concepts. The Concepts tab of the
+shows below its name when it is clicked; the buttons of the headers of the dimensions show how to
+assess them in the side panel; an open assessment closes by itself when the server closes it; the
+headers stick to the window; and the search filters the concepts. The Concepts tab of the
 page of the section shows the achievement of its students, whose cells go to the rows of the
 concepts in the pages of the students, and open new assessments. The Concepts tab of the course
 page shows the concepts of the student read only. The server side is in
@@ -56,7 +57,7 @@ def test_assessment_of_a_concept(page: Page, row: Locator):
     expect(row.locator('.achievement')).to_have_text('57%')
     expect(page.locator('#save_status')).to_have_text('Saved')
     expect(page.locator('tfoot .achievement')).to_have_text('14.17%')
-    expect(page.locator('.grade_parts .concepts')).to_have_text('14%')
+    expect(page.locator('.grade_components .concepts')).to_have_text('14%')
     expect(grade).not_to_have_text('0%')
     expect(grade).to_have_attribute('data-grade-level', 'failed')
     expect(row.locator('.history option')).to_have_count(1)
@@ -91,6 +92,27 @@ def test_definitions_and_scales(page: Page, row: Locator):
     expect(page.locator('tr[data-concept="output"] .definition')).to_have_count(0)
     expect(page.locator('thead th.applies')).to_have_attribute('title',
         re.compile(r'^Applies the concept to solve a problem\n3: Achieves it without help\n'))
+
+def test_how_to_assess_in_the_side_panel(page: Page, row: Locator):
+    """ The button of the header of a dimension shows how to assess the concepts in the side panel,
+    with that dimension marked, the button of another dimension marks that one, and pressing it
+    again hides the panel """
+    assert row
+    applies = page.locator('thead th.applies .scale_info')
+    explains = page.locator('thead th.explains .scale_info')
+    panel = page.locator('#side_panel')
+    expect(panel).to_be_hidden()
+    applies.click()
+    expect(panel).to_be_visible()
+    expect(panel.locator('.assessment_scale dt[aria-current="true"]')).to_have_text(
+        'Applies (40%)')
+    expect(panel.locator('.levels dd').first).to_have_text('Achieves it without help (3 points)')
+    expect(applies).to_have_attribute('aria-expanded', 'true')
+    explains.click()
+    expect(panel.locator('dt[aria-current="true"]')).to_have_text('Explains (30%)')
+    expect(applies).to_have_attribute('aria-expanded', 'false')
+    explains.click()
+    expect(panel).to_be_hidden()
 
 def test_headers_stick_to_the_window(page: Page, row: Locator):
     """ While the page scrolls the table, its headers stay at the top of the window and its total
@@ -294,8 +316,9 @@ def assess_twice(page: Page, row: Locator, student):
 def test_concepts_in_the_course_page(page: Page, row: Locator, student):
     """ The Concepts tab of the course page of a student shows their concepts read only: the levels
     of the last assessment of a concept, with the ones of earlier assessments that count in gray and
-    their time in their title, and its notes for the student, a paragraph per line; a date of its
-    history shows an earlier assessment, and the last one again """
+    their time in their title, and its notes for the student, a paragraph per line, and the total
+    achievement in the total row and in its header; a date of its history shows an earlier
+    assessment, and the last one again """
     assess_twice(page, row, student)
     page.click('#concepts_tab')
     concept = page.locator('tr[data-concept="addition"]')
@@ -307,6 +330,7 @@ def test_concepts_in_the_course_page(page: Page, row: Locator, student):
     expect(notes).to_have_text(['Better', 'Keep going'])
     expect(concept.locator('.achievement')).to_have_text('37%')
     expect(page.locator('tfoot .achievement')).to_have_text('9.17%')
+    expect(page.locator('#concepts thead .achievement .total')).to_have_text('9.17%')
     expect(concept.locator('.history option')).to_have_count(2)
     expect(concept.locator('.history option').first).not_to_have_text(re.compile('UTC'))
     concept.locator('.history').select_option(index=1)

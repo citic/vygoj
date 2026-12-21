@@ -1,5 +1,6 @@
 """ The database: the migrations of migrations/ build the schema of the models, both ways, with the
-names of their constraints, and the data of users is deleted with them. The migrations run as make
+names of their constraints, the data steps of their migrations (the grading schemes of the sections
+stored before them), and the data of users is deleted with them. The migrations run as make
 database runs them, in their own process (flask db), on a second temporary database. See
 "Database" and "Migrations" in design/readme.adoc """
 import os
@@ -54,6 +55,46 @@ def test_migrations_both_ways(empty_database):
     process = flask_db('upgrade')
     assert process.returncode == 0, process.stderr
     assert tables(engine) == models | { 'alembic_version' }
+
+# Revision before the grading schemes of the sections, whose migration gives each section one
+BEFORE_GRADING_SCHEMES = '555adfa0d94a'
+
+def test_sections_get_a_grading_scheme(empty_database):
+    """ The migration of the grading schemes gives each section stored before a scheme of its own,
+    with the defaults that the pages used, and its downgrade drops them """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        user_id = connection.scalar(sqlalchemy.text("INSERT INTO users (username, fullname,"
+            " roles, status, color_scheme, font, language) VALUES ('prof', 'Prof',"
+            " '{professor}', 'active', 'default', 'anaheim', 'default') RETURNING id"))
+        repo_id = connection.scalar(sqlalchemy.text("INSERT INTO professor_repos (user_id, url,"
+            " folder) VALUES (:user_id, 'git@host:prof/courses.git', 'courses') RETURNING id"),
+            { 'user_id': user_id })
+        course_id = connection.scalar(sqlalchemy.text("INSERT INTO repo_courses (name, repo_id,"
+            " commit, hidden) VALUES ('CI0112', :repo_id, 'abc', false) RETURNING id"),
+            { 'repo_id': repo_id })
+        connection.execute(sqlalchemy.text("INSERT INTO course_sections (course_id, duration,"
+            " year, term, institution, campus, number, modality, self_enroll, manual_enroll, cost,"
+            " currency, commit, created_at) VALUES (:course_id, 'semester', 2026, 'II', '', '',"
+            " :number, 'regular', true, false, 0, 'USD', 'abc', now())"),
+            [{ 'course_id': course_id, 'number': number } for number in (1, 2)])
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        schemes = connection.execute(sqlalchemy.text("SELECT schemes.course_id,"
+            " schemes.level_points, schemes.explains_weight, schemes.applies_weight,"
+            " schemes.transfers_weight, schemes.lock_minutes, (SELECT array_agg(kind || ':' ||"
+            " weight ORDER BY position) FROM grading_components WHERE scheme_id = schemes.id)"
+            " FROM course_sections JOIN grading_schemes AS schemes"
+            " ON schemes.id = course_sections.grading_scheme_id")).all()
+    assert len(schemes) == 2 and schemes[0] == schemes[1]
+    assert schemes[0] == (course_id, [0, 1, 2, 3], 30, 40, 30, 120,
+        ['activities:40', 'concepts:60'])
+    process = flask_db('downgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    assert not { 'grading_schemes', 'grading_components' } & tables(engine)
 
 def test_upgrade_of_an_updated_database(empty_database):
     """ A database that is up to date does not change """

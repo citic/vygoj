@@ -51,7 +51,9 @@
   {%- endfor %}
 {%- endmacro %}
 
-{#- The search of the contents and their table: the activities of the course #}
+{#- The search of the contents and their table: the activities of the course, with the progress of
+    the course after the title of its column and in the total row (course.js), and the points
+    earned of the points of the course #}
 {%- macro contents() %}
           {#- Filter of the contents, which course.js applies while the user types, and shows: the
               server does not filter them, so without scripts it would do nothing #}
@@ -64,12 +66,24 @@
                 <th scope="col" class="name"><button type="button" id="toggle_all" aria-expanded="true">{{ _('Contents') }}</button></th>
                 <th scope="col" class="deadline">{{ _('Deadline') }}</th>
                 <th scope="col" class="points">{{ _('Points') }}</th>
-                <th scope="col" class="progress">{{ _('Progress') }}</th>
+                <th scope="col" class="progress">{{ _('Progress') }} <data class="total" id="activities_progress"></data></th>
               </tr>
             </thead>
             <tbody id="contents_rows">
 {{- course_rows(it.course.contents, 3) }}
             </tbody>
+            <tfoot>
+              <tr class="total">
+                <th scope="row" class="name">{{ _('Total') }}</th>
+                <td class="deadline"></td>
+{%- if it.total_points > 0 %}
+                <td class="points" id="course_points" title="{{ _('Points earned of the points of the course') }}">{{ it.earned_points }}/{{ it.total_points }}</td>
+{%- else %}
+                <td class="points" id="course_points"></td>
+{%- endif %}
+                <td class="progress" id="course_progress"></td>
+              </tr>
+            </tfoot>
           </table>
           <p class="empty" id="contents_empty" hidden>{{ _('Nothing in the contents matches the search.') }}</p>
 {%- endmacro %}
@@ -93,12 +107,15 @@
 {%- endfor %}
               </dd>
             </dl>
+            {#- The grade of the user in the section, rounded half up as the card of the course in the
+                home page, with the grade and weight of each component below it
+                (CourseController.grade_of()) #}
             <dl class="total">
-              <dt>{{ _('Progress') }}</dt>
-              <dd id="course_progress"></dd>
-{%- if it.total_points > 0 %}
-              <dd class="points" id="course_points">{{ _('%(earned)s/%(total)s points', earned=it.earned_points, total=it.total_points) }}</dd>
-{%- endif %}
+              <dt>{{ _('Grade') }}</dt>
+              <dd class="grade" id="course_grade" data-grade-level="{{ it.grade.level }}">{{ it.grade.text }}%</dd>
+{%- for kind, grade in it.grade.components.items() %}
+              <dd class="component {{ kind }}">{{ concept_macros.component_names[kind] }} ({{ it.grade.weights[kind] }}%): <data value="{{ grade.text }}" data-grade-level="{{ grade.level }}">{{ grade.text }}%</data></dd>
+{%- endfor %}
             </dl>
           </header>
 {%- if it.concepts %}

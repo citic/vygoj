@@ -4,7 +4,8 @@ achievement of a concept, which counts the last level of each dimension, and the
 concepts of a student; the grade of a student in a section (src/courses/section_grade.py); the
 page of a student with the concepts of the sample course and the grade of the student, who may
 open it, the saves of its levels and notes, the lock of an assessment after its minutes without
-changes, the new assessments, and the activity log; the Concepts tab of the page of a section
+changes, the new assessments, the grading scheme of the section, how to assess in the side panel,
+and the activity log; the Concepts tab of the page of a section
 (src/courses/section_progress.py); and the Concepts tab of the course page, read only
 (src/courses/student_concepts.py). The pages in a browser are in browser/test_concept_assessment.py
 """
@@ -21,7 +22,8 @@ from test_courses import section_progress
 from courses.concept_assessment import (DEFAULT_SCALE, MAX_NOTES_LENGTH, AssessmentScale,
     ConceptAssessment, ConceptRecord, check_fields, concepts_grade, grade_text, now)
 from courses.concept_map import read_concept_map
-from courses.section_grade import part_weights, section_grade
+from courses.course_section import CourseSection
+from courses.section_grade import component_weights, grade_summary, section_grade
 from db import db
 from users import Progress
 
@@ -90,14 +92,27 @@ def test_text_of_grades():
 
 def test_grade_of_a_section():
     """ The grade of a student in a section weighs the activities by 40% and the concepts by 60%;
-    a part that the course does not have weighs nothing, nor a part whose weight is 0 """
+    a component that the course does not have weighs nothing, nor a component whose weight is 0 """
     assert section_grade({ 'activities': 50, 'concepts': 100 }) == pytest.approx(80)
-    assert part_weights({ 'activities': 50, 'concepts': None }) == { 'activities': 100 }
+    assert component_weights({ 'activities': 50, 'concepts': None }) == { 'activities': 100 }
     assert section_grade({ 'activities': 50, 'concepts': None }) == pytest.approx(50)
     assert section_grade({ 'activities': None, 'concepts': 30 }) == pytest.approx(30)
     assert section_grade({ 'activities': None, 'concepts': None }) == 0
     weights = (('activities', 1), ('concepts', 0))
     assert section_grade({ 'activities': 50, 'concepts': 100 }, weights) == pytest.approx(50)
+
+def test_summary_of_a_grade():
+    """ The grade of a student in a section for the pages has the grade and weight of each
+    component that counts, and is a gray 0 while the student has attempted none of them, though
+    they attempted a component that weighs nothing """
+    unattempted = { 'text': '0', 'level': 'unattempted' }
+    assert grade_summary({ 'activities': 0, 'concepts': 80 },
+        { 'activities': False, 'concepts': True }, (('activities', 100), ('concepts', 0))) == {
+        'value': 0, **unattempted, 'components': { 'activities': unattempted },
+        'weights': { 'activities': '100' } }
+    summary = grade_summary({ 'activities': 50, 'concepts': 80 },
+        { 'activities': True, 'concepts': True }, (('activities', 30), ('concepts', 70)))
+    assert (summary['text'], summary['weights']) == ('71', { 'activities': '30', 'concepts': '70' })
 
 # Page of a student --------------------------------------------------------------------------------
 
@@ -201,7 +216,8 @@ def test_saves_of_an_assessment(client, student_page, student, log_events):
     assert state['achievement'] == { 'text': '30', 'level': 'failed' }
     assert answer['total']['achievement']['text'] == '7.50'
     assert answer['total']['explains']['text'] == '25.00'
-    assert answer['grade'] == { 'text': '5', 'level': 'failed', 'parts': {
+    assert answer['grade'] == { 'value': pytest.approx(4.5), 'text': '5', 'level': 'failed',
+        'components': {
         'activities': { 'text': '0', 'level': 'unattempted' },
         'concepts': { 'text': '8', 'level': 'failed' } },
         'weights': { 'activities': '40', 'concepts': '60' } }
@@ -236,7 +252,70 @@ def test_grade_in_the_section(client, student_page, student):
     assert re.search(r'<data value="?30"? data-grade-level="?failed"?>30%</data>', response.text)
     assert support.cells(response, 'activities', 'dd') == ['75%']
     answer = client.post_json(f'{student_page}/concept/addition', { 'explains': 3 }).get_json()
-    assert (answer['grade']['text'], answer['grade']['parts']['concepts']['text']) == ('35', '8')
+    assert (answer['grade']['text'], answer['grade']['components']['concepts']['text']) == (
+        '35', '8')
+
+def set_scheme(student_page: str, **values):
+    """ Change the given fields of the grading scheme of the section of the page of a student """
+    with app.app_context():
+        scheme = db.session.get(CourseSection, int(student_page.split('/')[2])).grading_scheme
+        scheme.update({ **scheme.values(), **values })
+        db.session.commit()
+
+def test_grading_scheme_of_the_section(client, student_page):
+    """ The grading scheme of the section chooses the points of the levels and the weights of the
+    dimensions in the achievement of a concept, in the page of the student and in the Concepts tab
+    of the page of the section, the weights of the components of the grade, and the minutes that
+    close an assessment, also for the assessments recorded before it changed: more minutes open
+    them again """
+    url = f'{student_page}/concept/addition'
+    answer = client.post_json(url, { 'explains': 2, 'applies': 3 }).get_json()
+    assert answer['state']['achievement']['text'] == '60'
+    set_scheme(student_page, level1_points=0, level2_points=1, level3_points=2,
+        explains_weight=50, applies_weight=50, transfers_weight=0, activities_weight=0,
+        concepts_weight=100)
+    response = client.get(student_page)
+    assert page_state(response.text, 'addition')['achievement']['text'] == '75'
+    # Addition weighs 1 of the 4 of the concepts of the map, and the activities weigh nothing
+    assert support.cells(response, 'concepts', 'dd') == ['19%']
+    assert support.cells(response, 'activities', 'dd') == []
+    section_page = client.get(student_page.split('/student/')[0])
+    assert [row['grades'] for row in section_progress(section_page, 'concepts')['students']] == [
+        { 'addition': 75 }]
+    age_assessments(60)
+    set_scheme(student_page, lock_minutes=30)
+    assert page_state(client.get(student_page).text, 'addition')['editable'] is False
+    assert client.post_json(url, { 'explains': 3 }).status_code == 409
+    set_scheme(student_page, lock_minutes=90)
+    state = page_state(client.get(student_page).text, 'addition')
+    assert state['editable'] and 1790 < state['closes_in'] <= 1800
+
+def test_how_to_assess(client, student_page, student, make_user):
+    """ How to assess the concepts is not in the page of the student, but in the side panel, from
+    a button in the header of each dimension: the levels with their points, the dimensions with
+    their weights, the one of the button marked, and the minutes that close an assessment, from
+    the grading scheme of the section. Only the professor of the section gets it """
+    page = client.get(student_page).text
+    assert 'How to assess</h4>' not in page
+    url = f'/section/{student_page.split("/")[2]}/scale'
+    assert [re.search(rf'data-panel-url="?{url}\?dimension={dimension}"?', page) is not None
+        for dimension in ('explains', 'applies', 'transfers')] == [True, True, True]
+    set_scheme(student_page, level3_points=5, applies_weight=50, transfers_weight=20,
+        lock_minutes=45)
+    response = client.get(f'{url}?dimension=applies')
+    assert response.status_code == 200 and response.mimetype == 'text/html'
+    assert 'data-panel-title="How to assess"' in response.text
+    assert re.search(r'<dt>3(</dt>)?<dd>Achieves it without help <small class="?points"?>'
+        r'\(5 points\)', response.text)
+    assert re.search(r'<dt class="?applies"? aria-current="?true"?>Applies <small class="?weight"?>'
+        r'\(50%\)', response.text)
+    assert response.text.count('aria-current') == 2
+    assert 'An assessment closes after 45 minutes without changes' in response.text
+    assert 'aria-current' not in client.get(f'{url}?dimension=grade').text
+    client.login(student)
+    assert client.get(url).status_code in (403, 404)
+    client.login(make_user('other', roles=('professor',)))
+    assert client.get(url).status_code in (403, 404)
 
 def test_invalid_changes(client, student_page):
     """ Changes that are not fields of an assessment are rejected with 400, and save nothing """
@@ -372,6 +451,10 @@ def test_concepts_in_the_course_page(client, student_page, student, make_user):
     assert re.search(r'<td class="?applies"? data-inherited-time="?[^">]+"?>2</td>', page)
     assert support.cells(response, 'transfers')[0] == ''
     assert support.cells(response, 'achievement') == ['37%', '', '', '9.17%']
+    assert re.search(r'<th scope="?col"? class="?achievement"?>Achievement <data class="?total"? '
+        r'value="?9.17"? data-grade-level="?failed"?>9.17%</data></th>', page)
+    # The summary of the course: 0 of the activities weighs 40%, and 9.17 of the concepts 60%
+    assert re.search(r'id="?course_grade"? data-grade-level="?failed"?>6%<', page)
     assert re.search(r'<td class="?student_notes"?><p>Better(</p>)?</td>', page)
     state = page_state(page, 'addition')
     assert sorted(state) == ['achievement', 'concept', 'history', 'inherited']

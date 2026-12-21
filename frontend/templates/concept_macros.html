@@ -13,6 +13,8 @@
     one per line (&#10;) #}
 {%- set dimension_hints = {'explains': _('Explains the concept in their own words'), 'applies': _('Applies the concept to solve a problem'), 'transfers': _('Transfers the concept to a new situation')} %}
 {%- set scale_lines %}{% for name in level_names|reverse %}&#10;{{ loop.revindex0 }}: {{ name }}{% endfor %}{% endset %}
+{#- The grading components of the grade of a student in a section (section_grade.py) #}
+{%- set component_names = {'activities': _('Activities'), 'concepts': _('Concepts')} %}
 
 {#- The cell of the date of the assessments of a concept: the dates of its history, the last one
     selected, which the script shows in the time zone of the browser, and lets the user choose an
@@ -86,9 +88,11 @@
 
 {#- The search of the concepts and their table (student_concepts.py table()): the topics and
     concepts of the map, and the total row. The professor edits it when the page gives the URL of
-    the assessments of the student (assess_url), and the messages of its saves show above it;
-    otherwise it is read only. search_url is the page of the table, the X of the search #}
-{%- macro concept_table(concepts, caption, search_url, assess_url=none) %}
+    the assessments of the student (assess_url), and the messages of its saves show above it, and
+    the headers of the dimensions have a button that shows how to assess them in the side panel
+    (the fragment of scale_url, side-panel.js); otherwise it is read only, with the total
+    achievement in its header too. search_url is the page of the table, the X of the search #}
+{%- macro concept_table(concepts, caption, search_url, assess_url=none, scale_url=none) %}
 {%- set editable = assess_url is not none %}
           <form class="list_search" role="search" aria-controls="concept_table" hidden>
 {{- macros.search_field('', _('Filter, e.g. loop'), search_url, 'concepts') }}
@@ -104,9 +108,12 @@
                   <th scope="col" class="name">{{ _('Concept') }}{% if editable %} <output class="save_status" id="save_status"></output>{% endif %}</th>
                   <th scope="col" class="date">{{ _('Date') }}</th>
 {%- for dimension in concepts.dimensions %}
-                  <th scope="col" class="{{ dimension }}" title="{{ dimension_hints[dimension] }}{{ scale_lines }}">{{ dimension_names[dimension] }}</th>
+                  <th scope="col" class="{{ dimension }}" title="{{ dimension_hints[dimension] }}{{ scale_lines }}">{{ dimension_names[dimension] }}
+{%-   if editable and scale_url %} <button type="button" class="small quiet neutral material-symbols-outlined scale_info" data-panel-url="{{ scale_url }}?dimension={{ dimension }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('How to assess') }}" aria-label="{{ _('How to assess: %(dimension)s', dimension=dimension_names[dimension]) }}" hidden>info</button>{% endif -%}
+                  </th>
 {%- endfor %}
-                  <th scope="col" class="achievement">{{ _('Achievement') }}</th>
+{%- set total = concepts.total.achievement if concepts.total else none %}
+                  <th scope="col" class="achievement">{{ _('Achievement') }}{% if not editable and total and total.text %} <data class="total" value="{{ total.text }}" data-grade-level="{{ total.level }}">{{ total.text }}%</data>{% endif %}</th>
 {%- if editable %}
                   <th scope="col" class="student_notes">{{ _('Notes for the student') }}</th>
                   <th scope="col" class="professor_notes">{{ _('Notes for the professor') }}</th>

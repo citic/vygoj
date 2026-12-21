@@ -4,24 +4,22 @@
     <link rel="stylesheet" href="/css/courses.css">
 {%- endblock %}
 
-{%- set part_names = {'activities': _('Activities'), 'concepts': _('Concepts')} %}
-
 {%- block main %}
       {#- The page of a student of a section for its professor (section_student.py): the concepts of
           the concept map of the version of the course of the section, with the assessments of the
           student, which save themselves while the professor changes them (student-concepts.js) #}
       <main class="student_page">
         {#- The name of the student, their username and section, and their grade in the section, as
-            the card of the course shows it to them, with the grades and weights of its parts.
-            student-concepts.js updates them after each change #}
+            the card of the course shows it to them, with the grades and weights of its grading
+            components. student-concepts.js updates them after each change #}
         <header class="student_header">
           <h2>{{ it.title }}</h2>
           <p class="student_facts">{{ it.review.student.username }} · {{ it.review.section_name() }} · {{ _('Code of the section') }}: <code>{{ it.review.section_code }}</code></p>
-{%- set weights %}{% for part, weight in it.grade.weights.items() %}{{ part_names[part] }} {{ weight }}%{{ ', ' if not loop.last }}{% endfor %}{% endset %}
+{%- set weights %}{% for kind, weight in it.grade.weights.items() %}{{ concept_macros.component_names[kind] }} {{ weight }}%{{ ', ' if not loop.last }}{% endfor %}{% endset %}
           <p class="progress" id="section_grade" title="{{ _('Grade in the section, which weighs %(weights)s', weights=weights) }}"><span class="label">{{ _('Grade') }}</span><progress value="{{ it.grade.text or 0 }}" max="100" aria-hidden="true"></progress><data value="{{ it.grade.text }}" data-grade-level="{{ it.grade.level }}">{{ it.grade.text }}%</data></p>
-          <dl class="grade_parts">
-{%- for part, grade in it.grade.parts.items() %}
-            <dt>{{ part_names[part] }} <small class="part_weight">({{ it.grade.weights[part] }}%)</small></dt><dd class="{{ part }}" data-grade-level="{{ grade.level }}">{{ grade.text }}%</dd>
+          <dl class="grade_components">
+{%- for kind, grade in it.grade.components.items() %}
+            <dt>{{ concept_macros.component_names[kind] }} <small class="component_weight">({{ it.grade.weights[kind] }}%)</small></dt><dd class="{{ kind }}" data-grade-level="{{ grade.level }}">{{ grade.text }}%</dd>
 {%- endfor %}
           </dl>
         </header>
@@ -30,23 +28,10 @@
 {%- if not it.concepts.rows %}
           <p class="empty">{{ _('The course has no concept map: its professor writes it in the configuration file of the course (concept_map).') }}</p>
 {%- else %}
-          {#- How to assess: the levels that the professor types in each dimension, the weights of
-              the dimensions, and when an assessment closes #}
-          <details class="scale">
-            <summary><h4>{{ _('How to assess') }}</h4></summary>
-            <dl class="levels">
-{%- for name in concept_macros.level_names|reverse %}
-              <dt>{{ loop.revindex0 }}</dt><dd>{{ name }}</dd>
-{%- endfor %}
-            </dl>
-{%- set weights -%}
-{%- for dimension, weight in it.weights %}{{ concept_macros.dimension_names[dimension] }} {{ weight }}%{{ ', ' if not loop.last }}{% endfor -%}
-{%- endset %}
-            <p>{{ _('Type the level that the student reached in each dimension of a concept, by the help that they needed in the interview. The achievement of a concept weighs the last level of each dimension: %(weights)s.', weights=weights) }}</p>
-            <p>{{ ngettext('Changes save themselves. An assessment closes after %(num)s minute without changes; + opens a new one, which starts empty: the levels of earlier assessments count until you type new ones, and show in gray.', 'Changes save themselves. An assessment closes after %(num)s minutes without changes; + opens a new one, which starts empty: the levels of earlier assessments count until you type new ones, and show in gray.', it.scale.lock_minutes) }}</p>
-          </details>
+          {#- How to assess the concepts shows in the side panel, from the buttons of the headers of
+              the dimensions (assessment_scale.html) #}
 {%- set student_url = url_for('get_section_student', section_id=it.review.section.id, user_id=it.review.student.id) %}
-{{- concept_macros.concept_table(it.concepts, _('Concepts of the student'), student_url, student_url ~ '/concept') }}
+{{- concept_macros.concept_table(it.concepts, _('Concepts of the student'), student_url, student_url ~ '/concept', url_for('get_assessment_scale', section_id=it.review.section.id)) }}
 {%- endif %}
         </section>
       </main>

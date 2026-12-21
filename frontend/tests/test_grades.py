@@ -83,7 +83,8 @@ def test_required_test_cases_of_users(teaching, backend, course_repo):
     tests = [{ 'stdin': '7 8', 'stdout': '15\n' }, { 'stdin': '1 1', 'stdout': '3\n' },
         { 'stdin': 'only run' }]
     assert grade_of_run(teaching, tests=tests) == 80
-    assert support.cells(teaching.get('/course/CI0112'), 'points') == ['', '10', '0', '1', '']
+    assert support.cells(teaching.get('/course/CI0112'), 'points') == ['', '10', '0', '1', '',
+        '8/11']
     course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'min_solution_tests': 1,
         'tests': { 'default': { 'points': 2 }, '002': { 'hidden': True, 'points': 4 } } }) })
     age_runs()
@@ -120,7 +121,8 @@ def test_grades_are_kept_in_the_section_of_the_user(client, student, backend, co
     """ A run grades the problem in the section of the student, and the problem page, the course
     page, and the card of the course in the home page show only the grades of that section: their
     grades of another section of the course, or without enrollment, do not count (#95). Passing
-    the first test case of sum earns 1 of its 3 points, 1 of the 4 points of the course """
+    the first test case of sum earns 1 of its 3 points, 1 of the 4 points of the course, whose
+    25% weighs 40% in the grade of the card """
     assert course_repo
     support.enroll(app, student, support.add_section(app))
     with app.app_context():
@@ -137,5 +139,5 @@ def test_grades_are_kept_in_the_section_of_the_user(client, student, backend, co
         grades = dict(db.session.execute(db.select(Progress.section_code, Progress.grade)).all())
     assert grades == { '2025b00001': 100, NO_SECTION_CODE: 100, '2026b00001': pytest.approx(
         100 / 3) }
-    assert re.search(r'id="?course_points"?>1/4 points<', client.get('/course/CI0112').text)
-    assert '25%' in support.course_lists(client.get('/'))['enrolled_courses']
+    assert re.search(r'id="?course_points"?[^>]*>1/4<', client.get('/course/CI0112').text)
+    assert '>10%<' in support.course_lists(client.get('/'))['enrolled_courses']

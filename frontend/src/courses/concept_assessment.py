@@ -4,7 +4,8 @@ of a concept of the concept map of the course (DIMENSIONS: explains, applies, an
 help that the student needed (LEVELS, from 0, does not achieve it yet, to 3, achieves it without
 help), and notes for the student and for the professor. Each assessment of a concept has its date,
 and the history keeps them: the professor opens a new one, which starts empty and stays open while
-they change it, and closes after the minutes without changes of the scale (AssessmentScale).
+they change it, and closes after the minutes without changes of the scale (AssessmentScale) of the
+grading scheme of the section.
 
 The achievement of a concept weighs the fractions of the top level of the last level that the
 professor recorded in each dimension, also in an earlier assessment, by the weights of the
@@ -36,8 +37,8 @@ ASSESSMENT_FIELDS = DIMENSIONS + NOTE_FIELDS
 @dataclasses.dataclass(frozen=True)
 class AssessmentScale:
     """ The points of each level (by its position in LEVELS), the weight of each dimension, and
-    the minutes without changes that close an assessment. These are the defaults; the settings of a
-    section will choose them (#228) """
+    the minutes without changes that close an assessment, which the grading scheme of each section
+    chooses (courses/grading_scheme.py). These are the defaults of a new scheme """
     level_points: tuple = (0, 1, 2, 3)
     dimension_weights: tuple = (('explains', 30), ('applies', 40), ('transfers', 30))
     lock_minutes: int = 120

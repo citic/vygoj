@@ -1,4 +1,5 @@
 {% import 'macros.html' as macros %}
+{% import 'concept_macros.html' as concept_macros with context %}
 {% extends 'base.html' %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
@@ -22,6 +23,29 @@
         </div>
 {%- endmacro %}
 
+{#- Fields of integers of the grading scheme, side by side, each with its unit after it, if any, and
+    the title of its label, if any (titles, in the order of the fields) #}
+{%- macro number_fields(fields, maximum, unit='', titles=none) %}
+            <ul class="number_fields">
+{%- for field in fields %}
+              <li class="{{ field.name }}">
+                {{ field.label(title=titles[loop.index0] if titles else false) }}
+                {{ field(min=0, max=maximum, step=1, inputmode='numeric', **{'aria-invalid': 'true' if field.errors else false}) }}{% if unit %} <span class="unit">{{ unit }}</span>{% endif %}
+{%- for error in field.errors %}
+                <small class="field_error">{{ error }}</small>
+{%- endfor %}
+              </li>
+{%- endfor %}
+            </ul>
+{%- endmacro %}
+
+{#- The sum of the weights of the fields, which section.js updates while the professor types, and
+    tells invalid (the error of data-error in the last field) when it is not 100 #}
+{%- macro weight_sum(fields) %}
+{%- set total = fields|map(attribute='data')|select('number')|sum %}
+            <p class="weight_sum">{{ _('Sum') }}: <output for="{{ fields|map(attribute='id')|join(' ') }}" data-error="{{ _('The weights must sum 100%%.') }}"{% if total != 100 %} data-status="invalid"{% endif %}>{{ total }}</output>%</p>
+{%- endmacro %}
+
 {#- The form of a new section, or of the one of the page, in its Settings tab #}
 {%- macro section_form() %}
 {%- if it.form.locked %}
@@ -29,7 +53,7 @@
 {%- endif %}
         {#- section.js enables the button of the form when its required fields are filled, writes
             the weeks of each duration (data-weeks), pads the section numbers and the campus code with zeros,
-            estimates the end and archive dates from the start date and the weeks, remembers the values of the form for the next new section (data-new
+            estimates the end and archive dates from the start date and the weeks, shows the sums of the weights of the grading scheme, remembers the values of the form for the next new section (data-new
             fills a new one), and asks before Cancel leaves a changed form. The form of a section
             posts to its page with #settings, so the browser shows that tab again #}
         <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
@@ -86,6 +110,26 @@
             <legend>{{ _('Cost') }}</legend>
             {{ macros.form_field(it.form.cost, _('0 for a free section. Payments are not available yet.'), min=0, step='0.01') }}
             {{ macros.form_field(it.form.currency) }}
+          </fieldset>
+          {#- The grading scheme of the section: the weights of the components of the grade, and how
+              the professor assesses the concepts. Changes apply at once to every grade and
+              assessment of the section, also to the ones recorded before #}
+{%- set weight_fields = [it.form.activities_weight, it.form.concepts_weight] %}
+          <fieldset class="grading">
+            <legend>{{ _('Grading components') }}</legend>
+            <p class="hint">{{ _('Weight of each component in the grade of the students, as percentages. Changes apply at once to every grade of the section.') }}</p>
+{{- number_fields(weight_fields, 100, '%') }}
+{{- weight_sum(weight_fields) }}
+          </fieldset>
+{%- set dimension_fields = [it.form.explains_weight, it.form.applies_weight, it.form.transfers_weight] %}
+          <fieldset class="concept_scale">
+            <legend>{{ _('Assessment of concepts') }}</legend>
+            <p class="hint">{{ _('Weight of each dimension in the achievement of a concept, as percentages.') }}</p>
+{{- number_fields(dimension_fields, 100, '%', concept_macros.dimension_hints.values()|list) }}
+{{- weight_sum(dimension_fields) }}
+            <p class="hint">{{ _('Points of each level that you type: the achievement of a dimension is the share of the points of the top level that its level has. They never go down from a level to the next one.') }}</p>
+{{- number_fields([it.form.level0_points, it.form.level1_points, it.form.level2_points, it.form.level3_points], 100, titles=concept_macros.level_names) }}
+            {{ macros.form_field(it.form.lock_minutes, _('An assessment closes after these minutes without changes. More minutes open again the recent ones.'), min=1, max=1440) }}
           </fieldset>
           <p class="actions">
             {{ it.form.save(class="button confirm", value=_('Save') if it.section else _('Offer')) }}

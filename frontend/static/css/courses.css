@@ -293,6 +293,45 @@
     }
   }
 
+  /* Integer fields of the grading scheme side by side, each with its label above it and its
+     unit (%) after it */
+  & .number_fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+    gap: 0.75rem 1rem;
+    margin: 0.5rem 0;
+
+    & li {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      column-gap: 0.25rem;
+    }
+
+    & label,
+    & .field_error {
+      grid-column: 1 / -1;
+    }
+
+    & input {
+      min-width: 0;
+    }
+  }
+
+  /* The sum of the weights of a group, red while it is not 100 */
+  & .weight_sum {
+    margin: 0 0 0.5rem;
+    color: var(--muted-text);
+
+    & output {
+      font-weight: bolder;
+    }
+
+    & output[data-status="invalid"] {
+      color: var(--error-text);
+    }
+  }
+
   & .actions {
     display: flex;
     gap: 0.5rem;
@@ -678,6 +717,12 @@
 
   & .save_status[data-status="error"] {
     color: var(--error);
+  }
+
+  /* The button that shows how to assess a dimension in the side panel, after its title */
+  & thead .scale_info {
+    font-size: 1.1em;
+    vertical-align: -0.2em;
   }
 
   & td.date {
@@ -1249,8 +1294,8 @@
   }
 }
 
-/* Course details as a banner: picture, title, and data at the left, total progress at the right.
-   The title and the data meet in the middle, so they stay together when the progress is taller.
+/* Course details as a banner: picture, title, and data at the left, the grade at the right. The
+   title and the data meet in the middle, so they stay together when the grade is taller.
    The banner of the course, if any, goes behind them */
 .course .summary {
   display: grid;
@@ -1292,7 +1337,8 @@
     content: ":";
   }
 
-  /* Total progress of the course: its title above a big percentage */
+  /* Grade of the course: its title above a big percentage, and the grades of its components
+     with their weights below it */
   & .total {
     grid-area: progress;
     align-self: center;
@@ -1309,11 +1355,14 @@
       font-weight: bolder;
     }
 
-    /* Points earned of the points of the course, below the percentage */
-    & dd.points {
+    & dd.component {
       font-size: 0.9rem;
       font-weight: normal;
       white-space: nowrap;
+    }
+
+    & dd.component data {
+      font-weight: 600;
     }
   }
 
@@ -1322,7 +1371,7 @@
     align-self: center;
   }
 
-  /* The total progress over a banner needs a color with contrast in the dark scheme too */
+  /* The grade over a banner needs a color with contrast in the dark scheme too */
   &:has(> .banner:not([hidden])) .total {
     color: var(--label-color);
   }
@@ -1357,7 +1406,8 @@
 }
 
 /* Contents of the course: a row for each section, problem, or page, with its deadline, points,
-   and progress. course.js sets --depth and --progress, and data-graded on the progress cells */
+   and progress, and the total row. course.js sets --depth and --progress, and data-graded on the
+   progress cells */
 .course .contents {
   --indent: 1.25rem;
 
@@ -1467,6 +1517,19 @@
     text-align: end;
   }
 
+  /* The progress of the course after the title of its column, at its right, above the
+     percentages of the rows */
+  & th.progress > data.total {
+    float: inline-end;
+  }
+
+  /* The total row: the points earned of the points of the course, and its progress */
+  & tfoot :is(th, td) {
+    border-top: 2px solid var(--bg-color);
+    border-bottom: none;
+    font-weight: 600;
+  }
+
   /* Progress bar before the percentage of what is graded */
   & td.progress[data-graded="true"]::before {
     content: '';
@@ -1514,6 +1577,12 @@
 
     & td.progress[data-graded="true"]::before {
       display: none;
+    }
+
+    /* Without bars, the percentages of the rows start at the left of their column, and the
+       progress of the course stays after its title */
+    & th.progress > data.total {
+      float: none;
     }
 
     /* The deadline column is still empty, so it gives its room to the contents */
@@ -1658,7 +1727,7 @@
 .student_page {
   & > .student_header {
     display: grid;
-    grid-template: "title" "facts" "grade" "parts" / 1fr;
+    grid-template: "title" "facts" "grade" "components" / 1fr;
     gap: 0.25rem 1rem;
     align-items: center;
   }
@@ -1712,8 +1781,8 @@
     background-color: var(--success);
   }
 
-  & .student_header > .grade_parts {
-    grid-area: parts;
+  & .student_header > .grade_components {
+    grid-area: components;
     display: flex;
     flex-wrap: wrap;
     gap: 0 0.4rem;
@@ -1722,55 +1791,27 @@
     font-variant-numeric: tabular-nums;
   }
 
-  & .student_header > .grade_parts dt {
+  & .student_header > .grade_components dt {
     color: var(--muted-text);
   }
 
-  & .student_header > .grade_parts dd {
+  & .student_header > .grade_components dd {
     margin: 0 0.6rem 0 0;
     font-weight: 600;
   }
 
-  & .student_header > .grade_parts .part_weight {
+  & .student_header > .grade_components .component_weight {
     font-size: 0.75rem;
   }
 
   @container page (width >= 640px) {
     & > .student_header {
-      grid-template: "title title" "facts grade" ". parts" / 1fr auto;
+      grid-template: "title title" "facts grade" ". components" / 1fr auto;
     }
 
-    & .student_header > .grade_parts {
+    & .student_header > .grade_components {
       justify-content: flex-end;
     }
-  }
-}
-
-/* Concepts of a student in their page: how to assess them, which folds, with the levels as names
-   and values, above the search and the table of the concepts (below) */
-.student_concepts {
-  & > .scale {
-    margin-block: 0.5rem;
-  }
-
-  & > .scale h4 {
-    margin: 0;
-  }
-
-  & > .scale .levels {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 0.125rem 0.75rem;
-    margin: 0.5rem 0;
-  }
-
-  & > .scale .levels dt {
-    font-weight: 600;
-    text-align: end;
-  }
-
-  & > .scale .levels dd {
-    margin: 0;
   }
 }
 
