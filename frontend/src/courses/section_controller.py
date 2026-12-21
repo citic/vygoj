@@ -1,6 +1,7 @@
 """ Sections (groups) of courses: the form where a professor offers a prepared course in a new
 section, the page of a section for its professor, with the progress of its students, its form, and
-the form of its assessment scheme (courses/assessment_form.py), the update of a section to the last
+the form of its assessment scheme and of its nested schemes (courses/assessment_form.py), or of
+another scheme with a name, which the section may use instead, the update of a section to the last
 version of its course, and the enrollment of users in the open sections
 (courses/course_section.py) """
 
@@ -20,8 +21,10 @@ from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH
     MAX_INSTITUTION_LENGTH, MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER,
     MIN_WEEKS, MIN_YEAR, MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS,
     CourseSection, section_code, taken_numbers)
-from courses.assessment_form import AssessmentForm, assessment_form, course_counts
-from courses.assessment_scheme import AssessmentScheme
+from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
+    assessment_form, choosable_roots, choose_scheme, course_counts, tree_values)
+from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
+from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
 from courses.course_controller import CourseController
 from courses.repo_course import RepoCourse
 from courses.section_grade import default_weights
@@ -283,8 +286,15 @@ class SectionController:
     @staticmethod
     def show(section_id: int):
         """ Show the page of a section of the logged professor, with the progress of its students
-        and its forms, and save the form of the section """
+        and its forms, and save the form of the section. A scheme with a name in the URL
+        (?scheme=<id>) shows in the Assessment tab, read only, which the section may use or copy
+        instead of its own """
         section = SectionController.own_section(section_id)
+        shown = SectionController.shown_scheme(section)
+        if shown is not None and flask.request.method == 'GET':
+            return SectionController.render(SectionController.section_form(section, sent=False),
+                section.course, section, assessment_form(section, User.logged_id(), sent=False,
+                shown=shown), tab='assessment')
         form = SectionController.section_form(section)
         if form.validate_on_submit():
             old_values = section.values()
@@ -314,29 +324,113 @@ class SectionController:
         return form
 
     @staticmethod
+    def shown_scheme(section: CourseSection) -> AssessmentScheme | None:
+        """ Return the scheme with a name of the URL (?scheme=<id>) that the section may use
+        instead of its own, or None """
+        scheme_id = flask.request.args.get('scheme', type=int)
+        if scheme_id is None:
+            return None
+        return next((scheme for scheme in choosable_roots(section, User.logged_id())
+            if scheme.id == scheme_id), None)
+
+    @staticmethod
     def apply_assessment(section_id: int):
-        """ Apply the form of the assessment scheme of a section of the logged professor
-        (AssessmentForm), log the scheme before and after the change (assessment_apply), which
-        backs the agreement of the students on it, and go back to the Assessment tab of the page
-        of the section, or show the form again with its errors """
+        """ Apply the form of the schemes of a section of the logged professor (AssessmentForm),
+        delete its schemes without name that it left unused, log the tree of the scheme of the
+        section before and after the change (assessment_apply), which backs the agreement of the
+        students on it, tell which other sections the changes apply to, and go back to the
+        Assessment tab of the page of the section, or show the form again with its errors """
         section = SectionController.own_section(section_id)
-        form = assessment_form(section)
+        form = assessment_form(section, User.logged_id())
         if form.validate_on_submit():
-            scheme = section.assessment_scheme
-            before = scheme.values()
-            scheme.update(form.values())
-            db.session.commit()
-            after = scheme.values()
-            if after != before:
-                log_event('assessment_apply', { 'section_id': section.id, 'before': before,
-                    'after': after }, course=section.course.name,
-                    section_code=section_code(section))
-            flask.flash(gettext('Assessment of section %(number)s of %(name)s applied.',
-                number=section.padded_number(), name=section.course.name), 'success')
-            return flask.redirect(flask.url_for('get_section', section_id=section.id,
-                _anchor='assessment'))
+            before = tree_values(section.assessment_scheme)
+            stored = { entry.stored.id: entry.stored.values() for entry in form.entries
+                if entry.stored is not None }
+            form.store()
+            if not SectionController.commit_schemes(section):
+                form.form_errors.append(gettext('Another assessment scheme has one of these'
+                    ' names. Change it and apply again.'))
+            else:
+                changed = [scheme_id for scheme_id, values in stored.items()
+                    if db.session.get(AssessmentScheme, scheme_id).values() != values]
+                SectionController.applied(section, before, changed)
+                return flask.redirect(flask.url_for('get_section', section_id=section.id,
+                    _anchor='assessment'))
         return SectionController.render(SectionController.section_form(section, sent=False),
             section.course, section, form, tab='assessment')
+
+    @staticmethod
+    def use_scheme(section_id: int):
+        """ Make a section of the logged professor use another scheme with a name
+        (SchemeChoiceForm), if it keeps the grades of its tasks (choose_scheme()), log it as an
+        assessment_apply, and go back to the Assessment tab of its page, or show the scheme again
+        with the errors """
+        section = SectionController.own_section(section_id)
+        form = SchemeChoiceForm()
+        scheme = next((scheme for scheme in choosable_roots(section, User.logged_id())
+            if scheme.id == form.scheme_id.data), None) if form.validate_on_submit() else None
+        if scheme is None:
+            flask.abort(400)
+        before = tree_values(section.assessment_scheme)
+        errors = choose_scheme(section, scheme)
+        if not errors and SectionController.commit_schemes(section):
+            SectionController.applied(section, before, [])
+            return flask.redirect(flask.url_for('get_section', section_id=section.id,
+                _anchor='assessment'))
+        db.session.rollback()
+        for error in errors or [gettext('The scheme could not be applied. Try again.')]:
+            flask.flash(error, 'error')
+        return flask.redirect(flask.url_for('get_section', section_id=section.id,
+            scheme=scheme.id, _anchor='assessment'))
+
+    @staticmethod
+    def commit_schemes(section: CourseSection) -> bool:
+        """ Delete the schemes without name of the section that a change left unused, and commit
+        the change. Return False, after a rollback, if another scheme took a name meanwhile """
+        try:
+            db.session.flush()
+            remove_unused(section)
+            db.session.commit()
+            return True
+        except IntegrityError:
+            db.session.rollback()
+            return False
+
+    @staticmethod
+    def applied(section: CourseSection, before: list, changed: list) -> None:
+        """ Log the tree of the scheme of the section before and after a change, if it changed,
+        and tell the professor that it was applied, also to the other sections that use the
+        changed schemes (their ids) """
+        after = tree_values(section.assessment_scheme)
+        if after != before:
+            log_event('assessment_apply', { 'section_id': section.id, 'before': before,
+                'after': after }, course=section.course.name, section_code=section_code(section))
+        flask.flash(gettext('Assessment of section %(number)s of %(name)s applied.',
+            number=section.padded_number(), name=section.course.name), 'success')
+        others = [section_label(other) for other in sections_using(changed)
+            if other.id != section.id] if changed else []
+        if others:
+            flask.flash(gettext('The changes also apply to the sections that use the same'
+                ' schemes, whose students must agree to them too: %(sections)s.',
+                sections=', '.join(others)), 'warning')
+
+    @staticmethod
+    def check_scheme_name(section_id: int):
+        """ Answer whether a name of a scheme (?name=...) is free for the form of the schemes of
+        a section of the logged professor: no other scheme has it, without regard to case, but
+        the one of the given ref (?ref=s<id>), as JSON: {available, error} """
+        SectionController.own_section(section_id)
+        name = flask.request.args.get('name', '', type=str).strip()
+        ref = flask.request.args.get('ref', '', type=str)
+        scheme_id = int(ref[1:]) if ref[:1] == 's' and ref[1:].isdigit() and len(ref) < 11 \
+            else None
+        if len(name) > MAX_NAME_LENGTH:
+            return { 'available': False, 'error': gettext('A name has at most %(max)d'
+                ' characters.', max=MAX_NAME_LENGTH) }
+        if name and name_taken(name, scheme_id):
+            return { 'available': False,
+                'error': gettext('Another assessment scheme has this name.') }
+        return { 'available': True, 'error': '' }
 
     @staticmethod
     def update(section_id: int):
@@ -510,6 +604,7 @@ class SectionController:
         else:
             title = gettext('Section %(number)s of %(name)s', number=section.padded_number(),
                 name=repo_course.name)
+            assessment = assessment or assessment_form(section, User.logged_id(), sent=False)
         return flask.render_template('section.html', it={
             'title': title,
             'user': flask.session.get('user'),
@@ -523,9 +618,12 @@ class SectionController:
             # section with the grades of its students (section_progress.py), None if that version
             # cannot be loaded
             'progress': section_progress(section) if section else None,
-            # The form of the assessment scheme of the section, in its settings
-            'assessment': (assessment or assessment_form(section, sent=False)) if section
-                else None,
+            # The form of the schemes of the section, in its settings, its schemes as the page
+            # shows them, and the schemes with a name that it may use instead
+            'assessment': assessment,
+            'scheme_fieldsets': SchemeFieldsets(assessment) if section else None,
+            'scheme_choices': choosable_roots(section, User.logged_id()) if section else [],
+            'scheme_choice': SchemeChoiceForm(formdata=None) if section else None,
             # The tab of the page of a section that the server selects, and the tab of its
             # settings. The script of the page selects the one of the URL instead, e.g. #settings
             # from the Edit icon of the home page

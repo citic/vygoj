@@ -231,6 +231,10 @@ msgid "%(jobs)s running"
 msgstr "%(jobs)s en ejecución"
 
 #, python-format
+msgid "%(name)s, section %(number)s"
+msgstr "%(name)s, grupo %(number)s"
+
+#, python-format
 msgid "%(num)d report"
 msgid_plural "%(num)d reports"
 msgstr[0] "%(num)d reporte"
@@ -357,8 +361,29 @@ msgstr "Un rubro sin actividades evaluativas no debe pesar nada."
 msgid "A level must not have fewer points than the level before it."
 msgstr "Un nivel no debe tener menos puntos que el nivel anterior."
 
+#, python-format
+msgid "A name has at most %(max)d characters."
+msgstr "Un nombre tiene a lo sumo %(max)d caracteres."
+
+msgid ""
+"A nested scheme breaks down only one component of a tree, since its tasks"
+" have the same grades."
+msgstr ""
+"Un esquema anidado desglosa un solo rubro de un árbol, pues sus "
+"actividades tienen las mismas calificaciones."
+
 msgid "A number, e.g. 3.14 or 3,14"
 msgstr "Un número, p. ej. 3.14 o 3,14"
+
+msgid ""
+"A scheme cannot break down a component of itself, nor of a scheme that "
+"breaks down one of its components."
+msgstr ""
+"Un esquema no puede desglosar uno de sus propios rubros, ni uno de un "
+"esquema que desglose alguno de sus rubros."
+
+msgid "A scheme cannot break down a component of itself."
+msgstr "Un esquema no puede desglosar uno de sus propios rubros."
 
 msgid "A section number is repeated."
 msgstr "Un número de grupo está repetido."
@@ -495,6 +520,16 @@ msgstr ""
 msgid "Annual"
 msgstr "Anual"
 
+msgid ""
+"Another assessment scheme has one of these names. Change it and apply "
+"again."
+msgstr ""
+"Otro esquema de evaluación tiene uno de estos nombres. Cámbielo y aplique"
+" de nuevo."
+
+msgid "Another assessment scheme has this name."
+msgstr "Otro esquema de evaluación tiene este nombre."
+
 msgid "Another component has this name."
 msgstr "Otro rubro tiene este nombre."
 
@@ -558,6 +593,9 @@ msgstr "Evaluación de conceptos"
 msgid "Assessment of section %(number)s of %(name)s applied."
 msgstr "Evaluación del grupo %(number)s de %(name)s aplicada."
 
+msgid "Assessment scheme"
+msgstr "Esquema de evaluación"
+
 #, python-format
 msgid "Assessments of %(concept)s"
 msgstr "Evaluaciones de %(concept)s"
@@ -600,6 +638,13 @@ msgstr "Backend"
 
 msgid "Backends"
 msgstr "Backends"
+
+msgid "Breakdown"
+msgstr "Desglose"
+
+#, python-format
+msgid "Breakdown of %(component)s"
+msgstr "Desglose de %(component)s"
 
 msgid "Browser"
 msgstr "Navegador"
@@ -659,6 +704,9 @@ msgid ""
 msgstr ""
 "Revisado cuando el frontend arrancó, el %(time)s. Los reportes permanecen"
 " hasta que arranque de nuevo."
+
+msgid "Choose a breakdown of the list."
+msgstr "Elija un desglose de la lista."
 
 msgid "Choose an answer for each item."
 msgstr "Elija una respuesta para cada ítem."
@@ -761,6 +809,9 @@ msgstr "Copiar la clave SSH"
 msgid "Copy the password"
 msgstr "Copiar la contraseña"
 
+msgid "Copy the scheme of another section to change it."
+msgstr "Copie el esquema de otro grupo para cambiarlo."
+
 msgid "Cost"
 msgstr "Costo"
 
@@ -820,6 +871,9 @@ msgstr[1] "Curso %(name)s ofrecido en los grupos %(numbers)s."
 
 msgid "Courses"
 msgstr "Cursos"
+
+msgid "Create a scheme"
+msgstr "Crear esquema"
 
 msgid "Create an account for users who are not registered in VygOJ"
 msgstr "Crear una cuenta a los usuarios que no están registrados en VygOJ"
@@ -900,6 +954,9 @@ msgstr "Describa qué verifica"
 
 msgid "Description"
 msgstr "Descripción"
+
+msgid "Description of the scheme"
+msgstr "Descripción del esquema"
 
 msgid "Diagnostics"
 msgstr "Diagnósticos"
@@ -1197,6 +1254,13 @@ msgstr "Ocultar la contraseña"
 msgid "Home"
 msgstr "Inicio"
 
+msgid ""
+"How the component is graded: a score from 0 to 100 for each task, or the "
+"components of another scheme"
+msgstr ""
+"Cómo se califica el rubro: una nota de 0 a 100 en cada actividad, o los "
+"rubros de otro esquema"
+
 msgid "How to assess"
 msgstr "Cómo evaluar"
 
@@ -1468,6 +1532,17 @@ msgstr "Ingreso cancelado."
 msgid "Logout"
 msgstr "Cerrar sesión"
 
+msgid "Make a copy of the scheme for this section, which you may change"
+msgstr "Hacer una copia del esquema para este grupo, que usted puede cambiar"
+
+#, python-format
+msgid ""
+"Make this section use the scheme %(name)s? Its students must agree to the"
+" change."
+msgstr ""
+"¿Usar el esquema %(name)s en este grupo? Sus estudiantes deben estar de "
+"acuerdo con el cambio."
+
 msgid "Manual enrollment by the professor"
 msgstr "Inscripción manual por el docente"
 
@@ -1521,6 +1596,9 @@ msgstr "Nombre"
 
 msgid "Name of the new file"
 msgstr "Nombre del nuevo archivo"
+
+msgid "Name of the scheme"
+msgstr "Nombre del esquema"
 
 msgid "New SSO provider"
 msgstr "Nuevo proveedor de SSO"
@@ -1720,6 +1798,13 @@ msgstr ""
 "Opcional. Los estudiantes la escriben para inscribirse; sin ella, "
 "cualquier usuario se puede inscribir."
 
+msgid ""
+"Optional. With a name, the other sections of your courses may use the "
+"scheme."
+msgstr ""
+"Opcional. Con un nombre, los otros grupos de sus cursos pueden usar el "
+"esquema."
+
 msgid "Options"
 msgstr "Opciones"
 
@@ -1728,6 +1813,12 @@ msgstr "Origen"
 
 msgid "Origin saved."
 msgstr "Origen guardado."
+
+#, python-format
+msgid "Other sections use it, so its changes apply to them too: %(sections)s."
+msgstr ""
+"Otros grupos lo usan, así que sus cambios se les aplican también: "
+"%(sections)s."
 
 msgid "Others"
 msgstr "Otros"
@@ -1898,6 +1989,13 @@ msgstr ""
 " están apagados. Ese ajuste es solo para desarrollo: quítelo de config.py"
 " en producción."
 
+#, python-format
+msgid "Read only: it is the scheme of %(section)s. Copy it to change it."
+msgstr "Solo lectura: es el esquema de %(section)s. Cópielo para cambiarlo."
+
+msgid "Read only: the section of this scheme was deleted. Copy it to change it."
+msgstr "Solo lectura: el grupo de este esquema se eliminó. Cópielo para cambiarlo."
+
 msgid "Recommended time"
 msgstr "Tiempo recomendado"
 
@@ -1915,6 +2013,9 @@ msgstr "Regular (mediado con lecciones con docente)"
 
 msgid "Rejected"
 msgstr "Rechazado"
+
+msgid "Remove"
+msgstr "Quitar"
 
 msgid "Remove the component"
 msgstr "Quitar el rubro"
@@ -2033,11 +2134,23 @@ msgstr "Guardando"
 msgid "Saving..."
 msgstr "Guardando..."
 
+msgid "Scheme"
+msgstr "Esquema"
+
+#, python-format
+msgid "Schemes nest at most %(levels)d levels below the scheme of the section."
+msgstr ""
+"Los esquemas se anidan a lo sumo %(levels)d niveles debajo del esquema "
+"del grupo."
+
 msgid "Scopes"
 msgstr "Ámbitos"
 
 msgid "Score"
 msgstr "Nota"
+
+msgid "Score of each task"
+msgstr "Nota de cada actividad"
 
 #, python-format
 msgid "Score of task %(number)d of %(component)s"
@@ -2139,6 +2252,13 @@ msgstr ""
 
 msgid "Show"
 msgstr "Mostrar"
+
+msgid ""
+"Show a scheme with a name of your courses to use it in this section, or "
+"to copy it."
+msgstr ""
+"Muestre un esquema con nombre de sus cursos para usarlo en este grupo, o "
+"para copiarlo."
 
 msgid "Show the activities in the rows"
 msgstr "Mostrar las actividades en las filas"
@@ -2421,6 +2541,10 @@ msgstr ""
 "Los argumentos del caso de prueba %(test)s tienen más de %(size)s bytes, "
 "así que nadie puede ejecutar el problema"
 
+#, python-format
+msgid "The assessment of a section has at most %(count)d nested schemes."
+msgstr "La evaluación de un grupo tiene a lo sumo %(count)d esquemas anidados."
+
 msgid "The backend did not answer its status."
 msgstr "El backend no respondió su estado."
 
@@ -2503,6 +2627,23 @@ msgid ""
 msgstr ""
 "No se pudo guardar el cambio de %(task)s. Revise su conexión e intente de"
 " nuevo."
+
+#, python-format
+msgid ""
+"The changes also apply to the sections that use the same schemes, whose "
+"students must agree to them too: %(sections)s."
+msgstr ""
+"Los cambios se aplican también a los grupos que usan los mismos esquemas,"
+" cuyos estudiantes deben estar de acuerdo con ellos también: "
+"%(sections)s."
+
+#, python-format
+msgid ""
+"The component %(name)s has grades in %(section)s: its scheme must stay in"
+" the assessment of that section."
+msgstr ""
+"El rubro %(name)s tiene calificaciones en %(section)s: su esquema debe "
+"seguir en la evaluación de ese grupo."
 
 #, python-format
 msgid "The component %(name)s has grades: it cannot be removed."
@@ -2777,6 +2918,9 @@ msgid ""
 msgstr ""
 "El archivo debe ser CSV o TSV en UTF-8 de hasta 1 MiB y %(rows)d "
 "usuarios, con las columnas username y email, y opcionalmente %(columns)s."
+
+msgid "The form has a scheme twice."
+msgstr "El formulario tiene un esquema dos veces."
 
 msgid ""
 "The frontend and its backends were not checked when the frontend started:"
@@ -3173,6 +3317,21 @@ msgstr "El recurso solicitado no se encontró en este sitio."
 msgid "The review of a student saves nothing"
 msgstr "La revisión de un estudiante no guarda nada"
 
+#, python-format
+msgid ""
+"The scheme %(name)s shows below, read only. Apply makes this section use "
+"it instead of its own; Copy makes a copy that you may change."
+msgstr ""
+"El esquema %(name)s se muestra abajo, de solo lectura. Aplicar hace que "
+"este grupo lo use en lugar del suyo; Copiar hace una copia que usted "
+"puede cambiar."
+
+msgid "The scheme could not be applied. Try again."
+msgstr "El esquema no se pudo aplicar. Intente de nuevo."
+
+msgid "The scheme of this section"
+msgstr "El esquema de este grupo"
+
 msgid "The search failed. Try again later."
 msgstr "La búsqueda falló. Intente más tarde."
 
@@ -3182,6 +3341,13 @@ msgid ""
 msgstr ""
 "El grupo ya evaluó conceptos, por lo que los pesos de las dimensiones y "
 "los puntos de los niveles ya no pueden cambiar."
+
+msgid ""
+"The section has assessed concepts: the scheme must have the same weights "
+"of the dimensions and points of the levels."
+msgstr ""
+"El grupo ya evaluó conceptos: el esquema debe tener los mismos pesos de "
+"las dimensiones y puntos de los niveles."
 
 msgid "The section has no students yet."
 msgstr "El grupo aún no tiene estudiantes."
@@ -3221,6 +3387,11 @@ msgid ""
 msgstr ""
 "Las actividades del rubro tienen calificaciones: deben contar al menos "
 "%(counted)d de ellas."
+
+msgid "The tasks of the component have grades: its breakdown cannot change."
+msgstr ""
+"Las actividades del rubro tienen calificaciones: su desglose no puede "
+"cambiar."
 
 #, python-format
 msgid ""
@@ -3441,6 +3612,10 @@ msgstr ""
 "¿Actualizar el grupo %(number)s de %(name)s a la última versión del "
 "curso? Sus estudiantes verán los cambios del último Pull del repositorio."
 
+#, python-format
+msgid "Use the scheme %(name)s"
+msgstr "Usar el esquema %(name)s"
+
 msgid "Use up to 32 lowercase letters, digits, and hyphens"
 msgstr "Use hasta 32 letras minúsculas, dígitos y guiones"
 
@@ -3549,14 +3724,15 @@ msgid ""
 "The activities and concepts come from the course; add the components that"
 " you grade, such as quizzes or projects, with the number of their "
 "assessment tasks and, if only the best ones of each student count, how "
-"many. Changes apply at once to every grade of the section."
+"many, or break one down with another scheme. Changes apply at once to "
+"every grade of the section."
 msgstr ""
 "Peso de cada rubro en la calificación de los estudiantes, en porcentajes."
 " Las actividades y los conceptos vienen del curso; agregue los rubros que"
 " usted califica, como quices o proyectos, con el número de sus "
 "actividades evaluativas y, si solo cuentan las mejores de cada "
-"estudiante, cuántas. Los cambios se aplican de inmediato a todas las "
-"calificaciones del grupo."
+"estudiante, cuántas, o desglose uno con otro esquema. Los cambios se "
+"aplican de inmediato a todas las calificaciones del grupo."
 
 msgid "Weight of each dimension in the achievement of a concept, as percentages."
 msgstr "Peso de cada dimensión en el logro de un concepto, como porcentajes."
@@ -3837,6 +4013,9 @@ msgid ""
 msgstr ""
 "una lista de hasta 32 textos, o una por idioma, p. ej. {es: [Bucle], en: "
 "[Iteration]}"
+
+msgid "a new component"
+msgstr "un rubro nuevo"
 
 msgid "a number"
 msgstr "un número"
@@ -4607,4 +4786,28 @@ msgstr ""
 #~ "porcentajes. Los cambios se aplican de"
 #~ " inmediato a todas las calificaciones "
 #~ "del grupo."
+
+#~ msgid ""
+#~ "Weight of each component in the "
+#~ "grade of the students, as percentages."
+#~ " The activities and concepts come "
+#~ "from the course; add the components "
+#~ "that you grade, such as quizzes or"
+#~ " projects, with the number of their"
+#~ " assessment tasks and, if only the"
+#~ " best ones of each student count, "
+#~ "how many. Changes apply at once to"
+#~ " every grade of the section."
+#~ msgstr ""
+#~ "Peso de cada rubro en la "
+#~ "calificación de los estudiantes, en "
+#~ "porcentajes. Las actividades y los "
+#~ "conceptos vienen del curso; agregue los"
+#~ " rubros que usted califica, como "
+#~ "quices o proyectos, con el número "
+#~ "de sus actividades evaluativas y, si "
+#~ "solo cuentan las mejores de cada "
+#~ "estudiante, cuántas. Los cambios se "
+#~ "aplican de inmediato a todas las "
+#~ "calificaciones del grupo."
 

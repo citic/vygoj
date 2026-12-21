@@ -126,11 +126,11 @@ class CourseSection(db.Model):
     commit = db.Column(db.String(64), nullable=False)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=now)
     # How its professor grades its students. A scheme is deleted with its course, not with a
-    # section, since the sections of a group of professors will share one (#176)
+    # section, since other sections may use it too
     assessment_scheme_id = db.Column(db.Integer, db.ForeignKey('assessment_schemes.id'),
         nullable=False)
     course = db.relationship('RepoCourse', back_populates='sections')
-    assessment_scheme = db.relationship(AssessmentScheme)
+    assessment_scheme = db.relationship(AssessmentScheme, foreign_keys=[assessment_scheme_id])
 
     def __init__(self, **kwargs):
         """ A section with the given values, and an assessment scheme of its own with the defaults
@@ -138,6 +138,8 @@ class CourseSection(db.Model):
         super().__init__(**kwargs)
         if self.assessment_scheme is None and self.assessment_scheme_id is None:
             self.assessment_scheme = AssessmentScheme(course_id=self.course_id)
+        if self.assessment_scheme is not None and self.assessment_scheme.id is None:
+            self.assessment_scheme.owner_section = self
 
     @staticmethod
     def find(section_id: int) -> 'CourseSection | None':

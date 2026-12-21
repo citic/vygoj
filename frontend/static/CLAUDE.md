@@ -27,12 +27,19 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of the page of a section), and `weightedProgress()`, the progress weighed by the points of the
   materials, for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
-  new section), `assessment.js`, the form of its assessment scheme (`section_assessment.html`):
-  the (+) and (−) buttons of the rows of its components, which it numbers and whose fields it
-  names by their positions, the sums of the tasks and of the weights, invalid while the weights
-  are not 100 (`setCustomValidity()`), the scale of the concepts hidden and disabled while they
-  weigh nothing, with the points of each level never below the ones of the level before it
-  (`min`), the (−) of the components with grades disabled, with the least numbers of tasks and
+  new section), `assessment.js`, the form of its assessment schemes (`section_assessment.html`),
+  a fieldset for the scheme of the section and one for each nested scheme of its tree: the (+)
+  and (−) buttons of the rows of their components, which it numbers and whose fields it names by
+  the positions of their schemes and rows, the breakdown of each component, whose _Create a
+  scheme_ adds a new nested scheme at the end (_Remove_ removes it), and whose scheme gives the
+  component the tasks of its tree, read only, the names of the schemes, checked while the
+  professor types them (`data-name-url`), the schemes of other sections, read only, with _Copy_,
+  which makes them schemes of the section, and the list of the schemes with a name, which shows
+  the chosen one, and whose _Apply_ asks first, the sums of the tasks and of the weights of each
+  scheme, invalid while the weights are not 100 (`setCustomValidity()`), the scale of the
+  concepts hidden and disabled while they weigh nothing, with the points of each level never
+  below the ones of the level before it (`min`), the (−) and the breakdowns of the components
+  with grades disabled, with the least numbers of tasks and
   of the ones that count that keep their grades (`min`), and _Apply_ enabled while the form is
   valid and changed, `section-page.js`, its tabs (Activities, Concepts, Others, and Settings,
   whose own tabs are General and Assessment, chosen by the fragment of the URL), and
@@ -44,7 +51,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   in the pages of the students (`#concept=<code>`), whose empty cells draw (+) under the pointer,
   which opens a new assessment and goes there, the scores of the tasks to their rows there
   (`#task=<component id>.<number>`), the grade of a component averages the best tasks that count
-  of each student, with the others crossed out (`data-dropped`), and the names of the students are
+  of each student, with the others crossed out (`data-dropped`), or weighs the grades of the
+  components of the scheme that breaks it down (`gradeOf()`), and the names of the students are
   links to their pages (see "Page of a section" and "Review of a student" in
   `design/readme.adoc`).
   `student-concepts.js` (`EditableConceptTable`, which extends `ConceptTable` of
@@ -66,10 +74,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `task-grades.js` (`TaskGrades`) is the Others tab of that page, when the assessment scheme of
   the section has components of tasks (`templates/task_macros.html`): the scores of the tasks save
   themselves when their field is left, and their notes as the ones of the concepts; the answer
-  updates the date of the task, the grade of its component, and the tasks that do not count,
-  crossed out; it selects the tab of the fragment of the URL (`#concepts`, `#others`, a concept, or
-  a task, `#task=<component id>.<number>`, whose score it focuses) and keeps the one that the
-  professor chooses there. `section-grade.js` shows the grade of the student in the section below
+  updates the date of the task, the grade of its component and of the components of the schemes
+  above it, and the tasks that do not count, crossed out; it selects the tab of the fragment of
+  the URL (`#concepts`, `#others`, a concept, or a task, `#task=<component id>.<number>`, whose
+  score it focuses) and keeps the one that the professor chooses there. `section-grade.js` shows the grade of the student in the section below
   their name, with its components, from the answers of both.
 - `js/concept-table.js`: `ConceptTable`, the table of the concepts of a student with their
   assessments (`templates/concept_macros.html`), read only: the dates of the history of a concept

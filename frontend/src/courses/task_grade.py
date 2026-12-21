@@ -3,8 +3,9 @@ section (#229, courses/assessment_scheme.py): a score from 0 to 100 for each tas
 with notes for the student, which the professor of the section types in the Others tab of the page
 of the student (courses/section_student.py), and the student reads in the Others tab of the course
 page (courses/student_tasks.py). The grade of a component is the average of the best tasks that
-count of each student, a task without score counting 0 (best_tasks()). See "Assessment schemes" in
-design/readme.adoc """
+count of each student, a task without score counting 0 (best_tasks()). A scheme with a name may be
+used by sections of several courses, so a grade has the course and the code of its section. See
+"Assessment schemes" in design/readme.adoc """
 import datetime
 import math
 
@@ -23,7 +24,9 @@ class TaskGrade(db.Model):
     while the professor has only written notes, and the notes for the student """
     __tablename__ = 'task_grades'
     __table_args__ = (
-        db.UniqueConstraint('component_id', 'user_id', 'section_code', 'task_number'),
+        # Its columns are too many for a name of the convention, which PostgreSQL would cut
+        db.UniqueConstraint('component_id', 'user_id', 'course', 'section_code', 'task_number',
+            name='task_grades_task_key'),
         db.CheckConstraint(f'task_number BETWEEN 1 AND {MAX_TASKS}',
             name='task_grades_task_number_check'),
         db.CheckConstraint(f'score BETWEEN 0 AND {MAX_SCORE}', name='task_grades_score_check'),
@@ -33,9 +36,10 @@ class TaskGrade(db.Model):
     # form of the scheme keeps the components that have grades (AssessmentForm)
     component_id = db.Column(db.Integer,
         db.ForeignKey('assessment_components.id', ondelete='CASCADE'), nullable=False)
-    # The student, and the code of their section, as their other grades (Progress), so a student
-    # who repeats the course starts again. Deleting the user deletes their grades
+    # The student, and the course and code of their section, as their other grades (Progress),
+    # so a student who repeats the course starts again. Deleting the user deletes their grades
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    course = db.Column(db.String(64), nullable=False)
     section_code = db.Column(db.String(10), nullable=False)
     # The task of the component, from 1 to its task_count
     task_number = db.Column(db.SmallInteger, nullable=False)
@@ -48,14 +52,15 @@ class TaskGrade(db.Model):
     updated = db.Column(db.DateTime(timezone=True), nullable=False)
 
     @staticmethod
-    def of_users(component_ids: list, section_code: str, user_ids: list) -> dict:
+    def of_users(component_ids: list, course: str, section_code: str, user_ids: list) -> dict:
         """ Return the grades of the tasks of the given components for the given users in the
-        section of the given code, as {user id: {component id: {task number: TaskGrade}}} """
+        section of the given course and code, as {user id: {component id: {task number:
+        TaskGrade}}} """
         if not component_ids or not user_ids:
             return {}
         rows = db.session.scalars(db.select(TaskGrade).where(
-            TaskGrade.component_id.in_(component_ids), TaskGrade.section_code == section_code,
-            TaskGrade.user_id.in_(user_ids))).all()
+            TaskGrade.component_id.in_(component_ids), TaskGrade.course == course,
+            TaskGrade.section_code == section_code, TaskGrade.user_id.in_(user_ids))).all()
         grades = {}
         for row in rows:
             grades.setdefault(row.user_id, {}).setdefault(row.component_id, {})[
@@ -63,18 +68,36 @@ class TaskGrade(db.Model):
         return grades
 
     @staticmethod
-    def graded_tasks(component_ids: list, section_code: str) -> dict:
+    def graded_tasks(component_ids: list) -> dict:
         """ Return the highest number of the tasks of each of the given components that have a
-        score or notes for some student of the section of the given code, as {component id:
-        number}, without the components that have none """
+        score or notes for some student of some section, as {component id: number}, without the
+        components that have none """
         if not component_ids:
             return {}
         rows = db.session.execute(db.select(TaskGrade.component_id,
             db.func.max(TaskGrade.task_number)).where(
-            TaskGrade.component_id.in_(component_ids), TaskGrade.section_code == section_code,
-            db.or_(TaskGrade.score.is_not(None), TaskGrade.student_notes != ''))
+            TaskGrade.component_id.in_(component_ids), TaskGrade.graded())
             .group_by(TaskGrade.component_id)).all()
         return dict(rows)
+
+    @staticmethod
+    def graded_sections(component_ids: list) -> dict:
+        """ Return the sections whose students have a score or notes in some task of the given
+        components, and which of them, as {(course, section code): {component id}} """
+        if not component_ids:
+            return {}
+        rows = db.session.execute(db.select(TaskGrade.course, TaskGrade.section_code,
+            TaskGrade.component_id).where(TaskGrade.component_id.in_(component_ids),
+            TaskGrade.graded()).distinct()).all()
+        sections = {}
+        for course, code, component_id in rows:
+            sections.setdefault((course, code), set()).add(component_id)
+        return sections
+
+    @staticmethod
+    def graded():
+        """ Return the condition of the grades that the professor wrote: a score or notes """
+        return db.or_(TaskGrade.score.is_not(None), TaskGrade.student_notes != '')
 
     def change(self, fields: dict, grader_id: int) -> list:
         """ Change the grade to the given fields (check_task_fields()), by the professor of the

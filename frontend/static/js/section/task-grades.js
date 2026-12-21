@@ -3,8 +3,9 @@
 // in its Others tab: the professor types the score of each task, from 0 to 100 with up to two
 // decimals, which saves itself when its field is left (empty clears it), and the notes for the
 // student, which save themselves after a pause (RowSaves). The server answers the grade of the
-// task, the state of its component (its grade, and the tasks that do not count, crossed out), and
-// the grade of the student in the section, which the page shows. The tabs of the page (Concepts
+// task, the state of its component (its grade, and the tasks that do not count, crossed out) and
+// the grades of the components of nested schemes that have it inside them, by their ids, and the
+// grade of the student in the section, which the page shows. The tabs of the page (Concepts
 // and Others) follow the fragment of the URL, which keeps the one that the professor chooses, and
 // the task of the fragment (#task=<component id>.<number>, from the Others tab of the page of the
 // section) shows in the middle of the window with its score focused
@@ -106,8 +107,8 @@ class TaskGrades {
       });
       // Errors out of the controller, e.g. a session that ended, may answer HTML
       const answer = await response.json().catch(() => ({}));
-      if (response.ok && answer.component) {
-        TaskGrades.apply(row, component, answer);
+      if (response.ok && answer.components) {
+        this.apply(row, answer);
       } else if (!response.ok) {
         this.saves.showMessage(key, 'error', `${label}: ${answer.error ?? response.statusText}`);
       }
@@ -120,9 +121,9 @@ class TaskGrades {
   }
 
   // Shows the answer of the server for the task of the row: the time of its last change, the
-  // grade of its component and the tasks that do not count, and the grade of the student in the
-  // section
-  static apply(row, component, { task, component: state, grade }) {
+  // grade of its component and the tasks that do not count, the grades of the components of
+  // schemes that have it, and the grade of the student in the section
+  apply(row, { task, components, grade }) {
     const date = row.querySelector('.date');
     if (task.time) {
       const time = document.createElement('time');
@@ -130,10 +131,17 @@ class TaskGrades {
       showTime(time);
       date.replaceChildren(time);
     }
-    component.querySelectorAll('tr.task').forEach((taskRow) => {
-      taskRow.toggleAttribute('data-dropped', state.dropped.includes(Number(taskRow.dataset.task)));
+    Object.entries(components).forEach(([id, state]) => {
+      const component = this.panel.querySelector(`.task_component[data-component-id="${CSS.escape(id)}"]`);
+      if (component?.dataset.kind === 'scheme') {
+        showGrade(component.querySelector(':scope > .component_grade .grade'), state.grade);
+      } else if (component) {
+        component.querySelectorAll('tr.task').forEach((taskRow) => {
+          taskRow.toggleAttribute('data-dropped', state.dropped.includes(Number(taskRow.dataset.task)));
+        });
+        showGrade(component.querySelector('tfoot .grade'), state.grade);
+      }
     });
-    showGrade(component.querySelector('tfoot .grade'), state.grade);
     if (grade) {
       showSectionGrade(grade);
     }

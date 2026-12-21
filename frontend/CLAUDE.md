@@ -87,23 +87,44 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     assessment scheme, a new one with the defaults for each new section),
     `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
     solutions of its students, and `Enrollment` (`enrollments`: one section per course and user).
-  - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: the points of the
-    levels, the weights of the dimensions, and the lock minutes of the assessments of concepts,
-    its `AssessmentScale`), which each section has, in its course, and its `AssessmentComponent`
-    rows (`assessment_components`: position, kind, weight, and description of each component of
-    the grade, at most `MAX_COMPONENTS`: the activities and concepts of the catalog first, then
-    the components of assessment tasks of the professor, with their name, number of tasks, and
-    how many count, whose grades are in `task_grade.py`); grades and achievements are computed
-    from it each time, so a change applies to the whole section at once (#229, see "Assessment
-    schemes" in `design/readme.adoc`).
-  - `assessment_form.py`: `AssessmentForm`, the form of the assessment scheme of a section in the
-    Assessment tab of the settings of its page (`templates/section_assessment.html`): its
-    components, a `FieldList` row each whose kind comes from its position, their rules
-    (`check_components()`: names, tasks, weights that sum 100) and the scale of the concepts
-    (`check_scale()`), read only once the section assessed concepts with levels
-    (`rubric_in_use()`), the components with grades in their tasks, which are not removed, nor lose
-    their graded tasks, nor count fewer of their best ones (`check_graded()`,
-    `graded_components()`), and the number of tasks of the components of the catalog in the course
+  - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: an optional name,
+    unique without regard to case, a description, whether it is `nested`, the section that owns
+    it, the only one that changes it, and the points of the levels, the weights of the
+    dimensions, and the lock minutes of the assessments of concepts, its `AssessmentScale`), which
+    each section has, in its course, and its `AssessmentComponent` rows (`assessment_components`:
+    position, kind, weight, and description of each component of the grade, at most
+    `MAX_COMPONENTS`: the activities and concepts of the catalog first in the scheme of a
+    section, then the components that the professor adds, with their name: components of
+    assessment tasks, with their number of tasks and how many count, whose grades are in
+    `task_grade.py`, and components of a scheme, broken down by a nested scheme, `breakdown_id`);
+    `walk()` gives the schemes of its tree, at most `MAX_DEPTH` levels; grades and achievements
+    are computed from it each time, so a change applies to every section that uses it at once
+    (#229, see "Assessment schemes" in `design/readme.adoc`).
+  - `scheme_tree.py`: the trees of the schemes, which several sections may share:
+    `SchemeGraph`, the schemes of a tree as a change would leave them, checked (no cycles, at
+    most `MAX_DEPTH` levels and `MAX_BREAKDOWNS` nested schemes, a nested scheme once in a tree),
+    `lost_grades()`, the components with grades that a change would take out of the tree of a
+    section, `sections_using()`, `available_schemes()`, the schemes with a name of the courses of
+    a professor, `name_taken()`, and `remove_unused()`, which deletes the schemes without name of
+    a section that a change left unused.
+  - `assessment_form.py`: `AssessmentForm`, the form of the schemes of the tree of the scheme of
+    a section in the Assessment tab of the settings of its page
+    (`templates/section_assessment.html`): the scheme of the section and its nested schemes
+    (`breakdowns`, a `BreakdownForm` each, by their refs: `s<id>` of a stored scheme, `n<k>` of a
+    new one, `n0` of a copy of the scheme of the section), applied at once (`store()`), each one
+    a `SchemeEntry` with its components, a `FieldList` row each whose kind comes from its position
+    in the catalog or else from its breakdown (`keep_unsent_breakdowns()`: by the component id
+    when the page does not send it), their rules (`check_components()`: names, tasks, breakdowns
+    of the list, weights that sum 100), the tree (`check_tree()`, `SchemeGraph`), the ownership
+    of the schemes (`check_schemes()`) and their names (`check_names()`), the scale of the
+    concepts (`check_scale()`), read only once the section assessed concepts with levels
+    (`rubric_in_use()`), and the components with grades in their tasks in any section, which are
+    not removed, nor change their breakdown, nor lose their graded tasks, nor count fewer of their
+    best ones, nor leave the tree of a section with their grades (`check_grades()`);
+    `SchemeFieldsets`, the schemes as the page shows them, in the order of the tree, read only the
+    ones of other sections, with the options of the breakdowns and the components with grades;
+    `choosable_roots()` and `choose_scheme()`, the schemes with a name that a section may use
+    instead of its own; and the number of tasks of the components of the catalog in the course
     (`course_counts()`, `catalog_counts()`).
   - `section_controller.py`: `SectionForm` and `SectionController`, the form where professors offer
     a course in new sections (several numbers at once), each with an assessment scheme with the
@@ -111,8 +132,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`templates/section.html`), with the progress of its students in the activities, in the
     concepts, and in the tasks of the other components of its scheme, and its settings in tabs,
     the settings with two tabs of their own: General, the form of the section, and Assessment, the
-    form of its scheme (`apply_assessment()`,
-    `POST /section/<id>/assessment`, logged as `assessment_apply`)
+    form of its schemes (`apply_assessment()`,
+    `POST /section/<id>/assessment`, logged as `assessment_apply`, with a warning of the other
+    sections that use the changed schemes), the scheme with a name that the URL shows read only
+    (`?scheme=<id>`), which the section uses with `use_scheme()`
+    (`POST /section/<id>/assessment/use`), and the check of the names of the schemes while the
+    professor types them (`GET /section/<id>/assessment/name`)
     (`static/js/section/section-page.js`, `section.js`, and `assessment.js`; the fields of the
     code of a section with students are read only), the update
     of a section to the last pull, confirmed first when the changes of its pages affect answers of
@@ -123,7 +148,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the Activities, Concepts, and Others tabs of its page show: the units and graded materials of
     the version of the course of the section, numbered as the course page (`graded_contents()`),
     the topics and concepts of its concept map (`concept_contents()`), or the components of tasks
-    of its assessment scheme and their tasks (`task_contents()`), and its students with their ids
+    of the tree of its assessment scheme and their tasks, inside the components that nested
+    schemes break down (`task_contents()`), and its students with their ids
     and grades (`activity_progress()`), the achievement of their concepts (`concept_progress()`),
     or the scores of their tasks (`task_progress()`), which `static/js/section/progress-table.js`
     shows in a table each, the grades of the activities as links to their reviews, and the names
@@ -155,21 +181,24 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `StudentTasks`).
   - `task_grade.py`: the grades of the tasks of the components of tasks of the assessment scheme
     of a section (#229): `TaskGrade` (`task_grades` table: a row per task of a component of a
-    student, in the code of their section, with its score, 0 to 100 or none, the notes for the
-    student, the professor who changed it last, kept as null after their user is deleted, and
-    when), `best_tasks()`, the grade of a component, the average of the best tasks that count of a
-    student, a task without score counting 0, and the ones that do not count, and
+    student, in the course and the code of their section, with its score, 0 to 100 or none, the
+    notes for the student, the professor who changed it last, kept as null after their user is
+    deleted, and when), `best_tasks()`, the grade of a component, the average of the best tasks
+    that count of a student, a task without score counting 0, and the ones that do not count, and
     `check_task_fields()`, the fields of a change, checked.
-  - `student_tasks.py`: `StudentTasks`, the components of tasks of the scheme of a section with the
-    grades of a student, read only: the rows of their tables (`table()`), with the state of each
-    component (its grade and the tasks that do not count), which the Others tab of the course page
-    shows (`templates/task_macros.html`), and their grades for the grade of the student in the
-    section (`component_grades()`).
+  - `student_tasks.py`: `StudentTasks`, the components of tasks of the tree of the scheme of a
+    section with the grades of a student, read only: the rows of their tables (`table()`), the
+    components of a nested scheme inside the component that it breaks down, with the state of
+    each component (its grade and the tasks that do not count; the grade of a component of a
+    scheme weighs the ones of its breakdown, `component_grade()`), which the Others tab of the
+    course page shows (`templates/task_macros.html`), and their grades for the grade of the
+    student in the section (`component_grades()`).
   - `section_student.py`: `EditableConcepts` (`StudentConcepts` with the notes for the professor
     and the state of the lock), `EditableTasks` (`StudentTasks` that the professor changes:
     `POST .../task/<component_id>/<number>`, the `task_grade` event, without the text of the
     notes, in the Others tab of the page, `templates/task_macros.html`,
-    `static/js/section/task-grades.js`) and `SectionStudentController`, the page of a student
+    `static/js/section/task-grades.js`, answered with the states of the component and of the
+    components of schemes above it) and `SectionStudentController`, the page of a student
     of a section for its professor (`/section/<id>/student/<user_id>`,
     `templates/section_student.html`, `static/js/section/student-concepts.js`), checked by
     `StudentReview.find()`: the grade of the student in the section, and the concepts of the map

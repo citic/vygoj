@@ -302,8 +302,18 @@ def get_section(section_id):
 
 @app.route('/section/<int:section_id>/assessment', methods=['POST'])
 def apply_assessment(section_id):
-    """ The professor of a section changes its assessment scheme """
+    """ The professor of a section changes its assessment scheme and its nested schemes """
     return SectionController.apply_assessment(section_id)
+
+@app.route('/section/<int:section_id>/assessment/use', methods=['POST'])
+def use_assessment_scheme(section_id):
+    """ The professor of a section makes it use another assessment scheme with a name """
+    return SectionController.use_scheme(section_id)
+
+@app.route('/section/<int:section_id>/assessment/name')
+def check_scheme_name(section_id):
+    """ The form of the assessment of a section asks whether a name of a scheme is free """
+    return SectionController.check_scheme_name(section_id)
 
 @app.route('/section/<int:section_id>/update', methods=['POST'])
 def update_section(section_id):

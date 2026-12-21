@@ -28,8 +28,10 @@ function conceptUrl(studentUrl, code) {
 // the students, and whose empty cells open a new assessment there (assess); and the components of
 // tasks of its assessment scheme (#229), weighed by their weights, and their tasks, whose scores
 // link to their rows in the pages of the students, and of which only the best ones of each student
-// count (best), the others crossed out. Each kind has the field that a word of the search names
-// before a colon to filter only its items (e.g. activity:2.3, concept:loop, or task:3.2), as
+// count (best), the others crossed out, and the components of its nested schemes inside the ones
+// that they break down, whose grades weigh them by their weights. Each kind has the field that a
+// word of the search names before a colon to filter only its items (e.g. activity:2.3,
+// concept:loop, or task:3.2), as
 // student does for the students, the type of its units, the key, points, labels, and number of
 // best items that count of each item (read()), the URL of the link of the grade of a student in an
 // item that is not a unit (gradeUrl(), null for none), and the texts of the summary headers and of
@@ -125,8 +127,9 @@ function splitField(word, fields) {
 
 // The items of a kind of KINDS (the contents, as section_progress.py of the server sends them: the
 // units and graded activities of the version of the course of a section, the topics and concepts
-// of its concept map, or the components of tasks of its assessment scheme and their tasks), with
-// their depth below the items of the first level, the units that contain each one, the items
+// of its concept map, or the components of its assessment scheme and their tasks), with their
+// depth below the items of the first level, the units that contain each one, the nearest one
+// (parent, null at the first level), the items right inside each unit (children), the items
 // inside each unit that are not units (its activities), and, in a component, how many of its best
 // tasks count (0 for all of them)
 function readContents(contents, kind) {
@@ -155,9 +158,12 @@ function readContents(contents, kind) {
       title: long,
       search: fold(`${short} ${long}`),
       units: [...open],
+      parent: open.at(-1) ?? null,
+      children: [],
       activities: [],
       counted: Number.isSafeInteger(counted) && counted > 0 ? counted : 0,
     };
+    item.parent?.children.push(item);
     if (unit) {
       open.push(item);
     } else {
@@ -361,24 +367,15 @@ export default class ProgressTable {
 
   // Computes the grades of every student in every content, the ones that do not count, their
   // totals, whether they attempted something, and the averages. The totals weigh the activities,
-  // or the units of a kind whose units count the best of their items (the components of tasks)
+  // or the units of the first level of a kind whose units count the best of their items (the
+  // components of the scheme)
   computeGrades() {
-    const summed = this.contents.filter((content) => content.unit === Boolean(this.kind.best));
+    const summed = this.contents.filter((content) => (this.kind.best
+      ? content.unit && !content.parent : !content.unit));
     this.dropped = this.contents.map(() => this.students.map(() => false));
-    this.grades = this.contents.map((content) => this.students.map((student) => {
-      const grade = (activity) => (Object.hasOwn(student.grades, activity.name)
-        ? Number(student.grades[activity.name]) : null);
-      if (!content.unit) {
-        return grade(content);
-      }
-      // A unit where the student attempted nothing has no grade, and the others count as 0
-      const materials = content.activities
-        .map((activity) => ({ grade: grade(activity), points: activity.points }));
-      if (!someAttempted(materials)) {
-        return null;
-      }
-      return weightedProgress(this.kind.best ? this.keepBest(content, student, materials)
-        : materials);
+    this.grades = this.contents.map(() => this.students.map(() => undefined));
+    this.contents.forEach((content) => this.students.forEach((student) => {
+      this.gradeOf(content, student);
     }));
     const materials = (student) => summed.map((item) => ({
       grade: this.grades[item.index][student.index], points: item.points,
@@ -386,6 +383,37 @@ export default class ProgressTable {
     this.totals = this.students.map((student) => weightedProgress(materials(student)));
     this.attempted = this.students.map((student) => someAttempted(materials(student)));
     this.averages = this.grades.map((row) => average(row));
+  }
+
+  // Returns the grade of the student in the content, computed once: their grade in an activity,
+  // the progress weighed by the points of the activities of a unit, or, in a component of a scheme
+  // (a unit with units inside, of a kind that counts the best items), its components weighed by
+  // their weights. A unit where the student attempted nothing has no grade, and the others count
+  // as 0
+  gradeOf(content, student) {
+    const known = this.grades[content.index][student.index];
+    if (known !== undefined) {
+      return known;
+    }
+    const grade = (activity) => (Object.hasOwn(student.grades, activity.name)
+      ? Number(student.grades[activity.name]) : null);
+    let value = null;
+    if (!content.unit) {
+      value = grade(content);
+    } else if (this.kind.best && content.children.some((child) => child.unit)) {
+      const parts = content.children.filter((child) => child.unit)
+        .map((child) => ({ grade: this.gradeOf(child, student), points: child.points }));
+      value = someAttempted(parts) ? weightedProgress(parts) : null;
+    } else {
+      const materials = content.activities
+        .map((activity) => ({ grade: grade(activity), points: activity.points }));
+      if (someAttempted(materials)) {
+        value = weightedProgress(this.kind.best ? this.keepBest(content, student, materials)
+          : materials);
+      }
+    }
+    this.grades[content.index][student.index] = value;
+    return value;
   }
 
   // Returns the materials of the best tasks of the student in the component that count, and marks

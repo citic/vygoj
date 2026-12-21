@@ -271,15 +271,16 @@ class CourseController:
     @staticmethod
     def grade_of(course, section, code: str, grades: dict) -> tuple:
         ''' Return the concepts of the course with the assessments of the logged user in the
-        section of the given code (StudentConcepts), the components of tasks of the assessment
-        scheme of the section with their grades of the user (StudentTasks), and their grade in the
+        section of the given code (StudentConcepts), the components that the professor added to
+        the assessment scheme of the section with their grades of the user (StudentTasks), and
+        their grade in the
         section, from their grades in its problems and pages, weighed by that scheme, or by the
         defaults without section (the professor and administrators see the course without one).
         The concepts are not queried without concepts in the map '''
         scheme = AssessmentScheme.of_section(section)
         user_id = User.logged_id()
         concepts = StudentConcepts(course, user_id, code, scheme.scale())
-        tasks = StudentTasks(scheme, user_id, code)
+        tasks = StudentTasks(scheme, user_id, course.name, code)
         return concepts, tasks, concepts.grade(grades, CourseController.material_points(course),
             scheme.component_weights(), scheme.component_names(), tasks.component_grades())
 

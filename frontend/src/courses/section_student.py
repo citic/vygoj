@@ -69,7 +69,8 @@ class EditableConcepts(StudentConcepts):
         review = self.review
         grades = Progress.of_users(review.course.name, review.section_code,
             [review.student.id]).get(review.student.id, {})
-        tasks = tasks or StudentTasks(self.scheme, review.student.id, review.section_code)
+        tasks = tasks or StudentTasks(self.scheme, review.student.id, review.course.name,
+            review.section_code)
         return self.grade(grades, CourseController.material_points(review.course),
             self.scheme.component_weights(), self.scheme.component_names(),
             tasks.component_grades())
@@ -98,20 +99,20 @@ class EditableConcepts(StudentConcepts):
         return assessment
 
 class EditableTasks(StudentTasks):
-    """ The components of tasks of the scheme of the section of a student, with their grades,
-    which the professor of the section changes """
+    """ The components of tasks of the scheme of the section of a student, and of its nested
+    schemes, with their grades, which the professor of the section changes """
 
     def __init__(self, review: StudentReview):
-        """ The components of tasks of the scheme of the section of the student of the review,
-        with their grades """
+        """ The components of the scheme of the section of the student of the review, with their
+        grades """
         super().__init__(review.section.assessment_scheme, review.student.id,
-            review.section_code)
+            review.course.name, review.section_code)
         self.review = review
 
     def component(self, component_id: int):
         """ Return the component of tasks of the given id, or stop the request with 404 if the
-        scheme does not have it, or it has no tasks """
-        component = next((component for component in self.components
+        tree of the scheme does not have it, or it has no tasks """
+        component = next((component for component in self.task_components
             if component.id == component_id and component.task_count), None)
         if component is None:
             flask.abort(404)
@@ -127,16 +128,19 @@ class EditableTasks(StudentTasks):
         if grade is None:
             review = self.review
             grade = TaskGrade(component_id=component.id, user_id=review.student.id,
-                section_code=review.section_code, task_number=number, student_notes='',
-                updated=now())
+                course=review.course.name, section_code=review.section_code, task_number=number,
+                student_notes='', updated=now())
             db.session.add(grade)
             self.grades_of(component)[number] = grade
         return grade
 
     def answer(self, component, number: int) -> dict:
         """ Return the answer of a change of the grade of a task of the component: the grade of
-        the task, the state of the component, and the grade of the student in the section """
-        return { 'task': self.task_view(component, number), 'component': self.state(component),
+        the task, the state of the component and of the components of schemes that have it in
+        their breakdowns, by their ids, and the grade of the student in the section """
+        return { 'task': self.task_view(component, number),
+            'components': { str(item.id): self.state(item)
+                for item in (component, *self.ancestors(component)) },
             'grade': EditableConcepts(self.review).student_grade(self) }
 
     def log(self, grade: TaskGrade, changed: list):

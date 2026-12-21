@@ -1872,11 +1872,14 @@
   }
 }
 
-/* Form of the assessment scheme of a section (section_assessment.html), in the Assessment tab of
-   its settings: its components in a table that scrolls sideways in its frame while it is wider
-   than the page, with fields as wide as their columns, the buttons that add and remove components
-   beside the number of each row, and the totals in its footer, the one of the weights red while it
-   is not 100, and the scale of the concepts, hidden while they weigh nothing */
+/* Form of the assessment schemes of a section (section_assessment.html), in the Assessment tab of
+   its settings: a fieldset for each scheme, with its name, whose hint turns into its error while
+   another scheme has it, its description, the notes of a scheme of another section or that other
+   sections use, Copy and Remove in its legend, and its components in a table that scrolls sideways
+   in its frame while it is wider than the page, with fields as wide as their columns, the buttons
+   that add and remove components beside the number of each row, and the totals in its footer, the
+   one of the weights red while it is not 100, and the scale of the concepts, hidden while they
+   weigh nothing */
 .assessment_form {
   /* Fieldsets are flex boxes (form.css), which would show the scale while it is hidden */
   & > .concept_scale[hidden] {
@@ -1885,7 +1888,7 @@
 
   /* Fieldsets are as wide as their content by default, which would widen the page instead of
      scrolling the table in its frame */
-  & > .components {
+  & > .scheme {
     min-inline-size: 0;
   }
 
@@ -1899,6 +1902,44 @@
     width: 8rem;
   }
 
+  & > .scheme > legend > :is(.copy, .remove_scheme) {
+    margin-inline-start: 0.5rem;
+    vertical-align: middle;
+  }
+
+  & > .scheme > legend > :is(.copy, .remove_scheme)[hidden] {
+    display: none;
+  }
+
+  & > .scheme > :is(.owner_note, .users_note) {
+    margin: 0 0 0.75rem;
+    color: var(--muted-text);
+  }
+
+  & > .scheme > :is(.scheme_name, .scheme_description) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0 0 0.75rem;
+
+    & label {
+      font-weight: 600;
+    }
+  }
+
+  & > .scheme > .scheme_name input {
+    max-width: 30rem;
+  }
+
+  & > .scheme > .scheme_description textarea {
+    field-sizing: content;
+    resize: vertical;
+  }
+
+  & > .scheme > .scheme_name .name_hint[data-status="invalid"] {
+    color: var(--error-text);
+  }
+
   & .components_table {
     width: 100%;
     min-width: 44rem;
@@ -1906,6 +1947,19 @@
     & :is(th, td) {
       padding: 0.375rem 0.5rem;
       vertical-align: baseline;
+    }
+
+    /* The cells of the components start at their top, so the fields of a row start at one height,
+       also when a description grows or a field shows an error below it. The texts of the cells
+       without fields start as low as the texts of the fields, below their border and padding */
+    & tbody > tr > :is(th, td) {
+      vertical-align: top;
+    }
+
+    & tbody > tr > th.number,
+    & tbody > tr:is([data-kind="activities"], [data-kind="concepts"]) > td:is(.task_count, .name),
+    & tbody > tr[data-kind="scheme"] > td.task_count {
+      padding-top: calc(0.375rem + 8px);
     }
 
     & .number {
@@ -1937,9 +1991,16 @@
       min-width: 8rem;
     }
 
+    & .breakdown select {
+      width: 100%;
+      min-width: 9rem;
+    }
+
+    /* The baseline of a text area is its bottom edge, so it takes the top of its line instead */
     & .description textarea {
       width: 100%;
       min-width: 10rem;
+      vertical-align: top;
       field-sizing: content;
       resize: vertical;
     }
@@ -2039,19 +2100,30 @@
     color: var(--error);
   }
 
-  & > .task_component {
+  & .task_component {
     margin-top: 1.25rem;
   }
 
-  & :is(h3, h4) > small {
+  /* The components of a nested scheme, inside the component that it breaks down, with a line at
+     their left */
+  & .task_component[data-kind="scheme"] > .task_component {
+    padding-inline-start: 1rem;
+    border-inline-start: 2px solid var(--card-border);
+  }
+
+  & :is(h3, h4, h5, h6) > small {
     color: var(--muted-text);
     font-size: 0.8em;
     font-weight: normal;
   }
 
-  & .task_component > p:is(.counted, .description) {
+  & .task_component > p:is(.counted, .description, .component_grade) {
     max-width: 48rem;
     margin: 0.25rem 0;
+  }
+
+  & .task_component > .component_grade > .grade {
+    font-weight: bolder;
   }
 
   & .task_component > .counted {

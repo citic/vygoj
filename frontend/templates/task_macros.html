@@ -1,8 +1,11 @@
-{#- The components of tasks of the assessment scheme of a section with the grades of a student
-    (#229, student_tasks.py table()): a section for each component, with its name, weight, how many
-    of its tasks count, and its description, and a table of its tasks, a row each, with its score,
-    its notes for the student, and the date of its last change, and its grade in the last row. The
-    tasks that do not count, outside the best ones of the student, are crossed out (data-dropped).
+{#- The components that the professor added to the assessment scheme of a section with the grades
+    of a student (#229, student_tasks.py table()): a section for each component of tasks, with its
+    name, weight, how many of its tasks count, and its description, and a table of its tasks, a row
+    each, with its score, its notes for the student, and the date of its last change, and its grade
+    in the last row, and a section for each component of a scheme, with its name, weight,
+    description, and grade, and the sections of the components of its breakdown inside it, their
+    headings one level lower. The tasks that do not count, outside the best ones of the student,
+    are crossed out (data-dropped).
     For the professor of the section (save_url, the grades of the tasks of the student), the scores
     and notes are fields that save themselves (static/js/section/task-grades.js), with the state of
     their saves and their messages above the components; otherwise they are read only, the Others
@@ -16,13 +19,29 @@
 {%- endmacro %}
 
 {%- macro task_components(components, heading=4, save_url=none) %}
-{%- set editable = save_url is not none %}
-{%- if editable %}
+{%- if save_url is not none %}
           <p class="task_status"><output class="save_status" id="task_save_status"></output></p>
           <ul class="message_log" id="task_messages" aria-live="polite"></ul>
 {%- endif %}
+{{- component_sections(components, heading, save_url) }}
+{%- endmacro %}
+
+{#- The sections of the given components, and of the components of their breakdowns inside them #}
+{%- macro component_sections(components, heading, save_url) %}
+{%- set editable = save_url is not none %}
 {%- for component in components %}
-          <section class="task_component" data-component="{{ component.key }}" data-component-id="{{ component.id }}" data-name="{{ component.name }}"{% if editable %} data-url="{{ save_url }}/{{ component.id }}"{% endif %}>
+{%- if component.kind == 'scheme' %}
+{%- set grade = component.state.grade %}
+          <section class="task_component" data-kind="scheme" data-component="{{ component.key }}" data-component-id="{{ component.id }}" data-name="{{ component.name }}">
+            <h{{ heading }}>{{ component.name }} <small class="component_weight">({{ component.weight }}%)</small></h{{ heading }}>
+            <p class="component_grade">{{ _('Grade') }}: <span class="grade"{% if grade.level %} data-grade-level="{{ grade.level }}"{% endif %}>{% if grade.text %}{{ grade.text }}%{% endif %}</span></p>
+{%- if component.description %}
+            <p class="description">{{ component.description }}</p>
+{%- endif %}
+{{- component_sections(component.components, [heading + 1, 6]|min, save_url) }}
+          </section>
+{%- else %}
+          <section class="task_component" data-kind="tasks" data-component="{{ component.key }}" data-component-id="{{ component.id }}" data-name="{{ component.name }}"{% if editable %} data-url="{{ save_url }}/{{ component.id }}"{% endif %}>
             <h{{ heading }}>{{ component.name }} <small class="component_weight">({{ component.weight }}%)</small></h{{ heading }}>
             <p class="counted">{{ counted_text(component) }}</p>
 {%- if component.description %}
@@ -65,5 +84,6 @@
               </table>
             </div>
           </section>
+{%- endif %}
 {%- endfor %}
 {%- endmacro %}

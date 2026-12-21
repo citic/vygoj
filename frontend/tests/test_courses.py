@@ -618,7 +618,7 @@ def test_form_of_the_assessment_scheme(teaching):
     page = teaching.get(f'/section/{sections()[0].id}').text
     assert re.search(r'data-kind="?activities"? data-count="?2"?', page)
     assert re.search(r'data-kind="?concepts"? data-count="?3"?', page)
-    assert re.search(r'<output id="?weight_total"?[^>]*>100</output>%', page)
+    assert re.search(r'<output class="?weight_total"?[^>]*>100</output>%', page)
     assert re.search(r'name="?components-__index__-name"?', page)
     assert re.search(r'class="?concept_scale', page)
 
@@ -639,11 +639,12 @@ def test_apply_an_assessment_scheme(teaching, log_events):
     assert scheme_id_after == scheme_id and ids[:2] == components and len(ids) == 3
     assert values['components'][1:] == [
         { 'component_id': components[1], 'kind': 'concepts', 'task_count': None, 'counted': None,
-            'name': None, 'description': 'Oral', 'weight': 50 },
+            'name': None, 'description': 'Oral', 'weight': 50, 'breakdown_id': None },
         { 'component_id': ids[2], 'kind': 'tasks', 'task_count': 5, 'counted': 4,
-            'name': 'Quizzes', 'description': 'Short quizzes', 'weight': 20 }]
+            'name': 'Quizzes', 'description': 'Short quizzes', 'weight': 20,
+            'breakdown_id': None }]
     assert log_events('assessment_apply')[0]['data'] == { 'section_id': section_id,
-        'before': before, 'after': values }
+        'before': [before], 'after': [values] }
     # The row of the component moves below a new one, and keeps its id
     apply_assessment(teaching, section_id, task_row(2, 'Project', 1, 10),
         task_row(3, 'Tests', 5, 10, component_id=ids[2]), **{ 'components-0-weight': '30',

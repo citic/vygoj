@@ -1,0 +1,201 @@
+""" The trees of the assessment schemes (#229, courses/assessment_scheme.py): the scheme of a
+section, and the nested schemes that break down its components, and theirs, which several
+sections may share. A change of the schemes of a tree (courses/assessment_form.py) is checked as a
+graph of the schemes as the change would leave them (SchemeGraph): no scheme inside itself, nor
+nested more than MAX_DEPTH levels below the scheme of a section, nor twice in a tree (the grades
+of its tasks are of its components, so two components would share them), nor more than
+MAX_BREAKDOWNS nested schemes in the tree of a section, and no graded task out of the tree of a
+section that has its grades (lost_grades()). It also finds the sections that use some schemes
+(sections_using()), the schemes with a name that a professor may choose (available_schemes()),
+and the names that other schemes have (name_taken()), and deletes the schemes without name that
+a change left unused (remove_unused()). See "Assessment schemes" in design/readme.adoc """
+
+from flask_babel import gettext
+
+from courses.assessment_scheme import (MAX_BREAKDOWNS, MAX_DEPTH, SCHEME, TASKS,
+    AssessmentComponent, AssessmentScheme)
+from courses.course_section import CourseSection, section_code
+from courses.repo_course import RepoCourse
+from courses.task_grade import TaskGrade
+from db import db
+from repos.professor_repo import ProfessorRepo
+
+# Most schemes with a name in the lists of the page of a section
+MAX_LISTED = 200
+
+def sections_using(scheme_ids) -> list:
+    """ Return the sections whose tree of schemes has some of the schemes of the given ids, in
+    the order of their ids: the ones whose scheme is one of them, or has one of them nested """
+    found = set(scheme_ids)
+    parents = set(found)
+    # The stored trees nest at most MAX_DEPTH levels, so a scheme has as many levels of parents
+    for _ in range(MAX_DEPTH):
+        parents = set(db.session.scalars(db.select(AssessmentComponent.scheme_id).where(
+            AssessmentComponent.breakdown_id.in_(parents)))) - found
+        if not parents:
+            break
+        found |= parents
+    return db.session.scalars(db.select(CourseSection).where(
+        CourseSection.assessment_scheme_id.in_(found)).order_by(CourseSection.id)).all()
+
+def section_label(section: CourseSection) -> str:
+    """ Return the course and number of the section, as the pages name it to its professor """
+    return gettext('%(name)s, section %(number)s', name=section.course.name,
+        number=section.padded_number())
+
+def available_schemes(user_id: int, nested: bool) -> list:
+    """ Return the schemes with a name of the courses of the repos of the professor of the given
+    id, the nested ones or the ones of sections, by their names, at most MAX_LISTED """
+    courses = db.select(RepoCourse.id).join(ProfessorRepo,
+        RepoCourse.repo_id == ProfessorRepo.id).where(ProfessorRepo.user_id == user_id)
+    return db.session.scalars(db.select(AssessmentScheme).where(
+        AssessmentScheme.course_id.in_(courses), AssessmentScheme.name.is_not(None),
+        AssessmentScheme.nested.is_(nested)).order_by(db.func.lower(AssessmentScheme.name),
+        AssessmentScheme.id).limit(MAX_LISTED)).all()
+
+def name_taken(name: str, scheme_id: int | None = None) -> bool:
+    """ Return whether a scheme other than the one of the given id has the name, without regard
+    to case """
+    query = db.select(AssessmentScheme.id).where(
+        db.func.lower(AssessmentScheme.name) == name.lower())
+    if scheme_id is not None:
+        query = query.where(AssessmentScheme.id != scheme_id)
+    return db.session.scalars(query.limit(1)).first() is not None
+
+def component_rows(scheme: AssessmentScheme) -> list:
+    """ Return the components of the stored scheme as the rows of SchemeGraph """
+    return [{ 'component_id': component.id, 'kind': component.kind, 'name': component.name,
+        'task_count': component.task_count, 'breakdown': component.breakdown_id }
+        for component in scheme.components]
+
+class SchemeGraph:
+    """ The schemes as a change would leave them: the rows of the components of the schemes that
+    it changes or makes, and the stored ones of the others, read when they are needed. A scheme is
+    a key: the id of a stored one, or the ref of a new one (e.g. 'n1'), and a row is a dict with
+    the component_id of a stored component (None for a new one), its kind, name, task_count, and
+    the key of its breakdown (None but for the components of schemes) """
+
+    def __init__(self, planned: dict):
+        """ The graph with the given rows of the schemes that a change changes or makes ({key:
+        [row]}) """
+        self.planned = planned
+        self.heights = {}
+
+    def rows(self, key) -> list:
+        """ Return the rows of the scheme of the key: the planned ones, or the stored ones """
+        if key not in self.planned:
+            scheme = db.session.get(AssessmentScheme, key) if isinstance(key, int) else None
+            self.planned[key] = component_rows(scheme) if scheme else []
+        return self.planned[key]
+
+    def breakdowns(self, key) -> list:
+        """ Return the keys of the breakdowns of the components of the scheme of the key """
+        return [row['breakdown'] for row in self.rows(key)
+            if row['kind'] == SCHEME and row['breakdown'] is not None]
+
+    def height(self, key, path: tuple = ()) -> int:
+        """ Return the levels of nested schemes below the scheme of the key (0 without them).
+        Raise ValueError('cycle') if a scheme is inside itself, or ValueError('depth') beyond
+        MAX_DEPTH levels, which also stops the walk """
+        if key in path:
+            raise ValueError('cycle')
+        if len(path) > MAX_DEPTH:
+            raise ValueError('depth')
+        if key not in self.heights:
+            self.heights[key] = max((1 + self.height(child, (*path, key))
+                for child in self.breakdowns(key)), default=0)
+        return self.heights[key]
+
+    def check(self, key, nested: bool) -> str | None:
+        """ Return the error of the tree of the scheme of the key, or None: a scheme inside
+        itself, too many levels (MAX_DEPTH below the scheme of a section, so one less below a
+        nested one), a scheme twice, or too many nested schemes """
+        try:
+            height = self.height(key)
+        except ValueError as error:
+            if str(error) == 'cycle':
+                return gettext('A scheme cannot break down a component of itself, nor of a scheme'
+                    ' that breaks down one of its components.')
+            height = MAX_DEPTH + 1
+        if height > MAX_DEPTH - (1 if nested else 0):
+            return gettext('Schemes nest at most %(levels)d levels below the scheme of the'
+                ' section.', levels=MAX_DEPTH)
+        if len(self.keys(key)) > MAX_BREAKDOWNS + 1:
+            return gettext('The assessment of a section has at most %(count)d nested schemes.',
+                count=MAX_BREAKDOWNS)
+        if self.repeats(key):
+            return gettext('A nested scheme breaks down only one component of a tree, since its'
+                ' tasks have the same grades.')
+        return None
+
+    def repeats(self, key) -> bool:
+        """ Return whether a scheme is twice in the tree of the scheme of the key, which has no
+        cycles and at most MAX_DEPTH levels, so the walk of its paths is bounded """
+        seen, pending = set(), [key]
+        while pending:
+            current = pending.pop()
+            if current in seen:
+                return True
+            seen.add(current)
+            pending += self.breakdowns(current)
+        return False
+
+    def keys(self, key) -> list:
+        """ Return the keys of the schemes of the tree of the scheme of the key, each one once,
+        in the order of the pages, at most MAX_DEPTH levels below it """
+        found, pending = [], [(key, 0)]
+        while pending:
+            current, depth = pending.pop()
+            if current in found:
+                continue
+            found.append(current)
+            if depth < MAX_DEPTH:
+                pending += [(child, depth + 1) for child in reversed(self.breakdowns(current))]
+        return found
+
+    def task_total(self, key) -> int:
+        """ Return the number of tasks of the components of tasks of the tree of the scheme of the
+        key """
+        return sum(row['task_count'] or 0 for current in self.keys(key)
+            for row in self.rows(current) if row['kind'] == TASKS)
+
+    def task_components(self, key) -> set:
+        """ Return the ids of the stored components of tasks of the tree of the scheme of the
+        key """
+        return { row['component_id'] for current in self.keys(key)
+            for row in self.rows(current)
+            if row['kind'] == TASKS and row['component_id'] is not None }
+
+def lost_grades(graph: SchemeGraph, roots: dict) -> list:
+    """ Return the components of tasks with grades of the given sections that the change of the
+    graph leaves out of their trees ({section: key of its scheme after the change}), as
+    [(component, section)] in the order of the sections and of the ids of the components. The
+    grades of a section are only in the tree of its scheme, since no change leaves them out """
+    before = { section: section.assessment_scheme.task_components() for section in roots }
+    graded = TaskGrade.graded_sections({ component.id for components in before.values()
+        for component in components })
+    lost = []
+    for section, key in roots.items():
+        ids = graded.get((section.course.name, section_code(section)), set())
+        kept = graph.task_components(key)
+        lost += [(component, section) for component in before[section]
+            if component.id in ids and component.id not in kept]
+    return lost
+
+def remove_unused(section: CourseSection) -> None:
+    """ Delete the schemes without name of the section that neither a section nor a component
+    uses anymore, which a change left: their tasks have no grades. A deleted scheme may leave its
+    nested ones unused, so it repeats for each level """
+    used_by_sections = db.select(CourseSection.assessment_scheme_id)
+    used_by_components = db.select(AssessmentComponent.breakdown_id).where(
+        AssessmentComponent.breakdown_id.is_not(None))
+    for _ in range(MAX_DEPTH + 1):
+        unused = db.session.scalars(db.select(AssessmentScheme).where(
+            AssessmentScheme.owner_section_id == section.id, AssessmentScheme.name.is_(None),
+            AssessmentScheme.id.not_in(used_by_sections),
+            AssessmentScheme.id.not_in(used_by_components))).all()
+        if not unused:
+            break
+        for scheme in unused:
+            db.session.delete(scheme)
+        db.session.flush()

@@ -132,22 +132,23 @@ def test_saves_of_task_grades(client, tasks_page, student, log_events):
     changes nothing is neither stored nor logged """
     student_page, component_id = tasks_page
     url = f'{student_page}/task/{component_id}'
+    key = str(component_id)
     answer = client.post_json(f'{url}/1', { 'score': 80 }).get_json()
     assert answer['task']['score'] == 80 and answer['task']['view']['text'] == '80'
-    assert answer['component'] == { 'grade': { 'text': '26.67', 'level': 'failed' },
-        'dropped': [4] }
+    assert answer['components'] == { key: { 'grade': { 'text': '26.67', 'level': 'failed' },
+        'dropped': [4] } }
     assert answer['grade']['text'] == '5'
     assert answer['grade']['components']['tasks2'] == { 'text': '27', 'level': 'failed' }
     assert answer['grade']['names'] == { 'tasks2': 'Quizzes' }
     answer = client.post_json(f'{url}/4', { 'score': 90 }).get_json()
-    assert answer['component']['grade']['text'] == '56.67'
-    assert answer['component']['dropped'] == [3]
+    assert answer['components'][key]['grade']['text'] == '56.67'
+    assert answer['components'][key]['dropped'] == [3]
     answer = client.post_json(f'{url}/2', { 'student_notes': 'Good work' }).get_json()
     assert answer['task']['student_notes'] == 'Good work' and answer['task']['score'] is None
     assert client.post_json(f'{url}/2', { 'student_notes': 'Good work' }).status_code == 200
     assert client.post_json(f'{url}/3', { 'score': None }).status_code == 200
     answer = client.post_json(f'{url}/1', { 'score': None }).get_json()
-    assert answer['component']['grade']['text'] == '30.00'
+    assert answer['components'][key]['grade']['text'] == '30.00'
     assert task_grades() == [(1, None, '', True), (2, None, 'Good work', True),
         (4, 90, '', True)]
     events = log_events('task_grade')
@@ -287,7 +288,7 @@ def test_graded_components_keep_their_grades(client, tasks_page):
     client.post_json(f'{student_page}/task/{component_id}/3', { 'student_notes': 'Late' })
     page = client.get(f'/section/{section_id}').text
     assert re.search(r'title="?The component has grades: it cannot be removed.?"? '
-        r'aria-label="?Remove the component"? disabled', page)
+        r'aria-label="?Remove the component"? data-graded disabled', page)
     for name in ('task_count', 'counted'):
         field = re.search(rf'<input [^>]*name="?components-2-{name}"?[^>]*>', page)[0]
         assert re.search(r' min="?3"?[ >]', field), field
