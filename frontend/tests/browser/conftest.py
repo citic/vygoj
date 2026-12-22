@@ -20,6 +20,8 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page, Route, expect
 
 import conftest
+import support
+from browser.helpers import log_in
 
 app = conftest.app
 # Hosts of the scripts, styles, and fonts that the pages load from other sites. Their files are
@@ -193,3 +195,16 @@ def fixture_browser_page(database, page: Page, page_errors: list, request,
     yield page
     if not request.node.get_closest_marker('browser_errors'):
         assert not page_errors, f'The page wrote errors: {page_errors}'
+
+@pytest.fixture(name='assessment')
+def fixture_assessment(page: Page, professor, course_repo) -> tuple:
+    """ The Assessment tab of the page of a section of the sample course, opened by its professor.
+    Return the form of the schemes and the id of the section """
+    assert course_repo
+    section_id = support.add_section(conftest.app)
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}#assessment')
+    form = page.locator('#assessment_form')
+    # The script of the form shows its buttons once it listens to them
+    expect(form.locator('button.add').first).to_be_visible()
+    return form, section_id

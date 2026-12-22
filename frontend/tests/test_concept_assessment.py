@@ -413,10 +413,14 @@ def test_rubric_of_vygoj(client, student_page, log_events):
     form = assessment_form(client, student_page)
     assert re.search(rf'name="?components-1-breakdown"?[^>]* data-default="?{ref}"?>.*?'
         rf'<option value="?{ref}"? selected>Dynamic assessment</option>', form, re.DOTALL)
-    assert re.search(rf'<fieldset class="?rubric"? data-ref="?{ref}"? disabled', form)
+    assert re.search(rf'<fieldset class="?rubric"? data-ref="?{ref}"? data-collapsed disabled',
+        form)
     assert re.search(rf'<fieldset class="?scale"? data-ref="?{scale_ref}"?[^>]* disabled', form)
     assert form.count('Read only: VygOJ has it for every course.') == 2
-    assert 'Rubric of Concepts' in form and 'Scale of Explains, Applies, Transfers' in form
+    assert 'Rubric of Dynamic assessment' in form and 'Scale of Mediation' in form
+    assert 'Used by: Explains, Applies, Transfers' in form
+    # Both come collapsed
+    assert len(re.findall(r'<fieldset [^>]*data-collapsed', form)) == 2
     apply_concepts_rubric(client, student_page, breakdown=ref)
     assert concepts_of(section_id) == ('Dynamic assessment', None, 120)
     assert not log_events('assessment_apply')

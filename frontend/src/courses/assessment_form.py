@@ -38,7 +38,8 @@ from courses.course_controller import CourseController
 from courses.course_section import CourseSection
 from courses.rubric import Rubric, Scale, assessed_sections, concepts_rubric
 from courses.rubric_form import (MAX_RUBRICS, MAX_SCALES, RubricFieldsets,
-    RubricForm, RubricItems, ScaleForm, rubric_data, rubric_key, scale_data, scale_key)
+    RubricForm, RubricItems, ScaleForm, fieldset_title, rubric_data, rubric_key, scale_data,
+    scale_key)
 from courses.scheme_tree import (SchemeGraph, available_schemes, choosable_trees, lost_grades,
     name_taken, section_label, sections_using)
 from courses.task_grade import TaskGrade
@@ -552,9 +553,9 @@ class SchemeFieldsets:
         """ Return the schemes that the page shows, in the order of the tree of the scheme of the
         section: each one as a dict with its fields (the form or a BreakdownForm), ref, stored
         scheme (None for a new one), whether it is editable, its depth, the names of the
-        components that it breaks down, and, for a stored one, the other sections that use it or
-        the section that owns it (users_of()). The nested schemes of the form that no component
-        uses yet go last """
+        components that it breaks down, its title, and, for a stored one, the other
+        sections that use it or the section that owns it (users_of()). The nested
+        schemes of the form that no component uses yet go last """
         form = self.form
         editable = { breakdown.form.ref.data: breakdown.form
             for breakdown in form.breakdowns.entries }
@@ -584,6 +585,10 @@ class SchemeFieldsets:
             for ref, fields in editable.items() if ref not in found]
         for fieldset in fieldsets:
             fieldset.update(self.users_of(fieldset['scheme']))
+            fieldset['title'] = fieldset_title('scheme', fieldset['fields'].name.data,
+                fieldset['parents'])
+        if not form.name.data:
+            root['title'] = gettext('Assessment components')
         return fieldsets
 
     def breakdown_fieldset(self, ref: str, fields: BreakdownForm | None, index: int,
@@ -624,10 +629,8 @@ class SchemeFieldsets:
         options, refs = [], set()
         for fieldset in self.items[1:]:
             fields = fieldset['fields']
-            label = fields.name.data or gettext('Breakdown of %(component)s',
-                component=', '.join(name for name in fieldset['parents'] if name)
-                or gettext('a new component'))
-            options.append({ 'ref': fieldset['ref'], 'label': label,
+            options.append({ 'ref': fieldset['ref'],
+                'label': fields.name.data or fieldset['title'],
                 'task_total': fieldset['scheme'].task_total() if fieldset['scheme'] else 0 })
             refs.add(fieldset['ref'])
         for scheme in available_schemes(self.form.user_id, nested=True):

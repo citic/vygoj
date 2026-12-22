@@ -33,7 +33,13 @@ def fixture_row(page: Page, professor, student, course_repo) -> Locator:
     support.enroll(app, student, section_id)
     log_in(page, professor)
     page.goto(f'/section/{section_id}/student/{student.id}')
+    wait_for_table(page)
     return page.locator('tr[data-concept="addition"]')
+
+def wait_for_table(page: Page):
+    """ Wait until the script of the page listens to the table of the concepts, and so it shows
+    their search: it waits for the translations, after the page loaded """
+    expect(page.locator('form.list_search[aria-controls="concept_table"]')).to_be_visible()
 
 def fields_of(row: Locator) -> dict:
     """ Return the fields of the assessment of the row by their names, the ones of
@@ -183,6 +189,7 @@ def test_new_assessments(page: Page, row: Locator):
     expect(page.locator('#save_status')).to_have_text('Saved')
     age_assessments(121)
     page.reload()
+    wait_for_table(page)
     expect(fields['explains']).to_be_disabled()
     row.locator('.new_assessment').click()
     expect(fields['explains']).to_be_enabled()

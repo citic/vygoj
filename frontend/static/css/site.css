@@ -88,9 +88,10 @@ Monospace:
      form of the assessment schemes (courses.css). They are a square palette around the turquoise
      of the site (the hue 188 of OKLCH, the one of --accent), whose hues are 90 degrees apart, as
      faint as the cards (lightness 0.965 and chroma 0.02 in the light scheme, 0.25 and 0.025 in
-     the dark one): lavender (278), rose (8), and butter (98) */
+     the dark one): lavender (278), turquoise (188), and butter (98). The fourth one, rose (8), is
+     not used: it looks like an error */
   --nested-card-bg: light-dark(#f0f3ff, #1f212e);
-  --rubric-card-bg: light-dark(#ffeef6, #2c1d20);
+  --rubric-card-bg: light-dark(#e5f8f6, #132624);
   --scale-card-bg: light-dark(#f7f4eb, #252216);
 
   /* First and last rows of the tables of data (the names of their columns, and their footer,

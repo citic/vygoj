@@ -15,12 +15,13 @@
 // (disabled), and so are the criteria and levels of the ones that graded tasks already
 // (data-locked), with Copy, which adds an editable copy after them, which takes their place in
 // the breakdowns and the criteria that the professor may change. Remove removes a new one. The
-// fieldsets of the rubrics and of the scales are titled by the names of the components and of the
-// criteria that choose them, as their options while they have no name. The server checks every
-// field again
+// fieldsets of the rubrics and of the scales are titled by their type and name, or by the first of
+// the components and of the criteria that choose them, as their options, while they have no name.
+// The server checks every field again
 import _ from '../i18n.js';
+import { setExpanded } from './fieldset-toggles.js';
 import {
-  NAMED, addOptions, copyOf, editable, labelOptions, rename, showSum,
+  NAMED, addOptions, copyOf, editable, labelOptions, rename, showSum, showTitle, titleName,
 } from './form-tables.js';
 
 // Fewest levels of a scale, and the least step between the values of two levels
@@ -235,6 +236,7 @@ export default class RubricFieldsets {
     const old = fieldset.dataset.ref;
     const copy = this.newFieldset(kind, fieldset.cloneNode(true));
     copy.disabled = false;
+    setExpanded(copy, true);
     copy.removeAttribute('data-locked');
     copy.querySelectorAll(':disabled').forEach((control) => { control.disabled = false; });
     copy.querySelectorAll('.owner_note, .users_note, .locked_note, legend .copy')
@@ -242,7 +244,7 @@ export default class RubricFieldsets {
     const remove = this.templates[kind].content.querySelector('legend .remove_item')
       .cloneNode(true);
     remove.hidden = false;
-    copy.querySelector('legend').append(' ', remove);
+    copy.querySelector('legend').append(remove);
     copy.querySelectorAll('button').forEach((button) => { button.hidden = false; });
     const name = copy.querySelector('p[class$="_name"] input');
     name.value = '';
@@ -290,24 +292,23 @@ export default class RubricFieldsets {
     });
   }
 
-  // The fieldset of each rubric or scale is titled by the names of the components or criteria
-  // that choose it, which label its options too while it has no name
+  // The fieldset of each rubric or scale is titled by its type and its name, or by the components
+  // or criteria that choose it while it has no name, a title that labels its options then
   updateLabels() {
     Object.keys(KINDS).forEach((kind) => {
       this.fieldsets(kind).forEach((fieldset) => {
         const { ref } = fieldset.dataset;
         const selects = this.selects(kind);
-        const parents = selects.filter((select) => select.value === ref)
-          .map(rowName)
+        const uses = selects.filter((select) => select.value === ref).map(rowName)
           .filter(Boolean);
-        const names = parents.join(', ');
-        let title = _('Rubric of %(component)s', { component: names || _('a new component') });
+        const ownName = fieldset.querySelector('p[class$="_name"] input').value.trim();
+        const name = titleName(ownName, uses);
+        let title = name ? _('Rubric of %(name)s', { name }) : _('New rubric');
         if (kind === 'scale') {
-          title = names ? _('Scale of %(names)s', { names }) : _('New scale');
+          title = name ? _('Scale of %(name)s', { name }) : _('New scale');
         }
-        fieldset.querySelector('legend .title').textContent = title;
-        const name = fieldset.querySelector('p[class$="_name"] input').value.trim();
-        labelOptions(selects, ref, name || title);
+        showTitle(fieldset, title, uses);
+        labelOptions(selects, ref, ownName || title);
       });
     });
   }

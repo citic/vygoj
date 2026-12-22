@@ -1,7 +1,9 @@
 // Helpers of the tables of the form of the assessment schemes of a section
 // (section_assessment.html): the components of the schemes (assessment.js), and the criteria of
 // the rubrics and the levels of the scales (rubric-fieldsets.js), whose rows the professor adds
-// and removes, so their fields are named again by their positions, and whose weights sum 100
+// and removes, so their fields are named again by their positions, and whose weights sum 100; and
+// the titles of their fieldsets
+import _ from '../i18n.js';
 
 // Sum of the weights of the components of a scheme, and of the criteria of a rubric
 export const TOTAL_WEIGHT = 100;
@@ -72,6 +74,30 @@ export function copyOf(template) {
 export function editable(control) {
   const fieldset = control.closest('fieldset');
   return Boolean(fieldset) && !fieldset.disabled && !control.disabled;
+}
+
+/**
+ * Return the name of a scheme, rubric, or scale for its title: its own, or, while it has none, the
+ * name of the first row that uses it and how many more do, so the title is short however many use
+ * it, or an empty text (fieldset_title() of rubric_form.py)
+ * @param {string} name
+ * @param {string[]} uses
+ * @returns {string}
+ */
+export function titleName(name, uses) {
+  return name || (uses.length > 1 ? `${uses[0]} +${uses.length - 1}` : uses[0] ?? '');
+}
+
+/**
+ * Show the title of the fieldset in its legend, whose own title tells the rows that use it
+ * @param {HTMLFieldSetElement} fieldset
+ * @param {string} title
+ * @param {string[]} uses
+ */
+export function showTitle(fieldset, title, uses = []) {
+  const toggle = fieldset.querySelector('legend .toggle');
+  toggle.querySelector('.title').textContent = title;
+  toggle.title = uses.length ? _('Used by: %(names)s', { names: uses.join(', ') }) : '';
 }
 
 /**

@@ -7,12 +7,14 @@
     types it, its description, and its components in a table, the two of the catalog first in the
     scheme of the section, whose numbers of assessment tasks come from the version of the course
     of the section, and the components that the professor adds with the (+) of a row, below it,
-    and removes with its (−) while their tasks have no grades (their numbers of tasks and of the
+    or a copy of the row with its duplicate button, and removes with its (−) while their tasks have no grades (their numbers of tasks and of the
     ones that count cannot go down then either, nor their breakdowns change). The breakdown of
     each added component is the score of each task (a component of tasks) or a nested scheme,
     whose number of tasks is the one of its tree; Create a scheme adds a new nested scheme at the
     end. The schemes that the section does not own are read only, with Copy, which makes an
-    editable copy of the section. In a course with concepts, their breakdown is the rubric that
+    editable copy of the section. The title of each fieldset, the type and the name of its scheme,
+    rubric, or scale, collapses it (fieldset-toggles.js); the ones of the rubric and the scale of
+    VygOJ come collapsed. In a course with concepts, their breakdown is the rubric that
     assesses them, the one of VygOJ or another one, and the scheme of the section has the minutes
     that close an assessment. static/js/section/assessment.js adds and
     removes the rows and the new schemes (copies of the templates, with __index__ in place of the
@@ -100,6 +102,7 @@
 {%- set counted = grades.counted if grades else 1 %}
             <tr class="component" data-kind="{{ kind }}"{% if not added and count is not none %} data-count="{{ count }}"{% endif %}>
               <th scope="row" class="number"><span class="position">{{ number }}</span>
+{%- if added %} <button type="button" class="duplicate small quiet confirm material-symbols-outlined" title="{{ _('Duplicate the component, without its name and description') }}" aria-label="{{ _('Duplicate the component') }}" hidden>content_copy</button>{% endif %}
 {%- if kind != 'activities' %} <button type="button" class="add small quiet confirm material-symbols-outlined" title="{{ _('Add a component below') }}" aria-label="{{ _('Add a component below') }}" hidden>add</button>{% endif %}
 {#- Browsers may not show the title of a disabled button: its span shows it #}
 {%- if grades %} <span class="remove_lock" title="{{ _('The component has grades: it cannot be removed.') }}" data-locked><button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('The component has grades: it cannot be removed.') }}" aria-label="{{ _('Remove the component') }}" data-graded disabled hidden>remove</button></span>{{ row.component_id() }}
@@ -124,6 +127,17 @@
             </tr>
 {%- endmacro %}
 
+{#- The legend of a fieldset (kind: scheme, rubric, or scale): its title, which collapses it and
+    tells in its own title the rows that use it, and the icons of Copy (copy_title), if any, and of
+    Remove (remove_title) for a new one, if any. untitled is the title without name nor uses of the
+    scheme of the section, for the script #}
+{%- macro item_legend(fieldset, kind, copy_title=none, remove_title=none, untitled=none) %}
+{%- set uses = fieldset.parents|select|join(', ') %}
+            <legend><button type="button" class="toggle" aria-expanded="{{ 'false' if fieldset.builtin else 'true' }}"{% if uses %} title="{{ _('Used by: %(names)s', names=uses) }}"{% endif %}><span class="title"{% if untitled %} data-untitled="{{ untitled }}"{% endif %}>{{ fieldset.title }}</span></button>
+{%- if copy_title %} <button type="button" class="copy small quiet neutral material-symbols-outlined" title="{{ copy_title }}" aria-label="{{ copy_title }}" hidden>content_copy</button>{% endif %}
+{%- if remove_title %} <button type="button" class="{{ 'remove_scheme' if kind == 'scheme' else 'remove_item' }} small quiet danger material-symbols-outlined" title="{{ remove_title }}" aria-label="{{ remove_title }}" hidden>delete</button>{% endif %}</legend>
+{%- endmacro %}
+
 {#- A fieldset of a scheme (SchemeFieldsets.find()): its name and description, the notes of a scheme of
     another section, read only, with Copy, and of a scheme that other sections use, and its table.
     A new nested scheme has a button that removes it #}
@@ -136,9 +150,7 @@
 {%- set description_id = 'scheme_description' if is_root else fields.description.id %}
 {%- set hint = _('Optional. With a name, the other sections of your courses may use the scheme.') %}
           <fieldset class="scheme{% if is_root %} components{% endif %}" data-ref="{{ fieldset.ref }}" data-depth="{{ fieldset.depth }}"{% if not fieldset.editable %} disabled{% endif %}>
-            <legend><span class="title">{% if is_root %}{{ _('Assessment components') }}{% else %}{{ _('Breakdown of %(component)s', component=fieldset.parents|select|join(', ') or _('a new component')) }}{% endif %}</span>
-{%- if not fieldset.editable %} <button type="button" class="copy small outline neutral" title="{{ _('Make a copy of the scheme for this section, which you may change') }}" hidden>{{ _('Copy') }}</button>{% endif %}
-{%- if not is_root and fieldset.scheme is none %} <button type="button" class="remove_scheme small outline reject" hidden>{{ _('Remove') }}</button>{% endif %}</legend>
+{{- item_legend(fieldset, 'scheme', none if fieldset.editable else _('Make a copy of the scheme for this section, which you may change'), _('Remove the scheme') if not is_root and fieldset.scheme is none else none, _('Assessment components') if is_root else none) }}
 {%- if fieldset.owner is not none %}
             <p class="owner_note">{{ _('Read only: it is the scheme of %(section)s. Copy it to change it.', section=fieldset.owner) if fieldset.owner else _('Read only: the section of this scheme was deleted. Copy it to change it.') }}</p>
 {%- endif %}
@@ -265,22 +277,14 @@
             </tr>
 {%- endmacro %}
 
-{#- The legend of a rubric or of a scale: its title, Copy for one of another section or one that
-    graded tasks already, and Remove for a new one #}
-{%- macro item_legend(fieldset, copy_title) %}
-            <legend><span class="title">{{ fieldset.title }}</span>
-{%- if not fieldset.editable or fieldset.locked %} <button type="button" class="copy small outline neutral" title="{{ copy_title }}" hidden>{{ _('Copy') }}</button>{% endif %}
-{%- if fieldset.stored is none %} <button type="button" class="remove_item small outline reject" hidden>{{ _('Remove') }}</button>{% endif %}</legend>
-{%- endmacro %}
-
 {#- A fieldset of a rubric (RubricFieldsets.find()): its name, description, and criteria in a table,
     whose weights sum 100 #}
 {%- macro rubric_fieldset(fieldset) %}
 {%- set fields = fieldset.fields %}
 {%- set locked = fieldset.locked %}
 {%- set weights = fields.criteria.entries|map(attribute='form.weight.data')|select('number')|list %}
-          <fieldset class="rubric" data-ref="{{ fieldset.ref }}"{% if not fieldset.editable %} disabled{% endif %}{% if locked %} data-locked{% endif %}>
-{{- item_legend(fieldset, _('Make a copy of the rubric for this section, which you may change')) }}
+          <fieldset class="rubric" data-ref="{{ fieldset.ref }}"{% if fieldset.builtin %} data-collapsed{% endif %}{% if not fieldset.editable %} disabled{% endif %}{% if locked %} data-locked{% endif %}>
+{{- item_legend(fieldset, 'rubric', _('Make a copy of the rubric for this section, which you may change') if not fieldset.editable or locked else none, _('Remove the rubric') if fieldset.stored is none else none) }}
 {{- item_notes(fieldset, _('Read only: it is the rubric of %(section)s. Copy it to change it.', section=fieldset.owner), _('Read only: the section of this rubric was deleted. Copy it to change it.')) }}
             {{ fields.ref(id=false) }}
 {{- item_name('rubric', fields.name, _('Name of the rubric'), _('Optional. With a name, the other sections of your courses may use the rubric.'), _('Another rubric has this name.')) }}
@@ -326,8 +330,8 @@
 {%- macro scale_fieldset(fieldset) %}
 {%- set fields = fieldset.fields %}
 {%- set locked = fieldset.locked %}
-          <fieldset class="scale" data-ref="{{ fieldset.ref }}" data-kind="{{ fields.kind() }}"{% if not fieldset.editable %} disabled{% endif %}{% if locked %} data-locked{% endif %}>
-{{- item_legend(fieldset, _('Make a copy of the scale for this section, which you may change')) }}
+          <fieldset class="scale" data-ref="{{ fieldset.ref }}" data-kind="{{ fields.kind() }}"{% if fieldset.builtin %} data-collapsed{% endif %}{% if not fieldset.editable %} disabled{% endif %}{% if locked %} data-locked{% endif %}>
+{{- item_legend(fieldset, 'scale', _('Make a copy of the scale for this section, which you may change') if not fieldset.editable or locked else none, _('Remove the scale') if fieldset.stored is none else none) }}
 {{- item_notes(fieldset, _('Read only: it is the scale of %(section)s. Copy it to change it.', section=fieldset.owner), _('Read only: the section of this scale was deleted. Copy it to change it.')) }}
             {{ fields.ref(id=false) }}
 {{- item_name('scale', fields.name, _('Name of the scale'), _('Optional. With a name, the other sections of your courses may use the scale.'), _('Another scale has this name.')) }}
@@ -401,7 +405,7 @@
           </fieldset>
         </form>
 {%- endif %}
-        <form method="post" id="assessment_form" class="assessment_form" action="{{ url_for('apply_assessment', section_id=it.section.id, _anchor='assessment') }}" data-max-components="{{ form.components.max_entries }}" data-max-breakdowns="{{ form.breakdowns.max_entries }}" data-max-rubrics="{{ form.rubrics.max_entries }}" data-max-scales="{{ form.scales.max_entries }}" data-max-criteria="{{ items.max_criteria }}" data-max-levels="{{ items.max_levels }}" data-name-url="{{ url_for('check_scheme_name', section_id=it.section.id) }}">
+        <form method="post" id="assessment_form" class="assessment_form" action="{{ url_for('apply_assessment', section_id=it.section.id, _anchor='assessment') }}" data-max-components="{{ form.components.max_entries }}" data-max-breakdowns="{{ form.breakdowns.max_entries }}" data-max-rubrics="{{ form.rubrics.max_entries }}" data-max-scales="{{ form.scales.max_entries }}" data-max-criteria="{{ items.max_criteria }}" data-max-levels="{{ items.max_levels }}" data-name-url="{{ url_for('check_scheme_name', section_id=it.section.id) }}" data-section="{{ it.section.id }}">
           {#- The form of the section has the token too, with the id of WTForms #}
           {{ form.csrf_token(id='assessment_csrf_token') }}
 {%- if previewing %}
@@ -420,13 +424,13 @@
 {{- component_row(form.blank_row(), 'tasks', '', '') }}
           </template>
           <template id="breakdown_template">
-{{- scheme_fieldset({'fields': form.blank_breakdown(), 'ref': '', 'scheme': none, 'editable': true, 'depth': 1, 'parents': [], 'users': [], 'owner': none}) }}
+{{- scheme_fieldset({'fields': form.blank_breakdown(), 'ref': '', 'scheme': none, 'editable': true, 'depth': 1, 'title': _('New scheme'), 'parents': [], 'users': [], 'owner': none}) }}
           </template>
           <template id="rubric_template">
-{{- rubric_fieldset({'fields': items.blank_rubric(), 'ref': '', 'stored': none, 'editable': true, 'locked': false, 'title': _('Rubric of %(component)s', component=_('a new component')), 'users': [], 'owner': none}) }}
+{{- rubric_fieldset({'fields': items.blank_rubric(), 'ref': '', 'stored': none, 'editable': true, 'locked': false, 'title': _('New rubric'), 'parents': [], 'users': [], 'owner': none}) }}
           </template>
           <template id="scale_template">
-{{- scale_fieldset({'fields': items.blank_scale(), 'ref': '', 'stored': none, 'editable': true, 'locked': false, 'title': _('Scale of %(criterion)s', criterion=_('a new criterion')), 'users': [], 'owner': none}) }}
+{{- scale_fieldset({'fields': items.blank_scale(), 'ref': '', 'stored': none, 'editable': true, 'locked': false, 'title': _('New scale'), 'parents': [], 'users': [], 'owner': none}) }}
           </template>
           <template id="criterion_template">
 {{- criterion_row(items.blank_criterion(), '', false) }}

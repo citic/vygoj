@@ -1,26 +1,29 @@
 // Form of the assessment schemes of a section (section_assessment.html), in the Assessment tab of
-// its page: a fieldset for the scheme of the section and one for each nested
-// scheme of its tree (data-ref: s and the id of a stored scheme, or n and a number for a new one,
-// n0 for a copy of the scheme of the section). The (+) of a row adds a component of tasks below
-// it, copied from the template of the rows, and the (−) of a component that the professor added
-// removes it, up to the maximum of components of a scheme (data-max-components), and keeping one
-// in a nested scheme; the fields are named by the positions of their schemes and rows
+// its page: a fieldset for the scheme of the section and one for each nested scheme of its tree
+// (data-ref: s and the id of a stored scheme, or n and a number for a new one, n0 for a copy of the
+// scheme of the section). The (+) of a row adds a component of tasks below it, copied from the
+// template of the rows, the duplicate button of a component that the professor added, a copy of it
+// without its name and description, and the (−) of a component that the professor added removes it,
+// up to the maximum of components of a scheme (data-max-components), and keeping one in a nested
+// scheme; the fields are named by the positions of their schemes and rows
 // (breakdowns-N-components-M-weight, components-M-weight in the scheme of the section), so they
 // follow the order of the page. The breakdown of a component is the score of each task (its direct
 // grade), a scale of levels or a rubric (rubric-fieldsets.js, whose fieldsets follow the ones of
 // the schemes), or a scheme, whose number of tasks is the one of its tree; Create a scheme adds a
-// new nested scheme
-// after the other ones, copied from its template, up to data-max-breakdowns. The schemes of other
-// sections are read only (disabled), and Copy makes them a new scheme of the section, which takes
-// their place in the components that the professor may change. The name of a scheme, rubric, or
-// scale is checked while the professor types it (data-name-url). The total row of each scheme
-// sums its tasks and its weights, which are invalid while they do not sum 100, a component counts
-// at most its tasks, and one without tasks weighs nothing. The breakdown of the concepts is a
-// rubric, the one of VygOJ by default (data-default). Apply is enabled while the form is valid and
-// changed. The server checks every field again, and the tree
+// new nested scheme after the other ones, copied from its template, up to data-max-breakdowns. The
+// schemes of other sections are read only (disabled), and Copy makes them a new scheme of the
+// section, which takes their place in the components that the professor may change. The name of a
+// scheme, rubric, or scale is checked while the professor types it (data-name-url). The total row
+// of each scheme sums its tasks and its weights, which are invalid while they do not sum 100, a
+// component counts at most its tasks, and one without tasks weighs nothing. The breakdown of the
+// concepts is a rubric, the one of VygOJ by default (data-default). Apply is enabled while the form
+// is valid and changed. The fieldsets are titled by their type and name, and collapse
+// (fieldset-toggles.js). The server checks every field again, and the tree
 import _ from '../i18n.js';
+import FieldsetToggles, { setExpanded } from './fieldset-toggles.js';
 import {
-  NAMED, addOptions, copyOf, editable, integerOf, labelOptions, rename, showSum,
+  NAMED, addOptions, copyOf, editable, integerOf, labelOptions, rename, showSum, showTitle,
+  titleName,
 } from './form-tables.js';
 import RubricFieldsets from './rubric-fieldsets.js';
 
@@ -92,6 +95,8 @@ class AssessmentFormManager {
     this.form.addEventListener('input', ({ target }) => this.typed(target));
     this.form.addEventListener('change', ({ target }) => this.changed(target));
     this.rubrics = new RubricFieldsets(form, this);
+    // eslint-disable-next-line no-new -- it lives in the listener of the form
+    new FieldsetToggles(form);
     this.renumber();
     this.update();
     this.initialValues = this.values();
@@ -125,7 +130,8 @@ class AssessmentFormManager {
       this.rowTemplate.content.querySelector('td.breakdown select')];
   }
 
-  // The (+) of a row adds a component of tasks below it, with its name focused, the (−) of a
+  // The (+) of a row adds a component of tasks below it, with its name focused, the duplicate
+  // button of a component that the professor added, a copy of it, and the (−) of such a
   // component that the professor added removes it, focusing the row that takes its place, Copy
   // makes the scheme of another section a new one, and Remove removes a new nested scheme
   clicked({ target }) {
@@ -137,6 +143,8 @@ class AssessmentFormManager {
     const row = button.closest('tr');
     if (button.classList.contains('add')) {
       this.addRow(fieldset, row);
+    } else if (button.classList.contains('duplicate')) {
+      this.duplicateRow(fieldset, row);
     } else if (button.classList.contains('remove')) {
       const next = row.nextElementSibling ?? row.previousElementSibling;
       row.remove();
@@ -153,10 +161,11 @@ class AssessmentFormManager {
     this.update();
   }
 
-  // Adds a component of tasks below the row, if the scheme has room for it
+  // Adds a component of tasks below the row, if the scheme has room for it. Returns its row, or
+  // null
   addRow(fieldset, row) {
     if (AssessmentFormManager.rows(fieldset).length >= this.maxComponents) {
-      return;
+      return null;
     }
     const added = copyOf(this.rowTemplate);
     added.querySelector(`td.breakdown option[value="${CSS.escape(fieldset.dataset.ref)}"]`)
@@ -164,6 +173,23 @@ class AssessmentFormManager {
     row.after(added);
     this.renumber();
     added.querySelector('.name input').focus();
+    return added;
+  }
+
+  // Adds a copy of the component below its row, a new one with its number of tasks, the ones that
+  // count, its breakdown, and its weight, but without its name and description. A scheme breaks
+  // down only one component, so the copy of its component takes only the weight
+  duplicateRow(fieldset, row) {
+    const added = this.addRow(fieldset, row);
+    if (!added) {
+      return;
+    }
+    const scheme = SCHEME_REF.test(row.querySelector('td.breakdown select').value);
+    const cells = scheme ? ['weight'] : ['task_count', 'counted', 'breakdown', 'weight'];
+    cells.map((name) => `td.${name} :is(input, select)`).forEach((selector) => {
+      added.querySelector(selector).value = row.querySelector(selector).value;
+    });
+    this.updateLabels();
   }
 
   // A breakdown that chose Create a scheme makes a new one; a name of a scheme is checked, and the
@@ -246,6 +272,7 @@ class AssessmentFormManager {
     }
     const ref = root ? NEW_ROOT : `n${this.newSchemes}`;
     fieldset.disabled = false;
+    setExpanded(fieldset, true);
     fieldset.dataset.ref = ref;
     fieldset.querySelector('input[name$="ref"]').value = ref;
     const name = fieldset.querySelector('.scheme_name input');
@@ -297,7 +324,9 @@ class AssessmentFormManager {
         rename([...row.querySelectorAll(NAMED)], ROW_PREFIX, `${prefix}components-${position}-`);
       });
       const full = rows.length >= this.maxComponents;
-      fieldset.querySelectorAll('tbody button.add').forEach((button) => { button.disabled = full; });
+      fieldset.querySelectorAll('tbody :is(button.add, button.duplicate)').forEach((button) => {
+        button.disabled = full;
+      });
       // A nested scheme keeps a component
       fieldset.querySelectorAll('tbody button.remove:not([data-graded])').forEach((button) => {
         button.disabled = nested && rows.length <= 1;
@@ -306,19 +335,23 @@ class AssessmentFormManager {
     this.rubrics?.renumber();
   }
 
-  // The name of each nested scheme, or else the names of the components that it breaks down,
-  // labels its fieldset and its options in the breakdowns
+  // The type and the name of each scheme title its fieldset, or else, in a nested one, the
+  // component that it breaks down, a title that labels its options in the breakdowns then
   updateLabels() {
-    this.fieldsets().slice(1).forEach((fieldset) => {
+    const [root, ...nested] = this.fieldsets();
+    const rootName = root.querySelector('.scheme_name input').value.trim();
+    showTitle(root, rootName ? _('Scheme of %(name)s', { name: rootName })
+      : root.querySelector('legend .title').dataset.untitled);
+    nested.forEach((fieldset) => {
       const { ref } = fieldset.dataset;
       const parents = this.selects().filter((select) => select.value === ref)
         .map((select) => select.closest('tr')?.querySelector('td.name input')?.value.trim())
         .filter(Boolean);
-      const component = parents.join(', ') || _('a new component');
-      const title = _('Breakdown of %(component)s', { component });
-      fieldset.querySelector('legend .title').textContent = title;
-      const label = fieldset.querySelector('.scheme_name input').value.trim() || title;
-      labelOptions(this.selects(), ref, label);
+      const ownName = fieldset.querySelector('.scheme_name input').value.trim();
+      const name = titleName(ownName, parents);
+      const title = name ? _('Scheme of %(name)s', { name }) : _('New scheme');
+      showTitle(fieldset, title, parents);
+      labelOptions(this.selects(), ref, ownName || title);
     });
     this.rubrics.updateLabels();
   }

@@ -486,7 +486,8 @@ def test_scale_of_a_component(teaching_section, log_events):
     assert re.search(r'<optgroup label="?Assessment schemes"? class="?schemes"?>', text)
     assert 'Nested schemes' not in text
     assert re.search(rf'<fieldset class="?scale"? data-ref="?l{scale[0]}"? data-kind="?discrete"?>'
-        r'\s*<legend><span class="?title"?>Scale of Labs</span>', text)
+        r'\s*<legend><button [^>]*title="?Used by: Labs"?><span class="?title"?>Scale of Help'
+        r'</span></button>', text)
 
 @pytest.mark.parametrize('fields, error', [
     ({ 'components-2-breakdown': 'l999999' }, 'Choose a breakdown of the list.'),

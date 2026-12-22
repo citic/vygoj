@@ -27,44 +27,45 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of the page of a section), and `weightedProgress()`, the progress weighed by the points of the
   materials, for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
-  new section), `assessment.js`, the form of its assessment schemes (`section_assessment.html`),
-  a fieldset for the scheme of the section and one for each nested scheme of its tree: the (+)
-  and (−) buttons of the rows of their components, which it numbers and whose fields it names by
-  the positions of their schemes and rows, the breakdown of each component, whose _Create a
-  scheme_ adds a new nested scheme at the end (_Remove_ removes it), and whose scheme gives the
-  component the tasks of its tree, read only, the names of the schemes, checked while the
-  professor types them (`data-name-url`), the schemes of other sections, read only, with _Copy_,
-  which makes them schemes of the section, and the list of the schemes with a name, which shows
-  the chosen one, and whose _Apply_ asks first, the sums of the tasks and of the weights of each
-  scheme, invalid while the weights are not 100 (`setCustomValidity()`), the rubric of the
+  new section), `assessment.js`, the form of its assessment schemes (`section_assessment.html`), a
+  fieldset for the scheme of the section and one for each nested scheme of its tree: the (+) and (−)
+  buttons of the rows of their components, and the one that duplicates a row, which it numbers and
+  whose fields it names by the positions of their schemes and rows, the breakdown of each component,
+  whose _Create a scheme_ adds a new nested scheme at the end (_Remove_ removes it), and whose
+  scheme gives the component the tasks of its tree, read only, the names of the schemes, checked
+  while the professor types them (`data-name-url`), the schemes of other sections, read only, with
+  _Copy_, which makes them schemes of the section, and the list of the schemes with a name, which
+  shows the chosen one, and whose _Apply_ asks first, the sums of the tasks and of the weights of
+  each scheme, invalid while the weights are not 100 (`setCustomValidity()`), the rubric of the
   concepts, the one of VygOJ again when theirs is removed (`data-default`), the (−) and the
   breakdowns of the components with grades disabled, with a title that tells why in their span or
   cell (`data-locked`), and the least numbers of tasks and of the ones that count that keep their
   grades (`min`), and _Apply_ enabled while the form is valid and changed; `rubric-fieldsets.js`
-  (`RubricFieldsets`), the fieldsets of the rubrics and of the scales of levels of that form,
-  after the schemes: the (+) and (−) of the rows of their criteria and levels, which it numbers
-  and names by the positions of their fieldsets and rows, _Create a rubric_ of a breakdown and
-  _Create a scale_ of a breakdown or of a criterion, which add a new one (_Remove_ removes it),
-  titled by the components or criteria that choose it, the kind of each scale (`data-kind`,
-  continuous while its _Continuous scale_ box is checked), the sums of the weights of the
-  criteria, the least value of each level (`min`), and _Copy_ of the ones of other sections and
+  (`RubricFieldsets`), the fieldsets of the rubrics and of the scales of levels of that form, after
+  the schemes: the (+) and (−) of the rows of their criteria and levels, which it numbers and names
+  by the positions of their fieldsets and rows, _Create a rubric_ of a breakdown and _Create a
+  scale_ of a breakdown or of a criterion, which add a new one (_Remove_ removes it), titled by its
+  type and name, or by the first row that chooses it (`titleName()`), the kind of each scale
+  (`data-kind`, continuous while its _Continuous scale_ box is checked), the sums of the weights of
+  the criteria, the least value of each level (`min`), and _Copy_ of the ones of other sections and
   of the ones that graded tasks or concepts (`data-locked`), and of the ones of VygOJ, which adds an
-  editable copy after them; `form-tables.js`, the helpers of the tables of both (renaming the
-  fields, the options of the selects, and the sums of the weights, `showSum()`, whose last field is
-  invalid while they are not 100, after the own error of each field); `section-page.js`, its tabs
-  (Activities, Concepts, Others, Settings, and Assessment, chosen by the fragment of the URL), and
-  `progress-table.js` (`ProgressTable`), the table of the progress of its students in the
-  activities, in the concepts, or in the tasks of the components of tasks of its scheme (`KINDS`,
-  by the `data-kind` of the table), which the professor transposes, resizes, and filters, and
-  which scrolls sideways in its frame while it is wider than the page; the grades of problems and
-  pages are links to the review of their student, the achievements of the concepts to their rows
-  in the pages of the students (`#concept=<code>`), whose empty cells draw (+) under the pointer,
-  which opens a new assessment and goes there, the scores of the tasks to their rows there
-  (`#task=<component id>.<number>`), the grade of a component averages the best tasks that count
-  of each student, with the others crossed out (`data-dropped`), or weighs the grades of the
-  components of the scheme that breaks it down (`gradeOf()`), and the names of the students are
-  links to their pages (see "Page of a section" and "Review of a student" in
-  `design/readme.adoc`).
+  editable copy after them; `fieldset-toggles.js` (`FieldsetToggles`), the titles of the fieldsets
+  of that form, which collapse them (`data-collapsed`), with their states in `localStorage`;
+  `form-tables.js`, the helpers of the tables of both (renaming the fields, the options of the
+  selects, and the sums of the weights, `showSum()`, whose last field is invalid while they are not
+  100, after the own error of each field); `section-page.js`, its tabs (Activities, Concepts,
+  Others, Settings, and Assessment, chosen by the fragment of the URL), and `progress-table.js`
+  (`ProgressTable`), the table of the progress of its students in the activities, in the concepts,
+  or in the tasks of the components of tasks of its scheme (`KINDS`, by the `data-kind` of the
+  table), which the professor transposes, resizes, and filters, and which scrolls sideways in its
+  frame while it is wider than the page; the grades of problems and pages are links to the review of
+  their student, the achievements of the concepts to their rows in the pages of the students
+  (`#concept=<code>`), whose empty cells draw (+) under the pointer, which opens a new assessment
+  and goes there, the scores of the tasks to their rows there (`#task=<component id>.<number>`), the
+  grade of a component averages the best tasks that count of each student, with the others crossed
+  out (`data-dropped`), or weighs the grades of the components of the scheme that breaks it down
+  (`gradeOf()`), and the names of the students are links to their pages (see "Page of a section" and
+  "Review of a student" in `design/readme.adoc`).
   `student-concepts.js` (`EditableConceptTable`, which extends `ConceptTable` of
   `js/concept-table.js`) is the table of the concepts of the page of a student
   (`section_student.html`): its values, checked with the ones of the scale of their criterion

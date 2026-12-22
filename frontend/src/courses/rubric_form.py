@@ -389,7 +389,8 @@ class RubricFieldsets:
                 fieldset['fields'] = stored_fields(model, stored,
                     f'{field_list.name}-{len(editable) + index}-')
             fieldset['locked'] = stored is not None and stored.id in used
-            fieldset['title'] = fieldset_title(fieldset['parents'], model)
+            fieldset['title'] = fieldset_title('rubric' if model is Rubric else 'scale',
+                fieldset['fields'].name.data, fieldset['parents'])
             fieldset['builtin'] = stored is not None and stored.is_builtin()
             fieldset.update(self.users_of(model, stored))
         return fieldsets
@@ -497,11 +498,16 @@ def stored_fields(model, stored, prefix: str) -> RubricForm | ScaleForm:
         return RubricForm(formdata=None, data=rubric_data(stored), prefix=prefix)
     return ScaleForm(formdata=None, data=scale_data(stored), prefix=prefix)
 
-def fieldset_title(parents: list, model) -> str:
-    """ Return the title of the fieldset of a rubric or of a scale of the page, with the names of
-    the components or criteria that choose it (parents), which labels its option too while it has
-    no name """
-    names = ', '.join(name for name in parents if name)
-    if model is Rubric:
-        return gettext('Rubric of %(component)s', component=names or gettext('a new component'))
-    return gettext('Scale of %(names)s', names=names) if names else gettext('New scale')
+def fieldset_title(kind: str, name: str | None, parents: list) -> str:
+    """ Return the title of the fieldset of a nested scheme, rubric, or scale (kind) of the page:
+    its type and its name, or, while it has none, the name of the first component or criterion that
+    chooses it (parents) and how many more do, which labels its option too, so the title is short
+    however many use it. rubric-fieldsets.js and assessment.js write the same titles """
+    names = [parent for parent in parents if parent]
+    if not name and names:
+        name = names[0] if len(names) == 1 else f'{names[0]} +{len(names) - 1}'
+    if kind == 'scheme':
+        return gettext('Scheme of %(name)s', name=name) if name else gettext('New scheme')
+    if kind == 'rubric':
+        return gettext('Rubric of %(name)s', name=name) if name else gettext('New rubric')
+    return gettext('Scale of %(name)s', name=name) if name else gettext('New scale')

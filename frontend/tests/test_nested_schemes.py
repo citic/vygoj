@@ -85,7 +85,8 @@ def test_nested_scheme(teaching_section, log_events):
     assert [values['name'] for values in after] == ['Progra2-27a', 'P2pr27a']
     page = check_page(client, f'/section/{section_id}').text
     assert re.search(rf'<fieldset class="?scheme"? data-ref="?s{nested[0]}"? data-depth="?1"?>'
-        r'\s*<legend><span class="?title"?>Breakdown of Projects</span>', page)
+        r'\s*<legend><button [^>]*title="?Used by: Projects"?><span class="?title"?>Scheme of '
+        r'[^<]+</span></button>', page)
     assert re.search(r'name="?breakdowns-0-name"?[^>]*value="?P2pr27a"?', page)
     assert re.search(rf'<option value="?s{nested[0]}"? data-task-total="?2"? selected>P2pr27a',
         page)
@@ -300,7 +301,7 @@ def test_schemes_of_other_sections(shared_scheme, log_events):
     assert re.search(rf'<fieldset class="?scheme components"? data-ref="?s{root}"? '
         r'data-depth="?0"? disabled>', page)
     assert 'Read only: it is the scheme of CI0112, section 001. Copy it to change it.' in page
-    assert re.search(r'class="?copy small outline neutral', page)
+    assert re.search(r'class="?copy small quiet neutral', page)
     page = client.get(f'/section/{first}').text
     assert 'Other sections use it, so its changes apply to them too: CI0112, section 002.' in page
     # The section that owns it changes it, also for the other one

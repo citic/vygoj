@@ -662,10 +662,6 @@ msgstr "Backends"
 msgid "Breakdown"
 msgstr "Desglose"
 
-#, python-format
-msgid "Breakdown of %(component)s"
-msgstr "Desglose de %(component)s"
-
 msgid "Browser"
 msgstr "Navegador"
 
@@ -1086,6 +1082,12 @@ msgstr "Arrastre para cambiar el ancho de las columnas"
 
 msgid "Drag to resize the panel"
 msgstr "Arrastre para cambiar el tamaño del panel"
+
+msgid "Duplicate the component"
+msgstr "Duplicar el rubro"
+
+msgid "Duplicate the component, without its name and description"
+msgstr "Duplicar el rubro, sin su nombre ni su descripción"
 
 msgid "Duration"
 msgstr "Duración"
@@ -1722,8 +1724,14 @@ msgstr "Nuevo nombre de %(file)s"
 msgid "New password"
 msgstr "Nueva contraseña"
 
+msgid "New rubric"
+msgstr "Rúbrica nueva"
+
 msgid "New scale"
 msgstr "Escala nueva"
+
+msgid "New scheme"
+msgstr "Esquema nuevo"
 
 msgid "Next"
 msgstr "Siguiente"
@@ -2141,9 +2149,6 @@ msgstr "Regular (mediado con lecciones con docente)"
 msgid "Rejected"
 msgstr "Rechazado"
 
-msgid "Remove"
-msgstr "Quitar"
-
 msgid "Remove the component"
 msgstr "Quitar el rubro"
 
@@ -2155,6 +2160,15 @@ msgstr "Quitar el nivel"
 
 msgid "Remove the password"
 msgstr "Quitar la contraseña"
+
+msgid "Remove the rubric"
+msgstr "Quitar la rúbrica"
+
+msgid "Remove the scale"
+msgstr "Quitar la escala"
+
+msgid "Remove the scheme"
+msgstr "Quitar el esquema"
 
 #, python-format
 msgid ""
@@ -2221,8 +2235,8 @@ msgid "Rubric"
 msgstr "Rúbrica"
 
 #, python-format
-msgid "Rubric of %(component)s"
-msgstr "Rúbrica de %(component)s"
+msgid "Rubric of %(name)s"
+msgstr "Rúbrica de %(name)s"
 
 #, python-format
 msgid "Rubric: %(name)s"
@@ -2289,12 +2303,8 @@ msgid "Scale %(number)d"
 msgstr "Escala %(number)d"
 
 #, python-format
-msgid "Scale of %(criterion)s"
-msgstr "Escala de %(criterion)s"
-
-#, python-format
-msgid "Scale of %(names)s"
-msgstr "Escala de %(names)s"
+msgid "Scale of %(name)s"
+msgstr "Escala de %(name)s"
 
 #, python-format
 msgid "Scale: %(name)s"
@@ -2302,6 +2312,10 @@ msgstr "Escala: %(name)s"
 
 msgid "Scheme"
 msgstr "Esquema"
+
+#, python-format
+msgid "Scheme of %(name)s"
+msgstr "Esquema de %(name)s"
 
 #, python-format
 msgid "Schemes nest at most %(levels)d levels below the scheme of the section."
@@ -3803,6 +3817,10 @@ msgid "Use up to 32 lowercase letters, digits, and hyphens"
 msgstr "Use hasta 32 letras minúsculas, dígitos y guiones"
 
 #, python-format
+msgid "Used by: %(names)s"
+msgstr "Se usa en: %(names)s"
+
+#, python-format
 msgid "User %(id)d: %(username)s"
 msgstr "Usuario %(id)d: %(username)s"
 
@@ -4206,12 +4224,6 @@ msgid ""
 msgstr ""
 "una lista de hasta 32 textos, o una por idioma, p. ej. {es: [Bucle], en: "
 "[Iteration]}"
-
-msgid "a new component"
-msgstr "un rubro nuevo"
-
-msgid "a new criterion"
-msgstr "un criterio nuevo"
 
 msgid "a number"
 msgstr "un número"
@@ -5272,4 +5284,25 @@ msgstr ""
 
 #~ msgid "Mastery of concepts"
 #~ msgstr "Dominio de los conceptos"
+
+#~ msgid "Breakdown of %(component)s"
+#~ msgstr "Desglose de %(component)s"
+
+#~ msgid "Remove"
+#~ msgstr "Quitar"
+
+#~ msgid "Rubric of %(component)s"
+#~ msgstr "Rúbrica de %(component)s"
+
+#~ msgid "Scale of %(criterion)s"
+#~ msgstr "Escala de %(criterion)s"
+
+#~ msgid "Scale of %(names)s"
+#~ msgstr "Escala de %(names)s"
+
+#~ msgid "a new component"
+#~ msgstr "un rubro nuevo"
+
+#~ msgid "a new criterion"
+#~ msgstr "un criterio nuevo"
 

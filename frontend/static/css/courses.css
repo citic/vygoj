@@ -1830,7 +1830,8 @@
 /* Form of the assessment schemes of a section (section_assessment.html), in the Assessment tab of
    its page: a fieldset for each scheme, with its name, whose hint turns into its error while
    another scheme has it, its description, the notes of a scheme of another section or that other
-   sections use, Copy and Remove in its legend, and its components in a table that scrolls sideways
+   sections use, the button that collapses it (its title) and the icons of Copy and Remove in its
+   legend, and its components in a table that scrolls sideways
    in its frame while it is wider than the page, with fields as wide as their columns, the buttons
    that add and remove components beside the number of each row, and the totals in its footer, the
    one of the weights red while it is not 100, and the minutes that close an assessment of a
@@ -1876,14 +1877,56 @@
     }
   }
 
-  & > :is(.scheme, .rubric, .scale) > legend > :is(.copy, .remove_scheme, .remove_item) {
-    margin-inline-start: 0.5rem;
-    vertical-align: middle;
+  /* The legend is as wide as the fieldset, with its title at the start and its icons at the end,
+     and a line between them that continues the border of the fieldset, which the legend hides */
+  & > :is(.scheme, .rubric, .scale) > legend {
+    display: flex;
+    box-sizing: border-box;
+    gap: 0.5rem;
+    align-items: center;
+    width: 100%;
+
+    &::before {
+      content: '';
+      flex: 1;
+      order: 1;
+      border-top: 1px solid var(--card-border);
+    }
+
+    & > :is(.copy, .remove_scheme, .remove_item) {
+      order: 2;
+      font-size: 1.25rem;
+    }
+
+    & > .toggle,
+    & > .toggle:hover {
+      all: unset;
+      min-width: 0;
+      cursor: pointer;
+      overflow-wrap: anywhere;
+    }
+
+    & > .toggle:focus-visible {
+      outline: 2px solid var(--bg-color);
+    }
+
+    /* Triangle of the site (site.css) in a box of fixed size, as the sections of a course */
+    & > .toggle::before {
+      content: '';
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      font-size: var(--arrow-size);
+      vertical-align: middle;
+      background-color: gray;
+      mask: var(--arrow-expanded) center / contain no-repeat;
+    }
+
+    & > .toggle[aria-expanded="false"]::before {
+      mask-image: var(--arrow-collapsed);
+    }
   }
 
-  & > :is(.scheme, .rubric, .scale) > legend > :is(.copy, .remove_scheme, .remove_item)[hidden] {
-    display: none;
-  }
 
   & > :is(.scheme, .rubric, .scale) > :is(.owner_note, .users_note, .locked_note) {
     margin: 0 0 0.75rem;
@@ -1923,6 +1966,35 @@
   & > :is(.scheme, .rubric, .scale) > :is(.scheme_name, .rubric_name, .scale_name)
     .name_hint[data-status="invalid"] {
     color: var(--error-text);
+  }
+
+  /* A collapsed fieldset is a bar with only its legend, inside its border (browsers draw a legend
+     that floats as any other child), which warns while a field that it hides is not valid, since
+     Apply is disabled then */
+  & > :is(.scheme, .rubric, .scale)[data-collapsed] {
+    margin-block: 0.75rem;
+    padding-block: 0.25rem;
+
+    & > legend {
+      float: inline-start;
+      min-height: 1.75rem;
+
+      &::before {
+        border-top-color: transparent;
+      }
+    }
+
+    & > :not(legend) {
+      display: none;
+    }
+
+    &:invalid > legend .title {
+      color: var(--error-text);
+
+      &::after {
+        content: ' \26A0';
+      }
+    }
   }
 
   /* The header of the values of the levels: minimums in a continuous scale */
@@ -1966,14 +2038,14 @@
       white-space: nowrap;
     }
 
-    & .number :is(.add, .remove) {
+    & .number :is(.duplicate, .add, .remove) {
       min-width: 0;
       padding: 0;
       font-size: 1.25rem;
       vertical-align: middle;
     }
 
-    & .number :is(.add, .remove)[hidden] {
+    & .number :is(.duplicate, .add, .remove)[hidden] {
       display: none;
     }
 

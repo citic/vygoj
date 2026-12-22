@@ -607,7 +607,7 @@ def test_sections_of_courses_without_concepts(teaching, course_repo):
         ('activities', 100), ('concepts', 0)]
     page = teaching.get(f'/section/{section_id}').text
     assert not re.search(r'name="?(lock_minutes|components-1-breakdown)', page)
-    assert 'Rubric of Concepts' not in page
+    assert 'Rubric of Dynamic assessment' not in page
     assert re.search(r'name="?components-0-weight', page)
     response = teaching.post(f'/section/{section_id}/assessment', data={ 'name': 'Course',
         'components-0-weight': '100', 'components-1-weight': '0' })

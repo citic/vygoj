@@ -10,7 +10,6 @@ shows its criteria read only, with Copy. In the Others tab of the page of a stud
 professor chooses the level of each criterion of a task, or of the scale of the task, and the
 score follows; a continuous scale opens the field of the value in the range of the level, which
 is not saved while it is out of that range. The server side is in test_rubrics.py """
-import pytest
 from playwright.sync_api import Locator, Page, expect
 
 import conftest
@@ -20,16 +19,6 @@ from test_rubrics import (BANDS, CONTINUOUS, add_rubric_component, add_scale_com
 from browser.helpers import log_in
 
 app = conftest.app
-
-@pytest.fixture(name='assessment')
-def fixture_assessment(page: Page, professor, course_repo) -> tuple:
-    """ The Assessment tab of the page of a section of the sample course, opened by its professor.
-    Return the form of the schemes and the id of the section """
-    assert course_repo
-    section_id = support.add_section(app)
-    log_in(page, professor)
-    page.goto(f'/section/{section_id}#assessment')
-    return page.locator('#assessment_form'), section_id
 
 def fill_row(row: Locator, **fields):
     """ Fill the fields of a row of a table ({class of its cell: value}) """
@@ -51,6 +40,8 @@ def test_create_a_rubric_and_a_scale(page: Page, assessment):
     expect(page.locator('#rubrics-1-name')).to_be_focused()
     page.fill('#rubrics-1-name', 'Lab rubric')
     expect(page.locator('#components-2-breakdown option[value="rn1"]')).to_have_text('Lab rubric')
+    # Its name titles it once it has one
+    expect(rubric.locator('legend .title')).to_have_text('Rubric of Lab rubric')
     criteria = rubric.locator('tbody tr')
     fill_row(criteria.nth(0), name='Explains', weight=40)
     criteria.nth(0).locator('button.add').click()
@@ -72,7 +63,8 @@ def test_create_a_rubric_and_a_scale(page: Page, assessment):
     levels.nth(1).locator('button.add').click()
     fill_row(levels.nth(2), name='Without help', value=2)
     page.select_option('#rubrics-1-criteria-1-scale', 'ln1')
-    expect(scale.locator('legend .title')).to_have_text('Scale of Explains, Applies')
+    expect(scale.locator('legend .title')).to_have_text('Scale of Help')
+    expect(scale.locator('legend .toggle')).to_have_attribute('title', 'Used by: Explains, Applies')
     page.fill('#components-0-weight', '30')
     page.fill('#components-1-weight', '50')
     page.fill('#components-2-weight', '20')
@@ -88,7 +80,7 @@ def test_create_a_rubric_and_a_scale(page: Page, assessment):
     assert scales == [(scale_id, 'Help', 'discrete', [('Not yet', 0), ('Much help', 1),
         ('Without help', 2)])]
     expect(page.locator(f'fieldset.rubric[data-ref="r{stored[0]}"] legend .title')).to_have_text(
-        'Rubric of Labs')
+        'Rubric of Lab rubric')
 
 def test_create_a_scale_in_a_breakdown(page: Page, assessment):
     """ Create a scale in the breakdown of a component adds a scale at the end, titled by the
@@ -155,6 +147,13 @@ def test_copy_of_the_rubric_of_the_concepts(page: Page, assessment):
     expect(select).to_have_value('rn1')
     rubric = form.locator('fieldset.rubric[data-ref="rn1"]')
     expect(rubric.locator('legend .title')).to_have_text('Rubric of Concepts')
+    # The one of VygOJ is collapsed, and its copy is not
+    expect(rubric.locator('table')).to_be_visible()
+    # Without name, the first use titles the scale, and how many more
+    rubric.locator('tbody select').nth(0).select_option('new_scale')
+    rubric.locator('tbody select').nth(1).select_option('ln1')
+    expect(form.locator('fieldset.scale[data-ref="ln1"] legend .title')).to_have_text(
+        'Scale of Explains +1')
     rubric.locator('legend .remove_item').click()
     expect(select).to_have_value(builtin)
 
