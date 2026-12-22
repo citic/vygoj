@@ -1,6 +1,70 @@
 @import url('site.css');
 @import url('form.css');
 
+/* The separator at an edge of the header of a column, its end or its start (data-edge), which the
+   pointer drags and the arrows move (column-resizer.js), marked while it is under the pointer,
+   focused, or dragged. Its header has a position (sticky or relative) */
+.resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 0.375rem;
+  cursor: col-resize;
+  touch-action: none;
+
+  &[data-edge="start"] {
+    inset-inline: 0 auto;
+  }
+
+  &:is(:hover, :focus-visible, [data-dragging]) {
+    outline: none;
+    background-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+}
+
+/* The menu that hides and shows the columns of the table below a search (column_menu of
+   macros.html, table-columns.js), at the start of its line: a button, and the boxes of the columns
+   in a card over the table */
+.column_menu {
+  position: relative;
+
+  & > button {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  & > .columns {
+    position: absolute;
+    top: 100%;
+    inset-inline-start: 0;
+    z-index: 10; /* Over the sticky headers of the tables */
+    margin: 0.25rem 0 0;
+    padding: 0.25rem;
+    border: 1px solid var(--card-border);
+    border-radius: 0.5rem;
+    background-color: Canvas;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+    list-style: none;
+    white-space: nowrap;
+  }
+
+  & li:hover {
+    border-radius: 0.375rem;
+    background-color: var(--card-bg);
+  }
+
+  & label {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    font-weight: normal;
+    cursor: pointer;
+  }
+}
+
 /* Links of the Administration section of the home page: tiles with an icon of the Material
    Symbols font and a caption, which look and highlight as the links to the neighbor problems at
    the end of the problem page (problems.css). They wrap on narrow screens */
@@ -551,21 +615,6 @@
     text-decoration: line-through;
   }
 
-  /* The separator at the end of a header, which the pointer drags and the arrows move, marked
-     while it is under the pointer, focused, or dragged */
-  & .resizer {
-    position: absolute;
-    inset-block: 0;
-    inset-inline-end: 0;
-    width: 0.375rem;
-    cursor: col-resize;
-    touch-action: none;
-  }
-
-  & .resizer:is(:hover, :focus-visible, [data-dragging]) {
-    outline: none;
-    background-color: color-mix(in srgb, var(--accent) 60%, transparent);
-  }
 }
 
 /* The table of the concepts (concept-table.js and student-concepts.js), in the colors of the
@@ -1382,7 +1431,8 @@
 
 /* Contents of the course: a row for each section, problem, or page, with its deadline, points,
    and progress, and the total row. course.js sets --depth and --progress, and data-graded on the
-   progress cells */
+   progress cells. The user sets the widths of the concepts and of the bar of the progress
+   (--concepts-width and --bar-width), and hides columns (table-columns.js) */
 .course .contents {
   --indent: 1.25rem;
 
@@ -1489,6 +1539,34 @@
     color: var(--grade-borderline);
   }
 
+  /* The concepts that each problem and page cites, in a column that never takes more than a share
+     of the page, whose lines wrap */
+  & th.concepts {
+    box-sizing: border-box;
+    width: min(var(--concepts-width, 17rem), 45cqw);
+  }
+
+  & td.concepts {
+    font-size: 0.85em;
+  }
+
+  /* The concepts that the concept map of the course lacks, and their warning, for the professor */
+  & .concepts .concept[data-lacking],
+  & .concept_warning {
+    color: var(--error-text);
+  }
+
+  & .concept_warning {
+    font-size: 1.3em;
+    vertical-align: -0.2em;
+    cursor: help;
+  }
+
+  /* The headers whose separators set the widths of their columns */
+  & thead :is(.concepts, .progress) {
+    position: relative;
+  }
+
   /* Deadline, points, weight, and progress columns take only the width of their contents */
   & :is(.deadline, .points, .weight, .progress) {
     width: 1%;
@@ -1518,7 +1596,7 @@
   & td.progress[data-graded="true"]::before {
     content: '';
     display: inline-block;
-    width: clamp(4rem, 12cqw, 14rem);
+    width: var(--bar-width, clamp(4rem, 12cqw, 14rem));
     height: 0.5rem;
     margin-inline-end: 0.75rem;
     border-radius: 1rem;
@@ -1569,9 +1647,16 @@
       float: none;
     }
 
-    /* The deadline column is still empty, and the weights are the least used one, so they give
-       their room to the contents */
-    & :is(.deadline, .weight) {
+    /* Without bars, there is nothing to resize in the progress */
+    & th.progress > .resizer {
+      display: none;
+    }
+
+    /* The deadline column is still empty, the weights are the least used one, and the concepts
+       the widest one, so they give their room to the contents, unless the user shows them */
+    &:not([data-shown-columns~="concepts"]) .concepts,
+    &:not([data-shown-columns~="deadline"]) .deadline,
+    &:not([data-shown-columns~="weight"]) .weight {
       display: none;
     }
   }
@@ -1803,6 +1888,17 @@
     & .student_header > .grade_components {
       justify-content: flex-end;
     }
+  }
+}
+
+/* The columns of the contents of a course that the user chose to hide (table-columns.js) */
+.course .contents[data-hidden-columns] {
+  &[data-hidden-columns~="concepts"] .concepts,
+  &[data-hidden-columns~="deadline"] .deadline,
+  &[data-hidden-columns~="points"] .points,
+  &[data-hidden-columns~="weight"] .weight,
+  &[data-hidden-columns~="progress"] .progress {
+    display: none;
   }
 }
 

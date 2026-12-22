@@ -1,9 +1,24 @@
 import '../components/tab-control.js';
 import ConceptTable, { localTime } from '../concept-table.js';
-import { fold, searchWords, setupPageFilter } from '../filter.js';
+import { fold, searchTerms, setupPageFilter } from '../filter.js';
+import _ from '../i18n.js';
 import {
   gradeLevel, gradeText, someAttempted, weightedProgress,
 } from '../progress.js';
+import TableColumns from '../table-columns.js';
+
+// Fields of the search of the contents that look only in the concepts, e.g. concept:loop, in
+// English, as the links of the concepts write them (concept_query() of
+// courses/material_concepts.py), and in the language of the page
+const CONCEPT_FIELDS = ['concept', fold(_('concept'))];
+// Milliseconds after the last change of the search until the URL keeps it: browsers limit how
+// often a page changes its URL
+const URL_DELAY = 300;
+// Bounds of the widths of the columns that the user resizes, in em: the one of the concepts, whose
+// largest one is a share of the page, as courses.css clamps it, and the bar of the progress
+const MIN_CONCEPTS_WIDTH = 5;
+const MAX_CONCEPTS_SHARE = 0.45;
+const MAX_BAR_WIDTH = 30;
 
 // Shows the progress of each problem and page as a percentage and a bar: the grade of the logged
 // user in this course, stored in the database, or 0, which is the percentage of the points of the
@@ -22,8 +37,20 @@ import {
 // has components of tasks in its assessment scheme, shows its contents in the Exercises tab, the
 // Concepts tab has the concepts of the map with the assessments of the user, read only
 // (ConceptTable of concept-table.js), and the Others tab the grades of the user in the tasks of
-// those components (task_macros.html), with their dates in the time zone of the browser
+// those components (task_macros.html), with their dates in the time zone of the browser. The
+// Concepts column has the concepts that each problem and page cites, whose links, also the ones of
+// the information of a problem in the side panel, filter the contents by a concept. The user hides
+// the columns and resizes the ones of the concepts and of the progress (TableColumns of
+// table-columns.js)
 class CourseManager {
+  // The texts of each row of the contents that the search looks in, folded: its number and title,
+  // and the code, name, and synonyms of each of its concepts, Map of HTMLTableRowElement to
+  // { title: string, concepts: string[][] }
+  static texts = new Map();
+
+  // Timer that writes the search in the URL, number
+  static urlTimer;
+
   static main() {
     const course = {
       element: document.getElementById('course_progress'),
@@ -81,7 +108,11 @@ class CourseManager {
         .forEach((target) => CourseManager.show(target, progress, attempted));
     });
     CourseManager.restore();
-    CourseManager.scrollToMaterial();
+    CourseManager.setupColumns();
+    // A search shows its first rows, not the last problem, which it may hide
+    if (CourseManager.terms().length === 0) {
+      CourseManager.scrollToMaterial();
+    }
     document.querySelector('.course .contents').addEventListener('click', CourseManager.toggle);
     document.getElementById('toggle_all').addEventListener('click', CourseManager.toggleAll);
     CourseManager.setupSearch();
@@ -94,42 +125,146 @@ class CourseManager {
     return String(Math.round(total * 100) / 100);
   }
 
-  // The filter of the contents applies while the user types (filter.js). The browser may restore
-  // the text of the search when the user goes back to the page, so the contents start filtered
+  // The menu of the columns, and the separators of the ones of the concepts and of the progress,
+  // whose bar takes the width. They are at the start of the columns: the table is as wide as the
+  // page, so the contents take the room that the others leave
+  static setupColumns() {
+    const table = document.querySelector('.course .contents');
+    const em = parseFloat(getComputedStyle(table).fontSize) || 16;
+    const resizable = {
+      progress: {
+        label: _('Width of the progress'),
+        property: '--bar-width',
+        edge: 'start',
+        min: 0,
+        max: () => MAX_BAR_WIDTH * em,
+        width: () => {
+          const cell = table.querySelector('td.progress[data-graded="true"]');
+          return cell ? parseFloat(getComputedStyle(cell, '::before').width) || 0 : 0;
+        },
+      },
+    };
+    const concepts = table.querySelector('thead .concepts');
+    if (concepts) {
+      resizable.concepts = {
+        label: _('Width of the concepts'),
+        property: '--concepts-width',
+        edge: 'start',
+        min: MIN_CONCEPTS_WIDTH * em,
+        max: () => MAX_CONCEPTS_SHARE * table.clientWidth,
+        width: () => concepts.getBoundingClientRect().width,
+      };
+    }
+    // eslint-disable-next-line no-new -- it listens to its menu and its separators
+    new TableColumns(table, document.querySelector('#contents_search .column_menu'), `${table.dataset.course}/columns`, resizable);
+  }
+
+  // The filter of the contents applies while the user types (filter.js). The server fills the
+  // search with the one of the URL, and the browser may restore its text when the user goes back
+  // to the page, so the contents start filtered. The links of the concepts of this course filter
+  // its contents without loading the page again
   static setupSearch() {
-    setupPageFilter(document.getElementById('contents_search'), CourseManager.filter);
-    if (CourseManager.words().length > 0) {
+    document.querySelectorAll('.course .contents tbody tr').forEach((row) => {
+      // The text of the name, without the information button of a problem
+      const name = row.querySelector('.name');
+      CourseManager.texts.set(row, {
+        title: fold((name.querySelector(':scope > a') ?? name).textContent),
+        concepts: [...row.querySelectorAll('.concepts .concept')].map((link) => [
+          link.dataset.concept, link.textContent, ...JSON.parse(link.dataset.synonyms ?? '[]'),
+        ].map((text) => fold(text).replaceAll('"', ''))),
+      });
+    });
+    const form = document.getElementById('contents_search');
+    setupPageFilter(form, () => {
+      CourseManager.filter();
+      CourseManager.keepUrl();
+    });
+    document.addEventListener('click', CourseManager.followConcept);
+    if (CourseManager.terms().length > 0) {
+      // The X of a search of the server shows from the start, but this search is new
+      form.querySelector('.clear').hidden = true;
       CourseManager.filter();
     }
   }
 
-  // The folded words of the search of the contents, none if there is no search
-  static words() {
-    return searchWords(document.getElementById('contents_search'));
+  // The terms of the search of the contents, none if there is no search
+  static terms() {
+    return searchTerms(document.getElementById('contents_search'), CONCEPT_FIELDS);
   }
 
-  // Shows only the rows whose number and title contain every word of the search, ignoring case and
-  // accents, with the sections that contain them, and every row of a section whose title matches.
+  // Writes the search in the URL once the user stops typing, so a reload or a link keeps it
+  static keepUrl() {
+    clearTimeout(CourseManager.urlTimer);
+    CourseManager.urlTimer = setTimeout(() => {
+      const url = new URL(window.location.href);
+      const { value } = document.querySelector('#contents_search input[type="search"]');
+      if (value.trim()) {
+        url.searchParams.set('q', value.trim());
+      } else {
+        url.searchParams.delete('q');
+      }
+      window.history.replaceState(null, '', url);
+    }, URL_DELAY);
+  }
+
+  // A click on the link of a concept of this course, in its contents or in the side panel, writes
+  // its search in the field and filters the contents, in their tab. Clicks that open the link in
+  // another tab or window stay to the browser
+  static followConcept(event) {
+    const link = event.target.closest('a.concept');
+    const url = link && new URL(link.href);
+    if (!link || url.pathname !== window.location.pathname
+      || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+      return;
+    }
+    event.preventDefault();
+    document.querySelector('.course tab-control')?.select(0);
+    const form = document.getElementById('contents_search');
+    form.querySelector('input[type="search"]').value = url.searchParams.get('q') ?? '';
+    CourseManager.filter();
+    CourseManager.keepUrl();
+    form.scrollIntoView({ block: 'nearest' });
+  }
+
+  // Returns a function that tells whether a row has a term of the search, from its concepts and
+  // the titles of the row and of the sections that contain it. A term of the field of the concepts
+  // that is a whole code, name, or synonym of a concept of the course looks for that concept, not
+  // for the others that contain it (concept:loop is not nested_loop). The other terms look in the
+  // titles too
+  static matcher() {
+    const names = new Set([...CourseManager.texts.values()]
+      .flatMap(({ concepts }) => concepts.flat()));
+    return ({ field, text }, titles, concepts) => {
+      const inConcepts = concepts.some((concept) => (field && names.has(text)
+        ? concept.includes(text) : concept.some((name) => name.includes(text))));
+      return !text || inConcepts || (!field && titles.some((title) => title.includes(text)));
+    };
+  }
+
+  // Shows only the rows that have every term of the search (matcher()), ignoring case and accents,
+  // in their number, title, or concepts, or in the titles of the sections that contain them, so a
+  // section whose title matches shows all its rows, with the sections that contain them.
   // A search starts with every section expanded, and the sections that the user collapses during
   // it hide their rows of the search, without saving it. An empty search shows the contents again
   // with the sections that the user had collapsed
   static filter() {
-    const words = CourseManager.words();
+    const terms = CourseManager.terms();
     const rows = document.querySelectorAll('.course .contents tbody tr');
     const buttons = document.querySelectorAll('[data-type="section"] button');
     // The X is shown while there is a search, so a hidden X means that this search is new
     const clearLink = document.querySelector('#contents_search .clear');
-    if (clearLink.hidden || words.length === 0) {
+    if (clearLink.hidden || terms.length === 0) {
       buttons.forEach((button) => button.setAttribute('aria-expanded', true));
     }
-    clearLink.hidden = words.length === 0;
+    clearLink.hidden = terms.length === 0;
     document.getElementById('contents_empty').hidden = true;
-    if (words.length === 0) {
+    if (terms.length === 0) {
       rows.forEach((row) => { row.hidden = false; });
       CourseManager.restore();
       return;
     }
-    // Sections that contain the current row, as { row, level, matched, inside, closed }: inside if
+    const hasTerm = CourseManager.matcher();
+    // Sections that contain the current row, as { row, level, title, inside, closed }: inside if
     // a section around it is collapsed, and closed if it is collapsed or inside
     const open = [];
     let found = false;
@@ -138,11 +273,9 @@ class CourseManager {
       while (open.at(-1)?.level >= level) {
         open.pop();
       }
-      // The text of the name, without the information button of a problem
-      const name = row.querySelector('.name');
-      const title = fold((name.querySelector(':scope > a') ?? name).textContent);
-      const matched = open.some((section) => section.matched)
-        || words.every((word) => title.includes(word));
+      const { title, concepts } = CourseManager.texts.get(row);
+      const titles = [title, ...open.map((section) => section.title)];
+      const matched = terms.every((term) => hasTerm(term, titles, concepts));
       const inside = open.at(-1)?.closed ?? false;
       row.hidden = !matched || inside;
       if (matched) {
@@ -152,7 +285,7 @@ class CourseManager {
       if (row.dataset.type === 'section') {
         const collapsed = row.querySelector('button').getAttribute('aria-expanded') === 'false';
         open.push({
-          row, level, matched, inside, closed: inside || collapsed,
+          row, level, title, inside, closed: inside || collapsed,
         });
       }
     });
@@ -167,7 +300,7 @@ class CourseManager {
       return;
     }
     const expanded = button.getAttribute('aria-expanded') === 'false';
-    if (CourseManager.words().length) {
+    if (CourseManager.terms().length) {
       // During a search, the section shows or hides only its rows of the search
       button.setAttribute('aria-expanded', expanded);
       CourseManager.filter();
@@ -182,7 +315,7 @@ class CourseManager {
   static toggleAll() {
     const buttons = document.querySelectorAll('[data-type="section"][data-level="3"] button');
     const expanded = ![...buttons].some((button) => button.getAttribute('aria-expanded') === 'true');
-    if (CourseManager.words().length) {
+    if (CourseManager.terms().length) {
       buttons.forEach((button) => button.setAttribute('aria-expanded', expanded));
       CourseManager.filter();
     } else {
@@ -315,4 +448,9 @@ class CourseManager {
 
 // The tabs start at once, so the one of the URL shows before the images of the page load
 CourseManager.setupTabs();
-window.addEventListener('load', CourseManager.main);
+// The translations that this module waits for may arrive after the page has loaded
+if (document.readyState === 'complete') {
+  CourseManager.main();
+} else {
+  window.addEventListener('load', CourseManager.main);
+}

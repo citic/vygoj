@@ -28,11 +28,11 @@ def test_grade_levels(value, level):
 def test_value_of_a_material():
     """ A material weighs its weight, or else its points, and nothing without points, whatever its
     weight; a weight of 0 leaves it out of the grade, with its points """
-    assert material_value(3.0, None) == (3, 3, False)
-    assert material_value(3, 0.5) == (3, 0.5, False)
-    assert material_value(3, 0) == (3, 0, False)
-    assert material_value(0, 5) == (0, 0, False)
-    assert material_value(-2, None) == (-2, 0, False)
+    assert material_value(3.0, None) == (3, 3, False, ())
+    assert material_value(3, 0.5) == (3, 0.5, False, ())
+    assert material_value(3, 0) == (3, 0, False, ())
+    assert material_value(0, 5) == (0, 0, False, ())
+    assert material_value(-2, None) == (-2, 0, False, ())
 
 def test_progress_of_nothing_attempted():
     """ A progress where the student attempted none of the materials that weigh something, which

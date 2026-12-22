@@ -18,7 +18,7 @@ from content.document import (FORMATS, ConversionError, convert_file, renumber_h
     take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
-from courses.concept_map import entry_concepts, join_concepts
+from courses.concept_map import entry_concepts, join_concepts, unique_concepts
 from problems.problem_config import (DEFAULT_TEST, PROBLEM_FIELDS, SOLUTION_TEST_FIELDS,
     ProblemConfig, is_valid)
 from repos.git_tree import GitTree, join_path
@@ -345,27 +345,32 @@ class ProblemLoader:
     def summary(problem: vyg.Problem, tree: GitTree = None) -> tuple:
         """ Return the points of the problem of a course, the sum of the points of its test cases,
         its weight, or None if neither its configuration file nor its entry in the catalog has
-        one, and whether it is a draft, as load() loads them, without loading it: only its
+        one, whether it is a draft, and the codes of its concepts, the ones of its entry and of
+        its configuration file, as load() loads them, without loading it: only its
         configuration file is read, and the names and sizes of the files of its tests folder, from
         the given files of the version of its course (points_tree()), or else from new ones. The
         problem is not changed. Raise GitError if git fails, or ValueError if its course has no
         commit """
         loaded = MaterialCache.get(problem)
         if loaded:
-            return loaded.calculate_total_points(), loaded.weight, loaded.is_draft()
-        path = material_path(problem)
-        if path is None:
-            return 0, None, problem.is_draft()
+            return (loaded.calculate_total_points(), loaded.weight, loaded.is_draft(),
+                loaded.concepts)
         # The copy gets the fields of the configuration file and the warnings, as load() does
         parent = problem.get_parent()
         copied = copy.deepcopy(problem, {id(parent): parent})
+        catalog_concepts = entry_concepts(copied, copied.concepts)
+        copied.concepts = []
+        path = material_path(copied)
+        if path is None:
+            return 0, None, copied.is_draft(), catalog_concepts
         folder = MaterialFolder(copied, tree or course_tree(copied.get_course()), path)
         config = ProblemLoader.load_config(copied, folder)
         tests = [] if copied.tests else ProblemLoader.choose_test_files(copied, folder, config)
         ProblemLoader.choose_solution_tests(copied, config, bool(copied.tests or tests))
         points = copied.calculate_total_points() + sum(settings.get('points', DEFAULT_TEST_POINTS)
             for settings, _ in tests)
-        return points, copied.weight, copied.is_draft()
+        return (points, copied.weight, copied.is_draft(),
+            unique_concepts(catalog_concepts, copied.concepts))
 
     @staticmethod
     def choose_solution_tests(problem: vyg.Problem, config: ProblemConfig, has_tests: bool):

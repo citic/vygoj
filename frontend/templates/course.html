@@ -13,6 +13,25 @@
 {%- endif %}
 {%- endmacro %}
 
+{#- The cell of the concepts of a row, only in a course whose materials cite some: the ones of its
+    problem or page, as links that filter the contents by them. For the professor, the ones that
+    the concept map of the course lacks are in red (data-lacking), after an icon whose title tells
+    each one, with the most similar concept of the map, one per line (&#10;) #}
+{%- macro concepts_cell(name=none) %}
+{%- if it.material_concepts %}
+{%- set cited = it.material_concepts.get(name) %}
+              <td class="concepts">
+{%- if cited %}
+{%-   if cited.warnings %}
+{%-     set title %}{% for text in cited.warnings %}{{ text }}{% if not loop.last %}&#10;{% endif %}{% endfor %}{% endset %}
+                <span class="concept_warning material-symbols-outlined" role="img" title="{{ title }}" aria-label="{{ title }}">warning</span>
+{%-   endif %}
+{%-   for concept in cited.concepts %} {{ macros.concept_link(concept, it.course.name) }}{{ ',' if not loop.last }}{% endfor %}
+{%- endif -%}
+              </td>
+{%- endif %}
+{%- endmacro %}
+
 {#- One table row per section, problem, or page; data-level indents it. Each problem has a button
     after its link that shows and hides its information in the side panel (side-panel.js).
     course.js sums the points of the problems and pages of each section, and weighs their grades
@@ -30,6 +49,7 @@
             <tr data-type="{{ item.type }}" data-level="{{ level }}">
     {%- if item.type == 'section' %}
               <th scope="row" class="name"><h{{ [level, 6]|min }}><button type="button" aria-expanded="true">{{ label }}</button></h{{ [level, 6]|min }}></th>
+{{- concepts_cell() }}
               <td class="deadline"></td>
               <td class="points"></td>
 {{- weight_cell() }}
@@ -50,6 +70,7 @@
                 {{ label }}
       {%- endif -%}
               </td>
+{{- concepts_cell(item.name) }}
               <td class="deadline"></td>
       {#- Drafts and pages without questions have no points #}
       {%- if item.type == 'problem' and not draft or item.type == 'page' and it.points[item.name] > 0 %}
@@ -72,19 +93,27 @@
   {%- endfor %}
 {%- endmacro %}
 
-{#- The search of the contents and their table: the exercises of the course, with the progress of
-    the course after the title of its column and in the total row (course.js), and the points
-    earned of the points of the course #}
+{#- The search of the contents, the menu of their columns, and their table: the exercises of the
+    course, with their concepts, the progress of the course after the title of its column and in
+    the total row (course.js), and the points earned of the points of the course. The user hides the columns but the contents, and resizes
+    the ones of the concepts and of the progress (table-columns.js) #}
 {%- macro contents() %}
+{%- set columns = ([('concepts', _('Concepts'))] if it.material_concepts else [])
+    + [('deadline', _('Deadline')), ('points', _('Points'))]
+    + ([('weight', _('Weight'))] if it.show_weights else []) + [('progress', _('Progress'))] %}
           {#- Filter of the contents, which course.js applies while the user types, and shows: the
               server does not filter them, so without scripts it would do nothing #}
           <form class="list_search" id="contents_search" role="search" aria-controls="contents_rows" hidden>
-{{- macros.search_field('', _('Search the contents, e.g. 2.3'), url_for('get_course', name=it.course.name)) }}
+{{- macros.column_menu(columns) }}
+{{- macros.search_field(it.query, _('Search the contents, e.g. 2.3 or concept:loop') if it.material_concepts else _('Search the contents, e.g. 2.3'), url_for('get_course', name=it.course.name)) }}
           </form>
           <table class="contents" data-course="{{ it.course.name }}"{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
             <thead>
               <tr>
                 <th scope="col" class="name"><button type="button" id="toggle_all" aria-expanded="true">{{ _('Contents') }}</button></th>
+{%- if it.material_concepts %}
+                <th scope="col" class="concepts">{{ _('Concepts') }}</th>
+{%- endif %}
                 <th scope="col" class="deadline">{{ _('Deadline') }}</th>
                 <th scope="col" class="points">{{ _('Points') }}</th>
 {%- if it.show_weights %}
@@ -99,6 +128,7 @@
             <tfoot>
               <tr class="total">
                 <th scope="row" class="name">{{ _('Total') }}</th>
+{{- concepts_cell() }}
                 <td class="deadline"></td>
 {%- if it.total_points > 0 %}
                 <td class="points" id="course_points" title="{{ _('Points earned of the points of the course') }}">{{ it.earned_points }}/{{ it.total_points }}</td>

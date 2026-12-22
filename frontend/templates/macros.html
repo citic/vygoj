@@ -207,6 +207,29 @@
             </p>
 {%- endmacro %}
 
+{#- A concept of a problem or page (concept_view() of courses/material_concepts.py), a link to the
+    contents of the course filtered by it, which course.js applies without loading the page again
+    in the course page. data-concept is its code, and data-synonyms its other names, which the
+    search of the contents finds too. data-lacking marks one that the concept map of the course
+    does not have, for its professor #}
+{%- macro concept_link(concept, course_name) -%}
+<a class="concept" href="{{ url_for('get_course', name=course_name, q=concept.query) }}" data-concept="{{ concept.code }}"{% if concept.synonyms %} data-synonyms='{{ concept.synonyms|tojson }}'{% endif %}{% if concept.lacking %} data-lacking{% endif %} title="{{ _('Show the contents of the course about %(concept)s', concept=concept.name) }}">{{ concept.name }}</a>
+{%- endmacro %}
+
+{#- Menu that hides and shows the columns of a table, given as (name, label), in the form of the
+    search above it: table-columns.js shows it, since it does nothing without the script. name of
+    a column is the class of its cells #}
+{%- macro column_menu(columns) %}
+            <div class="column_menu" hidden>
+              <button type="button" class="button small outline neutral" aria-expanded="false"><span class="symbol material-symbols-outlined" aria-hidden="true">view_column</span> {{ _('Columns') }}</button>
+              <ul class="columns" hidden>
+{%- for name, label in columns %}
+                <li><label><input type="checkbox" name="column" value="{{ name }}" checked> {{ label }}</label></li>
+{%- endfor %}
+              </ul>
+            </div>
+{%- endmacro %}
+
 {#- Search of the lists of courses of the home page, at the right of their tabs, which courses.js
     applies to the list of the selected tab while the user types, and shows: the server does not
     filter the courses, so without scripts it would do nothing #}

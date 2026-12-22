@@ -3,16 +3,19 @@ import os
 import threading
 import flask
 from flask import current_app as app
+from flask_babel import get_locale
 import vyg
 from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, hides_drafts,
     section_code)
 from courses.assessment_scheme import AssessmentScheme
-from courses.material_points import (course_values, drafts_of, earned_points, points_of,
-    total_points, weights_of)
+from courses.material_concepts import contents_concepts
+from courses.material_points import (concepts_of, course_values, drafts_of, earned_points,
+    points_of, total_points, weights_of)
 from courses.repo_course import RepoCourse, parse_courses
 from courses.rubric import concepts_rubric
 from courses.student_concepts import StudentConcepts
 from courses.student_tasks import StudentTasks
+from data_table import MAX_QUERY_LENGTH
 from repos.disk_space import DiskReport
 from repos.git_repo import GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
@@ -348,6 +351,7 @@ class CourseController:
         points, weights = points_of(values), weights_of(values)
         grades = Progress.load(course.name, code)
         concepts, tasks, grade = CourseController.grade_of(course, section, code, grades)
+        drafts, hide_drafts = drafts_of(values), hides_drafts(code)
         it = {
             'user': flask.session.get('user'),
             'breadcrumbs': [
@@ -356,8 +360,17 @@ class CourseController:
             'course': course,
             # The names of the problems that are drafts, and whether the contents leave them out,
             # for a student, or mark them, for the professor and administrators
-            'drafts': drafts_of(values),
-            'hide_drafts': hides_drafts(code),
+            'drafts': drafts,
+            'hide_drafts': hide_drafts,
+            # The search of the contents that the URL asks for (?q=), e.g. concept:loop from the
+            # links of the concepts, which course.js applies
+            'query': flask.request.args.get('q', '')[:MAX_QUERY_LENGTH].strip(),
+            # The concepts of the problems and pages that the user sees, for the Concepts column,
+            # which the contents leave out if none has some. Only the professor who owns the
+            # course sees which ones its map lacks, as the other warnings of its materials
+            'material_concepts': contents_concepts(course,
+                concepts_of(values, drafts if hide_drafts else frozenset()), str(get_locale()),
+                checked=CourseController.is_owner(course_name)),
             'scripts': [
                 '<script src="/js/course/course.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>',

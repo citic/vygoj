@@ -14,6 +14,23 @@ export function searchWords(form) {
   return fold(value).split(/\s+/).filter(Boolean);
 }
 
+// The folded terms of the search field of the form, none if there is no search, as { field, text }:
+// a word that names one of the given fields before a colon, e.g. concept:loop is the text loop in
+// the field concept, whose text may have spaces between quotes, e.g. concept:"nested loops", also
+// before the user types the last quote, or any other word, without a field (null). The text of a
+// field that the user has not typed yet is empty
+export function searchTerms(form, fields) {
+  const { value } = form.querySelector('input[type="search"]');
+  const terms = fold(value).match(/[^\s":]+:"[^"]*"?|\S+/g) ?? [];
+  return terms.map((term) => {
+    const colon = term.indexOf(':');
+    const field = term.slice(0, Math.max(colon, 0));
+    return fields.includes(field)
+      ? { field, text: term.slice(colon + 1).replaceAll('"', '').trim() }
+      : { field: null, text: term };
+  });
+}
+
 // Applies the search of the form with filter() while the user types, which also shows or hides the
 // X that clears it. Enter sends nothing, and the X clears the search. The form is hidden until this
 // script works, since the server does not filter these rows

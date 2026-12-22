@@ -11,7 +11,7 @@ from flask_babel import format_date, get_locale
 
 import vyg
 from activity_log import log_event
-from courses.concept_map import concept_names
+from courses.material_concepts import concept_views
 from problems.problem_config import DIFFICULTIES, INFO_FIELDS, is_valid
 from problems.problem_controller import fetch_problem_version
 
@@ -30,10 +30,11 @@ class ProblemInfoController:
 
 def problem_info(problem: vyg.Problem) -> dict:
     """ Return the information of the problem for templates/problem_info.html: its title, its valid
-    fields of INFO_FIELDS, the names of its concepts in the language of the user, as the concept
-    map of its course names them, its creation date written in that language (empty if it has
-    none), its test cases as rows, whether any of them has a description, and the difficulties that
-    they have, so the table and its legend leave them out otherwise """
+    fields of INFO_FIELDS, the name of its course, its concepts with their names in the language of
+    the user, as the concept map of its course names them, and the search of the contents of the
+    course by each one (concept_views()), its creation date written in that language (empty if it
+    has none), its test cases as rows, whether any of them has a description, and the difficulties
+    that they have, so the table and its legend leave them out otherwise """
     # The catalog of the course may set the fields of its problems too, which problem_config.py
     # does not check
     fields = { field: value for field in INFO_FIELDS
@@ -42,7 +43,8 @@ def problem_info(problem: vyg.Problem) -> dict:
     return {
         'title': problem.title or problem.statement_title or problem.name,
         'fields': fields,
-        'concepts': concept_names(problem, str(get_locale())) if 'concepts' in fields else [],
+        'course_name': problem.get_course().name,
+        'concepts': concept_views(problem, str(get_locale())) if 'concepts' in fields else [],
         'created': (format_date(datetime.date.fromisoformat(fields['creation_date']), 'long')
             if 'creation_date' in fields else ''),
         'tests': rows,

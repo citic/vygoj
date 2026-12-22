@@ -158,7 +158,7 @@
       "minItems": 1
     },
     "concepts": {
-      "description": "Concepts that the problem practices, for its information panel and the assessment of concepts (citic/vygoj#228), joined with the ones of its entry in the catalog. Pending (citic/vygoj#207): to filter the contents of the course by concept.",
+      "description": "Concepts that the problem practices, for its information panel, the search of the contents of its course by concept (citic/vygoj#207), and the assessment of concepts (citic/vygoj#228), joined with the ones of its entry in the catalog.",
       "$ref": "#/$defs/concept_codes"
     },
     "creation_date": {

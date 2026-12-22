@@ -17,7 +17,14 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `data-activity-interval` seconds of the `#session_ended` notice of `base.html`, so a session
   that is not trusted does not end while the user types without requests, and shows the notice
   with a link to log in again when the session ended (see "Sessions" in `design/readme.adoc`).
-- `js/filter.js`: searches that filter the rows of a list in the page, without asking the server.
+- `js/filter.js`: searches that filter the rows of a list in the page, without asking the server,
+  by their words, or by terms that name a field (`searchTerms()`, e.g. `concept:loop` or
+  `concept:"nested loops"`).
+- `js/table-columns.js`: `TableColumns`, the columns of a table that the user hides with the menu
+  above it (`column_menu` of `macros.html`; `data-hidden-columns` and `data-shown-columns` of the
+  table, for the rules of `courses.css`) and resizes, kept in `localStorage`, for the contents of a
+  course. `js/column-resizer.js` has the separators of the headers that set the widths of the
+  columns, dragged or moved with the arrow keys, shared with `js/section/progress-table.js`.
 - `js/paged-list.js`: `PagedList`, the items of a list in the page that a search filters and splits
   in pages, without asking the server (the lists of courses of the home page and their sections).
 - `js/progress.js`: grades and progress of students: their levels (`GRADE_LEVELS`, the same as
@@ -110,11 +117,12 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`). `course/course.js` also shows the progress of the
   course in the total row of the contents and after the title of their column (the summary shows
-  the grade of the section, from the server), and selects the tab of the course page, Exercises,
-  Concepts, or Others, by the fragment of the URL (`#concepts`, `#others`; the fragments of
-  Exercises are the materials that Return to the course scrolls to), with `selectPanel()` of
-  `<tab-control>`, as `section-page.js` does, and shows the dates of the tasks of Others in the
-  time zone of the browser.
+  the grade of the section, from the server), filters the contents by their titles and concepts,
+  also with the links of the concepts and with the search of the URL (`?q=`), and selects the tab
+  of the course page, Exercises, Concepts, or Others, by the fragment of the URL (`#concepts`,
+  `#others`; the fragments of Exercises are the materials that Return to the course scrolls to),
+  with `selectPanel()` of `<tab-control>`, as `section-page.js` does, and shows the dates of the
+  tasks of Others in the time zone of the browser.
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
   `.page_content`, the area of the page between its header and footer, is the container of the
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not

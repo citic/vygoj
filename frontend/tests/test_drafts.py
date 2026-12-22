@@ -123,7 +123,7 @@ def test_points_and_progress(client, student, professor, course_repo):
 
 def test_value_of_a_draft():
     """ A draft has no points nor weight, whatever its test cases and its weight """
-    assert material_value(3, 5, True) == (0, 0, True)
+    assert material_value(3, 5, True) == (0, 0, True, ())
 
 def test_loaded_draft(client, professor, course_repo):
     """ The contents tell a draft also when the worker loaded it before, with its files """

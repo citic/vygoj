@@ -783,6 +783,9 @@ msgstr "Código del grupo"
 msgid "Color scheme"
 msgstr "Esquema de colores"
 
+msgid "Columns"
+msgstr "Columnas"
+
 msgid "Command line arguments"
 msgstr "Argumentos de la línea de comandos"
 
@@ -2351,6 +2354,9 @@ msgstr "Buscar grupos, p. ej. 2026-II"
 msgid "Search the contents, e.g. 2.3"
 msgstr "Buscar en el contenido, p. ej. 2.3"
 
+msgid "Search the contents, e.g. 2.3 or concept:loop"
+msgstr "Buscar en el contenido, p. ej. 2.3 o concepto:ciclo"
+
 msgid "Section"
 msgstr "Grupo"
 
@@ -2442,6 +2448,10 @@ msgstr ""
 
 msgid "Show the concepts in the rows"
 msgstr "Mostrar los conceptos en las filas"
+
+#, python-format
+msgid "Show the contents of the course about %(concept)s"
+msgstr "Mostrar los contenidos del curso sobre %(concept)s"
 
 msgid "Show the exercises in the rows"
 msgstr "Mostrar los ejercicios en las filas"
@@ -3999,8 +4009,14 @@ msgstr "Qué verifica este caso de prueba mío. La próxima ejecución lo guarda
 msgid "Width of the columns"
 msgstr "Ancho de las columnas"
 
+msgid "Width of the concepts"
+msgstr "Ancho de los conceptos"
+
 msgid "Width of the headers of the rows"
 msgstr "Ancho de los encabezados de las filas"
+
+msgid "Width of the progress"
+msgstr "Ancho del progreso"
 
 msgid "Word wrap"
 msgstr "Ajuste de línea"
@@ -4369,6 +4385,9 @@ msgid ""
 msgstr ""
 "un objeto con los archivos de cada lenguaje, un objeto de nombres y "
 "códigos, nombrados como los archivos de sus soluciones"
+
+msgid "concept"
+msgstr "concepto"
 
 msgid "could not connect to the host of the origin"
 msgstr "no se pudo conectar con el servidor del origen"

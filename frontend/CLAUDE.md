@@ -250,8 +250,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the course (`in_locales()`), shown in the language of the user or else in its main locale
     (`text()`), whose warnings `parse_courses()` keeps in the course, in the `concept_map` of the
     `vyg.Course`; and the concepts of problems and pages, the ones of their entry joined with the
-    ones of their file (`join_concepts()`, warned when the map lacks them) and their names in the
-    language of the user (`concept_names()`) (see "Concept maps" in `design/readme.adoc`).
+    ones of their file (`join_concepts()`, warned when the map lacks them, with the most similar
+    one, `similar()`) (see "Concept maps" in `design/readme.adoc`).
+  - `material_concepts.py`: the concepts of the problems and pages as the pages show them (#207):
+    `concept_view()`, their name and synonyms in the language of the user, and the search of the
+    contents of the course by them (`concept_query()`, `?q=concept:<code>`), for the links of the
+    information panel of a problem, and `contents_concepts()`, the Concepts column of the course
+    page, with the ones that the map lacks marked only for the professor who owns the course.
   - `course_config.py`: `CourseConfig(ConfigFile)`, the file of the root of a repo with its
     courses, which may include the file of each course (`{"include": "courses/progra1.yaml"}`,
     paths relative to the root, one level, `MAX_INCLUDES` files and `MAX_SIZE` bytes in all); the
@@ -260,7 +265,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `material_points.py`: the points and weights of the problems and pages of each version of a
     course (`course_values()`, kept while the cache of courses keeps the version): the weight of the
     catalog or of the configuration file of the problem, or else its points (`material_value()`),
-    none for drafts (`drafts_of()`),
+    none for drafts (`drafts_of()`), the concepts that each one cites (`concepts_of()`),
     `weighted_progress()`, the progress weighed by the weights, as `course.js` computes it, and
     `grade_level()`, the level of a grade (`GRADE_LEVELS`, the same as `static/js/progress.js`,
     or `UNATTEMPTED` when `some_attempted()` is false: a gray 0, not a failure), whose color the
@@ -286,13 +291,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     Asciidoc, or Markdown (`content/document.py`), the files of the initial code of each language,
     the main file first, and test cases. `ProblemLoader.load()` returns a loaded copy of a problem
     of a course from `MaterialCache`; copies are never changed after their load.
-    `ProblemLoader.summary()` finds the points and weight of a problem, and whether it is a
-    draft, without loading it: only its configuration file and the names of its test files
-    (`choose_test_files()`, shared with the load), from the files of the version of the course shared by its problems (`points_tree()`,
-    three git processes for the whole course). `choose_solution_tests()` sets the effective
-    test cases that students must and may write (`min_solution_tests`, `max_solution_tests`) and
-    their points, which `grade()` and `solution_test_credit()` of `problem_controller.py` count
-    (mirrored by `requiredTests()` of `problem.js`).
+    `ProblemLoader.summary()` finds the points and weight of a problem, whether it is a
+    draft, and its concepts, without loading it: only its configuration file and the names of its
+    test files (`choose_test_files()`, shared with the load), from the files of the version of the
+    course shared by its problems (`points_tree()`, three git processes for the whole course).
+    `choose_solution_tests()` sets the effective test cases that students must and may write
+    (`min_solution_tests`, `max_solution_tests`) and their points, which `grade()` and
+    `solution_test_credit()` of `problem_controller.py` count (mirrored by `requiredTests()` of
+    `problem.js`).
   - `problem_config.py`: `ProblemConfig(ConfigFile)`, the file of a problem folder: checked fields
     of `vyg.Problem`, also its information (`INFO_FIELDS` and `INFO_TEST_FIELDS`: authors,
     concepts, dates, times, and the difficulty and description of test cases, which the backend

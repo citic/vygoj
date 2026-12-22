@@ -1,5 +1,6 @@
 import _ from '../i18n.js';
-import { fold, searchWords, setupPageFilter } from '../filter.js';
+import { columnResizer, setupResizers, tellWidth } from '../column-resizer.js';
+import { fold, searchTerms, setupPageFilter } from '../filter.js';
 import {
   gradeText, showGrade, someAttempted, weightedProgress,
 } from '../progress.js';
@@ -98,9 +99,6 @@ const DEFAULT_CELL_WIDTH = 6;
 // does not fit: the title of a content after its number, or the full name of a student. The
 // narrowest columns, as wide as a total or an average with its decimals, show only the short ones
 const LONG_LABEL_ROOM = 3;
-// Steps of the arrow keys on the separators of the columns, in em, and with Shift
-const KEY_STEP = 0.5;
-const BIG_KEY_STEP = 4;
 // Decimals of the summaries of the last row and column: the totals of the students, the averages
 // of the contents, and the average of the totals
 const SUMMARY_DECIMALS = 2;
@@ -115,14 +113,6 @@ function average(values) {
 // sensible range, or else undefined
 function storedWidth(value) {
   return Number.isFinite(value) && value > 0 && value < 10000 ? value : undefined;
-}
-
-// The field and the text of a word of the search, e.g. ['student', 'ana'] for student:ana, or a
-// null field for a word without one of the given fields
-function splitField(word, fields) {
-  const colon = word.indexOf(':');
-  const field = word.slice(0, colon);
-  return colon > 0 && fields.includes(field) ? [field, word.slice(colon + 1)] : [null, word];
 }
 
 // The items of a kind of KINDS (the contents, as section_progress.py of the server sends them: the
@@ -210,17 +200,9 @@ function averageCell(grade) {
 // The separator at the end of a header that sets the width of the headers of the rows (axis
 // header) or of the other columns (cell). Only the first one of the columns is in the order of
 // the Tab key, so the keyboard does not stop at each column
-function columnResizer(axis, focusable) {
-  const resizer = document.createElement('span');
-  resizer.className = 'resizer';
-  resizer.role = 'separator';
-  resizer.ariaOrientation = 'vertical';
-  resizer.dataset.axis = axis;
-  resizer.tabIndex = focusable ? 0 : -1;
-  resizer.title = _('Drag to resize the columns');
-  resizer.ariaLabel = axis === 'header' ? _('Width of the headers of the rows')
-    : _('Width of the columns');
-  return resizer;
+function headerResizer(axis, focusable) {
+  const label = axis === 'header' ? _('Width of the headers of the rows') : _('Width of the columns');
+  return columnResizer(axis, label, { focusable });
 }
 
 // The progress of the students of a section in a tab of its page (section.html): a table of the
@@ -348,8 +330,11 @@ export default class ProgressTable {
         this.assess(target.closest('.assess'));
       }
     });
-    this.table.addEventListener('pointerdown', (event) => this.startResize(event));
-    this.table.addEventListener('keydown', (event) => this.resizeWithKeys(event));
+    setupResizers(this.table, {
+      width: (axis) => this.width(axis),
+      resize: (axis, width) => this.resize(axis, width),
+      save: () => this.save(),
+    });
     setupPageFilter(this.form, () => this.filter());
     // The table changes its width when it is resized, transposed, filtered, or shown, and the page
     // when the window does. Only the table is observed: the frame changes its height when its
@@ -560,7 +545,7 @@ export default class ProgressTable {
     headRow.append(this.corner());
     this.columnItems.forEach((item, index) => {
       const header = this.header(item, 'column');
-      header.append(columnResizer('cell', index === 0));
+      header.append(headerResizer('cell', index === 0));
       headRow.append(header);
       this.columnCells[index].push(header);
     });
@@ -634,7 +619,7 @@ export default class ProgressTable {
       : this.kind.itemsInRows;
     button.ariaLabel = button.title;
     button.textContent = 'pivot_table_chart';
-    corner.append(button, columnResizer('header', true));
+    corner.append(button, headerResizer('header', true));
     return corner;
   }
 
@@ -721,11 +706,7 @@ export default class ProgressTable {
       const width = this.width(axis);
       this.table.style.setProperty(`--${axis}-width`, `${width}px`);
       const min = this.bounded(axis, 0);
-      this.table.querySelectorAll(`.resizer[data-axis="${axis}"]`).forEach((resizer) => {
-        resizer.ariaValueMin = String(min);
-        resizer.ariaValueMax = String(this.bounded(axis, Infinity));
-        resizer.ariaValueNow = String(width);
-      });
+      tellWidth(this.table, axis, { min, max: this.bounded(axis, Infinity), width });
     });
     this.fitLabels();
   }
@@ -746,57 +727,10 @@ export default class ProgressTable {
     });
   }
 
-  // Sets the width of the headers of the rows or of the cells (axis), and keeps it if save
-  resize(axis, width, save = true) {
+  // Sets the width of the headers of the rows or of the cells (axis)
+  resize(axis, width) {
     this.widths[this.rows][axis] = this.bounded(axis, width);
     this.applyWidths();
-    if (save) {
-      this.save();
-    }
-  }
-
-  // A separator follows the pointer while it is dragged, and keeps its width at the end
-  startResize(event) {
-    const resizer = event.target.closest('.resizer');
-    if (!resizer || event.button !== 0) {
-      return;
-    }
-    event.preventDefault();
-    const { axis } = resizer.dataset;
-    resizer.setPointerCapture(event.pointerId);
-    resizer.dataset.dragging = 'true';
-    // In a page from right to left, the columns grow to the left
-    const direction = window.getComputedStyle(this.table).direction === 'rtl' ? -1 : 1;
-    const start = { x: event.clientX, width: this.width(axis) };
-    const move = (moved) => {
-      this.resize(axis, start.width + direction * (moved.clientX - start.x), false);
-    };
-    const end = () => {
-      resizer.removeEventListener('pointermove', move);
-      delete resizer.dataset.dragging;
-      this.save();
-    };
-    resizer.addEventListener('pointermove', move);
-    resizer.addEventListener('lostpointercapture', end, { once: true });
-  }
-
-  // The arrows make the columns of a focused separator wider or narrower (Shift for bigger
-  // steps), and Home and End make them the narrowest and widest
-  resizeWithKeys(event) {
-    const resizer = event.target.closest('.resizer');
-    if (!resizer) {
-      return;
-    }
-    const { axis } = resizer.dataset;
-    const step = (event.shiftKey ? BIG_KEY_STEP : KEY_STEP) * this.em;
-    const width = this.width(axis);
-    const widths = {
-      ArrowRight: width + step, ArrowLeft: width - step, Home: 0, End: Infinity,
-    };
-    if (Object.hasOwn(widths, event.key)) {
-      event.preventDefault();
-      this.resize(axis, widths[event.key]);
-    }
   }
 
   // Puts the students in the rows and the contents in the columns, or the other way around, and
@@ -816,13 +750,12 @@ export default class ProgressTable {
   // words narrow them). A unit that matches shows its contents, and a content shows the units that
   // contain it. The totals and averages stay the ones of the whole section
   filter() {
-    const words = searchWords(this.form);
-    this.form.querySelector('.clear').hidden = words.length === 0;
+    const terms = searchTerms(this.form, ['student', this.kind.field]);
+    this.form.querySelector('.clear').hidden = terms.length === 0;
     const studentWords = [];
     const contentWords = [];
     let found = true;
-    const fields = ['student', this.kind.field];
-    words.map((word) => splitField(word, fields)).forEach(([field, word]) => {
+    terms.forEach(({ field, text: word }) => {
       if (!word) {
         return;
       }

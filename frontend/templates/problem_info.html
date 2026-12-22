@@ -5,6 +5,7 @@
     The table has a row per test case, numbered as the tabs of the problem page, with a bar as long
     as its share of the most points of a row (data-share, which side-panel.js applies) in the color
     of its difficulty, and its description, a column that only shows when a test case has one #}
+{%- import 'macros.html' as macros %}
 {%- set fields = it.fields %}
 {%- set difficulty_names = {'easy': _('Easy'), 'medium': _('Medium'), 'hard': _('Hard')} %}
 <article class="problem_info" data-panel-title="{{ _('Problem information') }}">
@@ -17,7 +18,9 @@
 {%-   endif %}
 {%-   if it.concepts %}
     <dt>{{ _('Concepts') }}</dt>
-    <dd class="concepts">{{ it.concepts|join(', ') }}</dd>
+    <dd class="concepts">
+{%-     for concept in it.concepts %}{{ macros.concept_link(concept, it.course_name) }}{{ ', ' if not loop.last }}{% endfor -%}
+    </dd>
 {%-   endif %}
 {%-   if fields.creation_date %}
     <dt>{{ _('Created') }}</dt>

@@ -5,7 +5,8 @@ the grades in the progress of the units and of the course: the weight that the c
 course or the configuration file of the problem gives, or else its points. Problems that are
 drafts have no points and weigh nothing, for every user. Problems are counted
 without loading them, with the files of the version of the course read at once for all of them
-(ProblemLoader.points_tree()); pages are loaded (PageLoader.load()). They are found once for
+(ProblemLoader.points_tree()); pages are loaded (PageLoader.load()). The concepts that each
+material cites are read in the same pass (courses/material_concepts.py). They are found once for
 each version of a course in each worker, and kept while the cache of courses keeps that version
 (see "Grades and progress" in design/readme.adoc) """
 import logging
@@ -22,13 +23,15 @@ from repos.git_tree import GitTree
 logger = logging.getLogger(__name__)
 
 class MaterialValue(typing.NamedTuple):
-    """ What a problem or page is worth in its course """
+    """ What a problem or page is worth in its course, and the concepts that it cites """
     # The points that students may earn in it
     points: int | float
     # What its grade weighs in the grade of the exercises, never negative
     weight: int | float
     # Whether it is a problem that its authors have not finished, which students do not see
     draft: bool = False
+    # The codes of the concepts that it cites, once each, as its authors wrote them
+    concepts: tuple = ()
 
 # Values of the materials of each loaded course, as {course: {material name: MaterialValue}}. A
 # course that the cache of courses drops loses its values too
@@ -75,6 +78,11 @@ def drafts_of(values: dict) -> set:
     """ Return the names of the problems of the values ({name: MaterialValue}) that are drafts """
     return { name for name, value in values.items() if value.draft }
 
+def concepts_of(values: dict, hidden: set = frozenset()) -> dict:
+    """ Return the codes of the concepts of the materials of the values ({name: MaterialValue}) as
+    {name: codes}, without the ones of the hidden names (drafts) """
+    return { name: value.concepts for name, value in values.items() if name not in hidden }
+
 def find_values(course: vyg.Course, materials: list) -> dict:
     """ Return the values of the given problems and pages of the course, as {name: MaterialValue}.
     The problems are counted with the files of the version of the course read at once for all of
@@ -90,17 +98,18 @@ def find_values(course: vyg.Course, materials: list) -> dict:
         else page_value(material) for material in materials }
 
 def material_value(points: int | float, weight: int | float | None,
-        draft: bool = False) -> MaterialValue:
-    """ Return the value of a material with the given points (normal_points()) and weight: without
-    weight (None), it weighs its points, and without points, e.g. a problem without test cases or a
-    page without questions, it has nothing to grade, so it weighs nothing. Neither does a draft,
-    whose points do not count until its authors finish it """
+        draft: bool = False, concepts: list = ()) -> MaterialValue:
+    """ Return the value of a material with the given points (normal_points()), weight, and codes
+    of concepts: without weight (None), it weighs its points, and without points, e.g. a problem
+    without test cases or a page without questions, it has nothing to grade, so it weighs nothing.
+    Neither does a draft, whose points do not count until its authors finish it """
+    concepts = tuple(concepts)
     if draft:
-        return MaterialValue(0, 0, True)
+        return MaterialValue(0, 0, True, concepts)
     points = normal_points(points)
     if points <= 0:
-        return MaterialValue(points, 0)
-    return MaterialValue(points, points if weight is None else weight)
+        return MaterialValue(points, 0, concepts=concepts)
+    return MaterialValue(points, points if weight is None else weight, concepts=concepts)
 
 def problem_value(problem: vyg.Problem, tree: GitTree = None) -> MaterialValue:
     """ Return the value of a problem of a course, counted with the given files of the version of
@@ -117,7 +126,9 @@ def page_value(page: vyg.Page) -> MaterialValue:
     of 0 with a warning in the log if its file cannot be read. Its file is
     converted, unless a worker loaded it before """
     try:
-        return material_value(PageLoader.load(page).calculate_total_points(), page.weight)
+        loaded = PageLoader.load(page)
+        return material_value(loaded.calculate_total_points(), page.weight,
+            concepts=loaded.concepts)
     except GitError:
         logger.exception('page %s: could not count its points', page.name)
         return MaterialValue(0, 0)

@@ -159,6 +159,9 @@ class ConceptMap:
         self._hidden_warnings = 0
         self._given = set()
         self._topic_count = 0
+        # The most similar concept of each code that the map does not have, found once
+        # (similar()), {code: code or None}
+        self._similar = {}
         # Languages of texts that are not locales of the course, warned once each
         self._unknown_locales = set()
 
@@ -172,6 +175,41 @@ class ConceptMap:
         map does not have it """
         concept = self.concepts.get(code)
         return self.text(concept.name, language) if concept else code
+
+    def synonyms(self, code: str, language: str) -> list:
+        """ Return the synonyms of the concept of the given code in the language, or else in the
+        main locale of the course, as its name, or an empty list if the map does not have it """
+        concept = self.concepts.get(code)
+        if not concept:
+            return []
+        synonyms = concept.synonyms
+        if isinstance(synonyms, dict):
+            synonyms = synonyms.get(language) or synonyms.get(self.fallback) or []
+        return synonyms
+
+    def lacks(self, code: str) -> bool:
+        """ Return whether a material that cites the concept of the given code has a mistake: the
+        map has concepts, but not that one. Any concept is right in a course without them """
+        return bool(self.concepts) and code not in self.concepts
+
+    def similar(self, code: str) -> str | None:
+        """ Return the code of the concept of the map most similar to a code that it does not
+        have, or None if none is. Each code is searched once, up to MAX_CONCEPTS codes, since it is
+        compared with every concept of the map """
+        if code not in self._similar:
+            if len(self._similar) >= MAX_CONCEPTS:
+                return None
+            matches = difflib.get_close_matches(code, self.concepts, 1, SIMILAR_CUTOFF)
+            self._similar[code] = matches[0] if matches else None
+        return self._similar[code]
+
+    def lack_warning(self, code: str) -> tuple:
+        """ Return the warning for the professor about a concept that the map lacks, as (code,
+        parameters), with the most similar one of the map, if any """
+        similar = self.similar(code)
+        if similar:
+            return 'similar_concept', { 'concept': code, 'similar': similar }
+        return 'unknown_concept', { 'concept': code }
 
     def walk(self):
         """ Yield the topics of the map in the order of the tree: each topic before the topics
@@ -422,28 +460,20 @@ def attribute_concepts(material, text, file: str) -> list:
     material.add_warning('invalid_page_concepts', {'file': file})
     return []
 
+def unique_concepts(*lists) -> list:
+    """ Return the concepts of the given lists, once each, in their order """
+    return list(dict.fromkeys(code for codes in lists for code in codes))
+
 def join_concepts(material, *lists) -> list:
     """ Return the concepts of the given lists of a problem or page (e.g. the ones of its entry in
     the catalog and of its own file, already checked), once each, in their order. If the concept
     map of its course has concepts, the ones that it does not have get a warning for the
     professor, with the most similar code of the map, if any, but they stay: a course without a
     map shows them as they are written """
-    concepts = list(dict.fromkeys(code for codes in lists for code in codes))
+    concepts = unique_concepts(*lists)
     concept_map = material.get_course().concept_map
-    if concept_map and concept_map.concepts:
+    if concept_map:
         for code in concepts:
-            if code not in concept_map.concepts:
-                similar = difflib.get_close_matches(code, concept_map.concepts, 1, SIMILAR_CUTOFF)
-                if similar:
-                    material.add_warning('similar_concept', {'concept': code,
-                        'similar': similar[0]})
-                else:
-                    material.add_warning('unknown_concept', {'concept': code})
+            if concept_map.lacks(code):
+                material.add_warning(*concept_map.lack_warning(code))
     return concepts
-
-def concept_names(material, language: str) -> list:
-    """ Return the names of the concepts of a problem or page in the given language, as the
-    concept map of its course names them, or their codes if it does not have them """
-    concept_map = material.get_course().concept_map
-    return [concept_map.name(code, language) if concept_map else code
-        for code in material.concepts]
