@@ -255,9 +255,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     one, `similar()`) (see "Concept maps" in `design/readme.adoc`).
   - `material_concepts.py`: the concepts of the problems and pages as the pages show them (#207):
     `concept_view()`, their name and synonyms in the language of the user, and the search of the
-    contents of the course by them (`concept_query()`, `?q=concept:<code>`), for the links of the
-    information panel of a problem, and `contents_concepts()`, the Concepts column of the course
-    page, with the ones that the map lacks marked only for the professor who owns the course.
+    contents of the course by them (`concept_query()`, `?q=concept:<code>`); `contents_concepts()`,
+    the Concepts column of the course page, and `material_concepts()`, the ones of the information
+    panel of a problem, both shown by `cited_concepts` of `macros.html`, with the ones that the map
+    lacks marked only for the professor who owns the course.
   - `course_config.py`: `CourseConfig(ConfigFile)`, the file of the root of a repo with its
     courses, which may include the file of each course (`{"include": "courses/progra1.yaml"}`,
     paths relative to the root, one level, `MAX_INCLUDES` files and `MAX_SIZE` bytes in all); the

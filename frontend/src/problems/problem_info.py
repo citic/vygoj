@@ -11,7 +11,8 @@ from flask_babel import format_date, get_locale
 
 import vyg
 from activity_log import log_event
-from courses.material_concepts import concept_views
+from courses.course_controller import CourseController
+from courses.material_concepts import material_concepts
 from problems.problem_config import DIFFICULTIES, INFO_FIELDS, is_valid
 from problems.problem_controller import fetch_problem_version
 
@@ -26,15 +27,18 @@ class ProblemInfoController:
         problem, section_code = fetch_problem_version(course_name, problem_name)
         log_event('info', course=course_name, section_code=section_code, material=problem_name,
             type='problem')
-        return flask.render_template('problem_info.html', it=problem_info(problem))
+        return flask.render_template('problem_info.html',
+            it=problem_info(problem, checked=CourseController.is_owner(course_name)))
 
-def problem_info(problem: vyg.Problem) -> dict:
+def problem_info(problem: vyg.Problem, checked: bool) -> dict:
     """ Return the information of the problem for templates/problem_info.html: its title, its valid
     fields of INFO_FIELDS, the name of its course, its concepts with their names in the language of
-    the user, as the concept map of its course names them, and the search of the contents of the
-    course by each one (concept_views()), its creation date written in that language (empty if it
-    has none), its test cases as rows, whether any of them has a description, and the difficulties
-    that they have, so the table and its legend leave them out otherwise """
+    the user, as the concept map of its course names them, the search of the contents of the course
+    by each one, and, for the professor of the course (checked), the marks and the warnings of the
+    ones that the map lacks (material_concepts(), None without concepts), its creation date written
+    in that language (empty if it has none), its test cases as rows, whether any of them has a
+    description, and the difficulties that they have, so the table and its legend leave them out
+    otherwise """
     # The catalog of the course may set the fields of its problems too, which problem_config.py
     # does not check
     fields = { field: value for field in INFO_FIELDS
@@ -44,7 +48,8 @@ def problem_info(problem: vyg.Problem) -> dict:
         'title': problem.title or problem.statement_title or problem.name,
         'fields': fields,
         'course_name': problem.get_course().name,
-        'concepts': concept_views(problem, str(get_locale())) if 'concepts' in fields else [],
+        'concepts': (material_concepts(problem, str(get_locale()), checked)
+            if 'concepts' in fields else None),
         'created': (format_date(datetime.date.fromisoformat(fields['creation_date']), 'long')
             if 'creation_date' in fields else ''),
         'tests': rows,

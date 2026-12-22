@@ -105,14 +105,25 @@ def test_concepts_of_the_information_of_a_problem(course_page: Page):
     assert shown_materials(page) == ['echo', 'picture']
 
 def test_marks_of_the_concepts_out_of_the_map(course_page: Page):
-    """ The professor sees the concepts that the map lacks in another color, after an icon """
+    """ The professor sees the concepts that the map lacks in another color, after an icon of the
+    same one, in the contents of the course, and in the information of the problem there and in the
+    page of the problem """
     page = course_page
-    row = page.locator('.contents tr', has=page.locator('[data-material="sum"]'))
-    expect(row.locator('.concept_warning')).to_have_attribute('title',
-        re.compile('The concept whole numbers is not in the concept map'))
-    colors = [row.locator(f'.concept[data-concept="{code}"]').evaluate(
-        'link => getComputedStyle(link).color') for code in CONCEPTS['sum']]
-    assert colors[0] != colors[1]
+    def check_marks(place):
+        """ Check the color and the warning of the concepts of the problem sum in the place """
+        warning = place.locator('.concept_warning')
+        expect(warning).to_have_attribute('title',
+            re.compile('The concept whole numbers is not in the concept map'))
+        right, lacking, icon = [element.evaluate('element => getComputedStyle(element).color')
+            for element in (*[place.locator(f'.concept[data-concept="{code}"]')
+                for code in CONCEPTS['sum']], warning)]
+        assert right != lacking == icon
+    check_marks(page.locator('.contents tr', has=page.locator('[data-material="sum"]')))
+    page.locator('.contents .material_info').first.click()
+    check_marks(page.locator('#side_panel'))
+    page.goto('/problem/CI0112/sum')
+    page.click('.problem > .material_info')
+    check_marks(page.locator('#side_panel'))
 
 def test_hide_the_columns(course_page: Page):
     """ The menu of the columns hides and shows them, and the browser remembers it. Escape and a

@@ -1,7 +1,8 @@
 """ The concepts that the problems and pages of a course cite (#207), as its pages show them: the
 Concepts column of the contents of the course (templates/course.html), whose links filter the
-contents by a concept (static/js/course/course.js), and the information panel of a problem, whose
-links open the course filtered by it. Concepts are the codes that the entries and files of the
+contents by a concept (static/js/course/course.js), and the information panel of a problem
+(templates/problem_info.html), whose links open the course filtered by it. Both show them with
+cited_concepts() of templates/macros.html. Concepts are the codes that the entries and files of the
 materials cite, which material_points.py reads with their points; the concept map of the course
 (courses/concept_map.py) gives their names and synonyms in the language of the user """
 import re
@@ -29,11 +30,6 @@ def concept_view(course: vyg.Course, code: str, language: str) -> dict:
         'name': concept_map.name(code, language) if concept_map else code,
         'synonyms': concept_map.synonyms(code, language) if concept_map else [] }
 
-def concept_views(material: vyg.Material, language: str) -> list:
-    """ Return the concepts of a loaded problem or page for the pages (concept_view()) """
-    course = material.get_course()
-    return [concept_view(course, code, language) for code in material.concepts]
-
 def contents_concepts(course: vyg.Course, cited: dict, language: str, checked: bool) -> dict:
     """ Return the concepts of the problems and pages of the course for the Concepts column of its
     contents, only the materials that cite some, as {name: {'concepts': [...], 'warnings':
@@ -50,3 +46,9 @@ def contents_concepts(course: vyg.Course, cited: dict, language: str, checked: b
     return { name: { 'concepts': [views[code] for code in codes],
             'warnings': [texts[code] for code in codes if code in texts] }
         for name, codes in cited.items() if codes }
+
+def material_concepts(material: vyg.Material, language: str, checked: bool) -> dict | None:
+    """ Return the concepts of a loaded problem or page, and the warnings of the ones that the map
+    of its course lacks if they are checked, as contents_concepts(), or None if it cites none """
+    return contents_concepts(material.get_course(), { material.name: material.concepts },
+        language, checked).get(material.name)

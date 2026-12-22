@@ -1,8 +1,8 @@
 """ The concepts of the problems and pages of a course in its pages (#207): the ones that are read
 with their points, without loading the materials, the Concepts column of the contents of the
 course, whose links filter them by a concept, with the marks of the concepts that the map of the
-course lacks, only for its professor, and the links of the information panel of a problem; and the
-problems and pages that cover each concept in the page of a section """
+course lacks, only for its professor, and the same links and marks in the information panel of a
+problem; and the problems and pages that cover each concept in the page of a section """
 import html
 import json
 import re
@@ -159,6 +159,34 @@ def test_links_of_the_information_panel(client, professor, course_repo):
     page = client.get('/problem/CI0112/sum/info').text
     assert CONCEPT_LINK.findall(page)[0][:2] == ('concept:addition', 'addition')
     assert 'q=concept:%22whole+numbers%22' in page
+
+def test_marks_of_the_information_panel(client, student, admin, professor, course_repo):
+    """ The information panel marks the concepts that the map lacks, after the same warning as the
+    contents of the course, only for the professor who owns the course. A course without a map has
+    no marks """
+    config = json.dumps({ 'concepts': ['addition', 'outptu', 'mutex'] })
+    course_repo.commit({ 'intro/sum/vygoj.json': config })
+    support.enroll(app, student, support.add_section(app))
+    client.login(professor)
+    page = client.get('/problem/CI0112/sum/info').text
+    assert [(code, 'data-lacking' in rest) for _, code, rest, _ in CONCEPT_LINK.findall(page)] == [
+        ('addition', False), ('outptu', True), ('mutex', True)]
+    titles = re.findall(r'class="concept_warning[^>]*? title="([^"]*)"', page)
+    assert [html.unescape(title) for title in titles] == [
+        'The concept outptu is not in the concept map of the course: did you mean output?\n'
+        'The concept mutex is not in the concept map of the course: add it to the map, or fix its '
+        'code']
+    for user in (student, admin):
+        client.login(user)
+        page = client.get('/problem/CI0112/sum/info').text
+        assert len(CONCEPT_LINK.findall(page)) == 3
+        assert 'data-lacking' not in page and 'concept_warning' not in page
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    del catalog['progra1']['concept_map']
+    course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
+    client.login(professor)
+    page = client.get('/problem/CI0112/sum/info').text
+    assert len(CONCEPT_LINK.findall(page)) == 3 and 'data-lacking' not in page
 
 def test_contents_of_each_concept_of_a_section(client, professor, course_repo):
     """ The table of the concepts of a section has the problems that cite each concept of the map,

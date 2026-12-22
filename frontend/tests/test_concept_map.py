@@ -253,15 +253,16 @@ def test_concepts_of_problems_and_pages(client, professor, course_repo):
 
 def test_names_of_concepts_in_the_information(client, professor, course_repo):
     """ The information panel of a problem names its concepts as the map does, in the language of
-    the user, and the ones that the map does not have by their code """
+    the user, and the ones that the map does not have by their code, after the icon of their
+    warning """
     commit_concepts(course_repo)
     client.login(professor)
     response = client.get('/problem/CI0112/sum/info')
     assert support.cells(response, 'concepts', 'dd') == [
-        'Standard output, stdot, Imprimir, nested, Standard input']
+        'warning Standard output, stdot, Imprimir, nested, Standard input']
     response = client.get('/problem/CI0112/sum/info', headers={ 'Accept-Language': 'es' })
     assert support.cells(response, 'concepts', 'dd') == [
-        'Salida estándar, stdot, Imprimir, nested, Standard input']
+        'warning Salida estándar, stdot, Imprimir, nested, Standard input']
 
 def test_warnings_of_the_map(client, professor, admin, course_repo):
     """ The problem pages tell the professor who owns the repo the warnings of the concept map of

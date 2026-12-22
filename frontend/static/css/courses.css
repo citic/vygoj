@@ -1541,7 +1541,8 @@
     font-size: 1.05em;
   }
 
-  & tbody a {
+  /* The concepts that the concept map of the course lacks keep their color (site.css) */
+  & tbody a:not([data-lacking]) {
     color: var(--bg-color);
   }
 
@@ -1608,18 +1609,6 @@
 
   & td.concepts {
     font-size: 0.85em;
-  }
-
-  /* The concepts that the concept map of the course lacks, and their warning, for the professor */
-  & .concepts .concept[data-lacking],
-  & .concept_warning {
-    color: var(--error-text);
-  }
-
-  & .concept_warning {
-    font-size: 1.3em;
-    vertical-align: -0.2em;
-    cursor: help;
   }
 
   /* The headers whose separators set the widths of their columns */

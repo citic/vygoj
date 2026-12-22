@@ -216,6 +216,18 @@
 <a class="concept" href="{{ url_for('get_course', name=course_name, q=concept.query) }}" data-concept="{{ concept.code }}"{% if concept.synonyms %} data-synonyms='{{ concept.synonyms|tojson }}'{% endif %}{% if concept.lacking %} data-lacking{% endif %} title="{{ _('Show the contents of the course about %(concept)s', concept=concept.name) }}">{{ concept.name }}</a>
 {%- endmacro %}
 
+{#- The concepts that a problem or page cites (material_concepts() and contents_concepts() of
+    courses/material_concepts.py), separated by commas. For the professor of the course, the ones
+    that its concept map lacks are in red (data-lacking), after an icon whose title tells each one,
+    with the most similar concept of the map, one per line (&#10;) #}
+{%- macro cited_concepts(cited, course_name) %}
+{%-   if cited.warnings %}
+{%-     set title %}{% for text in cited.warnings %}{{ text }}{% if not loop.last %}&#10;{% endif %}{% endfor %}{% endset %}
+                <span class="concept_warning material-symbols-outlined" role="img" title="{{ title }}" aria-label="{{ title }}">warning</span>
+{%-   endif %}
+{%-   for concept in cited.concepts %} {{ concept_link(concept, course_name) }}{{ ',' if not loop.last }}{% endfor %}
+{%- endmacro %}
+
 {#- Menu that hides and shows the columns of a table, given as (name, label), in the form of the
     search above it: table-columns.js shows it, since it does nothing without the script. name of
     a column is the class of its cells #}

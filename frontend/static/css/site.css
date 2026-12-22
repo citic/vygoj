@@ -646,6 +646,20 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
+/* The concepts that a problem or page cites (cited_concepts of macros.html), in the contents of a
+   course and in the information of a problem of the side panel: the ones that the concept map of
+   the course lacks, and the warning before them, for the professor of the course */
+.concept[data-lacking],
+.concept_warning {
+  color: var(--error-text);
+}
+
+.concept_warning {
+  font-size: 1.3em;
+  vertical-align: -0.2em;
+  cursor: help;
+}
+
 /* Tables of data of the pages: a thin frame as the cards of the courses, which crops the corners
    of their cells, the names of the columns in small capitals and the footer, if any, on the
    background of the headers (--table-head-bg), and rows that alternate the page and the surface

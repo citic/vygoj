@@ -272,6 +272,7 @@
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.25rem 0.75rem;
+    align-items: baseline;
     margin: 0 0 1rem;
 
     & dt {

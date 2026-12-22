@@ -14,19 +14,13 @@
 {%- endmacro %}
 
 {#- The cell of the concepts of a row, only in a course whose materials cite some: the ones of its
-    problem or page, as links that filter the contents by them. For the professor, the ones that
-    the concept map of the course lacks are in red (data-lacking), after an icon whose title tells
-    each one, with the most similar concept of the map, one per line (&#10;) #}
+    problem or page, as links that filter the contents by them #}
 {%- macro concepts_cell(name=none) %}
 {%- if it.material_concepts %}
 {%- set cited = it.material_concepts.get(name) %}
               <td class="concepts">
 {%- if cited %}
-{%-   if cited.warnings %}
-{%-     set title %}{% for text in cited.warnings %}{{ text }}{% if not loop.last %}&#10;{% endif %}{% endfor %}{% endset %}
-                <span class="concept_warning material-symbols-outlined" role="img" title="{{ title }}" aria-label="{{ title }}">warning</span>
-{%-   endif %}
-{%-   for concept in cited.concepts %} {{ macros.concept_link(concept, it.course.name) }}{{ ',' if not loop.last }}{% endfor %}
+{{- macros.cited_concepts(cited, it.course.name) }}
 {%- endif -%}
               </td>
 {%- endif %}

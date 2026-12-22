@@ -19,7 +19,7 @@
 {%-   if it.concepts %}
     <dt>{{ _('Concepts') }}</dt>
     <dd class="concepts">
-{%-     for concept in it.concepts %}{{ macros.concept_link(concept, it.course_name) }}{{ ', ' if not loop.last }}{% endfor -%}
+{{- macros.cited_concepts(it.concepts, it.course_name) }}
     </dd>
 {%-   endif %}
 {%-   if fields.creation_date %}

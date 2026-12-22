@@ -47,7 +47,8 @@ def test_problem_information(teaching, course_repo, log_events):
     assert support.cells(response, 'authors', 'dd') == ['Ada Lovelace, <b>Grace</b>']
     assert '<b>' not in page
     assert re.search(r'<time datetime="?2026-12-05"?>December 5, 2026</time>', page)
-    assert support.cells(response, 'concepts', 'dd') == ['sums, input']
+    # The icon of the warning: the concept map of the sample course lacks them
+    assert support.cells(response, 'concepts', 'dd') == ['warning sums, input']
     assert support.cells(response, 'recommended_time', 'dd') == ['0h 30m 0s']
     assert support.cells(response, 'average_time', 'dd') == ['0h 45m 0s']
     assert support.cells(response, 'number', 'th')[1:] == ['1', '2 visibility_off', 'Yours: 1']
