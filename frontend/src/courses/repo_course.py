@@ -15,9 +15,10 @@ identify courses by name. A course whose name another repo has already is skippe
 import datetime
 
 import vyg
+from content.media_urls import MAX_MEDIA_URL_LENGTH, join_media_url
 from courses.concept_map import LANGUAGE_PATTERN, MAX_LANGUAGES, read_concept_map
 from db import db
-from problems.problem_config import check_defaults, check_entry_fields
+from problems.problem_config import check_defaults, check_entry_fields, entry_label
 from repos.professor_repo import ProfessorRepo
 from repos.student_repo import NAME_PATTERN
 
@@ -71,32 +72,55 @@ class RepoCourse(db.Model):
         """ True if the course is in a repo of the user """
         return self.repo.user_id == user_id
 
+def check_media_url(entry: dict, media_url: str) -> list:
+    """ Replace the media_url of the entry of a course, section, problem, or page of the catalog
+    with its whole address: a relative one is joined to the given one, of the material that contains
+    the entry, or '' without it. Remove one that is not valid, or relative without an address to
+    join it to, so the material takes the one of its parent. Return its warnings as (code,
+    parameters), one at most """
+    if 'media_url' not in entry:
+        return []
+    params = {'material': entry_label(entry)}
+    try:
+        url = join_media_url(media_url, entry.pop('media_url'))
+    except ValueError:
+        return [('invalid_media_url', {**params, 'size': MAX_MEDIA_URL_LENGTH})]
+    if not url:
+        return [('relative_media_url', params)]
+    entry['media_url'] = url
+    return []
+
 def check_course_defaults(contents: dict) -> list:
     """ Check the fields that the entries of a course of the catalog and of its sections set for
-    the problems inside them (check_defaults() of problems/problem_config.py), and the weights of
-    its problems and pages and the status of its problems (check_entry_fields()), removing the
-    invalid ones from the entries. Return their warnings as (path, code, parameters), where path
-    has the positions of the entry in the contents of the entries that have it, e.g. (0, 2) for the
-    third entry of the first section of the course """
+    the problems inside them (check_defaults() of problems/problem_config.py), the weights of its
+    problems and pages and the status of its problems (check_entry_fields()), and the media_url of
+    all of them (check_media_url()), removing the invalid ones from the entries. Return their
+    warnings as (path, code, parameters), where path has the positions of the entry in the contents
+    of the entries that have it, e.g. (0, 2) for the third entry of the first section of the
+    course """
     warnings = []
-    # Walked without recursion, so a deep catalog never runs out of stack
-    pending = [((), contents)]
+    # Walked without recursion, so a deep catalog never runs out of stack. Each entry goes after the
+    # one that contains it, with its media_url
+    pending = [((), contents, '')]
     while pending:
-        path, entry = pending.pop()
+        path, entry, media_url = pending.pop()
         if not isinstance(entry, dict):
             continue
+        warnings += [(path, code, params) for code, params in check_media_url(entry, media_url)]
+        media_url = entry.get('media_url', media_url)
         if not path or entry.get('type') in ('section', '_section'):
             warnings += [(path, code, params) for code, params in check_defaults(entry)]
         elif entry.get('type') in ('problem', '_problem', 'page', '_page'):
             warnings += [(path, code, params) for code, params in check_entry_fields(entry)]
         children = entry.get('contents')
         if isinstance(children, list):
-            pending += [(path + (index,), child) for index, child in enumerate(children)]
+            pending += [(path + (index,), child, media_url)
+                for index, child in enumerate(children)]
     return warnings
 
 def add_warnings(course: vyg.Course, warnings: list):
     """ Add the warnings of check_course_defaults() to the materials of their entries, which the
-    problem loader adds to the problems inside them """
+    loaders add to the problems and pages inside them (add_catalog_warnings()) """
     for path, code, params in warnings:
         material = course
         # Material.load() makes a material of each entry of the contents, in their order
@@ -122,10 +146,11 @@ def parse_courses(catalog: dict, folder: str) -> tuple:
     """ Return the valid courses of the catalog of a repo (the object of its configuration file),
     with the files in the folder, as {name: vyg.Course}, and the number of courses that are not
     valid: their contents are not a valid tree of materials, or their names are not valid or
-    repeated. The fields that the entries of the courses and sections set for their problems are
-    checked first, and the invalid ones are removed from the catalog, with a warning for the
-    professor in the problems inside them, and so are the locales of each course (read_locales())
-    and its concept map (courses/concept_map.py), whose texts are in those locales """
+    repeated. The fields that the entries of the courses and sections set for their problems and
+    pages are checked first, and the invalid ones are removed from the catalog, with a warning for
+    the professor in the materials inside them, and so are the locales of each course
+    (read_locales()) and its concept map (courses/concept_map.py), whose texts are in those
+    locales """
     courses, invalid = {}, 0
     for contents in catalog.values():
         try:

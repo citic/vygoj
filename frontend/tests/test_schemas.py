@@ -328,6 +328,10 @@ VALID_COURSES = [
                 'max_duration': 2.0, 'tools': 'asan lint', 'max_solution_tests': 0 },
             { 'type': 'page', 'file': 'intro.adoc', 'start': 2, 'weight': 0.5,
                 'description': 'Week 2' }] }),
+    course_with({ 'type': 'section', 'folder': 'week1', 'media_url': 'week1', 'contents': [
+        { 'type': 'page', 'file': 'intro.adoc', 'media_url': '../intro/' },
+        { 'type': 'problem', 'folder': 'sum', 'media_url': 'https://a.example.org' }] },
+        media_url='https://media.example.edu/progra1/'),
     course_with(tests={ 'default': None }, authors=['Ada Lovelace'], banner='img/banner.png',
         image='/img/logo2.svg', languages=['C++', 'java'], description='Concurrency'),
 ]
@@ -366,6 +370,9 @@ def test_valid_courses(course):
     course_with({ 'type': 'page', 'name': 'intro' }),
     course_with({ 'type': 'page', 'file': 'intro.adoc', 'max_duration': 2.0 }),
     course_with({ 'type': 'page', 'file': 'intro.adoc', 'concepts': 'stdin' }),
+    course_with(media_url='progra1'),
+    course_with(media_url='http://media.example.edu/'),
+    course_with({ 'type': 'section', 'folder': 'week1', 'media_url': '' }),
     course_with(locales='es'),
     course_with(locales=[]),
     course_with(locales=['es', 'es']),
@@ -389,6 +396,20 @@ def test_invalid_courses(course):
     materials without type, folder, or file, or with fields of other materials are not valid """
     assert not COURSE_VALIDATOR.is_valid(course)
     assert not CATALOG_VALIDATOR.is_valid({ 'concurrency': course })
+
+@pytest.mark.parametrize('media_url', ['week1', 'week1/', 'a', '../week 1', 'week1 ', ' week1',
+    '/progra1', 'día/1:30', 'https://media.example.edu', 'https://media.example.edu/a b/',
+    'x' * 230, 'x' * 256, '', None, 5, 'http://media.example.edu/', '//media.example.edu/',
+    'ftp://a.b/', 'a:b', 'week1?x=1', 'week1#x', 'a\\b', 'https:week1',
+    'https://media.example.edu:8443/', 'https://ann@media.example.edu/',
+    'https://media.example.edu\\@evil.com/'])
+def test_media_urls(media_url):
+    """ The schema and the judge accept the same values of media_url in a section """
+    def in_course(value) -> dict:
+        return course_with({ 'type': 'section', 'folder': 'week1', 'media_url': value },
+            media_url='https://a.example.edu')
+    accepted = not check_course_defaults(in_course(media_url))
+    assert COURSE_VALIDATOR.is_valid(in_course(media_url)) == accepted
 
 @pytest.mark.parametrize('catalog', [
     {},

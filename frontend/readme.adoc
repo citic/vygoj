@@ -731,6 +731,30 @@ https://media.example.edu/progra1/slides.pdf[Slides of the lesson]
 
 Write the address of the file itself, e.g. one that ends in `.mp4`, not the one of the page that plays it. Other documents, such as PDF and ZIP files, are links, as the last line, which may go to any site. An image, video, or audio of a site that is not allowed is not shown, and the page tells its professor, and nobody else.
 
+[[media_url]]
+The configuration file of the course may give the address of the media server once, in the `media_url` of the course, of its sections, or of the entry of a page or problem, so the files are written by their relative paths:
+
+[source,yaml]
+----
+progra2:
+  type: course
+  name: CI0113
+  media_url: https://media.example.edu/progra2/lessons
+  contents:
+    - type: section
+      folder: 1.1_intro_io
+      media_url: 0329-io         # https://media.example.edu/progra2/lessons/0329-io/
+      contents:
+        - {type: page, file: _lessons/file_concept.adoc}
+----
+
+* A relative `media_url` is added to the one of the section or course that contains it, and an `https://` address replaces it. The final `/` is optional.
+* A relative path of a video, audio, or image is a file of the folder of the page or problem if the repository has it. Otherwise, it is added to the `media_url`: in the page of the example, `video::cursors.mp4[]` plays `https://media.example.edu/progra2/lessons/0329-io/cursors.mp4`, unless `_lessons/cursors.mp4` exists. So a course may have its images in the repository, and its videos in the media server.
+* An `https://` address in the page or statement stays as it is.
+* It is not for subtitles, links, nor `include::`.
+
+The page tells its professor if a `media_url` is not valid, or relative without an `https://` address in the materials that contain it.
+
 The recommended format of videos is MP4 with H.264 video and AAC audio, which the usual browsers play, as WebM. For a recording of the screen, 1280x720 is enough to read code. The files of the repository may be `mp4`, `webm`, and `ogv` videos, `mp3`, `m4a`, and `ogg` audio, and `vtt` subtitles. HTML adds subtitles to a video, also to one of a media server; in AsciiDoc, write it between two lines `++++`. The subtitles must be in the repository, because browsers refuse the ones of most other sites:
 
 [source,html]

@@ -78,7 +78,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     statements; its programming languages are `languages`). `parse_courses()` first checks the
     fields that the entries of courses and sections set for their problems
     (`check_course_defaults()`), and keeps their warnings in those materials (see "Fields for the
-    problems of a course"). A change of the fields of the catalog changes
+    problems of a course"), and joins the `media_url` of each entry to the one of its parent
+    (`check_media_url()`). A change of the fields of the catalog changes
     `tools/schemas/course.schema.json` too, and one of its includes
     `tools/schemas/catalog.schema.json` (`tests/test_schemas.py`).
   - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
@@ -334,10 +335,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `renumber_headings()`; and `CONTENT_SCRIPTS`, the scripts of the pages that show it.
   - `material_cache.py`: `MaterialCache`, the loaded problems and pages of each worker, which drops
     the least recently used ones beyond `MAX_LOADED_MATERIALS_SIZE` bytes.
-  - `material_warnings.py`: the texts of the warnings of problems and pages for their professor.
+  - `material_warnings.py`: the texts of the warnings of problems and pages for their professor,
+    and `add_catalog_warnings()`, the ones of the entries of their course and sections.
   - `media_urls.py`: the media servers of `MEDIA_HOSTS`, whose images, videos, and audio the
     statements and pages may show: the check of the setting, their sources for the CSP, and
-    `MediaUrls`, which checks each URL for the sanitizer and makes the warning of the professor.
+    `MediaUrls`, which checks each URL for the sanitizer, finds the relative ones in the folder of
+    the content or else in the `media_url` of the catalog (`Material.get_media_url()`), and makes
+    the warning of the professor.
   - `repo_files.py`: `send_repo_file()`, the images, videos, audio, and subtitles of a folder of a
     course repo (`FILE_TYPES`), for statements, pages, and the cards of courses.
 - `src/pages/`: package with the pages of courses, e.g. lessons (`vyg.Page`, an entry

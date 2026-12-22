@@ -43,6 +43,10 @@
       "type": "array",
       "items": { "$ref": "problem.schema.json#/$defs/language" }
     },
+    "media_url": {
+      "description": "Address of the folder of a media server with the videos, audio, and images of the statements and pages that are not in the repo, e.g. https://media.example.edu/progra1/. The server must be one that the administrator of the judge allows.",
+      "$ref": "#/$defs/media_address"
+    },
     "tests": { "$ref": "#/$defs/default_tests" },
     "contents": { "$ref": "#/$defs/contents" },
     "concept_map": { "$ref": "#/$defs/concept_map" },
@@ -57,6 +61,21 @@
   },
   "$defs": {
     "name": { "type": "string", "pattern": "^[A-Za-z0-9_+-]{1,64}$" },
+    "media_address": {
+      "type": "string",
+      "pattern": "^https://[A-Za-z0-9.-]+(/([^?#\\\\]*[^?#\\\\\\s])?)?$",
+      "maxLength": 255
+    },
+    "media_url": {
+      "anyOf": [
+        { "$ref": "#/$defs/media_address" },
+        {
+          "type": "string",
+          "pattern": "^(?!//|\\s)(?![A-Za-z][A-Za-z0-9+.-]*:)[^?#\\\\]*[^?#\\\\\\s]$",
+          "maxLength": 255
+        }
+      ]
+    },
     "problem_fields": {
       "description": "Fields that a course, a section, or the entry of a problem sets for the problems inside it, or for the problem: the ones of a section replace the ones of the course and of the sections that hold it, the ones of the entry of a problem replace them, and the ones of its configuration file replace them all (citic/vygoj#220).",
       "properties": {
@@ -152,6 +171,10 @@
           "type": "array",
           "items": { "$ref": "problem.schema.json#/$defs/language" }
         },
+        "media_url": {
+          "description": "Address of the folder of a media server with the videos, audio, and images that are not in the repo: an https:// address, or a path that is joined to the one of the course or section that contains it, e.g. week1.",
+          "$ref": "#/$defs/media_url"
+        },
         "tests": { "$ref": "#/$defs/default_tests" },
         "contents": { "$ref": "#/$defs/contents" },
         "start": {
@@ -204,6 +227,10 @@
         "concepts": {
           "description": "Concepts that the problem practices, joined with the ones of its configuration file.",
           "$ref": "problem.schema.json#/$defs/concept_codes"
+        },
+        "media_url": {
+          "description": "Address of the folder of a media server with the videos, audio, and images that are not in the repo: an https:// address, or a path that is joined to the one of the course or section that contains it, e.g. week1.",
+          "$ref": "#/$defs/media_url"
         },
         "start": {
           "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it opens: a date, or a number of weeks from the start of the section.",
@@ -278,6 +305,10 @@
         "weight": {
           "description": "Weight of the page in the grade of the exercises, if it has questions with points: its points by default, 0 to leave it out.",
           "$ref": "problem.schema.json#/properties/weight"
+        },
+        "media_url": {
+          "description": "Address of the folder of a media server with the videos, audio, and images that are not in the repo: an https:// address, or a path that is joined to the one of the course or section that contains it, e.g. week1.",
+          "$ref": "#/$defs/media_url"
         },
         "start": {
           "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it opens: a date, or a number of weeks from the start of the section.",

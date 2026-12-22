@@ -61,14 +61,18 @@ def sanitize_html(html: str, files_url: str, media: MediaUrls) -> str:
     """ Return the given HTML sanitized. files_url is the URL where the files of the content are
     served, e.g. '/problem/CI0112/hello/files/', to rewrite the relative URLs of the content.
     media checks the URLs of its images, videos, and audio, and keeps the ones that it removes.
-    nh3 checks them before rewriting the relative ones """
+    nh3 checks them before rewriting the relative ones. Raise GitError if git fails to find a file
+    of the content """
     if not html:
         return ''
-    return nh3.clean(html, tags=TAGS, clean_content_tags=CLEAN_CONTENT_TAGS,
+    clean = nh3.clean(html, tags=TAGS, clean_content_tags=CLEAN_CONTENT_TAGS,
         attributes=ATTRIBUTES, set_tag_attribute_values=SET_ATTRIBUTES,
         attribute_filter=media.check, filter_style_properties=STYLE_PROPERTIES,
         url_schemes=URL_SCHEMES, url_relative=lambda url: rewrite_relative_url(url, files_url),
         id_prefix=ID_PREFIX)
+    if media.error:
+        raise media.error
+    return clean
 
 def rewrite_relative_url(url: str, files_url: str):
     """ Return the URL that browsers must use for the given relative URL of the content, or None

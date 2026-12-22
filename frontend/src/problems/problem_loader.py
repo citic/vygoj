@@ -18,6 +18,7 @@ from content.document import (FORMATS, ConversionError, convert_file, renumber_h
     take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
+from content.material_warnings import add_catalog_warnings
 from content.media_urls import MediaUrls
 from courses.concept_map import entry_concepts, join_concepts, unique_concepts
 from problems.problem_config import (DEFAULT_TEST, PROBLEM_FIELDS, SOLUTION_TEST_FIELDS,
@@ -111,12 +112,13 @@ class ProblemLoader:
     def load_folder(problem: vyg.Problem):
         """ Load problem data from its folder, in the version of its course. Only load() calls it,
         on a copy that no other thread sees until it is loaded. Raise GitError if git fails """
-        ProblemLoader.add_catalog_warnings(problem)
+        add_catalog_warnings(problem)
         # The concepts of its entry in the catalog, which the ones of its file join below instead
         # of replacing them, as merge() does with its other fields
         catalog_concepts = entry_concepts(problem, problem.concepts)
         problem.concepts = []
         path = material_path(problem)
+        folder = None
         if path is not None:
             folder = MaterialFolder(problem, course_tree(problem.get_course()), path)
             # The languages that the course sets, or that it inherits from its sections
@@ -144,7 +146,7 @@ class ProblemLoader:
             problem.add_warning('invalid_name', {'name': problem.name})
         # Sanitize here, also when the folder was not loaded, because the statement may come
         # from configuration files too
-        media = MediaUrls(app.config['MEDIA_HOSTS'])
+        media = MediaUrls(app.config['MEDIA_HOSTS'], problem.get_media_url(), folder)
         problem.statement = sanitize_html(problem.statement,
             f'{ProblemLoader.page_url(problem)}/files/', media)
         for code, params in media.warnings():
@@ -152,20 +154,6 @@ class ProblemLoader:
         problem.statement_title, statement = take_title(problem.statement)
         problem.statement = renumber_headings(statement)
         problem.folder_loaded = True
-
-    @staticmethod
-    def add_catalog_warnings(problem: vyg.Problem):
-        """ Add to the problem the warnings of the entries of its course and sections in the
-        catalog, about the fields that they set for their problems (parse_courses() of
-        courses/repo_course.py), from the course """
-        ancestors = []
-        parent = problem.get_parent()
-        while parent:
-            ancestors.append(parent)
-            parent = parent.get_parent()
-        for material in reversed(ancestors):
-            for code, params in material.get_warnings():
-                problem.add_warning(code, params)
 
     @staticmethod
     def page_url(problem: vyg.Problem) -> str:

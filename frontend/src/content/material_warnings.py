@@ -73,6 +73,10 @@ WARNING_TEXTS = {
     'invalid_locales': lazy_gettext('The configuration file of the course: ignored locales, which '
         'must be a list of up to %(count)s different languages of the texts of the course, by '
         'their codes of two letters, the main one first, e.g. [es, en]'),
+    'invalid_media_url': lazy_gettext('The configuration file of the course: ignored the media_url '
+        'of %(material)s, which must be an https:// address, or a path relative to the media_url '
+        'of the course or section that contains it, without ? nor #, of up to %(size)s characters '
+        'with it'),
     'invalid_name': lazy_gettext('The name %(name)s must have up to 64 letters without accents, '
         'digits, _, +, or -, so nobody can run the problem'),
     'invalid_number_field': lazy_gettext('The question %(question)s was left out: its field '
@@ -192,6 +196,9 @@ WARNING_TEXTS = {
         'solutions have only the files that their language takes (e.g. .c and .h in C, and one '
         '.ale file in Alecci), named with letters without accents, digits, _, and -, and no '
         'folders'),
+    'relative_media_url': lazy_gettext('The configuration file of the course: ignored the '
+        'media_url of %(material)s, which is relative, because neither the course nor the sections '
+        'that contain it have a media_url with an https:// address'),
     'slow_conversion': lazy_gettext('%(file)s was not converted to HTML, so it is empty: '
         'asciidoctor takes more than %(seconds)s seconds for it. Check that its include:: and '
         'attributes do not repeat a text too many times'),
@@ -309,6 +316,24 @@ KIND_TEXTS = {
     'weight': lazy_gettext('a number from 0 to 1000'),
     'words': lazy_gettext('a text or a list of texts'),
 }
+
+# Warnings of the entries of a course and of its sections about the fields that their pages take,
+# not only their problems
+PAGE_CATALOG_WARNINGS = ('invalid_media_url', 'relative_media_url')
+
+def add_catalog_warnings(material: vyg.Material, codes: tuple = tuple(WARNING_TEXTS)):
+    """ Add to the problem or page the warnings of the given codes of the entries of its course and
+    sections in the catalog, about the fields that they set for the materials inside them
+    (parse_courses() of courses/repo_course.py), from the course """
+    ancestors = []
+    parent = material.get_parent()
+    while parent:
+        ancestors.append(parent)
+        parent = parent.get_parent()
+    for ancestor in reversed(ancestors):
+        for code, params in ancestor.get_warnings():
+            if code in codes:
+                material.add_warning(code, params)
 
 def warning_texts(material: vyg.Material) -> list:
     """ Return the texts of the warnings of the material, in the language of the user """

@@ -13,6 +13,7 @@ from content.document import (FAILED, FORMATS, ConversionError, convert_asciidoc
     heading_levels, renumber_headings, take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
+from content.material_warnings import PAGE_CATALOG_WARNINGS, add_catalog_warnings
 from content.media_urls import MediaUrls
 from courses.concept_map import attribute_concepts, entry_concepts, join_concepts
 from pages.page_cache import PAGE_EXTENSIONS, PageCache, page_conversion_hash
@@ -79,13 +80,16 @@ class PageLoader:
         title, and its banks of questions. A file that cannot be loaded leaves the page empty,
         with a warning for the professor. Only load() calls it, on a copy that no other thread
         sees until it is loaded """
+        add_catalog_warnings(page, PAGE_CATALOG_WARNINGS)
         path = file_path(page)
+        folder = None
         if path is None:
             page.add_warning('page_out_of_repo' if page.file else 'no_page_file',
                 {'file': page.file})
             output = ''
         else:
-            output = PageLoader.convert(page, *posixpath.split(path))
+            folder = MaterialFolder(page, course_tree(page.get_course()), posixpath.dirname(path))
+            output = PageLoader.convert(page, folder, posixpath.basename(path))
         # Answers and grades keep pages by name, as runs keep problems
         if not NAME_PATTERN.fullmatch(page.name):
             page.add_warning('invalid_page_name', {'name': page.name})
@@ -99,7 +103,7 @@ class PageLoader:
                 page.add_warning('page_failed', {'file': page.file})
                 content = ''
         files_url = f'{PageLoader.page_url(page)}/files/'
-        media = MediaUrls(app.config['MEDIA_HOSTS'])
+        media = MediaUrls(app.config['MEDIA_HOSTS'], page.get_media_url(), folder)
         page.content_title, content = take_title(sanitize_html(content, files_url, media))
         # The headings of the questions are renumbered with the ones of the page, as one text
         levels = heading_levels(content) | heading_levels(json_text)
@@ -131,18 +135,16 @@ class PageLoader:
             return [], None
 
     @staticmethod
-    def convert(page: vyg.Page, folder_path: str, name: str) -> str:
-        """ Return the HTML of the file of the given name of the folder of the page (a normal path
-        in the repo of its course), not sanitized, after its questions in AsciiDoc
-        (questions_block.rb), or an empty text with a warning for the professor if its format is
-        not one of FORMATS, it does not exist, it cannot be loaded, or asciidoctor does not convert
-        it. The files of its folder are its images, videos, audio, and the files that it includes.
-        Raise GitError if git fails """
+    def convert(page: vyg.Page, folder: MaterialFolder, name: str) -> str:
+        """ Return the HTML of the file of the given name of the folder of the page, not
+        sanitized, after its questions in AsciiDoc (questions_block.rb), or an empty text with a
+        warning for the professor if its format is not one of FORMATS, it does not exist, it
+        cannot be loaded, or asciidoctor does not convert it. The files of its folder are its
+        images, videos, audio, and the files that it includes. Raise GitError if git fails """
         extension = posixpath.splitext(name)[1][1:]
         if extension not in FORMATS:
             page.add_warning('unknown_page_format', {'file': page.file})
             return ''
-        folder = MaterialFolder(page, course_tree(page.get_course()), folder_path)
         entry = folder.entry(name)
         if entry is None or entry.kind not in ('file', 'link'):
             page.add_warning('missing_page_file', {'file': page.file})

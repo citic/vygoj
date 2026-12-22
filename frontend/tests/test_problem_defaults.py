@@ -13,6 +13,7 @@ import support
 import vyg
 from test_courses import counted_points
 from test_problems import run
+from content.material_warnings import add_catalog_warnings
 from courses.repo_course import parse_courses
 from problems.problem_config import (INFO_FIELDS, INFO_TEST_FIELDS, PROBLEM_FIELDS, TEST_FIELDS,
     ProblemConfig)
@@ -122,7 +123,7 @@ def test_invalid_fields_of_courses_and_sections_for_their_problems():
     assert course_material.find_symbol('top').tools == ''
     assert total.default_test() == { 'hidden': True }
     assert course_material.find_symbol('top').min_threads == 'stdin'
-    ProblemLoader.add_catalog_warnings(total)
+    add_catalog_warnings(total)
     assert total.get_warnings() == course_material.get_warnings() + section.get_warnings()
 
 def test_inherited_solution_tests_are_adjusted_without_warnings():

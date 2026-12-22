@@ -1,10 +1,13 @@
 """ The URLs of the images, videos, and audio of problem statements and pages: files of their
 folder, or of the media servers that the administrator allows in the MEDIA_HOSTS setting, e.g. the
-ones of the institution. Browsers get the files of a media server from it, never through this
-site """
+ones of the institution. Contents name the files of a media server by their whole address, or by a
+path relative to the media_url of their course and sections. Browsers get those files from it, never
+through this site """
 import re
 import urllib.parse
 
+from repos.git_repo import GitError
+from repos.git_tree import normal_path
 from settings import SettingsError
 
 # A host of MEDIA_HOSTS: a name with a dot at least, e.g. media.example.edu, or all the names under
@@ -16,6 +19,12 @@ HOST_PATTERN = re.compile(r'(\*\.)?([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]([a-z0
 # characters of names, so browsers never read another host in the same URL, as in
 # https://evil.com\@media.example.edu/
 MEDIA_URL_PATTERN = re.compile(r'https://([a-z0-9.-]+)(?=[/?#]|\Z)', re.IGNORECASE)
+# Most characters of a media_url, joined to the ones that contain it. It is added to each relative
+# URL of a content, so a long one would multiply the size of its HTML
+MAX_MEDIA_URL_LENGTH = 255
+# Characters that a media_url may not have: the ones of control, the backslash, which browsers read
+# as a slash, and the ones that end the path of a URL
+MEDIA_URL_FORBIDDEN = re.compile(r'[\x00-\x1f\x7f\\?#]')
 # Tags that show the files of a media server. The subtitles of videos (<track>) are not among
 # them: browsers get the ones of other sites only with CORS, which few media servers send
 MEDIA_TAGS = {'audio', 'img', 'source', 'video'}
@@ -41,26 +50,71 @@ def csp_sources(hosts: list) -> list:
     their wildcards as is_allowed(): all the names under the domain, but not the domain itself """
     return [f'https://{host}' for host in hosts]
 
-class MediaUrls:
-    """ Checks the URLs of the images, videos, and audio of a content, and keeps the ones that it
-    removes, for the warning of its professor """
+def join_media_url(base: str, value) -> str:
+    """ Return the address of the folder of the media_url of an entry of the catalog, with a final
+    slash: an https address stays as it is, and a relative one is joined to base, the address of
+    the material that contains the entry, or '' without it, which gives ''. The value is unchecked.
+    Raise ValueError if it is not valid. Its host is not checked here, but in each file """
+    if (not isinstance(value, str) or not value or value != value.strip()
+            or MEDIA_URL_FORBIDDEN.search(value)):
+        raise ValueError(value)
+    folder = f'{value.rstrip("/")}/'
+    if is_absolute(value):
+        if not MEDIA_URL_PATTERN.match(value):
+            raise ValueError(value)
+        url = folder
+    else:
+        url = urllib.parse.urljoin(base, folder) if base else ''
+    if len(url) > MAX_MEDIA_URL_LENGTH:
+        raise ValueError(value)
+    return url
 
-    def __init__(self, hosts: list = ()):
-        """ The files of other sites may only be of the given hosts, the ones of MEDIA_HOSTS """
+class MediaUrls:
+    """ Checks the URLs of the images, videos, and audio of a content, finds the relative ones in
+    its folder or in its media server, and keeps the ones that it removes, for the warning of its
+    professor """
+
+    def __init__(self, hosts: list = (), media_url: str = '', folder=None):
+        """ The files of other sites may only be of the given hosts, the ones of MEDIA_HOSTS.
+        media_url is the address of the media server of the content (Material.get_media_url()), if
+        any, and folder has the files of the content (a MaterialFolder), None if it is not in the
+        repo """
         self.hosts = [host.lower() for host in hosts]
+        self.media_url = media_url
+        self.folder = folder
+        # The error of git that did not let find a file. nh3 ignores the exceptions of the function
+        # that checks the attributes, so sanitize_html() raises it later
+        self.error = None
         # The removed URLs, once each, in the order of the content (the keys of a dict)
         self.removed = {}
 
     def check(self, tag: str, attribute: str, value: str) -> str | None:
         """ Return the value of the attribute of the tag, or None to remove it if it is the URL of
-        a file of a site that is not allowed. The other attributes are kept """
+        a file of a site that is not allowed. The path of a file that the folder does not have is
+        joined to the address of the media server of the content, if it has one. The other
+        attributes are kept """
         if tag not in FILE_TAGS or attribute not in FILE_ATTRIBUTES:
             return value
         url = value.strip()
+        if tag in MEDIA_TAGS and self.media_url and is_path(url) and not self.in_folder(url):
+            url = value = urllib.parse.urljoin(self.media_url, url)
         if not is_absolute(url) or (tag in MEDIA_TAGS and self.is_allowed(url)):
             return value
         self.removed[url[:MAX_SHOWN_LENGTH]] = True
         return None
+
+    def in_folder(self, url: str) -> bool:
+        """ Whether the relative URL is of a file of the folder of the content, which the files
+        route serves. An error of git is kept in error, and the URL stays as it is """
+        path = normal_path(urllib.parse.unquote(urllib.parse.urlsplit(url).path))
+        if self.folder is None or not path:
+            return False
+        try:
+            entry = self.folder.entry(path)
+        except GitError as error:
+            self.error = error
+            return True
+        return entry is not None and entry.kind == 'file'
 
     def is_allowed(self, url: str) -> bool:
         """ Whether the absolute URL is of a media server of MEDIA_HOSTS """
@@ -85,6 +139,11 @@ def is_absolute(url: str) -> bool:
         return url.startswith('//') or bool(urllib.parse.urlsplit(url).scheme)
     except ValueError:
         return True
+
+def is_path(url: str) -> bool:
+    """ Whether the URL is a path relative to the folder of the content, e.g. img/a.png, not an
+    absolute path of this site (/img/logo.svg) nor of another one """
+    return bool(url) and not url.startswith(('/', '#', '?')) and not is_absolute(url)
 
 def fits_host(name: str, host: str) -> bool:
     """ Whether the name of a host is the given one of MEDIA_HOSTS, or is under its domain if it

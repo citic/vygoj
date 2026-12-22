@@ -5,7 +5,8 @@ from abc import ABC as abstract
 from vyg.constants import INHERITED_FIELDS, INHERITED_TEST_FIELDS, LANGUAGE_NAMES
 
 
-class Material(abstract):
+# Its attributes are the fields that all the materials of the files of course repos have
+class Material(abstract): # pylint: disable=too-many-instance-attributes
     """ A material is any educational resource created by professors to support the learning of
     students in a course. It can be a page, a question, a programming problem, even a course itself.
     """
@@ -65,6 +66,13 @@ class Material(abstract):
             for language in json_dict.get('languages', [])
             if isinstance(language, str) and language.lower() in LANGUAGE_NAMES]
             or list(parent.languages if parent else []))
+        # Address of the folder of a media server with the videos, audio, and images of the content
+        # that are not in the repo, inherited from the parent. The frontend checks it before, and
+        # joins the relative ones to the one of the parent (check_media_url() of
+        # frontend/src/courses/repo_course.py). Private, so it is not serialized: the content
+        # that clients get has the whole addresses already
+        self._media_url = (json_dict.get('media_url', '')
+            or (parent.get_media_url() if parent else ''))
         # Add this material to the course's symbols table, so it can be found by name
         if parent and parent.get_course():
             parent.get_course().add_symbol(self)
@@ -143,6 +151,11 @@ class Material(abstract):
     def get_warnings(self) -> list:
         """ Returns the problems found in the files of this material, as (code, parameters) """
         return self._warnings
+
+    def get_media_url(self) -> str:
+        """ Returns the address of the folder of a media server with the media files of the content
+        that are not in the repo, e.g. 'https://media.example.edu/progra1/', or '' without it """
+        return self._media_url
 
     def get_course(self) -> 'Material':
         """ Returns the course that contains this material, or None if it is not in a course.
