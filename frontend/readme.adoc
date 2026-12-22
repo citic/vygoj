@@ -71,6 +71,7 @@ The frontend loads its default settings from `config/defaults.py`, which explain
 | `SITE_URL` | Address of the site as users type it, e.g. `https://vygoj.citic.ucr.ac.cr`. Needed for single sign-on behind a reverse proxy
 | `TRUSTED_PROXIES` | `1` behind a reverse proxy (<<reverse_proxy>>), `0` otherwise
 | `REPO_ORIGIN_HOSTS` | Git hosts where users may keep their repositories, e.g. GitHub and GitLab. Add the Git host of the institution if it has one
+| `MEDIA_HOSTS` | Media servers whose videos, audio, and images courses may show, e.g. `['media.example.edu']`, or `['*.example.edu']` for all the servers of a domain (<<media_servers>>). Empty by default: courses only show the files of their repositories
 | `REPO_LOCAL_ORIGINS` | Only for development, never in production: folders of the computer where professors keep their repositories, e.g. `['/home/ann/dev']`, to test their changes before committing them (<<local_repositories>>). Empty by default
 | `SSO_CLIENT_SECRETS` | Secrets of the single sign-on providers (<<sso>>)
 | `SECTION_CURRENCIES` | Currencies that professors choose for the cost of their sections (<<professor_repos>>), e.g. `['CRC', 'USD']`, the first one by default
@@ -131,7 +132,29 @@ Other settings limit the sizes of problems and solutions, in bytes of UTF-8 (eac
 
 `MAX_LOADED_MATERIALS_SIZE` (256 MiB by default) bounds the memory of the problems and pages that each worker of the server keeps loaded, with their statements and test cases, so that they run and open faster. When they take more, the ones used least recently are dropped, and read again from their folders the next time somebody opens or runs them. The memory of the frontend grows up to this value times the number of workers (4 by default, `WORKERS` in the `Makefile`).
 
-`MAX_MEDIA_FILE_SIZE` (16 MiB by default) bounds each image, video, or subtitles file of a course repository that the frontend serves, e.g. the images of statements. The frontend reads each one into memory to send it, so a larger file is not shown, and a worker takes up to this value for each of those files that it sends at once. Long videos do not fit: in the future, a media server will be the recommended place for them, and repositories will keep links to them.
+`MAX_MEDIA_FILE_SIZE` (16 MiB by default) bounds each image, video, audio, or subtitles file of a course repository that the frontend serves, e.g. the images of statements. The frontend reads each one into memory to send it, so a larger file is not shown, and a worker takes up to this value for each of those files that it sends at once. Long videos do not fit: the recommended place for them is a media server (<<media_servers>>), and repositories keep their addresses.
+
+[[media_servers]]
+=== Media servers
+
+Courses may show the videos, audio, and images of the servers that you name in `MEDIA_HOSTS`, e.g. a web server of the institution with files, or its https://mediacms.io[MediaCMS]:
+
+[source,python]
+----
+MEDIA_HOSTS = ['media.example.edu', '*.example.org']
+----
+
+Write names only, without `https://`, port, nor folders. `*.example.org` allows all the servers whose name ends in `.example.org`, but not `example.org` itself; `*` is not valid in other places. Restart the frontend after changing it. The servers need:
+
+* HTTPS in its usual port (443), with a valid certificate.
+* Range requests, as Apache and Nginx answer them, so students can jump to any second of a video.
+* Files that anybody may get, without login: most browsers ask for them without the cookies of the server.
+
+Browsers get the files from the media server, not through VygOJ, so consider before adding one:
+
+* It knows the network address of each student who opens a page with its files, and that they come from VygOJ, but not from which page.
+* A professor may show any file of it, and its files may change without a new version of the course. Never add a domain where anybody may publish, e.g. `*.github.io`, and prefer the names of the servers to a wildcard when they are few.
+* Its scripts and pages stay forbidden in VygOJ: only videos, audio, and images are shown.
 
 
 [[running]]
@@ -615,7 +638,7 @@ This works only with the debug server (`make`), which runs with `FLASK_DEBUG`, a
 
 Each problem is a folder of the course repository with its statement, the initial code of each language, and its test cases. Its name, or the name of its folder, has up to 64 letters without accents, digits, `_`, `+`, and `-`, e.g. `collatz_3n+1`; nobody can run a problem with another name, and its page tells its professor:
 
-* The statement is a file `.html`, `.adoc` (Asciidoc), or `.md` (Markdown) of up to 1 MiB. It may have formulas, Mermaid diagrams (`[mermaid]` blocks in Asciidoc, e.g. with `include::img/design.mmd[]`), and images and videos of the folder of the problem of up to 16 MiB each (<<sizes>>). Scripts, and frames and videos of other sites, such as YouTube, are removed. Asciidoctor gets up to 30 seconds and 1 GiB of memory for a file, so a file whose `include::` or attributes repeat a text too many times is left out, with a warning for its professor.
+* The statement is a file `.html`, `.adoc` (Asciidoc), or `.md` (Markdown) of up to 1 MiB. It may have formulas, Mermaid diagrams (`[mermaid]` blocks in Asciidoc, e.g. with `include::img/design.mmd[]`), and images, videos, and audio (<<media>>). Scripts, and frames of other sites, such as the videos of YouTube, are removed. Asciidoctor gets up to 30 seconds and 1 GiB of memory for a file, so a file whose `include::` or attributes repeat a text too many times is left out, with a warning for its professor.
 * The initial code is in its `initial/` folder: the files that start the solutions of students, who change them as their own, e.g. `solution.c` and `tree.h` for C, and `Solution.java` and `Tree.java` for Java. Each file goes to the language of its extension, and the files of a language are a solution of up to 32 files of up to 16 KiB each (<<student_solutions>>), with 1 MiB for the initial code of all the languages. The main file, the one that runs, is the one named as the default code of its language (`solution.c`, `solution.cpp`, `Solution.java`, `solution.py`, or `solution.ale`), or else the only one with the extension of the language (`.c` for C, not `.h`), or else the only one of those with the start of the program (e.g. `main` in C), or else the first of those by name, with a warning. Other files, such as a `readme.adoc` or a `Makefile`, and subfolders are skipped with a warning: students do not get them. Without initial code, students start from the default code of the language.
 * The test cases are in its `tests/` folder: `input001.txt` with the standard input of the first test case, `output001.txt` with its expected output, `error001.txt` with its expected standard error, and `args001.txt` with its command line arguments (up to 16 KiB). A problem has up to 64 test cases of 16 MiB together; one of more than 1 MiB gets a warning, because it slows down every run. The problem page shows up to 16 KiB of each file of the visible test cases, followed by `(end of excerpt)`, and the judge runs them whole.
 
@@ -688,10 +711,39 @@ progra2:
 
 They are the limits of time and output, `tools`, `min_threads`, `max_threads`, `allow_indeterminism`, `must_contain`, the test cases of the students, and, in `tests`, only `default` with `points`, `hidden`, and the limits of a test case; link:../tools/schemas/readme.adoc[the schema of problems] tells the scope of each field. The nearest value wins whole: a section replaces the value of its course, an inner section the one of the outer one, and the entry of the problem and its configuration file replace both, so a list replaces the inherited one (`tools: []` removes it), but `tests.default` is combined field by field with the `default` of the problem. A wrong value is skipped, and the page of each problem inside tells the professor which course or section set it. A problem that cannot use an inherited value, e.g. `min_solution_tests` without test cases, adjusts it without a warning.
 
+[[media]]
+=== Videos, audio, and images
+
+Statements and pages show videos, audio, and images of two places:
+
+* Files of the folder of the problem or of the page in the repository, of up to 16 MiB each (<<sizes>>), by their path.
+* Files of the media servers that the administrator of the site allows (<<media_servers>>), by their `https://` address. It is the recommended place for long videos, which would make the repository too large.
+
+[source,asciidoc]
+----
+video::media/demo.mp4[]
+video::https://media.example.edu/progra1/file_concept.mp4[]
+video::https://media.example.edu/progra1/lesson.mp4[start=60,end=140]
+audio::https://media.example.edu/progra1/interview.mp3[]
+image::https://media.example.edu/progra1/cursor.png[A cursor of a file]
+https://media.example.edu/progra1/slides.pdf[Slides of the lesson]
+----
+
+Write the address of the file itself, e.g. one that ends in `.mp4`, not the one of the page that plays it. Other documents, such as PDF and ZIP files, are links, as the last line, which may go to any site. An image, video, or audio of a site that is not allowed is not shown, and the page tells its professor, and nobody else.
+
+The recommended format of videos is MP4 with H.264 video and AAC audio, which the usual browsers play, as WebM. For a recording of the screen, 1280x720 is enough to read code. The files of the repository may be `mp4`, `webm`, and `ogv` videos, `mp3`, `m4a`, and `ogg` audio, and `vtt` subtitles. HTML adds subtitles to a video, also to one of a media server; in AsciiDoc, write it between two lines `++++`. The subtitles must be in the repository, because browsers refuse the ones of most other sites:
+
+[source,html]
+----
+<video src="https://media.example.edu/progra1/lesson.mp4">
+  <track src="media/lesson.vtt" srclang="es" label="Español" default>
+</video>
+----
+
 [[pages]]
 === Pages
 
-A page is a lesson or any text of a course written in a file of its repository: `.adoc` (AsciiDoc), `.md` (Markdown), or `.html`, of up to 1 MiB, with formulas, Mermaid diagrams, images, and videos, as a statement. The contents of the course list it among the problems, with a link, and its page has the links to the materials before and after it. Its entry in the configuration file gives its file, relative to the folder of its section:
+A page is a lesson or any text of a course written in a file of its repository: `.adoc` (AsciiDoc), `.md` (Markdown), or `.html`, of up to 1 MiB, with formulas, Mermaid diagrams, images, videos, and audio, as a statement (<<media>>). The contents of the course list it among the problems, with a link, and its page has the links to the materials before and after it. Its entry in the configuration file gives its file, relative to the folder of its section:
 
 [source,yaml]
 ----
@@ -704,7 +756,7 @@ contents:
       - {type: problem, folder: format_date}
 ----
 
-The page is named after its file (`file_concept`), unless its entry sets a `name`; its name follows the rules of the names of problems, and no other page or problem of the course may have it. The page shows the first heading of its file as its title (e.g. `= Concepto de archivo`), unless its entry sets a `title`, which the contents of the course show too; without it, they show the name of the page. Its images and videos are files of the folder of its file, e.g. `video::file_concept.mp4[]` plays `_lessons/file_concept.mp4`, and an AsciiDoc page may include other files of that folder (`include::`), with the limits of time and memory of statements. The page tells its professor, and nobody else, why it is empty, e.g. a file that does not exist, or one that takes Asciidoctor more than 30 seconds. The concepts that a page teaches are the ones of the `concepts` of its entry and of the `:concepts:` attribute of its file in AsciiDoc, in its header, e.g. `:concepts: stdin, fopen` (<<professor_repos>>).
+The page is named after its file (`file_concept`), unless its entry sets a `name`; its name follows the rules of the names of problems, and no other page or problem of the course may have it. The page shows the first heading of its file as its title (e.g. `= Concepto de archivo`), unless its entry sets a `title`, which the contents of the course show too; without it, they show the name of the page. Its images and videos are files of the folder of its file, e.g. `video::file_concept.mp4[]` plays `_lessons/file_concept.mp4`, or files of the media servers of the site, and an AsciiDoc page may include other files of that folder (`include::`), with the limits of time and memory of statements. The page tells its professor, and nobody else, why it is empty, e.g. a file that does not exist, or one that takes Asciidoctor more than 30 seconds. The concepts that a page teaches are the ones of the `concepts` of its entry and of the `:concepts:` attribute of its file in AsciiDoc, in its header, e.g. `:concepts: stdin, fopen` (<<professor_repos>>).
 
 [[page_questions]]
 An AsciiDoc page may have banks of questions that students answer in the page, which VygOJ grades: a sidebar block (`****`) with the `questions` style, e.g. one after each video of a lesson:

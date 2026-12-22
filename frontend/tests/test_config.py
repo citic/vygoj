@@ -57,6 +57,8 @@ INVALID_SETTINGS = [
     ({ 'REPO_MAX_JOBS': 0 }, 'REPO_MAX_JOBS'),
     ({ 'REPO_JOB_TIMEOUT': True }, 'REPO_JOB_TIMEOUT'),
     ({ 'REPO_ORIGIN_HOSTS': 'github.com' }, 'REPO_ORIGIN_HOSTS'),
+    ({ 'MEDIA_HOSTS': '*.example.edu' }, 'MEDIA_HOSTS'),
+    ({ 'MEDIA_HOSTS': ["a.example.edu; script-src 'unsafe-inline'"] }, 'MEDIA_HOSTS'),
     ({ 'REPO_LOCAL_ORIGINS': '/home/user/dev' }, 'REPO_LOCAL_ORIGINS'),
     ({ 'REPO_LOCAL_ORIGINS': ['dev'] }, 'REPO_LOCAL_ORIGINS'),
     ({ 'STUDENT_REPO_WARNING_PERCENT': 101 }, 'STUDENT_REPO_WARNING_PERCENT'),

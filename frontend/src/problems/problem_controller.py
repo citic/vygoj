@@ -137,8 +137,8 @@ class ProblemController:
 
     @staticmethod
     def get_file(course_name: str, problem_name: str, filename: str):
-        """ Send an image, video, or subtitles of the problem folder, e.g. img/diagram.svg of the
-        statement """
+        """ Send an image, video, audio, or subtitles of the problem folder, e.g. img/diagram.svg of
+        the statement """
         problem = ProblemController.fetch_problem(course_name, problem_name)
         return send_repo_file(problem.get_course(), material_path(problem), filename)
 

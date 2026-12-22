@@ -335,8 +335,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `material_cache.py`: `MaterialCache`, the loaded problems and pages of each worker, which drops
     the least recently used ones beyond `MAX_LOADED_MATERIALS_SIZE` bytes.
   - `material_warnings.py`: the texts of the warnings of problems and pages for their professor.
-  - `repo_files.py`: `send_repo_file()`, the images, videos, and subtitles of a folder of a course
-    repo (`FILE_TYPES`), for statements, pages, and the cards of courses.
+  - `media_urls.py`: the media servers of `MEDIA_HOSTS`, whose images, videos, and audio the
+    statements and pages may show: the check of the setting, their sources for the CSP, and
+    `MediaUrls`, which checks each URL for the sanitizer and makes the warning of the professor.
+  - `repo_files.py`: `send_repo_file()`, the images, videos, audio, and subtitles of a folder of a
+    course repo (`FILE_TYPES`), for statements, pages, and the cards of courses.
 - `src/pages/`: package with the pages of courses, e.g. lessons (`vyg.Page`, an entry
   `{type: page, file: ...}` of the catalog, named after its file), and their banks of questions
   (`vyg.QuestionBank` of `vyg.Question`), which students answer (see "Questions of pages" in
@@ -403,8 +406,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
   `strip()` and `none_if_empty()` are filters of their fields.
 - `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements and pages) with
-  `nh3` (allow lists of tags, attributes, CSS properties, and URL schemes; only videos of the
-  content folder). It rewrites relative URLs to the files route of the content.
+  `nh3` (allow lists of tags, attributes, CSS properties, and URL schemes; only images, videos, and
+  audio of the content folder and of `MEDIA_HOSTS`). It rewrites relative URLs to the files route of
+  the content.
 - `src/limits.py`: limits of the runs (time, output size). `config.py` sets an absolute range and
   a default per limit (per language if a dictionary), professors choose values in the problem,
   and `Limits` computes the effective values sent to the backend and the timeouts that follow. It

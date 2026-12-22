@@ -22,6 +22,7 @@ from config_file import MAX_SIZE, ConfigError, parse
 from content.document import renumber_headings, take_title
 from content.material_cache import MaterialCache
 from content.material_folder import material_path
+from content.media_urls import MediaUrls
 from courses.course_section import NO_SECTION_CODE, CourseSection, section_code
 from courses.material_points import (earned_points, material_value, normal_points, total_points,
     weighted_progress)
@@ -322,35 +323,29 @@ def test_invalid_start_check(data_folder, content: bytes):
 
 FILES_URL = '/problem/CI0112/sum/files/'
 
+def sanitize(html: str) -> str:
+    """ Return the HTML of a statement sanitized, without media servers (test_media_urls.py) """
+    return sanitize_html(html, FILES_URL, MediaUrls())
+
 def test_sanitize_removes_scripts_and_handlers():
     """ Scripts, styles, event handlers, and javascript: URLs of statements are removed """
-    html = sanitize_html('<p onclick="alert(1)" onmouseover="x()">Hi</p><script>alert(2)</script>'
+    html = sanitize('<p onclick="alert(1)" onmouseover="x()">Hi</p><script>alert(2)</script>'
         '<style>body{display:none}</style><a href="javascript:alert(3)">link</a>'
         '<img src="data:image/png;base64,AAAA" alt="x"><svg><script>alert(4)</script></svg>'
         '<form action="https://evil.com"><input name="password"></form>'
-        '<object data="x.swf"></object><embed src="x.swf">', FILES_URL)
+        '<object data="x.swf"></object><embed src="x.swf">')
     for text in ('onclick', 'onmouseover', 'alert', 'display:none', 'javascript:', 'data:',
             '<svg', '<form', '<input', '<object', '<embed'):
         assert text not in html
     assert 'Hi' in html and 'link' in html
 
-def test_sanitize_removes_frames_and_videos_of_other_sites():
-    """ Frames and videos of other sites are removed; videos of the folder show their controls,
-    without autoplay """
-    html = sanitize_html('<iframe src="https://www.youtube.com/embed/x"></iframe>'
-        '<video src="https://example.com/v.mp4"></video>'
-        '<video src="media/demo.mp4" autoplay><track src="media/demo.vtt"></video>', FILES_URL)
-    assert 'iframe' not in html and 'example.com' not in html and 'autoplay' not in html
-    assert f'src="{FILES_URL}media/demo.mp4"' in html
-    assert 'controls' in html and 'preload="metadata"' in html
-
 def test_sanitize_rewrites_urls_and_ids():
     """ Relative URLs go to the files route, ids get a prefix so they cannot replace the elements
     of the page, and URLs of other sites without scheme are removed """
-    html = sanitize_html('<h2 id="run_button">T</h2><a href="#run_button">go</a>'
+    html = sanitize('<h2 id="run_button">T</h2><a href="#run_button">go</a>'
         '<img src="img/a.png" alt="a"><img src="../other/b.png" alt="b">'
         '<a href="/course/CI0112">course</a><a href="//evil.com/x">evil</a>'
-        '<a href="https://example.com">ok</a>', FILES_URL)
+        '<a href="https://example.com">ok</a>')
     assert 'id="content_run_button"' in html and 'href="#content_run_button"' in html
     assert f'src="{FILES_URL}img/a.png"' in html
     assert 'src="/problem/CI0112/sum/other/b.png"' in html
@@ -360,13 +355,13 @@ def test_sanitize_rewrites_urls_and_ids():
 
 def test_sanitize_filters_css():
     """ Only harmless CSS properties are kept, so statements cannot cover the page """
-    html = sanitize_html('<p style="position: fixed; top: 0; color: red">x</p>', FILES_URL)
+    html = sanitize('<p style="position: fixed; top: 0; color: red">x</p>')
     assert 'position' not in html and 'top' not in html and 'color' in html
 
 def test_sanitize_empty():
     """ An empty statement stays empty """
-    assert sanitize_html('', FILES_URL) == ''
-    assert sanitize_html(None, FILES_URL) == ''
+    assert sanitize('') == ''
+    assert sanitize(None) == ''
 
 # Configuration files ------------------------------------------------------------------------------
 

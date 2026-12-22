@@ -37,16 +37,19 @@
     text-align: center;
   }
 
-  /* Videos are as wide as the statement, up to their usual width */
-  & video {
+  /* Videos and audio are as wide as the statement, up to the usual width of videos */
+  & :is(audio, video) {
     width: 100%;
     max-width: 640px;
+  }
+
+  & video {
     height: auto;
   }
 
-  /* The sanitizer removes the URLs of videos of other sites, so they are hidden instead of
-     showing an empty player */
-  & video:not([src], :has(source[src])) {
+  /* The sanitizer removes the URLs of videos and audio of sites that are not allowed, so they are
+     hidden instead of showing an empty player */
+  & :is(audio, video):not([src], :has(source[src])) {
     display: none;
   }
 

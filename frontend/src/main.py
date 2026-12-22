@@ -15,6 +15,7 @@ import vyg
 from admin import UserAdminController
 from backends import Backends
 from browser_storage import storage_owner
+from content.media_urls import check_config as check_media_config, csp_sources
 from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES
 from courses.material_points import grade_level
@@ -104,8 +105,9 @@ cdn = {
     'img-src': "'self' data:",
     'font-src': "'self' data: *.gstatic.com cdn.jsdelivr.net",
     'worker-src': 'blob: esm.sh',
-    # Pages have no frames, and videos may only be files of this site (the folders of problems and
-    # of pages). Browsers enforce these rules even if the sanitizer of statements failed
+    # Pages have no frames, and videos and audio may only be files of this site (the folders of
+    # problems and of pages) and, as images, of the media servers of MEDIA_HOSTS, added below.
+    # Browsers enforce these rules even if the sanitizer of statements failed
     'frame-src': "'none'",
     'media-src': "'self'",
     # Plugins (<object>, <embed>) are not used and can run code outside the policy
@@ -200,6 +202,14 @@ if lang_servers:
             f'least {MIN_SECRET_KEY_LENGTH} characters, the same of the language servers')
     talisman.content_security_policy['connect-src'] = ' '.join([cdn['default-src'], *lang_servers,
         *map(lang_server_http_url, lang_servers)])
+
+# Statements and pages show the images, videos, and audio of the media servers that the
+# administrator allows, which the sanitizer checks too (content/media_urls.py). The scripts and
+# frames of those servers stay forbidden
+check_media_config(app.config)
+for directive in ('img-src', 'media-src'):
+    talisman.content_security_policy[directive] = ' '.join([cdn[directive],
+        *csp_sources(app.config['MEDIA_HOSTS'])])
 
 # Single sign-on providers send users back to callback URLs of SITE_URL, and use their secrets
 if not isinstance(app.config['SITE_URL'], str):
@@ -449,7 +459,7 @@ def get_page(course, page):
 @app.route('/page/<course_name>/<page_name>/files/<path:filename>')
 @talisman(content_security_policy=FILE_CSP)
 def get_page_file(course_name, page_name, filename):
-    """ Browser asked for an image, video, or subtitles of a page """
+    """ Browser asked for an image, video, audio, or subtitles of a page """
     return PageController.get_file(course_name, page_name, filename)
 
 @app.route('/page/<course_name>/<page_name>/answer', methods=['POST'])

@@ -162,11 +162,19 @@ MAX_RESULT_SIZE = 1024 * 1024
 # again from their folders when they are used. It must be an integer greater than 0; a value
 # smaller than a material makes every request load it again
 MAX_LOADED_MATERIALS_SIZE = 256 * 1024 * 1024
-# Bytes of each image, video, or subtitles file of a course repo that browsers may get (e.g. the
-# images of statements). Each request reads its file from the repo into memory, so a larger file is
-# not served, and the memory of a worker grows up to this value for each of those requests that it
-# answers at once (THREADS in the Makefile). It must be an integer greater than 0
+# Bytes of each image, video, audio, or subtitles file of a course repo that browsers may get (e.g.
+# the images of statements). Each request reads its file from the repo into memory, so a larger file
+# is not served, and the memory of a worker grows up to this value for each of those requests that
+# it answers at once (THREADS in the Makefile). It must be an integer greater than 0
 MAX_MEDIA_FILE_SIZE = 16 * 1024 * 1024
+# Media servers whose images, videos, and audio the statements and pages of courses may show, e.g.
+# the ones of the institution: names of hosts, without https:// nor port, such as
+# 'media.example.edu', or '*.example.edu' for all the hosts under a domain (not example.edu
+# itself). Only https in its default port is allowed. The browsers of students get the files from
+# those servers, which know the addresses of the students, so name only servers that you trust, and
+# never a domain where anybody may publish, e.g. '*.github.io'. Empty, courses may only show the
+# files of their repos
+MEDIA_HOSTS = []
 # Secret key that signs the session cookies and the CSRF tokens. Anyone who knows it can log in as
 # any user, so it must be set in config.py: the frontend refuses to start without it or with fewer
 # than 32 characters. make config adds a random one to config.py

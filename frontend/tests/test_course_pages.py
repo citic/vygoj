@@ -143,12 +143,15 @@ def test_pages_that_git_cannot_read(teaching, monkeypatch):
 
 # Files of pages -----------------------------------------------------------------------------------
 
-def test_files_of_pages_are_images_and_videos(teaching, course_repo, tmp_path):
-    """ Only the images, videos, and subtitles of the folder of the file of a page are served,
-    with a strict CSP, never the files that it includes, other files of the repo, nor symbolic
-    links """
+def test_files_of_pages_are_images_videos_and_audio(teaching, course_repo, tmp_path):
+    """ Only the images, videos, audio, and subtitles of the folder of the file of a page are
+    served, with a strict CSP, never the files that it includes, other files of the repo, nor
+    symbolic links """
     response = teaching.get('/page/CI0112/cursors/files/cursor.mp4')
     assert response.status_code == 200 and response.mimetype == 'video/mp4'
+    course_repo.commit({ 'intro/_lessons/cursor.mp3': 'fake audio' })
+    response = teaching.get('/page/CI0112/cursors/files/cursor.mp3')
+    assert response.status_code == 200 and response.mimetype == 'audio/mpeg'
     response = teaching.get('/page/CI0112/cursors/files/img/cursor.svg')
     assert response.status_code == 200 and response.mimetype == 'image/svg+xml'
     csp = response.headers['Content-Security-Policy']

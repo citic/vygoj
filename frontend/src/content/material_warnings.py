@@ -14,7 +14,8 @@ import vyg
 # number of the test case, of the bank of questions, or of the relation (from 1), the id of the
 # question, its item (question.item), the kind of value expected, the error found, a limit (size,
 # seconds), the numbers of the sections, the name of the course or section that set a field for
-# its problems (material), or the code of a concept and the topic or map where it is (place)
+# its problems (material), the code of a concept and the topic or map where it is (place), or the
+# addresses of images, videos, or audio, and the media servers of MEDIA_HOSTS (urls, hosts)
 WARNING_TEXTS = {
     'anonymous_without_survey': lazy_gettext('The bank of questions %(bank)s: ignored '
         'the option anonymous, which only surveys take, e.g. [questions%%survey%%anonymous]'),
@@ -34,6 +35,9 @@ WARNING_TEXTS = {
         'levels deep, so it ignored the deeper ones'),
     'empty_bank': lazy_gettext('The bank of questions %(bank)s has no valid questions, so it was '
         'left out: start each question with a block with an id, e.g. [[cursor_count]]'),
+    'external_media': lazy_gettext('Not shown: %(urls)s. Images, videos, audio, and subtitles must '
+        'be files of the course repository, because this site allows no media servers: its '
+        'administrator may allow them in the MEDIA_HOSTS setting'),
     'fixed_field': lazy_gettext('%(file)s: ignored the field %(field)s, which the course sets'),
     'formatted_field_text': lazy_gettext('The question %(question)s was left out: the text '
         '%(text)s of a field has the format of AsciiDoc, e.g. __init__ in italics: write it '
@@ -118,6 +122,9 @@ WARNING_TEXTS = {
     'matrix_categories': lazy_gettext('The question %(question)s was left out: a list of '
         'items needs its categories right before it, a list of options that start with ( ), '
         'without (x)'),
+    'media_not_allowed': lazy_gettext('Not shown: %(urls)s. Images, videos, and audio must be '
+        'files of the course repository, or https:// addresses of the media servers that this '
+        'site allows (%(hosts)s), and subtitles must be files of the course repository'),
     'misplaced_field': lazy_gettext('The question %(question)s was left out: one of its fields '
         'is not in its text, e.g. it is in a footnote or in an attribute'),
     'missing_output': lazy_gettext('%(file)s has no output file in the tests folder, so its test '

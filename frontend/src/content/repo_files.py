@@ -1,5 +1,5 @@
-""" The images, videos, and subtitles of the folders of course repos, which problem statements,
-pages, and the cards of courses show """
+""" The images, videos, audio, and subtitles of the folders of course repos, which problem
+statements, pages, and the cards of courses show """
 import io
 import posixpath
 
@@ -12,15 +12,18 @@ from repos.git_repo import GitError
 from repos.git_tree import join_path, normal_path
 
 # Files of a course repo that browsers may get, by extension, with their media type. They are the
-# images, videos, and subtitles of the statements and pages. Other files, such as test cases or
-# solutions, are never served. They are read from the version of the course in its professor repo
-# into memory, up to MAX_MEDIA_FILE_SIZE bytes each (send_repo_file())
+# images, videos, audio, and subtitles of the statements and pages. Other files, such as test cases
+# or solutions, are never served. They are read from the version of the course in its professor
+# repo into memory, up to MAX_MEDIA_FILE_SIZE bytes each (send_repo_file())
 FILE_TYPES = {
     'avif': 'image/avif',
     'gif': 'image/gif',
     'jpeg': 'image/jpeg',
     'jpg': 'image/jpeg',
+    'm4a': 'audio/mp4',
+    'mp3': 'audio/mpeg',
     'mp4': 'video/mp4',
+    'ogg': 'audio/ogg',
     'ogv': 'video/ogg',
     'png': 'image/png',
     'svg': 'image/svg+xml',
@@ -35,10 +38,10 @@ def send_repo_file(course: vyg.Course, folder: str | None, filename: str,
         images_only: bool = False):
     """ Send the file of the given name, a path from the URL relative to the given folder of the
     repo of the course (a normal path, None if out of the repo), in the version of the course: an
-    image, video, or subtitles (FILE_TYPES), only an image if images_only. It must be a regular
-    file inside the folder, so symbolic links are never followed, not even to another file of the
-    folder, of up to MAX_MEDIA_FILE_SIZE bytes, which is read from git into memory. Otherwise abort
-    with 404, or with 503 if git fails """
+    image, video, audio, or subtitles (FILE_TYPES), only an image if images_only. It must be a
+    regular file inside the folder, so symbolic links are never followed, not even to another file
+    of the folder, of up to MAX_MEDIA_FILE_SIZE bytes, which is read from git into memory. Otherwise
+    abort with 404, or with 503 if git fails """
     relative = normal_path(filename)
     file_type = FILE_TYPES.get(posixpath.splitext(relative or '')[1][1:].lower(), '')
     if (folder is None or not relative or not file_type

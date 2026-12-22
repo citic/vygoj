@@ -1,5 +1,5 @@
 """ The pages of courses (vyg.Page), e.g. lessons: their content, the questions that students answer
-in them, and the images, videos, and subtitles of their folders """
+in them, and the images, videos, audio, and subtitles of their folders """
 import datetime
 import posixpath
 
@@ -78,8 +78,8 @@ class PageController:
 
     @staticmethod
     def get_file(course_name: str, page_name: str, filename: str):
-        """ Send an image, video, or subtitles of the folder of the file of the page, e.g. the
-        video file_concept.mp4 of the page _lessons/file_concept.adoc, which is in _lessons/ """
+        """ Send an image, video, audio, or subtitles of the folder of the file of the page, e.g.
+        the video file_concept.mp4 of the page _lessons/file_concept.adoc, which is in _lessons/ """
         page, _ = fetch_page(course_name, page_name)
         path = file_path(page)
         return send_repo_file(page.get_course(), posixpath.dirname(path) if path else None,

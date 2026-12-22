@@ -46,8 +46,9 @@ def test_security_headers(client):
     assert 'unsafe-inline' not in csp['script-src'] and 'unsafe-eval' not in csp['script-src']
     assert csp['object-src'] == "'none'" and csp['frame-src'] == "'none'"
     assert csp['base-uri'] == "'self'" and csp['form-action'] == "'self'"
-    assert csp['frame-ancestors'] == "'self'" and csp['media-src'] == "'self'"
-    assert csp['img-src'] == "'self' data:"
+    assert csp['frame-ancestors'] == "'self'" and csp['media-src'] == (
+        "'self' https://*.media.invalid")
+    assert csp['img-src'] == "'self' data: https://*.media.invalid"
     # The editor connects to the language servers, and the footer asks for their status
     assert 'ws://langserv.invalid:7070' in csp['connect-src']
     assert 'http://langserv.invalid:7070' in csp['connect-src']

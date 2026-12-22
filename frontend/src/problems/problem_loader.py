@@ -18,6 +18,7 @@ from content.document import (FORMATS, ConversionError, convert_file, renumber_h
     take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
+from content.media_urls import MediaUrls
 from courses.concept_map import entry_concepts, join_concepts, unique_concepts
 from problems.problem_config import (DEFAULT_TEST, PROBLEM_FIELDS, SOLUTION_TEST_FIELDS,
     ProblemConfig, is_valid)
@@ -143,8 +144,11 @@ class ProblemLoader:
             problem.add_warning('invalid_name', {'name': problem.name})
         # Sanitize here, also when the folder was not loaded, because the statement may come
         # from configuration files too
+        media = MediaUrls(app.config['MEDIA_HOSTS'])
         problem.statement = sanitize_html(problem.statement,
-            f'{ProblemLoader.page_url(problem)}/files/')
+            f'{ProblemLoader.page_url(problem)}/files/', media)
+        for code, params in media.warnings():
+            problem.add_warning(code, params)
         problem.statement_title, statement = take_title(problem.statement)
         problem.statement = renumber_headings(statement)
         problem.folder_loaded = True

@@ -13,6 +13,7 @@ from content.document import (FAILED, FORMATS, ConversionError, convert_asciidoc
     heading_levels, renumber_headings, take_title)
 from content.material_cache import MaterialCache
 from content.material_folder import MaterialFolder, course_tree, material_path
+from content.media_urls import MediaUrls
 from courses.concept_map import attribute_concepts, entry_concepts, join_concepts
 from pages.page_cache import PAGE_EXTENSIONS, PageCache, page_conversion_hash
 from pages.question_reader import QuestionReader, place_banks, split_output
@@ -98,13 +99,16 @@ class PageLoader:
                 page.add_warning('page_failed', {'file': page.file})
                 content = ''
         files_url = f'{PageLoader.page_url(page)}/files/'
-        page.content_title, content = take_title(sanitize_html(content, files_url))
+        media = MediaUrls(app.config['MEDIA_HOSTS'])
+        page.content_title, content = take_title(sanitize_html(content, files_url, media))
         # The headings of the questions are renumbered with the ones of the page, as one text
         levels = heading_levels(content) | heading_levels(json_text)
         banks, attribute = PageLoader.read_output(page, json_text, token,
-            lambda html: renumber_headings(sanitize_html(html, files_url), levels))
+            lambda html: renumber_headings(sanitize_html(html, files_url, media), levels))
         page.content_parts, page.banks = place_banks(renumber_headings(content, levels), token,
             banks)
+        for code, params in media.warnings():
+            page.add_warning(code, params)
         # The concepts of its entry in the catalog and of the attribute of its file, both
         page.concepts = join_concepts(page, entry_concepts(page, page.concepts),
             attribute_concepts(page, attribute, page.file))
@@ -132,8 +136,8 @@ class PageLoader:
         in the repo of its course), not sanitized, after its questions in AsciiDoc
         (questions_block.rb), or an empty text with a warning for the professor if its format is
         not one of FORMATS, it does not exist, it cannot be loaded, or asciidoctor does not convert
-        it. The files of its folder are its images, videos, and the files that it includes. Raise
-        GitError if git fails """
+        it. The files of its folder are its images, videos, audio, and the files that it includes.
+        Raise GitError if git fails """
         extension = posixpath.splitext(name)[1][1:]
         if extension not in FORMATS:
             page.add_warning('unknown_page_format', {'file': page.file})

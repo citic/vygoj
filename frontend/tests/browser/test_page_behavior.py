@@ -1,22 +1,24 @@
 """ Behavior of the pages in a browser, besides the problem page: the login, the sessions of the
 user in the preferences, the trust of their computer, the notice of a session that ended, the
 searches while typing and the filters of lists, the tabs and pages of the lists of courses of the
-home page, the progress of a course, the pages of a course among its materials and their questions,
-fields, and matrices, the confirmations of actions, the form of the sections, the page of a section
-with the progress of its students, the enrollment with a password, and the Repositories section of
-the home page """
+home page, the progress of a course, the pages of a course among its materials, the files of media
+servers, the questions, fields, and matrices of pages, the confirmations of actions, the form of the
+sections, the page of a section with the progress of its students, the enrollment with a password,
+and the Repositories section of the home page """
 import datetime
+import io
 import json
 import re
+import wave
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 import conftest
 import support
 from test_page_questions import FIELDS, QUIZ, commit_page
 from test_problem_defaults import weighted_catalog
-from browser.helpers import log_in
+from browser.helpers import log_in, wait_for
 from courses.course_section import CourseSection
 from db import db
 from repos.student_repo import StudentRepo
@@ -300,6 +302,48 @@ def test_pages_of_a_course_among_its_materials(page: Page, student, course_repo)
     expect(row).to_be_visible()
     expect(row).to_be_in_viewport()
     expect(row.locator('.name a')).to_have_text('1.4 cursors')
+
+def sound() -> bytes:
+    """ Return a WAV file of a second of silence, which browsers play as audio and as video """
+    file = io.BytesIO()
+    with wave.Wave_write(file) as wav:
+        wav.setnchannels(1)
+        wav.setsampwidth(1)
+        wav.setframerate(8000)
+        wav.writeframes(b'\x80' * 8000)
+    return file.getvalue()
+
+def test_files_of_media_servers(page: Page, student, course_repo):
+    """ The browser plays the videos and audio of the servers of MEDIA_HOSTS, and shows their
+    images: the CSP of the pages lets them, and the Cross-Origin-Embedder-Policy header too, though
+    those servers do not send CORS nor Cross-Origin-Resource-Policy. The subtitles are of the repo.
+    Files of other sites are not even asked for """
+    server, asked = 'https://files.media.invalid', []
+    def answer(route: Route):
+        asked.append(route.request.url)
+        if route.request.url.endswith('.svg'):
+            route.fulfill(content_type='image/svg+xml',
+                body='<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>')
+        else:
+            route.fulfill(content_type='audio/wav', body=sound())
+    page.context.route(re.compile(r'^https?://([a-z.]+\.invalid|example\.com)/'), answer)
+    course_repo.commit({ 'intro/picture/problem.html': '<h1>Picture</h1>'
+        f'<video src="{server}/a.wav"><track src="a.vtt" srclang="en" default></video>'
+        f'<audio src="{server}/b.wav"></audio><img src="{server}/c.svg" alt="c">'
+        '<video src="https://example.com/d.wav"></video>',
+        'intro/picture/a.vtt': 'WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n' })
+    support.enroll(app, student, support.add_section(app))
+    log_in(page, student)
+    page.goto('/problem/CI0112/picture')
+    for selector in ('video', 'audio'):
+        element = f"document.querySelector('.statement {selector}')"
+        wait_for(page, f'{element}.readyState >= HTMLMediaElement.HAVE_METADATA')
+        assert page.evaluate(f'{element}.duration') == 1
+    wait_for(page, "document.querySelector('.statement track').track.cues?.length === 1")
+    wait_for(page, "document.querySelector('.statement img').naturalWidth === 40")
+    expect(page.locator('.statement video').nth(0)).to_be_visible()
+    expect(page.locator('.statement video').nth(1)).to_be_hidden()
+    assert { url.rsplit('/', 1)[1] for url in asked } == { 'a.wav', 'b.wav', 'c.svg' }
 
 def test_questions_of_a_page(page: Page, student, course_repo):
     """ A student answers a question of a page without leaving it: a wrong option is marked and

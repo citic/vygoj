@@ -40,6 +40,8 @@ SETTINGS = {
     'BACKENDS': ['http://backend.invalid:9090'],
     'LANG_SERVERS': ['ws://langserv.invalid:7070'],
     'LANG_SERVER_SECRET': secrets.token_hex(32),
+    # Statements and pages may show the files of any host under this domain, which never exists
+    'MEDIA_HOSTS': ['*.media.invalid'],
     # The free space of the computer of the tests does not matter, except in the tests of a low
     # disk, which raise it
     'DATA_FOLDER_MIN_FREE': 1,
