@@ -281,6 +281,12 @@ class CourseSection(db.Model):
         values['password'] = self.password_hash is not None
         return values
 
+def hides_drafts(code: str) -> bool:
+    """ Return whether the user whose solutions are in the section of the given code
+    (CourseController.find_course_version()) does not see the drafts: the students of a section,
+    but not the professor of the course nor the administrators, who are not enrolled in it """
+    return code != NO_SECTION_CODE
+
 def section_code(section: CourseSection) -> str:
     """ Return the code of the section, e.g. 2026b11002 (see TERM_LETTERS) """
     return (f'{section.year:04d}{TERM_LETTERS.get(section.term, NO_TERM_LETTER)}'

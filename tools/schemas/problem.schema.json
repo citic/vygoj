@@ -204,7 +204,7 @@
       "$ref": "#/$defs/texts"
     },
     "status": {
-      "description": "Pending (citic/vygoj#209): 'draft' for a problem that is not finished, which students will not see.",
+      "description": "'draft' for a problem that is not finished: students do not see it nor run it, and it does not count in the grade of the exercises. Remove it when the problem is ready.",
       "enum": ["draft"]
     },
     "notes": {

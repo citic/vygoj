@@ -260,8 +260,8 @@ def test_points_are_counted_with_three_git_processes(course_repo, monkeypatch):
         problems = [problem for _, problem in CourseController.list_materials(course.contents)
             if problem.type == "problem"]
         commands.clear()
-        assert find_values(course, problems) == { 'sum': (3, 3), 'echo': (0, 0),
-            'picture': (1, 1) }
+        assert find_values(course, problems) == { 'sum': (3, 3, False),
+            'echo': (0, 0, False), 'picture': (1, 1, False) }
     assert [args[0] for args in commands] == ['ls-tree', 'cat-file', 'cat-file']
 
 def store_grade(user, evaluation: str, grade: float):

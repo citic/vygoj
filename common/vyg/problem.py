@@ -1,6 +1,6 @@
 """ Programming problems """
 from vyg.activity import Activity
-from vyg.constants import MAX_THREADS
+from vyg.constants import DRAFT, MAX_THREADS
 from vyg.material import Material
 from vyg.testcase import TestCase
 
@@ -73,6 +73,9 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         self.creation_date = json_dict.get('creation_date', '')
         self.recommended_time = json_dict.get('recommended_time', '')
         self.average_time = json_dict.get('average_time', '')
+        # DRAFT while its authors have not finished the problem, so the frontend keeps it from
+        # students, or empty when it is ready. The backend does not need it
+        self.status = json_dict.get('status', '')
         # True when the frontend already loaded the files of the problem folder
         self.folder_loaded = False
         # Title in the heading that starts the statement, which the frontend takes out of it when
@@ -92,6 +95,10 @@ class Problem(Activity, material_type='problem'): # pylint: disable=too-many-ins
         ones that students must write (min_solution_tests of solution_test_points each) """
         return (sum(test.points for test in self.tests)
             + self.min_solution_tests * self.solution_test_points)
+
+    def is_draft(self) -> bool:
+        """ True if the authors of the problem have not finished it, so students do not see it """
+        return self.status == DRAFT
 
     def has_proofs(self):
         """ Returns true if this problem requires the solution to pass extra proofs """

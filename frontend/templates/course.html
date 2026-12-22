@@ -18,11 +18,14 @@
     course.js sums the points of the problems and pages of each section, and weighs their grades
     by their weights in the progress: the ones that the course gives, which a column shows only in
     a course with some (show_weights), or else their
-    points. The progress cell of each problem and page has its name, where Return to the course
-    scrolls #}
+    points. The rows of drafts have no points nor progress, and a mark for the professor and
+    administrators; students do not get them, but the other rows keep their numbers. The
+    progress cell of each problem and page has its name, where Return to the course scrolls #}
 {%- macro course_rows(contents, level, prefix='') %}
   {%- for item in contents if not item.type.startswith('_') %}
     {%- set number = prefix ~ loop.index %}
+    {%- set draft = item.type == 'problem' and item.name in it.drafts %}
+    {%- if not (draft and it.hide_drafts) %}
     {%- set label = number ~ ('.' if level == 3 else '') ~ ' ' ~ (item.title or item.folder or item.name) %}
             <tr data-type="{{ item.type }}" data-level="{{ level }}">
     {%- if item.type == 'section' %}
@@ -39,19 +42,22 @@
                 <a href="{{ item.build_url() }}">{{ label }}</a>
         {%- if item.type == 'problem' %}
                 <button type="button" class="small quiet neutral material-symbols-outlined material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.course.name, problem_name=item.name) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Information') }}" aria-label="{{ _('Information of %(problem)s', problem=label) }}" hidden>info</button>
+          {%- if draft %}
+                <small class="draft" title="{{ _('The students of the sections do not see this problem') }}">{{ _('Draft') }}</small>
+          {%- endif %}
         {%- endif -%}
       {%- else -%}
                 {{ label }}
       {%- endif -%}
               </td>
               <td class="deadline"></td>
-      {#- Pages without questions have no points #}
-      {%- if item.type == 'problem' or item.type == 'page' and it.points[item.name] > 0 %}
+      {#- Drafts and pages without questions have no points #}
+      {%- if item.type == 'problem' and not draft or item.type == 'page' and it.points[item.name] > 0 %}
               <td class="points">{{ it.points[item.name] }}</td>
 {{- weight_cell(it.weights[item.name]) }}
               <td class="progress" data-material="{{ item.name }}" data-points="{{ it.points[item.name] }}" data-weight="{{ it.weights[item.name] }}"
                 {%- if item.name in it.progress %} data-grade="{{ it.progress[item.name] }}"{% endif %}></td>
-      {%- elif item.type == 'page' %}
+      {%- elif item.type in ['problem', 'page'] %}
               <td class="points"></td>
 {{- weight_cell() }}
               <td class="progress" data-material="{{ item.name }}"></td>
@@ -61,6 +67,7 @@
               <td class="progress"></td>
       {%- endif %}
             </tr>
+    {%- endif %}
     {%- endif %}
   {%- endfor %}
 {%- endmacro %}

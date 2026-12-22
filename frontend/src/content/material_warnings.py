@@ -293,6 +293,7 @@ KIND_TEXTS = {
     'positive_points': lazy_gettext('a number more than 0, up to 1000000'),
     # The similarity of a text field of pages/question_reader.py
     'similarity': lazy_gettext('a percentage from 1 to 100, e.g. 80%'),
+    'status': lazy_gettext('"draft", or left out when the problem is finished'),
     'tests': lazy_gettext('a list of test cases or an object of settings'),
     'text': lazy_gettext('a text'),
     'texts': lazy_gettext('a list of texts'),

@@ -24,6 +24,12 @@
         {#- The title of the problem, or the one at the start of its statement, folds the statement #}
         <details class="description" open>
           <summary><h2{{ macros.content_lang(it.problem.get_course()) }}>{{ title }}</h2></summary>
+{%- if it.problem.is_draft() %}
+          {#- Only the professor of the course and administrators see the page of a draft #}
+          <ul class="message_log draft_notice">
+            <li data-category="info"><span class="icon" role="img" aria-label="{{ _('Information') }}" title="{{ _('Information') }}">info</span><p>{{ _('This problem is a draft: the students of the sections do not see it, nor can they run it, until its status is removed from its configuration.') }}</p></li>
+          </ul>
+{%- endif %}
 {%- if it.warnings %}
           {#- Only the professor of the course sees what the judge skipped of the problem folder #}
           <aside class="config_warnings" aria-label="{{ _('Problems of the configuration of this problem') }}">

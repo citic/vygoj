@@ -180,6 +180,9 @@ export class Problem {
     this.creation_date = json?.creation_date || '';
     this.recommended_time = json?.recommended_time || '';
     this.average_time = json?.average_time || '';
+    // 'draft' while its authors have not finished the problem, which only its professor and
+    // administrators get then, or empty
+    this.status = json?.status || '';
 
     // Copy only the objects of texts of the initial code, the JSON may have values of any type
     Object.entries(json?.initial_code_for || {}).forEach(([language, files]) => {

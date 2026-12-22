@@ -1,8 +1,9 @@
 """ Points and weights of the materials of a course, problems and pages, the exercises of the
 grade. The course page shows the points: the sum of the points of the test cases of each problem
-(ProblemLoader.points_and_weight()), and of the banks of questions of each page. The weights weigh
+(ProblemLoader.summary()), and of the banks of questions of each page. The weights weigh
 the grades in the progress of the units and of the course: the weight that the catalog of the
-course or the configuration file of the problem gives, or else its points. Problems are counted
+course or the configuration file of the problem gives, or else its points. Problems that are
+drafts have no points and weigh nothing, for every user. Problems are counted
 without loading them, with the files of the version of the course read at once for all of them
 (ProblemLoader.points_tree()); pages are loaded (PageLoader.load()). They are found once for
 each version of a course in each worker, and kept while the cache of courses keeps that version
@@ -26,6 +27,8 @@ class MaterialValue(typing.NamedTuple):
     points: int | float
     # What its grade weighs in the grade of the exercises, never negative
     weight: int | float
+    # Whether it is a problem that its authors have not finished, which students do not see
+    draft: bool = False
 
 # Values of the materials of each loaded course, as {course: {material name: MaterialValue}}. A
 # course that the cache of courses drops loses its values too
@@ -68,6 +71,10 @@ def weights_of(values: dict) -> dict:
     exercises, as {name: weight} """
     return { name: value.weight for name, value in values.items() }
 
+def drafts_of(values: dict) -> set:
+    """ Return the names of the problems of the values ({name: MaterialValue}) that are drafts """
+    return { name for name, value in values.items() if value.draft }
+
 def find_values(course: vyg.Course, materials: list) -> dict:
     """ Return the values of the given problems and pages of the course, as {name: MaterialValue}.
     The problems are counted with the files of the version of the course read at once for all of
@@ -82,10 +89,14 @@ def find_values(course: vyg.Course, materials: list) -> dict:
     return { material.name: problem_value(material, tree) if isinstance(material, vyg.Problem)
         else page_value(material) for material in materials }
 
-def material_value(points: int | float, weight: int | float | None) -> MaterialValue:
+def material_value(points: int | float, weight: int | float | None,
+        draft: bool = False) -> MaterialValue:
     """ Return the value of a material with the given points (normal_points()) and weight: without
     weight (None), it weighs its points, and without points, e.g. a problem without test cases or a
-    page without questions, it has nothing to grade, so it weighs nothing """
+    page without questions, it has nothing to grade, so it weighs nothing. Neither does a draft,
+    whose points do not count until its authors finish it """
+    if draft:
+        return MaterialValue(0, 0, True)
     points = normal_points(points)
     if points <= 0:
         return MaterialValue(points, 0)
@@ -94,12 +105,12 @@ def material_value(points: int | float, weight: int | float | None) -> MaterialV
 def problem_value(problem: vyg.Problem, tree: GitTree = None) -> MaterialValue:
     """ Return the value of a problem of a course, counted with the given files of the version of
     its course, or else with new ones, or one of 0 with a warning in the log if its folder cannot
-    be read """
+    be read, a draft only if its entry in the catalog tells it """
     try:
-        return material_value(*ProblemLoader.points_and_weight(problem, tree))
+        return material_value(*ProblemLoader.summary(problem, tree))
     except (GitError, ValueError):
         logger.exception('problem %s: could not count its points', problem.name)
-        return MaterialValue(0, 0)
+        return MaterialValue(0, 0, problem.is_draft())
 
 def page_value(page: vyg.Page) -> MaterialValue:
     """ Return the value of a page of a course, with the points of its banks of questions, or one

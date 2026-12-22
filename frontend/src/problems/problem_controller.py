@@ -20,6 +20,7 @@ from content.material_folder import material_path
 from content.material_warnings import warning_texts
 from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
+from courses.course_section import hides_drafts
 from db import db
 from repos.disk_space import RepoQuota, disk_low, pack_student_repo
 from repos.git_repo import GitError
@@ -91,7 +92,7 @@ class ProblemController:
         cache, where the next user of the browser could find it """
         problem, section_code = (review.load_problem(problem_name) if review
             else fetch_problem_version(course_name, problem_name))
-        previous, following = CourseController.neighbors(problem)
+        previous, following = CourseController.neighbors(problem, section_code)
         user = flask.session.get('user')
         return flask.render_template('problem.html', it={
             'stylesheet': 'problems',
@@ -632,18 +633,30 @@ def fetch_problem_version(course_name: str, problem_name: str) -> tuple:
     """ Return the problem in the version of its course that the logged user sees, with its files
     loaded, and the code of the section of the solutions of the user in their student repo (see
     CourseController.find_course_version()), or abort with 404, or with 503 if git fails (e.g. it
-    takes too long), which is not kept: the next request loads the problem again """
+    takes too long), which is not kept: the next request loads the problem again. A draft is 404
+    too for the students of a section (load_problem()) """
     course, section_code = CourseController.find_course_version(course_name)
     if not course:
         flask.abort(404)
     problem = course.find_symbol(problem_name)
     if not problem or not isinstance(problem, vyg.Problem):
         flask.abort(404)
+    return load_problem(problem, section_code), section_code
+
+def load_problem(problem: vyg.Problem, section_code: str) -> vyg.Problem:
+    """ Return the problem of a course with its files loaded for the users of the section of the
+    given code, or abort with 503 if git fails, or with 404 if it is a draft that they do not see
+    (hides_drafts()), as if it did not exist. Every route of a problem loads it here, also the ones
+    of the review of a student, so none shows nor runs a draft """
     try:
-        return ProblemLoader.load(problem), section_code
+        loaded = ProblemLoader.load(problem)
     except GitError:
-        app.logger.exception('could not load the problem %s of %s', problem_name, course_name)
+        app.logger.exception('could not load the problem %s of %s', problem.name,
+            problem.get_course().name)
         flask.abort(503)
+    if loaded.is_draft() and hides_drafts(section_code):
+        flask.abort(404)
+    return loaded
 
 def store_grade(problem: vyg.Problem, section_code: str, backend_json: str,
         tests: list = None, store: bool = True) -> str:

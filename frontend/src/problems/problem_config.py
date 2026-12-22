@@ -215,7 +215,13 @@ PROBLEM_FIELDS = {
     'creation_date': ('day', _day),
     'recommended_time': ('duration', _duration),
     'average_time': ('duration', _duration),
+    # A problem that is not finished, which students do not see
+    'status': ('status', _choice(vyg.DRAFT)),
 }
+
+# Fields of the entries of problems and pages in the catalog that check_entry_fields() checks, by
+# the type of the entry
+ENTRY_FIELDS = { 'problem': ('weight', 'status'), 'page': ('weight',) }
 
 # Fields of a test case that the configuration file may set, as PROBLEM_FIELDS
 TEST_FIELDS = {
@@ -263,14 +269,18 @@ def entry_label(entry: dict) -> str:
             return value[:MAX_INFO_TEXT_LENGTH]
     return ''
 
-def check_weight_field(entry: dict) -> list:
-    """ Check the weight of the entry of a problem or page in the catalog, and remove it if it is
-    not valid. Return its warnings as (code, parameters): one at most """
-    if 'weight' not in entry or is_valid('weight', entry['weight']):
-        return []
-    del entry['weight']
-    return [('invalid_entry_field', {'material': entry_label(entry), 'field': 'weight',
-        'kind': 'weight'})]
+def check_entry_fields(entry: dict) -> list:
+    """ Check the fields of ENTRY_FIELDS of the entry of a problem or page in the catalog, and
+    remove the ones that are not valid. Return their warnings as (code, parameters): one per field
+    at most """
+    warnings = []
+    # The type of a disabled material starts with _
+    for field in ENTRY_FIELDS[entry['type'].removeprefix('_')]:
+        if field in entry and not is_valid(field, entry[field]):
+            del entry[field]
+            warnings.append(('invalid_entry_field', {'material': entry_label(entry),
+                'field': field, 'kind': PROBLEM_FIELDS[field][0]}))
+    return warnings
 
 def check_defaults(entry: dict) -> list:
     """ Check the fields that the entry of a course or section in the catalog sets for the

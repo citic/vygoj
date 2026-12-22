@@ -189,6 +189,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_saves.py`
 | The Save button of the problem page (#223): saves that commit the solution and the test cases of the user without a backend, run, nor grade, saves without changes, the action of their commits and their `save` event, the branch of the section of a student, visitors, and invalid saves. Full repos and a low disk are in `test_repos.py`, and reviews in `test_review.py`. It uses the helpers of runs of `test_problems.py`.
 
+| `test_drafts.py`
+| Problems with `status: draft` in their configuration file or in the catalog (#209): the contents of the course and the links between materials for a student, the professor, and an administrator, every route of a draft for a student, its points, weight, and grades, the review of a student, the message of the sections that take a version with drafts, and invalid values. It uses the helpers of `test_courses.py` and `test_problems.py`.
+
 | `test_grades.py`
 | The grade of each run: the points of the passed test cases of the problem and of the test cases that it requires of the user, and the grade that the problem page shows next to the Run button. It uses the helpers of runs of `test_problems.py`.
 

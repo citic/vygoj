@@ -17,7 +17,7 @@ import datetime
 import vyg
 from courses.concept_map import LANGUAGE_PATTERN, MAX_LANGUAGES, read_concept_map
 from db import db
-from problems.problem_config import check_defaults, check_weight_field
+from problems.problem_config import check_defaults, check_entry_fields
 from repos.professor_repo import ProfessorRepo
 from repos.student_repo import NAME_PATTERN
 
@@ -74,10 +74,10 @@ class RepoCourse(db.Model):
 def check_course_defaults(contents: dict) -> list:
     """ Check the fields that the entries of a course of the catalog and of its sections set for
     the problems inside them (check_defaults() of problems/problem_config.py), and the weights of
-    its problems and pages (check_weight_field()), removing the invalid ones from the entries.
-    Return their warnings as (path, code, parameters), where path has the positions of the entry in
-    the contents of the entries that have it, e.g. (0, 2) for the third entry of the first section
-    of the course """
+    its problems and pages and the status of its problems (check_entry_fields()), removing the
+    invalid ones from the entries. Return their warnings as (path, code, parameters), where path
+    has the positions of the entry in the contents of the entries that have it, e.g. (0, 2) for the
+    third entry of the first section of the course """
     warnings = []
     # Walked without recursion, so a deep catalog never runs out of stack
     pending = [((), contents)]
@@ -88,7 +88,7 @@ def check_course_defaults(contents: dict) -> list:
         if not path or entry.get('type') in ('section', '_section'):
             warnings += [(path, code, params) for code, params in check_defaults(entry)]
         elif entry.get('type') in ('problem', '_problem', 'page', '_page'):
-            warnings += [(path, code, params) for code, params in check_weight_field(entry)]
+            warnings += [(path, code, params) for code, params in check_entry_fields(entry)]
         children = entry.get('contents')
         if isinstance(children, list):
             pending += [(path + (index,), child) for index, child in enumerate(children)]

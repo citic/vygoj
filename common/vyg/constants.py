@@ -20,6 +20,9 @@ MAX_THREADS = 2**15
 # JSON can carry
 MAX_POINTS = 1_000_000
 
+# Status of a problem that is not finished (Problem.status), which students do not see
+DRAFT = 'draft'
+
 # Map file extensions to supported programming languages: the ones that the backend runs
 # (LANGUAGES of backend/src/language.py). A problem without languages has all of them, so
 # a language is added here when the backend runs it and the frontend has its default code and files

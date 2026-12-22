@@ -260,6 +260,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `material_points.py`: the points and weights of the problems and pages of each version of a
     course (`course_values()`, kept while the cache of courses keeps the version): the weight of the
     catalog or of the configuration file of the problem, or else its points (`material_value()`),
+    none for drafts (`drafts_of()`),
     `weighted_progress()`, the progress weighed by the weights, as `course.js` computes it, and
     `grade_level()`, the level of a grade (`GRADE_LEVELS`, the same as `static/js/progress.js`,
     or `UNATTEMPTED` when `some_attempted()` is false: a gray 0, not a failure), whose color the
@@ -271,7 +272,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     in a backend, saves of solutions to the student repo without running them (`save_work()`, the
     Save button, with no row in `runs`), and the files of problem folders, also for the review of a student
     (`courses/student_review.py`), whose runs save nothing (`keep_run()` without a section
-    code, `store_grade(store=False)`).
+    code, `store_grade(store=False)`). Every route loads its problem with `load_problem()`, which
+    answers 404 for a draft to the students of a section (`hides_drafts()` of
+    `courses/course_section.py`, see "Drafts" in `design/readme.adoc`): never load a problem for a
+    user without it.
   - `problem_version.py`: the version of a problem that judged a run, for the activity log
     (`problem_version()`): its folder in its professor repo (`problem_folder`), the commit of the
     course (`course_commit`), and the last commit that changed the problem (`problem_commit`, git
@@ -282,8 +286,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     Asciidoc, or Markdown (`content/document.py`), the files of the initial code of each language,
     the main file first, and test cases. `ProblemLoader.load()` returns a loaded copy of a problem
     of a course from `MaterialCache`; copies are never changed after their load.
-    `ProblemLoader.points_and_weight()` finds the points and weight of a problem without
-    loading it: only its configuration file and the names of its test files
+    `ProblemLoader.summary()` finds the points and weight of a problem, and whether it is a
+    draft, without loading it: only its configuration file and the names of its test files
     (`choose_test_files()`, shared with the load), from the files of the version of the course shared by its problems (`points_tree()`,
     three git processes for the whole course). `choose_solution_tests()` sets the effective
     test cases that students must and may write (`min_solution_tests`, `max_solution_tests`) and

@@ -85,7 +85,7 @@ progra2:
 |`creation_date` |problem |text |[blue]#supported# |Date when the problem was written, `YYYY-MM-DD`, e.g. `"2026-12-05"`, for its information panel. Required.
 |`recommended_time` |problem |text |[blue]#supported# |Time that a student should take to solve it, e.g. `"1h 30m 0s"`, for its information panel. Omitted when unknown.
 |`average_time` |problem |text |[blue]#supported#; [darkorange]#pending# {issues}/208[#208] |Time that students took on average, in the same format, for its information panel, until the judge measures it ({issues}/208[#208]).
-|`status` |problem |text |[darkorange]#pending# {issues}/209[#209] |`draft` for a problem that is not finished, which students will not see.
+|`status` |problem |text |[blue]#supported# |`draft` for a problem that is not finished: only the professor of the course and the administrators see it and run it, with a mark, and it has no points nor weight in the course. Remove it when the problem is ready. The one of its entry in the catalog makes it a draft too.
 |`difficulty` |test case |text |[blue]#supported# |`easy`, `medium`, or `hard`: the color of the bar of its points in the information panel of the problem (green, blue, or orange; gray without a difficulty).
 |`courses` |problem |list of texts |[darkorange]#pending# {issues}/211[#211] |Courses that have used the problem before, by name, e.g. `[CI0117, CI0112]`: the problem page will warn the professors of a course that is not in the list.
 |`exposed` |problem |list of texts |[darkorange]#pending# {issues}/211[#211] |Assignments and exams where the problem was given to students, e.g. `Progra1-26b-Exam01`: its statement and solutions may have spread, and students may find them on the web, so it is a risk to use it again in an evaluation. The problem page will warn its professors.
@@ -159,7 +159,7 @@ The entries of the catalog have the fields of the table, whose statuses are the 
 |`start`, `finish` |section, problem, page |text or number |[darkorange]#pending# {issues}/47[#47], {issues}/214[#214] |Dates when the material opens and closes: a date, or a number of weeks from the start of the section, as in <<problem>>.
 |`overdue_policy` |section, problem, page |text |[darkorange]#pending# {issues}/47[#47], {issues}/214[#214] |What happens to the material after its `finish` date: `hidden`, `disabled` (the default), or `half` of its points.
 |`weight` |problem, page |number |[blue]#supported# |Weight of the problem or page in the grade of the exercises of the course, as in <<problem>>: the points of its test cases or questions by default. The judge ignores one that is not a number from 0 to 1000, with a warning for the professor.
-|`status` |problem |text |[darkorange]#pending# {issues}/209[#209] |`draft` for a problem that is not finished, which students will not see.
+|`status` |problem |text |[blue]#supported# |`draft` for a problem that is not finished, as the one of its configuration file. Either of them makes it a draft, so remove both when it is ready.
 |`role` |problem |text |[gray]#ignored# |The use of the problem in the course, e.g. `example` (solved in class) or `exam`.
 |`hist` |problem |text or list of texts |[gray]#ignored# |Terms when the problem was used, e.g. `23b`.
 |`dest` |problem |text |[gray]#ignored# |The section where the problem should move, e.g. `2.1_objects`.

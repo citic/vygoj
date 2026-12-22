@@ -29,7 +29,7 @@ from courses.rubric import (Rubric, Scale, item_name_taken, remove_unused_items,
 from courses.rubric_form import rubric_key, scale_key
 from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
 from courses.course_controller import CourseController
-from courses.repo_course import RepoCourse
+from courses.repo_course import MAX_REPORTED_NAMES, RepoCourse
 from courses.section_grade import default_weights
 from courses.section_progress import section_progress
 from db import db
@@ -297,6 +297,7 @@ class SectionController:
                 flask.flash(ngettext('Course %(name)s offered in section %(numbers)s.',
                     'Course %(name)s offered in sections %(numbers)s.', len(numbers), name=name,
                     numbers=padded_numbers(numbers)), 'success')
+                SectionController.tell_drafts(repo_course)
                 return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
         return SectionController.render(form, repo_course, None)
 
@@ -484,7 +485,28 @@ class SectionController:
                 section_code=section_code(section))
             flask.flash(gettext('Section %(number)s of %(name)s updated.',
                 number=section.padded_number(), name=repo_course.name), 'success')
+            SectionController.tell_drafts(repo_course)
         return flask.redirect(SectionController.back_url(section, to_page))
+
+    @staticmethod
+    def tell_drafts(repo_course: RepoCourse):
+        """ Tell the professor the problems of the last version of the course that are drafts, up
+        to MAX_REPORTED_NAMES, after a section takes that version: its students do not see them """
+        course = CourseController.load_course(repo_course)
+        if course is None:
+            return
+        drafts = CourseController.drafts(course)
+        # In the order of the course page
+        names = [material.name for _, material in CourseController.list_materials(course.contents)
+            if material.name in drafts]
+        if names:
+            shown = ', '.join(names[:MAX_REPORTED_NAMES])
+            if len(names) > MAX_REPORTED_NAMES:
+                shown += ', …'
+            flask.flash(ngettext('This version of %(name)s has a problem that is a draft, which the'
+                ' students do not see: %(problems)s.', 'This version of %(name)s has %(num)s'
+                ' problems that are drafts, which the students do not see: %(problems)s.',
+                len(names), name=repo_course.name, problems=shown), 'warning')
 
     @staticmethod
     def back_url(section: CourseSection, to_page: bool) -> str:

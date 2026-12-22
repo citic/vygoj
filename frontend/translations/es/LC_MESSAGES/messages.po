@@ -20,6 +20,9 @@ msgstr ""
 msgid " (CPU %(seconds)s s)"
 msgstr " (CPU %(seconds)s s)"
 
+msgid "\"draft\", or left out when the problem is finished"
+msgstr "\"draft\", o sin él cuando el problema está terminado"
+
 msgid "\"easy\", \"medium\", or \"hard\""
 msgstr "\"easy\", \"medium\" o \"hard\""
 
@@ -1067,6 +1070,9 @@ msgstr "Descargar últimas soluciones"
 
 msgid "Download solution history"
 msgstr "Descargar historial de soluciones"
+
+msgid "Draft"
+msgstr "Borrador"
 
 #, python-format
 msgid "Drag it to see it in a window, or press %(keys)s to see it at the side"
@@ -3589,6 +3595,9 @@ msgstr ""
 "La solución, su entrada y mis casos de prueba son muy largos: a lo sumo "
 "%(size)s en total"
 
+msgid "The students of the sections do not see this problem"
+msgstr "Los estudiantes de los grupos no ven este problema"
+
 #, python-format
 msgid ""
 "The tasks of the component have grades: at least %(counted)d of them must"
@@ -3720,6 +3729,13 @@ msgstr ""
 msgid "This problem has no information yet."
 msgstr "Este problema aún no tiene información."
 
+msgid ""
+"This problem is a draft: the students of the sections do not see it, nor "
+"can they run it, until its status is removed from its configuration."
+msgstr ""
+"Este problema es un borrador: los estudiantes de los grupos no lo ven ni "
+"lo pueden ejecutar, hasta que se elimine su status de su configuración."
+
 #, python-format
 msgid "This problem takes at most %(count)s test cases of yours"
 msgstr "Este problema admite a lo sumo %(count)s casos de prueba tuyos"
@@ -3738,6 +3754,20 @@ msgstr "Esta pregunta no admite más respuestas."
 
 msgid "This session was ended from another one. Log in again."
 msgstr "Esta sesión se cerró desde otra. Ingrese de nuevo."
+
+#, python-format
+msgid ""
+"This version of %(name)s has a problem that is a draft, which the "
+"students do not see: %(problems)s."
+msgid_plural ""
+"This version of %(name)s has %(num)s problems that are drafts, which the "
+"students do not see: %(problems)s."
+msgstr[0] ""
+"Esta versión de %(name)s tiene un problema en borrador, que los "
+"estudiantes no ven: %(problems)s."
+msgstr[1] ""
+"Esta versión de %(name)s tiene %(num)s problemas en borrador, que los "
+"estudiantes no ven: %(problems)s."
 
 msgid "Too many failed attempts. Try again later."
 msgstr "Demasiados intentos fallidos. Intente más tarde."

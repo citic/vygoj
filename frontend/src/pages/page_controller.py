@@ -39,7 +39,7 @@ class PageController:
             else fetch_page(course_name, page_name))
         student = review.student if review else None
         questions = page_questions(page, section_code, student)
-        previous, following = CourseController.neighbors(page)
+        previous, following = CourseController.neighbors(page, section_code)
         owner = bool(review) or CourseController.is_owner(course_name)
         return flask.render_template('page.html', it={
             'title': page.title or page.content_title or page.name,

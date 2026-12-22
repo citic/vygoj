@@ -4,9 +4,10 @@ import threading
 import flask
 from flask import current_app as app
 import vyg
-from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, section_code
+from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, hides_drafts,
+    section_code)
 from courses.assessment_scheme import AssessmentScheme
-from courses.material_points import (course_values, earned_points, points_of,
+from courses.material_points import (course_values, drafts_of, earned_points, points_of,
     total_points, weights_of)
 from courses.repo_course import RepoCourse, parse_courses
 from courses.rubric import concepts_rubric
@@ -295,25 +296,40 @@ class CourseController:
             in CourseController.list_materials(course.contents)])
 
     @staticmethod
-    def list_materials(contents, prefix='') -> list:
+    def drafts(course) -> set:
+        ''' Return the names of the problems of the course that are drafts. Its pages are not
+        loaded, which would convert them '''
+        return drafts_of(course_values(course, [material for _, material
+            in CourseController.list_materials(course.contents)
+            if isinstance(material, vyg.Problem)]))
+
+    @staticmethod
+    def list_materials(contents, prefix='', hidden=frozenset()) -> list:
         ''' Return the problems and pages in the contents as (number, material), numbered as on
         the course page (e.g. '3.7.4'), without the disabled ones (their type starts with '_'),
-        which the course page does not list '''
+        which the course page does not list, nor the ones of the hidden names (drafts), which
+        keep the numbers of the others, so the professor and the students see the same ones '''
         materials = []
         enabled = [item for item in contents if not item.type.startswith('_')]
         for index, item in enumerate(enabled, 1):
             number = f'{prefix}{index}'
             if item.type in MATERIAL_TYPES:
-                materials.append((number, item))
+                if item.name not in hidden:
+                    materials.append((number, item))
             elif item.type == 'section':
-                materials += CourseController.list_materials(item.contents, f'{number}.')
+                materials += CourseController.list_materials(item.contents, f'{number}.',
+                    hidden)
         return materials
 
     @staticmethod
-    def neighbors(material) -> tuple:
+    def neighbors(material, code: str) -> tuple:
         ''' Return the problems or pages before and after the given one in its course, as
-        (number, material) in the order of the course page, or None at the ends of the course '''
-        materials = CourseController.list_materials(material.get_course().contents)
+        (number, material) in the order of the course page, or None at the ends of the course,
+        without the drafts if the users of the section of the given code do not see them '''
+        course = material.get_course()
+        hidden = (CourseController.drafts(course) if hides_drafts(code)
+            else frozenset())
+        materials = CourseController.list_materials(course.contents, hidden=hidden)
         names = [item.name for _, item in materials]
         if material.name not in names:
             return None, None
@@ -338,6 +354,10 @@ class CourseController:
                 { 'href': f"/course/{course.name}", 'text': course.name },
             ],
             'course': course,
+            # The names of the problems that are drafts, and whether the contents leave them out,
+            # for a student, or mark them, for the professor and administrators
+            'drafts': drafts_of(values),
+            'hide_drafts': hides_drafts(code),
             'scripts': [
                 '<script src="/js/course/course.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>',

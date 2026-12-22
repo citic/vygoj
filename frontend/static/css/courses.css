@@ -1480,6 +1480,15 @@
     vertical-align: -0.2em;
   }
 
+  /* The mark of a problem that is a draft, only for its professor and administrators */
+  & td.name .draft {
+    margin-inline-start: 0.25rem;
+    padding: 0.1em 0.5em;
+    border: 1px solid currentcolor;
+    border-radius: 1rem;
+    color: var(--grade-borderline);
+  }
+
   /* Deadline, points, weight, and progress columns take only the width of their contents */
   & :is(.deadline, .points, .weight, .progress) {
     width: 1%;

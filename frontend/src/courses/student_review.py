@@ -16,8 +16,7 @@ from courses.course_section import CourseSection, section_code
 from courses.section_controller import SectionController
 from pages.page_controller import PageController
 from pages.page_loader import PageLoader
-from problems.problem_controller import ProblemController, user_tests
-from problems.problem_loader import ProblemLoader
+from problems.problem_controller import ProblemController, load_problem, user_tests
 from repos.git_repo import GitError
 from repos.student_repo import StudentRepo
 from users import User
@@ -62,13 +61,9 @@ class StudentReview:
     def load_problem(self, name: str) -> tuple:
         """ Return the problem of the given name with its files loaded, and the code of the
         section, as fetch_problem_version() of problem_controller.py, or stop the request with 404,
-        or with 503 if git fails """
+        also for a draft, which the student does not see, or with 503 if git fails """
         problem = self.material(name, vyg.Problem)
-        try:
-            return ProblemLoader.load(problem), self.section_code
-        except GitError:
-            app.logger.exception('could not load the problem %s of %s', name, self.course.name)
-            flask.abort(503)
+        return load_problem(problem, self.section_code), self.section_code
 
     def load_page(self, name: str) -> tuple:
         """ Return the page of the given name with its file loaded, and the code of the section, as

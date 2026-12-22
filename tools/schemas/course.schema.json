@@ -222,7 +222,7 @@
           "$ref": "problem.schema.json#/properties/weight"
         },
         "status": {
-          "description": "Pending (citic/vygoj#209): 'draft' for a problem that is not finished, which students will not see.",
+          "description": "'draft' for a problem that is not finished, as the one of its configuration file: either of them makes it a draft.",
           "$ref": "problem.schema.json#/properties/status"
         },
         "role": {
