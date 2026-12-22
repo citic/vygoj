@@ -11,15 +11,13 @@ import datetime
 import math
 
 from courses.assessment_scheme import MAX_TASKS
-from courses.concept_assessment import MAX_NOTES_LENGTH, NOTE_FIELDS, now
+from courses.concept_assessment import (MAX_CRITERION_VALUES, MAX_NOTES_LENGTH, NOTE_FIELDS,
+    now)
 from db import db
 
 # Highest score of a task, a percentage, and the decimals that it keeps
 MAX_SCORE = 100
 SCORE_DECIMALS = 2
-# Most values of the criteria of a grade: MAX_CRITERIA of courses/rubric.py, which imports this
-# module
-MAX_CRITERION_VALUES = 10
 # Fields of the grade of a task that the professor changes: its score, or the values of the
 # criteria of its rubric, or the value of its scale, and its notes for the student and for the
 # professor, as the ones of the assessments of concepts

@@ -215,10 +215,10 @@
 }
 
 /* How to assess the concepts of the students of a section in the side panel
-   (templates/assessment_scale.html): the levels and the dimensions as names and values, the
-   dimension of the button that opened it marked */
+   (templates/assessment_scale.html): the levels and the criteria as names and values, the
+   criterion of the button that opened it marked */
 .assessment_scale {
-  & h3 {
+  & :is(h3, h4) {
     margin-top: 0.75rem;
   }
 
@@ -241,8 +241,12 @@
     margin: 0;
   }
 
-  & :is(.points, .weight) {
+  & :is(.descriptor, .scale, .scale_description, .weight) {
     color: var(--muted-text);
+  }
+
+  & :is(.descriptor, .scale) {
+    display: block;
   }
 
   & [aria-current="true"] {

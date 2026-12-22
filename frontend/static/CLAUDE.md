@@ -36,12 +36,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   professor types them (`data-name-url`), the schemes of other sections, read only, with _Copy_,
   which makes them schemes of the section, and the list of the schemes with a name, which shows
   the chosen one, and whose _Apply_ asks first, the sums of the tasks and of the weights of each
-  scheme, invalid while the weights are not 100 (`setCustomValidity()`), the scale of the
-  concepts hidden and disabled while they weigh nothing, with the points of each level never
-  below the ones of the level before it (`min`), the (−) and the breakdowns of the components
-  with grades disabled, with a title that tells why in their span or cell (`data-locked`), and
-  the least numbers of tasks and of the ones that count that keep their grades (`min`), and
-  _Apply_ enabled while the form is valid and changed; `rubric-fieldsets.js`
+  scheme, invalid while the weights are not 100 (`setCustomValidity()`), the rubric of the
+  concepts, the one of VygOJ again when theirs is removed (`data-default`), the (−) and the
+  breakdowns of the components with grades disabled, with a title that tells why in their span or
+  cell (`data-locked`), and the least numbers of tasks and of the ones that count that keep their
+  grades (`min`), and _Apply_ enabled while the form is valid and changed; `rubric-fieldsets.js`
   (`RubricFieldsets`), the fieldsets of the rubrics and of the scales of levels of that form,
   after the schemes: the (+) and (−) of the rows of their criteria and levels, which it numbers
   and names by the positions of their fieldsets and rows, _Create a rubric_ of a breakdown and
@@ -49,11 +48,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   titled by the components or criteria that choose it, the kind of each scale (`data-kind`,
   continuous while its _Continuous scale_ box is checked), the sums of the weights of the
   criteria, the least value of each level (`min`), and _Copy_ of the ones of other sections and
-  of the ones that graded tasks (`data-locked`), which adds an editable copy after them;
-  `form-tables.js`, the helpers of the tables of both (renaming the fields, the options of the
-  selects, and the sums of the weights, `showSum()`, whose last field is invalid while they are
-  not 100, after the own error of each field); `section-page.js`, its tabs (Activities,
-  Concepts, Others, Settings, and Assessment, chosen by the fragment of the URL), and
+  of the ones that graded tasks or concepts (`data-locked`), and of the ones of VygOJ, which adds an
+  editable copy after them; `form-tables.js`, the helpers of the tables of both (renaming the
+  fields, the options of the selects, and the sums of the weights, `showSum()`, whose last field is
+  invalid while they are not 100, after the own error of each field); `section-page.js`, its tabs
+  (Activities, Concepts, Others, Settings, and Assessment, chosen by the fragment of the URL), and
   `progress-table.js` (`ProgressTable`), the table of the progress of its students in the
   activities, in the concepts, or in the tasks of the components of tasks of its scheme (`KINDS`,
   by the `data-kind` of the table), which the professor transposes, resizes, and filters, and
@@ -68,20 +67,21 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `design/readme.adoc`).
   `student-concepts.js` (`EditableConceptTable`, which extends `ConceptTable` of
   `js/concept-table.js`) is the table of the concepts of the page of a student
-  (`section_student.html`): its levels move to the next field and save themselves when their
-  field is left, its notes 5 seconds after the last key, the saves of a row one after another
-  (`RowSaves` of `row-saves.js`, shared with `task-grades.js`: the timers of the notes, the queue
-  of each row, the timeout of each save, the state of the saves and the messages of the failed
+  (`section_student.html`): its values, checked with the ones of the scale of their criterion
+  (`data-values` of the header), move to the next field once they are whole and save themselves
+  when their field is left, its notes 5 seconds after the last key, the saves of a row one after
+  another (`RowSaves` of `row-saves.js`, shared with `task-grades.js`: the timers of the notes, the
+  queue of each row, the timeout of each save, the state of the saves and the messages of the failed
   ones, and the question before leaving while a save waits), with the state of the saves of the
   page in the header of the concepts, the (i) buttons of the
-  headers of the dimensions show how to assess them in the side panel
+  headers of the criteria show how to assess them in the side panel
   (`templates/assessment_scale.html`), the last assessment of a concept closes when the server
   closes it (the `closes_in` of its state), [+] opens a new assessment, the dates of the history
   show the earlier ones, read only, and the grade of the student in the section below their name
   follows the answers, with its components; its frame scrolls it sideways only while it
   is wider than the page, as the one of `ProgressTable`, so its headers stick to the
   window; and the concept of the fragment of the URL (`#concept=<code>`) shows in the middle of
-  the window with its first level focused (see "Assessment of concepts" in `design/readme.adoc`).
+  the window with its first value focused (see "Assessment of concepts" in `design/readme.adoc`).
   `task-grades.js` (`TaskGrades`) is the Others tab of that page, when the assessment scheme of
   the section has components of tasks (`templates/task_macros.html`): the scores of the tasks save
   themselves when their field is left, or the levels of the criteria of a component with a
@@ -102,7 +102,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/concept-table.js`: `ConceptTable`, the table of the concepts of a student with their
   assessments (`templates/concept_macros.html`), read only: the dates of the history of a concept
   show its earlier assessments and the last one again, the times in the time zone of the browser,
-  the levels of earlier assessments that count in gray, the notes for the student a paragraph per
+  the values of earlier assessments that count in gray, the notes for the student a paragraph per
   line, its search, and its frame, which scrolls it sideways only while it is wider than the page.
   It is the Concepts tab of the course page, and the base of the table of the professor
   (`section/student-concepts.js`) (see "Assessment of concepts" in `design/readme.adoc`).

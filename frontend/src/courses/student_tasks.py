@@ -35,33 +35,35 @@ def value_text(value: float | None) -> str:
 def scale_view(scale: Scale) -> dict:
     """ Return a scale for the pages: its name, description, kind, and levels, with their names,
     values, and descriptors """
-    return { 'name': scale.name or '', 'description': scale.description, 'kind': scale.kind,
-        'levels': [{ 'name': level.name, 'value': level.value, 'text': value_text(level.value),
-            'description': level.description } for level in scale.levels] }
+    values = scale.shown_values()
+    return { 'name': values['name'] or '', 'description': values['description'],
+        'kind': scale.kind, 'levels': [{ **level, 'text': value_text(level['value']) }
+            for level in values['levels']] }
 
 def rubric_view(rubric: Rubric) -> dict:
     """ Return a rubric for the pages: its name, description, criteria (their names,
     descriptions, weights, and the views and the positions of their scales), and scales """
     scales = rubric.scales()
     views = [scale_view(scale) for scale in scales]
-    return { 'name': rubric.name or '', 'description': rubric.description,
-        'criteria': [criterion_view(criterion, scales.index(criterion.scale), views)
-            for criterion in rubric.criteria],
+    values = rubric.shown_values()
+    return { 'name': values['name'] or '', 'description': values['description'],
+        'criteria': [criterion_view(row, scales.index(criterion.scale), views)
+            for row, criterion in zip(values['criteria'], rubric.criteria)],
         'scales': views }
 
-def criterion_view(criterion, position: int, scales: list) -> dict:
-    """ Return a criterion of a rubric for the pages: its name, description, weight, and the
-    position of its scale in the given views of the scales of the rubric, with its kind and
-    levels """
-    return { 'name': criterion.name, 'description': criterion.description,
-        'weight': criterion.weight, 'scale': position, 'kind': scales[position]['kind'],
+def criterion_view(values: dict, position: int, scales: list) -> dict:
+    """ Return a criterion of a rubric for the pages from its values (Rubric.shown_values()): its
+    name, description, weight, and the position of its scale in the given views of the scales of
+    the rubric, with its kind and levels """
+    return { 'name': values['name'], 'description': values['description'],
+        'weight': values['weight'], 'scale': position, 'kind': scales[position]['kind'],
         'levels': scales[position]['levels'] }
 
 def value_view(scale: Scale, value: float | None) -> dict:
     """ Return a value of the scale for the pages: the value, its text, and the name of its level,
     empty without value """
     return { 'value': value, 'text': value_text(value),
-        'level': getattr(scale.level_of(value), 'name', '') }
+        'level': scale.shown(getattr(scale.level_of(value), 'name', '')) }
 
 def criteria_view(rubric: Rubric, values: list | None) -> list:
     """ Return the values of the criteria of a grade with the rubric for the pages (value_view()),

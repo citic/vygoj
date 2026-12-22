@@ -1,25 +1,36 @@
-{% import 'concept_macros.html' as concept_macros with context %}
 {#- How to assess the concepts of the students of a section, for the side panel of the pages of its
     students (SectionStudentController.show_scale(), side-panel.js): an HTML fragment, without the
-    layout of the site, whose data-panel-title is the title of the panel, from the assessment scheme
-    of the section: the levels that the professor types, with their points, the dimensions, with what
-    the student does in each one and its weight, the one of the button that opened it marked
-    (aria-current), and when an assessment closes #}
+    layout of the site, whose data-panel-title is the title of the panel, from the rubric of the
+    concepts of the assessment scheme of the section (rubric_view() of student_tasks.py): the levels
+    of its scales that the professor types, with their descriptors, the criteria, with what the
+    student does in each one and its weight, the one of the button that opened it marked
+    (aria-current), and when an assessment closes. The scales have their names only when the
+    criteria have several ones #}
+{%- set rubric = it.rubric %}
+{%- set several = rubric.scales|length > 1 %}
 <article class="assessment_scale" data-panel-title="{{ _('How to assess') }}">
   <h3>{{ _('Levels') }}</h3>
-  <p>{{ _('Type the level that the student reached in each dimension of a concept, by the help that they needed in the interview.') }}</p>
+  <p>{{ _('Type the value that the student reached in each criterion of a concept in the interview.') }}</p>
+{%- for scale in rubric.scales %}
+{%-   if several %}
+  <h4>{{ scale.name or _('Scale %(number)d', number=loop.index) }}</h4>
+{%-   endif %}
+{%-   if scale.description %}
+  <p class="scale_description">{{ scale.description }}</p>
+{%-   endif %}
   <dl class="levels">
-{%- for name in concept_macros.level_names|reverse %}
-{%-   set level = loop.revindex0 %}
-    <dt>{{ level }}</dt><dd>{{ name }} <small class="points">({{ ngettext('%(num)s point', '%(num)s points', it.scale.level_points[level]) }})</small></dd>
+{%-   for level in scale.levels|reverse %}
+    <dt>{% if scale.kind == 'continuous' %}≥ {% endif %}{{ level.text }}</dt><dd>{{ level.name }}{% if level.description %} <small class="descriptor">{{ level.description }}</small>{% endif %}</dd>
+{%-   endfor %}
+  </dl>
+{%- endfor %}
+  <h3>{{ _('Criteria') }}</h3>
+  <dl class="criteria">
+{%- for criterion in rubric.criteria %}
+{%-   set current = loop.index0 == it.criterion %}
+    <dt{% if current %} aria-current="true"{% endif %}>{{ criterion.name }} <small class="weight">({{ criterion.weight }}%)</small></dt><dd{% if current %} aria-current="true"{% endif %}>{{ criterion.description }}{% if several %} <small class="scale">{{ rubric.scales[criterion.scale].name or _('Scale %(number)d', number=criterion.scale + 1) }}</small>{% endif %}</dd>
 {%- endfor %}
   </dl>
-  <h3>{{ _('Dimensions') }}</h3>
-  <dl class="dimensions">
-{%- for dimension, weight in it.weights.items() %}
-    <dt class="{{ dimension }}"{% if dimension == it.dimension %} aria-current="true"{% endif %}>{{ concept_macros.dimension_names[dimension] }} <small class="weight">({{ weight }}%)</small></dt><dd class="{{ dimension }}"{% if dimension == it.dimension %} aria-current="true"{% endif %}>{{ concept_macros.dimension_hints[dimension] }}</dd>
-{%- endfor %}
-  </dl>
-  <p>{{ _('The achievement of a concept weighs the last level of each dimension by these weights, as the share of the points of the top level that the level has.') }}</p>
-  <p>{{ ngettext('Changes save themselves. An assessment closes after %(num)s minute without changes; + opens a new one, which starts empty: the levels of earlier assessments count until you type new ones, and show in gray.', 'Changes save themselves. An assessment closes after %(num)s minutes without changes; + opens a new one, which starts empty: the levels of earlier assessments count until you type new ones, and show in gray.', it.scale.lock_minutes) }}</p>
+  <p>{{ _('The achievement of a concept weighs the last value of each criterion by these weights: a level of a discrete scale gives the share of its value in the value of the top level, and a value of a continuous one, its percentage.') }}</p>
+  <p>{{ ngettext('Changes save themselves. An assessment closes after %(num)s minute without changes; + opens a new one, which starts empty: the values of earlier assessments count until you type new ones, and show in gray.', 'Changes save themselves. An assessment closes after %(num)s minutes without changes; + opens a new one, which starts empty: the values of earlier assessments count until you type new ones, and show in gray.', it.lock_minutes) }}</p>
 </article>

@@ -89,16 +89,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     solutions of its students, and `Enrollment` (`enrollments`: one section per course and user).
   - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: an optional name,
     unique without regard to case, a description, whether it is `nested`, the section that owns
-    it, the only one that changes it, and the points of the levels, the weights of the
-    dimensions, and the lock minutes of the assessments of concepts, its `AssessmentScale`), which
+    it, the only one that changes it, and the lock minutes of the assessments of concepts), which
     each section has, in its course, and its `AssessmentComponent` rows (`assessment_components`:
     position, kind, weight, and description of each component of the grade, at most
     `MAX_COMPONENTS`: the activities and concepts of the catalog first in the scheme of a
-    section, then the components that the professor adds, with their name: components of
-    assessment tasks, with their number of tasks and how many count, graded with a score each,
-    with a scale of levels (`scale_id`), or with a rubric (`rubric_id`, `rubric.py`), whose grades
-    are in `task_grade.py`, and components of a scheme, broken down by a nested scheme,
-    `breakdown_id`);
+    section, the latter with their rubric (`rubric_id`, none for the one of VygOJ), then the
+    components that the professor adds, with their name: components of assessment tasks, with their
+    number of tasks and how many count, graded with a score each, with a scale of levels
+    (`scale_id`), or with a rubric (`rubric_id`, `rubric.py`), whose grades are in `task_grade.py`,
+    and components of a scheme, broken down by a nested scheme, `breakdown_id`);
     `walk()` gives the schemes of its tree, at most `MAX_DEPTH` levels; grades and achievements
     are computed from it each time, so a change applies to every section that uses it at once
     (#229, see "Assessment schemes" in `design/readme.adoc`).
@@ -118,8 +117,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `MAX_LEVELS`), which check the values of the criteria and of the tasks (`check_value()`) and
     give their levels (`level_of()`); owned by the course and section that made them, with
     optional names unique without regard to case, as schemes (`available_items()`,
-    `item_name_taken()`, `remove_unused_items()`), and locked once they graded a task
-    (`used_ids()`): only their names and descriptions change then (see "Assessment schemes" in
+    `item_name_taken()`, `remove_unused_items()`), and locked once they graded a task or a concept
+    (`used_ids()`): only their names and descriptions change then. The rubric and the scale of
+    VygOJ (`builtin()`, rows without course, stored in English by a migration) are read only, for
+    every course, and shown in the language of the user (`shown()`, `BUILTIN_TEXTS`);
+    `concepts_rubric()` gives the rubric of the concepts of a scheme (see "Assessment schemes" in
     `design/readme.adoc`).
   - `rubric_form.py`: the rubrics and scales of the form of the schemes (`rubrics` and `scales`
     of `AssessmentForm`, by their refs: `r<id>` or `rn<k>`, `l<id>` or `ln<k>`): `RubricItems`
@@ -136,14 +138,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     in the catalog or else from its breakdown (`keep_unsent_breakdowns()`: by the component id
     when the page does not send it), their rules (`check_components()`: names, tasks, breakdowns
     of the list, weights that sum 100), the tree (`check_tree()`, `SchemeGraph`), the ownership
-    of the schemes (`check_schemes()`) and their names (`check_names()`), the scale of the
-    concepts (`check_scale()`), read only once the section assessed concepts with levels
-    (`rubric_in_use()`), and the components with grades in their tasks in any section, which are
-    not removed, nor change their breakdown, nor lose their graded tasks, nor count fewer of their
-    best ones, nor leave the tree of a section with their grades (`check_grades()`);
-    `SchemeFieldsets`, the schemes as the page shows them, in the order of the tree, read only the
-    ones of other sections, with the options of the breakdowns and the components with grades,
-    and the rubrics and scales of the tree (`rubric_form.py`);
+    of the schemes (`check_schemes()`) and their names (`check_names()`), the rubric of the
+    concepts, which cannot change once a section assessed concepts with values
+    (`concepts_locked()`, `check_concepts_row()`), and the components with grades in their tasks in
+    any section, which are not removed, nor change their breakdown, nor lose their graded tasks, nor
+    count fewer of their best ones, nor leave the tree of a section with their grades
+    (`check_grades()`); `SchemeFieldsets`, the schemes as the page shows them, in the order of the
+    tree, read only the ones of other sections, with the options of the breakdowns and the
+    components with grades, and the rubrics and scales of the tree (`rubric_form.py`);
     `choosable_roots()` and `choose_scheme()`, the schemes with a name that a section may use
     instead of its own; and the number of tasks of the components of the catalog in the course
     (`course_counts()`, `catalog_counts()`).
@@ -186,11 +188,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     "Review of a student" in `design/readme.adoc`).
   - `concept_assessment.py`: the assessment of the concepts of the students of a section by its
     professor (#228): `ConceptAssessment` (`concept_assessments` table: a row per assessment of a
-    concept of a student, in the code of their section, with its date, the level of each dimension
-    of `DIMENSIONS`, 0 to 3 or none, and the notes for the student and for the professor), open
-    while it changed less than the `lock_minutes` of the `AssessmentScale` of the assessment scheme
+    concept of a student, in the code of their section, with its date, the values of the
+    criteria of the rubric of the concepts (`criterion_values`), and the notes for the student and
+    for the professor), open while it changed less than the `lock_minutes` of the assessment scheme
     of the section ago, `ConceptRecord`, the assessments of a concept, whose achievement weighs the
-    last level of each dimension, also of an earlier assessment, `concepts_grade()`, the grade of
+    last value of each criterion, also of an earlier assessment, `concepts_grade()`, the grade of
     the concepts of a student weighed by their weight, and `check_fields()`, the fields of a change,
     checked.
   - `student_concepts.py`: `StudentConcepts`, the concepts of the map of a course with the
@@ -234,7 +236,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     after the last one closed), and the `concept_assess` event, without the text of the notes
     (see "Assessment of concepts" in `design/readme.adoc`), and how to assess them for the side
     panel (`GET /section/<id>/scale`, `templates/assessment_scale.html`, only for the professor of
-    the section), from the buttons of the headers of the dimensions.
+    the section), from the buttons of the headers of the criteria.
   - `section_grade.py`: `section_grade()`, the grade of a student in a section: the grades of its
     components (the progress in the activities, the grade of the concepts, and the components of
     tasks, the average of their best tasks that count, `best_tasks()`) weighed by the weights of the assessment scheme of the
@@ -563,14 +565,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   values in the code.
 - `tests/`: automated tests with pytest (configured in `pytest.ini`), described in
   `tests/readme.adoc`. `conftest.py` has the fixtures: a temporary PostgreSQL database with the
-  migrations (`database`, emptied after each test), a data folder per test, `client` (Flask test
-  client that sends the CSRF token and logs users in), users of each role (`make_user`,
-  `student`, `professor`, `admin`), professor repos made in the data folder (`make_repo`,
-  `course_repo` with the sample course of `support.py`), and `backend`, a fake backend that
-  answers the runs. `support.py` has the helpers that tests share. `tests/browser/` has the
-  tests of the client in a headless browser with Playwright (a package with its own `conftest.py`:
-  the frontend served over HTTPS in a thread, the files of the CDNs cached, and the errors of the
-  console checked).
+  migrations (`database`, emptied after each test, but for the rubric and scale of VygOJ), a data
+  folder per test, `client` (Flask test client that sends the CSRF token and logs users in), users
+  of each role (`make_user`, `student`, `professor`, `admin`), professor repos made in the data
+  folder (`make_repo`, `course_repo` with the sample course of `support.py`), and `backend`, a fake
+  backend that answers the runs. `support.py` has the helpers that tests share. `tests/browser/` has
+  the tests of the client in a headless browser with Playwright (a package with its own
+  `conftest.py`: the frontend served over HTTPS in a thread, the files of the CDNs cached, and the
+  errors of the console checked).
 - `langserv/`: the language server, a process of its own with its `Makefile` (port 7070),
   `config/`, and Docker image (`image/`). `src/main.py` accepts the WebSocket of each code editor
   with a key that `lang_server_key()` of `problem_controller.py` signs with `LANG_SERVER_SECRET`,

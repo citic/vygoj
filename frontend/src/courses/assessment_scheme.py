@@ -5,9 +5,10 @@ the course, always the first ones, the progress in its activities and the grade 
 its concept map, and the ones that the professor adds, each one a number of assessment tasks (e.g.
 14 quizzes) of which the best ones of each student may count, graded with a score each, with a
 scale of levels, or with a rubric (courses/rubric.py), or a nested scheme that breaks it down
-(e.g. Projects in Project 1, 40%, and Project 2, 60%), whose components share its weight. Its
-scale assesses the concepts (AssessmentScale of courses/concept_assessment.py): the points of each
-level, the weights of the dimensions, and the minutes without changes that close an assessment.
+(e.g. Projects in Project 1, 40%, and Project 2, 60%), whose components share its weight. The
+concepts are assessed with a rubric too (courses/concept_assessment.py), the one of VygOJ unless
+their component has another one (concepts_rubric() of courses/rubric.py), and the scheme has the
+minutes without changes that close an assessment of a concept.
 Grades and achievements are computed from the scheme each time a page shows them, so a change
 applies at once to every section that uses it, also to the assessments recorded before it.
 
@@ -15,22 +16,24 @@ Each new section has a scheme of its own, which it owns: only its page changes i
 name may be used by other sections of the courses of its professor, as their scheme or as the
 breakdown of a component, and the grades of the assessment tasks point to the rows of its
 components, which are changed in place, never made again. A nested scheme has no components of
-the catalog nor scale, and schemes nest at most MAX_DEPTH levels below the one of a section,
+the catalog, and schemes nest at most MAX_DEPTH levels below the one of a section,
 without cycles (courses/scheme_tree.py). See "Assessment schemes" in design/readme.adoc """
 
 from db import db
-from courses.concept_assessment import DEFAULT_SCALE, DIMENSIONS, LEVELS, AssessmentScale
 from courses.section_grade import COMPONENT_WEIGHTS
 
 # Kinds of the components of the catalog of the course, the first ones of every scheme, in this
 # order: the progress in the activities and the grade of the concepts
-CATALOG_KINDS = ('activities', 'concepts')
+CONCEPTS = 'concepts'
+CATALOG_KINDS = ('activities', CONCEPTS)
 # Kinds of the components that the professor adds: a number of assessment tasks, and a nested
 # scheme, their breakdown
 TASKS = 'tasks'
 SCHEME = 'scheme'
 ADDED_KINDS = (TASKS, SCHEME)
 COMPONENT_KINDS = (*CATALOG_KINDS, *ADDED_KINDS)
+# Kinds of the components that take a rubric
+RUBRIC_KINDS = (TASKS, CONCEPTS)
 # Most components of a scheme, and most assessment tasks of a component of tasks (the ones of the
 # catalog have as many as the course)
 MAX_COMPONENTS = 10
@@ -42,34 +45,23 @@ MAX_BREAKDOWNS = 20
 # Most characters of the names and of the descriptions of a scheme and of a component
 MAX_NAME_LENGTH = 60
 MAX_DESCRIPTION_LENGTH = 1000
-# Weights are integer percentages: the ones of the components, and the ones of the dimensions, sum
-# TOTAL_WEIGHT
+# Weights are integer percentages: the ones of the components sum TOTAL_WEIGHT
 TOTAL_WEIGHT = 100
-# Most points of a level, and the range of the minutes without changes that close an assessment
-MAX_LEVEL_POINTS = 100
+# The minutes without changes that close an assessment of a concept: their range, and the ones of a
+# new scheme
 MIN_LOCK_MINUTES, MAX_LOCK_MINUTES = 1, 24 * 60
-# Fields of the scale of the concepts that the professor fills, as the form of the scheme and the
-# activity log name them: the weight of each dimension, the points of each level, and the lock
-DIMENSION_FIELDS = tuple(f'{dimension}_weight' for dimension in DIMENSIONS)
-LEVEL_FIELDS = tuple(f'level{level}_points' for level in LEVELS)
-RUBRIC_FIELDS = DIMENSION_FIELDS + LEVEL_FIELDS
-SCALE_FIELDS = RUBRIC_FIELDS + ('lock_minutes',)
+DEFAULT_LOCK_MINUTES = 120
 # Fields of a component, as the form of the scheme and the activity log name them
 COMPONENT_FIELDS = ('component_id', 'kind', 'task_count', 'counted', 'name', 'description',
     'weight', 'breakdown_id', 'rubric_id', 'scale_id')
 
 class AssessmentScheme(db.Model):
-    """ The assessment scheme of a section: the scale of the assessments of its concepts, and its
-    components (AssessmentComponent), or a nested scheme, the breakdown of a component of another
-    one, with only components of tasks and of schemes """
+    """ The assessment scheme of a section: its components (AssessmentComponent), and the minutes
+    that close the assessments of its concepts, or a nested scheme, the breakdown of a component of
+    another one, with only components of tasks and of schemes """
     __tablename__ = 'assessment_schemes'
     __table_args__ = (
         db.CheckConstraint("name <> ''", name='assessment_schemes_name_check'),
-        db.CheckConstraint(f'cardinality(level_points) = {len(LEVELS)} AND 0 <= ALL (level_points)'
-            f' AND {MAX_LEVEL_POINTS} >= ALL (level_points)',
-            name='assessment_schemes_level_points_check'),
-        *(db.CheckConstraint(f'{field} BETWEEN 0 AND {TOTAL_WEIGHT}',
-            name=f'assessment_schemes_{field}_check') for field in DIMENSION_FIELDS),
         db.CheckConstraint(f'lock_minutes BETWEEN {MIN_LOCK_MINUTES} AND {MAX_LOCK_MINUTES}',
             name='assessment_schemes_lock_minutes_check'),
     )
@@ -89,16 +81,9 @@ class AssessmentScheme(db.Model):
     # key is added after both tables, which point to each other
     owner_section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id',
         ondelete='SET NULL', use_alter=True))
-    # The points of each level of LEVELS, in order: an achievement is the fraction of the points of
-    # the top level
-    level_points = db.Column(db.ARRAY(db.SmallInteger), nullable=False,
-        server_default='{0,1,2,3}')
-    # The weight of each dimension of DIMENSIONS in the achievement of a concept
-    explains_weight = db.Column(db.SmallInteger, nullable=False, server_default='30')
-    applies_weight = db.Column(db.SmallInteger, nullable=False, server_default='40')
-    transfers_weight = db.Column(db.SmallInteger, nullable=False, server_default='30')
-    # Minutes without changes that close an assessment
-    lock_minutes = db.Column(db.SmallInteger, nullable=False, server_default='120')
+    # Minutes without changes that close an assessment of a concept
+    lock_minutes = db.Column(db.SmallInteger, nullable=False,
+        server_default=str(DEFAULT_LOCK_MINUTES))
     components = db.relationship('AssessmentComponent', order_by='AssessmentComponent.position',
         foreign_keys='AssessmentComponent.scheme_id', cascade='all, delete-orphan',
         passive_deletes=True)
@@ -107,14 +92,10 @@ class AssessmentScheme(db.Model):
         post_update=True)
 
     def __init__(self, weights: tuple = COMPONENT_WEIGHTS, **kwargs):
-        """ A scheme with the defaults of DEFAULT_SCALE and the components of the catalog with the
-        given weights ((kind, weight), ...), which the given values replace. A nested scheme has
-        no components of the catalog """
-        defaults = { 'level_points': list(DEFAULT_SCALE.level_points),
-            'lock_minutes': DEFAULT_SCALE.lock_minutes, 'description': '',
-            **{ f'{dimension}_weight': weight
-                for dimension, weight in DEFAULT_SCALE.dimension_weights } }
-        super().__init__(**{ **defaults, **kwargs })
+        """ A scheme with the components of the catalog with the given weights ((kind, weight),
+        ...), the concepts assessed with the rubric of VygOJ, and the default minutes, which the
+        given values replace. A nested scheme has no components of the catalog """
+        super().__init__(**{ 'lock_minutes': DEFAULT_LOCK_MINUTES, 'description': '', **kwargs })
         if 'components' not in kwargs:
             self.components = [] if self.nested else [AssessmentComponent(position=position,
                 kind=kind, weight=weight) for position, (kind, weight) in enumerate(weights)]
@@ -124,13 +105,6 @@ class AssessmentScheme(db.Model):
         """ Return the scheme of the section (CourseSection), or else a scheme with the defaults,
         which is not stored: the professor and administrators see a course without section """
         return section.assessment_scheme if section else AssessmentScheme()
-
-    def scale(self) -> AssessmentScale:
-        """ Return the scale of the assessments of the concepts of the section """
-        return AssessmentScale(level_points=tuple(self.level_points),
-            dimension_weights=tuple((dimension, getattr(self, f'{dimension}_weight'))
-                for dimension in DIMENSIONS),
-            lock_minutes=self.lock_minutes)
 
     def component_weights(self) -> tuple:
         """ Return the weight of each component in the grade, as ((key, weight), ...) in the
@@ -171,20 +145,31 @@ class AssessmentScheme(db.Model):
         the tree of the scheme """
         return sum(component.task_count for component in self.task_components())
 
+    def concepts_component(self):
+        """ Return the component of the concepts (AssessmentComponent), or None for a nested
+        scheme """
+        return next((component for component in self.components if component.kind == CONCEPTS),
+            None)
+
+    def graded_components(self) -> list:
+        """ Return the components of the tree of the scheme that may have a rubric: the concepts,
+        and the components of tasks, in the order of the pages """
+        concepts = self.concepts_component()
+        return ([concepts] if concepts else []) + self.task_components()
+
     def concepts_weight(self) -> int:
         """ Return the weight of the concepts in the grade """
-        return next((component.weight for component in self.components
-            if component.kind == 'concepts'), 0)
+        concepts = self.concepts_component()
+        return concepts.weight if concepts else 0
 
     def values(self) -> dict:
         """ Return the fields of the scheme that the professor fills: its id, name, description,
-        components (as AssessmentComponent.values()), and SCALE_FIELDS (not for a nested one), for
-        the form of the scheme and the activity log """
+        components (as AssessmentComponent.values()), and lock_minutes (not for a nested one),
+        for the form of the scheme and the activity log """
         values = { 'scheme_id': self.id, 'name': self.name, 'description': self.description or '',
             'components': [component.values() for component in self.components] }
         if not self.nested:
-            values.update({ **{ field: getattr(self, field) for field in DIMENSION_FIELDS },
-                **dict(zip(LEVEL_FIELDS, self.level_points)), 'lock_minutes': self.lock_minutes })
+            values['lock_minutes'] = self.lock_minutes
         return values
 
     def update(self, values: dict) -> None:
@@ -192,9 +177,9 @@ class AssessmentScheme(db.Model):
         the breakdown of each component of a scheme (an AssessmentScheme) in place of its id: the
         name and description, if values has them, the components in their order, keeping the rows
         of the ones that it has (the components of the catalog by their kind, the other ones by
-        their component_id), so the grades that point to them stay, and the fields of the scale
-        that values has """
-        for field in ('name', 'description'):
+        their component_id), so the grades that point to them stay, and the lock minutes, if
+        values has them """
+        for field in ('name', 'description', 'lock_minutes'):
             if field in values:
                 setattr(self, field, values[field])
         catalog = { component.kind: component for component in self.components
@@ -211,11 +196,6 @@ class AssessmentScheme(db.Model):
             component.update(row)
             components.append(component)
         self.components = components
-        for field in DIMENSION_FIELDS + ('lock_minutes',):
-            if field in values:
-                setattr(self, field, values[field])
-        if all(field in values for field in LEVEL_FIELDS):
-            self.level_points = [values[field] for field in LEVEL_FIELDS]
 
 # Names are unique without regard to case
 db.Index('assessment_schemes_name_key', db.func.lower(AssessmentScheme.name), unique=True)
@@ -248,8 +228,9 @@ class AssessmentComponent(db.Model):
             ' weight = 0)', name='assessment_components_task_count_check'),
         db.CheckConstraint('counted BETWEEN 1 AND task_count',
             name='assessment_components_counted_check'),
-        # Only the tasks of a component of tasks take a rubric
-        db.CheckConstraint(f"rubric_id IS NULL OR kind = '{TASKS}'",
+        # Only the tasks of a component of tasks and the concepts take a rubric
+        db.CheckConstraint('rubric_id IS NULL OR kind IN ('
+            + ', '.join(f"'{kind}'" for kind in RUBRIC_KINDS) + ')',
             name='assessment_components_rubric_check'),
         # Only the tasks of a component of tasks take a scale, and not with a rubric
         db.CheckConstraint(f"scale_id IS NULL OR kind = '{TASKS}' AND rubric_id IS NULL",
@@ -276,7 +257,8 @@ class AssessmentComponent(db.Model):
     breakdown_id = db.Column(db.Integer, db.ForeignKey('assessment_schemes.id'), index=True)
     breakdown = db.relationship('AssessmentScheme', foreign_keys=[breakdown_id])
     # A component of tasks: the rubric that grades each task (courses/rubric.py), which is not
-    # deleted while a component uses it, or None for a score from 0 to 100, its direct grade
+    # deleted while a component uses it, or None for a score from 0 to 100, its direct grade. The
+    # concepts: the rubric that assesses each one, or None for the one of VygOJ (concepts_rubric())
     rubric_id = db.Column(db.Integer, db.ForeignKey('rubrics.id'), index=True)
     rubric = db.relationship('Rubric')
     # A component of tasks: the scale whose levels grade each task, as a rubric of one criterion,
@@ -308,11 +290,12 @@ class AssessmentComponent(db.Model):
     def update(self, values: dict) -> None:
         """ Change the component to the given values (COMPONENT_FIELDS but its id, with the
         breakdown scheme, the rubric, and the scale in place of their ids), already checked: a
-        component of
-        the catalog takes only its weight and description, and one that the professor added may
-        change its kind """
+        component of the catalog takes only its weight and description, and the concepts also
+        their rubric, if values has it, and one that the professor added may change its kind """
         self.weight = values['weight']
         self.description = values['description']
+        if self.kind == CONCEPTS and 'rubric' in values:
+            self.rubric = values['rubric']
         if self.kind in ADDED_KINDS:
             self.kind = values['kind']
             self.name = values['name']

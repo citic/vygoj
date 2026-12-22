@@ -9,8 +9,9 @@ one.
 
 Each rubric or scale of the form has a ref: r and its id, or rn and a number for a new rubric, and
 l and its id, or ln and a number for a new scale. Only the ones that the section owns are
-editable: the page shows the others read only, with Copy, which makes an editable copy, a new one
-of the section. Once a rubric graded a task in some section, its criteria and the levels of their
+editable: the page shows the others read only, also the rubric and the scale of VygOJ, which
+assess the concepts by default, with Copy, which makes an editable copy, a new one of the section.
+Once a rubric graded a task or a concept in some section, its criteria and the levels of their
 scales are read only too (Rubric.used_ids(), Scale.used_ids()), whatever a request sends, with
 Copy: only their names and descriptions change. The rows of a table are the entries of a
 FieldList, in their order, which replace the stored rows: the grades point to the criteria only
@@ -22,8 +23,8 @@ import wtforms
 from flask_babel import gettext, lazy_gettext
 from wtforms import validators
 
-from courses.assessment_scheme import (MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, TOTAL_WEIGHT,
-    AssessmentScheme)
+from courses.assessment_scheme import (CATALOG_KINDS, CONCEPTS, MAX_DESCRIPTION_LENGTH,
+    MAX_NAME_LENGTH, TOTAL_WEIGHT, AssessmentScheme)
 from courses.rubric import (CONTINUOUS, DISCRETE, MAX_CRITERIA, MAX_LEVELS, MAX_VALUE,
     MIN_LEVELS, VALUE_DECIMALS, Rubric, Scale, available_items, item_name_taken,
     sections_using_items)
@@ -121,14 +122,14 @@ class ScaleForm(wtforms.Form):
 
 def rubric_data(rubric: Rubric) -> dict:
     """ Return the data of the fields of a stored rubric """
-    values = rubric.values()
+    values = rubric.shown_values()
     return { 'ref': f'r{rubric.id}', 'name': values['name'],
         'description': values['description'], 'criteria': [{ **row,
             'scale': f'l{row["scale_id"]}' } for row in values['criteria']] }
 
 def scale_data(scale: Scale) -> dict:
     """ Return the data of the fields of a stored scale """
-    values = scale.values()
+    values = scale.shown_values()
     return { **values, 'ref': f'l{scale.id}', 'continuous': values['kind'] == CONTINUOUS }
 
 def rows_of(field_list: wtforms.FieldList) -> list:
@@ -277,7 +278,7 @@ class RubricItems:
     def may_choose_rubric(self, key) -> bool:
         """ Return whether a component may be graded with the rubric of the key: a rubric of the
         form, or a stored one of the trees that the page shows, or one with a name of the courses
-        of the professor """
+        of the professor, or the one of VygOJ """
         if not isinstance(key, int):
             return key is not None and any(entry.key == key for entry in self.rubrics)
         return key in self.choosable_ids()[0]
@@ -298,7 +299,7 @@ class RubricItems:
             shown = db.session.get(AssessmentScheme, form.shown.data) \
                 if isinstance(form.shown.data, int) else form.shown_scheme
             components = [component for tree in choosable_trees(form.section, shown,
-                form.user_id) for component in tree.task_components()]
+                form.user_id) for component in tree.graded_components()]
             rubrics = { component.rubric for component in components if component.rubric }
             rubrics |= { entry.stored for entry in self.rubrics if entry.stored }
             rubrics |= set(available_items(Rubric, form.user_id))
@@ -351,8 +352,8 @@ class RubricFieldsets:
     (section_assessment.html): a fieldset each, the rubrics in the order of the components of the
     schemes of the page that use them, then the scales in the order of the components and of the
     criteria that use them, the ones of the form that nothing uses yet last (rubrics, scales),
-    and the options of the breakdowns and of the scales of the criteria (rubric_options,
-    scale_options) """
+    the options of the breakdowns and of the scales of the criteria (rubric_options,
+    scale_options), and the ref of the rubric of VygOJ (builtin_ref) """
 
     def __init__(self, form, schemes: list):
         """ The rubrics and scales of the given AssessmentForm, whose schemes the page shows as
@@ -361,8 +362,9 @@ class RubricFieldsets:
         # Most rows of the tables, for the page
         self.max_criteria = MAX_CRITERIA
         self.max_levels = MAX_LEVELS
-        components = [(row.breakdown.data, row.name.data) for fieldset in schemes
-            for row in rows_of(fieldset['fields'].components)]
+        # The rubric of VygOJ, which assesses the concepts by default
+        self.builtin_ref = f'r{Rubric.builtin().id}'
+        components = component_choices(form, schemes)
         self.rubrics = self.find(Rubric, rubric_key, form.rubrics, components)
         self.scales = self.find(Scale, scale_key, form.scales, components + [(row.scale.data,
             row.name.data) for fieldset in self.rubrics
@@ -388,6 +390,7 @@ class RubricFieldsets:
                     f'{field_list.name}-{len(editable) + index}-')
             fieldset['locked'] = stored is not None and stored.id in used
             fieldset['title'] = fieldset_title(fieldset['parents'], model)
+            fieldset['builtin'] = stored is not None and stored.is_builtin()
             fieldset.update(self.users_of(model, stored))
         return fieldsets
 
@@ -411,7 +414,7 @@ class RubricFieldsets:
         options = [{ 'ref': fieldset['ref'],
             'label': fieldset['fields'].name.data or fieldset['title'] } for fieldset in fieldsets]
         refs = { option['ref'] for option in options }
-        options += [{ 'ref': f'{letter}{item.id}', 'label': item.name }
+        options += [{ 'ref': f'{letter}{item.id}', 'label': item.shown(item.name) }
             for item in available_items(model, self.form.user_id)
             if f'{letter}{item.id}' not in refs]
         return options
@@ -439,6 +442,20 @@ class RubricFieldsets:
         return ScaleForm(formdata=None, data={ 'continuous': False,
             'levels': [{ 'value': value } for value in range(MIN_LEVELS)] },
             prefix=f'{self.form.scales.name}-__scale__-')
+
+def component_choices(form, schemes: list) -> list:
+    """ Return the breakdowns of the components of the schemes of the page ([(ref, name of the
+    component)]), of the given AssessmentForm and fieldsets (SchemeFieldsets.items). The concepts
+    choose a rubric only in a course that has them """
+    choices = []
+    for fieldset in schemes:
+        kinds = CATALOG_KINDS if fieldset['depth'] == 0 else ()
+        for index, row in enumerate(rows_of(fieldset['fields'].components)):
+            if index >= len(kinds):
+                choices.append((row.breakdown.data, row.name.data))
+            elif kinds[index] == CONCEPTS and form.concepts_shown():
+                choices.append((row.breakdown.data, gettext('Concepts')))
+    return choices
 
 def chosen_items(model, key_of, editable: dict, choices: list) -> list:
     """ Return the rubrics or scales (model, key_of) that the rows of the given choices choose

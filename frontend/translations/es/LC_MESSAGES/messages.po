@@ -275,12 +275,6 @@ msgstr[0] "Queda %(num)s intento"
 msgstr[1] "Quedan %(num)s intentos"
 
 #, python-format
-msgid "%(num)s point"
-msgid_plural "%(num)s points"
-msgstr[0] "%(num)s punto"
-msgstr[1] "%(num)s puntos"
-
-#, python-format
 msgid "%(number)s of %(count)s, %(time)s"
 msgstr "%(number)s de %(count)s, %(time)s"
 
@@ -361,9 +355,6 @@ msgstr ""
 
 msgid "A component without assessment tasks must weigh nothing."
 msgstr "Un rubro sin actividades evaluativas no debe pesar nada."
-
-msgid "A level must not have fewer points than the level before it."
-msgstr "Un nivel no debe tener menos puntos que el nivel anterior."
 
 #, python-format
 msgid "A name has at most %(max)d characters."
@@ -615,9 +606,6 @@ msgstr "Evaluación"
 msgid "Assessment components"
 msgstr "Rubros de evaluación"
 
-msgid "Assessment of concepts"
-msgstr "Evaluación de conceptos"
-
 #, python-format
 msgid "Assessment of section %(number)s of %(name)s applied."
 msgstr "Evaluación del grupo %(number)s de %(name)s aplicada."
@@ -712,22 +700,22 @@ msgstr "Cambiar contraseña"
 #, python-format
 msgid ""
 "Changes save themselves. An assessment closes after %(num)s minute "
-"without changes; + opens a new one, which starts empty: the levels of "
+"without changes; + opens a new one, which starts empty: the values of "
 "earlier assessments count until you type new ones, and show in gray."
 msgid_plural ""
 "Changes save themselves. An assessment closes after %(num)s minutes "
-"without changes; + opens a new one, which starts empty: the levels of "
+"without changes; + opens a new one, which starts empty: the values of "
 "earlier assessments count until you type new ones, and show in gray."
 msgstr[0] ""
 "Los cambios se guardan solos. Una evaluación se cierra tras %(num)s "
-"minuto sin cambios; + abre una nueva, que empieza vacía: los niveles de "
-"evaluaciones anteriores cuentan hasta que escriba otros, y se muestran en"
-" gris."
+"minuto sin cambios; + abre una nueva, que empieza vacía: los valores de "
+"las evaluaciones anteriores cuentan hasta que escriba otros, y se "
+"muestran en gris."
 msgstr[1] ""
 "Los cambios se guardan solos. Una evaluación se cierra tras %(num)s "
-"minutos sin cambios; + abre una nueva, que empieza vacía: los niveles de "
-"evaluaciones anteriores cuentan hasta que escriba otros, y se muestran en"
-" gris."
+"minutos sin cambios; + abre una nueva, que empieza vacía: los valores de "
+"las evaluaciones anteriores cuentan hasta que escriba otros, y se "
+"muestran en gris."
 
 #, python-format
 msgid ""
@@ -1032,9 +1020,6 @@ msgstr "Diferencias"
 msgid "Difficulty"
 msgstr "Dificultad"
 
-msgid "Dimensions"
-msgstr "Dimensiones"
-
 msgid "Direct grade"
 msgstr "Calificación directa"
 
@@ -1105,6 +1090,12 @@ msgstr "Arrastre para cambiar el tamaño del panel"
 msgid "Duration"
 msgstr "Duración"
 
+msgid "Dynamic assessment"
+msgstr "Evaluación dinámica"
+
+msgid "Dynamic assessment of a concept in an interview"
+msgstr "Evaluación dinámica de un concepto en una entrevista"
+
 msgid ""
 "Each one needs its expected output or error, and an input different from "
 "the visible test cases and from your other ones"
@@ -1113,13 +1104,13 @@ msgstr ""
 "de los casos de prueba visibles y de tus otros casos"
 
 msgid ""
-"Each task of the components that use the rubric is graded with a level of"
-" each criterion, by the scale of the criterion. The weights of the "
-"criteria share the grade of the task, as percentages."
+"Each task or concept of the components that use the rubric is graded with"
+" a level of each criterion, by the scale of the criterion. The weights of"
+" the criteria share its grade, as percentages."
 msgstr ""
-"Cada actividad de los rubros que usan la rúbrica se califica con un nivel"
-" de cada criterio, según la escala del criterio. Los pesos de los "
-"criterios reparten la calificación de la actividad, en porcentajes."
+"Cada actividad evaluativa o concepto de los rubros que usan la rúbrica se"
+" califica con un nivel de cada criterio, según la escala del criterio. "
+"Los pesos de los criterios reparten su calificación, en porcentajes."
 
 msgid "Easy"
 msgstr "Fácil"
@@ -1344,8 +1335,8 @@ msgid "How to assess"
 msgstr "Cómo evaluar"
 
 #, python-format
-msgid "How to assess: %(dimension)s"
-msgstr "Cómo evaluar: %(dimension)s"
+msgid "How to assess: %(criterion)s"
+msgstr "Cómo evaluar: %(criterion)s"
 
 msgid "I trust this computer (it is my personal device)"
 msgstr "Confío en esta computadora (es mi dispositivo personal)"
@@ -1505,11 +1496,11 @@ msgid "It does not count: the best tasks of the component count"
 msgstr "No cuenta: cuentan las mejores actividades del rubro"
 
 msgid ""
-"It graded tasks already, so only its name and description change. Copy it"
-" to change more."
+"It graded tasks or concepts already, so only its name and description "
+"change. Copy it to change more."
 msgstr ""
-"Ya calificó actividades, así que solo cambian su nombre y su descripción."
-" Cópiela para cambiar más."
+"Ya calificó actividades evaluativas o conceptos, así que solo cambian su "
+"nombre y su descripción. Cópiela para cambiar más."
 
 #, python-format
 msgid "It takes %(size)s of its %(limit)s."
@@ -1561,16 +1552,8 @@ msgid "Level"
 msgstr "Nivel"
 
 #, python-format
-msgid "Level %(level)d"
-msgstr "Nivel %(level)d"
-
-#, python-format
 msgid "Level of %(criterion)s of task %(number)d of %(component)s"
 msgstr "Nivel de %(criterion)s de la actividad %(number)d de %(component)s"
-
-#, python-format
-msgid "Level of %(time)s"
-msgstr "Nivel del %(time)s"
 
 #, python-format
 msgid "Level of task %(number)d of %(component)s"
@@ -1652,14 +1635,17 @@ msgstr "Inscripción manual por el docente"
 msgid "Materials of the course"
 msgstr "Materiales del curso"
 
+msgid "Mediation"
+msgstr "Mediación"
+
 msgid "Medium"
 msgstr "Media"
 
 msgid "Minimum"
 msgstr "Mínimo"
 
-msgid "Minutes that close an assessment"
-msgstr "Minutos que cierran una evaluación"
+msgid "Minutes that close an assessment of a concept"
+msgstr "Minutos que cierran una evaluación de un concepto"
 
 msgid "Modality"
 msgstr "Modalidad"
@@ -2010,15 +1996,6 @@ msgstr "Puntos"
 msgid "Points earned of the points of the course"
 msgstr "Puntos obtenidos de los puntos del curso"
 
-msgid ""
-"Points of each level that you type: the achievement of a dimension is the"
-" share of the points of the top level that its level has. They never go "
-"down from a level to the next one."
-msgstr ""
-"Puntos de cada nivel que usted escribe: el logro de una dimensión es la "
-"parte de los puntos del nivel máximo que tiene su nivel. Nunca bajan de "
-"un nivel al siguiente."
-
 #, python-format
 msgid "Preferences for %(role)s user %(email)s"
 msgstr "Preferencias del usuario %(role)s %(email)s"
@@ -2121,6 +2098,9 @@ msgstr ""
 "sin FLASK_DEBUG, así que los repositorios de profesor en carpetas locales"
 " están apagados. Ese ajuste es solo para desarrollo: quítelo de config.py"
 " en producción."
+
+msgid "Read only: VygOJ has it for every course. Copy it to change it."
+msgstr "Solo lectura: VygOJ la ofrece a todos los cursos. Cópiela para cambiarla."
 
 #, python-format
 msgid "Read only: it is the rubric of %(section)s. Copy it to change it."
@@ -2589,9 +2569,6 @@ msgstr "Envíos"
 msgid "Success"
 msgstr "Éxito"
 
-msgid "Sum"
-msgstr "Suma"
-
 msgid "Suspend"
 msgstr "Suspender"
 
@@ -2697,13 +2674,15 @@ msgid "Thank you for your answer."
 msgstr "Gracias por su respuesta."
 
 msgid ""
-"The achievement of a concept weighs the last level of each dimension by "
-"these weights, as the share of the points of the top level that the level"
-" has."
+"The achievement of a concept weighs the last value of each criterion by "
+"these weights: a level of a discrete scale gives the share of its value "
+"in the value of the top level, and a value of a continuous one, its "
+"percentage."
 msgstr ""
-"El logro de un concepto pondera el último nivel de cada dimensión con "
-"estos pesos, como la parte de los puntos del nivel máximo que tiene el "
-"nivel."
+"El logro de un concepto pondera el último valor de cada criterio con "
+"estos pesos: un nivel de una escala discreta aporta la proporción de su "
+"valor respecto al del nivel más alto, y un valor de una continua, su "
+"porcentaje."
 
 msgid "The answer could not be sent, try again later"
 msgstr "No se pudo enviar la respuesta, intente más tarde"
@@ -3137,6 +3116,9 @@ msgstr ""
 "journalctl -u vygoj-frontend, o data/error.log en la carpeta del frontend"
 " si corrió con make server."
 
+msgid "The help that the student needed"
+msgstr "La ayuda que necesitó el estudiante"
+
 #, python-format
 msgid ""
 "The initial code has more than %(size)s bytes, so nobody can run the "
@@ -3542,18 +3524,14 @@ msgid "The search failed. Try again later."
 msgstr "La búsqueda falló. Intente más tarde."
 
 msgid ""
-"The section has assessed concepts, so the weights of the dimensions and "
-"the points of the levels cannot change anymore."
+"The section has assessed concepts already: the scheme must assess them "
+"with the same rubric."
 msgstr ""
-"El grupo ya evaluó conceptos, por lo que los pesos de las dimensiones y "
-"los puntos de los niveles ya no pueden cambiar."
+"El grupo ya evaluó conceptos: el esquema debe evaluarlos con la misma "
+"rúbrica."
 
-msgid ""
-"The section has assessed concepts: the scheme must have the same weights "
-"of the dimensions and points of the levels."
-msgstr ""
-"El grupo ya evaluó conceptos: el esquema debe tener los mismos pesos de "
-"las dimensiones y puntos de los niveles."
+msgid "The section has assessed concepts already: their rubric cannot change."
+msgstr "El grupo ya evaluó conceptos: su rúbrica no puede cambiar."
 
 msgid "The section has no students yet."
 msgstr "El grupo aún no tiene estudiantes."
@@ -3611,9 +3589,6 @@ msgstr ""
 "Los casos de prueba tienen más de %(size)s bytes en total, así que nadie "
 "puede ejecutar el problema"
 
-msgid "The top level must have more than 0 points."
-msgstr "El nivel máximo debe tener más de 0 puntos."
-
 #, python-format
 msgid ""
 "The totals of an anonymous survey are shown from %(count)s answers, so "
@@ -3656,20 +3631,12 @@ msgstr ""
 " sección dieron a sus preguntas."
 
 #, python-format
-msgid "The weights must sum 100%%."
-msgstr "Los pesos deben sumar 100%%."
-
-#, python-format
 msgid "The weights of the components must sum %(total)d%%."
 msgstr "Los pesos de los rubros deben sumar %(total)d%%."
 
 #, python-format
 msgid "The weights of the criteria must sum %(total)d%%."
 msgstr "Los pesos de los criterios deben sumar %(total)d%%."
-
-#, python-format
-msgid "The weights of the dimensions must sum %(total)d%%."
-msgstr "Los pesos de las dimensiones deben sumar %(total)d%%."
 
 #, python-format
 msgid ""
@@ -3783,12 +3750,16 @@ msgstr "Bimestral"
 msgid "Type a value in %(range)s, or choose its level."
 msgstr "Escriba un valor en %(range)s, o escoja su nivel."
 
+#, python-format
+msgid "Type one of these values: %(values)s."
+msgstr "Escriba uno de estos valores: %(values)s."
+
 msgid ""
-"Type the level that the student reached in each dimension of a concept, "
-"by the help that they needed in the interview."
+"Type the value that the student reached in each criterion of a concept in"
+" the interview."
 msgstr ""
-"Escriba el nivel que el estudiante alcanzó en cada dimensión de un "
-"concepto, según la ayuda que necesitó en la entrevista."
+"Escriba el valor que alcanzó el estudiante en cada criterio de un "
+"concepto en la entrevista."
 
 msgid "Type your full name"
 msgstr "Escriba su nombre completo"
@@ -3891,6 +3862,10 @@ msgstr "Archivo de usuarios"
 msgid "Value"
 msgstr "Valor"
 
+#, python-format
+msgid "Value of %(time)s"
+msgstr "Valor del %(time)s"
+
 msgid ""
 "Values of that claim that mean professor, separated by commas. Other new "
 "users are students."
@@ -3948,9 +3923,6 @@ msgstr ""
 "actividades evaluativas y, si solo cuentan las mejores de cada "
 "estudiante, cuántas, o desglose uno con otro esquema. Los cambios se "
 "aplican de inmediato a todas las calificaciones del grupo."
-
-msgid "Weight of each dimension in the achievement of a concept, as percentages."
-msgstr "Peso de cada dimensión en el logro de un concepto, como porcentajes."
 
 msgid "Weight of the concept in the grade"
 msgstr "Peso del concepto en la calificación"
@@ -5134,4 +5106,170 @@ msgstr ""
 #~ "continua, el valor de un nivel es"
 #~ " su mínimo, desde 0, y usted "
 #~ "escribe el valor de cada criterio."
+
+#~ msgid "%(num)s point"
+#~ msgid_plural "%(num)s points"
+#~ msgstr[0] "%(num)s punto"
+#~ msgstr[1] "%(num)s puntos"
+
+#~ msgid "A level must not have fewer points than the level before it."
+#~ msgstr "Un nivel no debe tener menos puntos que el nivel anterior."
+
+#~ msgid "Assessment of concepts"
+#~ msgstr "Evaluación de conceptos"
+
+#~ msgid ""
+#~ "Changes save themselves. An assessment "
+#~ "closes after %(num)s minute without "
+#~ "changes; + opens a new one, which"
+#~ " starts empty: the levels of earlier"
+#~ " assessments count until you type new"
+#~ " ones, and show in gray."
+#~ msgid_plural ""
+#~ "Changes save themselves. An assessment "
+#~ "closes after %(num)s minutes without "
+#~ "changes; + opens a new one, which"
+#~ " starts empty: the levels of earlier"
+#~ " assessments count until you type new"
+#~ " ones, and show in gray."
+#~ msgstr[0] ""
+#~ "Los cambios se guardan solos. Una "
+#~ "evaluación se cierra tras %(num)s minuto"
+#~ " sin cambios; + abre una nueva, "
+#~ "que empieza vacía: los niveles de "
+#~ "evaluaciones anteriores cuentan hasta que "
+#~ "escriba otros, y se muestran en "
+#~ "gris."
+#~ msgstr[1] ""
+#~ "Los cambios se guardan solos. Una "
+#~ "evaluación se cierra tras %(num)s "
+#~ "minutos sin cambios; + abre una "
+#~ "nueva, que empieza vacía: los niveles"
+#~ " de evaluaciones anteriores cuentan hasta"
+#~ " que escriba otros, y se muestran "
+#~ "en gris."
+
+#~ msgid "Dimensions"
+#~ msgstr "Dimensiones"
+
+#~ msgid ""
+#~ "Each task of the components that "
+#~ "use the rubric is graded with a"
+#~ " level of each criterion, by the "
+#~ "scale of the criterion. The weights "
+#~ "of the criteria share the grade of"
+#~ " the task, as percentages."
+#~ msgstr ""
+#~ "Cada actividad de los rubros que "
+#~ "usan la rúbrica se califica con un"
+#~ " nivel de cada criterio, según la "
+#~ "escala del criterio. Los pesos de "
+#~ "los criterios reparten la calificación "
+#~ "de la actividad, en porcentajes."
+
+#~ msgid "How to assess: %(dimension)s"
+#~ msgstr "Cómo evaluar: %(dimension)s"
+
+#~ msgid ""
+#~ "It graded tasks already, so only "
+#~ "its name and description change. Copy"
+#~ " it to change more."
+#~ msgstr ""
+#~ "Ya calificó actividades, así que solo"
+#~ " cambian su nombre y su descripción."
+#~ " Cópiela para cambiar más."
+
+#~ msgid "Level %(level)d"
+#~ msgstr "Nivel %(level)d"
+
+#~ msgid "Level of %(time)s"
+#~ msgstr "Nivel del %(time)s"
+
+#~ msgid "Minutes that close an assessment"
+#~ msgstr "Minutos que cierran una evaluación"
+
+#~ msgid ""
+#~ "Points of each level that you "
+#~ "type: the achievement of a dimension "
+#~ "is the share of the points of "
+#~ "the top level that its level has."
+#~ " They never go down from a "
+#~ "level to the next one."
+#~ msgstr ""
+#~ "Puntos de cada nivel que usted "
+#~ "escribe: el logro de una dimensión "
+#~ "es la parte de los puntos del "
+#~ "nivel máximo que tiene su nivel. "
+#~ "Nunca bajan de un nivel al "
+#~ "siguiente."
+
+#~ msgid "Sum"
+#~ msgstr "Suma"
+
+#~ msgid ""
+#~ "The achievement of a concept weighs "
+#~ "the last level of each dimension "
+#~ "by these weights, as the share of"
+#~ " the points of the top level "
+#~ "that the level has."
+#~ msgstr ""
+#~ "El logro de un concepto pondera el"
+#~ " último nivel de cada dimensión con"
+#~ " estos pesos, como la parte de "
+#~ "los puntos del nivel máximo que "
+#~ "tiene el nivel."
+
+#~ msgid ""
+#~ "The section has assessed concepts, so"
+#~ " the weights of the dimensions and"
+#~ " the points of the levels cannot "
+#~ "change anymore."
+#~ msgstr ""
+#~ "El grupo ya evaluó conceptos, por "
+#~ "lo que los pesos de las "
+#~ "dimensiones y los puntos de los "
+#~ "niveles ya no pueden cambiar."
+
+#~ msgid ""
+#~ "The section has assessed concepts: the"
+#~ " scheme must have the same weights"
+#~ " of the dimensions and points of "
+#~ "the levels."
+#~ msgstr ""
+#~ "El grupo ya evaluó conceptos: el "
+#~ "esquema debe tener los mismos pesos "
+#~ "de las dimensiones y puntos de los"
+#~ " niveles."
+
+#~ msgid "The top level must have more than 0 points."
+#~ msgstr "El nivel máximo debe tener más de 0 puntos."
+
+#~ msgid "The weights must sum 100%%."
+#~ msgstr "Los pesos deben sumar 100%%."
+
+#~ msgid "The weights of the dimensions must sum %(total)d%%."
+#~ msgstr "Los pesos de las dimensiones deben sumar %(total)d%%."
+
+#~ msgid ""
+#~ "Type the level that the student "
+#~ "reached in each dimension of a "
+#~ "concept, by the help that they "
+#~ "needed in the interview."
+#~ msgstr ""
+#~ "Escriba el nivel que el estudiante "
+#~ "alcanzó en cada dimensión de un "
+#~ "concepto, según la ayuda que necesitó"
+#~ " en la entrevista."
+
+#~ msgid ""
+#~ "Weight of each dimension in the "
+#~ "achievement of a concept, as "
+#~ "percentages."
+#~ msgstr "Peso de cada dimensión en el logro de un concepto, como porcentajes."
+
+#~ msgid "Help needed"
+#~ msgstr "Ayuda necesaria"
+
+#~ msgid "Mastery of concepts"
+#~ msgstr "Dominio de los conceptos"
 

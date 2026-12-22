@@ -147,15 +147,34 @@ def fixture_test_database():
                 f'DROP DATABASE IF EXISTS "{DATABASE_NAME}" WITH (FORCE)'))
         server.dispose()
 
+def restore_rows(rows: dict) -> None:
+    """ Store again the given rows of tables emptied ({Table: [row as a dict]}), with their ids, and
+    move the sequences of their ids after them """
+    for table, values in rows.items():
+        db.session.execute(table.insert(), values)
+        db.session.execute(sqlalchemy.text(f"SELECT setval('{table.name}_id_seq',"
+            f' (SELECT max(id) FROM {table.name}))'))
+
+@pytest.fixture(name='builtin_rows', scope='session')
+def fixture_builtin_rows(test_database) -> dict:
+    """ Return the rows of the rubric and the scale of VygOJ, which its migrations store """
+    assert test_database
+    with app.app_context():
+        return { table: [dict(row) for row in db.session.execute(table.select()).mappings()]
+            for table in (db.metadata.tables[name]
+                for name in ('scales', 'scale_levels', 'rubrics', 'rubric_criteria')) }
+
 @pytest.fixture(name='database')
-def fixture_database(test_database):
-    """ Give the test the database of the tests, with its tables emptied after the test """
+def fixture_database(test_database, builtin_rows):
+    """ Give the test the database of the tests, with its tables emptied after the test, but the
+    rubric and the scale of VygOJ """
     yield test_database
     with app.app_context():
         # A lock left by a test fails the next tests instead of stopping them
         db.session.execute(sqlalchemy.text(f"SET lock_timeout = '{LOCK_TIMEOUT}'"))
         tables = ', '.join(f'"{table.name}"' for table in db.metadata.sorted_tables)
         db.session.execute(sqlalchemy.text(f'TRUNCATE {tables} RESTART IDENTITY CASCADE'))
+        restore_rows(builtin_rows)
         db.session.commit()
 
 # Isolation ----------------------------------------------------------------------------------------

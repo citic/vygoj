@@ -12,18 +12,17 @@
     each added component is the score of each task (a component of tasks) or a nested scheme,
     whose number of tasks is the one of its tree; Create a scheme adds a new nested scheme at the
     end. The schemes that the section does not own are read only, with Copy, which makes an
-    editable copy of the section. The scale of the assessments of the concepts follows the scheme
-    of the section, only in a course with concepts. static/js/section/assessment.js adds and
+    editable copy of the section. In a course with concepts, their breakdown is the rubric that
+    assesses them, the one of VygOJ or another one, and the scheme of the section has the minutes
+    that close an assessment. static/js/section/assessment.js adds and
     removes the rows and the new schemes (copies of the templates, with __index__ in place of the
     position of the row and __scheme__ in place of the one of the scheme), numbers them, sums the
-    tasks and the weights of each scheme, which must be 100, hides the scale while the concepts
-    weigh nothing, and enables Apply while the form is valid and changed. The breakdown of a
+    tasks and the weights of each scheme, which must be 100, and enables Apply while the form is valid and changed. The breakdown of a
     component of tasks may be a scale of levels or a rubric instead (rubric_form.py): after the
     fieldsets of the schemes, a fieldset for each rubric that the components use, with its
     criteria, and one for each scale of levels that the components and the criteria use, with its
     levels, read only the ones of other sections, and the criteria and levels of the ones that
     graded tasks already, with Copy (static/js/section/rubric-fieldsets.js) #}
-{%- import 'macros.html' as macros %}
 {%- import 'concept_macros.html' as concept_macros with context %}
 {%- set form = it.assessment %}
 {%- set fieldsets = it.scheme_fieldsets.items %}
@@ -70,6 +69,20 @@
                 </select>
 {%- endmacro %}
 
+{#- The breakdown of the concepts: a rubric of the list, the one of VygOJ by default (data-default),
+    or a new one. Once the section assessed concepts it cannot change (locked) #}
+{%- macro concepts_select(row, locked) %}
+{%- set locked_title = _('The section has assessed concepts already: their rubric cannot change.') %}
+                <select name="{{ row.breakdown.name }}" id="{{ row.breakdown.id }}" aria-label="{{ _('Breakdown') }}"{% if row.breakdown.errors %} aria-invalid="true"{% endif %} data-default="{{ items.builtin_ref }}"{% if locked %} title="{{ locked_title }}" disabled{% endif %}>
+                  <optgroup label="{{ _('Rubrics') }}" class="rubrics">
+{%- for option in items.rubric_options %}
+                    <option value="{{ option.ref }}"{% if option.ref == (row.breakdown.data or items.builtin_ref) %} selected{% endif %}>{{ option.label }}</option>
+{%- endfor %}
+                    <option value="new_rubric" class="create">{{ _('Create a rubric') }}</option>
+                  </optgroup>
+                </select>
+{%- endmacro %}
+
 {#- A row of the table of the components of a scheme: a component of the catalog (activities or
     concepts), named in the language of the user, with the number of its tasks in the course, or
     a component that the professor added, all of whose fields they fill: a component of tasks, or
@@ -99,8 +112,13 @@
               <td class="name">
 {%- if added %}{{ row.name(maxlength=60, required=True, placeholder=_('e.g. Quizzes'), **{'aria-label': _('Component'), 'aria-invalid': 'true' if row.name.errors else false}) }}{{ field_errors(row.name) }}
 {%- else %}{{ concept_macros.component_names[kind] }}{% endif %}</td>
+{%- if kind == 'concepts' and form.concepts_shown() %}
+{%-   set concepts_locked = form.concepts_locked() %}
+              <td class="breakdown"{% if concepts_locked %} title="{{ _('The section has assessed concepts already: their rubric cannot change.') }}" data-locked{% endif %}>{{ concepts_select(row, concepts_locked) }}{{ field_errors(row.breakdown) }}</td>
+{%- else %}
               <td class="breakdown"{% if grades is not none %} title="{{ _('The component has graded tasks already: its breakdown cannot change.') }}" data-locked{% endif %}>
 {%- if added %}{{ breakdown_select(row, own_ref, grades is not none) }}{{ field_errors(row.breakdown) }}{% endif %}</td>
+{%- endif %}
               <td class="description">{{ row.description(rows=1, maxlength=1000, **{'aria-label': _('Description'), 'aria-invalid': 'true' if row.description.errors else false}) }}{{ field_errors(row.description) }}</td>
               <td class="weight">{{ row.weight(min=0, max=100, step=1, inputmode='numeric', required=True, **{'aria-label': _('Weight'), 'aria-invalid': 'true' if row.weight.errors else false}) }} <span class="unit">%</span>{{ field_errors(row.weight) }}</td>
             </tr>
@@ -173,21 +191,31 @@
                 </tfoot>
               </table>
             </div>
+{%- if is_root and form.concepts_shown() %}
+            <p class="lock_minutes">
+              {{ form.lock_minutes.label }}
+              {{ form.lock_minutes(min=1, max=1440, step=1, inputmode='numeric', required=True, **{'aria-describedby': 'lock_minutes_hint', 'aria-invalid': 'true' if form.lock_minutes.errors else false}) }}
+              <small class="hint" id="lock_minutes_hint">{{ _('An assessment closes after these minutes without changes. More minutes open again the recent ones.') }}</small>{{ field_errors(form.lock_minutes) }}
+            </p>
+{%- endif %}
           </fieldset>
 {%- endmacro %}
 
-{#- The notes of a rubric or of a scale: the section that owns it, which makes it read only (the
-    texts read_only, with the section, and deleted, without it), or the other sections that use
-    it, and whether it graded tasks already, which makes its rows read only #}
+{#- The notes of a rubric or of a scale: whether it is the one of VygOJ, or the section that owns
+    it, which make it read only (the texts read_only, with the section, and deleted, without it),
+    or the other sections that use
+    it, and whether it graded tasks or concepts already, which makes its rows read only #}
 {%- macro item_notes(fieldset, read_only, deleted) %}
-{%- if fieldset.owner is not none %}
+{%- if fieldset.builtin %}
+            <p class="owner_note">{{ _('Read only: VygOJ has it for every course. Copy it to change it.') }}</p>
+{%- elif fieldset.owner is not none %}
             <p class="owner_note">{{ read_only if fieldset.owner else deleted }}</p>
 {%- endif %}
 {%- if fieldset.users %}
             <p class="users_note">{{ _('Other sections use it, so its changes apply to them too: %(sections)s.', sections=fieldset.users|join(', ')) }}</p>
 {%- endif %}
 {%- if fieldset.locked and fieldset.editable %}
-            <p class="locked_note">{{ _('It graded tasks already, so only its name and description change. Copy it to change more.') }}</p>
+            <p class="locked_note">{{ _('It graded tasks or concepts already, so only its name and description change. Copy it to change more.') }}</p>
 {%- endif %}
 {%- endmacro %}
 
@@ -260,7 +288,7 @@
               {{ fields.description.label }}
               {{ fields.description(rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}
             </p>
-            <p class="hint">{{ _('Each task of the components that use the rubric is graded with a level of each criterion, by the scale of the criterion. The weights of the criteria share the grade of the task, as percentages.') }}</p>
+            <p class="hint">{{ _('Each task or concept of the components that use the rubric is graded with a level of each criterion, by the scale of the criterion. The weights of the criteria share its grade, as percentages.') }}</p>
             <div class="table_frame">
               <table class="criteria_table data_table">
                 <thead>
@@ -341,46 +369,6 @@
           </fieldset>
 {%- endmacro %}
 
-{#- Fields of integers of the scale of the concepts, side by side, each with its unit after it, if
-    any, and the title of its label, if any (titles, in the order of the fields) #}
-{%- macro number_fields(fields, maximum, unit='', titles=none) %}
-            <ul class="number_fields">
-{%- for field in fields %}
-              <li class="{{ field.name }}">
-                {{ field.label(title=titles[loop.index0] if titles else false) }}
-                {{ field(min=0, max=maximum, step=1, inputmode='numeric', required=True, **{'aria-invalid': 'true' if field.errors else false}) }}{% if unit %} <span class="unit">{{ unit }}</span>{% endif %}
-{{- field_errors(field) }}
-              </li>
-{%- endfor %}
-            </ul>
-{%- endmacro %}
-
-{#- The sum of the weights of the fields, which assessment.js updates while the professor types, and
-    tells invalid (the error of data-error in the last field) when it is not 100 #}
-{%- macro weight_sum(fields) %}
-{%- set total = fields|map(attribute='data')|select('number')|sum %}
-            <p class="weight_sum">{{ _('Sum') }}: <output for="{{ fields|map(attribute='id')|join(' ') }}" data-error="{{ _('The weights must sum 100%%.') }}"{% if total != 100 %} data-status="invalid"{% endif %}>{{ total }}</output>%</p>
-{%- endmacro %}
-
-{#- The scale of the concepts, which follows the scheme of the section, read only with it #}
-{%- macro concept_scale(editable) %}
-{%- set dimension_fields = [form.explains_weight, form.applies_weight, form.transfers_weight] %}
-          {#- Hidden and disabled by assessment.js while the concepts weigh nothing, so the server
-              keeps the scale as it is #}
-          <fieldset class="concept_scale"{% if not editable %} disabled data-readonly{% endif %}>
-            <legend>{{ _('Assessment of concepts') }}</legend>
-{%- if form.rubric_locked %}
-            <p class="locked_note">{{ _('The section has assessed concepts, so the weights of the dimensions and the points of the levels cannot change anymore.') }}</p>
-{%- endif %}
-            <p class="hint">{{ _('Weight of each dimension in the achievement of a concept, as percentages.') }}</p>
-{{- number_fields(dimension_fields, 100, '%', concept_macros.dimension_hints.values()|list) }}
-{{- weight_sum(dimension_fields) }}
-            <p class="hint">{{ _('Points of each level that you type: the achievement of a dimension is the share of the points of the top level that its level has. They never go down from a level to the next one.') }}</p>
-{{- number_fields([form.level0_points, form.level1_points, form.level2_points, form.level3_points], 100, titles=concept_macros.level_names) }}
-            {{ macros.form_field(form.lock_minutes, _('An assessment closes after these minutes without changes. More minutes open again the recent ones.'), min=1, max=1440, required=True) }}
-          </fieldset>
-{%- endmacro %}
-
 {%- if it.scheme_choices or previewing %}
         <form method="get" id="scheme_choice" class="scheme_choice" action="{{ url_for('get_section', section_id=it.section.id, _anchor='assessment') }}">
           <fieldset class="scheme_choice">
@@ -421,9 +409,6 @@
 {%- endif %}
 {%- for fieldset in fieldsets %}
 {{- scheme_fieldset(fieldset) }}
-{%- if loop.first and form.concepts_shown() %}
-{{- concept_scale(fieldset.editable) }}
-{%- endif %}
 {%- endfor %}
 {%- for fieldset in items.rubrics %}
 {{- rubric_fieldset(fieldset) }}

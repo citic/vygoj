@@ -1,26 +1,25 @@
 // The table of the concepts of a student in their page for the professor of their section
 // (section_student.html, src/courses/section_student.py), the one of the course page (ConceptTable
-// of concept-table.js) with fields and the notes for the professor. The professor types the level
-// of each dimension of a concept, one digit from 0 to 3, which moves to the next field and saves
-// itself when the field is left, and the notes, which save themselves after a pause or when the
-// field is left (RowSaves); the header of the column of the concepts tells whether the changes
-// were saved. The last assessment of a concept closes in the page when the server closes it, [+]
-// opens a new one after it closed, and the dates of its history show its earlier assessments,
-// read only. The server answers the state of the concept, the last row of the table, and the
-// grade of the student in the section, which the page shows (section-grade.js). The concept of
+// of concept-table.js) with fields and the notes for the professor. The professor types the value
+// of each criterion of the rubric in a concept: a value of the levels of a discrete scale (the
+// data-values of the header of its column, e.g. 0 to 3), which moves to the next field once it is
+// whole, or a number from 0 to 100 in a continuous one. It saves itself when the field is left,
+// with the ones of the other criteria, as the server takes them, and the notes, which save
+// themselves after a pause or when the field is left (RowSaves); the header of the column of the
+// concepts tells whether the changes were saved. The last assessment of a concept closes in the
+// page when the server closes it, [+] opens a new one after it closed, and the dates of its
+// history show its earlier assessments, read only. The server answers the state of the concept,
+// the last row of the table, and the grade of the student in the section, which the page shows
+// (section-grade.js). The concept of
 // the fragment of the URL (#concept=<code>, from the table of the concepts of the section) shows
 // in the middle of the window, ready to assess
 import _ from '../i18n.js';
-import ConceptTable, {
-  LEVEL_FIELDS, inheritedTitle, localTime, showGrade,
-} from '../concept-table.js';
+import ConceptTable, { inheritedTitle, localTime, showGrade } from '../concept-table.js';
 import RowSaves, { SAVE_TIMEOUT } from './row-saves.js';
 import showSectionGrade from './section-grade.js';
 
-// The notes of an assessment, which follow its levels in the row
+// The notes of an assessment, which follow its values in the row
 const NOTE_FIELDS = ['student_notes', 'professor_notes'];
-// A level that the professor types: one digit from 0 to 3
-const LEVEL_PATTERN = /^[0-3]$/;
 // The fragment of the URL that names a concept to assess, e.g. #concept=loop. It names no element:
 // after it loads a page whose fragment names one that does not take the focus, e.g. a row,
 // Chromium removes the focus from the field that the page focused
@@ -37,6 +36,10 @@ class EditableConceptTable extends ConceptTable {
     this.url = table.dataset.url;
     // Token of the requests that change data, string
     this.csrfToken = table.dataset.csrfToken;
+    // The texts of the values of each criterion, or null for a continuous scale, by the position of
+    // its column, Array of string[]
+    this.values = [...table.querySelectorAll('thead th.criterion')]
+      .map((header) => header.dataset.values?.split(' ') ?? null);
     // The saves of the rows, with their state in the header of the column of the concepts and the
     // messages of the ones that failed, one per concept, RowSaves
     const status = document.getElementById('save_status');
@@ -53,7 +56,7 @@ class EditableConceptTable extends ConceptTable {
 
   // Marks the concept of the fragment of the URL, if any (data-target), shows it in the middle of
   // the window, away from the headers and the last row that stick to it, and focuses its first
-  // level that the professor may type, or else its [+] after its last assessment closed, so they
+  // value that the professor may type, or else its [+] after its last assessment closed, so they
   // assess it at once
   showTarget() {
     let code = null;
@@ -79,7 +82,27 @@ class EditableConceptTable extends ConceptTable {
     return [...row.querySelectorAll('input[type="number"], textarea')];
   }
 
-  // A level of one digit moves to the next field, and a note saves itself after a pause
+  // The fields of the values of the criteria of a row, in their order
+  static criteria(row) {
+    return [...row.querySelectorAll('input[name="criterion"]')];
+  }
+
+  // Marks the field of a value invalid while it is not a value of the levels of its discrete scale,
+  // and returns whether it is whole: a value of a level that starts no other one, e.g. 1 in a
+  // scale of 0 to 3, but not in one with 1 and 10
+  checkValue(row, field) {
+    const values = this.values[EditableConceptTable.criteria(row).indexOf(field)];
+    if (!values) {
+      return false;
+    }
+    const known = values.some((value) => Number(value) === Number(field.value));
+    field.setCustomValidity(field.value === '' || known ? '' : _('Type one of these values: %(values)s.', { values: values.join(', ') }));
+    return values.includes(field.value)
+      && !values.some((value) => value !== field.value && value.startsWith(field.value));
+  }
+
+  // A whole value of a discrete scale moves to the next field, and a note saves itself after a
+  // pause
   typed(target) {
     const row = target.closest('tr.concept');
     if (!row) {
@@ -87,7 +110,7 @@ class EditableConceptTable extends ConceptTable {
     }
     if (target.tagName === 'TEXTAREA') {
       this.saves.delay(target, () => this.saveNote(target));
-    } else if (target.type === 'number' && LEVEL_PATTERN.test(target.value)) {
+    } else if (target.type === 'number' && this.checkValue(row, target)) {
       const fields = EditableConceptTable.fields(row);
       const next = fields[fields.indexOf(target) + 1];
       next?.focus();
@@ -97,8 +120,9 @@ class EditableConceptTable extends ConceptTable {
     }
   }
 
-  // A field that changed saves itself when it is left, a level only if it is valid (empty clears
-  // it), and a date of the history shows its assessment
+  // A field that changed saves itself when it is left, a value only if it is valid (empty clears
+  // it), with the ones of the other criteria (the saved one of an invalid
+  // field), and a date of the history shows its assessment
   changed(target) {
     const row = target.closest('tr.concept');
     if (!row) {
@@ -113,7 +137,12 @@ class EditableConceptTable extends ConceptTable {
         target.reportValidity();
         return;
       }
-      this.save(row, '', { [target.name]: target.value === '' ? null : Number(target.value) });
+      this.save(row, '', {
+        criteria: EditableConceptTable.criteria(row).map((field) => {
+          const text = field.checkValidity() ? field.value : field.defaultValue;
+          return text === '' ? null : Number(text);
+        }),
+      });
     }
   }
 
@@ -204,7 +233,7 @@ class EditableConceptTable extends ConceptTable {
   }
 
   // Shows the state of the assessments of the concept of the row: the dates of its history, the
-  // levels of earlier assessments that count as placeholders, [+] after its last assessment closed,
+  // values of earlier assessments that count as placeholders, [+] after its last assessment closed,
   // its achievement, and the fields of the last assessment, enabled while it is open, until it
   // closes (scheduleClose()); reset fills them with its values. An earlier assessment that the
   // professor looks at stays shown, read only
@@ -221,11 +250,12 @@ class EditableConceptTable extends ConceptTable {
       return option;
     }));
     select.hidden = state.history.length === 0;
-    LEVEL_FIELDS.forEach((name) => {
-      const input = row.querySelector(`input[name="${name}"]`);
-      const inherited = state.inherited[name];
-      input.placeholder = inherited ? String(inherited.level) : '';
+    const saved = state.history.at(-1)?.criteria ?? [];
+    EditableConceptTable.criteria(row).forEach((input, index) => {
+      const inherited = state.inherited[index];
+      input.placeholder = inherited ? String(inherited.value) : '';
       input.title = inherited ? inheritedTitle(inherited.time) : '';
+      EditableConceptTable.setSaved(input, String(saved[index] ?? ''));
     });
     row.querySelector('.new_assessment').hidden = !state.can_open;
     showGrade(row.querySelector('.achievement'), state.achievement);
@@ -251,15 +281,28 @@ class EditableConceptTable extends ConceptTable {
       showSectionGrade(grade);
     }
     if (total) {
-      Object.entries(total).forEach(([name, value]) => {
-        showGrade(this.table.querySelector(`tfoot .${name}`), value);
+      showGrade(this.table.querySelector('tfoot .achievement'), total.achievement);
+      this.table.querySelectorAll('tfoot .criterion').forEach((cell, index) => {
+        showGrade(cell, total.criteria[index]);
       });
     }
   }
 
-  // Fills the fields of the row with the levels and notes of the assessment
+  // Keeps the saved value of the field (defaultValue), without changing the one that it shows,
+  // which follows it until the professor types
+  static setSaved(field, saved) {
+    const { value } = field;
+    field.defaultValue = saved;
+    field.value = value;
+  }
+
+  // Fills the fields of the row with the values and notes of the assessment
   static fill(row, assessment) {
-    [...LEVEL_FIELDS, ...NOTE_FIELDS].forEach((name) => {
+    EditableConceptTable.criteria(row).forEach((field, index) => {
+      field.value = assessment.criteria?.[index] ?? '';
+      field.setCustomValidity('');
+    });
+    NOTE_FIELDS.forEach((name) => {
       row.querySelector(`[name="${name}"]`).value = assessment[name] ?? '';
     });
   }

@@ -15,19 +15,15 @@
 // their place in the components that the professor may change. The name of a scheme, rubric, or
 // scale is checked while the professor types it (data-name-url). The total row of each scheme
 // sums its tasks and its weights, which are invalid while they do not sum 100, a component counts
-// at most its tasks, and one without tasks weighs nothing. The scale of the concepts hides while
-// they weigh nothing, and its fields are disabled then, so the server keeps it as it is; its
-// weights sum 100 too, and the points of each level never go below the ones of the level before
-// it. Apply is enabled while the form is valid and changed. The server checks every field again,
-// and the tree
+// at most its tasks, and one without tasks weighs nothing. The breakdown of the concepts is a
+// rubric, the one of VygOJ by default (data-default). Apply is enabled while the form is valid and
+// changed. The server checks every field again, and the tree
 import _ from '../i18n.js';
 import {
   NAMED, addOptions, copyOf, editable, integerOf, labelOptions, rename, showSum,
 } from './form-tables.js';
 import RubricFieldsets from './rubric-fieldsets.js';
 
-// Fields of the points of the levels of the assessments of concepts, from the lowest
-const LEVEL_FIELDS = ['level0_points', 'level1_points', 'level2_points', 'level3_points'];
 // The prefix of the fields of a row: the one of its nested scheme, if any, and its position
 const ROW_PREFIX = /^(?:breakdowns-(?:\d+|__scheme__)-)?components-(?:\d+|__index__)-/;
 // The prefix of the fields of a nested scheme
@@ -56,9 +52,6 @@ class AssessmentFormManager {
 
   schemeTemplate;
 
-  // The scale of the concepts, if the course has concepts, HTMLFieldSetElement
-  scale;
-
   // Apply, HTMLButtonElement
   applyButton;
 
@@ -86,7 +79,6 @@ class AssessmentFormManager {
     this.form = form;
     this.rowTemplate = form.querySelector('#component_template');
     this.schemeTemplate = form.querySelector('#breakdown_template');
-    this.scale = form.querySelector('.concept_scale');
     this.applyButton = form.querySelector('.actions [type="submit"]');
     this.maxComponents = Number.parseInt(form.dataset.maxComponents, 10);
     this.maxBreakdowns = Number.parseInt(form.dataset.maxBreakdowns, 10);
@@ -277,9 +269,7 @@ class AssessmentFormManager {
         input.min = input.closest('.counted') ? '1' : '0';
       });
     });
-    if (root) {
-      this.scale?.removeAttribute('data-readonly');
-    } else {
+    if (!root) {
       this.addOption(ref);
       this.selects().filter((select) => editable(select) && select.value === old)
         .forEach((select) => { select.value = ref; });
@@ -405,13 +395,11 @@ class AssessmentFormManager {
   }
 
   // The kind of each component that the professor added follows its breakdown, and the totals,
-  // the rules between the fields, the scale of the concepts, the Copy buttons, and Apply follow
-  // the fields
+  // the rules between the fields, the Copy buttons, and Apply follow the fields
   update() {
     this.fieldsets().forEach((fieldset) => this.updateScheme(fieldset));
     this.selects().forEach((select) => { select.dataset.previous = select.value; });
     this.rubrics.update();
-    this.updateScale();
     this.updateCopies();
     this.updateApplyButton();
   }
@@ -432,7 +420,8 @@ class AssessmentFormManager {
       const weight = row.querySelector('.weight input');
       let number = Number.parseInt(row.dataset.count, 10) || 0;
       let known = 'count' in row.dataset;
-      if (select) {
+      // The components of the catalog have no field of their tasks
+      if (count) {
         const scheme = SCHEME_REF.test(select.value);
         row.dataset.kind = scheme ? 'scheme' : 'tasks';
         [count, counted].forEach((field) => {
@@ -452,26 +441,6 @@ class AssessmentFormManager {
     });
     fieldset.querySelector('tfoot .task_total').value = String(tasks);
     showSum(weightTotal, rows.map((row) => row.querySelector('.weight input')), errors);
-  }
-
-  // The scale of the concepts shows while they weigh, or their weight is not a number yet, and
-  // is editable with the scheme of the section. Its weights sum 100, and each level has at least
-  // the points of the level before it, and the top one more than 0
-  updateScale() {
-    if (!this.scale) {
-      return;
-    }
-    const conceptsRow = this.form.querySelector('fieldset.components tr[data-kind="concepts"]');
-    const weight = conceptsRow.querySelector('.weight input').value;
-    this.scale.hidden = weight !== '' && Number.parseInt(weight, 10) === 0;
-    this.scale.disabled = this.scale.hidden || this.scale.hasAttribute('data-readonly');
-    const output = this.scale.querySelector('.weight_sum output');
-    showSum(output, output.htmlFor.value.split(' ').map((id) => document.getElementById(id)));
-    const levels = LEVEL_FIELDS.map((name) => this.form.elements[name]);
-    levels.slice(1).forEach((field, index) => {
-      const lower = integerOf(levels[index]);
-      field.min = String(field === levels.at(-1) ? Math.max(lower, 1) : lower);
-    });
   }
 
   // The scheme of the section shown read only may be copied, and a nested one while a component

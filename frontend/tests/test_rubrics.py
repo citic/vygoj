@@ -215,9 +215,10 @@ def labs(section_id: int):
             [(level.name, level.value) for level in scale.levels]) for scale in rubric.scales()]
 
 def counts() -> tuple:
-    """ Return the number of rubrics and of scales of the database """
+    """ Return the number of rubrics and of scales of the database, without the ones of VygOJ """
     with app.app_context():
-        return (db.session.query(Rubric).count(), db.session.query(Scale).count())
+        return tuple(db.session.query(model).filter(model.course_id.is_not(None)).count()
+            for model in (Rubric, Scale))
 
 @pytest.fixture(name='teaching_section')
 def fixture_teaching_section(client, professor, course_repo) -> tuple:
@@ -433,7 +434,7 @@ def test_locked_rubrics(rubric_page):
     assert scales_after == [(scale_id, 'Help 2027', DISCRETE, HELP)]
     text = check_page(client, f'/section/{section_id}').text
     assert re.search(rf'<fieldset class="?rubric"? data-ref="?r{rubric_id}"? data-locked>', text)
-    assert 'It graded tasks already, so only its name and description change.' in text
+    assert 'It graded tasks or concepts already, so only its name and description change.' in text
     assert re.search(r'<input [^>]*disabled[^>]* name="?rubrics-0-criteria-0-weight"?', text)
     assert re.search(r'<input [^>]*disabled[^>]* name="?scales-0-levels-0-value"?', text)
     response = apply_assessment(client, section_id, task_row(2, 'Labs', 3, 20, breakdown='',
@@ -479,7 +480,8 @@ def test_scale_of_a_component(teaching_section, log_events):
     text = check_page(client, f'/section/{section_id}').text
     assert re.search(rf'<option value(?:="?"?)?>Direct grade</option>\s*<optgroup label="?Grading '
         rf'scales"? class="?scales"?>\s*<option value="?l{scale[0]}"? selected>Help</option>\s*'
-        r'<option value="?new_scale"? class="?create"?>Create a scale</option>\s*</optgroup>\s*'
+        r'<option value="?l\d+"?>Mediation</option>\s*<option value="?new_scale"? '
+        r'class="?create"?>Create a scale</option>\s*</optgroup>\s*'
         r'<optgroup label="?Rubrics"?', text)
     assert re.search(r'<optgroup label="?Assessment schemes"? class="?schemes"?>', text)
     assert 'Nested schemes' not in text

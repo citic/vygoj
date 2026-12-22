@@ -17,10 +17,11 @@ from flask_babel import get_locale
 
 from courses.assessment_scheme import MAX_DEPTH, TASKS
 from courses.student_tasks import added_components
-from courses.concept_assessment import DEFAULT_SCALE, AssessmentScale, ConceptAssessment
+from courses.concept_assessment import ConceptAssessment
 from courses.concept_map import ConceptMap, Topic
 from courses.course_controller import MATERIAL_TYPES, CourseController
 from courses.course_section import CourseSection, Enrollment, section_code
+from courses.rubric import Rubric, concepts_rubric
 from courses.task_grade import TaskGrade
 from db import db
 from users import Progress, User
@@ -41,7 +42,7 @@ def section_progress(section: CourseSection) -> dict | None:
         'students': len(students),
         'activities': activity_progress(course, code, students),
         'concepts': concept_progress(course.name, course.concept_map or ConceptMap(), code,
-            students, section.assessment_scheme.scale()),
+            students, concepts_rubric(section.assessment_scheme)),
         'others': task_progress(section.assessment_scheme, course.name, code, students),
     }
 
@@ -82,18 +83,18 @@ def graded_contents(contents: list, points: dict, prefix: str = '', level: int =
     return rows
 
 def concept_progress(course: str, concept_map: ConceptMap, code: str, students: list,
-        scale: AssessmentScale = DEFAULT_SCALE) -> dict | None:
+        rubric: Rubric) -> dict | None:
     """ Return the achievement of the students of the section of the given code in the concepts
     of the map of the course, for the Concepts tab of its page: {contents: [...], students: [...]}
-    (concept_contents(), and student_rows() with the achievement of the concepts that have levels,
-    by their code, with two decimals, with the scale of the assessment scheme of the section), or
-    None if the map has no concepts """
+    (concept_contents(), and student_rows() with the achievement of the concepts that have values,
+    by their code, with two decimals, with the rubric of the concepts of the section), or None if
+    the map has no concepts """
     if not concept_map.concepts:
         return None
     records = ConceptAssessment.of_users(course, code, [user.id for user in students])
     grades = {}
     for user_id, concepts in records.items():
-        achievements = { concept: record.achievement(scale)
+        achievements = { concept: record.achievement(rubric)
             for concept, record in concepts.items() if concept in concept_map.concepts }
         grades[user_id] = { concept: round(achievement, 2)
             for concept, achievement in achievements.items() if achievement is not None }

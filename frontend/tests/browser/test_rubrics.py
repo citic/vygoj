@@ -3,7 +3,8 @@ section, Create a rubric in the breakdown of a component adds a new rubric befor
 titled by the component, and Create a scale in a criterion or in a breakdown a new scale at the
 end, titled by the criterion or the component, continuous with its box checked; their rows are
 added and removed with (+) and (−), the weights of the criteria sum 100, the options take the
-names, Remove removes a new one, and Apply stores them; the last weight of a table is invalid
+names, Remove removes a new one, and Apply stores them, after the rubric and the scale of VygOJ,
+which assess the concepts of the course; the last weight of a table is invalid
 while they do not, and each one keeps its own error (form-tables.js). A rubric that graded tasks
 shows its criteria read only, with Copy. In the Others tab of the page of a student, the
 professor chooses the level of each criterion of a task, or of the scale of the task, and the
@@ -47,30 +48,30 @@ def test_create_a_rubric_and_a_scale(page: Page, assessment):
     page.select_option('#components-2-breakdown', 'new_rubric')
     rubric = form.locator('fieldset.rubric[data-ref="rn1"]')
     expect(rubric.locator('legend .title')).to_have_text('Rubric of Labs')
-    expect(page.locator('#rubrics-0-name')).to_be_focused()
-    page.fill('#rubrics-0-name', 'Lab rubric')
+    expect(page.locator('#rubrics-1-name')).to_be_focused()
+    page.fill('#rubrics-1-name', 'Lab rubric')
     expect(page.locator('#components-2-breakdown option[value="rn1"]')).to_have_text('Lab rubric')
     criteria = rubric.locator('tbody tr')
     fill_row(criteria.nth(0), name='Explains', weight=40)
     criteria.nth(0).locator('button.add').click()
-    expect(page.locator('#rubrics-0-criteria-1-name')).to_be_focused()
+    expect(page.locator('#rubrics-1-criteria-1-name')).to_be_focused()
     fill_row(criteria.nth(1), name='Applies', weight=50)
     weight_total = rubric.locator('tfoot .weight_total')
     expect(weight_total).to_have_text('90')
     expect(weight_total).to_have_attribute('data-status', 'invalid')
-    page.fill('#rubrics-0-criteria-1-weight', '60')
+    page.fill('#rubrics-1-criteria-1-weight', '60')
     expect(weight_total).to_have_attribute('data-status', 'valid')
-    page.select_option('#rubrics-0-criteria-0-scale', 'new_scale')
+    page.select_option('#rubrics-1-criteria-0-scale', 'new_scale')
     scale = form.locator('fieldset.scale[data-ref="ln1"]')
     expect(scale.locator('legend .title')).to_have_text('Scale of Explains')
-    expect(page.locator('#scales-0-name')).to_be_focused()
-    page.fill('#scales-0-name', 'Help')
+    expect(page.locator('#scales-1-name')).to_be_focused()
+    page.fill('#scales-1-name', 'Help')
     levels = scale.locator('tbody tr')
     fill_row(levels.nth(0), name='Not yet', description='Does not try it yet')
     fill_row(levels.nth(1), name='Much help')
     levels.nth(1).locator('button.add').click()
     fill_row(levels.nth(2), name='Without help', value=2)
-    page.select_option('#rubrics-0-criteria-1-scale', 'ln1')
+    page.select_option('#rubrics-1-criteria-1-scale', 'ln1')
     expect(scale.locator('legend .title')).to_have_text('Scale of Explains, Applies')
     page.fill('#components-0-weight', '30')
     page.fill('#components-1-weight', '50')
@@ -101,12 +102,12 @@ def test_create_a_scale_in_a_breakdown(page: Page, assessment):
     scale = form.locator('fieldset.scale[data-ref="ln1"]')
     expect(scale.locator('legend .title')).to_have_text('Scale of Labs')
     expect(scale).to_have_attribute('data-kind', 'discrete')
-    expect(page.locator('#scales-0-name')).to_be_focused()
-    page.fill('#scales-0-name', 'Bands')
+    expect(page.locator('#scales-1-name')).to_be_focused()
+    page.fill('#scales-1-name', 'Bands')
     expect(page.locator('#components-2-breakdown option[value="ln1"]')).to_have_text('Bands')
-    page.check('#scales-0-continuous')
+    page.check('#scales-1-continuous')
     expect(scale).to_have_attribute('data-kind', 'continuous')
-    expect(page.locator('#scales-0-levels-0-value')).to_have_attribute('max', '0')
+    expect(page.locator('#scales-1-levels-0-value')).to_have_attribute('max', '0')
     levels = scale.locator('tbody tr')
     fill_row(levels.nth(0), name='Fails', value=0)
     fill_row(levels.nth(1), name='Passes', value=70)
@@ -119,7 +120,8 @@ def test_create_a_scale_in_a_breakdown(page: Page, assessment):
     scale_id, *stored = labs_scale(section_id)[1]
     assert stored == ['Bands', CONTINUOUS, [('Fails', 0), ('Passes', 70)]]
     expect(page.locator('#components-2-breakdown')).to_have_value(f'l{scale_id}')
-    expect(page.locator('#scales-0-continuous')).to_be_checked()
+    scale = form.locator(f'fieldset.scale[data-ref="l{scale_id}"]')
+    expect(scale.locator('.scale_kind input')).to_be_checked()
 
 def test_remove_a_new_rubric(page: Page, assessment):
     """ Remove removes a new rubric, and its component goes back to the direct grade; a criterion
@@ -129,17 +131,92 @@ def test_remove_a_new_rubric(page: Page, assessment):
     page.select_option('#components-2-breakdown', 'new_rubric')
     rubric = form.locator('fieldset.rubric[data-ref="rn1"]')
     expect(rubric.locator('tbody button.remove')).to_be_disabled()
-    page.select_option('#rubrics-0-criteria-0-scale', 'new_scale')
+    page.select_option('#rubrics-1-criteria-0-scale', 'new_scale')
     scale = form.locator('fieldset.scale[data-ref="ln1"]')
     expect(scale.locator('tbody tr')).to_have_count(2)
     expect(scale.locator('tbody button.remove').first).to_be_disabled()
     scale.locator('legend .remove_item').click()
     expect(scale).to_have_count(0)
-    expect(page.locator('#rubrics-0-criteria-0-scale')).to_have_value('')
+    expect(page.locator('#rubrics-1-criteria-0-scale')).to_have_value('')
     rubric.locator('legend .remove_item').click()
     expect(rubric).to_have_count(0)
     expect(page.locator('#components-2-breakdown')).to_have_value('')
     expect(page.locator('#components-2-breakdown option[value="rn1"]')).to_have_count(0)
+
+def test_copy_of_the_rubric_of_the_concepts(page: Page, assessment):
+    """ The concepts are assessed with the rubric of VygOJ, whose Copy gives them an editable one,
+    with its scale; Remove goes back to it """
+    form, _ = assessment
+    select = page.locator('#components-1-breakdown')
+    builtin = select.input_value()
+    expect(select.locator('option:checked')).to_have_text('Dynamic assessment')
+    expect(select.locator('optgroup')).to_have_count(1)
+    form.locator(f'fieldset.rubric[data-ref="{builtin}"] legend .copy').click()
+    expect(select).to_have_value('rn1')
+    rubric = form.locator('fieldset.rubric[data-ref="rn1"]')
+    expect(rubric.locator('legend .title')).to_have_text('Rubric of Concepts')
+    rubric.locator('legend .remove_item').click()
+    expect(select).to_have_value(builtin)
+
+def test_concepts_with_another_rubric(page: Page, assessment, student):
+    """ With another rubric for the concepts, the values that the professor types are the ones of
+    its scales: a whole value of a discrete scale moves to the next field, and a value that is not
+    in the scale of its criterion is invalid and is not saved. The rubric locks then """
+    form, section_id = assessment
+    support.enroll(app, student, section_id)
+    apply_points_and_bands(page, form)
+    page.goto(f'/section/{section_id}/student/{student.id}')
+    check_typed_values(page, page.locator('tr[data-concept="addition"]'))
+    page.goto(f'/section/{section_id}#assessment')
+    expect(page.locator('#components-1-breakdown')).to_be_disabled()
+
+def apply_points_and_bands(page: Page, form: Locator):
+    """ Apply a new rubric for the concepts, with a criterion in a discrete scale of 0, 1, and 10
+    points and another one in a continuous scale, 50% each """
+    page.select_option('#components-1-breakdown', 'new_rubric')
+    rows = form.locator('fieldset.rubric[data-ref="rn1"] tbody tr')
+    rows.nth(0).locator('button.add').click()
+    fill_row(rows.nth(0), name='Knows', weight=50)
+    fill_row(rows.nth(1), name='Uses', weight=50)
+    rows.nth(0).locator('td.scale select').select_option('new_scale')
+    points = form.locator('fieldset.scale[data-ref="ln1"]')
+    for index, (name, value) in enumerate((('None', 0), ('Some', 1), ('All', 10))):
+        if index == 2:
+            points.locator('tbody tr').nth(1).locator('button.add').click()
+        fill_row(points.locator('tbody tr').nth(index), name=name, value=value)
+    rows.nth(1).locator('td.scale select').select_option('new_scale')
+    bands = form.locator('fieldset.scale[data-ref="ln2"]')
+    bands.locator('.scale_kind input').check()
+    fill_row(bands.locator('tbody tr').nth(0), name='Fails', value=0)
+    fill_row(bands.locator('tbody tr').nth(1), name='Passes', value=70)
+    with page.expect_navigation():
+        form.locator('.actions [type="submit"]').click()
+    expect(page.locator('.flash_messages:not(#session_ended)')).to_contain_text('applied')
+
+def check_typed_values(page: Page, row: Locator):
+    """ Type values in the row of a concept with the rubric of apply_points_and_bands() """
+    knows, uses = (row.locator('[name="criterion"]').nth(index) for index in range(2))
+    knows.click()
+    page.keyboard.type('5')
+    expect(knows).to_have_js_property('validationMessage', 'Type one of these values: 0, 1, 10.')
+    expect(knows).to_be_focused()
+    knows.fill('')
+    page.keyboard.type('10')
+    expect(uses).to_be_focused()
+    page.keyboard.type('70.5')
+    expect(uses).to_be_focused()
+    page.keyboard.press('Tab')
+    # 50% of 100, and 50% of 70.5
+    expect(row.locator('.achievement')).to_have_text('85%')
+    knows.fill('7')
+    uses.fill('80')
+    uses.press('Tab')
+    # The value out of the scale sends the saved one
+    expect(row.locator('.achievement')).to_have_text('90%')
+    expect(page.locator('#save_status')).to_have_text('Saved')
+    page.reload()
+    expect(knows).to_have_value('10')
+    expect(uses).to_have_value('80')
 
 def test_weight_of_a_component_without_tasks(page: Page, assessment):
     """ A component without tasks that weighs is invalid, also the last one while the weights sum
@@ -180,13 +257,13 @@ def test_copy_of_a_locked_rubric(page: Page, assessment, student):
     page.goto(f'/section/{section_id}#assessment')
     locked = form.locator(f'fieldset.rubric[data-ref="r{rubric_id}"]')
     expect(locked).to_have_attribute('data-locked', '')
-    expect(locked.locator('#rubrics-0-criteria-0-weight')).to_be_disabled()
+    expect(locked.locator('#rubrics-1-criteria-0-weight')).to_be_disabled()
     expect(page.locator('#components-2-breakdown')).to_be_disabled()
     locked.locator('legend .copy').click()
     copy = form.locator('fieldset.rubric[data-ref="rn1"]')
-    expect(copy.locator('#rubrics-1-name')).to_be_focused()
-    expect(copy.locator('#rubrics-1-name')).to_have_value('')
-    expect(copy.locator('#rubrics-1-criteria-0-weight')).to_be_enabled()
+    expect(copy.locator('#rubrics-2-name')).to_be_focused()
+    expect(copy.locator('#rubrics-2-name')).to_have_value('')
+    expect(copy.locator('#rubrics-2-criteria-0-weight')).to_be_enabled()
     expect(copy.locator('.locked_note')).to_have_count(0)
     expect(page.locator('#components-2-breakdown')).to_have_value(f'r{rubric_id}')
 

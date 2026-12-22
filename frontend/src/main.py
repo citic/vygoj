@@ -388,7 +388,7 @@ def open_concept_assessment(section_id, user_id, concept):
 @app.route('/section/<int:section_id>/scale')
 def get_assessment_scale(section_id):
     """ The side panel of the page of a student asked how to assess the concepts of the students of
-    the section: the levels, the dimensions, and when an assessment closes """
+    the section: the rubric of the concepts, and when an assessment closes """
     return SectionStudentController.show_scale(section_id)
 
 @app.route('/course/<course_name>/files/<path:filename>')

@@ -540,17 +540,13 @@ def test_assessment_scheme_of_a_section(page: Page, professor, course_repo):
     rows.nth(2).locator('button.remove').click()
     expect(rows.locator('.position')).to_have_text(['1', '2', '3'])
     expect(page.locator('#components-2-name')).to_have_value('Quizzes')
-    scale = form.locator('.concept_scale')
-    expect(scale).to_be_visible()
     page.fill('#components-1-weight', '0')
-    expect(scale).to_be_hidden()
     page.fill('#components-0-weight', '80')
     with page.expect_navigation():
         apply.click()
     assert page.url.endswith(f'/section/{section_id}#assessment')
     expect(page.locator('.flash_messages:not(#session_ended)')).to_contain_text('applied')
     expect(page.locator('#components-2-name')).to_have_value('Quizzes')
-    expect(scale).to_be_hidden()
     with app.app_context():
         values = db.session.get(CourseSection, section_id).assessment_scheme.values()
     assert [(row['kind'], row['name'], row['weight']) for row in values['components']] == [

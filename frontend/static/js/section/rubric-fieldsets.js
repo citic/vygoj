@@ -2,7 +2,8 @@
 // (section_assessment.html, #229), after the fieldsets of the schemes (assessment.js): a fieldset
 // for each rubric, with its criteria in a table (data-ref: r and the id of a stored one, or rn and
 // a number for a new one), and one for each scale, with its levels in a table (l and its id, or
-// ln and a number). The breakdown of a component of tasks chooses a scale or a rubric: Create a
+// ln and a number). The breakdown of a component of tasks chooses a scale or a rubric, and the one
+// of the concepts a rubric, the one of VygOJ by default (data-default): Create a
 // rubric adds a new one, before the scales, up to data-max-rubrics; the scale of a criterion
 // chooses a scale too, and Create a scale of both adds a new one at the end, up to
 // data-max-scales, discrete unless its Continuous scale box is checked. The (+) of a row adds
@@ -51,6 +52,17 @@ const KINDS = {
     minRows: MIN_LEVELS,
   },
 };
+
+/**
+ * Return the name of the row (a component or a criterion) of the select, or an empty string: the
+ * one that the professor types, or the one of a component of the catalog
+ * @param {HTMLSelectElement} select
+ * @returns {string}
+ */
+function rowName(select) {
+  const cell = select.closest('tr')?.querySelector('td.name');
+  return (cell?.querySelector('input')?.value ?? cell?.textContent ?? '').trim();
+}
 
 /**
  * Return the number of the value of the field, or NaN
@@ -202,14 +214,14 @@ export default class RubricFieldsets {
     return fieldset;
   }
 
-  // Removes a new rubric or scale, and the selects that chose it go back to the direct grade or to
-  // no scale
+  // Removes a new rubric or scale, and the selects that chose it go back to the direct grade, to
+  // the rubric of VygOJ for the concepts, or to no scale
   remove(fieldset, kind) {
     const { ref } = fieldset.dataset;
     fieldset.remove();
     this.selects(kind).forEach((select) => {
       if (select.value === ref) {
-        select.value = '';
+        select.value = select.dataset.default ?? '';
       }
       select.querySelector(`option[value="${CSS.escape(ref)}"]`)?.remove();
     });
@@ -286,7 +298,7 @@ export default class RubricFieldsets {
         const { ref } = fieldset.dataset;
         const selects = this.selects(kind);
         const parents = selects.filter((select) => select.value === ref)
-          .map((select) => select.closest('tr')?.querySelector('td.name input')?.value.trim())
+          .map(rowName)
           .filter(Boolean);
         const names = parents.join(', ');
         let title = _('Rubric of %(component)s', { component: names || _('a new component') });

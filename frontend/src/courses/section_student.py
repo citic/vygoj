@@ -2,7 +2,7 @@
 the version of the course that the section shows, in the tree of their topics, with the
 assessments of the student, which the professor records there with dynamic assessment
 (courses/concept_assessment.py). Only the professor of the course opens it, for the students of the
-section (StudentReview.find()), and every change saves itself: a level or a note changes the open
+section (StudentReview.find()), and every change saves itself: a value or a note changes the open
 assessment of its concept, or opens the first one, and [+] opens a new one after the last one
 closed. Its table is the one of the Concepts tab of the course page (courses/student_concepts.py),
 with fields, and the notes for the professor. Its Others tab has the components of tasks of the
@@ -14,14 +14,14 @@ import flask
 from flask_babel import gettext
 
 from activity_log import log_event
-from courses.concept_assessment import (DIMENSIONS, NOTE_FIELDS, ConceptAssessment,
-    check_fields)
+from courses.concept_assessment import NOTE_FIELDS, ConceptAssessment, check_fields
 from courses.concept_map import Concept
 from courses.course_controller import CourseController
+from courses.rubric import concepts_rubric
 from courses.section_controller import SectionController
 from courses.student_concepts import StudentConcepts
 from courses.student_review import StudentReview
-from courses.student_tasks import StudentTasks
+from courses.student_tasks import StudentTasks, rubric_view
 from courses.task_grade import TaskGrade, check_task_fields, component_fields, now
 from db import db
 from users import Progress, User
@@ -34,10 +34,10 @@ class EditableConcepts(StudentConcepts):
 
     def __init__(self, review: StudentReview):
         """ The concepts of the student of the review, in the version of the course of their
-        section, assessed with the assessment scheme of the section """
+        section, assessed with the rubric of the concepts of the scheme of the section """
         self.scheme = review.section.assessment_scheme
         super().__init__(review.course, review.student.id, review.section_code,
-            self.scheme.scale())
+            concepts_rubric(self.scheme))
         self.review = review
 
     def concept(self, code: str) -> Concept:
@@ -54,7 +54,7 @@ class EditableConcepts(StudentConcepts):
         typing), whether [+] may open a new one, and the seconds until the last one closes while
         it is open (None otherwise), so the page closes it then """
         latest = self.record(concept.code).latest()
-        seconds_left = latest.seconds_left(self.scale) if latest is not None else 0
+        seconds_left = latest.seconds_left(self.scheme.lock_minutes) if latest is not None else 0
         is_open = seconds_left > 0
         return { **super().state(concept),
             'editable': latest is None or is_open,
@@ -83,11 +83,11 @@ class EditableConcepts(StudentConcepts):
 
     def log(self, assessment: ConceptAssessment, changed: list, new: bool):
         """ Log the change of the assessment, with the student, the concept, whether the
-        assessment is new, its levels after the change, and which notes changed, never their
-        text """
+        assessment is new, the values of the criteria after the change, and which notes changed,
+        never their text """
         log_event('concept_assess', { 'assessed_user_id': self.review.student.id,
             'concept': assessment.concept_code, 'assessment_id': assessment.id, 'new': new,
-            **{ dimension: assessment.level(dimension) for dimension in DIMENSIONS },
+            'criteria': assessment.criterion_values,
             'notes': [field for field in changed if field.endswith('_notes')] },
             course=self.review.course.name, section_code=self.review.section_code)
 
@@ -196,19 +196,15 @@ class SectionStudentController:
     @staticmethod
     def show_scale(section_id: int):
         """ Answer how to assess the concepts of the students of the section, an HTML fragment for
-        the side panel of the pages of its students, only for its professor: the levels that they
-        type, with their points, the dimensions, with their weights, the one of the dimension
-        parameter marked, and the minutes without changes that close an assessment, from the
-        assessment scheme of the section """
-        section = SectionController.own_section(section_id)
-        scale = section.assessment_scheme.scale()
-        dimension = flask.request.args.get('dimension')
+        the side panel of the pages of its students, only for its professor: the rubric of the
+        concepts of the assessment scheme of the section, with its criteria, the one of the
+        criterion parameter (its position, from 0) marked, and the levels of their scales, and
+        the minutes without changes that close an assessment """
+        scheme = SectionController.own_section(section_id).assessment_scheme
         return flask.render_template('assessment_scale.html', it={
-            'scale': scale,
-            # The weight of each dimension in the achievement of a concept, as a percentage
-            'weights': { dimension: f'{round(100 * weight, 1):g}'
-                for dimension, weight in scale.weights().items() },
-            'dimension': dimension if dimension in DIMENSIONS else None,
+            'rubric': rubric_view(concepts_rubric(scheme)),
+            'lock_minutes': scheme.lock_minutes,
+            'criterion': flask.request.args.get('criterion', type=int),
         })
 
     @staticmethod
@@ -219,14 +215,14 @@ class SectionStudentController:
         concepts = EditableConcepts(StudentReview.find(section_id, user_id))
         concept = concepts.concept(concept_code)
         try:
-            fields = check_fields(flask.request.get_json(silent=True))
+            fields = check_fields(flask.request.get_json(silent=True), concepts.rubric)
         except ValueError:
             return { 'error': gettext('The values of the assessment are not valid.') }, 400
         assessment = concepts.record(concept.code).latest()
         new = assessment is None
         if new:
             assessment = concepts.start(concept)
-        elif not assessment.is_open(concepts.scale):
+        elif not assessment.is_open(concepts.scheme.lock_minutes):
             return { **concepts.answer(concept), 'error': gettext('The last assessment of this '
                 'concept closed: press + to start a new one.') }, 409
         changed = assessment.change(fields)
@@ -268,7 +264,7 @@ class SectionStudentController:
         concepts = EditableConcepts(StudentReview.find(section_id, user_id))
         concept = concepts.concept(concept_code)
         latest = concepts.record(concept.code).latest()
-        if latest is None or not latest.is_open(concepts.scale):
+        if latest is None or not latest.is_open(concepts.scheme.lock_minutes):
             assessment = concepts.start(concept)
             db.session.commit()
             concepts.log(assessment, [], True)

@@ -141,6 +141,58 @@ def test_grading_schemes_become_assessment_schemes(empty_database):
         assert connection.scalar(sqlalchemy.text("SELECT array_agg(kind ORDER BY id)"
             " FROM grading_components")) == ['activities', 'concepts'] * 2
 
+# Revision before the concepts are assessed with rubrics
+BEFORE_CONCEPT_RUBRICS = '41375f6f8d4b'
+
+def test_concepts_get_rubrics(empty_database):
+    """ The migration of the rubrics of the concepts stores the ones of VygOJ, gives a rubric to the
+    schemes with other weights or points, whose levels with the same points become one, and turns
+    the levels of the assessments into values with the same achievement; its downgrade gives back
+    the levels assessed with the rubric of VygOJ """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    process = flask_db('upgrade', BEFORE_CONCEPT_RUBRICS)
+    assert process.returncode == 0, process.stderr
+    levels = ('SELECT section_code, explains, applies, transfers FROM concept_assessments'
+        ' ORDER BY id')
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text("UPDATE assessment_schemes SET level_points ="
+            " '{0,0,5,10}', explains_weight = 20, applies_weight = 50 WHERE id = (SELECT"
+            " assessment_scheme_id FROM course_sections WHERE number = 2)"))
+        connection.execute(sqlalchemy.text("INSERT INTO concept_assessments (user_id, course,"
+            " section_code, concept_code, created, updated, explains, applies, transfers,"
+            " student_notes, professor_notes) SELECT id, 'CI0112', :code, 'loop', now(), now(),"
+            " :explains, :applies, :transfers, '', '' FROM users"),
+            [{ 'code': code, 'explains': explains, 'applies': applies, 'transfers': transfers }
+                for code, explains, applies, transfers in (('2026b00001', 3, None, 1),
+                ('2026b00002', 1, 2, 3), ('2025a00001', 2, 2, None),
+                ('2026b00002', None, None, None))])
+        before = connection.execute(sqlalchemy.text(levels)).all()
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalars(sqlalchemy.text('SELECT criterion_values FROM'
+            ' concept_assessments ORDER BY id')).all() == [[3, None, 1], [0, 5, 10], [2, 2, None],
+            None]
+        rubrics = connection.execute(sqlalchemy.text("SELECT rubrics.name, course_id IS NULL,"
+            " (SELECT array_agg(weight ORDER BY position) FROM rubric_criteria WHERE rubric_id ="
+            " rubrics.id), (SELECT array_agg(value ORDER BY position) FROM scale_levels WHERE"
+            " scale_id = (SELECT min(scale_id) FROM rubric_criteria WHERE rubric_id ="
+            " rubrics.id)), (SELECT array_agg(number) FROM course_sections JOIN"
+            " assessment_components AS components ON components.scheme_id = assessment_scheme_id"
+            " WHERE rubric_id = rubrics.id) FROM rubrics ORDER BY id")).all()
+        assert [tuple(row) for row in rubrics] == [
+            ('Dynamic assessment', True, [30, 40, 30], [0, 1, 2, 3], None),
+            (None, False, [20, 50, 30], [0, 5, 10], [2])]
+    process = flask_db('downgrade', BEFORE_CONCEPT_RUBRICS)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        after = connection.execute(sqlalchemy.text(levels)).all()
+    assert [after[0], after[2]] == [before[0], before[2]]
+    assert [tuple(row[1:]) for row in (after[1], after[3])] == [(None, None, None)] * 2
+
 def test_upgrade_of_an_updated_database(empty_database):
     """ A database that is up to date does not change """
     flask_db, _ = empty_database

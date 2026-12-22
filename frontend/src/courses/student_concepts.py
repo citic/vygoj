@@ -11,11 +11,25 @@ import datetime
 
 from flask_babel import get_locale
 
-from courses.concept_assessment import (DEFAULT_SCALE, DIMENSIONS, AssessmentScale,
-    ConceptAssessment, ConceptRecord, concepts_grade, grade_view)
+from courses.concept_assessment import (ConceptAssessment, ConceptRecord, concepts_grade,
+    grade_view)
 from courses.concept_map import Concept, ConceptMap
-from courses.material_points import some_attempted, weighted_progress
+from courses.material_points import normal_points, some_attempted, weighted_progress
+from courses.rubric import DISCRETE, Rubric
 from courses.section_grade import COMPONENT_WEIGHTS, grade_summary
+from courses.student_tasks import rubric_view
+
+def criterion_columns(rubric: Rubric) -> list:
+    """ Return the criteria of the rubric of the concepts for the columns of their table
+    (rubric_view()), with the texts of the values that a field of a discrete scale takes (values,
+    None in a continuous one), and whether they are integers, as its field takes them """
+    columns = rubric_view(rubric)['criteria']
+    for column in columns:
+        discrete = column['kind'] == DISCRETE
+        column['values'] = [level['text'] for level in column['levels']] if discrete else None
+        column['integers'] = discrete and all(level['value'].is_integer()
+            for level in column['levels'])
+    return columns
 
 class StudentConcepts:
     """ The concepts of the course of a student of a section, with their assessments, read only """
@@ -23,13 +37,12 @@ class StudentConcepts:
     # The notes of the assessments that the page shows: only the ones for the student
     NOTES = ('student_notes',)
 
-    def __init__(self, course, user_id: int | None, section_code: str,
-            scale: AssessmentScale = DEFAULT_SCALE):
+    def __init__(self, course, user_id: int | None, section_code: str, rubric: Rubric):
         """ The concepts of the version of the course (vyg.Course), with the assessments of the
         user of the given id in the section of the given code, none without a user nor concepts,
-        assessed with the given scale """
+        assessed with the given rubric (concepts_rubric()) """
         self.course = course
-        self.scale = scale
+        self.rubric = rubric
         self.concept_map = course.concept_map or ConceptMap()
         self.records = ConceptAssessment.of_student(user_id, course.name, section_code) \
             if user_id is not None and self.concept_map.concepts else {}
@@ -41,8 +54,9 @@ class StudentConcepts:
 
     def table(self) -> dict:
         """ Return the table of the concepts for the page: its rows, its total row, and the
-        dimensions of the assessments, in the order of its columns """
-        return { 'rows': self.rows(), 'total': self.total(), 'dimensions': DIMENSIONS }
+        criteria of the rubric of the assessments, in the order of its columns """
+        return { 'rows': self.rows(), 'total': self.total(),
+            'criteria': criterion_columns(self.rubric) }
 
     def rows(self) -> list:
         """ Return the rows of the table of concepts, in the order of the tree of the map: each
@@ -67,40 +81,48 @@ class StudentConcepts:
 
     def state(self, concept: Concept) -> dict:
         """ Return the state of the assessments of the concept for the page: their history in the
-        order of their dates, the levels of earlier assessments that count for the dimensions that
-        the last one has not recorded, with their time, and the achievement of the concept """
+        order of their dates, the values of earlier assessments that count for the criteria that
+        the last one has not recorded, with their time (inherited, None for the other criteria),
+        and the achievement of the concept """
         record = self.record(concept.code)
         latest = record.latest()
+        inherited = [None] * len(self.rubric.criteria)
+        for position, (value, assessment) in record.last_values().items():
+            if assessment is not latest and position < len(inherited):
+                inherited[position] = { 'value': normal_points(value),
+                    'time': assessment.created.isoformat() }
         return {
             'concept': concept.code,
             'history': [self.view(assessment) for assessment in record.assessments],
-            'inherited': { dimension: { 'level': level, 'time': assessment.created.isoformat() }
-                for dimension, (level, assessment) in record.last_levels().items()
-                if assessment is not latest },
-            'achievement': grade_view(record.achievement(self.scale)),
+            'inherited': inherited,
+            'achievement': grade_view(record.achievement(self.rubric)),
         }
 
     def view(self, assessment: ConceptAssessment) -> dict:
         """ Return an assessment for the page: its id, its time, which the page shows in the time
-        zone of the browser, or in UTC without scripts, its levels, and its notes of NOTES """
+        zone of the browser, or in UTC without scripts, the value of each criterion of the rubric,
+        None without it, and its notes of NOTES """
         created = assessment.created.astimezone(datetime.timezone.utc)
+        count = len(self.rubric.criteria)
+        values = ((assessment.criterion_values or []) + [None] * count)[:count]
         return { 'id': assessment.id, 'time': assessment.created.isoformat(),
             'utc': created.strftime('%Y-%m-%d %H:%M UTC'),
-            **{ dimension: assessment.level(dimension) for dimension in DIMENSIONS },
+            'criteria': [None if value is None else normal_points(value) for value in values],
             **{ notes: getattr(assessment, notes) for notes in self.NOTES } }
 
     def total(self) -> dict | None:
-        """ Return the grade of the concepts of the student, and of each dimension, for the last
+        """ Return the grade of the concepts of the student, and of each criterion, for the last
         row of the table, with two decimals, or None if the concepts of the map weigh nothing. It
-        is a gray 0 while no concept that weighs has levels, not a failure """
-        grade = concepts_grade(self.concept_map, self.records, self.scale)
+        is a gray 0 while no concept that weighs has values, not a failure """
+        grade = concepts_grade(self.concept_map, self.records, self.rubric)
         attempted = self.concepts_attempted()
-        return grade and { name: grade_view(value, 2, attempted) for name, value in grade.items() }
+        return grade and { 'achievement': grade_view(grade['achievement'], 2, attempted),
+            'criteria': [grade_view(value, 2, attempted) for value in grade['criteria']] }
 
     def concepts_attempted(self) -> bool:
-        """ Return whether some concept of the map that weighs has levels """
+        """ Return whether some concept of the map that weighs has values """
         return any(concept.weight > 0 and code in self.records
-            and self.records[code].achievement(self.scale) is not None
+            and self.records[code].achievement(self.rubric) is not None
             for code, concept in self.concept_map.concepts.items())
 
     def grade(self, grades: dict, points: dict, weights: tuple = COMPONENT_WEIGHTS,
@@ -112,7 +134,7 @@ class StudentConcepts:
         components of tasks ({key: (grade, attempted)}, StudentTasks.component_grades(), #229): the
         progress in the activities, as the course page shows it, the grade of the concepts, only
         the ones that the course has, and the grades of the components of tasks """
-        concepts = concepts_grade(self.concept_map, self.records, self.scale)
+        concepts = concepts_grade(self.concept_map, self.records, self.rubric)
         components = { key: 0.0 for key, _ in weights }
         attempted = { key: False for key in components }
         components.update(activities=weighted_progress(grades, points),

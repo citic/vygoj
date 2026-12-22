@@ -8,6 +8,7 @@ from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, s
 from courses.assessment_scheme import AssessmentScheme
 from courses.material_points import course_points, earned_points, total_points
 from courses.repo_course import RepoCourse, parse_courses
+from courses.rubric import concepts_rubric
 from courses.student_concepts import StudentConcepts
 from courses.student_tasks import StudentTasks
 from repos.disk_space import DiskReport
@@ -279,7 +280,7 @@ class CourseController:
         The concepts are not queried without concepts in the map '''
         scheme = AssessmentScheme.of_section(section)
         user_id = User.logged_id()
-        concepts = StudentConcepts(course, user_id, code, scheme.scale())
+        concepts = StudentConcepts(course, user_id, code, concepts_rubric(scheme))
         tasks = StudentTasks(scheme, user_id, course.name, code)
         return concepts, tasks, concepts.grade(grades, CourseController.material_points(course),
             scheme.component_weights(), scheme.component_names(), tasks.component_grades())

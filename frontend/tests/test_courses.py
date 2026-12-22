@@ -553,9 +553,8 @@ def test_locked_fields_that_are_not_valid(teaching, student, fields):
 
 # The form of the assessment scheme of a section of the sample course, with the defaults
 ASSESSMENT = { 'components-0-weight': '40', 'components-0-description': '',
-    'components-1-weight': '60', 'components-1-description': '', 'explains_weight': '30',
-    'applies_weight': '40', 'transfers_weight': '30', 'level0_points': '0', 'level1_points': '1',
-    'level2_points': '2', 'level3_points': '3', 'lock_minutes': '120', 'apply': 'Apply' }
+    'components-1-weight': '60', 'components-1-description': '', 'lock_minutes': '120',
+    'apply': 'Apply' }
 
 def task_row(index: int, name: str, task_count, weight, **fields) -> dict:
     """ Return the fields of a row of a component of tasks in the form of an assessment scheme, at
@@ -589,15 +588,15 @@ def test_assessment_schemes_of_sections(teaching, log_events):
     scheme_id, course_id, components, values = assessment_scheme(first)
     assert [(row['kind'], row['weight']) for row in values['components']] == [
         ('activities', 40), ('concepts', 60)]
-    assert (values['explains_weight'], values['level3_points'], values['lock_minutes']) == (
-        30, 3, 120)
+    assert (values['components'][1]['rubric_id'], values['lock_minutes']) == (None, 120)
     other = assessment_scheme(second)
     assert other[0] != scheme_id and other[1] == course_id == repo_course().id
     assert not set(other[2]) & set(components)
     assert log_events('section_create')[0]['data']['assessment_scheme'] == values
 
 def test_sections_of_courses_without_concepts(teaching, course_repo):
-    """ The activities of a course without concepts weigh 100%, and its form has no scale """
+    """ The activities of a course without concepts weigh 100%, and its form has neither the rubric
+    of the concepts nor the minutes that close their assessments, which stay as they are """
     catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
     del catalog['progra1']['concept_map']
     course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
@@ -607,20 +606,27 @@ def test_sections_of_courses_without_concepts(teaching, course_repo):
     assert [(row['kind'], row['weight']) for row in values['components']] == [
         ('activities', 100), ('concepts', 0)]
     page = teaching.get(f'/section/{section_id}').text
-    assert not re.search(r'class="?concept_scale', page)
+    assert not re.search(r'name="?(lock_minutes|components-1-breakdown)', page)
+    assert 'Rubric of Concepts' not in page
     assert re.search(r'name="?components-0-weight', page)
+    response = teaching.post(f'/section/{section_id}/assessment', data={ 'name': 'Course',
+        'components-0-weight': '100', 'components-1-weight': '0' })
+    assert response.status_code == 302
+    assert assessment_scheme(section_id)[3] == { **values, 'name': 'Course' }
 
 def test_form_of_the_assessment_scheme(teaching):
     """ The Assessment tab of the page of a section has a row per component, with the number of
     the assessment tasks of the course (2 problems with points, and the concepts that weigh), the
-    sum of the weights, the scale of the concepts, and the template of a new row """
+    sum of the weights, the rubric of the concepts, the minutes that close their assessments, and
+    the template of a new row """
     offer(teaching)
     page = teaching.get(f'/section/{sections()[0].id}').text
     assert re.search(r'data-kind="?activities"? data-count="?2"?', page)
     assert re.search(r'data-kind="?concepts"? data-count="?3"?', page)
     assert re.search(r'<output class="?weight_total"?[^>]*>100</output>%', page)
     assert re.search(r'name="?components-__index__-name"?', page)
-    assert re.search(r'class="?concept_scale', page)
+    assert re.search(r'name="?components-1-breakdown', page)
+    assert re.search(r'name="?lock_minutes"?[^>]* value="?120', page)
 
 def test_apply_an_assessment_scheme(teaching, log_events):
     """ The professor adds components of tasks to the scheme of a section, which keeps the rows of
@@ -682,19 +688,6 @@ def test_most_components(teaching):
     assert apply_assessment(teaching, section_id, *rows).status_code == 302
     assert len(assessment_scheme(section_id)[2]) == 10
 
-def test_scale_of_concepts_that_weigh_nothing(teaching):
-    """ While the concepts weigh nothing, the form does not send their scale, and the scheme keeps
-    it as it is """
-    offer(teaching)
-    section_id = sections()[0].id
-    scale = { name: '' for name in ('explains_weight', 'applies_weight', 'transfers_weight',
-        'level0_points', 'level1_points', 'level2_points', 'level3_points', 'lock_minutes') }
-    response = apply_assessment(teaching, section_id, **scale, **{ 'components-0-weight': '100',
-        'components-1-weight': '0' })
-    assert response.status_code == 302
-    values = assessment_scheme(section_id)[3]
-    assert (values['components'][1]['weight'], values['lock_minutes']) == (0, 120)
-
 @pytest.mark.parametrize('rows, fields, error', [
     ((), { 'components-1-weight': '50' }, 'The weights of the components must sum 100%.'),
     ((task_row(2, '', 3, 10),), { 'components-0-weight': '30' },
@@ -714,18 +707,13 @@ def test_scale_of_concepts_that_weigh_nothing(teaching):
     ((), { 'components-0-weight': '' }, ''),
     ((), { 'components-0-weight': '-10', 'components-1-weight': '110' }, ''),
     ((), { 'components-1-description': 'x' * 1001 }, ''),
-    ((), { 'transfers_weight': '20' }, 'The weights of the dimensions must sum 100%.'),
-    ((), { 'level2_points': '0' }, 'A level must not have fewer points than the level before it.'),
-    ((), { 'level1_points': '0', 'level2_points': '0', 'level3_points': '0' },
-        'The top level must have more than 0 points.'),
     ((), { 'lock_minutes': '' }, 'This field is required.'),
-    ((), { 'lock_minutes': '1441' }, ''), ((), { 'level1_points': '101' }, '')])
+    ((), { 'lock_minutes': '1441' }, '')])
 def test_errors_of_assessment_schemes(teaching, rows, fields, error):
     """ The weights of the components sum 100%; a component of tasks has a name, which no other
     component has, and a number of tasks, of which it counts at most all, and weighs nothing
-    without them; the weights of the dimensions of the concepts sum 100%, and the points of the
-    levels never go down, with more than 0 in the top one. The Assessment tab shows the errors,
-    and the scheme does not change """
+    without them; and a course with concepts has the minutes that close their assessments. The
+    Assessment tab shows the errors, and the scheme does not change """
     offer(teaching)
     section_id = sections()[0].id
     before = assessment_scheme(section_id)

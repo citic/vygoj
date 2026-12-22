@@ -1,10 +1,10 @@
 """ Assessment of the concepts of a student by the professor of their section in a browser: the
-levels that the professor types move to the next field and save themselves, the header of the
+values that the professor types move to the next field and save themselves, the header of the
 concepts tells that they were saved, and the achievement, the total row, and the grade of the
 student in the section change; the notes save themselves when the field is left; after an
 assessment closes, [+] opens a new one, which shows the levels of the earlier one as placeholders,
 and the dates of the history show the earlier assessment, read only; the definition of a concept
-shows below its name when it is clicked; the buttons of the headers of the dimensions show how to
+shows below its name when it is clicked; the buttons of the headers of the criteria show how to
 assess them in the side panel; an open assessment closes by itself when the server closes it; the
 headers stick to the window; and the search filters the concepts. The Concepts tab of the
 page of the section shows the achievement of its students, whose cells go to the rows of the
@@ -20,7 +20,7 @@ import conftest
 import support
 from test_concept_assessment import age_assessments, assessments
 from browser.helpers import log_in
-from courses.concept_assessment import DEFAULT_SCALE
+from courses.assessment_scheme import DEFAULT_LOCK_MINUTES
 
 app = conftest.app
 
@@ -36,9 +36,12 @@ def fixture_row(page: Page, professor, student, course_repo) -> Locator:
     return page.locator('tr[data-concept="addition"]')
 
 def fields_of(row: Locator) -> dict:
-    """ Return the fields of the assessment of the row by their names """
-    return { name: row.locator(f'[name="{name}"]')
-        for name in ('explains', 'applies', 'transfers', 'student_notes') }
+    """ Return the fields of the assessment of the row by their names, the ones of
+    the criteria of the rubric of VygOJ by the names of the criteria """
+    criteria = row.locator('[name="criterion"]')
+    return { **{ name: criteria.nth(index)
+        for index, name in enumerate(('explains', 'applies', 'transfers')) },
+        'student_notes': row.locator('[name="student_notes"]') }
 
 def test_assessment_of_a_concept(page: Page, row: Locator):
     """ Typed levels move to the next field and save themselves, which the header of the
@@ -65,7 +68,7 @@ def test_assessment_of_a_concept(page: Page, row: Locator):
     expect(page.locator('#save_status')).to_have_text('Not saved')
     fields['student_notes'].press('Tab')
     expect(page.locator('#save_status')).to_have_text('Saved')
-    assert assessments() == [('addition', 3, 2, None, 'Use examples')]
+    assert assessments() == [('addition', [3, 2, None], 'Use examples')]
     page.fill('#concepts_search', 'files')
     expect(page.locator('tr[data-concept="cursor"]')).to_be_visible()
     expect(row).to_be_hidden()
@@ -79,7 +82,7 @@ def test_assessment_of_a_concept(page: Page, row: Locator):
 
 def test_definitions_and_scales(page: Page, row: Locator):
     """ The definition of a concept is the title of its name, and shows below it while the name is
-    clicked; the headers of the dimensions tell their levels in their title """
+    clicked; the headers of the criteria tell their levels in their title """
     name = row.locator('.definition summary')
     definition = row.locator('.definition p')
     expect(name).to_have_attribute('title', 'Adds two numbers')
@@ -90,23 +93,23 @@ def test_definitions_and_scales(page: Page, row: Locator):
     name.click()
     expect(definition).to_be_hidden()
     expect(page.locator('tr[data-concept="output"] .definition')).to_have_count(0)
-    expect(page.locator('thead th.applies')).to_have_attribute('title',
+    expect(page.locator('thead th.criterion:nth-of-type(4)')).to_have_attribute('title',
         re.compile(r'^Applies the concept to solve a problem\n3: Achieves it without help\n'))
 
 def test_how_to_assess_in_the_side_panel(page: Page, row: Locator):
-    """ The button of the header of a dimension shows how to assess the concepts in the side panel,
-    with that dimension marked, the button of another dimension marks that one, and pressing it
+    """ The button of the header of a criterion shows how to assess the concepts in the side panel,
+    with that criterion marked, the button of another criterion marks that one, and pressing it
     again hides the panel """
     assert row
-    applies = page.locator('thead th.applies .scale_info')
-    explains = page.locator('thead th.explains .scale_info')
+    applies = page.locator('thead th.criterion:nth-of-type(4) .scale_info')
+    explains = page.locator('thead th.criterion:nth-of-type(3) .scale_info')
     panel = page.locator('#side_panel')
     expect(panel).to_be_hidden()
     applies.click()
     expect(panel).to_be_visible()
     expect(panel.locator('.assessment_scale dt[aria-current="true"]')).to_have_text(
         'Applies (40%)')
-    expect(panel.locator('.levels dd').first).to_have_text('Achieves it without help (3 points)')
+    expect(panel.locator('.levels dd').first).to_have_text('Achieves it without help')
     expect(applies).to_have_attribute('aria-expanded', 'true')
     explains.click()
     expect(panel.locator('dt[aria-current="true"]')).to_have_text('Explains (30%)')
@@ -144,7 +147,7 @@ def test_assessment_closes_by_itself(page: Page, row: Locator):
     page.clock.install()
     page.reload()
     fields = fields_of(row)
-    minutes = DEFAULT_SCALE.lock_minutes
+    minutes = DEFAULT_LOCK_MINUTES
     fields['explains'].fill('3')
     fields['explains'].press('Tab')
     expect(page.locator('#save_status')).to_have_text('Saved')
@@ -199,8 +202,8 @@ def test_new_assessments(page: Page, row: Locator):
     row.locator('.history').select_option(index=0)
     expect(fields['explains']).to_have_value('1')
     expect(fields['explains']).to_be_enabled()
-    assert assessments() == [('addition', 3, None, None, 'Use examples'),
-        ('addition', 1, None, None, '')]
+    assert assessments() == [('addition', [3, None, None], 'Use examples'),
+        ('addition', [1, None, None], '')]
 
 def test_concepts_of_the_section(page: Page, row: Locator, student):
     """ The page of a student links back to the Concepts tab of the page of the section: a table of
@@ -259,7 +262,7 @@ def test_assess_from_the_section(page: Page, row: Locator, student):
     expect(link).to_have_attribute('href', f'{student_path}#concept=addition')
     link.click()
     page.wait_for_url('**#concept=addition')
-    expect(page.locator('tr[data-concept="addition"] [name="explains"]')).to_be_focused()
+    expect(page.locator('tr[data-concept="addition"] [name="criterion"]').first).to_be_focused()
     expect(page.locator('tr[data-target]')).to_have_attribute('data-concept', 'addition')
     page.goto(f'{section_url}#concepts')
     # (+) is only drawn under the pointer, in the cells of the concepts, not in the ones of topics
@@ -276,10 +279,10 @@ def test_assess_from_the_section(page: Page, row: Locator, student):
     page.wait_for_url('**#concept=output')
     output = page.locator('tr[data-concept="output"]')
     expect(output.locator('.history option')).to_have_count(1)
-    expect(output.locator('[name="explains"]')).to_be_focused()
+    expect(output.locator('[name="criterion"]').first).to_be_focused()
     assert [row[0] for row in assessments()] == ['addition', 'output']
     # After the last assessment closed: the link focuses [+], and (+) opens a new assessment
-    age_assessments(DEFAULT_SCALE.lock_minutes)
+    age_assessments(DEFAULT_LOCK_MINUTES)
     page.goto(f'{section_url}#concepts')
     cells.nth(1).locator('a').click()
     page.wait_for_url('**#concept=addition')
@@ -288,7 +291,7 @@ def test_assess_from_the_section(page: Page, row: Locator, student):
     cells.nth(2).locator('.assess').click()
     page.wait_for_url('**#concept=output')
     expect(output.locator('.history option')).to_have_count(2)
-    expect(output.locator('[name="explains"]')).to_be_focused()
+    expect(output.locator('[name="criterion"]').first).to_be_focused()
     page.keyboard.type('2')
     expect(output.locator('.achievement')).to_have_text('20%')
 
@@ -301,7 +304,7 @@ def assess_twice(page: Page, row: Locator, student):
     fields['student_notes'].fill('Use examples')
     fields['student_notes'].press('Tab')
     expect(page.locator('#save_status')).to_have_text('Saved')
-    age_assessments(DEFAULT_SCALE.lock_minutes + 1)
+    age_assessments(DEFAULT_LOCK_MINUTES + 1)
     page.reload()
     row.locator('.new_assessment').click()
     expect(fields['explains']).to_be_enabled()
@@ -322,11 +325,11 @@ def test_concepts_in_the_course_page(page: Page, row: Locator, student):
     assess_twice(page, row, student)
     page.click('#concepts_tab')
     concept = page.locator('tr[data-concept="addition"]')
-    applies = concept.locator('td.applies')
+    applies = concept.locator('td.criterion').nth(1)
     notes = concept.locator('td.student_notes p')
-    expect(concept.locator('td.explains')).to_have_text('1')
+    expect(concept.locator('td.criterion').first).to_have_text('1')
     expect(applies).to_have_text('2')
-    expect(applies).to_have_attribute('title', re.compile(r'^Level of \w'))
+    expect(applies).to_have_attribute('title', re.compile(r'^Value of \w'))
     expect(notes).to_have_text(['Better', 'Keep going'])
     expect(concept.locator('.achievement')).to_have_text('37%')
     expect(page.locator('tfoot .achievement')).to_have_text('9.17%')
@@ -334,13 +337,13 @@ def test_concepts_in_the_course_page(page: Page, row: Locator, student):
     expect(concept.locator('.history option')).to_have_count(2)
     expect(concept.locator('.history option').first).not_to_have_text(re.compile('UTC'))
     concept.locator('.history').select_option(index=1)
-    expect(concept.locator('td.explains')).to_have_text('3')
+    expect(concept.locator('td.criterion').first).to_have_text('3')
     expect(applies).to_have_text('2')
     expect(applies).not_to_have_attribute('data-inherited-time', re.compile('.'))
     expect(notes).to_have_text(['Use examples'])
     expect(concept).to_have_attribute('data-past', '')
     concept.locator('.history').select_option(index=0)
-    expect(concept.locator('td.explains')).to_have_text('1')
+    expect(concept.locator('td.criterion').first).to_have_text('1')
     expect(applies).to_have_attribute('data-inherited-time', re.compile('.'))
     expect(notes).to_have_text(['Better', 'Keep going'])
     expect(concept).not_to_have_attribute('data-past', '')

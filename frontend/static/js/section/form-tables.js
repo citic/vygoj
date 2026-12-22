@@ -3,8 +3,7 @@
 // the rubrics and the levels of the scales (rubric-fieldsets.js), whose rows the professor adds
 // and removes, so their fields are named again by their positions, and whose weights sum 100
 
-// Sum of the weights of the components of a scheme, of the dimensions of the concepts, and of the
-// criteria of a rubric
+// Sum of the weights of the components of a scheme, and of the criteria of a rubric
 export const TOTAL_WEIGHT = 100;
 // Attributes that have the names of the fields, and the selector of the elements that have them
 const NAMING_ATTRIBUTES = ['name', 'id', 'for', 'aria-describedby'];
@@ -77,19 +76,22 @@ export function editable(control) {
 
 /**
  * Add an option of the value to the selects, before their option of the given value (the one that
- * creates a new item)
+ * creates a new item); the ones without that option, e.g. the breakdown of the concepts, which
+ * takes only rubrics, do not get it
  * @param {HTMLSelectElement[]} selects
  * @param {string} value
  * @param {string} before
  * @returns {HTMLOptionElement[]} the options
  */
 export function addOptions(selects, value, before) {
-  return selects.map((select) => {
-    const option = document.createElement('option');
-    option.value = value;
-    select.querySelector(`option[value="${before}"]`).before(option);
-    return option;
-  });
+  return selects.map((select) => select.querySelector(`option[value="${before}"]`))
+    .filter(Boolean)
+    .map((create) => {
+      const option = document.createElement('option');
+      option.value = value;
+      create.before(option);
+      return option;
+    });
 }
 
 /**

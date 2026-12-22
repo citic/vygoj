@@ -293,45 +293,6 @@
     }
   }
 
-  /* Integer fields of the scale of the concepts side by side, each with its label above it and its
-     unit (%) after it */
-  & .number_fields {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
-    gap: 0.75rem 1rem;
-    margin: 0.5rem 0;
-
-    & li {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      column-gap: 0.25rem;
-    }
-
-    & label,
-    & .field_error {
-      grid-column: 1 / -1;
-    }
-
-    & input {
-      min-width: 0;
-    }
-  }
-
-  /* The sum of the weights of a group, red while it is not 100 */
-  & .weight_sum {
-    margin: 0 0 0.5rem;
-    color: var(--muted-text);
-
-    & output {
-      font-weight: bolder;
-    }
-
-    & output[data-status="invalid"] {
-      color: var(--error-text);
-    }
-  }
-
   & .actions {
     display: flex;
     gap: 0.5rem;
@@ -611,10 +572,10 @@
    tables of data: the headers of the columns and the total row on the background of the headers,
    and the topics on
    the surface of the cards, indented by their level (--depth), their concepts one step more.
-   The header of the concepts tells the state of the saves, and the ones of the dimensions tell
+   The header of the concepts tells the state of the saves, and the ones of the criteria tell
    their levels in their title, with a dotted underline. A concept with a definition shows it in
    its title, and below its name when it is clicked (details.definition). For the professor, the
-   levels are narrow fields of one digit, whose placeholders, in gray, are the levels of earlier
+   values are narrow fields, whose placeholders, in gray, are the values of earlier
    assessments that count, and the notes grow with their text. An earlier assessment shows read
    only (data-past).
    Its cells keep their borders while they stick (separate, not collapse) */
@@ -671,8 +632,15 @@
     text-underline-offset: 0.25em;
   }
 
-  & :is(.explains, .applies, .transfers, .achievement) {
+  & :is(.criterion, .achievement) {
     text-align: center;
+  }
+
+  /* The name of a criterion may be long, since the professor writes it */
+  & .criterion_name {
+    display: inline-block;
+    max-width: 12rem;
+    white-space: normal;
   }
 
   & tr[data-level="2"] > th {
@@ -726,7 +694,7 @@
     color: var(--error);
   }
 
-  /* The button that shows how to assess a dimension in the side panel, after its title */
+  /* The button that shows how to assess a criterion in the side panel, after its title */
   & thead .scale_info {
     font-size: 1.1em;
     vertical-align: -0.2em;
@@ -1865,16 +1833,11 @@
    sections use, Copy and Remove in its legend, and its components in a table that scrolls sideways
    in its frame while it is wider than the page, with fields as wide as their columns, the buttons
    that add and remove components beside the number of each row, and the totals in its footer, the
-   one of the weights red while it is not 100, and the scale of the concepts, hidden while they
-   weigh nothing. The rubrics and the scales of levels follow the schemes, in fieldsets of the same
+   one of the weights red while it is not 100, and the minutes that close an assessment of a
+   concept. The rubrics and the scales of levels follow the schemes, in fieldsets of the same
    look, with their criteria and levels in tables; the header of the values of the levels tells
    minimums in a continuous scale */
 .assessment_form {
-  /* Fieldsets are flex boxes (form.css), which would show the scale while it is hidden */
-  & > .concept_scale[hidden] {
-    display: none;
-  }
-
   /* Fieldsets are as wide as their content by default, which would widen the page instead of
      scrolling the table in its frame */
   & > :is(.scheme, .rubric, .scale) {
@@ -1901,9 +1864,16 @@
     overflow-x: auto;
   }
 
-  & > .concept_scale > input {
-    align-self: start;
-    width: 8rem;
+  & > .scheme > .lock_minutes {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0.75rem 0 0;
+
+    & > input {
+      align-self: start;
+      width: 8rem;
+    }
   }
 
   & > :is(.scheme, .rubric, .scale) > legend > :is(.copy, .remove_scheme, .remove_item) {

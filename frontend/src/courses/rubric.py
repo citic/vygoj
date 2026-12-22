@@ -15,14 +15,22 @@ Rubrics and scales belong to the section that made them, as the schemes: only it
 them, and with a name the other sections of the courses of its professor may use them. Once a
 rubric or a scale grades a task of some section (used_ids()), its criteria and the levels of its
 scales cannot change, only their names and descriptions: the stored grades would mean something
-else.
-Copy makes a new one to change. See "Rubrics and scales" in design/readme.adoc """
+else. Copy makes a new one to change.
+
+VygOJ has a rubric and a scale of its own, without course nor section, which its migration stores
+and nobody changes: the ones that assess the concepts of the sections (#228) whose scheme does not
+choose another rubric (concepts_rubric()). Their texts are stored in English and the pages show
+them in the language of the user (shown_values(), shown()). Any component or criterion may use
+them. See "Rubrics and scales" in design/readme.adoc """
 
 import math
 
-from courses.assessment_scheme import (MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, TOTAL_WEIGHT,
-    AssessmentComponent)
-from courses.course_section import CourseSection
+from flask_babel import gettext, lazy_gettext
+
+from courses.assessment_scheme import (CONCEPTS, MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH,
+    TOTAL_WEIGHT, AssessmentComponent, AssessmentScheme)
+from courses.concept_assessment import MAX_CRITERION_VALUE, ConceptAssessment
+from courses.course_section import CourseSection, section_code
 from courses.scheme_tree import MAX_LISTED, sections_using
 from courses.task_grade import MAX_CRITERION_VALUES, MAX_SCORE, SCORE_DECIMALS, TaskGrade
 from courses.repo_course import RepoCourse
@@ -39,8 +47,18 @@ DISCRETE = 'discrete'
 CONTINUOUS = 'continuous'
 SCALE_KINDS = (DISCRETE, CONTINUOUS)
 # Values of the levels and of the criteria: from 0 to MAX_VALUE, with VALUE_DECIMALS
-MAX_VALUE = 100
+MAX_VALUE = MAX_CRITERION_VALUE
 VALUE_DECIMALS = 2
+# The texts of the rubric and of the scale of VygOJ, as its migration stores them, for the catalogs
+# of translations: the names, descriptions, criteria, and levels
+BUILTIN_TEXTS = (lazy_gettext('Dynamic assessment'),
+    lazy_gettext('Dynamic assessment of a concept in an interview'),
+    lazy_gettext('Explains'), lazy_gettext('Explains the concept in their own words'),
+    lazy_gettext('Applies'), lazy_gettext('Applies the concept to solve a problem'),
+    lazy_gettext('Transfers'), lazy_gettext('Transfers the concept to a new situation'),
+    lazy_gettext('Mediation'), lazy_gettext('The help that the student needed'),
+    lazy_gettext('Does not achieve it yet'), lazy_gettext('Achieves it with much help'),
+    lazy_gettext('Achieves it with little help'), lazy_gettext('Achieves it without help'))
 
 def check_number(value) -> float:
     """ Return the value as a number from 0 to MAX_VALUE rounded to VALUE_DECIMALS, or raise
@@ -50,7 +68,48 @@ def check_number(value) -> float:
         raise ValueError('invalid value')
     return round(float(value), VALUE_DECIMALS)
 
-class Scale(db.Model):
+def translated(values):
+    """ Return the values of a rubric or of a scale of VygOJ (values()) with their texts in the
+    language of the user, all but the kind of a scale """
+    if isinstance(values, dict):
+        return { key: value if key == 'kind' else translated(value)
+            for key, value in values.items() }
+    if isinstance(values, list):
+        return [translated(value) for value in values]
+    # The empty text would give the header of the catalog
+    return gettext(values) if values and isinstance(values, str) else values
+
+class SharedItem:
+    """ What rubrics and scales share: the ones without course are the ones of VygOJ, whose texts
+    the pages show in the language of the user """
+    # The course of the section that made it, which deleting the course deletes, as its schemes, or
+    # None for the one of VygOJ
+    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'))
+
+    def values(self) -> dict:
+        """ Return the fields that the professor fills, for the form of the schemes and the
+        activity log """
+        raise NotImplementedError
+
+    def is_builtin(self) -> bool:
+        """ Return whether it is the rubric or the scale of VygOJ, which nobody changes """
+        return self.course_id is None
+
+    def shown(self, text: str | None) -> str:
+        """ Return a text of the rubric or of the scale, of its criteria, or of its levels, as the
+        pages show it """
+        return (translated(text) if self.is_builtin() else text) or ''
+
+    def shown_values(self) -> dict:
+        """ Return its values (values()) with the texts that the pages show """
+        return translated(self.values()) if self.is_builtin() else self.values()
+
+    @classmethod
+    def builtin(cls):
+        """ Return the rubric or the scale of VygOJ, which the migrations of the database store """
+        return db.session.scalars(db.select(cls).where(cls.course_id.is_(None))).one()
+
+class Scale(SharedItem, db.Model):
     """ A scale of levels, discrete or continuous, which components of tasks and the criteria of
     rubrics use """
     __tablename__ = 'scales'
@@ -60,9 +119,6 @@ class Scale(db.Model):
             name='scales_kind_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
-    # The course of the section that made it, which deleting the course deletes, as its schemes
-    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'),
-        nullable=False)
     # The section that made it, the only one that changes it, or None after it is deleted
     owner_section_id = db.Column(db.Integer,
         db.ForeignKey('course_sections.id', ondelete='SET NULL'), index=True)
@@ -139,18 +195,17 @@ class Scale(db.Model):
 
     @staticmethod
     def used_ids(scale_ids) -> set:
-        """ Return the ids of the given scales that graded a task of some section: a rubric in use
-        has them (Rubric.used_ids()), or a grade of a component that uses one has its value """
+        """ Return the ids of the given scales that graded a task or a concept of some section: a
+        rubric in use has them (Rubric.used_ids()), or a grade of a component that uses one has its
+        value """
         if not scale_ids:
             return set()
-        graded = db.select(AssessmentComponent).join(TaskGrade,
-            TaskGrade.component_id == AssessmentComponent.id)
-        rubrics = graded.with_only_columns(AssessmentComponent.rubric_id).where(
-            TaskGrade.criterion_values.is_not(None))
+        rubrics = Rubric.used_ids(rubric_ids_of_scales(scale_ids))
         used = set(db.session.scalars(db.select(RubricCriterion.scale_id).where(
             RubricCriterion.scale_id.in_(scale_ids), RubricCriterion.rubric_id.in_(rubrics))))
-        return used | set(db.session.scalars(graded.with_only_columns(
-            AssessmentComponent.scale_id).where(AssessmentComponent.scale_id.in_(scale_ids),
+        return used | set(db.session.scalars(db.select(AssessmentComponent.scale_id).join(TaskGrade,
+            TaskGrade.component_id == AssessmentComponent.id).where(
+            AssessmentComponent.scale_id.in_(scale_ids),
             TaskGrade.scale_value.is_not(None)).distinct()))
 
 class ScaleLevel(db.Model):
@@ -178,17 +233,14 @@ class ScaleLevel(db.Model):
     # Its descriptor, for the professor and the students, or empty
     description = db.Column(db.String(MAX_DESCRIPTION_LENGTH), nullable=False, server_default='')
 
-class Rubric(db.Model):
-    """ A rubric: its criteria, whose weights share the grade of a task """
+class Rubric(SharedItem, db.Model):
+    """ A rubric: its criteria, whose weights share the grade of a task or of a concept """
     __tablename__ = 'rubrics'
     __table_args__ = (
         db.CheckConstraint("name <> ''", name='rubrics_name_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
-    # The course and the section that made it, its name, and its description, as the ones of a
-    # scale
-    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'),
-        nullable=False)
+    # The section that made it, its name, and its description, as the ones of a scale
     owner_section_id = db.Column(db.Integer,
         db.ForeignKey('course_sections.id', ondelete='SET NULL'), index=True)
     name = db.Column(db.String(MAX_NAME_LENGTH))
@@ -252,14 +304,22 @@ class Rubric(db.Model):
 
     @staticmethod
     def used_ids(rubric_ids) -> set:
-        """ Return the ids of the given rubrics that graded a task of some section: a grade of a
-        component that uses it has values of its criteria """
+        """ Return the ids of the given rubrics that graded a task or a concept of some section: a
+        grade of a component that uses it, or an assessment of a concept of a section whose scheme
+        assesses the concepts with it, has values of its criteria """
         if not rubric_ids:
             return set()
-        return set(db.session.scalars(db.select(AssessmentComponent.rubric_id).join(TaskGrade,
+        graded = set(db.session.scalars(db.select(AssessmentComponent.rubric_id).join(TaskGrade,
             TaskGrade.component_id == AssessmentComponent.id).where(
             AssessmentComponent.rubric_id.in_(rubric_ids),
             TaskGrade.criterion_values.is_not(None)).distinct()))
+        sections = db.session.execute(db.select(AssessmentComponent.rubric_id,
+            CourseSection).join(CourseSection,
+            CourseSection.assessment_scheme_id == AssessmentComponent.scheme_id).where(
+            AssessmentComponent.kind == CONCEPTS,
+            AssessmentComponent.rubric_id.in_(rubric_ids))).all()
+        assessed = assessed_sections([section for _, section in sections])
+        return graded | { rubric_id for rubric_id, section in sections if section in assessed }
 
 class RubricCriterion(db.Model):
     """ A criterion of a rubric: its name, its description, its weight, and the scale of its
@@ -286,12 +346,26 @@ class RubricCriterion(db.Model):
     scale_id = db.Column(db.Integer, db.ForeignKey('scales.id'), nullable=False, index=True)
     scale = db.relationship(Scale)
 
+def concepts_rubric(scheme: AssessmentScheme) -> Rubric:
+    """ Return the rubric that assesses the concepts of the sections that use the scheme: the one
+    of its component of the concepts, or else the one of VygOJ """
+    concepts = scheme.concepts_component()
+    return concepts.rubric if concepts and concepts.rubric else Rubric.builtin()
+
+def assessed_sections(sections: list) -> set:
+    """ Return the given sections (CourseSection) that have assessments of concepts with values,
+    which used the rubric of the concepts of their scheme, so it cannot change anymore """
+    codes = { section: (section.course.name, section_code(section)) for section in sections }
+    assessed = ConceptAssessment.assessed_sections(set(codes.values()))
+    return { section for section, code in codes.items() if code in assessed }
+
 def available_items(model, user_id: int) -> list:
     """ Return the rubrics or the scales (model) with a name of the courses of the repos of the
-    professor of the given id, by their names, at most MAX_LISTED """
+    professor of the given id, and the one of VygOJ, by their names, at most MAX_LISTED """
     courses = db.select(RepoCourse.id).join(ProfessorRepo,
         RepoCourse.repo_id == ProfessorRepo.id).where(ProfessorRepo.user_id == user_id)
-    return db.session.scalars(db.select(model).where(model.course_id.in_(courses),
+    return db.session.scalars(db.select(model).where(
+        db.or_(model.course_id.is_(None), model.course_id.in_(courses)),
         model.name.is_not(None)).order_by(db.func.lower(model.name), model.id)
         .limit(MAX_LISTED)).all()
 

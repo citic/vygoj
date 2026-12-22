@@ -3,15 +3,13 @@
 // the base of the table of the page of the student for the professor of their section, who edits
 // it (section/student-concepts.js). The dates of the history of a concept show its earlier
 // assessments, and the last one again; the times are in the time zone of the browser (the server
-// writes them in UTC for the page without scripts), also the ones of the levels of earlier
+// writes them in UTC for the page without scripts), also the ones of the values of earlier
 // assessments that count, in the titles of their cells. The search above the table filters its
 // concepts by their name, code, or topics. The frame of the table scrolls it sideways only while it
 // is wider than the page, so its headers stick to the window
 import _ from './i18n.js';
 import { fold, searchWords, setupPageFilter } from './filter.js';
 
-// The levels of the dimensions of an assessment, in the order of the row
-export const LEVEL_FIELDS = ['explains', 'applies', 'transfers'];
 // Format of the times of the assessments, in the language of the page and the time zone of the
 // browser
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' };
@@ -21,9 +19,9 @@ export function localTime(iso) {
   return new Date(iso).toLocaleString(document.documentElement.lang, TIME_FORMAT);
 }
 
-// The title of a level of an earlier assessment that counts, with its time
+// The title of a value of an earlier assessment that counts, with its time
 export function inheritedTitle(time) {
-  return _('Level of %(time)s', { time: localTime(time) });
+  return _('Value of %(time)s', { time: localTime(time) });
 }
 
 // Shows a grade of the server, { text, level }, in the cell: its text as a percentage in the color
@@ -74,7 +72,7 @@ export default class ConceptTable {
     this.frame.toggleAttribute('data-wide', this.table.offsetWidth > this.frame.clientWidth);
   }
 
-  // Shows the times of the history of the row, and of the levels of earlier assessments that
+  // Shows the times of the history of the row, and of the values of earlier assessments that
   // count, in the time zone of the browser
   static showTimes(row) {
     row.querySelectorAll('.history option').forEach((option) => {
@@ -103,16 +101,15 @@ export default class ConceptTable {
     row.toggleAttribute('data-past', !isLatest);
   }
 
-  // Shows the levels and the notes for the student of the assessment in the cells of the row: the
-  // last one with the levels of earlier assessments that count in the dimensions that it has not
+  // Shows the values and the notes for the student of the assessment in the cells of the row: the
+  // last one with the values of earlier assessments that count in the criteria that it has not
   // recorded, in gray (data-inherited-time), as the server writes them
   show(row, assessment, isLatest) {
     const { inherited } = this.states.get(row);
-    LEVEL_FIELDS.forEach((name) => {
-      const cell = row.querySelector(`td.${name}`);
-      const level = assessment[name] ?? null;
-      const earlier = isLatest && level === null ? inherited[name] : undefined;
-      cell.textContent = String(level ?? earlier?.level ?? '');
+    row.querySelectorAll('td.criterion').forEach((cell, index) => {
+      const value = assessment.criteria[index] ?? null;
+      const earlier = isLatest && value === null ? inherited[index] : null;
+      cell.textContent = String(value ?? earlier?.value ?? '');
       if (earlier) {
         cell.dataset.inheritedTime = earlier.time;
         cell.title = inheritedTitle(earlier.time);
