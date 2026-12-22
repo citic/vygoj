@@ -1,7 +1,8 @@
 """ The concepts of the problems and pages of a course in its pages (#207): the ones that are read
 with their points, without loading the materials, the Concepts column of the contents of the
 course, whose links filter them by a concept, with the marks of the concepts that the map of the
-course lacks, only for its professor, and the links of the information panel of a problem """
+course lacks, only for its professor, and the links of the information panel of a problem; and the
+problems and pages that cover each concept in the page of a section """
 import html
 import json
 import re
@@ -11,6 +12,7 @@ import pytest
 import conftest
 import support
 from test_concept_map import MAP, commit_concepts, loaded_materials, sample_problem
+from test_courses import section_progress
 from test_page_questions import needs_asciidoctor
 from content.material_cache import MaterialCache
 from courses import concept_map
@@ -157,3 +159,39 @@ def test_links_of_the_information_panel(client, professor, course_repo):
     page = client.get('/problem/CI0112/sum/info').text
     assert CONCEPT_LINK.findall(page)[0][:2] == ('concept:addition', 'addition')
     assert 'q=concept:%22whole+numbers%22' in page
+
+def test_contents_of_each_concept_of_a_section(client, professor, course_repo):
+    """ The table of the concepts of a section has the problems that cite each concept of the map,
+    in the order and with the numbers of the course page, their URLs, and which ones are drafts,
+    in the version of the course that the section shows. The concepts out of the map have no row """
+    course_repo.commit({
+        'intro/picture/vygoj.json': json.dumps({ 'concepts': ['output', 'mutex'] }),
+        'intro/sum/vygoj.json': json.dumps({ 'concepts': ['output', 'addition'] }),
+        'intro/echo/vygoj.json': json.dumps({ 'concepts': ['mutex', 'addition'],
+            'status': 'draft' }) })
+    section_id = support.add_section(app)
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'concepts': ['cursor'] }) })
+    client.login(professor)
+    progress = section_progress(client.get(f'/section/{section_id}'), 'concepts')
+    assert { row['code']: row.get('materials') for row in progress['contents'] } == {
+        'basics': None, 'addition': ['sum', 'echo'], 'output': ['sum', 'picture'], 'files': None,
+        'cursor': [] }
+    assert progress['materials'] == {
+        'sum': { 'number': '1.1', 'title': 'Sum of two numbers', 'url': '/problem/CI0112/sum',
+            'draft': False },
+        'echo': { 'number': '1.2', 'title': 'Echo', 'url': '/problem/CI0112/echo',
+            'draft': True },
+        'picture': { 'number': '1.3', 'title': 'Picture', 'url': '/problem/CI0112/picture',
+            'draft': False } }
+
+@needs_asciidoctor
+def test_pages_that_cover_a_concept(client, professor, course_repo):
+    """ A page without questions covers the concepts that it cites too """
+    commit_concepts(course_repo)
+    section_id = support.add_section(app)
+    client.login(professor)
+    progress = section_progress(client.get(f'/section/{section_id}'), 'concepts')
+    materials = { row['code']: row['materials'] for row in progress['contents']
+        if row['type'] == 'concept' }
+    assert materials['stdout'] == ['sum', 'cursors'] and materials['printf'] == ['sum']
+    assert progress['materials']['cursors']['url'] == '/page/CI0112/cursors'

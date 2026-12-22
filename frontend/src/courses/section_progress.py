@@ -7,11 +7,12 @@ in them; the page weighs the grades of the units and of the course by the weight
 materials, as course.js does. The Concepts tab has the topics and concepts of the concept map of
 that version, in the order of its tree, and the achievement of the students in each concept
 (courses/concept_assessment.py); the page weighs the grades of the topics and of the concepts by the
-weights of the concepts, as concepts_grade() does. The Others tab has the components that the
-professor added to the assessment scheme of the section (#229), the components of their nested
-schemes inside them, and the tasks of the components of tasks, and the scores of the students in
-them (courses/task_grade.py); the page averages the best tasks that count of each component of
-tasks, and weighs the components of each scheme by their weights """
+weights of the concepts, as concepts_grade() does. It also has the problems and pages that cite
+each concept, so the professor finds the concepts that no content of the course covers. The Others
+tab has the components that the professor added to the assessment scheme of the section (#229), the
+components of their nested schemes inside them, and the tasks of the components of tasks, and the
+scores of the students in them (courses/task_grade.py); the page averages the best tasks that count
+of each component of tasks, and weighs the components of each scheme by their weights """
 
 from flask_babel import get_locale
 
@@ -21,6 +22,7 @@ from courses.concept_assessment import ConceptAssessment
 from courses.concept_map import ConceptMap, Topic
 from courses.course_controller import MATERIAL_TYPES, CourseController
 from courses.course_section import CourseSection, Enrollment, section_code
+from courses.material_points import concepts_of, drafts_of
 from courses.rubric import Rubric, concepts_rubric
 from courses.task_grade import TaskGrade
 from db import db
@@ -41,8 +43,8 @@ def section_progress(section: CourseSection) -> dict | None:
     return {
         'students': len(students),
         'exercises': exercise_progress(course, code, students),
-        'concepts': concept_progress(course.name, course.concept_map or ConceptMap(), code,
-            students, concepts_rubric(section.assessment_scheme)),
+        'concepts': concept_progress(course, code, students,
+            concepts_rubric(section.assessment_scheme)),
         'others': task_progress(section.assessment_scheme, course.name, code, students),
     }
 
@@ -61,6 +63,10 @@ def exercise_progress(course, code: str, students: list) -> dict:
     return { 'contents': graded_contents(course.contents, values),
         'students': student_rows(students, grades) }
 
+def content_title(item) -> str:
+    """ Return the title of a section, problem, or page of a course, as the course page shows it """
+    return item.title or item.folder or item.name
+
 def graded_contents(contents: list, values: dict, prefix: str = '', level: int = 3) -> list:
     """ Return the units (sections of the contents) and the problems and pages of the contents
     whose points in the values ({name: MaterialValue}) are more than 0, in the order of the course
@@ -73,8 +79,7 @@ def graded_contents(contents: list, values: dict, prefix: str = '', level: int =
     enabled = [item for item in contents if not item.type.startswith('_')]
     for index, item in enumerate(enabled, 1):
         number = f'{prefix}{index}'
-        row = { 'number': number, 'title': item.title or item.folder or item.name,
-            'type': item.type, 'level': level }
+        row = { 'number': number, 'title': content_title(item), 'type': item.type, 'level': level }
         if item.type in MATERIAL_TYPES:
             value = values.get(item.name)
             if value and value.points > 0:
@@ -85,24 +90,43 @@ def graded_contents(contents: list, values: dict, prefix: str = '', level: int =
                 rows += [row, *inner]
     return rows
 
-def concept_progress(course: str, concept_map: ConceptMap, code: str, students: list,
-        rubric: Rubric) -> dict | None:
+def concept_progress(course, code: str, students: list, rubric: Rubric) -> dict | None:
     """ Return the achievement of the students of the section of the given code in the concepts
-    of the map of the course, for the Concepts tab of its page: {contents: [...], students: [...]}
-    (concept_contents(), and student_rows() with the achievement of the concepts that have values,
+    of the map of the course, for the Concepts tab of its page: {contents: [...], materials: {...},
+    students: [...]} (concept_contents() with the materials that cite each concept, their
+    concept_materials(), and student_rows() with the achievement of the concepts that have values,
     by their code, with two decimals, with the rubric of the concepts of the section), or None if
     the map has no concepts """
+    concept_map = course.concept_map or ConceptMap()
     if not concept_map.concepts:
         return None
-    records = ConceptAssessment.of_users(course, code, [user.id for user in students])
+    cited = concepts_of(CourseController.material_values(course))
+    materials = concept_materials(course, cited)
+    records = ConceptAssessment.of_users(course.name, code, [user.id for user in students])
     grades = {}
     for user_id, concepts in records.items():
         achievements = { concept: record.achievement(rubric)
             for concept, record in concepts.items() if concept in concept_map.concepts }
         grades[user_id] = { concept: round(achievement, 2)
             for concept, achievement in achievements.items() if achievement is not None }
-    return { 'contents': concept_contents(concept_map, str(get_locale())),
+    contents = concept_contents(concept_map, str(get_locale()))
+    for row in contents:
+        if row['type'] == 'concept':
+            row['materials'] = [name for name in materials if row['code'] in cited[name]]
+    return { 'contents': contents, 'materials': materials,
         'students': student_rows(students, grades) }
+
+def concept_materials(course, cited: dict) -> dict:
+    """ Return the problems and pages of the course that cite some concept of its map, in the order
+    of the course page, from the concepts that each one cites ({name: codes}), as {name: {number,
+    title, url, draft}}: its number and title in the course page, the URL where its professor sees
+    it, and whether it is a draft, which does not cover its concepts yet, since the students do not
+    see it. Disabled ones are left out, as in the course page """
+    drafts = drafts_of(CourseController.material_values(course))
+    return { item.name: { 'number': number, 'title': content_title(item), 'url': item.build_url(),
+            'draft': item.name in drafts }
+        for number, item in CourseController.list_materials(course.contents)
+        if any(code in course.concept_map.concepts for code in cited.get(item.name, ())) }
 
 def concept_contents(concept_map: ConceptMap, language: str) -> list:
     """ Return the topics and concepts of the map in the order of its tree: each topic, its

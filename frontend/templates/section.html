@@ -102,18 +102,26 @@
     static/js/section/progress-table.js makes from data-progress (section_progress.py) in the
     orientation that the professor chooses with the button of its corner, with the total of each
     student and the average of each item, and filters with the search above it. The empty cells
-    of the concepts open a new assessment with the CSRF token of the table. Without students or
-    items, it says why there is no table (no_items) #}
+    of the concepts open a new assessment with the CSRF token of the table, and the menu above it
+    hides the column of the contents of the course that cover each concept, which the table shows
+    also without students. Else, without students or items, it says why there is no table
+    (no_items) #}
 {%- macro progress_panel(kind, caption, hint, no_items='') %}
 {%- set progress = it.progress[kind] if it.progress else none %}
 {%- if progress is none %}
             <p class="empty">{{ _('The version of the course of the section cannot be read. Pull the repository and try again.') }}</p>
-{%- elif not progress.students %}
+{%- elif not progress.students and kind != 'concepts' %}
             <p class="empty">{{ _('The section has no students yet.') }}</p>
 {%- elif not progress.contents %}
             <p class="empty">{{ no_items }}</p>
 {%- else %}
+{%-   if not progress.students %}
+            <p class="empty">{{ _('The section has no students yet.') }}</p>
+{%-   endif %}
             <form class="list_search" role="search" aria-controls="{{ kind }}_table" hidden>
+{%-   if kind == 'concepts' %}
+{{ macros.column_menu([('materials', _('Course contents'))]) }}
+{%-   endif %}
 {{- macros.search_field('', hint, url_for('get_section', section_id=it.section.id, _anchor=kind), kind) }}
             </form>
             <div class="table_frame" id="{{ kind }}_frame">

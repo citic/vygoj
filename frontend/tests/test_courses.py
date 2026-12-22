@@ -784,11 +784,13 @@ def test_section_page_shows_the_progress_of_its_students(teaching, make_user, st
         { 'id': student.id, 'username': 'ann', 'fullname': 'Ann', 'grades': { 'sum': 57.46 } }]
 
 def test_section_page_without_students(teaching):
-    """ A section without students has no table, but says why """
+    """ A section without students has no table of its exercises, but says why. The one of its
+    concepts tells the contents of the course that cover each one """
     offer(teaching)
     response = teaching.get(f'/section/{sections()[0].id}')
-    assert 'The section has no students yet.' in response.text
-    assert 'data-progress' not in response.text
+    assert response.text.count('The section has no students yet.') == 2
+    assert response.text.count('data-progress') == 1
+    assert section_progress(response, 'concepts')['students'] == []
 
 def test_settings_of_the_section_page(teaching):
     """ The form of a section posts to the Settings tab of its page, which the server selects

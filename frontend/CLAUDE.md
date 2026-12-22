@@ -170,9 +170,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `section_progress.py`: `section_progress()`, the progress of the students of a section that
     the Exercises, Concepts, and Others tabs of its page show: the units and graded materials of
     the version of the course of the section, numbered as the course page (`graded_contents()`),
-    the topics and concepts of its concept map (`concept_contents()`), or the components of tasks
-    of the tree of its assessment scheme and their tasks, inside the components that nested
-    schemes break down (`task_contents()`), and its students with their ids
+    the topics and concepts of its concept map (`concept_contents()`), with the problems and pages
+    that cover each concept (`concept_materials()`), or the components of tasks of the tree of its
+    assessment scheme and their tasks, inside the components that nested schemes break down
+    (`task_contents()`), and its students with their ids
     and grades (`exercise_progress()`), the achievement of their concepts (`concept_progress()`),
     or the scores of their tasks (`task_progress()`), which `static/js/section/progress-table.js`
     shows in a table each, the grades of the exercises as links to their reviews, and the names

@@ -603,10 +603,13 @@ def test_concepts_of_a_section(client, student_page, student, make_user):
     progress = section_progress(response, 'concepts')
     assert progress['contents'] == [
         { 'code': 'basics', 'title': 'Basics', 'type': 'topic', 'level': 1 },
-        { 'code': 'addition', 'title': 'Addition', 'type': 'concept', 'level': 2, 'weight': 1 },
-        { 'code': 'output', 'title': 'Output', 'type': 'concept', 'level': 2, 'weight': 2 },
+        { 'code': 'addition', 'title': 'Addition', 'type': 'concept', 'level': 2, 'weight': 1,
+            'materials': [] },
+        { 'code': 'output', 'title': 'Output', 'type': 'concept', 'level': 2, 'weight': 2,
+            'materials': [] },
         { 'code': 'files', 'title': 'files', 'type': 'topic', 'level': 2 },
-        { 'code': 'cursor', 'title': 'Cursor', 'type': 'concept', 'level': 3, 'weight': 1 }]
+        { 'code': 'cursor', 'title': 'Cursor', 'type': 'concept', 'level': 3, 'weight': 1,
+            'materials': [] }]
     assert progress['students'] == [
         { 'id': zoe.id, 'username': 'zoe', 'fullname': 'Albert Zoe', 'grades': {} },
         { 'id': student.id, 'username': student.username, 'fullname': student.fullname,

@@ -23,8 +23,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/table-columns.js`: `TableColumns`, the columns of a table that the user hides with the menu
   above it (`column_menu` of `macros.html`; `data-hidden-columns` and `data-shown-columns` of the
   table, for the rules of `courses.css`) and resizes, kept in `localStorage`, for the contents of a
-  course. `js/column-resizer.js` has the separators of the headers that set the widths of the
-  columns, dragged or moved with the arrow keys, shared with `js/section/progress-table.js`.
+  course, and only hides, for the concepts of a section. `js/column-resizer.js` has the separators
+  of the headers that set the widths of the columns, dragged or moved with the arrow keys, shared
+  with `js/section/progress-table.js`.
 - `js/paged-list.js`: `PagedList`, the items of a list in the page that a search filters and splits
   in pages, without asking the server (the lists of courses of the home page and their sections).
 - `js/progress.js`: grades and progress of students: their levels (`GRADE_LEVELS`, the same as
@@ -68,11 +69,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   frame while it is wider than the page; the grades of problems and pages are links to the review of
   their student, the achievements of the concepts to their rows in the pages of the students
   (`#concept=<code>`), whose empty cells draw (+) under the pointer, which opens a new assessment
-  and goes there, the scores of the tasks to their rows there (`#task=<component id>.<number>`), the
-  grade of a component averages the best tasks that count of each student, with the others crossed
-  out (`data-dropped`), or weighs the grades of the components of the scheme that breaks it down
-  (`gradeOf()`), and the names of the students are links to their pages (see "Page of a section" and
-  "Review of a student" in `design/readme.adoc`).
+  and goes there, with a column of links to the problems and pages that cover each concept, which
+  `TableColumns` hides, and the concepts without any in red after a warning, the scores of the
+  tasks to their rows there (`#task=<component id>.<number>`), the grade of a component averages
+  the best tasks that count of each student, with the others crossed out (`data-dropped`), or
+  weighs the grades of the components of the scheme that breaks it down (`gradeOf()`), and the
+  names of the students are links to their pages (see "Page of a section" and "Review of a
+  student" in `design/readme.adoc`).
   `student-concepts.js` (`EditableConceptTable`, which extends `ConceptTable` of
   `js/concept-table.js`) is the table of the concepts of the page of a student
   (`section_student.html`): its values, checked with the ones of the scale of their criterion

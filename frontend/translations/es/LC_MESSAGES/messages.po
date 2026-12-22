@@ -900,6 +900,9 @@ msgid_plural "Course %(name)s offered in sections %(numbers)s."
 msgstr[0] "Curso %(name)s ofrecido en el grupo %(numbers)s."
 msgstr[1] "Curso %(name)s ofrecido en los grupos %(numbers)s."
 
+msgid "Course contents"
+msgstr "Contenidos"
+
 msgid "Courses"
 msgstr "Cursos"
 
@@ -1754,6 +1757,11 @@ msgstr "No se encontró una detención anormal antes de este arranque."
 msgid "No changes to save"
 msgstr "No hay cambios que guardar"
 
+msgid ""
+"No content of the course covers this concept: add it to the concepts of a"
+" problem or page"
+msgstr "Ningún contenido del curso cubre este concepto: agréguelo a los conceptos de un problema o página"
+
 msgid "No course matches the search."
 msgstr "Ningún curso coincide con la búsqueda."
 
@@ -1858,6 +1866,9 @@ msgstr "A la derecha"
 
 msgid "On the top"
 msgstr "Arriba"
+
+msgid "Only drafts cover this concept, and students do not see them"
+msgstr "Solo borradores cubren este concepto, y los estudiantes no los ven"
 
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
@@ -2034,6 +2045,9 @@ msgstr "Información del problema"
 
 msgid "Problem statement"
 msgstr "Enunciado del problema"
+
+msgid "Problems and pages of the course that cover each concept"
+msgstr "Problemas y páginas del curso que cubren cada concepto"
 
 msgid "Problems of the configuration of this problem"
 msgstr "Problemas de la configuración de este problema"
@@ -4011,6 +4025,9 @@ msgstr "Ancho de las columnas"
 
 msgid "Width of the concepts"
 msgstr "Ancho de los conceptos"
+
+msgid "Width of the course contents"
+msgstr "Ancho de los contenidos"
 
 msgid "Width of the headers of the rows"
 msgstr "Ancho de los encabezados de las filas"

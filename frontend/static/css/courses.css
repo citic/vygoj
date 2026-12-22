@@ -615,6 +615,66 @@
     text-decoration: line-through;
   }
 
+  /* The concepts that no problem nor page covers for the students, after a warning, 1.5em wide
+     (WARNING_WIDTH of progress-table.js), which their headers never crop */
+  & th[data-warning] {
+    color: var(--error-text);
+  }
+
+  & .coverage_warning {
+    display: inline-block;
+    width: 1.2em;
+    font-size: 1.25em;
+    line-height: 1;
+    vertical-align: -0.2em;
+    cursor: help;
+  }
+
+  /* The problems and pages that cover each concept, separated by commas, in a column as wide as
+     --materials-width, or in a row, as wide as the columns of the concepts, whose lines wrap */
+  & .materials > ul {
+    width: var(--cell-width);
+    margin: 0;
+    padding: 0;
+    font-size: 0.9em;
+    list-style: none;
+    overflow-wrap: anywhere;
+    text-align: start;
+    white-space: normal;
+  }
+
+  & td.materials li {
+    display: inline;
+  }
+
+  & td.materials li + li::before {
+    content: ', ';
+  }
+
+  & td.materials a {
+    color: var(--label-color);
+
+    &[data-draft] {
+      color: var(--grade-borderline);
+      font-style: italic;
+    }
+  }
+
+  &[data-rows="contents"] .materials > :is(ul, .label) {
+    width: var(--materials-width);
+  }
+
+  /* The professor hides them with the menu (table-columns.js), and narrow pages while the
+     professor does not show them */
+  &[data-hidden-columns~="materials"] .materials {
+    display: none;
+  }
+
+  @container page (width <= 640px) {
+    &:not([data-shown-columns~="materials"]) .materials {
+      display: none;
+    }
+  }
 }
 
 /* The table of the concepts (concept-table.js and student-concepts.js), in the colors of the

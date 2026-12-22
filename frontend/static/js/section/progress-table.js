@@ -1,6 +1,7 @@
 import _ from '../i18n.js';
 import { columnResizer, setupResizers, tellWidth } from '../column-resizer.js';
 import { fold, searchTerms, setupPageFilter } from '../filter.js';
+import TableColumns from '../table-columns.js';
 import {
   gradeText, showGrade, someAttempted, weightedProgress,
 } from '../progress.js';
@@ -26,7 +27,8 @@ function conceptUrl(studentUrl, code) {
 // course, numbered as the course page, in its units (its sections), weighed by their weights, whose
 // grades link to the reviews of the students; and the concepts of its concept map, by their code,
 // in its topics, weighed by their weight, whose achievements link to their rows in the pages of
-// the students, and whose empty cells open a new assessment there (assess); and the components of
+// the students, whose empty cells open a new assessment there (assess), and which list the
+// problems and pages of the course that cover each one (materials); and the components of
 // tasks of its assessment scheme (#229), weighed by their weights, and their tasks, whose scores
 // link to their rows in the pages of the students, and of which only the best ones of each student
 // count (best), the others crossed out, and the components of its nested schemes inside the ones
@@ -62,6 +64,7 @@ const KINDS = {
     }),
     gradeUrl: (studentUrl, { name }) => conceptUrl(studentUrl, name),
     assess: true,
+    materials: true,
     total: _('Grade'),
     totalTitle: _('Grade of each student in the concepts: the achievement of every concept of the course, weighed by its weight'),
     averageTitle: _('Average of the students assessed in each concept'),
@@ -95,6 +98,13 @@ const MIN_CELL_WIDTH = 2;
 const MAX_WIDTH = 40;
 const DEFAULT_HEADER_WIDTH = 20;
 const DEFAULT_CELL_WIDTH = 6;
+// The smallest and the default width of the column of the materials that cover each concept, and
+// the one from which it shows their titles after their numbers, in em
+const MIN_MATERIALS_WIDTH = 4;
+const DEFAULT_MATERIALS_WIDTH = 18;
+const TITLES_WIDTH = 12;
+// Width of the warning before the label of a concept without materials, in em (courses.css)
+const WARNING_WIDTH = 1.5;
 // Room beyond its short label, in em, from which a header shows its long label, cropped if it
 // does not fit: the title of a content after its number, or the full name of a student. The
 // narrowest columns, as wide as a total or an average with its decimals, show only the short ones
@@ -115,14 +125,26 @@ function storedWidth(value) {
   return Number.isFinite(value) && value > 0 && value < 10000 ? value : undefined;
 }
 
+// The warning for the professor about a concept that the given problems and pages cite, or an empty
+// text if the students see some of them
+function coverageWarning(materials) {
+  if (materials.length === 0) {
+    return _('No content of the course covers this concept: add it to the concepts of a problem or page');
+  }
+  return materials.every(({ draft }) => draft)
+    ? _('Only drafts cover this concept, and students do not see them') : '';
+}
+
 // The items of a kind of KINDS (the contents, as section_progress.py of the server sends them: the
 // units and graded exercises of the version of the course of a section, the topics and concepts
 // of its concept map, or the components of its assessment scheme and their tasks), with their
 // depth below the items of the first level, the units that contain each one, the nearest one
 // (parent, null at the first level), the items right inside each unit (children), the items
-// inside each unit that are not units (its exercises), and, in a component, how many of its best
-// tasks count (0 for all of them)
-function readContents(contents, kind) {
+// inside each unit that are not units (its exercises), in a component, how many of its best
+// tasks count (0 for all of them), and, in a concept, the problems and pages of the course that
+// cite it, from the ones of the table by their names, and the warning for the professor when the
+// students see none of them
+function readContents(contents, kind, materials) {
   // Units that contain the current content, from the outermost one
   const open = [];
   const top = Number(contents[0]?.level);
@@ -135,6 +157,8 @@ function readContents(contents, kind) {
     const {
       key, weight, short, long, counted,
     } = kind.read(content);
+    const covering = (content.materials ?? []).filter((name) => Object.hasOwn(materials, name))
+      .map((name) => materials[name]);
     const item = {
       index,
       type: content.type,
@@ -152,6 +176,8 @@ function readContents(contents, kind) {
       children: [],
       exercises: [],
       counted: Number.isSafeInteger(counted) && counted > 0 ? counted : 0,
+      materials: covering,
+      warning: kind.materials && !unit ? coverageWarning(covering) : '',
     };
     item.parent?.children.push(item);
     if (unit) {
@@ -225,6 +251,10 @@ function headerResizer(axis, focusable) {
 // (section_student.py), as the grades of the exercises to their reviews, and the achievements of
 // the concepts to their rows in those pages, where the empty cells of the concepts open a new
 // assessment (assess()).
+// The concepts have a column more after their headers (or a row, when the students are in the rows)
+// with the problems and pages of the course that cover each one, as links to them, which the menu
+// above the table hides (table-columns.js). The headers of the concepts that none covers for the
+// students are red, after a warning.
 // The kind with more items goes in the rows, unless the professor chose the other one with the
 // button of the corner, and the headers show short labels (the number of an exercise, the code of
 // a concept, the username of a student) or long ones (with the title, the name, the full name) as
@@ -274,16 +304,21 @@ export default class ProgressTable {
   // Kind of the items of the rows, 'contents' or 'students', string
   rows;
 
-  // Widths of the headers of the rows and of the other columns that the professor chose for each
-  // kind of the rows, as { contents: { header, cell }, students: ... }, in pixels, Object
+  // Widths of the headers of the rows, of the other columns, and of the column of the materials
+  // that the professor chose for each kind of the rows, as { contents: { header, cell, materials },
+  // students: ... }, in pixels, Object
   widths = {};
 
-  // Default widths of the headers and of the cells for each kind of the rows, Object
+  // Default widths of the headers, of the cells, and of the materials for each kind of the rows,
+  // Object
   defaultWidths = {};
 
-  // The label of each header of the table, with its item, its axis ('row' or 'column'), and its
-  // short and long widths, Object[]
+  // The label of each header of the table, with its text (Text), its item, its axis ('row' or
+  // 'column'), and its short and long widths, Object[]
   labels = [];
+
+  // The links of the materials that cover the concepts, with their material, Object[]
+  materialLinks = [];
 
   // The rows of the items of the rows, HTMLTableRowElement[], and the cells of the column of each
   // item of the columns, HTMLTableCellElement[][]
@@ -300,6 +335,9 @@ export default class ProgressTable {
   // Key of localStorage with the orientation and the widths of the table of this section, string
   key;
 
+  // The columns that the menu above the table hides, TableColumns, or null without a menu
+  columns = null;
+
   constructor(table) {
     this.table = table;
     this.frame = table.parentElement;
@@ -308,8 +346,8 @@ export default class ProgressTable {
     this.kind = KINDS[kind];
     this.empty = document.getElementById(`${kind}_empty`);
     this.section = Number(table.dataset.section);
-    const { contents, students } = JSON.parse(table.dataset.progress);
-    this.contents = readContents(contents, this.kind);
+    const { contents, students, materials } = JSON.parse(table.dataset.progress);
+    this.contents = readContents(contents, this.kind, materials ?? {});
     this.students = readStudents(students);
     this.key = `section:${table.dataset.section}:${kind}`;
     this.computeGrades();
@@ -321,6 +359,11 @@ export default class ProgressTable {
   // goes back to the page, so the table starts filtered by it
   async start() {
     this.load();
+    const menu = this.form.querySelector('.column_menu');
+    if (menu) {
+      // The columns that it hides, for the rules of courses.css
+      this.columns = new TableColumns(this.table, menu, `${this.key}/columns`);
+    }
     await document.fonts.ready;
     this.render();
     this.table.addEventListener('click', ({ target }) => {
@@ -501,7 +544,11 @@ export default class ProgressTable {
     this.rows = ['contents', 'students'].includes(saved?.rows) ? saved.rows : more;
     ['contents', 'students'].forEach((rows) => {
       const widths = saved?.widths?.[rows];
-      this.widths[rows] = { header: storedWidth(widths?.header), cell: storedWidth(widths?.cell) };
+      this.widths[rows] = {
+        header: storedWidth(widths?.header),
+        cell: storedWidth(widths?.cell),
+        materials: storedWidth(widths?.materials),
+      };
     });
   }
 
@@ -538,11 +585,18 @@ export default class ProgressTable {
   render() {
     this.table.querySelectorAll(':scope > :is(thead, tbody, tfoot)').forEach((part) => part.remove());
     this.labels = [];
+    this.materialLinks = [];
     this.columnCells = this.columnItems.map(() => []);
     const contentsInRows = this.rows === 'contents';
     const head = document.createElement('thead');
     const headRow = head.insertRow();
     headRow.append(this.corner());
+    const materialsColumn = this.kind.materials && contentsInRows;
+    if (materialsColumn) {
+      const header = this.materialsHeader('column');
+      header.append(columnResizer('materials', _('Width of the course contents')));
+      headRow.append(header);
+    }
     this.columnItems.forEach((item, index) => {
       const header = this.header(item, 'column');
       header.append(headerResizer('cell', index === 0));
@@ -551,10 +605,16 @@ export default class ProgressTable {
     });
     headRow.append(this.summaryHeader(contentsInRows ? 'average' : 'total'));
     const body = document.createElement('tbody');
+    if (this.kind.materials && !contentsInRows) {
+      body.append(this.materialsRow());
+    }
     this.rowElements = this.rowItems.map((row) => {
       const element = body.insertRow();
       element.dataset.type = row.type;
       element.append(this.header(row, 'row'));
+      if (materialsColumn) {
+        element.append(this.materialsCell(row));
+      }
       this.columnItems.forEach((column, index) => {
         const cell = gradeCell(this.grade(row, column), [(row.unit || column.unit) && 'unit']);
         if (this.isDropped(row, column)) {
@@ -572,6 +632,9 @@ export default class ProgressTable {
     const foot = document.createElement('tfoot');
     const footRow = foot.insertRow();
     footRow.append(this.summaryHeader(contentsInRows ? 'total' : 'average', 'row'));
+    if (materialsColumn) {
+      footRow.append(this.materialsCell());
+    }
     this.columnItems.forEach((column, index) => {
       const cell = contentsInRows ? this.totalCell(column.index)
         : averageCell(this.averages[column.index]);
@@ -589,6 +652,66 @@ export default class ProgressTable {
     this.measure();
     this.applyWidths();
     this.filter();
+  }
+
+  // The header of the column or of the row (axis) of the materials that cover each concept. The
+  // one of the row counts in the width of the headers of the rows, as the ones of the students
+  materialsHeader(axis) {
+    const header = document.createElement('th');
+    header.scope = axis === 'row' ? 'row' : 'col';
+    header.className = 'materials';
+    header.title = _('Problems and pages of the course that cover each concept');
+    const label = document.createElement('span');
+    label.className = 'label';
+    label.textContent = _('Course contents');
+    header.append(label);
+    if (axis === 'row') {
+      const item = { short: label.textContent, long: label.textContent };
+      this.labels.push({
+        span: label, text: label.firstChild, item, axis,
+      });
+    }
+    return header;
+  }
+
+  // The cell with the problems and pages that cover the concept of the item, if any, as links to
+  // them, which fitLabels() names with their numbers or also with their titles. The ones that
+  // are drafts have a mark
+  materialsCell(item = null) {
+    const cell = document.createElement('td');
+    cell.className = 'materials';
+    if (item?.materials.length) {
+      const list = document.createElement('ul');
+      item.materials.forEach((material) => {
+        const link = document.createElement('a');
+        link.href = material.url;
+        link.title = `${material.number} ${material.title}`;
+        if (material.draft) {
+          link.dataset.draft = '';
+          link.title += ` (${_('Draft')})`;
+        }
+        this.materialLinks.push({ link, material });
+        const element = document.createElement('li');
+        element.append(link);
+        list.append(element);
+      });
+      cell.append(list);
+    }
+    return cell;
+  }
+
+  // The row of the materials that cover the concepts of the columns
+  materialsRow() {
+    const row = document.createElement('tr');
+    row.className = 'materials';
+    row.append(this.materialsHeader('row'));
+    this.columnItems.forEach((item, index) => {
+      const cell = this.materialsCell(item);
+      row.append(cell);
+      this.columnCells[index].push(cell);
+    });
+    row.append(document.createElement('td'));
+    return row;
   }
 
   // The header of the totals of the students (Progress of the exercises, Grade of the concepts) or
@@ -624,7 +747,8 @@ export default class ProgressTable {
   }
 
   // The header of the item in a row or in a column, with its label, which fitLabels() makes short
-  // or long, and its whole text in its title. The label of a student is a link to their page
+  // or long, and its whole text in its title. The label of a student is a link to their page, and
+  // the one of a concept that the students find in no material starts with a warning
   header(item, axis) {
     const header = document.createElement('th');
     header.scope = axis === 'row' ? 'row' : 'col';
@@ -643,9 +767,22 @@ export default class ProgressTable {
       label.href = url;
     }
     label.className = 'label';
-    label.textContent = item.long;
+    if (item.warning) {
+      header.dataset.warning = '';
+      header.title = `${item.title}\n${item.warning}`;
+      const icon = document.createElement('span');
+      icon.className = 'coverage_warning material-symbols-outlined';
+      icon.role = 'img';
+      icon.ariaLabel = item.warning;
+      icon.textContent = 'warning';
+      label.append(icon);
+    }
+    const text = document.createTextNode(item.long);
+    label.append(text);
     header.append(label);
-    this.labels.push({ span: label, item, axis });
+    this.labels.push({
+      span: label, text, item, axis,
+    });
     return header;
   }
 
@@ -668,7 +805,8 @@ export default class ProgressTable {
     this.labels.forEach((label) => {
       const style = window.getComputedStyle(label.span);
       context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      const padding = parseFloat(style.paddingInlineStart) || 0;
+      const padding = (parseFloat(style.paddingInlineStart) || 0)
+        + (label.item.warning ? WARNING_WIDTH * this.em : 0);
       Object.assign(label, {
         short: padding + context.measureText(label.item.short).width,
         long: padding + context.measureText(label.item.long).width,
@@ -682,27 +820,31 @@ export default class ProgressTable {
     this.defaultWidths[this.rows] = {
       header: this.bounded('header', Math.min(header, DEFAULT_HEADER_WIDTH * this.em)),
       cell: this.bounded('cell', Math.min(cell, DEFAULT_CELL_WIDTH * this.em)),
+      materials: this.bounded('materials', DEFAULT_MATERIALS_WIDTH * this.em),
     };
   }
 
-  // The width of the headers of the rows or of the cells (axis), in pixels, within its bounds:
-  // the cells are never narrower than their widest grade, so the labels of their headers take
-  // the width that their columns have
+  // The width of the headers of the rows, of the cells, or of the materials (axis), in pixels,
+  // within its bounds: the cells are never narrower than their widest grade, so the labels of
+  // their headers take the width that their columns have
   bounded(axis, width) {
-    const min = axis === 'header' ? MIN_HEADER_WIDTH * this.em
-      : Math.max(MIN_CELL_WIDTH * this.em, Math.ceil(this.gradeWidth));
+    const min = {
+      header: MIN_HEADER_WIDTH * this.em,
+      cell: Math.max(MIN_CELL_WIDTH * this.em, Math.ceil(this.gradeWidth)),
+      materials: MIN_MATERIALS_WIDTH * this.em,
+    }[axis];
     return Math.round(Math.min(Math.max(width, min), MAX_WIDTH * this.em));
   }
 
-  // The width of the headers of the rows or of the cells (axis) of the current orientation: the
-  // one that the professor chose, or else the default one, in pixels
+  // The width of the headers of the rows, of the cells, or of the materials (axis) of the current
+  // orientation: the one that the professor chose, or else the default one, in pixels
   width(axis) {
     return this.bounded(axis, this.widths[this.rows][axis] ?? this.defaultWidths[this.rows][axis]);
   }
 
   // Sets the widths of the columns, tells them to assistive technologies, and fits the labels
   applyWidths() {
-    ['header', 'cell'].forEach((axis) => {
+    ['header', 'cell', 'materials'].forEach((axis) => {
       const width = this.width(axis);
       this.table.style.setProperty(`--${axis}-width`, `${width}px`);
       const min = this.bounded(axis, 0);
@@ -712,7 +854,8 @@ export default class ProgressTable {
   }
 
   // Shows the long label of each header if it fits, or if the header has room for more than its
-  // short one, or else the short one. Both are cropped where the header ends
+  // short one, or else the short one. Both are cropped where the header ends. The materials show
+  // their titles after their numbers if their column, or the one of their concept, has room
   fitLabels() {
     const widths = { row: this.width('header'), column: this.width('cell') };
     const room = LONG_LABEL_ROOM * this.em;
@@ -721,13 +864,18 @@ export default class ProgressTable {
       // A pixel more, for the rounding of the measures
       const long = width + 1 >= label.long || width >= label.short + room;
       const text = long ? label.item.long : label.item.short;
-      if (label.span.textContent !== text) {
-        label.span.textContent = text;
+      if (label.text.data !== text) {
+        label.text.data = text;
       }
+    });
+    const titles = this.width(this.rows === 'contents' ? 'materials' : 'cell')
+      >= TITLES_WIDTH * this.em;
+    this.materialLinks.forEach(({ link, material: { number, title } }) => {
+      link.textContent = titles ? `${number} ${title}` : number;
     });
   }
 
-  // Sets the width of the headers of the rows or of the cells (axis)
+  // Sets the width of the headers of the rows, of the cells, or of the materials (axis)
   resize(axis, width) {
     this.widths[this.rows][axis] = this.bounded(axis, width);
     this.applyWidths();
@@ -748,7 +896,8 @@ export default class ProgressTable {
   // concepts and topics), and a word without a field in both, and
   // filters each kind where it is found (several students may match, e.g. two named Ana, and more
   // words narrow them). A unit that matches shows its contents, and a content shows the units that
-  // contain it. The totals and averages stay the ones of the whole section
+  // contain it. The totals and averages stay the ones of the whole section, which may have no
+  // students yet
   filter() {
     const terms = searchTerms(this.form, ['student', this.kind.field]);
     this.form.querySelector('.clear').hidden = terms.length === 0;
@@ -783,7 +932,7 @@ export default class ProgressTable {
     this.columnItems.forEach((item, index) => {
       this.columnCells[index].forEach((cell) => { cell.hidden = !item.shown; });
     });
-    found &&= this.students.some((student) => student.shown)
+    found &&= (this.students.length === 0 || this.students.some((student) => student.shown))
       && this.contents.some((content) => content.shown);
     this.frame.hidden = !found;
     this.empty.hidden = found;
