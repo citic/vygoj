@@ -21,8 +21,8 @@ function conceptUrl(studentUrl, code) {
 }
 
 // Kinds of the items of the tables of the page of a section besides its students
-// (section_progress.py), by the data-kind of their table: the activities of its version of the
-// course, numbered as the course page, in its units (its sections), weighed by their points, whose
+// (section_progress.py), by the data-kind of their table: the exercises of its version of the
+// course, numbered as the course page, in its units (its sections), weighed by their weights, whose
 // grades link to the reviews of the students; and the concepts of its concept map, by their code,
 // in its topics, weighed by their weight, whose achievements link to their rows in the pages of
 // the students, and whose empty cells open a new assessment there (assess); and the components of
@@ -30,34 +30,34 @@ function conceptUrl(studentUrl, code) {
 // link to their rows in the pages of the students, and of which only the best ones of each student
 // count (best), the others crossed out, and the components of its nested schemes inside the ones
 // that they break down, whose grades weigh them by their weights. Each kind has the field that a
-// word of the search names before a colon to filter only its items (e.g. activity:2.3,
+// word of the search names before a colon to filter only its items (e.g. exercise:2.3,
 // concept:loop, or task:3.2), as
-// student does for the students, the type of its units, the key, points, labels, and number of
+// student does for the students, the type of its units, the key, weight, labels, and number of
 // best items that count of each item (read()), the URL of the link of the grade of a student in an
 // item that is not a unit (gradeUrl(), null for none), and the texts of the summary headers and of
 // the button that transposes the table
 const KINDS = {
-  activities: {
-    field: 'activity',
+  exercises: {
+    field: 'exercise',
     unitType: 'section',
     read: ({
-      number, title, name, points,
+      number, title, name, weight,
     }) => ({
-      key: name, points, short: String(number), long: `${number} ${title}`,
+      key: name, weight, short: String(number), long: `${number} ${title}`,
     }),
     gradeUrl: (studentUrl, { type, name }) => (REVIEWED_TYPES.includes(type)
       ? `${studentUrl}/${type}/${encodeURIComponent(name)}` : null),
     assess: false,
     total: _('Progress'),
-    totalTitle: _('Progress of each student in the course: the points earned of all the points of its activities'),
-    averageTitle: _('Average of the students who attempted each activity'),
-    itemsInRows: _('Show the activities in the rows'),
+    totalTitle: _('Progress of each student in the course: the average of its exercises, weighed by the weight or the points of each one'),
+    averageTitle: _('Average of the students who attempted each exercise'),
+    itemsInRows: _('Show the exercises in the rows'),
   },
   concepts: {
     field: 'concept',
     unitType: 'topic',
     read: ({ code, title, weight }) => ({
-      key: code, points: weight, short: String(code), long: String(title || code),
+      key: code, weight, short: String(code), long: String(title || code),
     }),
     gradeUrl: (studentUrl, { name }) => conceptUrl(studentUrl, name),
     assess: true,
@@ -73,7 +73,7 @@ const KINDS = {
       type, number, title, name, weight, counted,
     }) => ({
       key: name,
-      points: type === 'component' ? weight : 1,
+      weight: type === 'component' ? weight : 1,
       short: String(number),
       long: `${number} ${title}`,
       counted,
@@ -126,11 +126,11 @@ function splitField(word, fields) {
 }
 
 // The items of a kind of KINDS (the contents, as section_progress.py of the server sends them: the
-// units and graded activities of the version of the course of a section, the topics and concepts
+// units and graded exercises of the version of the course of a section, the topics and concepts
 // of its concept map, or the components of its assessment scheme and their tasks), with their
 // depth below the items of the first level, the units that contain each one, the nearest one
 // (parent, null at the first level), the items right inside each unit (children), the items
-// inside each unit that are not units (its activities), and, in a component, how many of its best
+// inside each unit that are not units (its exercises), and, in a component, how many of its best
 // tasks count (0 for all of them)
 function readContents(contents, kind) {
   // Units that contain the current content, from the outermost one
@@ -143,7 +143,7 @@ function readContents(contents, kind) {
     }
     const unit = content.type === kind.unitType;
     const {
-      key, points, short, long, counted,
+      key, weight, short, long, counted,
     } = kind.read(content);
     const item = {
       index,
@@ -152,7 +152,7 @@ function readContents(contents, kind) {
       level,
       depth: Math.max(level - top, 0) || 0,
       name: key,
-      points: Number(points ?? 0),
+      weight: Number(weight ?? 0),
       short,
       long,
       title: long,
@@ -160,14 +160,14 @@ function readContents(contents, kind) {
       units: [...open],
       parent: open.at(-1) ?? null,
       children: [],
-      activities: [],
+      exercises: [],
       counted: Number.isSafeInteger(counted) && counted > 0 ? counted : 0,
     };
     item.parent?.children.push(item);
     if (unit) {
       open.push(item);
     } else {
-      open.forEach((parent) => parent.activities.push(item));
+      open.forEach((parent) => parent.exercises.push(item));
     }
     return item;
   });
@@ -224,27 +224,27 @@ function columnResizer(axis, focusable) {
 }
 
 // The progress of the students of a section in a tab of its page (section.html): a table of the
-// items of a kind of KINDS (its contents: the units and graded activities of the version of the
-// course of the section, in the Activities tab, the topics and concepts of its concept map, in
+// items of a kind of KINDS (its contents: the units and graded exercises of the version of the
+// course of the section, in the Exercises tab, the topics and concepts of its concept map, in
 // the Concepts tab, or the components of tasks of its assessment scheme and their tasks, in the
 // Others tab) and of its students, whose cells are their grades (the achievement of a concept, the
 // score of a task), empty for the items that a student has not attempted (or a concept without
 // levels, a task without score), and for the units where they attempted none. The grade of a unit
-// weighs the grades of its items by their points (the weights of the concepts), as the course page
-// does, and the one of a component averages the best tasks that count of the student, a task
-// without score counting 0, with the others crossed out (data-dropped), as task_grade.py does. The
-// total of each student weighs them too: the points that they earned of all the points of the
-// activities, the grade of their concepts, or the grades of the components weighed by their
-// weights, in the last row or column, a gray 0 for the ones who attempted nothing. The
-// average of each item, in the other one, is the one of the students who attempted it, as the
-// average of the totals in the corner where both meet, without the students who attempted
-// nothing. The totals and averages have two decimals. The last row has the color of the headers
-// (courses.css). Every grade takes the color of its level (progress.js), and the names of the
-// students link to their pages in the section (section_student.py), as the grades of the
-// activities to their reviews, and the achievements of the concepts to their rows in those pages,
-// where the empty cells of the concepts open a new assessment (assess()).
+// weighs the grades of its items by their weights (the exercises, their points by default), as the
+// course page does, and the one of a component averages the best tasks that count of the student, a
+// task without score counting 0, with the others crossed out (data-dropped), as task_grade.py does.
+// The total of each student weighs them too: the progress in the exercises, the grade of their
+// concepts, or the grades of the components weighed by their weights, in the last row or column, a
+// gray 0 for the ones who attempted nothing. The average of each item, in the other one, is the one
+// of the students who attempted it, as the average of the totals in the corner where both meet,
+// without the students who attempted nothing. The totals and averages have two decimals. The last
+// row has the color of the headers (courses.css). Every grade takes the color of its level
+// (progress.js), and the names of the students link to their pages in the section
+// (section_student.py), as the grades of the exercises to their reviews, and the achievements of
+// the concepts to their rows in those pages, where the empty cells of the concepts open a new
+// assessment (assess()).
 // The kind with more items goes in the rows, unless the professor chose the other one with the
-// button of the corner, and the headers show short labels (the number of an activity, the code of
+// button of the corner, and the headers show short labels (the number of an exercise, the code of
 // a concept, the username of a student) or long ones (with the title, the name, the full name) as
 // their width lets, which the professor drags at their edges, cropped without marks. The
 // orientation and the widths of each one are kept in localStorage, by section and table. The
@@ -268,7 +268,7 @@ export default class ProgressTable {
 
   section;
 
-  // Units and activities (or topics and concepts), and students, as items of the rows or columns,
+  // Units and exercises (or topics and concepts), and students, as items of the rows or columns,
   // Object[]
   contents;
 
@@ -277,7 +277,7 @@ export default class ProgressTable {
   // Grade of each student in each content, null if they have none, as grades[content][student],
   // whether it does not count, since the best tasks of its component count, dropped[content]
   // [student], their total progress in the course, totals[student], whether they attempted some
-  // activity, attempted[student], and the average of each content, averages[content], null if no
+  // exercise, attempted[student], and the average of each content, averages[content], null if no
   // student attempted it, number[][], boolean[][], number[], boolean[], and number[]
   grades;
 
@@ -322,7 +322,7 @@ export default class ProgressTable {
     this.table = table;
     this.frame = table.parentElement;
     this.form = document.querySelector(`form[aria-controls="${table.id}"]`);
-    const kind = Object.hasOwn(KINDS, table.dataset.kind) ? table.dataset.kind : 'activities';
+    const kind = Object.hasOwn(KINDS, table.dataset.kind) ? table.dataset.kind : 'exercises';
     this.kind = KINDS[kind];
     this.empty = document.getElementById(`${kind}_empty`);
     this.section = Number(table.dataset.section);
@@ -366,7 +366,7 @@ export default class ProgressTable {
   }
 
   // Computes the grades of every student in every content, the ones that do not count, their
-  // totals, whether they attempted something, and the averages. The totals weigh the activities,
+  // totals, whether they attempted something, and the averages. The totals weigh the exercises,
   // or the units of the first level of a kind whose units count the best of their items (the
   // components of the scheme)
   computeGrades() {
@@ -378,15 +378,15 @@ export default class ProgressTable {
       this.gradeOf(content, student);
     }));
     const materials = (student) => summed.map((item) => ({
-      grade: this.grades[item.index][student.index], points: item.points,
+      grade: this.grades[item.index][student.index], weight: item.weight,
     }));
     this.totals = this.students.map((student) => weightedProgress(materials(student)));
     this.attempted = this.students.map((student) => someAttempted(materials(student)));
     this.averages = this.grades.map((row) => average(row));
   }
 
-  // Returns the grade of the student in the content, computed once: their grade in an activity,
-  // the progress weighed by the points of the activities of a unit, or, in a component of a scheme
+  // Returns the grade of the student in the content, computed once: their grade in an exercise,
+  // the progress weighed by the weights of the exercises of a unit, or, in a component of a scheme
   // (a unit with units inside, of a kind that counts the best items), its components weighed by
   // their weights. A unit where the student attempted nothing has no grade, and the others count
   // as 0
@@ -395,18 +395,18 @@ export default class ProgressTable {
     if (known !== undefined) {
       return known;
     }
-    const grade = (activity) => (Object.hasOwn(student.grades, activity.name)
-      ? Number(student.grades[activity.name]) : null);
+    const grade = (exercise) => (Object.hasOwn(student.grades, exercise.name)
+      ? Number(student.grades[exercise.name]) : null);
     let value = null;
     if (!content.unit) {
       value = grade(content);
     } else if (this.kind.best && content.children.some((child) => child.unit)) {
       const parts = content.children.filter((child) => child.unit)
-        .map((child) => ({ grade: this.gradeOf(child, student), points: child.points }));
+        .map((child) => ({ grade: this.gradeOf(child, student), weight: child.weight }));
       value = someAttempted(parts) ? weightedProgress(parts) : null;
     } else {
-      const materials = content.activities
-        .map((activity) => ({ grade: grade(activity), points: activity.points }));
+      const materials = content.exercises
+        .map((exercise) => ({ grade: grade(exercise), weight: exercise.weight }));
       if (someAttempted(materials)) {
         value = weightedProgress(this.kind.best ? this.keepBest(content, student, materials)
           : materials);
@@ -424,7 +424,7 @@ export default class ProgressTable {
       .sort((one, other) => (other.grade ?? 0) - (one.grade ?? 0));
     const kept = ranked.slice(0, component.counted || ranked.length);
     ranked.slice(kept.length).forEach(({ position }) => {
-      this.dropped[component.activities[position].index][student.index] = true;
+      this.dropped[component.exercises[position].index][student.index] = true;
     });
     return kept;
   }
@@ -444,9 +444,9 @@ export default class ProgressTable {
   }
 
   // Makes the grade of a student in an item, in the cell of the row and column, a link: to the
-  // review of an activity for the student, where the professor sees their solution or answers, or
+  // review of an exercise for the student, where the professor sees their solution or answers, or
   // to the row of a concept in the page of the student. The empty cell of a concept gets the
-  // button that assesses it (assessButton()). Units, and activities that the student has not
+  // button that assesses it (assessButton()). Units, and exercises that the student has not
   // attempted (empty cells), have no link
   linkCell(cell, row, column) {
     const [content, student] = this.rows === 'contents' ? [row, column] : [column, row];
@@ -606,7 +606,7 @@ export default class ProgressTable {
     this.filter();
   }
 
-  // The header of the totals of the students (Progress of the activities, Grade of the concepts) or
+  // The header of the totals of the students (Progress of the exercises, Grade of the concepts) or
   // of the averages of the items (Average), in the last column or in the last row
   summaryHeader(summary, axis = 'column') {
     const header = document.createElement('th');
@@ -809,8 +809,8 @@ export default class ProgressTable {
   }
 
   // Shows only the students and contents that contain the words of the search, ignoring case and
-  // accents: student:ana looks only in the usernames and full names of the students, activity:2.3
-  // only in the numbers and titles of the activities (concept:loop in the codes and names of the
+  // accents: student:ana looks only in the usernames and full names of the students, exercise:2.3
+  // only in the numbers and titles of the exercises (concept:loop in the codes and names of the
   // concepts and topics), and a word without a field in both, and
   // filters each kind where it is found (several students may match, e.g. two named Ana, and more
   // words narrow them). A unit that matches shows its contents, and a content shows the units that

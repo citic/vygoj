@@ -71,7 +71,7 @@ def test_invalid_fields_of_a_task_grade(body):
 def add_component(section_id: int, name: str = 'Quizzes', task_count: int = 4,
         counted: int | None = 3, weight: int = 20) -> int:
     """ Add a component of tasks to the assessment scheme of the section, after the ones of the
-    catalog, which weigh what is left (30% the activities). Return its id """
+    catalog, which weigh what is left (30% the exercises). Return its id """
     with app.app_context():
         scheme = db.session.get(CourseSection, section_id).assessment_scheme
         values = scheme.values()
@@ -279,7 +279,7 @@ def scheme_form(component_id: int, name: str = 'Quizzes', task_count=4, counted=
 
 def apply_row(client, section_id: int, row: dict = None, **fields):
     """ Send the form of the scheme of the section with the given row of the component of tasks,
-    or without it, the activities weighing 30% and the concepts what is left """
+    or without it, the exercises weighing 30% and the concepts what is left """
     weight = int(row['components-2-weight']) if row else 0
     return apply_assessment(client, section_id, *([row] if row else []),
         **{ 'components-0-weight': '30', 'components-1-weight': str(70 - weight), **fields })

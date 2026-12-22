@@ -302,7 +302,7 @@
 /* Page of a section for its professor (section.html): its code, the number of its students, and
    the version of the course below its title, with the button that updates the section at the right
    of the version when the repo has a newer one, and its tabs, the progress of its students in the
-   activities and in the concepts, its form (.section_form, Settings), and the form of its
+   exercises and in the concepts, its form (.section_form, Settings), and the form of its
    assessment schemes (.assessment_form, Assessment) */
 .section_page {
   & > :is(.section_code, .student_count, .version) {
@@ -338,7 +338,7 @@
   }
 }
 
-/* Progress of the students of a section in its activities, concepts, or tasks, each one in its tab:
+/* Progress of the students of a section in its exercises, concepts, or tasks, each one in its tab:
    the search at the right above the table, and the table in a frame as the cards, as high and wide
    as the table, up to the width of the page: the page scrolls it, while its headers and totals
    stay in the window. The frame crops the
@@ -375,7 +375,7 @@
   }
 }
 
-/* Table of the progress of the students of a section in its activities, concepts, or tasks
+/* Table of the progress of the students of a section in its exercises, concepts, or tasks
    (progress-table.js), in the colors of the tables of data (site.css): the headers of the columns
    and the last row, the totals of the students or the averages of the items, on
    the background of the headers, where the colors of the levels of the grades keep their
@@ -503,7 +503,7 @@
     font-weight: 600;
   }
 
-  /* The grades of the activities link to the reviews of the students, and the names of the
+  /* The grades of the exercises link to the reviews of the students, and the names of the
      students to their pages (progress-table.js), in the colors of their levels or headers, as wide
      as their cells, and underlined under the pointer */
   & :is(th, td) > :any-link {
@@ -1480,15 +1480,15 @@
     vertical-align: -0.2em;
   }
 
-  /* Deadline, points, and progress columns take only the width of their contents */
-  & :is(.deadline, .points, .progress) {
+  /* Deadline, points, weight, and progress columns take only the width of their contents */
+  & :is(.deadline, .points, .weight, .progress) {
     width: 1%;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
   }
 
-  /* Points are numbers, aligned by their units, under their title */
-  & .points {
+  /* Points and weights are numbers, aligned by their units, under their titles */
+  & :is(.points, .weight) {
     text-align: end;
   }
 
@@ -1560,8 +1560,9 @@
       float: none;
     }
 
-    /* The deadline column is still empty, so it gives its room to the contents */
-    & .deadline {
+    /* The deadline column is still empty, and the weights are the least used one, so they give
+       their room to the contents */
+    & :is(.deadline, .weight) {
       display: none;
     }
   }
@@ -2028,7 +2029,7 @@
     }
 
     & tbody > tr > th.number,
-    & tbody > tr:is([data-kind="activities"], [data-kind="concepts"]) > td:is(.task_count, .name),
+    & tbody > tr:is([data-kind="exercises"], [data-kind="concepts"]) > td:is(.task_count, .name),
     & tbody > tr[data-kind="scheme"] > td.task_count {
       padding-top: calc(0.375rem + 8px);
     }

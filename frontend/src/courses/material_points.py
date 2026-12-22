@@ -1,12 +1,15 @@
-""" Points of the materials of a course, problems and pages, which the course page shows and
-weighs the grades with: the sum of the points of the test cases of each problem
-(ProblemLoader.points()), and of the banks of questions of each page. Problems are counted
+""" Points and weights of the materials of a course, problems and pages, the exercises of the
+grade. The course page shows the points: the sum of the points of the test cases of each problem
+(ProblemLoader.points_and_weight()), and of the banks of questions of each page. The weights weigh
+the grades in the progress of the units and of the course: the weight that the catalog of the
+course or the configuration file of the problem gives, or else its points. Problems are counted
 without loading them, with the files of the version of the course read at once for all of them
 (ProblemLoader.points_tree()); pages are loaded (PageLoader.load()). They are found once for
 each version of a course in each worker, and kept while the cache of courses keeps that version
 (see "Grades and progress" in design/readme.adoc) """
 import logging
 import threading
+import typing
 import weakref
 
 import vyg
@@ -17,11 +20,18 @@ from repos.git_tree import GitTree
 
 logger = logging.getLogger(__name__)
 
-# Points of the materials of each loaded course, as {course: {material name: points}}. A course
-# that the cache of courses drops loses its points too
-_course_points = weakref.WeakKeyDictionary()
-# The threads of a gunicorn worker share the points of the courses
-_points_lock = threading.Lock()
+class MaterialValue(typing.NamedTuple):
+    """ What a problem or page is worth in its course """
+    # The points that students may earn in it
+    points: int | float
+    # What its grade weighs in the grade of the exercises, never negative
+    weight: int | float
+
+# Values of the materials of each loaded course, as {course: {material name: MaterialValue}}. A
+# course that the cache of courses drops loses its values too
+_course_values = weakref.WeakKeyDictionary()
+# The threads of a gunicorn worker share the values of the courses
+_values_lock = threading.Lock()
 
 # Levels of the grades and progress of students, from the highest, with the lowest grade of each
 # one (a percentage): complete from 100, passed from 67.5, borderline from 57.5 (e.g. a makeup
@@ -33,23 +43,34 @@ GRADE_LEVELS = { 'complete': 100, 'passed': 67.5, 'borderline': 57.5, 'failed': 
 # UNATTEMPTED of static/js/progress.js
 UNATTEMPTED = 'unattempted'
 
-def course_points(course: vyg.Course, materials: list) -> dict:
-    """ Return the points of the given problems and pages of the course, as {name: points} """
-    with _points_lock:
-        known = _course_points.get(course, {})
+def course_values(course: vyg.Course, materials: list) -> dict:
+    """ Return the values of the given problems and pages of the course, as {name:
+    MaterialValue} """
+    with _values_lock:
+        known = _course_values.get(course, {})
     missing = [material for material in materials if material.name not in known]
     if missing:
         # Found without the lock, so a slow repo does not stop the other courses. Two threads may
-        # find the same points, which are equal
-        found = find_points(course, missing)
-        with _points_lock:
-            known = { **_course_points.get(course, {}), **found }
-            _course_points[course] = known
+        # find the same values, which are equal
+        found = find_values(course, missing)
+        with _values_lock:
+            known = { **_course_values.get(course, {}), **found }
+            _course_values[course] = known
     return { material.name: known[material.name] for material in materials }
 
-def find_points(course: vyg.Course, materials: list) -> dict:
-    """ Return the points of the given problems and pages of the course, as {name: points}. The
-    problems are counted with the files of the version of the course read at once for all of
+def points_of(values: dict) -> dict:
+    """ Return the points of the materials of the values ({name: MaterialValue}) as {name:
+    points} """
+    return { name: value.points for name, value in values.items() }
+
+def weights_of(values: dict) -> dict:
+    """ Return what the materials of the values ({name: MaterialValue}) weigh in the grade of the
+    exercises, as {name: weight} """
+    return { name: value.weight for name, value in values.items() }
+
+def find_values(course: vyg.Course, materials: list) -> dict:
+    """ Return the values of the given problems and pages of the course, as {name: MaterialValue}.
+    The problems are counted with the files of the version of the course read at once for all of
     them; if they cannot be read at once, each problem reads its own """
     problems = [material for material in materials if isinstance(material, vyg.Problem)]
     tree = None
@@ -58,28 +79,37 @@ def find_points(course: vyg.Course, materials: list) -> dict:
             tree = ProblemLoader.points_tree(course, problems)
         except (GitError, ValueError):
             logger.exception('course %s: could not list the folders of its problems', course.name)
-    return { material.name: problem_points(material, tree) if isinstance(material, vyg.Problem)
-        else page_points(material) for material in materials }
+    return { material.name: problem_value(material, tree) if isinstance(material, vyg.Problem)
+        else page_value(material) for material in materials }
 
-def problem_points(problem: vyg.Problem, tree: GitTree = None) -> int | float:
-    """ Return the points of a problem of a course (normal_points()), counted with the given
-    files of the version of its course, or else with new ones, or 0 with a warning in the log if
-    its folder cannot be read """
+def material_value(points: int | float, weight: int | float | None) -> MaterialValue:
+    """ Return the value of a material with the given points (normal_points()) and weight: without
+    weight (None), it weighs its points, and without points, e.g. a problem without test cases or a
+    page without questions, it has nothing to grade, so it weighs nothing """
+    points = normal_points(points)
+    if points <= 0:
+        return MaterialValue(points, 0)
+    return MaterialValue(points, points if weight is None else weight)
+
+def problem_value(problem: vyg.Problem, tree: GitTree = None) -> MaterialValue:
+    """ Return the value of a problem of a course, counted with the given files of the version of
+    its course, or else with new ones, or one of 0 with a warning in the log if its folder cannot
+    be read """
     try:
-        return normal_points(ProblemLoader.points(problem, tree))
+        return material_value(*ProblemLoader.points_and_weight(problem, tree))
     except (GitError, ValueError):
         logger.exception('problem %s: could not count its points', problem.name)
-        return 0
+        return MaterialValue(0, 0)
 
-def page_points(page: vyg.Page) -> int | float:
-    """ Return the points of a page of a course, the ones of its banks of questions
-    (normal_points()), or 0 with a warning in the log if its file cannot be read. Its file is
+def page_value(page: vyg.Page) -> MaterialValue:
+    """ Return the value of a page of a course, with the points of its banks of questions, or one
+    of 0 with a warning in the log if its file cannot be read. Its file is
     converted, unless a worker loaded it before """
     try:
-        return normal_points(PageLoader.load(page).calculate_total_points())
+        return material_value(PageLoader.load(page).calculate_total_points(), page.weight)
     except GitError:
         logger.exception('page %s: could not count its points', page.name)
-        return 0
+        return MaterialValue(0, 0)
 
 def normal_points(points: int | float) -> int | float:
     """ Return the points with two decimals at most, as an integer if they are one (3, not
@@ -88,12 +118,12 @@ def normal_points(points: int | float) -> int | float:
     return int(points) if float(points).is_integer() else points
 
 def total_points(points: dict) -> int | float:
-    """ Return the sum of the points ({name: points}) of the materials that weigh something """
+    """ Return the sum of the points ({name: points}) of the materials that have some """
     return normal_points(sum(value for value in points.values() if value > 0))
 
 def earned_points(grades: dict, points: dict) -> int | float:
     """ Return the points that the given grades ({name: percentage}) earned in the materials of
-    the given points ({name: points}) that weigh something (normal_points()) """
+    the given points ({name: points}) that have some (normal_points()) """
     return normal_points(sum(grades.get(name, 0) * value / 100
         for name, value in points.items() if value > 0))
 
@@ -105,19 +135,18 @@ def grade_level(grade: float, attempted: bool = True) -> str:
         return UNATTEMPTED
     return next((level for level, lowest in GRADE_LEVELS.items() if grade >= lowest), 'failed')
 
-def some_attempted(grades: dict, points: dict) -> bool:
+def some_attempted(grades: dict, weights: dict) -> bool:
     """ Return whether the given grades ({name: percentage}) have one of a material of the given
-    points ({name: points}) that weighs something: every run of a problem with points and every
+    weights ({name: weight}) that weighs something: every run of a problem with points and every
     answer of a page with questions stores a grade, also 0, so the student attempted it """
-    return any(name in grades for name, value in points.items() if value > 0)
+    return any(name in grades for name, weight in weights.items() if weight > 0)
 
-def weighted_progress(grades: dict, points: dict) -> float | None:
-    """ Return the progress in the materials of the given points ({name: points}) with the given
-    grades ({name: percentage}): the percentage of their points that the grades earned, or None if
-    their points do not sum more than 0. Materials whose points are not more than 0 weigh nothing,
-    and materials without a grade count as 0. course.js computes the same for the course page """
-    weights = { name: value for name, value in points.items() if value > 0 }
+def weighted_progress(grades: dict, weights: dict) -> float | None:
+    """ Return the progress in the materials of the given weights ({name: weight}) with the given
+    grades ({name: percentage}): the average of the grades weighed by them, or None if nothing
+    weighs. Materials without a grade count as 0. course.js computes the same for the course
+    page """
     total = sum(weights.values())
     if not total:
         return None
-    return sum(grades.get(name, 0) * value for name, value in weights.items()) / total
+    return sum(grades.get(name, 0) * weight for name, weight in weights.items()) / total

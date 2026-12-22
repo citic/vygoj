@@ -9,5 +9,6 @@ class Activity(Material):
     def __init__(self, json_dict: dict, parent: Material):
         """ Construct this object getting values from the given dictionary """
         super().__init__(json_dict, parent)
-        # Activities can have different weight over the final course grade
-        self.weight = json_dict.get('weight', 1.0)
+        # Weight of the activity among the ones of its course, in the grade of the students, or
+        # None to weigh its points (src/courses/material_points.py of the frontend)
+        self.weight = json_dict.get('weight')

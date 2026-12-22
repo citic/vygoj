@@ -155,7 +155,7 @@ def test_links_of_a_review(client, reviewed):
     section_id, user_id = re.findall(r'\d+', reviewed)[:2]
     text = client.get(reviewed).text
     assert re.search(rf'href="?{review_url(section_id, user_id, "echo")}"? rel="?next', text)
-    assert re.search(rf'href="?/section/{section_id}#activities"?', text)
+    assert re.search(rf'href="?/section/{section_id}#exercises"?', text)
     assert 'Return to the progress of the section' in text
 
 @needs_asciidoctor

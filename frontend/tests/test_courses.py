@@ -16,7 +16,7 @@ import support
 import manage
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment
-from courses.material_points import find_points
+from courses.material_points import find_values, points_of
 from courses.repo_course import RepoCourse
 from db import db
 from content.material_cache import MaterialCache
@@ -233,7 +233,7 @@ def counted_points() -> tuple:
     with app.test_request_context():
         MaterialCache.clear()
         course = CourseController.load_course(repo_course())
-        points = CourseController.material_points(course)
+        points = points_of(CourseController.material_values(course))
         problems = [problem for _, problem in CourseController.list_materials(course.contents)
             if problem.type == "problem"]
         assert all(MaterialCache.get(problem) is None for problem in problems)
@@ -260,7 +260,8 @@ def test_points_are_counted_with_three_git_processes(course_repo, monkeypatch):
         problems = [problem for _, problem in CourseController.list_materials(course.contents)
             if problem.type == "problem"]
         commands.clear()
-        assert find_points(course, problems) == { 'sum': 3, 'echo': 0, 'picture': 1 }
+        assert find_values(course, problems) == { 'sum': (3, 3), 'echo': (0, 0),
+            'picture': (1, 1) }
     assert [args[0] for args in commands] == ['ls-tree', 'cat-file', 'cat-file']
 
 def store_grade(user, evaluation: str, grade: float):
@@ -280,10 +281,10 @@ def card_progress(client) -> tuple:
     return match and match.groups()
 
 def test_progress_weighs_the_points_of_the_problems(client, student, course_repo):
-    """ The progress in the activities of a course is the percentage of the points of its problems
+    """ The progress in the exercises of a course is the percentage of the points of its problems
     that the grades earned: half of the 3 points of sum are 1.5 of the 4 points of the course
     (38%), and echo, without test cases, weighs nothing. The card of the course and the summary of
-    its page show the grade of the student in their section, where the activities weigh 40% and
+    its page show the grade of the student in their section, where the exercises weigh 40% and
     the concepts, which have no assessments, 60%. Before the student attempts something that
     weighs, its 0 is gray (unattempted), and a run of sum that earns nothing makes it a red 0
     (failed) """
@@ -298,10 +299,11 @@ def test_progress_weighs_the_points_of_the_problems(client, student, course_repo
     store_grade(student, 'sum', 50)
     assert card_progress(client) == ('15.0', 'failed', '15%')
     page = client.get('/course/CI0112')
-    assert re.search(r'data-material="?sum"? data-points="?3"? data-grade="?50.0"?', page.text)
+    assert re.search(r'data-material="?sum"? data-points="?3"? data-weight="?3"? '
+        r'data-grade="?50.0"?', page.text)
     assert course_points(page) == '1.5/4'
     assert re.search(r'id="?course_grade"? data-grade-level="?failed"?>15%<', page.text)
-    assert re.search(r'Activities \(40%\): <data value="?38"? data-grade-level="?failed"?>38%<',
+    assert re.search(r'Exercises \(40%\): <data value="?38"? data-grade-level="?failed"?>38%<',
         page.text)
     assert re.search(r'Concepts \(60%\): <data value="?0"? data-grade-level="?unattempted"?>0%<',
         page.text)
@@ -581,13 +583,13 @@ def assessment_scheme(section_id: int) -> tuple:
 
 def test_assessment_schemes_of_sections(teaching, log_events):
     """ Each section offered at once gets an assessment scheme of its own in its course, with the
-    defaults: the activities weigh 40% and the concepts 60%, since the course has concepts. The
+    defaults: the exercises weigh 40% and the concepts 60%, since the course has concepts. The
     activity log keeps it """
     assert offer(teaching, number='1 2').status_code == 302
     first, second = [section.id for section in sections()]
     scheme_id, course_id, components, values = assessment_scheme(first)
     assert [(row['kind'], row['weight']) for row in values['components']] == [
-        ('activities', 40), ('concepts', 60)]
+        ('exercises', 40), ('concepts', 60)]
     assert (values['components'][1]['rubric_id'], values['lock_minutes']) == (None, 120)
     other = assessment_scheme(second)
     assert other[0] != scheme_id and other[1] == course_id == repo_course().id
@@ -595,7 +597,7 @@ def test_assessment_schemes_of_sections(teaching, log_events):
     assert log_events('section_create')[0]['data']['assessment_scheme'] == values
 
 def test_sections_of_courses_without_concepts(teaching, course_repo):
-    """ The activities of a course without concepts weigh 100%, and its form has neither the rubric
+    """ The exercises of a course without concepts weigh 100%, and its form has neither the rubric
     of the concepts nor the minutes that close their assessments, which stay as they are """
     catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
     del catalog['progra1']['concept_map']
@@ -604,7 +606,7 @@ def test_sections_of_courses_without_concepts(teaching, course_repo):
     section_id = sections()[0].id
     values = assessment_scheme(section_id)[3]
     assert [(row['kind'], row['weight']) for row in values['components']] == [
-        ('activities', 100), ('concepts', 0)]
+        ('exercises', 100), ('concepts', 0)]
     page = teaching.get(f'/section/{section_id}').text
     assert not re.search(r'name="?(lock_minutes|components-1-breakdown)', page)
     assert 'Rubric of Dynamic assessment' not in page
@@ -621,7 +623,7 @@ def test_form_of_the_assessment_scheme(teaching):
     the template of a new row """
     offer(teaching)
     page = teaching.get(f'/section/{sections()[0].id}').text
-    assert re.search(r'data-kind="?activities"? data-count="?2"?', page)
+    assert re.search(r'data-kind="?exercises"? data-count="?2"?', page)
     assert re.search(r'data-kind="?concepts"? data-count="?3"?', page)
     assert re.search(r'<output class="?weight_total"?[^>]*>100</output>%', page)
     assert re.search(r'name="?components-__index__-name"?', page)
@@ -738,9 +740,9 @@ def test_only_the_professor_applies_an_assessment_scheme(client, teaching, make_
 
 # Page of a section --------------------------------------------------------------------------------
 
-def section_progress(response, kind: str = 'activities') -> dict:
+def section_progress(response, kind: str = 'exercises') -> dict:
     """ Return the progress of the students of the page of a section that the table of the given
-    kind receives: activities or concepts """
+    kind receives: exercises or concepts """
     match = re.search(rf"""data-kind="?{kind}"?[^>]*data-progress=(?:'([^']*)'|"([^"]*)")""",
         response.text)
     assert match, f'the page has no table of the progress in {kind}'
@@ -769,14 +771,14 @@ def test_section_page_shows_the_progress_of_its_students(teaching, make_user, st
             grade=100)])
         db.session.commit()
     response = teaching.get(f'/section/{section_id}')
-    assert response.status_code == 200 and selected_tab(response) == 'activities'
+    assert response.status_code == 200 and selected_tab(response) == 'exercises'
     progress = section_progress(response)
     assert progress['contents'] == [
         { 'number': '1', 'title': 'Introduction', 'type': 'section', 'level': 3 },
         { 'number': '1.1', 'title': 'Sum of two numbers', 'type': 'problem', 'level': 4,
-            'name': 'sum', 'points': 3 },
+            'name': 'sum', 'weight': 3 },
         { 'number': '1.3', 'title': 'Picture', 'type': 'problem', 'level': 4, 'name': 'picture',
-            'points': 1 }]
+            'weight': 1 }]
     assert progress['students'] == [
         { 'id': other.id, 'username': 'zoe', 'fullname': 'Albert Zoe', 'grades': {} },
         { 'id': student.id, 'username': 'ann', 'fullname': 'Ann', 'grades': { 'sum': 57.46 } }]
@@ -795,8 +797,8 @@ def test_settings_of_the_section_page(teaching):
     offer(teaching)
     section_id = sections()[0].id
     response = teaching.get(f'/section/{section_id}')
-    assert selected_tab(response) == 'activities'
-    assert re.findall(r'role="?tab"? aria-controls="?(\w+)', response.text) == ['activities',
+    assert selected_tab(response) == 'exercises'
+    assert re.findall(r'role="?tab"? aria-controls="?(\w+)', response.text) == ['exercises',
         'concepts', 'settings', 'assessment']
     assert re.search(rf'action="?/section/{section_id}#settings', response.text)
     assert re.search(rf'action="?/section/{section_id}/assessment#assessment', response.text)

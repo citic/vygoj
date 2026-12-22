@@ -22,7 +22,7 @@ from courses.course_config import include_path
 from courses.repo_course import check_course_defaults, parse_courses
 from problems.integer_ranges import MAX_LENGTH, IntegerRanges
 from problems.problem_config import (DIFFICULTIES, MAX_DESCRIPTION_LENGTH, MAX_INFO_ITEMS,
-    MAX_INFO_TEXT_LENGTH, PROBLEM_FIELDS, TEST_FIELDS)
+    MAX_INFO_TEXT_LENGTH, MAX_WEIGHT, PROBLEM_FIELDS, TEST_FIELDS)
 from repos.student_repo import NAME_PATTERN
 
 ROOT_FOLDER = os.path.dirname(os.path.dirname(conftest.SOURCE_FOLDER))
@@ -122,6 +122,15 @@ def test_choices():
                 assert check(option) == option
             with pytest.raises(ValueError):
                 check('other')
+
+def test_weights():
+    """ The schema bounds the weight of a problem, which the ones of problems and pages in the
+    catalog refer to, as the judge """
+    weight = SCHEMA['properties']['weight']
+    assert (weight['minimum'], weight['maximum']) == (0, MAX_WEIGHT)
+    for material in ('problem', 'page'):
+        assert COURSE_SCHEMA['$defs'][material]['properties']['weight']['$ref'].endswith(
+            '#/properties/weight')
 
 def test_information():
     """ The schema bounds the information of a problem and of its test cases as the judge, and
@@ -277,7 +286,7 @@ def test_concept_maps():
     assert COURSE_SCHEMA['properties']['locales']['maxItems'] == concept_map.MAX_LANGUAGES
     assert definitions['localized_name']['oneOf'][1]['maxProperties'] == concept_map.MAX_LANGUAGES
     long_form = definitions['concept']['oneOf'][2]['properties']
-    assert long_form['weight']['maximum'] == concept_map.MAX_WEIGHT
+    assert long_form['weight']['maximum'] == MAX_WEIGHT
     assert set(long_form) == set(concept_map.CONCEPT_FIELDS)
     assert set(definitions['topic']['properties']) == set(concept_map.TOPIC_FIELDS)
     assert set(definitions['concept_map']['properties']) == set(concept_map.MAP_FIELDS)
@@ -317,7 +326,8 @@ VALID_COURSES = [
         'overdue_policy': 'half', 'notes': ['First week'], 'contents': [
             { 'type': 'problem', 'folder': 'sum', 'weight': 2, 'status': 'draft',
                 'max_duration': 2.0, 'tools': 'asan lint', 'max_solution_tests': 0 },
-            { 'type': 'page', 'file': 'intro.adoc', 'start': 2, 'description': 'Week 2' }] }),
+            { 'type': 'page', 'file': 'intro.adoc', 'start': 2, 'weight': 0.5,
+                'description': 'Week 2' }] }),
     course_with(tests={ 'default': None }, authors=['Ada Lovelace'], banner='img/banner.png',
         image='/img/logo2.svg', languages=['C++', 'java'], description='Concurrency'),
 ]

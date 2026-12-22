@@ -615,7 +615,7 @@ class SectionController:
     def render(form: SectionForm, repo_course: RepoCourse, section: CourseSection | None,
             assessment: AssessmentForm = None, tab: str = None):
         """ Show the form of a new section (section is None), or the page of the given one: the
-        progress of its students in its activities, in its concepts, and in its other tasks, the
+        progress of its students in its exercises, in its concepts, and in its other tasks, the
         form of the section (Settings), and the form of its assessment schemes (Assessment, the
         given one, or else a new one), each one in a tab. The given tab (settings or assessment)
         is selected after the professor sent its form, e.g. with errors """
@@ -634,7 +634,7 @@ class SectionController:
             'section_code': section_code(section) if section else None,
             # Weeks of each duration, so section.js estimates the end and archive dates
             'weeks': DURATION_WEEKS,
-            # The tables of the activities and the concepts of the version of the course of the
+            # The tables of the exercises and the concepts of the version of the course of the
             # section with the grades of its students (section_progress.py), None if that version
             # cannot be loaded
             'progress': section_progress(section) if section else None,
@@ -645,8 +645,8 @@ class SectionController:
             'scheme_choices': choosable_roots(section, User.logged_id()) if section else [],
             'scheme_choice': SchemeChoiceForm(formdata=None) if section else None,
             # The tab of the page of a section that the server selects: the one of the form that
-            # was sent, or else Activities. The script of the page selects the one of the URL
+            # was sent, or else Exercises. The script of the page selects the one of the URL
             # instead, e.g. #settings from the Edit icon of the home page
-            'selected_tab': tab or 'activities',
+            'selected_tab': tab or 'exercises',
             'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
         })

@@ -64,7 +64,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     and repo in the `commit` and `repo` of the `vyg.Course`. The course page (`get_course()`) has
     the grade of the user in their section in its summary (`grade_of()`, by the assessment scheme
     of the section, also in the card of the course in the home page, `course_grade()`), and the
-    tabs Activities, its contents, Concepts, the concepts of its map with the assessments of the
+    tabs Exercises, its contents, Concepts, the concepts of its map with the assessments of the
     user, read only, only when the map has concepts, and Others, the components of tasks of the
     scheme of the section with the grades of the user (`StudentTasks`), read only, only when it
     has some with tasks.
@@ -92,7 +92,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     it, the only one that changes it, and the lock minutes of the assessments of concepts), which
     each section has, in its course, and its `AssessmentComponent` rows (`assessment_components`:
     position, kind, weight, and description of each component of the grade, at most
-    `MAX_COMPONENTS`: the activities and concepts of the catalog first in the scheme of a
+    `MAX_COMPONENTS`: the exercises and concepts of the catalog first in the scheme of a
     section, the latter with their rubric (`rubric_id`, none for the one of VygOJ), then the
     components that the professor adds, with their name: components of assessment tasks, with their
     number of tasks and how many count, graded with a score each, with a scale of levels
@@ -152,7 +152,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `section_controller.py`: `SectionForm` and `SectionController`, the form where professors offer
     a course in new sections (several numbers at once), each with an assessment scheme with the
     defaults (`default_weights()`), the page of a section for its professor
-    (`templates/section.html`), with the progress of its students in the activities, in the
+    (`templates/section.html`), with the progress of its students in the exercises, in the
     concepts, and in the tasks of the other components of its scheme, in tabs, with two more
     tabs: Settings, the form of the section, and Assessment, the form of its schemes
     (`apply_assessment()`, `POST /section/<id>/assessment`, logged as `assessment_apply`, with a
@@ -168,14 +168,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     home page or to the page of the section (`return_to=section`), and the enrollment in open
     sections (from their start date, password limited as logins).
   - `section_progress.py`: `section_progress()`, the progress of the students of a section that
-    the Activities, Concepts, and Others tabs of its page show: the units and graded materials of
+    the Exercises, Concepts, and Others tabs of its page show: the units and graded materials of
     the version of the course of the section, numbered as the course page (`graded_contents()`),
     the topics and concepts of its concept map (`concept_contents()`), or the components of tasks
     of the tree of its assessment scheme and their tasks, inside the components that nested
     schemes break down (`task_contents()`), and its students with their ids
-    and grades (`activity_progress()`), the achievement of their concepts (`concept_progress()`),
+    and grades (`exercise_progress()`), the achievement of their concepts (`concept_progress()`),
     or the scores of their tasks (`task_progress()`), which `static/js/section/progress-table.js`
-    shows in a table each, the grades of the activities as links to their reviews, and the names
+    shows in a table each, the grades of the exercises as links to their reviews, and the names
     of the students as links to their pages (see "Page of a section" in `design/readme.adoc`).
   - `student_review.py`: `StudentReview` and `ReviewController`, the review of a student of a
     section by its professor, from the links of the grades of the table of its progress
@@ -238,9 +238,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     panel (`GET /section/<id>/scale`, `templates/assessment_scale.html`, only for the professor of
     the section), from the buttons of the headers of the criteria.
   - `section_grade.py`: `section_grade()`, the grade of a student in a section: the grades of its
-    components (the progress in the activities, the grade of the concepts, and the components of
+    components (the progress in the exercises, the grade of the concepts, and the components of
     tasks, the average of their best tasks that count, `best_tasks()`) weighed by the weights of the assessment scheme of the
-    section (`COMPONENT_WEIGHTS`, 40 and 60, by default, or `ACTIVITY_WEIGHTS` in a course without
+    section (`COMPONENT_WEIGHTS`, 40 and 60, by default, or `EXERCISE_WEIGHTS` in a course without
     concepts, `default_weights()`), only the components that the course has
     (`component_weights()`), and `grade_summary()`, the grade for the pages, with the names of the
     components of tasks.
@@ -257,9 +257,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     paths relative to the root, one level, `MAX_INCLUDES` files and `MAX_SIZE` bytes in all); the
     includes that cannot be used leave out their courses, and their errors go to the pull job
     (`include_errors`).
-  - `material_points.py`: the points of the problems and pages of each version of a course
-    (`course_points()`, kept while the cache of courses keeps the version), which the course page
-    shows, `weighted_progress()`, the progress weighed by them, as `course.js` computes it, and
+  - `material_points.py`: the points and weights of the problems and pages of each version of a
+    course (`course_values()`, kept while the cache of courses keeps the version): the weight of the
+    catalog or of the configuration file of the problem, or else its points (`material_value()`),
+    `weighted_progress()`, the progress weighed by the weights, as `course.js` computes it, and
     `grade_level()`, the level of a grade (`GRADE_LEVELS`, the same as `static/js/progress.js`,
     or `UNATTEMPTED` when `some_attempted()` is false: a gray 0, not a failure), whose color the
     pages show it in (see "Grades and progress" in `design/readme.adoc`). Problems are counted
@@ -281,9 +282,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     Asciidoc, or Markdown (`content/document.py`), the files of the initial code of each language,
     the main file first, and test cases. `ProblemLoader.load()` returns a loaded copy of a problem
     of a course from `MaterialCache`; copies are never changed after their load.
-    `ProblemLoader.points()` counts the points of a problem without loading it: only its
-    configuration file and the names of its test files (`choose_test_files()`, shared with the
-    load), from the files of the version of the course shared by its problems (`points_tree()`,
+    `ProblemLoader.points_and_weight()` finds the points and weight of a problem without
+    loading it: only its configuration file and the names of its test files
+    (`choose_test_files()`, shared with the load), from the files of the version of the course shared by its problems (`points_tree()`,
     three git processes for the whole course). `choose_solution_tests()` sets the effective
     test cases that students must and may write (`min_solution_tests`, `max_solution_tests`) and
     their points, which `grade()` and `solution_test_credit()` of `problem_controller.py` count

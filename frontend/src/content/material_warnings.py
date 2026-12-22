@@ -57,6 +57,8 @@ WARNING_TEXTS = {
         'the problems inside it take'),
     'invalid_entry_concepts': lazy_gettext('The configuration file of the course: ignored the '
         'concepts of %(material)s, which must be %(kind)s'),
+    'invalid_entry_field': lazy_gettext('The configuration file of the course: ignored the field '
+        '%(field)s of %(material)s, which must be %(kind)s'),
     'invalid_field': lazy_gettext('%(file)s: ignored the field %(field)s, which must be '
         '%(kind)s'),
     'invalid_field_attribute': lazy_gettext('The question %(question)s: ignored '
@@ -280,8 +282,6 @@ KIND_TEXTS = {
         'topics'),
     'map_topics': lazy_gettext('an object of topics by their code, e.g. '
         '{loops: {name: Loops, concepts: {...}}}'),
-    # MAX_WEIGHT of courses/concept_map.py
-    'map_weight': lazy_gettext('a number from 0 to 1000'),
     # MAX_INFO_ITEMS and MAX_INFO_TEXT_LENGTH of problems/problem_config.py
     'names': lazy_gettext('a list of up to 32 texts of up to 120 characters'),
     'none_lines': lazy_gettext('"none" or "lines"'),
@@ -297,6 +297,8 @@ KIND_TEXTS = {
     'text': lazy_gettext('a text'),
     'texts': lazy_gettext('a list of texts'),
     'threads': lazy_gettext('an integer or "stdin"'),
+    # MAX_WEIGHT of problems/problem_config.py
+    'weight': lazy_gettext('a number from 0 to 1000'),
     'words': lazy_gettext('a text or a list of texts'),
 }
 

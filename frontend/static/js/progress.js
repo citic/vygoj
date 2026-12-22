@@ -2,7 +2,7 @@
 // course that they earned, as the course page, the problem page, and the page of a section show
 // them: rounded half up (the averages of the page of a section, to two decimals), in the color of
 // their level (data-grade-level of site.css), and weighed
-// by the points of their materials in the progress of a unit or of the course, as
+// by the weights of their materials in the progress of a unit or of the course, as
 // weighted_progress() of src/courses/material_points.py computes the total of the home page
 
 // Levels of the grades, from the highest, with the lowest grade of each one: complete from 100,
@@ -29,12 +29,12 @@ export function gradeLevel(grade, attempted = true) {
   return Object.keys(GRADE_LEVELS).find((level) => grade >= GRADE_LEVELS[level]) ?? 'failed';
 }
 
-// Whether the student attempted some of the given materials, as [{ grade, points }], that weigh
+// Whether the student attempted some of the given materials, as [{ grade, weight }], that weigh
 // something: every run of a problem with points and every answer of a page with questions stores
 // a grade, also 0, and the materials without one (undefined or null) were not attempted, as
 // some_attempted() of src/courses/material_points.py
 export function someAttempted(materials) {
-  return materials.some(({ grade, points }) => points > 0 && grade !== undefined
+  return materials.some(({ grade, weight }) => weight > 0 && grade !== undefined
     && grade !== null);
 }
 
@@ -45,13 +45,11 @@ export function gradeText(grade, decimals = 0) {
   return (Math.round(grade * scale) / scale).toFixed(decimals);
 }
 
-// The progress in the given materials, as [{ grade, points }], the percentage of their points that
-// their grades earned, or null if their points do not sum more than 0. Materials whose points are
-// not more than 0 weigh nothing, and materials without a grade (undefined) count as 0
+// The progress in the given materials, as [{ grade, weight }]: the average of their grades weighed
+// by their weights, or null if nothing weighs. Materials without a grade (undefined) count as 0
 export function weightedProgress(materials) {
-  const weighing = materials.filter(({ points }) => points > 0);
-  const total = weighing.reduce((sum, { points }) => sum + points, 0);
-  const earned = weighing.reduce((sum, { grade, points }) => sum + (grade ?? 0) * points, 0);
+  const total = materials.reduce((sum, { weight }) => sum + weight, 0);
+  const earned = materials.reduce((sum, { grade, weight }) => sum + (grade ?? 0) * weight, 0);
   return total > 0 ? earned / total : null;
 }
 

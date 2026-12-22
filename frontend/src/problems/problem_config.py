@@ -84,6 +84,13 @@ def _points(value):
         raise ValueError(value)
     return value
 
+def check_weight(value) -> int | float:
+    """ Return the value if it is a number from 0 to MAX_WEIGHT, the weight of a problem, a page,
+    or a concept. Raise ValueError otherwise """
+    if not 0 <= _number(value) <= MAX_WEIGHT:
+        raise ValueError(value)
+    return value
+
 def _positive_points(value):
     """ Return the value if it is a number of points more than 0, up to MAX_POINTS. Raise
     ValueError otherwise """
@@ -196,7 +203,7 @@ PROBLEM_FIELDS = {
     'tools': ('words', _words),
     'start': ('date', _date),
     'finish': ('date', _date),
-    'weight': ('number', _number),
+    'weight': ('weight', check_weight),
     'overdue_policy': ('overdue_policy', _choice('hidden', 'disabled', 'half')),
     # Test cases that students write (ProblemLoader.choose_solution_tests())
     'min_solution_tests': ('count', _count),
@@ -237,6 +244,10 @@ INFO_TEST_FIELDS = ('difficulty', 'description')
 SOLUTION_TEST_FIELDS = { 'min_solution_tests': 0, 'max_solution_tests': None,
     'solution_test_points': 0 }
 
+# Largest weight of a problem or page in the grade of the exercises of a course, and of a concept
+# in the grade of its concepts
+MAX_WEIGHT = 1000
+
 # Fields that the course sets: the folder of a problem cannot change its name, place, or type
 FIXED_FIELDS = ('type', 'folder', 'name', 'contents')
 
@@ -245,12 +256,21 @@ DEFAULT_TEST = 'default'
 
 def entry_label(entry: dict) -> str:
     """ Return the name of an entry of the catalog for the warnings of the professor: its name,
-    or else its folder or its title, up to MAX_INFO_TEXT_LENGTH characters """
-    for key in ('name', 'folder', 'title'):
+    or else its folder, file, or title, up to MAX_INFO_TEXT_LENGTH characters """
+    for key in ('name', 'folder', 'file', 'title'):
         value = entry.get(key)
         if isinstance(value, str) and value:
             return value[:MAX_INFO_TEXT_LENGTH]
     return ''
+
+def check_weight_field(entry: dict) -> list:
+    """ Check the weight of the entry of a problem or page in the catalog, and remove it if it is
+    not valid. Return its warnings as (code, parameters): one at most """
+    if 'weight' not in entry or is_valid('weight', entry['weight']):
+        return []
+    del entry['weight']
+    return [('invalid_entry_field', {'material': entry_label(entry), 'field': 'weight',
+        'kind': 'weight'})]
 
 def check_defaults(entry: dict) -> list:
     """ Check the fields that the entry of a course or section in the catalog sets for the

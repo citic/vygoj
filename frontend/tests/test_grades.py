@@ -11,7 +11,7 @@ import conftest
 import support
 from test_problems import age_runs, run
 from courses.course_section import NO_SECTION_CODE
-from courses.material_points import grade_level, some_attempted
+from courses.material_points import grade_level, material_value, some_attempted
 from db import db
 from users import Progress
 
@@ -25,12 +25,21 @@ def test_grade_levels(value, level):
     below 100, and complete from 100, also when a grade near 100 shows 100 rounded """
     assert grade_level(value) == level
 
+def test_value_of_a_material():
+    """ A material weighs its weight, or else its points, and nothing without points, whatever its
+    weight; a weight of 0 leaves it out of the grade, with its points """
+    assert material_value(3.0, None) == (3, 3)
+    assert material_value(3, 0.5) == (3, 0.5)
+    assert material_value(3, 0) == (3, 0)
+    assert material_value(0, 5) == (0, 0)
+    assert material_value(-2, None) == (-2, 0)
+
 def test_progress_of_nothing_attempted():
     """ A progress where the student attempted none of the materials that weigh something, which
     have no grade, is unattempted (gray), not a failure, while a 0 of an attempt is a failure """
-    points = { 'sum': 3, 'echo': 0 }
-    assert not some_attempted({}, points) and not some_attempted({ 'echo': 100 }, points)
-    assert some_attempted({ 'sum': 0 }, points)
+    weights = { 'sum': 3, 'echo': 0 }
+    assert not some_attempted({}, weights) and not some_attempted({ 'echo': 100 }, weights)
+    assert some_attempted({ 'sum': 0 }, weights)
     assert grade_level(0, attempted=False) == 'unattempted'
     assert grade_level(0) == 'failed'
 

@@ -60,7 +60,7 @@ def test_assessment_scheme_of_a_section(page: Page, assessment):
     with app.app_context():
         values = db.session.get(CourseSection, section_id).assessment_scheme.values()
     assert [(row['kind'], row['name'], row['weight']) for row in values['components']] == [
-        ('activities', None, 80), ('concepts', None, 0), ('tasks', 'Quizzes', 20)]
+        ('exercises', None, 80), ('concepts', None, 0), ('tasks', 'Quizzes', 20)]
 
 def name_scheme(section_id: int, name: str) -> int:
     """ Give the name to the assessment scheme of the section, and return its id """

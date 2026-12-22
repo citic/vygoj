@@ -101,8 +101,10 @@
       "type": ["string", "number"]
     },
     "weight": {
-      "description": "Weight of the problem in the grade, not used yet (citic/vygoj#47): the progress weighs the points of the test cases.",
-      "type": "number"
+      "description": "Weight of the problem among the problems and pages of the course, in the grade of its exercises: its points by default, 0 to leave it out. It replaces the one of its entry in the catalog.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1000
     },
     "overdue_policy": {
       "description": "What happens to the problem after its finish date: hidden, disabled (the default), or half of its points. Checked, but not applied yet (citic/vygoj#47).",

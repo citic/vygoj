@@ -9,16 +9,17 @@ import {
 // user in this course, stored in the database, or 0, which is the percentage of the points of the
 // problem that the last run earned with its passed test cases, or of the points of the questions
 // of the page that the answers earned. Sections show the sum of the points of their problems and
-// pages, and sections and the whole course show the percentage of those points that their grades
-// earned: each grade weighs the points of its material (weightedProgress() of progress.js).
+// pages, and of their weights in a course that gives some, and sections and the whole course show
+// the average of their grades weighed by the weight of each material, its points by default
+// (weightedProgress() of progress.js).
 // Problems whose points are not more than 0 (e.g. without test cases) weigh nothing and show no
 // progress, and pages without questions have no points, as weighted_progress() of
-// src/courses/material_points.py computes the progress in the activities of the grade that the
+// src/courses/material_points.py computes the progress in the exercises of the grade that the
 // server shows in the summary of the course. The progress of the course shows after the title of
 // its column and in the total row. Each percentage takes the color of its level (gradeLevel() of
 // progress.js), or gray while the user has attempted none of its materials, so a 0 of nothing
 // attempted does not look as a failure. A course whose concept map has concepts, or whose section
-// has components of tasks in its assessment scheme, shows its contents in the Activities tab, the
+// has components of tasks in its assessment scheme, shows its contents in the Exercises tab, the
 // Concepts tab has the concepts of the map with the assessments of the user, read only
 // (ConceptTable of concept-table.js), and the Others tab the grades of the user in the tasks of
 // those components (task_macros.html), with their dates in the time zone of the browser
@@ -26,7 +27,8 @@ class CourseManager {
   static main() {
     const course = {
       element: document.getElementById('course_progress'),
-      header: document.getElementById('activities_progress'),
+      header: document.getElementById('exercises_progress'),
+      weight: document.getElementById('course_weight'),
       level: 1,
       problems: [],
     };
@@ -43,7 +45,11 @@ class CourseManager {
       const element = row.querySelector('.progress');
       if (row.dataset.type === 'section') {
         const section = {
-          element, points: row.querySelector('.points'), level, problems: [],
+          element,
+          points: row.querySelector('.points'),
+          weight: row.querySelector('.weight'),
+          level,
+          problems: [],
         };
         groups.push(section);
         open.push(section);
@@ -52,7 +58,8 @@ class CourseManager {
         const { grade } = element.dataset;
         const problem = {
           grade: grade === undefined ? undefined : Number(grade),
-          points: Number(element.dataset.points ?? 0),
+          points: Number(element.dataset.points),
+          weight: Number(element.dataset.weight),
         };
         open.forEach((group) => group.problems.push(problem));
         const score = problem.points > 0 ? problem.grade ?? 0 : null;
@@ -60,13 +67,13 @@ class CourseManager {
       }
     });
     groups.forEach(({
-      element, header, points, problems,
+      element, header, points, weight, problems,
     }) => {
       if (points) {
-        const total = problems.filter((problem) => problem.points > 0)
-          .reduce((sum, problem) => sum + problem.points, 0);
-        // Points may have decimals, and their sum must not show the errors of floating point
-        points.textContent = String(Math.round(total * 100) / 100);
+        points.textContent = CourseManager.total(problems, 'points');
+      }
+      if (weight) {
+        weight.textContent = CourseManager.total(problems, 'weight');
       }
       const progress = weightedProgress(problems);
       const attempted = someAttempted(problems);
@@ -78,6 +85,13 @@ class CourseManager {
     document.querySelector('.course .contents').addEventListener('click', CourseManager.toggle);
     document.getElementById('toggle_all').addEventListener('click', CourseManager.toggleAll);
     CourseManager.setupSearch();
+  }
+
+  // The text of the sum of the values of a field (points or weight) of the materials that are more
+  // than 0. They may have decimals, and their sum must not show the errors of floating point
+  static total(materials, field) {
+    const total = materials.reduce((sum, material) => sum + Math.max(material[field], 0), 0);
+    return String(Math.round(total * 100) / 100);
   }
 
   // The filter of the contents applies while the user types (filter.js). The browser may restore
@@ -222,10 +236,10 @@ class CourseManager {
     row.scrollIntoView({ block: 'center' });
   }
 
-  // Selects the tab of the fragment of the URL (#concepts, #others), or else Activities, the first
+  // Selects the tab of the fragment of the URL (#concepts, #others), or else Exercises, the first
   // one, whose fragments are the problems and pages to scroll to (scrollToMaterial()), also when
   // the fragment changes. The URL keeps the tab that the user chooses, without a fragment for
-  // Activities, so a reload shows it. Without concepts nor components of tasks, the page has no
+  // Exercises, so a reload shows it. Without concepts nor components of tasks, the page has no
   // tabs
   static setupTabs() {
     const tabControl = document.querySelector('.course tab-control');

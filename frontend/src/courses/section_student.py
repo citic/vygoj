@@ -17,6 +17,7 @@ from activity_log import log_event
 from courses.concept_assessment import NOTE_FIELDS, ConceptAssessment, check_fields
 from courses.concept_map import Concept
 from courses.course_controller import CourseController
+from courses.material_points import weights_of
 from courses.rubric import concepts_rubric
 from courses.section_controller import SectionController
 from courses.student_concepts import StudentConcepts
@@ -71,7 +72,7 @@ class EditableConcepts(StudentConcepts):
             [review.student.id]).get(review.student.id, {})
         tasks = tasks or StudentTasks(self.scheme, review.student.id, review.course.name,
             review.section_code)
-        return self.grade(grades, CourseController.material_points(review.course),
+        return self.grade(grades, weights_of(CourseController.material_values(review.course)),
             self.scheme.component_weights(), self.scheme.component_names(),
             tasks.component_grades())
 
@@ -178,9 +179,9 @@ class SectionStudentController:
             'breadcrumbs': [
                 { 'href': flask.url_for('get_index', _anchor='taught_courses'),
                     'text': review.course.name },
-                # The table of the concepts of the section, or of its activities without them
+                # The table of the concepts of the section, or of its exercises without them
                 { 'href': review.back_url('concepts' if concepts.has_concepts()
-                    else 'activities'), 'text': review.section_code },
+                    else 'exercises'), 'text': review.section_code },
                 { 'href': flask.url_for('get_section_student', section_id=section_id,
                     user_id=user_id), 'text': review.student.username },
             ],

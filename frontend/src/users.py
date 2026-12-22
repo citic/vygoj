@@ -230,7 +230,7 @@ class Progress(db.Model):
     @staticmethod
     def load(course: str, section_code: str) -> dict:
         """ Return the grades of the logged user in the given course, in the section of the given
-        code, as {evaluation: grade}, with two decimals, which the progress weighs by the points
+        code, as {evaluation: grade}, with two decimals, which the progress weighs by the weights
         of each problem """
         user = flask.session.get('user')
         if not user:

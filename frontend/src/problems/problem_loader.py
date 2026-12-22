@@ -329,8 +329,8 @@ class ProblemLoader:
     @staticmethod
     def points_tree(course: vyg.Course, problems: list) -> GitTree:
         """ Return the files of the version of the course, ready to count the points of the given
-        problems of it (points()) with three git processes in all, instead of a few for each
-        problem: their folders are listed at once with their tests folders
+        problems of it (points_and_weight()) with three git processes in all, instead
+        of a few for each problem: their folders are listed at once with their tests folders
         (GitTree.list_trees()), and their configuration files are read at once. Raise GitError if
         git fails, or ValueError if the course has no commit """
         tree = course_tree(course)
@@ -342,18 +342,19 @@ class ProblemLoader:
         return tree
 
     @staticmethod
-    def points(problem: vyg.Problem, tree: GitTree = None) -> int | float:
+    def points_and_weight(problem: vyg.Problem, tree: GitTree = None) -> tuple:
         """ Return the points of the problem of a course, the sum of the points of its test cases,
-        as load() loads them, without loading it: only its configuration file is read, and the
+        and its weight, or None if neither its configuration file nor its entry in the catalog has
+        one, as load() loads them, without loading it: only its configuration file is read, and the
         names and sizes of the files of its tests folder, from the given files of the version of
         its course (points_tree()), or else from new ones. The problem is not changed. Raise
         GitError if git fails, or ValueError if its course has no commit """
         loaded = MaterialCache.get(problem)
         if loaded:
-            return loaded.calculate_total_points()
+            return loaded.calculate_total_points(), loaded.weight
         path = material_path(problem)
         if path is None:
-            return 0
+            return 0, None
         # The copy gets the fields of the configuration file and the warnings, as load() does
         parent = problem.get_parent()
         copied = copy.deepcopy(problem, {id(parent): parent})
@@ -361,8 +362,9 @@ class ProblemLoader:
         config = ProblemLoader.load_config(copied, folder)
         tests = [] if copied.tests else ProblemLoader.choose_test_files(copied, folder, config)
         ProblemLoader.choose_solution_tests(copied, config, bool(copied.tests or tests))
-        return copied.calculate_total_points() + sum(settings.get('points', DEFAULT_TEST_POINTS)
+        points = copied.calculate_total_points() + sum(settings.get('points', DEFAULT_TEST_POINTS)
             for settings, _ in tests)
+        return points, copied.weight
 
     @staticmethod
     def choose_solution_tests(problem: vyg.Problem, config: ProblemConfig, has_tests: bool):

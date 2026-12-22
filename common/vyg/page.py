@@ -22,6 +22,8 @@ class Page(Resource, material_type='page'):
         # about: the ones of its entry, and the frontend adds the :concepts: attribute of its
         # AsciiDoc file when it loads the page
         self.concepts = json_dict.get('concepts', [])
+        # Weight of the page among the graded materials of its course, as the one of an Activity
+        self.weight = json_dict.get('weight')
         # The content of the page in HTML, which the frontend converts from its file when it loads
         # the page, in parts around its banks of questions: the HTML before the first bank, between
         # each two banks, and after the last one. A page without banks has one part

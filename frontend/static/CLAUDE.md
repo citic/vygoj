@@ -24,7 +24,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `src/courses/material_points.py`), shown in their colors with `data-grade-level` (rules of
   `site.css`), or `UNATTEMPTED`, the gray 0 of a progress where nothing was attempted
   (`someAttempted()`), their text rounded half up (to two decimals for the totals and averages
-  of the page of a section), and `weightedProgress()`, the progress weighed by the points of the
+  of the page of a section), and `weightedProgress()`, the progress weighed by the weights of the
   materials, for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
   new section), `assessment.js`, the form of its assessment schemes (`section_assessment.html`), a
@@ -53,9 +53,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of that form, which collapse them (`data-collapsed`), with their states in `localStorage`;
   `form-tables.js`, the helpers of the tables of both (renaming the fields, the options of the
   selects, and the sums of the weights, `showSum()`, whose last field is invalid while they are not
-  100, after the own error of each field); `section-page.js`, its tabs (Activities, Concepts,
+  100, after the own error of each field); `section-page.js`, its tabs (Exercises, Concepts,
   Others, Settings, and Assessment, chosen by the fragment of the URL), and `progress-table.js`
-  (`ProgressTable`), the table of the progress of its students in the activities, in the concepts,
+  (`ProgressTable`), the table of the progress of its students in the exercises, in the concepts,
   or in the tasks of the components of tasks of its scheme (`KINDS`, by the `data-kind` of the
   table), which the professor transposes, resizes, and filters, and which scrolls sideways in its
   frame while it is wider than the page; the grades of problems and pages are links to the review of
@@ -110,9 +110,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`). `course/course.js` also shows the progress of the
   course in the total row of the contents and after the title of their column (the summary shows
-  the grade of the section, from the server), and selects the tab of the course page, Activities,
+  the grade of the section, from the server), and selects the tab of the course page, Exercises,
   Concepts, or Others, by the fragment of the URL (`#concepts`, `#others`; the fragments of
-  Activities are the materials that Return to the course scrolls to), with `selectPanel()` of
+  Exercises are the materials that Return to the course scrolls to), with `selectPanel()` of
   `<tab-control>`, as `section-page.js` does, and shows the dates of the tasks of Others in the
   time zone of the browser.
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.

@@ -180,7 +180,8 @@ def test_points_of_pages_in_the_course(client, student, quiz):
     answer(client, 'second', { 'second': 'Yes' })
     assert quiz_grade(student) == 20
     course = client.get('/course/CI0112').text
-    assert re.search(r'data-material="?quiz"? data-points="?5"? data-grade="?20.0"?', course)
+    assert re.search(r'data-material="?quiz"? data-points="?5"? data-weight="?5"? '
+        r'data-grade="?20.0"?', course)
 
 def test_answer_keys_are_never_serialized():
     """ The answer keys and explanations of a question are private: to_json() leaves them out """

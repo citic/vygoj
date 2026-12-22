@@ -109,28 +109,28 @@ def test_text_of_grades():
         '3', '56.67', '0.13', '']
 
 def test_grade_of_a_section():
-    """ The grade of a student in a section weighs the activities by 40% and the concepts by 60%;
+    """ The grade of a student in a section weighs the exercises by 40% and the concepts by 60%;
     a component that the course does not have weighs nothing, nor a component whose weight is 0 """
-    assert section_grade({ 'activities': 50, 'concepts': 100 }) == pytest.approx(80)
-    assert component_weights({ 'activities': 50, 'concepts': None }) == { 'activities': 100 }
-    assert section_grade({ 'activities': 50, 'concepts': None }) == pytest.approx(50)
-    assert section_grade({ 'activities': None, 'concepts': 30 }) == pytest.approx(30)
-    assert section_grade({ 'activities': None, 'concepts': None }) == 0
-    weights = (('activities', 1), ('concepts', 0))
-    assert section_grade({ 'activities': 50, 'concepts': 100 }, weights) == pytest.approx(50)
+    assert section_grade({ 'exercises': 50, 'concepts': 100 }) == pytest.approx(80)
+    assert component_weights({ 'exercises': 50, 'concepts': None }) == { 'exercises': 100 }
+    assert section_grade({ 'exercises': 50, 'concepts': None }) == pytest.approx(50)
+    assert section_grade({ 'exercises': None, 'concepts': 30 }) == pytest.approx(30)
+    assert section_grade({ 'exercises': None, 'concepts': None }) == 0
+    weights = (('exercises', 1), ('concepts', 0))
+    assert section_grade({ 'exercises': 50, 'concepts': 100 }, weights) == pytest.approx(50)
 
 def test_summary_of_a_grade():
     """ The grade of a student in a section for the pages has the grade and weight of each
     component that counts, and is a gray 0 while the student has attempted none of them, though
     they attempted a component that weighs nothing """
     unattempted = { 'text': '0', 'level': 'unattempted' }
-    assert grade_summary({ 'activities': 0, 'concepts': 80 },
-        { 'activities': False, 'concepts': True }, (('activities', 100), ('concepts', 0))) == {
-        'value': 0, **unattempted, 'components': { 'activities': unattempted },
-        'weights': { 'activities': '100' }, 'names': {} }
-    summary = grade_summary({ 'activities': 50, 'concepts': 80 },
-        { 'activities': True, 'concepts': True }, (('activities', 30), ('concepts', 70)))
-    assert (summary['text'], summary['weights']) == ('71', { 'activities': '30', 'concepts': '70' })
+    assert grade_summary({ 'exercises': 0, 'concepts': 80 },
+        { 'exercises': False, 'concepts': True }, (('exercises', 100), ('concepts', 0))) == {
+        'value': 0, **unattempted, 'components': { 'exercises': unattempted },
+        'weights': { 'exercises': '100' }, 'names': {} }
+    summary = grade_summary({ 'exercises': 50, 'concepts': 80 },
+        { 'exercises': True, 'concepts': True }, (('exercises', 30), ('concepts', 70)))
+    assert (summary['text'], summary['weights']) == ('71', { 'exercises': '30', 'concepts': '70' })
 
 # Page of a student --------------------------------------------------------------------------------
 
@@ -192,9 +192,9 @@ def test_page_of_a_student(client, student_page, student, log_events):
     assert support.cells(response, 'achievement') == ['', '', '', '0.00%']
     assert re.search(r'<td class="?achievement"? data-grade-level="?unattempted', response.text)
     assert re.search(r'<data value="?0"? data-grade-level="?unattempted"?>0%</data>', response.text)
-    assert re.search(r'title="Grade in the section, which weighs Activities 40%, Concepts 60%"',
+    assert re.search(r'title="Grade in the section, which weighs Exercises 40%, Concepts 60%"',
         response.text)
-    assert component_grades(response, 'activities') == ['0%']
+    assert component_grades(response, 'exercises') == ['0%']
     assert component_grades(response, 'concepts') == ['0%']
     assert re.search(r'<details class="?definition"?><summary title="Adds two numbers"><span '
         r'class="?concept_name"?>Addition</span></summary><p>Adds two numbers(</p>)?</details>',
@@ -245,9 +245,9 @@ def test_saves_of_an_assessment(client, student_page, student, log_events):
     assert [grade['text'] for grade in answer['total']['criteria']] == ['25.00', '0.00', '0.00']
     assert answer['grade'] == { 'value': pytest.approx(4.5), 'text': '5', 'level': 'failed',
         'components': {
-        'activities': { 'text': '0', 'level': 'unattempted' },
+        'exercises': { 'text': '0', 'level': 'unattempted' },
         'concepts': { 'text': '8', 'level': 'failed' } },
-        'weights': { 'activities': '40', 'concepts': '60' }, 'names': {} }
+        'weights': { 'exercises': '40', 'concepts': '60' }, 'names': {} }
     answer = client.post_json(url, { 'criteria': [3, 2, None],
         'student_notes': 'Use examples' }).get_json()
     assert answer['state']['achievement']['text'] == '57'
@@ -269,7 +269,7 @@ def test_saves_of_an_assessment(client, student_page, student, log_events):
     assert support.cells(response, 'achievement')[0] == '27%'
 
 def test_grade_in_the_section(client, student_page, student):
-    """ The grade of the student in the section weighs their progress in the activities, the same
+    """ The grade of the student in the section weighs their progress in the exercises, the same
     that the course page shows them (100 in sum, 3 of the 4 points of the course), by 40%, and the
     grade of their concepts by 60% """
     with app.app_context():
@@ -278,7 +278,7 @@ def test_grade_in_the_section(client, student_page, student):
         db.session.commit()
     response = client.get(student_page)
     assert re.search(r'<data value="?30"? data-grade-level="?failed"?>30%</data>', response.text)
-    assert component_grades(response, 'activities') == ['75%']
+    assert component_grades(response, 'exercises') == ['75%']
     answer = client.post_json(f'{student_page}/concept/addition',
         { 'criteria': [3, None, None] }).get_json()
     assert (answer['grade']['text'], answer['grade']['components']['concepts']['text']) == (
@@ -328,9 +328,9 @@ def test_assessment_scheme_of_the_section(client, student_page):
     assert re.search(r'<input [^>]*name="?criterion"? min="?0"? max="?10"? step="?1"?'
         r'[^>]* value="?5"?', response.text)
     assert page_state(response.text, 'addition')['achievement']['text'] == '75'
-    # Addition weighs 1 of the 4 of the concepts of the map, and the activities weigh nothing
+    # Addition weighs 1 of the 4 of the concepts of the map, and the exercises weigh nothing
     assert component_grades(response, 'concepts') == ['19%']
-    assert component_grades(response, 'activities') == []
+    assert component_grades(response, 'exercises') == []
     section_page = client.get(student_page.split('/student/')[0])
     assert [row['grades'] for row in section_progress(section_page, 'concepts')['students']] == [
         { 'addition': 75 }]
@@ -346,7 +346,7 @@ def test_components_of_tasks_in_the_grade(client, student_page, student):
     """ A component of tasks that the professor adds weighs in the grade of the student with its
     name, at 0 while its tasks have no grades, in the page of the student and in the course page,
     after the components of the catalog """
-    set_scheme(student_page, { 'activities': 30, 'concepts': 50 })
+    set_scheme(student_page, { 'exercises': 30, 'concepts': 50 })
     with app.app_context():
         scheme = db.session.get(CourseSection, int(student_page.split('/')[2])).assessment_scheme
         values = scheme.values()
@@ -361,7 +361,7 @@ def test_components_of_tasks_in_the_grade(client, student_page, student):
     response = client.get(student_page)
     assert re.search(r'<dt>Quizzes <small class="?component_weight"?>\(20%\)</small>(</dt>)?'
         r'<dd data-component="?tasks2"? data-grade-level="?unattempted"?>0%', response.text)
-    # 75% of the activities weigh 30%
+    # 75% of the exercises weigh 30%
     assert re.search(r'<data value="?23"? data-grade-level="?failed"?>23%</data>', response.text)
     client.login(student)
     page = client.get(f'/course/{support.SAMPLE_COURSE}').text
@@ -615,7 +615,7 @@ def test_concepts_of_a_section(client, student_page, student, make_user):
 
 def test_section_without_concepts(client, professor, student, course_repo):
     """ The page of a section of a course without concepts has no Concepts tab, and the page of a
-    student of the section links back to its Activities tab; the course page has no tabs, only its
+    student of the section links back to its Exercises tab; the course page has no tabs, only its
     contents """
     catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
     del catalog['progra1']['concept_map']
@@ -624,11 +624,11 @@ def test_section_without_concepts(client, professor, student, course_repo):
     support.enroll(app, student, section_id)
     client.login(professor)
     response = client.get(f'/section/{section_id}')
-    assert re.search(r'id="?activities_tab', response.text)
+    assert re.search(r'id="?exercises_tab', response.text)
     assert 'concepts_tab' not in response.text and 'data-kind="concepts"' not in response.text
     assert re.search(r'<p class="?student_count"?>Students: 1</p>', response.text)
     page = client.get(f'/section/{section_id}/student/{student.id}').text
-    assert re.search(rf'href="?/section/{section_id}#activities"?', page)
+    assert re.search(rf'href="?/section/{section_id}#exercises"?', page)
     client.login(student)
     page = client.get(f'/course/{support.SAMPLE_COURSE}').text
     assert re.search(r'<table class="?contents', page)
@@ -637,7 +637,7 @@ def test_section_without_concepts(client, professor, student, course_repo):
 # Concepts in the course page ----------------------------------------------------------------------
 
 def test_concepts_in_the_course_page(client, student_page, student, make_user):
-    """ The course page of a student has the tabs Activities and Concepts: the concepts of the map
+    """ The course page of a student has the tabs Exercises and Concepts: the concepts of the map
     with their assessments, read only, each one with the values of its last assessment and the
     ones of earlier assessments that count, in gray, its achievement, and its notes for the student
     as text, a paragraph per line, with every assessment in its state for the dates of its history,
@@ -653,7 +653,7 @@ def test_concepts_in_the_course_page(client, student_page, student, make_user):
     client.login(student)
     response = client.get(f'/course/{support.SAMPLE_COURSE}')
     page = response.text
-    assert re.search(r'id="?activities_tab', page) and re.search(r'id="?concepts_tab', page)
+    assert re.search(r'id="?exercises_tab', page) and re.search(r'id="?concepts_tab', page)
     assert re.search(r'<table class="?contents', page)
     assert re.findall(r'<tr class="?(topic|concept)"? (?:data-concept="?(\w+)"? )?'
         r'data-level="?(\d)', page) == [('topic', '', '1'), ('concept', 'addition', '1'),
@@ -665,7 +665,7 @@ def test_concepts_in_the_course_page(client, student_page, student, make_user):
     assert support.cells(response, 'achievement') == ['37%', '', '', '9.17%']
     assert re.search(r'<th scope="?col"? class="?achievement"?>Achievement <data class="?total"? '
         r'value="?9.17"? data-grade-level="?failed"?>9.17%</data></th>', page)
-    # The summary of the course: 0 of the activities weighs 40%, and 9.17 of the concepts 60%
+    # The summary of the course: 0 of the exercises weighs 40%, and 9.17 of the concepts 60%
     assert re.search(r'id="?course_grade"? data-grade-level="?failed"?>6%<', page)
     assert re.search(r'<td class="?student_notes"?><p>Better(</p>)?</td>', page)
     state = page_state(page, 'addition')

@@ -218,7 +218,7 @@
           "$ref": "problem.schema.json#/properties/overdue_policy"
         },
         "weight": {
-          "description": "Pending (citic/vygoj#47): weight of the problem in the grade.",
+          "description": "Weight of the problem in the grade of the exercises: its points by default, 0 to leave it out. The one of its configuration file replaces it.",
           "$ref": "problem.schema.json#/properties/weight"
         },
         "status": {
@@ -275,6 +275,10 @@
           "$ref": "problem.schema.json#/$defs/concept_codes"
         },
         "description": { "description": "Description of the page.", "type": "string" },
+        "weight": {
+          "description": "Weight of the page in the grade of the exercises, if it has questions with points: its points by default, 0 to leave it out.",
+          "$ref": "problem.schema.json#/properties/weight"
+        },
         "start": {
           "description": "Pending (citic/vygoj#47, citic/vygoj#214): date when it opens: a date, or a number of weeks from the start of the section.",
           "$ref": "problem.schema.json#/properties/start"

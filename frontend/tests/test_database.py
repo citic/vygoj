@@ -106,7 +106,8 @@ def test_sections_get_a_grading_scheme(empty_database):
 
 def test_grading_schemes_become_assessment_schemes(empty_database):
     """ The migration of the assessment schemes renames the grading schemes, their components,
-    their sequences, and their constraints, keeping their rows as the components of the catalog,
+    their sequences, and their constraints, keeping their rows as the components of the catalog
+    (the activities became the exercises later),
     with an empty description; its downgrade removes the components of tasks and renames them
     back """
     flask_db, engine = empty_database
@@ -121,7 +122,7 @@ def test_grading_schemes_become_assessment_schemes(empty_database):
             " description, name FROM course_sections JOIN assessment_components AS components"
             " ON components.scheme_id = course_sections.assessment_scheme_id"
             " ORDER BY components.scheme_id, position")).all()
-        assert [row[1:] for row in rows] == [('activities', 40, '', None),
+        assert [row[1:] for row in rows] == [('exercises', 40, '', None),
             ('concepts', 60, '', None)] * 2
         connection.execute(sqlalchemy.text("INSERT INTO assessment_components (scheme_id,"
             " position, kind, weight, name, task_count) VALUES (:scheme_id, 2, 'tasks', 0,"

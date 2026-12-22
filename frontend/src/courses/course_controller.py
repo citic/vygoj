@@ -6,7 +6,8 @@ from flask import current_app as app
 import vyg
 from courses.course_section import NO_SECTION_CODE, CourseSection, Enrollment, section_code
 from courses.assessment_scheme import AssessmentScheme
-from courses.material_points import course_points, earned_points, total_points
+from courses.material_points import (course_values, earned_points, points_of,
+    total_points, weights_of)
 from courses.repo_course import RepoCourse, parse_courses
 from courses.rubric import concepts_rubric
 from courses.student_concepts import StudentConcepts
@@ -282,14 +283,15 @@ class CourseController:
         user_id = User.logged_id()
         concepts = StudentConcepts(course, user_id, code, concepts_rubric(scheme))
         tasks = StudentTasks(scheme, user_id, course.name, code)
-        return concepts, tasks, concepts.grade(grades, CourseController.material_points(course),
+        weights = weights_of(CourseController.material_values(course))
+        return concepts, tasks, concepts.grade(grades, weights,
             scheme.component_weights(), scheme.component_names(), tasks.component_grades())
 
     @staticmethod
-    def material_points(course) -> dict:
-        ''' Return the points of the problems and pages of the course that the course page lists,
-        as {name: points} '''
-        return course_points(course, [material for _, material
+    def material_values(course) -> dict:
+        ''' Return the points and weights of the problems and pages of the course that the course
+        page lists, as {name: MaterialValue} '''
+        return course_values(course, [material for _, material
             in CourseController.list_materials(course.contents)])
 
     @staticmethod
@@ -326,7 +328,8 @@ class CourseController:
         course, section, code = CourseController.find_section_version(course_name)
         if not course: # TODO(i): and user logged in
             flask.abort(404)
-        points = CourseController.material_points(course)
+        values = CourseController.material_values(course)
+        points, weights = points_of(values), weights_of(values)
         grades = Progress.load(course.name, code)
         concepts, tasks, grade = CourseController.grade_of(course, section, code, grades)
         it = {
@@ -340,9 +343,13 @@ class CourseController:
                 '<script src="/js/site.js" type="module" async="async"></script>',
             ],
             'progress': grades,
-            # The points of each problem and page, which weigh its grade in the progress
+            # The points of each problem and page, and what it weighs in the progress. The page
+            # shows the weights only in a course that gives some, not when they are the points
             'points': points,
-            # The points of the course, the ones of its materials that weigh something, and the
+            'weights': weights,
+            'show_weights': any(value.weight != value.points for value in values.values()
+                if value.points > 0),
+            # The points of the course, the ones of its materials that have some, and the
             # ones that the grades of the logged user earned
             'total_points': total_points(points),
             'earned_points': earned_points(grades, points),

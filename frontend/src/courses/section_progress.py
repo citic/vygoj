@@ -1,9 +1,9 @@
-""" The progress of the students of a section, which its professor sees in the Activities and
+""" The progress of the students of a section, which its professor sees in the Exercises and
 Concepts tabs of the page of the section (section.html), each one in a table
-(static/js/section/progress-table.js). The Activities tab has the contents of the version of the
+(static/js/section/progress-table.js). The Exercises tab has the contents of the version of the
 course that the section shows, numbered as the course page numbers them, with its units and the
-problems and pages that weigh something, and the grades of the students enrolled in the section
-in them; the page weighs the grades of the units and of the course by the points of their
+problems and pages that have points, and the grades of the students enrolled in the section
+in them; the page weighs the grades of the units and of the course by the weights of their
 materials, as course.js does. The Concepts tab has the topics and concepts of the concept map of
 that version, in the order of its tree, and the achievement of the students in each concept
 (courses/concept_assessment.py); the page weighs the grades of the topics and of the concepts by the
@@ -29,9 +29,9 @@ from users import Progress, User
 def section_progress(section: CourseSection) -> dict | None:
     """ Return the progress of the students of the section, as the tabs of its page get it: the
     number of its students, and the data of the table of each tab, as {students: count,
-    activities: {contents: [...], students: [...]}, concepts: {...}, others: {...}}, whose concepts
+    exercises: {contents: [...], students: [...]}, concepts: {...}, others: {...}}, whose concepts
     are None in a course without concepts, and whose others are None without components of tasks
-    (activity_progress(), concept_progress(), and task_progress()). Return None if the version of
+    (exercise_progress(), concept_progress(), and task_progress()). Return None if the version of
     the course of the section cannot be loaded """
     course = CourseController.load_course(section.course, section)
     if course is None:
@@ -40,7 +40,7 @@ def section_progress(section: CourseSection) -> dict | None:
     code = section_code(section)
     return {
         'students': len(students),
-        'activities': activity_progress(course, code, students),
+        'exercises': exercise_progress(course, code, students),
         'concepts': concept_progress(course.name, course.concept_map or ConceptMap(), code,
             students, concepts_rubric(section.assessment_scheme)),
         'others': task_progress(section.assessment_scheme, course.name, code, students),
@@ -52,20 +52,21 @@ def student_rows(students: list, grades: dict) -> list:
     return [{ 'id': user.id, 'username': user.username, 'fullname': user.fullname,
         'grades': grades.get(user.id, {}) } for user in students]
 
-def activity_progress(course, code: str, students: list) -> dict:
-    """ Return the progress of the students of the section of the given code in the activities of
-    the course, for the Activities tab of its page: {contents: [...], students: [...]}
+def exercise_progress(course, code: str, students: list) -> dict:
+    """ Return the progress of the students of the section of the given code in the exercises of
+    the course, for the Exercises tab of its page: {contents: [...], students: [...]}
     (graded_contents(), and student_rows() with their grades by the names of the materials) """
-    points = CourseController.material_points(course)
+    values = CourseController.material_values(course)
     grades = Progress.of_users(course.name, code, [user.id for user in students])
-    return { 'contents': graded_contents(course.contents, points),
+    return { 'contents': graded_contents(course.contents, values),
         'students': student_rows(students, grades) }
 
-def graded_contents(contents: list, points: dict, prefix: str = '', level: int = 3) -> list:
+def graded_contents(contents: list, values: dict, prefix: str = '', level: int = 3) -> list:
     """ Return the units (sections of the contents) and the problems and pages of the contents
-    whose points ({name: points}) are more than 0, in the order of the course page, with its
-    numbers (e.g. 4.3.7) and levels (3 for the top one, as the course page), as dictionaries with
-    number, title, type, and level, and the name and points of the materials. Units without such
+    whose points in the values ({name: MaterialValue}) are more than 0, in the order of the course
+    page, with its numbers (e.g. 4.3.7) and levels (3 for the top one, as the course page), as
+    dictionaries with number, title, type, and level, and the name and weight of the materials,
+    also the ones that weigh 0. Units without such
     materials are left out, and so are disabled items (their type starts with '_'), which the
     course page does not list, but they keep the numbers of the others """
     rows = []
@@ -74,10 +75,12 @@ def graded_contents(contents: list, points: dict, prefix: str = '', level: int =
         number = f'{prefix}{index}'
         row = { 'number': number, 'title': item.title or item.folder or item.name,
             'type': item.type, 'level': level }
-        if item.type in MATERIAL_TYPES and points.get(item.name, 0) > 0:
-            rows.append({ **row, 'name': item.name, 'points': points[item.name] })
+        if item.type in MATERIAL_TYPES:
+            value = values.get(item.name)
+            if value and value.points > 0:
+                rows.append({ **row, 'name': item.name, 'weight': value.weight })
         elif item.type == 'section':
-            inner = graded_contents(item.contents, points, f'{number}.', level + 1)
+            inner = graded_contents(item.contents, values, f'{number}.', level + 1)
             if inner:
                 rows += [row, *inner]
     return rows

@@ -125,21 +125,21 @@ class StudentConcepts:
             and self.records[code].achievement(self.rubric) is not None
             for code, concept in self.concept_map.concepts.items())
 
-    def grade(self, grades: dict, points: dict, weights: tuple = COMPONENT_WEIGHTS,
+    def grade(self, grades: dict, material_weights: dict, weights: tuple = COMPONENT_WEIGHTS,
             names: dict = None, tasks: dict = None) -> dict:
         """ Return the grade of the student in the section for the pages (grade_summary()), from
-        their grades in the problems and pages of the course and the points of each one ({name:
+        their grades in the problems and pages of the course and the weight of each one ({name:
         value}), the weights and names of the components of the assessment scheme of the section
         (AssessmentScheme.component_weights() and component_names()), and the grades of its
         components of tasks ({key: (grade, attempted)}, StudentTasks.component_grades(), #229): the
-        progress in the activities, as the course page shows it, the grade of the concepts, only
+        progress in the exercises, as the course page shows it, the grade of the concepts, only
         the ones that the course has, and the grades of the components of tasks """
         concepts = concepts_grade(self.concept_map, self.records, self.rubric)
         components = { key: 0.0 for key, _ in weights }
         attempted = { key: False for key in components }
-        components.update(activities=weighted_progress(grades, points),
+        components.update(exercises=weighted_progress(grades, material_weights),
             concepts=concepts and concepts['achievement'])
-        attempted.update(activities=some_attempted(grades, points),
+        attempted.update(exercises=some_attempted(grades, material_weights),
             concepts=self.concepts_attempted())
         for key, (grade, some) in (tasks or {}).items():
             components[key], attempted[key] = grade, some

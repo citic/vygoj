@@ -23,7 +23,8 @@ from content.document import renumber_headings, take_title
 from content.material_cache import MaterialCache
 from content.material_folder import material_path
 from courses.course_section import NO_SECTION_CODE, CourseSection, section_code
-from courses.material_points import earned_points, normal_points, total_points, weighted_progress
+from courses.material_points import (earned_points, material_value, normal_points, total_points,
+    weighted_progress)
 from courses.section_progress import graded_contents
 from courses.repo_course import parse_courses
 from data_table import Column, fold, join_keys
@@ -867,21 +868,20 @@ def test_problem_config_of_solution_test_cases():
     assert vyg.Problem({}, None).max_solution_tests is None
 
 def test_weighted_progress():
-    """ The progress is the percentage of the points of the problems that their grades earned:
-    problems without a grade count as 0, and problems whose points are not more than 0 weigh
-    nothing """
-    points = { 'sum': 3, 'echo': 0, 'picture': 1, 'penalty': -2 }
-    assert weighted_progress({}, points) == 0
-    assert weighted_progress({ 'sum': 100 }, points) == 75
-    assert weighted_progress({ 'picture': 100 }, points) == 25
-    assert weighted_progress({ 'sum': 50, 'picture': 100, 'echo': 100, 'penalty': 100 },
-        points) == 62.5
+    """ The progress is the average of the grades of the materials, weighed by their weights:
+    materials without a grade count as 0, and it is None if nothing weighs """
+    weights = { 'sum': 3, 'echo': 0, 'picture': 1 }
+    assert weighted_progress({}, weights) == 0
+    assert weighted_progress({ 'sum': 100 }, weights) == 75
+    assert weighted_progress({ 'picture': 100 }, weights) == 25
+    assert weighted_progress({ 'sum': 50, 'picture': 100, 'echo': 100 }, weights) == 62.5
     assert weighted_progress({ 'echo': 100 }, { 'echo': 0 }) is None
     assert weighted_progress({}, {}) is None
 
 def test_graded_contents_of_a_section():
     """ The progress of a section has the problems and pages with points, and the units with some
-    of them, numbered as the course page, without the disabled items, which take no numbers """
+    of them, numbered as the course page, without the disabled items, which take no numbers. A
+    material that weighs 0 stays """
     problem = { 'type': 'problem' }
     units = parse_courses({ 'c': { 'type': 'course', 'name': 'CI0001', 'contents': [
         { 'type': '_problem', 'folder': 'hidden' },
@@ -890,10 +890,11 @@ def test_graded_contents_of_a_section():
             { 'type': 'section', 'name': 'deep', 'contents': [{ **problem, 'folder': 'b' }] }] },
         { 'type': 'section', 'name': 'empty', 'contents': [{ **problem, 'folder': 'c' }] },
     ] } }, '')[0]['CI0001'].contents
-    contents = graded_contents(units, { 'a': 2, 'notes': 0, 'b': 1.5, 'c': 0 })
-    assert [(row['number'], row['title'], row['type'], row['level'], row.get('points'))
+    contents = graded_contents(units, { 'a': material_value(2, None),
+        'notes': material_value(0, None), 'b': material_value(1.5, 0), 'c': material_value(0, 1) })
+    assert [(row['number'], row['title'], row['type'], row['level'], row.get('weight'))
         for row in contents] == [('1', 'One', 'section', 3, None), ('1.1', 'A', 'problem', 4, 2),
-        ('1.3', 'deep', 'section', 4, None), ('1.3.1', 'b', 'problem', 5, 1.5)]
+        ('1.3', 'deep', 'section', 4, None), ('1.3.1', 'b', 'problem', 5, 0)]
 
 def test_points_as_the_course_page_shows_them():
     """ Points are integers when they are one, with two decimals at most, and the total of a

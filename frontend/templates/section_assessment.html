@@ -85,7 +85,7 @@
                 </select>
 {%- endmacro %}
 
-{#- A row of the table of the components of a scheme: a component of the catalog (activities or
+{#- A row of the table of the components of a scheme: a component of the catalog (exercises or
     concepts), named in the language of the user, with the number of its tasks in the course, or
     a component that the professor added, all of whose fields they fill: a component of tasks, or
     a component of a scheme, whose number of tasks is the one of the tree of its breakdown.
@@ -103,7 +103,7 @@
             <tr class="component" data-kind="{{ kind }}"{% if not added and count is not none %} data-count="{{ count }}"{% endif %}>
               <th scope="row" class="number"><span class="position">{{ number }}</span>
 {%- if added %} <button type="button" class="duplicate small quiet confirm material-symbols-outlined" title="{{ _('Duplicate the component, without its name and description') }}" aria-label="{{ _('Duplicate the component') }}" hidden>content_copy</button>{% endif %}
-{%- if kind != 'activities' %} <button type="button" class="add small quiet confirm material-symbols-outlined" title="{{ _('Add a component below') }}" aria-label="{{ _('Add a component below') }}" hidden>add</button>{% endif %}
+{%- if kind != 'exercises' %} <button type="button" class="add small quiet confirm material-symbols-outlined" title="{{ _('Add a component below') }}" aria-label="{{ _('Add a component below') }}" hidden>add</button>{% endif %}
 {#- Browsers may not show the title of a disabled button: its span shows it #}
 {%- if grades %} <span class="remove_lock" title="{{ _('The component has grades: it cannot be removed.') }}" data-locked><button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('The component has grades: it cannot be removed.') }}" aria-label="{{ _('Remove the component') }}" data-graded disabled hidden>remove</button></span>{{ row.component_id() }}
 {%- elif added %} <button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('Remove the component') }}" aria-label="{{ _('Remove the component') }}" hidden>remove</button>{{ row.component_id() }}{% endif %}</th>
@@ -119,7 +119,7 @@
 {%-   set concepts_locked = form.concepts_locked() %}
               <td class="breakdown"{% if concepts_locked %} title="{{ _('The section has assessed concepts already: their rubric cannot change.') }}" data-locked{% endif %}>{{ concepts_select(row, concepts_locked) }}{{ field_errors(row.breakdown) }}</td>
 {%- else %}
-              <td class="breakdown"{% if grades is not none %} title="{{ _('The component has graded tasks already: its breakdown cannot change.') }}" data-locked{% endif %}>
+              <td class="breakdown"{% if kind == 'exercises' %} title="{{ _('The catalog of the course gives the exercises and what each one weighs.') }}"{% elif grades is not none %} title="{{ _('The component has graded tasks already: its breakdown cannot change.') }}" data-locked{% endif %}>
 {%- if added %}{{ breakdown_select(row, own_ref, grades is not none) }}{{ field_errors(row.breakdown) }}{% endif %}</td>
 {%- endif %}
               <td class="description">{{ row.description(rows=1, maxlength=1000, **{'aria-label': _('Description'), 'aria-invalid': 'true' if row.description.errors else false}) }}{{ field_errors(row.description) }}</td>
@@ -168,7 +168,7 @@
               {{ fields.description(id=description_id, rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}
             </p>
 {%- if is_root %}
-            <p class="hint">{{ _('Weight of each component in the grade of the students, as percentages. The activities and concepts come from the course; add the components that you grade, such as quizzes or projects, with the number of their assessment tasks and, if only the best ones of each student count, how many, or break one down with another scheme. Changes apply at once to every grade of the section.') }}</p>
+            <p class="hint">{{ _('Weight of each component in the grade of the students, as percentages. The exercises and concepts come from the course; add the components that you grade, such as quizzes or projects, with the number of their assessment tasks and, if only the best ones of each student count, how many, or break one down with another scheme. Changes apply at once to every grade of the section.') }}</p>
 {%- endif %}
             <div class="table_frame">
               <table class="components_table data_table">
@@ -186,7 +186,7 @@
                 <tbody>
 {%- for entry in entries %}
 {%- set row = entry.form %}
-{%- set kind = ('activities', 'concepts')[loop.index0] if is_root and loop.index0 < 2 else ('scheme' if row.breakdown.data and row.breakdown.data[0] in 'sn' else 'tasks') %}
+{%- set kind = ('exercises', 'concepts')[loop.index0] if is_root and loop.index0 < 2 else ('scheme' if row.breakdown.data and row.breakdown.data[0] in 'sn' else 'tasks') %}
 {{- component_row(row, kind, loop.index, fieldset.ref) }}
 {%- endfor %}
                 </tbody>

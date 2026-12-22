@@ -28,10 +28,9 @@ a mistake never breaks the course. See "Concept maps" in design/readme.adoc """
 
 import dataclasses
 import difflib
-import math
 import re
 
-from problems.problem_config import is_valid
+from problems.problem_config import check_weight, is_valid
 from repos.student_repo import NAME_PATTERN
 
 # Most concepts, topics, and relations of a map, and the most levels of topics inside topics
@@ -45,8 +44,6 @@ MAX_NAME_LENGTH = 200
 MAX_DEFINITION_LENGTH = 2000
 MAX_LANGUAGES = 8
 MAX_SYNONYMS = 32
-# Largest weight of a concept in the grade of the concepts of a student
-MAX_WEIGHT = 1000
 # Most warnings of a map that the professor sees, and one more tells how many were left out, so a
 # map with a mistake in every concept does not fill the problem pages
 MAX_WARNINGS = 20
@@ -105,13 +102,6 @@ def check_synonyms(value) -> list | dict:
     """ Return the value if it is a list of names, the same in every language, or an object of
     lists of names by language. Raise ValueError otherwise """
     return _names(value) if isinstance(value, list) else _by_language(value, _names)
-
-def check_weight(value) -> int | float:
-    """ Return the value if it is a number from 0 to MAX_WEIGHT. Raise ValueError otherwise """
-    if (isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value)
-            or not 0 <= value <= MAX_WEIGHT):
-        raise ValueError(value)
-    return value
 
 def localized(text: str | dict, language: str, fallback: str = FALLBACK_LANGUAGE) -> str:
     """ Return a text of the map in the given language (e.g. es), or else in the fallback one (the
@@ -325,13 +315,14 @@ class ConceptMap:
                 self.warn('unknown_concept_map_field', place=code, field=str(field)[:64])
         concept = Concept(code, self.read_text(data, 'name', code) or code, topic,
             self.read_text(data, 'definition', code, MAX_DEFINITION_LENGTH) or '')
-        for field, check in (('synonyms', check_synonyms), ('weight', check_weight)):
+        for field, check, kind in (('synonyms', check_synonyms, 'map_synonyms'),
+                ('weight', check_weight, 'weight')):
             if data.get(field) is not None:
                 try:
                     setattr(concept, field, check(data[field]))
                 except ValueError:
                     self.warn('invalid_concept_map_field', place=code, field=field,
-                        kind=f'map_{field}')
+                        kind=kind)
         concept.synonyms = self.in_locales(concept.synonyms, code) or []
         return concept
 

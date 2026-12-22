@@ -1,7 +1,7 @@
 """ The assessment scheme of a section (#228, #229): how its professor grades its students, chosen
 in the Assessment tab of the page of the section (courses/assessment_form.py). Its components
 weigh the grade of a student in the section (courses/section_grade.py): the two of the catalog of
-the course, always the first ones, the progress in its activities and the grade of the concepts of
+the course, always the first ones, the progress in its exercises and the grade of the concepts of
 its concept map, and the ones that the professor adds, each one a number of assessment tasks (e.g.
 14 quizzes) of which the best ones of each student may count, graded with a score each, with a
 scale of levels, or with a rubric (courses/rubric.py), or a nested scheme that breaks it down
@@ -23,9 +23,9 @@ from db import db
 from courses.section_grade import COMPONENT_WEIGHTS
 
 # Kinds of the components of the catalog of the course, the first ones of every scheme, in this
-# order: the progress in the activities and the grade of the concepts
+# order: the progress in the exercises and the grade of the concepts
 CONCEPTS = 'concepts'
-CATALOG_KINDS = ('activities', CONCEPTS)
+CATALOG_KINDS = ('exercises', CONCEPTS)
 # Kinds of the components that the professor adds: a number of assessment tasks, and a nested
 # scheme, their breakdown
 TASKS = 'tasks'

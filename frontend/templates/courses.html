@@ -60,7 +60,7 @@
                 for more sections while the repo has the course. Each section shows the commit of
                 its course when it was offered or updated: Update (courses.js asks for
                 confirmation) makes it show the last pull, and Edit opens the Settings tab of the
-                page of the section, which the rest of the row opens in its Activities tab #}
+                page of the section, which the rest of the row opens in its Exercises tab #}
 {%- call(entry) macros.course_panel('taught_courses', it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: offer one of your prepared courses.'), it.courses_per_page) %}
 {%- set sections %}
 {%- call(row) macros.section_table(entry, 'taught', it.sections_per_page, taught=true) %}

@@ -227,7 +227,7 @@ def test_concepts_of_the_section(page: Page, row: Locator, student):
     page.locator('.breadcrumbs a', has_text='2026b00001').click()
     page.wait_for_url('**/section/*#concepts')
     expect(page.locator('#concepts')).to_be_visible()
-    expect(page.locator('#activities')).to_be_hidden()
+    expect(page.locator('#exercises')).to_be_hidden()
     table = page.locator('#concepts_table')
     expect(table).to_have_attribute('data-rows', 'contents')
     rows = table.locator('tbody tr')
@@ -356,11 +356,11 @@ def test_concepts_in_the_course_page(page: Page, row: Locator, student):
     expect(concept).not_to_have_attribute('data-past', '')
 
 def test_tabs_of_the_course_page(page: Page, row: Locator, student):
-    """ The course page of a course with concepts starts in the Activities tab; the URL keeps the
+    """ The course page of a course with concepts starts in the Exercises tab; the URL keeps the
     Concepts tab, so a reload shows it, and the fragment of a problem, as Return to the course gives
-    it, shows the Activities tab. The search of the concepts filters them """
+    it, shows the Exercises tab. The search of the concepts filters them """
     assess_twice(page, row, student)
-    expect(page.locator('#activities')).to_be_visible()
+    expect(page.locator('#exercises')).to_be_visible()
     expect(page.locator('#concepts')).to_be_hidden()
     page.click('#concepts_tab')
     expect(page).to_have_url(re.compile(rf'/course/{support.SAMPLE_COURSE}#concepts$'))
@@ -369,11 +369,11 @@ def test_tabs_of_the_course_page(page: Page, row: Locator, student):
     page.fill('#concepts_search', 'files')
     expect(page.locator('tr[data-concept="cursor"]')).to_be_visible()
     expect(page.locator('tr[data-concept="addition"]')).to_be_hidden()
-    page.click('#activities_tab')
+    page.click('#exercises_tab')
     expect(page).to_have_url(re.compile(rf'/course/{support.SAMPLE_COURSE}$'))
-    expect(page.locator('#activities')).to_be_visible()
+    expect(page.locator('#exercises')).to_be_visible()
     page.goto(f'/course/{support.SAMPLE_COURSE}#sum')
-    expect(page.locator('#activities')).to_be_visible()
+    expect(page.locator('#exercises')).to_be_visible()
     expect(page.locator('#concepts')).to_be_hidden()
     page.goto(f'/course/{support.SAMPLE_COURSE}#concepts')
     expect(page.locator('#concepts')).to_be_visible()

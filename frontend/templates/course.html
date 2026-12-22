@@ -6,11 +6,20 @@
     <link rel="stylesheet" href="/css/courses.css">
 {%- endblock %}
 
+{#- The cell of the weight of a row, only in a course that gives weights #}
+{%- macro weight_cell(weight='') %}
+{%- if it.show_weights %}
+              <td class="weight">{{ weight }}</td>
+{%- endif %}
+{%- endmacro %}
+
 {#- One table row per section, problem, or page; data-level indents it. Each problem has a button
     after its link that shows and hides its information in the side panel (side-panel.js).
     course.js sums the points of the problems and pages of each section, and weighs their grades
-    by their points in the progress. The progress cell of each problem and page has its name, where
-    Return to the course scrolls #}
+    by their weights in the progress: the ones that the course gives, which a column shows only in
+    a course with some (show_weights), or else their
+    points. The progress cell of each problem and page has its name, where Return to the course
+    scrolls #}
 {%- macro course_rows(contents, level, prefix='') %}
   {%- for item in contents if not item.type.startswith('_') %}
     {%- set number = prefix ~ loop.index %}
@@ -20,6 +29,7 @@
               <th scope="row" class="name"><h{{ [level, 6]|min }}><button type="button" aria-expanded="true">{{ label }}</button></h{{ [level, 6]|min }}></th>
               <td class="deadline"></td>
               <td class="points"></td>
+{{- weight_cell() }}
               <td class="progress"></td>
             </tr>
 {{- course_rows(item.contents, level + 1, number ~ '.') }}
@@ -38,13 +48,16 @@
       {#- Pages without questions have no points #}
       {%- if item.type == 'problem' or item.type == 'page' and it.points[item.name] > 0 %}
               <td class="points">{{ it.points[item.name] }}</td>
-              <td class="progress" data-material="{{ item.name }}" data-points="{{ it.points[item.name] }}"
+{{- weight_cell(it.weights[item.name]) }}
+              <td class="progress" data-material="{{ item.name }}" data-points="{{ it.points[item.name] }}" data-weight="{{ it.weights[item.name] }}"
                 {%- if item.name in it.progress %} data-grade="{{ it.progress[item.name] }}"{% endif %}></td>
       {%- elif item.type == 'page' %}
               <td class="points"></td>
+{{- weight_cell() }}
               <td class="progress" data-material="{{ item.name }}"></td>
       {%- else %}
               <td class="points"></td>
+{{- weight_cell() }}
               <td class="progress"></td>
       {%- endif %}
             </tr>
@@ -52,7 +65,7 @@
   {%- endfor %}
 {%- endmacro %}
 
-{#- The search of the contents and their table: the activities of the course, with the progress of
+{#- The search of the contents and their table: the exercises of the course, with the progress of
     the course after the title of its column and in the total row (course.js), and the points
     earned of the points of the course #}
 {%- macro contents() %}
@@ -67,7 +80,10 @@
                 <th scope="col" class="name"><button type="button" id="toggle_all" aria-expanded="true">{{ _('Contents') }}</button></th>
                 <th scope="col" class="deadline">{{ _('Deadline') }}</th>
                 <th scope="col" class="points">{{ _('Points') }}</th>
-                <th scope="col" class="progress">{{ _('Progress') }} <data class="total" id="activities_progress"></data></th>
+{%- if it.show_weights %}
+                <th scope="col" class="weight" title="{{ _('What each exercise weighs in the progress: the weight that the course gives it, or else its points') }}">{{ _('Weight') }}</th>
+{%- endif %}
+                <th scope="col" class="progress">{{ _('Progress') }} <data class="total" id="exercises_progress"></data></th>
               </tr>
             </thead>
             <tbody id="contents_rows">
@@ -81,6 +97,9 @@
                 <td class="points" id="course_points" title="{{ _('Points earned of the points of the course') }}">{{ it.earned_points }}/{{ it.total_points }}</td>
 {%- else %}
                 <td class="points" id="course_points"></td>
+{%- endif %}
+{%- if it.show_weights %}
+                <td class="weight" id="course_weight"></td>
 {%- endif %}
                 <td class="progress" id="course_progress"></td>
               </tr>
@@ -120,14 +139,14 @@
             </dl>
           </header>
 {%- if it.concepts or it.tasks %}
-          {#- The activities, the concepts, and the other components of the grade of the course, each
+          {#- The exercises, the concepts, and the other components of the grade of the course, each
               one in its tab (course.js): the concepts of its map with the assessments of the logged
               user (concept_macros.html), and the components of tasks of the assessment scheme of
               their section with their grades (task_macros.html), read only, only when there are
               some #}
           <tab-control class="course_tabs">
             <div class="tabs" role="tablist" aria-label="{{ _('Parts of the course') }}">
-              <button type="button" id="activities_tab" role="tab" aria-controls="activities" aria-selected="true">{{ _('Activities') }}</button>
+              <button type="button" id="exercises_tab" role="tab" aria-controls="exercises" aria-selected="true">{{ _('Exercises') }}</button>
 {%- if it.concepts %}
               <button type="button" id="concepts_tab" role="tab" aria-controls="concepts" aria-selected="false">{{ _('Concepts') }}</button>
 {%- endif %}
@@ -135,7 +154,7 @@
               <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="false">{{ _('Others') }}</button>
 {%- endif %}
             </div>
-            <section id="activities" class="course_activities" role="tabpanel" aria-labelledby="activities_tab">
+            <section id="exercises" class="course_exercises" role="tabpanel" aria-labelledby="exercises_tab">
 {{- contents() }}
             </section>
 {%- if it.concepts %}

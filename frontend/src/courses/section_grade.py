@@ -1,6 +1,6 @@
 """ The grade of a student in a section (#228, #229): the grades of the components of its
 assessment scheme weighed by their weights (courses/assessment_scheme.py): the progress in the
-activities of the course (its graded problems and pages, courses/material_points.py), the grade of
+exercises of the course (its graded problems and pages, courses/material_points.py), the grade of
 the concepts of its concept map (courses/concept_assessment.py), and the components of assessment
 tasks that the professor adds, the average of the best tasks that count of the student
 (courses/task_grade.py). A component that the course does not have weighs nothing, so a
@@ -12,19 +12,19 @@ from courses.concept_assessment import grade_view
 # Components of the catalog and their weights, as integer percentages that sum 100, in the order of
 # the pages: the defaults of the assessment scheme of a new section of a course with concepts, and
 # of one without them
-COMPONENT_WEIGHTS = (('activities', 40), ('concepts', 60))
-ACTIVITY_WEIGHTS = (('activities', 100), ('concepts', 0))
+COMPONENT_WEIGHTS = (('exercises', 40), ('concepts', 60))
+EXERCISE_WEIGHTS = (('exercises', 100), ('concepts', 0))
 
 def default_weights(has_concepts: bool) -> tuple:
     """ Return the weights of the components of the scheme of a new section of a course with
     concepts that weigh, or without them """
-    return COMPONENT_WEIGHTS if has_concepts else ACTIVITY_WEIGHTS
+    return COMPONENT_WEIGHTS if has_concepts else EXERCISE_WEIGHTS
 
 def component_weights(components: dict, weights: tuple = COMPONENT_WEIGHTS) -> dict:
     """ Return the weight of each component that the grade counts, the ones of the given grades
     ({key: percentage, or None if the course does not have it}, by the keys of the weights,
     AssessmentComponent.key()) whose weight is more than 0, as percentages of their sum, e.g.
-    {'activities': 100.0} for a course without concepts """
+    {'exercises': 100.0} for a course without concepts """
     counted = { kind: weight for kind, weight in weights
         if components.get(kind) is not None and weight > 0 }
     total = sum(counted.values())

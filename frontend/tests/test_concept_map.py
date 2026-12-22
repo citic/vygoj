@@ -123,7 +123,7 @@ def test_warnings_tell_where():
     concepts = read_concept_map({ 'topics': { 'loops': { 'concepts': { 'loop': { 'weight': 'x' },
         'for loop': None } } }, 'relations': [{ 'from': 'loop', 'type': 'is_a', 'to': 'cycle' }] })
     assert concepts.warnings == [
-        ('invalid_concept_map_field', { 'place': 'loop', 'field': 'weight', 'kind': 'map_weight' }),
+        ('invalid_concept_map_field', { 'place': 'loop', 'field': 'weight', 'kind': 'weight' }),
         ('invalid_concept_code', { 'code': 'for loop', 'place': 'loops' }),
         ('unknown_relation_concept', { 'number': 1, 'concept': 'cycle' })]
     assert list(concepts.concepts) == ['loop']

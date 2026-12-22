@@ -2,7 +2,7 @@
 (section.html): a fieldset for the scheme of the section and one for each nested scheme
 of its tree (courses/scheme_tree.py), which one Apply changes at once, so every scheme and the tree
 stay valid. The scheme of the section has its name, its description, and its components in a
-table, a row each, the two of the catalog first (activities and concepts, whose numbers of tasks
+table, a row each, the two of the catalog first (exercises and concepts, whose numbers of tasks
 come from the version of the course of the section), and the components that the professor adds
 below them, with their weights, which sum 100, and the minutes that close an assessment of a
 concept. A nested scheme has the same fields, without the catalog nor the minutes. The breakdown
@@ -36,6 +36,7 @@ from courses.assessment_scheme import (ADDED_KINDS, CATALOG_KINDS, CONCEPTS, MAX
     MAX_TASKS, MIN_LOCK_MINUTES, RUBRIC_KINDS, SCHEME, TASKS, TOTAL_WEIGHT, AssessmentScheme)
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection
+from courses.material_points import weights_of
 from courses.rubric import Rubric, Scale, assessed_sections, concepts_rubric
 from courses.rubric_form import (MAX_RUBRICS, MAX_SCALES, RubricFieldsets,
     RubricForm, RubricItems, ScaleForm, fieldset_title, rubric_data, rubric_key, scale_data,
@@ -355,7 +356,7 @@ class AssessmentForm(flask_wtf.FlaskForm):
         TOTAL_WEIGHT. Errors go to the field, and the one of the sum to form_errors. Only the
         fields without errors are compared """
         rows, form = entry.rows(), entry.fields
-        names = { gettext('Activities').casefold(), gettext('Concepts').casefold() }
+        names = { gettext('Exercises').casefold(), gettext('Concepts').casefold() }
         for row, kind in zip(rows, entry.kinds()):
             if kind in ADDED_KINDS:
                 self.check_added_row(row, kind, names, entry)
@@ -723,7 +724,7 @@ def best_counted(counted: int | None, task_count: int) -> int | None:
 def breakdown_ref(component) -> str:
     """ Return the breakdown of a stored component (AssessmentComponent) as the form gives it: the
     ref of its nested scheme, of its rubric, or of its scale, or empty for a direct grade, the
-    activities, or no component """
+    exercises, or no component """
     return row_data(component.values())['breakdown'] if component is not None else ''
 
 def component_item(row: ComponentForm, kind: str, model, items: dict):
@@ -793,11 +794,11 @@ def tree_values(scheme: AssessmentScheme) -> dict:
 
 def course_counts(course) -> dict:
     """ Return the number of assessment tasks of each component of the catalog in the course
-    (vyg.Course): its problems and pages that have points, and its concepts that weigh, as
+    (vyg.Course): its problems and pages, and its concepts, that weigh something, as
     {kind: count} """
-    points = CourseController.material_points(course)
+    weights = weights_of(CourseController.material_values(course))
     concepts = course.concept_map.concepts.values() if course.concept_map else []
-    return { 'activities': sum(1 for value in points.values() if value > 0),
+    return { 'exercises': sum(1 for weight in weights.values() if weight > 0),
         'concepts': sum(1 for concept in concepts if concept.weight > 0) }
 
 def catalog_counts(section: CourseSection) -> dict:

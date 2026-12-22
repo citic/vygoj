@@ -3,6 +3,7 @@ file of the root of a course repo) set for the problems inside them (#220): thei
 checks and the warnings of the invalid ones for the professor, the default test case merged field
 by field, the runs that send them to the backend, and the points of the course page. See "Fields
 for the problems of a course" in design/readme.adoc """
+import copy
 import json
 
 import pytest
@@ -188,6 +189,54 @@ def test_warnings_of_the_fields_for_problems(client, professor, admin, course_re
     client.login(admin)
     page = client.get('/problem/CI0112/sum')
     assert page.status_code == 200 and 'ignored the field max_duration' not in page.text
+
+# A bank of questions, whose question gives 3 points
+BANK = """[questions,points=3]
+****
+[[cursor]]
+How many cursors has a file?
+
+- (x) One
+- ( ) Two
+****
+"""
+
+def weighted_catalog(course_repo, sum_weight, cursors_weight, files: dict = None):
+    """ Commit the sample catalog with the given weights of the entries of the problem sum and of
+    its page, and the given files """
+    catalog = copy.deepcopy(support.SAMPLE_CATALOG)
+    contents = catalog['progra1']['contents'][0]['contents']
+    contents[0]['weight'], contents[3]['weight'] = sum_weight, cursors_weight
+    course_repo.commit({ 'vygoj.json': json.dumps(catalog), **(files or {}) })
+
+def test_weights_of_the_materials(client, professor, course_repo):
+    """ A material weighs the weight of its entry in the catalog, which the one of the
+    configuration file of a problem replaces, or else its points, and nothing without points; the
+    course page shows the weights only in a course that gives some """
+    client.login(professor)
+    assert support.cells(client.get('/course/CI0112'), 'weight') == []
+    questions = support.SAMPLE_FILES['intro/_lessons/cursors.adoc']
+    weighted_catalog(course_repo, 6, 5)
+    page = client.get('/course/CI0112')
+    assert support.cells(page, 'points') == ['', '3', '0', '1', '', '0/4']
+    # The page has no questions, so it weighs nothing
+    assert support.cells(page, 'weight') == ['', '6', '0', '1', '', '']
+    weighted_catalog(course_repo, 6, 5, { 'intro/sum/vygoj.json': json.dumps({ 'weight': 0.5 }),
+        'intro/_lessons/cursors.adoc': f'{questions}\n{BANK}' })
+    page = client.get('/course/CI0112')
+    assert support.cells(page, 'weight') == ['', '0.5', '0', '1', '5', '']
+
+@pytest.mark.parametrize('weight', [-1, 1001, '2', True, None, [1]])
+def test_invalid_weights_of_the_catalog(client, professor, course_repo, weight):
+    """ A weight that is not a number from 0 to 1000 is ignored with a warning for the professor
+    in the problem and in the page, which weigh their points """
+    weighted_catalog(course_repo, weight, weight)
+    client.login(professor)
+    assert support.cells(client.get('/course/CI0112'), 'weight') == []
+    for url, name in (('/problem/CI0112/sum', 'sum'), ('/page/CI0112/cursors',
+            '_lessons/cursors.adoc')):
+        assert (f'ignored the field weight of {name}, which must be a number from 0 to 1000'
+            in client.get(url).text), url
 
 def test_points_with_the_fields_of_the_course(client, professor, course_repo):
     """ The course page counts the points of the problems with the fields that their course sets
