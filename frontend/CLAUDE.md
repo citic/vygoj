@@ -688,11 +688,12 @@ make test      # all the tests: PostgreSQL running, and its user may create data
 make test-quick # only the tests that need no database nor browser, in a few seconds
 make test-browser              # only the tests of the client in a browser (Playwright)
 make test ARGS='-k login -x'   # options of pytest, e.g. select tests (-k), stop at the first failure
+make test ARGS='tests/test_drafts.py tests/browser/test_review.py'   # only these files
 ```
 
-Verify changes with `make test`, then by running `make` and exercising the affected pages in a
-browser. Pages that run code also need the backend and the engine image (see the root
-`CLAUDE.md`).
+Verify changes with the tests related to them (see the root `CLAUDE.md`), then by running
+`make` and exercising the affected pages in a browser. Pages that run code also need the
+backend and the engine image (see the root `CLAUDE.md`).
 
 ## Rules
 
@@ -707,11 +708,12 @@ browser. Pages that run code also need the backend and the engine image (see the
   a `server_default` or a data step, and data changes are written by hand. Test it with
   `make database` and `flask db downgrade` (in `src/`). Never edit a migration that is in `main`:
   write a new one. Keep the scripts within 100 columns.
-- `make test` must pass after every change of the frontend, its templates, its migrations, or
-  `common/vyg`. Add tests for new behavior and fixed errors: requests through the `client`
-  fixture for routes and pages (`test_pages.py` checks the HTML of every page), and tests without
-  database for logic. A known weakness that is not fixed yet gets a test marked `xfail` with the
-  number of its issue; when it is fixed, the test passes, pytest fails it, and the mark is removed.
+- The tests related to a change of the frontend, its templates, its migrations, or `common/vyg`
+  must pass after it; run the whole suite only in the cases of the root `CLAUDE.md`. Add
+  tests for new behavior and fixed errors: requests through the `client` fixture for routes and
+  pages (`test_pages.py` checks the HTML of every page), and tests without database for logic.
+  A known weakness that is not fixed yet gets a test marked `xfail` with the number of its issue;
+  when it is fixed, the test passes, pytest fails it, and the mark is removed.
 - Tests never touch the database nor the `DATA_FOLDER` of `config/config.py`, nor contact backends
   or language servers: they use their own settings (`VYGOJ_CONFIG`), a temporary database, a data
   folder per test, and the `backend` fixture.

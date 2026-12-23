@@ -114,16 +114,24 @@ of `design/readme.adoc`).
   `flask~=3.0` is `>=3.0,<4`. Packages in version 0.x may break in any minor version, so fix their
   minor version too: `nh3~=0.3.0` is `>=0.3.0,<0.4`. Do not use `<` or `>` in `DEPS`: the shell
   would read them as redirections.
+- Run only the tests related to a change by default: the whole suite takes long, and drains the
+  battery and overheats the laptop of the developer. Choose the test files by the modules,
+  templates, scripts, and styles changed, and by what uses them, and pass them to pytest, e.g.
+  `make test ARGS='tests/test_drafts.py tests/browser/test_problem_page.py'` in `frontend/`. Run
+  the whole suite (`make test` without `ARGS`) only when the developer asks for it, e.g. "I accept
+  the plan, and run all the tests", or when the change affects practically all of it. When a
+  finished change did not run all the tests, say so at the end of the report: which ones ran, their
+  result, and that the whole suite is pending.
 - The backend has automated tests (`make test` in `backend/` or in the root folder, with Docker
   running and the engine image built; `make test-quick` runs the ones that need no Docker). Run
-  them after changing the backend, its engine, or the shared `vyg` package, and add tests for new
-  behavior and fixed errors (see "Tests" in `backend/design/readme.adoc`).
+  the related ones after changing the backend, its engine, or the shared `vyg` package, and add
+  tests for new behavior and fixed errors (see "Tests" in `backend/design/readme.adoc`).
 - The frontend has automated tests too (`make test` in `frontend/` or in the root folder, with
   PostgreSQL running; `make test-quick` runs the ones that need no database nor browser). They
   make a temporary database and data folder, answer the runs with a fake backend, and open the
   pages in a headless browser with Playwright, a tool of development only (`make test-browser`).
-  Run them after changing the frontend, its templates, its scripts, its migrations, or the shared
-  `vyg` package, and add tests for new behavior and fixed errors (see
+  Run the related ones after changing the frontend, its templates, its scripts, its migrations, or
+  the shared `vyg` package, and add tests for new behavior and fixed errors (see
   `frontend/tests/readme.adoc`). The language server has no automated tests yet. To test end to end: build the images of the engine
   and the language server (`make image` in the root folder, Docker running), start the three
   debug servers (`make` in the root folder, or `make` in each layer), and run a problem from its

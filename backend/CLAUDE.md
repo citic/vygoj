@@ -101,8 +101,9 @@ make test ARGS='-k Alecci'   # options for pytest, e.g. select tests (-k) or sto
   (`index0:int`), as existing code does.
 - Prefer the `logging` module over `print` for new diagnostics; do not add more debug `print`
   banners.
-- `make test` must pass after every change of the backend, the engine, or `common/vyg`. Add tests
-  for new behavior: a folder in `tests/cases/` for a behavior of every language, a test that uses
+- The tests related to a change of the backend, the engine, or `common/vyg` must pass after it; run
+  the whole suite only in the cases of the root `CLAUDE.md`. Add tests for
+  new behavior: a folder in `tests/cases/` for a behavior of every language, a test that uses
   the `judge` fixture for one that needs a container, and a test without it for validation and
   logic. Generate large data in the test (`'x' * size`), never store it in files. A known weakness
   that is not fixed yet gets a test marked `xfail` with its reason (or an `xfail` entry in its
