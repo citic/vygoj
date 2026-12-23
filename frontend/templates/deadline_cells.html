@@ -1,0 +1,13 @@
+{#- The cells of the Deadline column of a material whose deadline its professor changed, and of the
+    ones inside it, which static/js/course/deadline-editor.js puts in the contents of the course
+    (DeadlineController) #}
+{% import 'deadline_macros.html' as deadline_macros with context %}
+<table>
+  <tbody>
+{%- for number, item in it.materials %}
+            <tr>
+{{- deadline_macros.deadline_cell(item, number) }}
+            </tr>
+{%- endfor %}
+  </tbody>
+</table>

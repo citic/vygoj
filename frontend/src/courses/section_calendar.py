@@ -117,7 +117,8 @@ class MaterialDates(typing.NamedTuple):
         return self.finish and self.finish - datetime.timedelta(minutes=1)
 
 class SectionCalendar:
-    """ The calendar of a section, which gives the dates of the materials of its course """
+    """ The calendar of a section, which gives the dates of the times of its course, e.g. when its
+    week 4 ends. CourseDates (courses/material_dates.py) finds the ones of its materials """
 
     def __init__(self, start_date: datetime.date, end_date: datetime.date | None,
             course: vyg.Course):
@@ -197,9 +198,3 @@ class SectionCalendar:
         moment = datetime.datetime.combine(day, datetime.time.min)
         zone = time_zone()
         return moment.replace(tzinfo=zone) if zone else moment.astimezone()
-
-    def material_dates(self, material: vyg.Material) -> MaterialDates:
-        """ Return when the material opens and closes in the section """
-        start, finish = material.get_start(), material.get_finish()
-        return MaterialDates(None if start is None else self.start(start),
-            None if finish is None else self.finish(finish))

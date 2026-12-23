@@ -6,6 +6,7 @@ import {
   gradeLevel, gradeText, someAttempted, weightedProgress,
 } from '../progress.js';
 import TableColumns from '../table-columns.js';
+import DeadlineEditor from './deadline-editor.js';
 
 // Fields of the search of the contents that look only in the concepts, e.g. concept:loop, in
 // English, as the links of the concepts write them (concept_query() of
@@ -23,6 +24,10 @@ const MAX_BAR_WIDTH = 30;
 // without their weekday too (data-date-size of the table, rules of courses.css), each with the
 // least width that it leaves to the column of the contents, in em
 const DATE_SIZES = [['long', 18], ['medium', 12], ['short', 0]];
+
+// The titles of the sections of the contents, which collapse them. Their rows may have other
+// buttons, as the one that changes their deadline
+const SECTION_BUTTONS = '[data-type="section"] .name button';
 
 // Whether a click on a link opens it in another tab or window, which stays to the browser
 function opensElsewhere(event) {
@@ -177,12 +182,17 @@ class CourseManager {
 
   // The deadlines take the largest size that leaves enough room to the contents, again when the
   // width of their column changes: with the page, or with the columns that the user hides, shows,
-  // or resizes. Their titles have the whole dates (material-dates.js)
+  // or resizes. Their titles have the whole dates (material-dates.js). The professor of the section
+  // that the page shows changes them (deadline-editor.js)
   static setupDates() {
     const table = document.querySelector('.course .contents');
     const header = table.querySelector('thead .name');
-    if (!table.querySelector('td.deadline time')) {
+    if (!table.querySelector('thead .deadline')) {
       return;
+    }
+    if (table.dataset.deadlineUrl) {
+      // eslint-disable-next-line no-new -- it listens to the deadlines of the table
+      new DeadlineEditor(table);
     }
     const fit = () => {
       // The contents have no width while another tab of the page is selected
@@ -333,7 +343,7 @@ class CourseManager {
   static filter() {
     const terms = CourseManager.terms();
     const rows = document.querySelectorAll('.course .contents tbody tr');
-    const buttons = document.querySelectorAll('[data-type="section"] button');
+    const buttons = document.querySelectorAll(SECTION_BUTTONS);
     // The X is shown while there is a search, so a hidden X means that this search is new
     const clearLink = document.querySelector('#contents_search .clear');
     if (clearLink.hidden || terms.length === 0) {
@@ -378,7 +388,7 @@ class CourseManager {
 
   // Clicking a section title hides or shows every row inside that section
   static toggle({ target }) {
-    const button = target.closest('[data-type="section"] button');
+    const button = target.closest(SECTION_BUTTONS);
     if (!button) {
       return;
     }
@@ -396,7 +406,7 @@ class CourseManager {
   // Clicking the Contents title collapses every section when one at least is expanded,
   // otherwise expands them all
   static toggleAll() {
-    const buttons = document.querySelectorAll('[data-type="section"][data-level="3"] button');
+    const buttons = document.querySelectorAll('[data-type="section"][data-level="3"] .name button');
     const expanded = ![...buttons].some((button) => button.getAttribute('aria-expanded') === 'true');
     if (CourseManager.terms().length) {
       buttons.forEach((button) => button.setAttribute('aria-expanded', expanded));
@@ -503,7 +513,7 @@ class CourseManager {
 
   static restore() {
     const titles = (window.localStorage.getItem(CourseManager.key('collapsed')) ?? '').split('\n');
-    const buttons = [...document.querySelectorAll('[data-type="section"] button')];
+    const buttons = [...document.querySelectorAll(SECTION_BUTTONS)];
     buttons.filter((button) => titles.includes(button.textContent))
       .forEach((button) => CourseManager.expand(button, false));
     CourseManager.save();

@@ -31,7 +31,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   a course (`data-compact`, the same ones as `compact_time()` of the server), with the time left
   in the problems and pages, and in the titles of the others, counted from the seconds that the
   server sends (`data-seconds`), not from the clock of the computer. `site.js` sets them up in
-  every page.
+  every page, and `course/deadline-editor.js` the ones that the server answers.
 - `js/paged-list.js`: `PagedList`, the items of a list in the page that a search filters and splits
   in pages, without asking the server (the lists of courses of the home page and their sections).
 - `js/progress.js`: grades and progress of students: their levels (`GRADE_LEVELS`, the same as
@@ -130,12 +130,15 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   chooses, the last one or the one of a section (`section_choice`), at the same position of the
   page, switches the deadlines between the dates of the section and the plan of the course
   (`data-dates` of the table), leaves out the time and the weekday of the deadlines while the
-  contents need the room (`data-date-size`), filters the contents by their titles and concepts,
-  also with the links of the concepts and with the search of the URL (`?q=`), and selects the tab
-  of the course page, Exercises, Concepts, or Others, by the fragment of the URL (`#concepts`,
-  `#others`; the fragments of Exercises are the materials that Return to the course scrolls to),
-  with `selectPanel()` of `<tab-control>`, as `section-page.js` does, and shows the dates of the
-  tasks of Others in the time zone of the browser.
+  contents need the room (`data-date-size`), sets up the deadlines that the professor of a section
+  changes by hand (`course/deadline-editor.js`, `DeadlineEditor`: the fields over the cell of a
+  deadline, which save themselves when the focus leaves them, and the cells that the server
+  answers, the ones of the material and of the ones inside it), filters the contents by their
+  titles and concepts, also with the links of the concepts and with the search of the URL (`?q=`),
+  and selects the tab of the course page, Exercises, Concepts, or Others, by the fragment of the
+  URL (`#concepts`, `#others`; the fragments of Exercises are the materials that Return to the
+  course scrolls to), with `selectPanel()` of `<tab-control>`, as `section-page.js` does, and shows
+  the dates of the tasks of Others in the time zone of the browser.
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
   `.page_content`, the area of the page between its header and footer, is the container of the
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not
@@ -352,9 +355,9 @@ behavior of a page, doing what the user does.
   exception is a fragment of a page that the server renders with a template from content that it
   sanitized or escaped, as the page itself: `question-form.js` parses the question that the server
   answers with `DOMParser` (which runs no scripts, and the CSP blocks inline ones) and moves its
-  element into the page, and `side-panel.js` the fragments of URLs of this site, such as
-  `problem_info.html`. Never build such HTML in the client, and never parse other answers this
-  way.
+  element into the page, `side-panel.js` the fragments of URLs of this site, such as
+  `problem_info.html`, and `deadline-editor.js` the cells of `deadline_cells.html`. Never build
+  such HTML in the client, and never parse other answers this way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.
   Keep the work of a user (code, input, answers) only through `Drafts`, which encrypts it, and

@@ -11,6 +11,7 @@ erDiagram
     professor_repos ||--o{ repo_courses : "has courses"
     repo_courses ||--o{ course_sections : "is offered in"
     course_sections ||--o{ enrollments : "has students"
+    course_sections ||--o{ section_deadlines : "sets by hand"
     repo_courses ||--o{ enrollments : "one section per student"
     sso_providers ||..o{ user_identities : "alias"
 
@@ -122,6 +123,12 @@ erDiagram
         string currency
         string commit "shown to its students"
         datetime created_at
+    }
+    section_deadlines {
+        int id PK
+        int section_id FK
+        string material "section, problem, or page, unique in the section"
+        datetime deadline "last minute when it is open"
     }
     enrollments {
         int id PK

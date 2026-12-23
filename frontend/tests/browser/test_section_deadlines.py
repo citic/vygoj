@@ -1,0 +1,197 @@
+""" The deadlines that the professor of a section sets by hand in the contents of the course
+(static/js/course/deadline-editor.js, #214) in a browser: their fields over the cell, which save
+themselves, the errors of the saves, and their dates in the time zone of the browser """
+import datetime
+import re
+
+import pytest
+from playwright.sync_api import Page, expect
+
+import conftest
+import support
+from browser.helpers import log_in, wait_for
+from test_material_dates import DATES, PAST, commit_dates
+from test_section_deadlines import stored
+
+app = conftest.app
+
+# The browser is in the time zone of the calendars of the tests, whatever the one of the computer
+pytestmark = pytest.mark.browser_context_args(timezone_id='America/Costa_Rica')
+
+@pytest.fixture(autouse=True)
+def fixture_calendar_settings(monkeypatch):
+    """ The settings of the calendars in Costa Rica """
+    monkeypatch.setitem(app.config, 'TIME_ZONE', 'America/Costa_Rica')
+    monkeypatch.setitem(app.config, 'FIRST_WEEKDAY', 'sunday')
+
+@pytest.fixture(name='contents')
+def fixture_contents(page: Page, professor, course_repo) -> int:
+    """ The contents of a course with dates in a section, open for its professor. Return the id of
+    the section """
+    commit_dates(course_repo, DATES)
+    section_id = support.add_section(app, **PAST)
+    log_in(page, professor)
+    open_contents(page, section_id)
+    return section_id
+
+def open_contents(page: Page, section_id: int):
+    """ Open the contents of the course in the section, once their scripts are ready """
+    page.goto(f'/course/CI0112?section={section_id}')
+    wait_for(page, '!document.querySelector("#contents_search").hidden')
+
+def button(page: Page, material: str):
+    """ Return the button of the deadline of the material """
+    return page.locator(f'.edit_deadline[data-material="{material}"]')
+
+def edit(page: Page, material: str, date: str = None, time: str = None):
+    """ Open the fields of the deadline of the material, and type the given ones """
+    button(page, material).click()
+    expect(page.locator('.deadline_editor [name="date"]')).to_be_focused()
+    for name, value in (('date', date), ('time', time)):
+        if value is not None:
+            page.fill(f'.deadline_editor [name="{name}"]', value)
+
+def test_deadline_of_a_unit(page: Page, contents):
+    """ The deadline of a unit saves itself with Enter, changes the ones of its materials that
+    take it, and gets its mark, without collapsing the unit. It stays after a reload """
+    edit(page, 'intro', '2090-04-05')
+    page.keyboard.press('Enter')
+    for name in ('intro', 'sum', 'cursors'):
+        expect(button(page, name)).to_have_text(re.compile('^Wed Apr-05 23:59'))
+    expect(button(page, 'echo')).to_have_text('Wed Apr-01 23:59')
+    expect(page.locator('td.deadline .manual')).to_have_count(1)
+    expect(page.locator('td.deadline[data-state="open"]')).to_have_count(4)
+    # The new cells work as the first ones: the focus, their titles, and their fields
+    expect(button(page, 'intro')).to_be_focused()
+    expect(button(page, 'sum').locator('time')).to_have_attribute('title',
+        re.compile('Wednesday, April 5, 2090 at 11:59.*in '))
+    expect(page.locator('.deadline_editor')).to_have_count(0)
+    assert stored() == { 'intro': '2090-04-06T05:59' }
+    open_contents(page, contents)
+    expect(button(page, 'sum')).to_have_text('Wed Apr-05 23:59')
+    edit(page, 'sum', '2090-04-07', '10:30')
+    page.keyboard.press('Enter')
+    expect(button(page, 'sum')).to_have_text(re.compile('^Fri Apr-07 10:30'))
+
+def test_fields_save_themselves(page: Page, contents):
+    """ The fields save when the focus leaves them, but not between them, and the deadline that the
+    professor clicks opens after that save. Escape and fields without changes save nothing """
+    assert contents
+    edit(page, 'sum', '2090-04-05')
+    page.focus('.deadline_editor [name="time"]')
+    page.keyboard.press('Escape')
+    expect(button(page, 'sum')).to_be_focused()
+    expect(button(page, 'sum')).to_have_text('Sat Apr-04 23:59')
+    edit(page, 'sum')
+    page.click('.summary h2')
+    expect(page.locator('.deadline_editor')).to_have_count(0)
+    assert stored() == {}
+    edit(page, 'sum', '2090-04-05')
+    button(page, 'picture').click()
+    expect(button(page, 'sum')).to_have_text(re.compile('^Wed Apr-05 23:59'))
+    expect(page.locator('td.deadline:has(.deadline_editor) .edit_deadline')).to_have_attribute(
+        'data-material', 'picture')
+    page.fill('.deadline_editor [name="date"]', '2090-05-01')
+    page.click('.summary h2')
+    expect(button(page, 'picture')).to_have_text(re.compile('^Mon May-01 23:59'))
+    assert set(stored()) == { 'sum', 'picture' }
+
+@pytest.mark.parametrize('empty', [False, True])
+def test_automatic_deadline(page: Page, contents, empty):
+    """ The fields of a deadline by hand have a button with the automatic one, which restores it,
+    as an empty date does """
+    assert contents
+    automatic = page.locator('.deadline_editor .automatic')
+    edit(page, 'echo', '2090-04-05')
+    expect(automatic).to_be_hidden()
+    page.keyboard.press('Enter')
+    expect(page.locator('td.deadline .manual')).to_have_count(1)
+    assert set(stored()) == { 'echo' }
+    edit(page, 'echo')
+    expect(automatic).to_have_text(re.compile('Wed Apr-01 23:59'))
+    if empty:
+        page.fill('.deadline_editor [name="date"]', '')
+        page.keyboard.press('Enter')
+    else:
+        automatic.click()
+    expect(page.locator('td.deadline .manual')).to_have_count(0)
+    expect(button(page, 'echo')).to_have_text('Wed Apr-01 23:59')
+    assert stored() == {}
+
+@pytest.mark.browser_errors
+def test_errors_of_the_saves(page: Page, contents):
+    """ A deadline that the server rejects, or that it could not save, stays in its field with the
+    reason, until it changes or the focus leaves it again """
+    assert contents
+    date = page.locator('.deadline_editor [name="date"]')
+    def message() -> str:
+        """ Return the error of the field """
+        return date.evaluate('(field) => field.validationMessage')
+    edit(page, 'sum', '2020-03-01')
+    page.keyboard.press('Enter')
+    wait_for(page, '!document.querySelector(".deadline_editor [name=date]").validity.valid')
+    assert message() == 'The deadline must be after the date when it opens.'
+    page.route('**/deadline', lambda route: route.abort())
+    date.fill('2090-04-05')
+    assert message() == ''
+    page.click('.summary h2')
+    wait_for(page, '!document.querySelector(".deadline_editor [name=date]").validity.valid')
+    assert message().startswith('The deadline could not be saved.')
+    expect(date).to_be_focused()
+    page.click('.summary h2')
+    expect(date).to_have_count(0)
+    expect(button(page, 'sum')).to_have_text('Sat Apr-04 23:59')
+    page.unroute('**/deadline')
+    # A date that is not whole is not sent either
+    edit(page, 'sum', '')
+    page.keyboard.type('04')
+    page.keyboard.press('Enter')
+    assert date.evaluate('(field) => field.validity.badInput')
+    assert stored() == {}
+
+@pytest.mark.browser_context_args(timezone_id='Asia/Tokyo')
+def test_deadline_in_the_time_zone_of_the_browser(page: Page, contents):
+    """ The professor types the deadlines in the time zone of their browser, which shows the time of
+    the ones that are not at the end of a day there """
+    assert contents
+    expect(button(page, 'sum')).to_have_text('Sun Apr-05 14:59')
+    edit(page, 'sum')
+    expect(page.locator('.deadline_editor [name="time"]')).to_have_value('14:59')
+    page.fill('.deadline_editor [name="date"]', '2090-04-05')
+    page.fill('.deadline_editor [name="time"]', '')
+    page.keyboard.press('Enter')
+    expect(button(page, 'sum')).to_have_text(re.compile('^Wed Apr-05 23:59'))
+    assert stored() == { 'sum': '2090-04-05T14:59' }
+
+def test_deadlines_by_hand_in_a_phone(page: Page, contents):
+    """ In a phone, the fields stay in the page, and the deadlines leave out their times, but not
+    the ones that are not at the end of a day """
+    assert contents
+    edit(page, 'sum', '2090-04-05', '10:30')
+    page.keyboard.press('Enter')
+    expect(button(page, 'sum')).to_have_text(re.compile('10:30'))
+    page.set_viewport_size({ 'width': 375, 'height': 760 })
+    expect(button(page, 'intro').locator('.time')).to_be_hidden()
+    expect(button(page, 'sum').locator('.time')).to_be_visible()
+    expect(button(page, 'sum').locator('.weekday')).to_be_hidden()
+    edit(page, 'sum')
+    box = page.locator('.deadline_editor').bounding_box()
+    assert box['x'] >= 0 and box['x'] + box['width'] <= 375
+    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+
+def test_deadlines_of_a_section_without_dates(page: Page, professor, course_repo):
+    """ The contents of a section without start date show the plan of the course, and the title of
+    their deadlines switches to the ones of the section, to set them """
+    commit_dates(course_repo, DATES)
+    section_id = support.add_section(app)
+    log_in(page, professor)
+    open_contents(page, section_id)
+    expect(button(page, 'sum')).to_be_hidden()
+    expect(page.locator('#toggle_dates')).to_have_attribute('aria-pressed', 'true')
+    page.click('#toggle_dates')
+    expect(page.locator('#toggle_dates')).to_have_attribute('aria-pressed', 'false')
+    tomorrow = datetime.date.today() + datetime.timedelta(days=1)
+    edit(page, 'sum', tomorrow.isoformat())
+    page.keyboard.press('Enter')
+    expect(page.locator('td.deadline[data-state="soon"]')).to_have_count(1)
+    expect(button(page, 'sum').locator('time')).to_have_attribute('title', re.compile('in .*hours'))

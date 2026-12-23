@@ -179,10 +179,17 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `datetime.date.today()` with the dates of the sections (see "Dates of the contents" in
     `design/readme.adoc`).
   - `material_dates.py`: `CourseDates`, the dates of the materials of a version of a course as the
-    pages show them (`ShownDates`, with their state): the ones of a section, or the weeks of the
+    pages show them (`ShownDates`, with their state): the ones of a section, by hand or from its
+    calendar, the nearest one to each material first (`moments()`, `finish()`), or the weeks of the
     plan of the course for its professor, who sees the course without a section or as the one that
     they choose (`?section=<id>`, `CourseController.page_version()`), and `date_changes()`, the
     ones that change with the update of a section.
+  - `section_deadline.py`: `SectionDeadline` (`section_deadlines` table), the deadlines that the
+    professor of a section sets by hand, by the names of the materials (#214), as the last minute
+    when they are open, and `check_deadline()`, the body of a change, checked.
+  - `deadline_controller.py`: `DeadlineController`, the changes of those deadlines in the Deadline
+    column of the course page (`POST /section/<id>/deadline`, the `section_deadline` event), which
+    answers the cells of the material and of the ones inside it (`templates/deadline_cells.html`).
   - `course_contents.py`: `numbered_contents()`, the enabled contents of a course with the numbers
     of the course page, and `list_materials()`, only its problems and pages, also without the
     drafts. Use them instead of walking the contents again.
@@ -595,13 +602,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
   pages extend it and fill blocks. Views pass data to templates in a single `it` object.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`,
-  `assessment_scale.html`) do not extend it. `macros.html`, `concept_macros.html` (the table of
-  the concepts of a student, editable for the professor and read only in the course page), and
-  `task_macros.html` (the tables of the tasks of the components of tasks of a student, the same)
-  hold macros that pages import, as `course_header.html`, the header of a course that its page and
-  the page of a section share, with the button that switches the professor between both views; a
-  template with texts at its top level is imported `with context`, since Jinja keeps the module of
-  a template imported without it, with the texts in the language of its first page.
+  `assessment_scale.html`, `deadline_cells.html`) do not extend it. `macros.html`,
+  `concept_macros.html` (the table of the concepts of a student, editable for the professor and
+  read only in the course page), and `task_macros.html` (the tables of the tasks of the components
+  of tasks of a student, the same) hold macros that pages import, as `course_header.html`, the
+  header of a course that its page and the page of a section share, with the button that switches
+  the professor between both views, and `deadline_macros.html`, the cells of the Deadline column
+  of the contents of a course; a template with texts at its top level is imported `with context`,
+  since Jinja keeps the module of a template imported without it, with the texts in the language
+  of its first page.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and
   then `config/config.py` (or the file of the `VYGOJ_CONFIG` environment variable, which the tests
   use): local, git-ignored settings that replace only the defaults that differ.

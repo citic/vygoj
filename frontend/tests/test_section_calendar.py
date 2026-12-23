@@ -10,6 +10,7 @@ import pytest
 import conftest
 from content.material_warnings import warning_text
 from courses.course_section import CourseSection
+from courses.material_dates import CourseDates
 from courses.repo_course import parse_courses
 from courses.section_calendar import (MaterialDates, SectionCalendar, easter, form_calendar,
     holy_week, skipped_weeks, today)
@@ -208,11 +209,11 @@ def test_materials_take_the_nearest_dates():
         'more': (2, 5, 'hidden'), 'files': (3, 5, 'hidden'),
         'fibonacci': (None, None, 'disabled') }
     section = CourseSection(start_date=datetime.date.fromisoformat(START), assessment_scheme_id=1)
-    dates = SectionCalendar.of_section(section, course)
-    files = dates.material_dates(materials['files'])
+    dates = CourseDates(course, section)
+    files = dates.moments(materials['files'])
     assert [text(files.start), text(files.last_minute)] == [
         'Sun 2027-03-21 00:00', 'Sat 2027-04-10 23:59']
-    assert dates.material_dates(materials['fibonacci']) == (None, None)
+    assert dates.moments(materials['fibonacci']) == (None, None)
     assert SectionCalendar.of_section(CourseSection(assessment_scheme_id=1), course) is None
 
 def test_invalid_dates_of_the_catalog():

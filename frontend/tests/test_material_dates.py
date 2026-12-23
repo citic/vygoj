@@ -202,16 +202,21 @@ def test_professor_chooses_a_section(client, professor, admin, course_repo):
     assert versions(response)[:2] == [('Last version', False), ('001', True)]
     assert 'an earlier version' in response.text and f'/section/{past}' in response.text
     response = client.get(f'/course/CI0112?section={without_dates}')
-    # The section shows the plan of its version of the course
-    assert deadlines(response)[0] == 'Week 4 Opens: Week 3'
+    # The section shows the plan of its version of the course, after the button (its add icon)
+    # that sets a deadline by hand, hidden until its professor switches to its dates
+    assert deadlines(response)[0] == 'add Week 4 Opens: Week 3'
     assert 'has no start date' in response.text
-    assert re.search(r'data-dates="?plan', response.text) and 'toggle_dates' not in response.text
+    # Its professor may set its deadlines by hand, so they switch to its dates
+    assert re.search(r'data-dates="?plan', response.text) and 'toggle_dates' in response.text
     client.logout()
     client.login(admin)
     response = client.get(f'/course/CI0112?section={past}')
     assert states(response) == ['closed'] * 5
     # Only the professor of the course opens the pages of its sections
     assert 'an earlier version' in response.text and f'/section/{past}' not in response.text
+    response = client.get(f'/course/CI0112?section={without_dates}')
+    assert re.search(r'data-dates="?plan', response.text) and 'toggle_dates' not in response.text
+    assert deadlines(response)[0] == 'Week 4 Opens: Week 3'
 
 def test_sections_with_the_same_number(client, professor, course_repo):
     """ The sections are named after their numbers, and the ones with the same number after their

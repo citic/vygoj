@@ -356,12 +356,13 @@
 {#- When a material opens or closes (ShownTime of courses/material_dates.py): a date in the time zone
     of the judge, which material-dates.js writes in the one of the browser, with the seconds left
     (data-seconds), or a week or day of the plan of the course. A compact date has its parts
-    (CompactTime), and course.js leaves out the ones that do not fit #}
+    (CompactTime), and course.js leaves out the ones that do not fit, but not the time of a deadline
+    that is not the end of a day (data-timed) #}
 {%- macro shown_time(time, compact=false) -%}
 {%- if time.iso -%}
 <time datetime="{{ time.iso }}" data-seconds="{{ time.seconds }}"{% if compact %} data-compact{% endif %}>
 {%- if compact -%}
-<span class="weekday">{{ time.compact.weekday }}</span> <span class="date">{{ time.compact.date }}</span> <span class="time">{{ time.compact.time }}</span>
+<span class="weekday">{{ time.compact.weekday }}</span> <span class="date">{{ time.compact.date }}</span> <span class="time"{% if time.compact.timed %} data-timed{% endif %}>{{ time.compact.time }}</span>
 {%- else -%}
 {{ time.text }}
 {%- endif -%}

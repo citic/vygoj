@@ -471,6 +471,9 @@ msgstr "Agregar un rubro debajo"
 msgid "Add a criterion below"
 msgstr "Agregar un criterio debajo"
 
+msgid "Add a deadline"
+msgstr "Agregar una fecha límite"
+
 msgid "Add a level below"
 msgstr "Agregar un nivel debajo"
 
@@ -706,6 +709,9 @@ msgstr "Suficiencia (ya domina las nociones y hace examen)"
 
 msgid "Change password"
 msgstr "Cambiar contraseña"
+
+msgid "Change the deadline"
+msgstr "Cambiar la fecha límite"
 
 #, python-format
 msgid ""
@@ -962,6 +968,9 @@ msgstr "Modo oscuro"
 msgid "Date"
 msgstr "Fecha"
 
+msgid "Date of the deadline"
+msgstr "Día de la fecha límite"
+
 msgid "Dates"
 msgstr "Fechas"
 
@@ -971,6 +980,9 @@ msgstr "Día %(number)s"
 
 msgid "Deadline"
 msgstr "Fecha límite"
+
+msgid "Deadline set by hand"
+msgstr "Fecha límite puesta a mano"
 
 msgid "Default"
 msgstr "Predeterminado"
@@ -1794,6 +1806,9 @@ msgstr ""
 msgid "No course matches the search."
 msgstr "Ningún curso coincide con la búsqueda."
 
+msgid "No deadline"
+msgstr "Sin fecha límite"
+
 msgid "No errors"
 msgstr "Sin errores"
 
@@ -2287,6 +2302,9 @@ msgstr "Caso de prueba mío requerido: clic para escribirlo"
 #, python-format
 msgid "Required test cases of yours that are missing: %(missing)s of %(required)s"
 msgstr "Casos de prueba tuyos requeridos que faltan: %(missing)s de %(required)s"
+
+msgid "Restore the automatic deadline"
+msgstr "Restaurar la fecha límite automática"
 
 msgid "Result"
 msgstr "Resultado"
@@ -3180,6 +3198,17 @@ msgstr ""
 "El curso aún no tiene ejercicios calificados: problemas con casos de "
 "prueba o páginas con preguntas."
 
+msgid "The deadline could not be saved. Reload the page and try again."
+msgstr ""
+"No se pudo guardar la fecha límite. Recargue la página e intente de "
+"nuevo."
+
+msgid "The deadline is not valid."
+msgstr "La fecha límite no es válida."
+
+msgid "The deadline must be after the date when it opens."
+msgstr "La fecha límite debe ser posterior a la fecha de apertura."
+
 #, python-format
 msgid ""
 "The disk of the data folder has %(free)s free, less than "
@@ -3694,11 +3723,11 @@ msgid "The section has assessed concepts already: their rubric cannot change."
 msgstr "El grupo ya evaluó conceptos: su rúbrica no puede cambiar."
 
 msgid ""
-"The section has no start date, so its contents are always open and have "
-"no deadlines."
+"The section has no start date, so its contents are already open, and have"
+" no deadlines but the ones set by hand."
 msgstr ""
-"El grupo no tiene fecha de inicio, así que su contenido siempre está "
-"abierto y no tiene fechas límite."
+"El grupo no tiene fecha de inicio, así que su contenido ya está abierto, "
+"y solo tiene las fechas límite puestas a mano."
 
 msgid "The section has no students yet."
 msgstr "El grupo aún no tiene estudiantes."
@@ -3931,6 +3960,9 @@ msgstr[0] ""
 msgstr[1] ""
 "Esta versión de %(name)s tiene %(num)s problemas en borrador, que los "
 "estudiantes no ven: %(problems)s."
+
+msgid "Time of the deadline"
+msgstr "Hora de la fecha límite"
 
 msgid "Too many failed attempts. Try again later."
 msgstr "Demasiados intentos fallidos. Intente más tarde."

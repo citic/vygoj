@@ -2,6 +2,7 @@
 {% import 'macros.html' as macros %}
 {% import 'concept_macros.html' as concept_macros with context %}
 {% import 'course_header.html' as headers with context %}
+{% import 'deadline_macros.html' as deadline_macros with context %}
 {% import 'task_macros.html' as task_macros with context %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
@@ -27,50 +28,44 @@
 {%- endif %}
 {%- endmacro %}
 
-{#- Whether a material has dates in the section, and whether the contents have the Deadline column,
-    only in a course whose materials have dates, or weeks or days of its plan #}
+{#- Whether a material has dates in the section, or in the plan of its version of the course, and
+    whether the contents have the Deadline column: in a course whose materials have dates, or for
+    the professor of a section, who may set them by hand #}
 {%- set has_dates = it.dates.has_dates(it.course.contents) %}
-{%- set show_dates = has_dates or (it.plan and it.plan.has_dates(it.course.contents)) %}
-
-{#- The dates of a material in the contents (ShownDates): its deadline, and when it opens until
-    then, only in the material that sets it #}
-{%- macro row_dates(dates) %}
-{%- if dates and dates.finish %}{{ macros.shown_time(dates.finish, compact=true) }}{% endif %}
-{%- if dates and dates.shows_start %} <small class="start">{{ _('Opens') }}: {{ macros.shown_time(dates.start, compact=true) }}</small>{% endif -%}
-{%- endmacro %}
-
-{#- The cell of the deadline of a row, only in a course whose materials have dates: the ones of the
-    section, or the weeks of the plan of the course without one (CourseDates of
-    courses/material_dates.py), colored by their state. The professor who chose a section has both,
-    and data-dates of the table tells the ones that show #}
-{%- macro deadline_cell(item) %}
-{%- if show_dates %}
-{%- set dates = it.dates.shown(item) %}
-              <td class="deadline"{% if dates and dates.state %} data-state="{{ dates.state }}"{% endif %}>
-{%- if it.plan -%}
-<span class="dates">{{ row_dates(dates) }}</span><span class="plan">{{ row_dates(it.plan.shown(item)) }}</span>
-{%- else %}
-{{- row_dates(dates) }}
-{%- endif -%}
-              </td>
-{%- endif %}
-{%- endmacro %}
+{%- set has_plan = it.plan and it.plan.has_dates(it.course.contents) %}
+{%- set show_dates = has_dates or has_plan or it.edits_deadlines %}
 
 {#- The header of the deadlines. For the professor, it switches between the dates of the section and
-    the plan of the course (course.js), or it opens the newest section with dates from the last
+    the plan of the course (course.js), at first the ones that the section has, or it opens the
+    newest section with dates from the last
     version of the course, so they do not need to go back to the sections above the contents #}
 {%- macro deadline_header() %}
 {%- set icon %}&nbsp;<span class="symbol material-symbols-outlined" aria-hidden="true">event_repeat</span>{% endset %}
 {%- set dated = it.sections|selectattr('start_date')|first %}
                 <th scope="col" class="deadline">
-{%- if it.plan and has_dates -%}
-                  <button type="button" id="toggle_dates" aria-pressed="false" title="{{ _('Switch between the dates of the section and the plan of the course') }}">{{ _('Deadline') }}{{ icon }}</button>
+{%- if has_plan and (has_dates or it.edits_deadlines) -%}
+                  <button type="button" id="toggle_dates" aria-pressed="{{ 'false' if has_dates else 'true' }}" title="{{ _('Switch between the dates of the section and the plan of the course') }}">{{ _('Deadline') }}{{ icon }}</button>
 {%- elif dated and not it.section -%}
                   <a href="{{ url_for('get_course', name=it.course.name, section=dated.id, q=it.query or none) }}" title="{{ _('Show the dates of section %(number)s', number=it.section_labels[dated.id]) }}">{{ _('Deadline') }}{{ icon }}</a>
 {%- else -%}
                   {{ _('Deadline') }}
 {%- endif -%}
                 </th>
+{%- endmacro %}
+
+{#- The fields of a deadline, which deadline-editor.js puts over the cell that the professor edits.
+    Without a date, or with the button, which has the text of the automatic deadline, the material
+    takes that one again #}
+{%- macro deadline_editor() %}
+          <template id="deadline_editor">
+            <form class="deadline_editor">
+              <input type="date" name="date" min="2000-01-01" max="2100-12-31" aria-label="{{ _('Date of the deadline') }}">
+              <input type="time" name="time" aria-label="{{ _('Time of the deadline') }}">
+              <button type="button" class="button small outline neutral automatic" title="{{ _('Restore the automatic deadline') }}" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">restart_alt</span> <span class="text"></span></button>
+              {#- Enter in the fields sends the form, which needs a button to do it with several #}
+              <button type="submit" hidden></button>
+            </form>
+          </template>
 {%- endmacro %}
 
 {#- One table row per section, problem, or page; data-level indents it. Each problem has a button
@@ -91,7 +86,9 @@
     {%- if item.type == 'section' %}
               <th scope="row" class="name"><h{{ [level, 6]|min }}><button type="button" aria-expanded="true">{{ label }}</button></h{{ [level, 6]|min }}></th>
 {{- concepts_cell() }}
-{{- deadline_cell(item) }}
+{%- if show_dates %}
+{{- deadline_macros.deadline_cell(item, number) }}
+{%- endif %}
               <td class="points"></td>
 {{- weight_cell() }}
               <td class="progress"></td>
@@ -112,7 +109,9 @@
       {%- endif -%}
               </td>
 {{- concepts_cell(item.name) }}
-{{- deadline_cell(item) }}
+{%- if show_dates %}
+{{- deadline_macros.deadline_cell(item, number) }}
+{%- endif %}
       {#- Drafts and pages without questions have no points #}
       {%- if item.type == 'problem' and not draft or item.type == 'page' and it.points[item.name] > 0 %}
               <td class="points">{{ it.points[item.name] }}</td>
@@ -156,7 +155,7 @@
     earlier version of the course #}
 {%- macro section_notice() %}
 {%- if it.sections and it.section and not it.section.start_date %}
-          <p class="section_notice">{{ _('The section has no start date, so its contents are always open and have no deadlines.') }}</p>
+          <p class="section_notice">{{ _('The section has no start date, so its contents are already open, and have no deadlines but the ones set by hand.') }}</p>
 {%- elif it.sections and it.section and it.section.commit != it.section.course.commit and not it.section.course.hidden %}
           <p class="section_notice">{{ _('The section shows an earlier version of the course. Its students see the changes of the last pull after you update it.') if it.owner else _('The section shows an earlier version of the course.') }}{% if it.owner %} <a href="{{ url_for('get_section', section_id=it.section.id) }}">{{ _('Page of the section') }}</a>{% endif %}</p>
 {%- endif %}
@@ -181,7 +180,7 @@
             </form>
           </div>
 {{- section_notice() }}
-          <table class="contents" data-course="{{ it.course.name }}"{% if it.plan and not has_dates %} data-dates="plan"{% endif %}{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
+          <table class="contents" data-course="{{ it.course.name }}"{% if has_plan and not has_dates %} data-dates="plan"{% endif %}{% if it.edits_deadlines %} data-deadline-url="{{ url_for('save_section_deadline', section_id=it.section.id) }}" data-csrf-token="{{ csrf_token() }}"{% endif %}{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
             <thead>
               <tr>
                 <th scope="col" class="name"><button type="button" id="toggle_all" aria-expanded="true">{{ _('Contents') }}</button></th>
@@ -220,6 +219,9 @@
               </tr>
             </tfoot>
           </table>
+{%- if it.edits_deadlines %}
+{{- deadline_editor() }}
+{%- endif %}
           <p class="empty" id="contents_empty" hidden>{{ _('Nothing in the contents matches the search.') }}</p>
 {%- endmacro %}
 

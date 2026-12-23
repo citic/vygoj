@@ -1,0 +1,41 @@
+{#- The cells of the Deadline column of the contents of a course (course.html), which the server also
+    answers after the professor sets a deadline by hand (deadline_cells.html). They take the dates
+    from the it of the page, so import it with context #}
+{% import 'macros.html' as macros %}
+
+{#- A deadline of the column, with the mark of the ones set by hand, only for the professor and
+    administrators who chose a section #}
+{%- macro finish(dates) %}
+{%- if dates and dates.finish %}{{ macros.shown_time(dates.finish, compact=true) }}{% endif %}
+{%- if it.plan and dates and dates.manual %}&nbsp;<span class="manual symbol material-symbols-outlined" role="img" title="{{ _('Deadline set by hand') }}" aria-label="{{ _('Deadline set by hand') }}">push_pin</span>{% endif -%}
+{%- endmacro %}
+
+{#- When the material opens, until then, only in the material that sets it #}
+{%- macro start(dates) %}
+{%- if dates and dates.shows_start %} <small class="start">{{ _('Opens') }}: {{ macros.shown_time(dates.start, compact=true) }}</small>{% endif -%}
+{%- endmacro %}
+
+{#- The deadline as the button that edits it, which adds one if the material has none. It has the
+    name of the material, and the automatic deadline of one set by hand, for
+    static/js/course/deadline-editor.js #}
+{%- macro edit_button(item, dates) -%}
+<button type="button" class="edit_deadline" data-material="{{ item.name }}"{% if dates and dates.manual %} data-manual data-automatic="{{ dates.automatic or '' }}"{% endif %} title="{{ _('Change the deadline') if dates and dates.finish else _('Add a deadline') }}">
+{%- if dates and dates.finish %}{{ finish(dates) }}{% else %}<span class="symbol material-symbols-outlined" aria-hidden="true">add</span>{% endif -%}
+</button>
+{%- endmacro %}
+
+{#- The cell of the deadline of a row: the dates of the section, or the weeks of the plan of the
+    course without one (CourseDates of courses/material_dates.py), colored by their state. The
+    professor who chose a section has both, and data-dates of the table tells the ones that show.
+    The number of the row finds the cells to replace after a change #}
+{%- macro deadline_cell(item, number) %}
+{%- set dates = it.dates.shown(item) %}
+              <td class="deadline"{% if it.edits_deadlines %} data-number="{{ number }}"{% endif %}{% if dates and dates.state %} data-state="{{ dates.state }}"{% endif %}>
+{%- if it.plan -%}
+{%- set plan = it.plan.shown(item) -%}
+<span class="dates">{{ edit_button(item, dates) if it.edits_deadlines and it.dates.accepts_deadline(item) else finish(dates) }}{{ start(dates) }}</span><span class="plan">{{ finish(plan) }}{{ start(plan) }}</span>
+{%- else %}
+{{- finish(dates) }}{{ start(dates) }}
+{%- endif -%}
+              </td>
+{%- endmacro %}

@@ -18,6 +18,7 @@ from browser_storage import storage_owner
 from content.media_urls import check_config as check_media_config, csp_sources
 from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES
+from courses.deadline_controller import DeadlineController
 from courses.material_points import grade_level
 from courses.section_calendar import check_config as check_calendar_config
 from courses.section_controller import SectionController
@@ -332,6 +333,11 @@ def check_scheme_name(section_id):
 def update_section(section_id):
     """ The professor of a section makes it show the last version of its course """
     return SectionController.update(section_id)
+
+@app.route('/section/<int:section_id>/deadline', methods=['POST'])
+def save_section_deadline(section_id):
+    """ The professor of a section changed the deadline of a material in the course page """
+    return DeadlineController.save(section_id)
 
 @app.route('/section/<int:section_id>/enroll', methods=['POST'])
 def enroll_section(section_id):

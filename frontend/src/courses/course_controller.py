@@ -368,6 +368,9 @@ class CourseController:
             'dates': CourseDates(course, section),
             # The plan of the version of the section, which the user who chose it may see instead
             'plan': CourseDates(course, None) if section and sections else None,
+            # Whether the user sets the deadlines of the section by hand: only its professor, who
+            # chose it
+            'edits_deadlines': bool(section and sections and owner and has_role('professor')),
             # The names of the problems that are drafts, and whether the contents leave them out,
             # for a student, or mark them, for the professor and administrators
             'drafts': drafts,
