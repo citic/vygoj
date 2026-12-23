@@ -26,6 +26,11 @@ const DAY_END = '23:59';
 // highest level is the state soon
 const URGENCY_LEVELS = [[2 * 86400, 5], [4 * 86400, 4], [7 * 86400, 3], [14 * 86400, 2]];
 const SOON = 5;
+// Seconds of an hour
+const HOUR = 3600;
+// The most hours left of a deadline that blinks in the contents of a course (courses.css), faster
+// each hour, unless the user passed its material
+const BLINK_HOURS = 24;
 // Event of the element with the dates of a material (data-state) whose deadline passes while the
 // page is open, which reaches the document
 const CLOSED_EVENT = 'materialclosed';
@@ -81,6 +86,11 @@ export function relativeTime(seconds) {
 // opened keep their state until the page loads again, as their links
 function showUrgency(element, seconds) {
   const { dataset } = element;
+  if (seconds > 0 && seconds <= BLINK_HOURS * HOUR) {
+    element.style.setProperty('--hours-left', Math.floor(seconds / HOUR));
+  } else {
+    element.style.removeProperty('--hours-left');
+  }
   if (seconds <= 0) {
     delete dataset.urgency;
     if (dataset.state !== 'closed') {

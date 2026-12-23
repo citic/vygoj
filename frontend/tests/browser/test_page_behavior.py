@@ -753,6 +753,41 @@ def test_progress_of_students_without_attempts(page: Page, professor, student, m
     assert gray not in (totals.nth(0).evaluate('(cell) => getComputedStyle(cell).color'),
         totals.nth(1).evaluate('(cell) => getComputedStyle(cell).color'))
 
+def test_total_row_of_the_contents_sticks(page: Page, student, course_repo):
+    """ The total row of the contents of a course stays at the bottom of the window while the page
+    scrolls, over the rows, as their headers at its top, and the links that the keyboard focuses
+    are not under them """
+    assert course_repo
+    support.enroll(app, student, support.add_section(app))
+    log_in(page, student)
+    page.goto('/course/CI0112')
+    expect(page.locator('#course_progress')).to_have_text('0%')
+    head, total = page.locator('.contents thead'), page.locator('.contents tfoot')
+    # A window that ends after the first rows
+    height = round(page.locator('#contents_rows').bounding_box()['y']) + 100
+    page.set_viewport_size({ 'width': page.viewport_size['width'], 'height': height })
+    def bottom() -> float:
+        """ Return where the total row ends in the window """
+        box = total.bounding_box()
+        return box['y'] + box['height']
+    assert abs(bottom() - height) <= 1
+    assert total.locator('th').evaluate("""(cell) => {
+        const { x, y, height } = cell.getBoundingClientRect();
+        return document.elementFromPoint(x + 5, y + height / 2) === cell
+            && getComputedStyle(cell).backgroundColor !== 'rgba(0, 0, 0, 0)';
+    }""")
+    links = page.locator('#contents_rows td.name a')
+    for index in (*range(links.count()), *reversed(range(links.count()))):
+        links.nth(index).focus()
+        box = links.nth(index).bounding_box()
+        assert box['y'] + box['height'] <= total.bounding_box()['y'] + 1, index
+        top = head.bounding_box()
+        assert box['y'] >= top['y'] + top['height'] - 1, index
+    # The end of the table, where the total row is below the last one
+    page.evaluate("window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })")
+    last = page.locator('#contents_rows tr').last.bounding_box()
+    assert abs(total.bounding_box()['y'] - last['y'] - last['height']) <= 1
+
 def test_the_page_scrolls_the_progress_of_a_section(page: Page, professor, student, make_user,
         course_repo):
     """ The table of the progress of a section is as high as its rows, without a scroll bar of

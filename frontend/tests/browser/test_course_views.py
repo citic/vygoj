@@ -6,7 +6,7 @@ from playwright.sync_api import Page, expect
 import conftest
 import support
 from browser.helpers import log_in
-from test_material_dates import FUTURE, PAST
+from test_material_dates import FUTURE, PAST, commit_dates
 
 app = conftest.app
 
@@ -27,6 +27,28 @@ def test_switch_keeps_the_section(page: Page, professor, course_repo):
     page.wait_for_url(f'**/course/CI0112?section={section_id}')
     expect(name).to_have_text('Student view · 001')
     expect(page.locator('.section_choice [aria-current="true"]')).to_have_text('001')
+
+@pytest.mark.parametrize('banner', ['', 'img/course.svg'])
+def test_switch_looks_as_enter(page: Page, professor, course_repo, banner):
+    """ The button of the switch looks as Enter of the card of the course in the home page, in both
+    views, also over the banner of the course, where they are filled """
+    commit_dates(course_repo, banner=banner)
+    section_id = support.add_section(app, **PAST)
+    def look(selector: str) -> dict:
+        """ Return the style of the visible button of the selector """
+        return page.locator(f'{selector}:visible').first.evaluate("""(button) => {
+            const style = getComputedStyle(button);
+            return Object.fromEntries(['color', 'backgroundColor', 'borderColor', 'borderRadius',
+              'boxShadow', 'fontSize', 'fontWeight', 'height', 'minWidth'].map(
+              (name) => [name, style[name]]));
+        }""")
+    log_in(page, professor)
+    page.mouse.move(0, 0)
+    enter = look('.enter')
+    assert (enter['color'] == 'rgb(255, 255, 255)') == bool(banner)
+    for url in (f'/course/CI0112?section={section_id}', f'/section/{section_id}'):
+        page.goto(url)
+        assert look('.view_button') == enter, url
 
 @pytest.mark.parametrize('width', [1280, 800, 375])
 def test_layout_of_the_header(page: Page, professor, course_repo, width):

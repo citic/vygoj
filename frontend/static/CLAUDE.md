@@ -32,7 +32,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   in the problems and pages, and in the titles of the others, counted from the seconds that the
   server sends (`data-seconds`), not from the clock of the computer. While the page is open, it
   updates the state and the urgency of the deadlines (`data-state`, `data-urgency`, whose
-  `--urgency-color` of `site.css` goes from green to orange), and `whenClosed()` calls the
+  `--urgency-color` of `site.css` goes from green to orange, and red in the last two days) and the
+  hours left of the ones of the last day (`--hours-left`), which blink in the contents of a course
+  while the user has not passed their material (`courses.css`), and `whenClosed()` calls the
   function of a problem or page that leaves it read only when its deadline passes
   (`showReadOnly()` of `problem.js`, `close()` of `page.js`), with its `#closed_notice`. `site.js`
   sets them up in every page, and `course/deadline-editor.js` the ones that the server answers.
@@ -200,7 +202,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   more attention than the data. Buttons with text among other content (the repos of the home
   page, Enter of the cards of the courses, and the secondary actions of forms) are `outline`
   buttons: the surface of the page with a thin border, and their text in the color of their
-  effect.
+  effect. The button that switches the view in the header of a course shares the rules of Enter
+  (`courses.css`), also over a banner, where both are filled in the light scheme.
   Messages that a script keeps showing in a page (the state of jobs, the result of the last
   action) go in a `message_log` list of `site.css`: each `li` has a `data-category` (`success`,
   `info`, `warning`, `error`) and an icon of its category before its text, which keeps the

@@ -24,7 +24,7 @@ from units.institution_calendar import InstitutionCalendar
 # The deadline of a material is near when it is this close, and the course page highlights it
 SOON = datetime.timedelta(days=2)
 # The most time left of each level of urgency of a deadline, from the highest one, which the pages
-# color from orange to green. A deadline farther than all of them has the level 1. The same ones
+# color from red to green. A deadline farther than all of them has the level 1. The same ones
 # are in static/js/material-dates.js
 URGENCY_LEVELS = ((SOON, 5), (datetime.timedelta(days=4), 4), (datetime.timedelta(days=7), 3),
     (datetime.timedelta(days=14), 2))

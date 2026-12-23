@@ -13,6 +13,8 @@ from browser.helpers import editor_code, log_in, set_editor_code, wait_for
 from test_material_access import close
 from test_material_dates import commit_dates
 from test_page_questions import QUIZ, commit_page, needs_asciidoctor
+from db import db
+from users import Progress
 
 app = conftest.app
 NOTICE = 'The deadline has passed'
@@ -131,3 +133,69 @@ def test_rows_of_the_contents(page: Page, section_id, professor, course_repo):
     page.goto(f'/course/CI0112?section={section_id}')
     expect(cells.nth(1)).to_have_attribute('data-state', 'closed')
     assert cells.nth(1).evaluate(DOTS)
+
+def deadline_look(page: Page, material: str) -> dict:
+    """ Return how the deadline of a material shows in the contents: its color, its weight, its
+    icon, and the seconds of a cycle of its blinking, or None if it does not blink """
+    row = page.locator('#contents_rows tr', has=page.locator(f'[data-material="{material}"]'))
+    return row.locator('td.deadline .finish').evaluate("""(finish) => {
+        const { color, fontWeight, animationName, animationDuration } = getComputedStyle(finish);
+        return { color, weight: fontWeight, icon: getComputedStyle(finish, '::before').content,
+          cycle: animationName === 'none' || !parseFloat(animationDuration) ? null
+            : parseFloat(animationDuration) };
+    }""")
+
+@pytest.mark.parametrize('grade, blinks', [(None, True), (0, True), (67.49, True), (67.5, False),
+    (100, False)])
+def test_deadlines_of_the_last_days(page: Page, student, section_id, grade, blinks):
+    """ The deadlines of the last two days are red, without an icon nor bold texts, so they are as
+    wide as the others. In the last day, the ones of the problems that the student has not passed
+    blink, faster each hour, but not the ones without points """
+    close(section_id, 'sum', minutes=60 * 5 + 30)
+    close(section_id, 'echo', minutes=60 * 5 + 30)
+    close(section_id, 'picture', minutes=60 * 30 + 30)
+    close(section_id, 'cursors', minutes=60 * 24 * 3)
+    if grade is not None:
+        with app.app_context():
+            db.session.add(Progress(user_id=student.id, course='CI0112',
+                section_code='2026b00001', evaluation='sum', grade=grade))
+            db.session.commit()
+    page.clock.install(time=datetime.datetime.now())
+    page.mouse.move(0, 0)
+    page.goto('/course/CI0112')
+    expect(page.locator('.progress[data-material="sum"]')).to_have_attribute('data-graded', 'true')
+    looks = { name: deadline_look(page, name) for name in ('sum', 'echo', 'picture', 'cursors') }
+    assert { look['weight'] for look in looks.values() } == { '400' }
+    assert { look['icon'] for look in looks.values() } == { 'none' }
+    assert looks['sum']['color'] == looks['echo']['color'] == looks['picture']['color']
+    assert looks['sum']['color'] != looks['cursors']['color']
+    # From 4 seconds with 24 hours left to 1 second in the last hour
+    assert looks['sum']['cycle'] == (1.625 if blinks else None)
+    assert [looks[name]['cycle'] for name in ('echo', 'picture', 'cursors')] == [None] * 3
+    pass_time(page, 60 * 5)
+    assert deadline_look(page, 'sum')['cycle'] == (1 if blinks else None)
+    pass_time(page, 60 * 10)
+    assert deadline_look(page, 'picture')['cycle'] == 3.5
+    closed = deadline_look(page, 'sum')
+    assert closed['cycle'] is None and 'lock' in closed['icon']
+
+def test_blinking_stops(page: Page, section_id):
+    """ A deadline that blinks stays still while the pointer is over its row or the keyboard focuses
+    it, and always for the users who ask their system to reduce motion. The unit of what the
+    student has not passed blinks too, with the last of its deadlines """
+    close(section_id, 'intro', minutes=60 * 12 + 30)
+    page.mouse.move(0, 0)
+    page.goto('/course/CI0112')
+    row = page.locator('#contents_rows tr', has=page.locator('[data-material="sum"]'))
+    expect(row.locator('.progress')).to_have_attribute('data-graded', 'true')
+    assert deadline_look(page, 'sum')['cycle'] == 2.5
+    unit = page.locator('tr[data-type="section"] td.deadline .finish')
+    assert unit.evaluate('(finish) => getComputedStyle(finish).animationDuration') == '2.5s'
+    row.hover()
+    assert deadline_look(page, 'sum')['cycle'] is None
+    page.mouse.move(0, 0)
+    assert deadline_look(page, 'sum')['cycle'] == 2.5
+    row.locator('td.name a').focus()
+    assert deadline_look(page, 'sum')['cycle'] is None
+    page.emulate_media(reduced_motion='reduce')
+    assert deadline_look(page, 'picture')['cycle'] < 0.001

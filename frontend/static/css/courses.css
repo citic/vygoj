@@ -1097,6 +1097,27 @@
   }
 }
 
+/* The buttons that open a view of a course: Enter of its card, with the arrow of the pages after
+   its text, and the one of its header that switches the view of the professor (course_header.html),
+   with the icon of a role before it. They are outline buttons (form.css) */
+:is(.course_item .enter, .summary .view_button) {
+  display: inline-flex;
+  align-items: center;
+  min-width: auto;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  white-space: nowrap;
+
+  & .symbol {
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+}
+
+.summary .view_button {
+  gap: 0.375rem;
+  padding-inline: 0.5rem 0.75rem;
+}
+
 /* Card of a course in the lists: a thin frame with its header, and its sections below a line. The
    header has the picture at the left of the code and title, the description, and the facts
    (authors, sections, students), and at its right the progress and the actions. The link of
@@ -1264,21 +1285,7 @@
     z-index: 1;
   }
 
-  /* Enter is an outline button (form.css) with the arrow of the pages, which looks hovered
-     while the pointer is on any part of the header */
-  & .enter {
-    display: inline-flex;
-    align-items: center;
-    min-width: auto;
-    padding: 0.25rem 0.25rem 0.25rem 0.75rem;
-    white-space: nowrap;
-
-    & .symbol {
-      font-size: 1.25rem;
-      line-height: 1;
-    }
-  }
-
+  /* Enter (above) looks hovered while the pointer is on any part of the header */
   & > header:hover .enter {
     border-color: currentcolor;
     background: color-mix(in srgb, var(--effect) 8%, Canvas);
@@ -1346,10 +1353,9 @@
     }
 
     /* The actions over a banner stand out from any picture on solid surfaces that a shadow lifts.
-       In the light scheme, Enter is filled with the color of the labels and has a white ring,
-       which contrast with the dark and the light parts of the picture, and Offer is white with a
-       border of the color of its icon, which marks it on white parts too. The dark scheme keeps
-       the buttons of the cards, which stand out from dark banners */
+       In the light scheme, Offer is white with a border of the color of its icon, which marks it
+       on white parts too. The dark scheme keeps the buttons of the cards, which stand out from
+       dark banners. The rule of Enter is below, with the one of the header of the course */
     &:has(> .banner:not([hidden])) .offer {
       padding: 0.25rem;
       background-color: Canvas;
@@ -1361,8 +1367,13 @@
     &:has(> .banner:not([hidden])) .offer:is(:hover, :focus-visible):not([disabled]) {
       background-color: color-mix(in srgb, var(--effect) 15%, Canvas);
     }
+  }
 
-    &:has(> .banner:not([hidden])) .enter {
+  /* Enter, and the button of the header of the course that switches the view, over a banner: in
+     the light scheme, filled with the color of the labels and with a white ring, which contrast
+     with the dark and the light parts of the picture */
+  :is(.course_item > header, .summary):has(> .banner:not([hidden])) {
+    & :is(.enter, .view_button) {
       border-color: light-dark(var(--bg-color), var(--toolbar-border));
       box-shadow:
         0 0 0 2px light-dark(white, transparent),
@@ -1371,8 +1382,9 @@
       color: light-dark(white, var(--label-color));
     }
 
-    &:has(> .banner:not([hidden])):hover .enter,
-    &:has(> .banner:not([hidden])) .enter:focus-visible {
+    &:hover .enter,
+    & :is(.enter, .view_button):focus-visible,
+    & .view_button:hover {
       border-color: light-dark(color-mix(in srgb, var(--bg-color), black 30%), var(--label-color));
       background-color: light-dark(color-mix(in srgb, var(--bg-color), black 30%),
         color-mix(in srgb, var(--label-color) 8%, Canvas));
@@ -1384,8 +1396,9 @@
    (course_header.html): picture, title, and data at the left, the grade at the right, and, for the
    professor, the switch between both pages in the middle. The title and the data meet in the
    middle, so they stay together when the grade is taller. The banner of the course, if any, goes
-   behind them */
+   behind them. It is a container as the cards, whose rules its button shares */
 :is(.course, .section_page) .summary {
+  container: course / inline-size;
   display: grid;
   grid-template: "picture title progress" auto "picture data progress" auto / auto minmax(0, 1fr) auto;
   column-gap: 2rem;
@@ -1483,12 +1496,6 @@
       margin: 0;
       font-weight: 600;
     }
-
-    & > .view_button {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.375rem;
-    }
   }
 
   /* The grade over a banner needs a color with contrast in the dark scheme too */
@@ -1572,6 +1579,13 @@
   font-size: 0.875rem;
 }
 
+/* The deadline that blinks in the contents of the course fades, but never whole */
+@keyframes deadline-blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
 /* Contents of the course: a row for each section, problem, or page, with its deadline, points,
    and progress, and the total row. course.js sets --depth and --progress, and data-graded on the
    progress cells. The user sets the widths of the concepts and of the bar of the progress
@@ -1601,12 +1615,25 @@
     overflow-wrap: anywhere;
   }
 
-  /* The headers stay at the top of the window while the page scrolls. They stick together, because
-     the lines below headers that stick on their own would have gaps between them */
-  & thead {
+  /* The headers stay at the top of the window while the page scrolls, and the total row at its
+     bottom, as the ones of the tables of progress and concepts. The cells of each one stick
+     together, because the lines of cells that stick on their own would have gaps between them */
+  & :is(thead, tfoot) {
     position: sticky;
-    top: var(--sticky-top, 0);
     z-index: 2;
+  }
+
+  & thead {
+    top: var(--sticky-top, 0);
+  }
+
+  & tfoot {
+    bottom: var(--sticky-bottom, 0);
+  }
+
+  /* The keyboard focus scrolls the page until its link is out of the headers and the total row */
+  & tbody :is(a, button) {
+    scroll-margin-block: 3.5rem;
   }
 
   & thead th {
@@ -1770,8 +1797,8 @@
   }
 
   /* The fields of a deadline, over its cell, so the columns keep their widths, with the button of
-     the automatic one below them. deadline-editor.js sets --shift where they would leave the
-     page */
+     the automatic one below them, also over the total row, which sticks to the bottom of the
+     window. deadline-editor.js sets --shift where they would leave the page */
   & td.deadline:has(> .deadline_editor) {
     position: relative;
   }
@@ -1780,7 +1807,7 @@
     position: absolute;
     inset-block-start: 0;
     inset-inline-end: 0;
-    z-index: 1;
+    z-index: 3;
     display: grid;
     grid-template-columns: auto auto;
     gap: 0.375rem;
@@ -1825,8 +1852,8 @@
   }
 
   /* The parts of the dates that leave their room to the contents (course.js), but not the time of a
-     deadline that is not at the end of its day. The shortest ones have no icon of their state
-     either: their colors and dots tell the same */
+     deadline that is not at the end of its day. The shortest ones have no lock either: their color
+     and dots tell the same */
   &:is([data-date-size="medium"], [data-date-size="short"]) td.deadline .time:not([data-timed]),
   &[data-date-size="short"] td.deadline .weekday {
     display: none;
@@ -1838,30 +1865,30 @@
   }
 
   /* The texts of the deadlines of the section, not of the plan of the course, go from green, far,
-     to orange, near (data-urgency, site.css), with an alarm in the last two days, unless the user
-     finished the material. The rows of the materials that closed are disabled: gray texts, a lock,
-     and a pattern of dots (data-state, courses/material_dates.py). The cells and rows keep
-     their backgrounds */
+     to orange, and to red in the last two days (data-urgency, site.css), all as wide. The rows of
+     the materials that closed are disabled: gray texts, a lock, and a pattern of dots (data-state,
+     courses/material_dates.py). The cells and rows keep their backgrounds */
   &:not([data-dates="plan"]) {
     & td.deadline[data-urgency] {
       color: var(--urgency-color);
     }
 
-    & td.deadline[data-state="closed"] {
-      --state-icon: "lock" / "";
+    /* The deadline of what the user has not passed yet (progress.js), also if they have not
+       attempted it, blinks in its last day, a cycle of 4 seconds at first and of 1 in the last
+       hour. material-dates.js sets --hours-left only in that day: without it, the duration is not
+       valid, so nothing blinks. The date stays still under the pointer and with the focus, so it
+       can be read, and pressed by the professor */
+    & tr:has(> [data-grade-level]:not([data-grade-level="passed"], [data-grade-level="complete"])) {
+      &:not(:hover, :focus-within) > td.deadline[data-state="soon"] .finish {
+        animation: deadline-blink calc(1s + var(--hours-left) * 0.125s) ease-in-out infinite;
+      }
     }
 
-    &:not([data-date-size="short"]) td.deadline[data-state] .finish::before {
-      content: var(--state-icon, none);
+    &:not([data-date-size="short"]) td.deadline[data-state="closed"] .finish::before {
+      content: "lock" / "";
       margin-inline-end: 0.2em;
       font: 1.1em/1 "Material Symbols Outlined", sans-serif;
       vertical-align: -0.2em;
-    }
-
-    & tr:not(:has([data-grade-level="complete"])) > td.deadline[data-state="soon"] {
-      --state-icon: "alarm" / "";
-
-      font-weight: 600;
     }
 
     & tbody tr:has(> td.deadline[data-state="closed"]) {
@@ -1895,6 +1922,7 @@
   & tfoot :is(th, td) {
     border-top: 2px solid var(--bg-color);
     border-bottom: none;
+    background-color: Canvas;
     font-weight: 600;
   }
 

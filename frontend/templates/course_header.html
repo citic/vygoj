@@ -41,6 +41,6 @@
 {%- macro view_switch(view, version, url, label, icon) %}
             <div class="view">
               <p class="view_name">{{ view }} · {{ version }}</p>
-              <a class="button small outline neutral view_button" href="{{ url }}"><span class="symbol material-symbols-outlined" aria-hidden="true">{{ icon }}</span> {{ label }}</a>
+              <a class="button outline view_button" href="{{ url }}"><span class="symbol material-symbols-outlined" aria-hidden="true">{{ icon }}</span> {{ label }}</a>
             </div>
 {%- endmacro %}

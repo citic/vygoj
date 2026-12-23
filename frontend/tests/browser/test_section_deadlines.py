@@ -204,6 +204,24 @@ def test_deadlines_by_hand_in_a_phone(page: Page, contents):
     assert box['x'] >= 0 and box['x'] + box['width'] <= 375
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
 
+def test_fields_over_the_total_row(page: Page, contents):
+    """ The fields of the last material show over the total row, which sticks to the bottom of the
+    window, also the button of the automatic deadline, below them """
+    assert contents
+    edit(page, 'cursors', '2090-04-05')
+    page.keyboard.press('Enter')
+    expect(button(page, 'cursors')).to_have_text(re.compile('^Wed Apr-05 23:59'))
+    edit(page, 'cursors')
+    automatic = page.locator('.deadline_editor .automatic')
+    expect(automatic).to_be_visible()
+    box, total = automatic.bounding_box(), page.locator('.contents tfoot').bounding_box()
+    assert box['y'] + box['height'] > total['y']
+    assert automatic.evaluate("""(element) => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return [0.1, 0.5, 0.9].every((part) => element.contains(
+            document.elementFromPoint(x + width / 2, y + height * part)));
+    }""")
+
 def test_deadlines_of_a_section_without_dates(page: Page, professor, course_repo):
     """ The contents of a section without start date show the plan of the course, and the title of
     their deadlines switches to the ones of the section, to set them """
