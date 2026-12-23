@@ -38,6 +38,7 @@ from settings import (SettingsError, config_file as settings_file, load_settings
 from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
+from units.calendar_controller import CalendarController
 from units.unit_controller import UnitController
 from user_sessions import SessionController, activity_interval
 from user_sessions import check_config as check_session_config
@@ -598,6 +599,11 @@ def get_institution(unit_id):
     """ Administrator asked for the academic units of an institution """
     log_visit()
     return UnitController.get_institution(unit_id)
+
+@app.route('/admin/institutions/<int:unit_id>/calendar', methods=['POST'])
+def save_calendar(unit_id):
+    """ Administrator sent the form of the calendar of an institution, or confirmed it """
+    return CalendarController.save(unit_id)
 
 @app.route('/admin/units/<int:unit_id>', methods=['GET', 'POST'])
 def edit_unit(unit_id):

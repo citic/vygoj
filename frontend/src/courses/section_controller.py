@@ -30,7 +30,7 @@ from courses.rubric_form import rubric_key, scale_key
 from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
 from courses.course_contents import list_materials
 from courses.course_controller import CourseController
-from courses.material_dates import date_changes
+from courses.material_dates import CourseDates, date_changes
 from courses.material_points import course_drafts
 from courses.repo_course import MAX_REPORTED_NAMES, RepoCourse
 from courses.section_average import section_average
@@ -165,7 +165,9 @@ class SectionForm(flask_wtf.FlaskForm):
         # The currencies are a setting of the server, read in the request
         self.currency.choices = choices((code, code) for code in app.config['SECTION_CURRENCIES'])
         self.unit_id.choices = choices([('', gettext('No academic unit')),
-            *(option for rows in unit_trees() for option in unit_choices(rows))])
+            # The institution of each unit, whose calendar section.js uses
+            *((value, name, { 'data-institution': rows[0].unit.id }) for rows in unit_trees()
+                for value, name in unit_choices(rows))])
         # True in the form of a section that exists, which has one number, and if that section has
         # students, so the fields of its code cannot change
         self.single = False
@@ -274,8 +276,8 @@ def update_changes(section: CourseSection) -> tuple:
     them None if the versions cannot be compared """
     old_course = CourseController.load_course(section.course, section)
     new_course = CourseController.load_course(section.course)
-    dates = (date_changes(old_course, new_course, section) if old_course and new_course
-        else None)
+    dates = (date_changes(CourseDates(old_course, section), CourseDates(new_course, section))
+        if old_course and new_course else None)
     return section_changes(section), dates
 
 class SectionController:
@@ -695,8 +697,8 @@ class SectionController:
             # opens
             'section_label': section_labels(course_sections(repo_course.id))[section.id]
                 if section else None,
-            # Weeks of each duration, and the weeks without lessons, so section.js estimates the end
-            # and archive dates
+            # Weeks of each duration, and the days without lessons of each institution, so
+            # section.js estimates the end and archive dates
             'weeks': DURATION_WEEKS,
             'calendar': form_calendar(MIN_YEAR, MAX_YEAR),
             # The tables of the exercises and the concepts of the version of the course of the

@@ -24,6 +24,8 @@ from courses.repo_course import parse_courses
 from courses.section_calendar import SectionCalendar
 from db import db
 from repos.student_repo import StudentRepo
+from units.academic_unit import AcademicUnit
+from units.institution_calendar import InstitutionCalendar, LessonBreak
 from user_sessions import UserSession
 from users import Progress, User
 
@@ -571,32 +573,66 @@ def test_section_form(page: Page, professor, course_repo):
     expect(page.locator('#number')).to_have_value('006')
     expect(page.locator('#duration')).to_have_value('quarter')
 
-def test_section_form_skips_holy_week(page: Page, professor, course_repo, monkeypatch):
-    """ With SKIP_HOLY_WEEK, the end date that the form estimates skips Holy Week, and the form
-    tells it, until the professor writes another end date. The calendar of a section counts the
-    same weeks """
-    monkeypatch.setitem(app.config, 'SKIP_HOLY_WEEK', True)
+def test_section_form_skips_weeks_without_lessons(page: Page, professor, course_repo):
+    """ The end date that the form estimates skips the weeks without lessons of the institution of
+    the chosen unit, and the form names them and the holidays, until the professor writes another
+    end date. The calendar of a section counts the same weeks """
     assert course_repo
+    ucr = support.add_unit(app, 'Universidad de Costa Rica', skips_holy_week=True)
+    school = support.add_unit(app, 'Escuela de Computación', ucr)
+    una = support.add_unit(app, 'Universidad Nacional')
+    def day(text: str) -> datetime.date:
+        return datetime.date.fromisoformat(text)
+    with app.app_context():
+        db.session.add_all(LessonBreak(institution_id=ucr, name=name, first_day=day(first),
+            last_day=day(last), yearly=yearly) for name, first, last, yearly in (
+            ('Vacations', '2026-06-29', '2026-07-10', True),
+            ('New year', '2026-12-21', '2027-01-09', True),
+            ('Strike', '2027-08-16', '2027-08-18', False),
+            ('Labor day', '2020-05-01', '2020-05-01', True)))
+        db.session.commit()
     log_in(page, professor)
     page.goto('/course/CI0112/section/new')
-    page.fill('#weeks', '16')
-    page.fill('#start_date', '2027-03-08')
-    page.locator('#start_date').dispatch_event('change')
-    end, skipped = page.locator('#end_date'), page.locator('.skipped_weeks')
-    expect(end).to_have_value('2027-07-03')
-    expect(skipped).to_have_text(re.compile('skips Holy Week.* 2027-03-21 – 2027-03-27$'))
-    expect(skipped).to_be_visible()
+    end = page.locator('#end_date')
+    skipped, holidays = page.locator('.skipped_weeks'), page.locator('.holidays')
     course = parse_courses({ 'course': support.SAMPLE_CATALOG['progra1'] }, '/repo')[0]['CI0112']
-    with app.app_context():
-        calendar = SectionCalendar(datetime.date(2027, 3, 8), None, course)
-        assert calendar.teaching_weeks(datetime.date.fromisoformat(end.input_value())) == 16
-    end.fill('2027-06-30')
+    def estimate(start: str, weeks: str) -> str:
+        """ Return the estimated end, which has the weeks for the calendar of the section too """
+        page.fill('#weeks', weeks)
+        page.fill('#start_date', start)
+        page.locator('#start_date').dispatch_event('change')
+        text = end.input_value()
+        with app.app_context():
+            unit = db.session.get(AcademicUnit, int(page.locator('#unit_id').input_value() or 0))
+            calendar = SectionCalendar(day(start), None, course, InstitutionCalendar.of_unit(unit))
+            assert calendar.teaching_weeks(day(text)) == int(weeks)
+            assert calendar.teaching_week(int(weeks) - 1) == day(text) - datetime.timedelta(days=6)
+        return text
+    # Without a unit, no week is skipped
+    assert estimate('2027-03-08', '16') == '2027-06-26'
     expect(skipped).to_be_hidden()
-    page.fill('#start_date', '2027-08-09')
-    page.locator('#start_date').dispatch_event('change')
+    page.select_option('#unit_id', str(school))
+    expect(end).to_have_value('2027-07-17')
+    expect(skipped).to_have_text(re.compile(r'institution: Holy Week \(2027-03-21 – 2027-03-27\), '
+        r'Vacations \(2027-06-27 – 2027-07-10\)$'))
+    expect(holidays).to_have_text(re.compile(r'contents: Labor day \(2027-05-01\)$'))
+    page.select_option('#unit_id', str(una))
+    expect(end).to_have_value('2027-06-26')
+    expect(holidays).to_be_hidden()
+    page.select_option('#unit_id', str(ucr))
+    # The weeks of the end of a year, and a strike that leaves four days of its week
+    assert estimate('2027-08-09', '20') == '2028-01-15'
+    expect(skipped).to_have_text(re.compile(r'institution: New year \(2027-12-19 – 2028-01-08\)$'))
+    expect(holidays).to_have_text(re.compile(
+        r'contents: Strike \(2027-08-16 – 2027-08-18\), New year \(2028-01-09\)$'))
+    assert estimate('2027-03-08', '40') == '2028-01-22'
+    end.fill('2027-06-24')
+    expect(skipped).to_be_hidden()
+    expect(holidays).to_have_text(re.compile(r'contents: Labor day \(2027-05-01\)$'))
+    page.fill('#weeks', '4')
+    page.locator('#weeks').dispatch_event('change')
     page.locator('#section_form .estimate').click()
-    expect(end).to_have_value('2027-11-27')
-    expect(skipped).to_be_hidden()
+    expect(end).to_have_value('2027-04-10')
 
 def taught_section(student, make_user) -> int:
     """ Add a section of the sample course with two students and their grades: ann has 57.5 in sum

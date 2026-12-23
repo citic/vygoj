@@ -1,24 +1,27 @@
 """ Pages where administrators manage the academic units (units/academic_unit.py): the list of the
-institutions, the page of an institution, with the tree of its units, and the form of a unit, with
-the user who heads it. A change of the heads changes who has the director role. A unit is deleted
-only when it has no units inside it nor offers sections. See "Academic units" in
-design/readme.adoc """
+institutions, the page of an institution, with the tree of its units and the form of its calendar
+(units/calendar_controller.py stores it), and the form of a unit, with the user who heads it. A
+change of the heads changes who has the director role. A unit is deleted only when it has no units
+inside it nor offers sections. See "Academic units" in design/readme.adoc """
 
 import flask
 import flask_wtf
 import wtforms
-from flask_babel import gettext, lazy_gettext
+from flask_babel import format_date, gettext, lazy_gettext
 from sqlalchemy.exc import IntegrityError
 from wtforms import validators
 
 from activity_log import log_event
 from admin import with_role
 from courses.course_section import unit_section_counts
+from courses.section_calendar import next_holy_week
 from db import db
 from forms import choices, none_if_empty, strip
 from units.academic_unit import (HEAD_ROLE, MAX_ACRONYM_LENGTH, MAX_LEVELS, MAX_NAME_LENGTH,
     MAX_UNITS, AcademicUnit, branch, lock_units, log_directors, unit_choices, unit_tree,
     unit_trees, update_directors)
+from units.calendar_form import CalendarForm
+from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
 from users import MAX_USERNAME_LENGTH, User, require_admin
 
 # Most users that the form of a unit suggests as its head, the professors and the directors by
@@ -70,12 +73,16 @@ class UnitController:
 
     @staticmethod
     def get_institution(unit_id: int):
-        """ Show the institution of the given id, with the tree of its units, their heads, and how
-        many sections each one offers """
+        """ Show the institution of the given id """
         require_admin()
-        institution = UnitController.find_unit(unit_id)
-        if institution.parent_id is not None:
-            flask.abort(404)
+        institution = UnitController.find_institution(unit_id)
+        return UnitController.show_institution(institution,
+            CalendarForm.of_calendar(InstitutionCalendar.of_unit(institution)))
+
+    @staticmethod
+    def show_institution(institution: AcademicUnit, calendar_form: CalendarForm):
+        """ Show the page of the institution, with the tree of its units, their heads, and how many
+        sections each one offers, and the given form of its calendar """
         rows = unit_tree(institution)
         return flask.render_template('institution.html', it={
             'title': institution.full_name(),
@@ -87,6 +94,10 @@ class UnitController:
             'parents': { row.unit.parent_id for row in rows },
             # The last level takes no units inside it
             'max_level': MAX_LEVELS - 1,
+            'calendar_form': calendar_form,
+            'max_breaks': MAX_BREAKS,
+            # The next Holy Week, in the language of the page
+            'holy_week': [format_date(day, 'medium') for day in next_holy_week()],
             'breadcrumbs': [UnitController.institutions_link()],
         })
 
@@ -178,6 +189,15 @@ class UnitController:
         return unit
 
     @staticmethod
+    def find_institution(unit_id: int) -> AcademicUnit:
+        """ Return the institution of the given id, or stop the request with 404 if there is none,
+        e.g. for a unit inside another one """
+        unit = UnitController.find_unit(unit_id)
+        if unit.parent_id is not None:
+            flask.abort(404)
+        return unit
+
+    @staticmethod
     def possible_parents(unit: AcademicUnit) -> list:
         """ Return the rows of the units of the institution of the given one where it may be: not
         itself nor the ones inside it, nor where its tree would go beyond MAX_LEVELS """
@@ -256,8 +276,7 @@ class UnitController:
         institution = place and place.institution()
         breadcrumbs = [UnitController.institutions_link()]
         if institution is not None:
-            breadcrumbs.append({ 'text': institution.short_name(),
-                'href': flask.url_for('get_institution', unit_id=institution.id) })
+            breadcrumbs.append(UnitController.institution_link(institution))
         return flask.render_template('academic_unit.html', it={
             'title': title,
             'user': flask.session.get('user'),
@@ -271,3 +290,9 @@ class UnitController:
     def institutions_link() -> dict:
         """ Return the breadcrumb of the list of institutions """
         return { 'href': flask.url_for('get_institutions'), 'text': gettext('Institutions') }
+
+    @staticmethod
+    def institution_link(institution: AcademicUnit) -> dict:
+        """ Return the breadcrumb of the page of the institution """
+        return { 'href': flask.url_for('get_institution', unit_id=institution.id),
+            'text': institution.short_name() }

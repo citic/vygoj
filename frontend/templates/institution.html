@@ -6,48 +6,112 @@
 {#- The button that deletes the unit, a POST with the CSRF token, confirmed by admin.js. A unit with
     units inside it, or that offers sections, is not deleted, and its button tells why #}
 {%- macro delete_button(unit, reason) %}
-                <form method="post" action="{{ url_for('delete_unit', unit_id=unit.id) }}" data-confirm="{{ _('Delete %(unit)s?', unit=unit.full_name()) }}">
-                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                  <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ reason or _('Delete') }}" aria-label="{{ _('Delete %(unit)s', unit=unit.full_name()) }}"{% if reason %} disabled{% endif %}>delete</button>
-                </form>
+                  <form method="post" action="{{ url_for('delete_unit', unit_id=unit.id) }}" data-confirm="{{ _('Delete %(unit)s?', unit=unit.full_name()) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ reason or _('Delete') }}" aria-label="{{ _('Delete %(unit)s', unit=unit.full_name()) }}"{% if reason %} disabled{% endif %}>delete</button>
+                  </form>
+{%- endmacro %}
+
+{#- A field of a row of the breaks, with its errors, and its label, which only narrow screens show,
+    where the header of the table is hidden (admin.css) #}
+{%- macro break_field(field) %}
+                  {{ field.label }}
+                  {{ field(**dict(kwargs, **{'aria-invalid': 'true' if field.errors else false})) }}
+{%-   for error in field.errors %}
+                  <small class="field_error">{{ error }}</small>
+{%-   endfor %}
 {%- endmacro %}
 
 {%- block main %}
       <main class="academic_units">
         <h2>{{ it.title }}</h2>
-        {#- The tree of the units: the institution first, and each unit followed by the ones inside
-            it, with its name indented by its level (data-level, admin.css) #}
-        <table class="data_table" id="units">
-          <thead>
-            <tr>
-              <th scope="col">{{ _('Name') }}</th>
-              <th scope="col">{{ _('Head') }}</th>
-              <th scope="col" class="section_count">{{ _('Sections') }}</th>
-              <th scope="col" class="actions">{{ _('Actions') }}</th>
-            </tr>
-          </thead>
-          <tbody>
+        <details open>
+          <summary><h3>{{ _('Academic units') }}</h3></summary>
+          {#- The tree of the units: the institution first, and each unit followed by the ones inside
+              it, with its name indented by its level (data-level, admin.css) #}
+          <table class="data_table" id="units">
+            <thead>
+              <tr>
+                <th scope="col">{{ _('Name') }}</th>
+                <th scope="col">{{ _('Head') }}</th>
+                <th scope="col" class="section_count">{{ _('Sections') }}</th>
+                <th scope="col" class="actions">{{ _('Actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
 {%- for row in it.rows %}
 {%-   set unit = row.unit %}
 {%-   set sections = it.sections.get(unit.id, 0) %}
-            <tr class="unit" id="unit_{{ unit.id }}" data-level="{{ row.level }}">
-              <th scope="row" class="name" title="{{ unit.path_name() }}">{{ unit.full_name() }}</th>
-              <td class="head">{% if unit.head %}<a href="{{ url_for('edit_user', user_id=unit.head.id) }}" title="{{ unit.head.username }}">{{ unit.head.fullname }}</a>{% endif %}</td>
-              <td class="section_count">{{ sections }}</td>
-              <td class="actions">
+              <tr class="unit" id="unit_{{ unit.id }}" data-level="{{ row.level }}">
+                <th scope="row" class="name" title="{{ unit.path_name() }}">{{ unit.full_name() }}</th>
+                <td class="head">{% if unit.head %}<a href="{{ url_for('edit_user', user_id=unit.head.id) }}" title="{{ unit.head.username }}">{{ unit.head.fullname }}</a>{% endif %}</td>
+                <td class="section_count">{{ sections }}</td>
+                <td class="actions">
 {%-   if row.level < it.max_level %}
-                <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('add_unit', unit_id=unit.id) }}" title="{{ _('Add a unit inside') }}" aria-label="{{ _('Add a unit inside %(unit)s', unit=unit.full_name()) }}">add_circle</a>
+                  <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('add_unit', unit_id=unit.id) }}" title="{{ _('Add a unit inside') }}" aria-label="{{ _('Add a unit inside %(unit)s', unit=unit.full_name()) }}">add_circle</a>
 {%-   endif %}
-                <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('edit_unit', unit_id=unit.id) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit %(unit)s', unit=unit.full_name()) }}">edit</a>
+                  <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('edit_unit', unit_id=unit.id) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit %(unit)s', unit=unit.full_name()) }}">edit</a>
 {{- delete_button(unit, _('It has units inside it') if unit.id in it.parents else _('It offers sections') if sections else none) }}
-              </td>
-            </tr>
+                </td>
+              </tr>
 {%- endfor %}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </details>
+        {#- The days without lessons of the institution. institution-calendar.js shows the buttons that
+            add and remove breaks; without scripts, the last row is empty to add one, and a row
+            left empty is removed. Saving asks first if dates of the sections change
+            (calendar_update.html) #}
+        <details id="calendar" open>
+          <summary><h3>{{ _('Calendar') }}</h3></summary>
+          <p class="hint">{{ _('The days without lessons of every unit of the institution. The dates of its sections skip the weeks with at least 5 days without lessons, as if they did not exist. Shorter breaks, such as a holiday, move no dates: professors see them in the form of their sections.') }}</p>
+          <form method="post" id="calendar_form" action="{{ url_for('save_calendar', unit_id=it.institution.id, _anchor='calendar') }}" data-max-breaks="{{ it.max_breaks }}">
+            {{ it.calendar_form.hidden_tag() }}
+            <p class="holy_week">{{ it.calendar_form.skips_holy_week(**{'aria-describedby': 'holy_week_hint'}) }} {{ it.calendar_form.skips_holy_week.label }} <small class="hint" id="holy_week_hint">{{ _('The week of Good Friday of each year. The next one is from %(first)s to %(last)s.', first=it.holy_week[0], last=it.holy_week[1]) }}</small></p>
+            <table class="data_table breaks">
+              <thead>
+                <tr>
+                  <th scope="col">{{ _('Vacations and holidays') }}</th>
+                  <th scope="col">{{ _('First day') }}</th>
+                  <th scope="col">{{ _('Last day') }}</th>
+                  <th scope="col">{{ _('Every year') }}</th>
+                  <th scope="col" class="actions">{{ _('Actions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%- for entry in it.calendar_form.breaks %}
+                <tr class="break">
+                  <td class="name">
+{{- break_field(entry.form.name, maxlength=64) }}
+                  </td>
+                  <td class="first_day">
+{{- break_field(entry.form.first_day) }}
+                  </td>
+                  <td class="last_day">
+{{- break_field(entry.form.last_day) }}
+                  </td>
+                  <td class="yearly">
+{{- break_field(entry.form.yearly) }}
+                  </td>
+                  <td class="actions"><button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('Remove') }}" aria-label="{{ _('Remove') }}" hidden>remove</button></td>
+                </tr>
+{%- endfor %}
+              </tbody>
+            </table>
+{%- for error in it.calendar_form.breaks.errors if error is string %}
+            <small class="field_error">{{ error }}</small>
+{%- endfor %}
+            <p class="hint">{{ _('A break that is marked as every year repeats on the same days, from its first year on.') }}</p>
+            <p class="actions">
+              <button type="submit" class="button confirm">{{ _('Save') }}</button>
+              <button type="button" class="add_break button outline confirm" hidden>+ {{ _('Add') }}</button>
+            </p>
+          </form>
+        </details>
       </main>
 {%- endblock %}
 {%- block scripts %}
   {{ super() }}
     <script src="/js/admin/admin.js" type="module" async></script>
+    <script src="/js/admin/institution-calendar.js" type="module" async></script>
 {%- endblock %}

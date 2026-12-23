@@ -19,6 +19,7 @@ from courses.material_points import course_values
 from courses.section_calendar import (MaterialDates, SectionCalendar, end_order, split_time,
     time_zone)
 from courses.section_deadline import SectionDeadline, accepts_deadline
+from units.institution_calendar import InstitutionCalendar
 
 # The deadline of a material is near when it is this close, and the course page highlights it
 SOON = datetime.timedelta(days=2)
@@ -81,13 +82,14 @@ class CourseDates:
     section """
 
     def __init__(self, course: vyg.Course, section: CourseSection | None,
-            now: datetime.datetime = None):
+            now: datetime.datetime = None, institution: InstitutionCalendar = None):
         """ The dates of the given version of the course, the one that the section shows, at the
-        moment now (this one by default), e.g. the arrival of a request """
+        moment now (this one by default), e.g. the arrival of a request, with the given calendar
+        of its institution (the stored one by default) """
         self.course = course
         self.planned = section is None
         # None too in a section without start date, whose materials have no dates
-        self.calendar = section and SectionCalendar.of_section(section, course)
+        self.calendar = section and SectionCalendar.of_section(section, course, institution)
         # The deadlines that the professor set by hand, also in a section without start date
         self.deadlines = SectionDeadline.of_section(section.id) if section else {}
         # The same moment for every material
@@ -251,25 +253,30 @@ def capitalized(name: str) -> str:
     """ Return the name of a day or month with its first letter in upper case """
     return name[:1].upper() + name[1:]
 
+def material_label(number: str, material: vyg.Material) -> str:
+    """ Return the number and title of the material in the course page """
+    return f'{number} {material.title or material.folder or material.name}'
+
 class DateChange(typing.NamedTuple):
-    """ The dates of a material that change between two versions of a course in a section """
-    # The number and title of the material in the course page
+    """ The dates of a material of a section that change, with another version of its course or
+    another calendar of its institution """
+    # material_label()
     label: str
     old: ShownDates | None
     new: ShownDates | None
 
-def date_changes(old_course: vyg.Course, new_course: vyg.Course, section: CourseSection) -> list:
-    """ Return the dates that change for the students of the section from the old version of its
-    course to the new one, as DateChange in the order of the new one. A material whose dates change
-    as the ones of the section that contains it is not listed: they are the same change. Neither
-    is a section that changes only because it follows its last activity, which is listed, nor the
-    materials that only one of the versions has """
-    old_dates, new_dates = CourseDates(old_course, section), CourseDates(new_course, section)
+def date_changes(old_dates: CourseDates, new_dates: CourseDates) -> list:
+    """ Return the dates that change for the students of a section, from its old dates to the new
+    ones, of another version of its course or calendar of its institution, as DateChange in the
+    order of the new version. A material whose dates change as the ones of the section that
+    contains it is not listed: they are the same change. Neither is a section that changes only
+    because it follows its last activity, which is listed, nor the materials that only one of the
+    versions has """
     # The dates in both versions that each section whose change is listed gives to its materials
     listed = {}
     changes = []
-    for number, material in numbered_contents(new_course.contents):
-        old_material = old_course.find_symbol(material.name)
+    for number, material in numbered_contents(new_dates.course.contents):
+        old_material = old_dates.course.find_symbol(material.name)
         if old_material is None or old_material.type != material.type:
             continue
         given = old_dates.given_moments(old_material), new_dates.given_moments(material)
@@ -278,7 +285,6 @@ def date_changes(old_course: vyg.Course, new_course: vyg.Course, section: Course
             continue
         listed[material] = given
         if given != listed.get(material.get_parent()):
-            title = material.title or material.folder or material.name
-            changes.append(DateChange(f'{number} {title}', old_dates.shown(old_material),
-                new_dates.shown(material)))
+            changes.append(DateChange(material_label(number, material),
+                old_dates.shown(old_material), new_dates.shown(material)))
     return changes

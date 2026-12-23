@@ -45,7 +45,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of the page of a section), and `weightedProgress()`, the progress weighed by the weights of the
   materials, for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
-  new section), `assessment.js`, the form of its assessment schemes (`section_assessment.html`), a
+  new section), with `lesson-calendar.js` (`LessonCalendar`), the weeks that the estimate of its end
+  date skips and the holidays of its institution, `assessment.js`, the form of its assessment
+  schemes (`section_assessment.html`), a
   fieldset for the scheme of the section and one for each nested scheme of its tree: the (+) and (−)
   buttons of the rows of their components, and the one that duplicates a row, which it numbers and
   whose fields it names by the positions of their schemes and rows, the breakdown of each component,
@@ -127,6 +129,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   line, its search, and its frame, which scrolls it sideways only while it is wider than the page.
   It is the Concepts tab of the course page, and the base of the table of the professor
   (`section/student-concepts.js`) (see "Assessment of concepts" in `design/readme.adoc`).
+- `js/admin/`: `admin.js`, the confirmations of the pages of administrators, and
+  `institution-calendar.js`, the rows of the breaks of the calendar of an institution.
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`). `course/course.js` also shows the progress of the
   course in the total row of the contents and after the title of their column (the summary shows

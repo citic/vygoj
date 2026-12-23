@@ -13,6 +13,7 @@ erDiagram
     academic_units ||--o{ course_sections : "offers"
     academic_units ||--o{ academic_units : "contains"
     users ||--o{ academic_units : "heads"
+    academic_units ||--o{ lesson_breaks : "has no lessons in"
     course_sections ||--o{ enrollments : "has students"
     course_sections ||--o{ section_deadlines : "sets by hand"
     repo_courses ||--o{ enrollments : "one section per student"
@@ -110,6 +111,15 @@ erDiagram
         string name "unique in its parent"
         string acronym "empty if none"
         int head_id FK "empty if none"
+        bool skips_holy_week "false but in institutions"
+    }
+    lesson_breaks {
+        int id PK
+        int institution_id FK "an academic unit without parent"
+        string name
+        date first_day
+        date last_day
+        bool yearly
     }
     course_sections {
         int id PK

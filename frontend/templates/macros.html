@@ -372,6 +372,44 @@
 {%- endif -%}
 {%- endmacro %}
 
+{#- The dates of a material before or after a change (ShownDates), or a dash without them #}
+{%- macro version_dates(dates) %}
+{%- if dates and dates.start %}
+                <div class="start">{{ _('Opens') }}: {{ shown_time(dates.start) }}</div>
+{%- endif %}
+{%- if dates and dates.finish %}
+                <div class="finish">{{ _('Deadline') }}: {{ shown_time(dates.finish) }}</div>
+{%- endif %}
+{%- if not dates %}—{% endif %}
+{%- endmacro %}
+
+{#- A table with the dates of the contents of a section that change (DateChange of
+    courses/material_dates.py): when its course is updated, or the calendar of its institution #}
+{%- macro date_changes(changes) %}
+        <table class="data_table date_changes">
+          <thead>
+            <tr>
+              <th scope="col">{{ _('Contents') }}</th>
+              <th scope="col">{{ _('Current dates') }}</th>
+              <th scope="col">{{ _('New dates') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+{%-   for change in changes %}
+            <tr>
+              <th scope="row">{{ change.label }}</th>
+              <td class="old_dates">
+{{- version_dates(change.old) }}
+              </td>
+              <td class="new_dates">
+{{- version_dates(change.new) }}
+              </td>
+            </tr>
+{%-   endfor %}
+          </tbody>
+        </table>
+{%- endmacro %}
+
 {#- The dates of a problem or a page below its title, for the students of a section and the
     professor who reviews one of them (ShownDates): when it opens, until then, and its deadline,
     with the time left (material-dates.js), which colors it (data-urgency) #}

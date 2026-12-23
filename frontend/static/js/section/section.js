@@ -1,8 +1,10 @@
 // Form of a section of a course (section.html): enables its button when the required fields are
 // filled, suggests the weeks of each duration, pads the section numbers (003 005 006) and the
 // campus code (05) with zeros, estimates the end and archive dates, skipping the weeks without
-// lessons, remembers its values for the next new section, and asks before Cancel leaves it
-// changed. The server checks every field again
+// lessons of the institution of the chosen unit, tells its other days without lessons, remembers
+// its values for the next new section, and asks before Cancel leaves it changed. The server checks
+// every field again
+import { LessonCalendar, addDays } from './lesson-calendar.js';
 
 // Key of localStorage with the values of the last section saved in this browser
 const STORAGE_KEY = 'section:values';
@@ -14,15 +16,13 @@ const MAX_NUMBER = 999;
 const COPIED_TIME = 2000;
 
 /**
- * Return the date of the ISO text (yyyy-mm-dd) plus the given days, as ISO text
- * @param {string} text
- * @param {number} days
+ * Return the days as a text, e.g. 2027-03-21 – 2027-03-27, or the only one
+ * @param {string} first
+ * @param {string} last
  * @returns {string}
  */
-function addDays(text, days) {
-  const date = new Date(`${text}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
+function daysText(first, last) {
+  return first === last ? first : `${first} – ${last}`;
 }
 
 class SectionFormManager {
@@ -32,12 +32,18 @@ class SectionFormManager {
   // Weeks of each duration, as {duration: weeks}, Object
   weeks;
 
-  // The first weekday of the weeks, 0 for Sunday, and the first days of the weeks without lessons,
-  // from the earliest one, as { first_weekday: number, skipped_weeks: string[] }
+  // The days without lessons of each institution, LessonCalendar
   calendar;
 
-  // Hint with the weeks that the estimate of the end date skips, HTMLElement
+  // Hints with the weeks that the estimate of the end date skips, and with the days without lessons
+  // that do not move the dates of the section, HTMLElement
   skippedHint;
+
+  holidaysHint;
+
+  // Academic unit that offers the section, whose options have the id of their institution
+  // (data-institution), HTMLSelectElement
+  unit;
 
   // Fields of the dates, the duration, its weeks, and the section numbers, HTMLInputElement and
   // HTMLSelectElement
@@ -83,8 +89,10 @@ class SectionFormManager {
   constructor(form) {
     this.form = form;
     this.weeks = JSON.parse(form.dataset.weeks);
-    this.calendar = JSON.parse(form.dataset.calendar);
+    this.calendar = new LessonCalendar(JSON.parse(form.dataset.calendar));
     this.skippedHint = form.querySelector('.skipped_weeks');
+    this.holidaysHint = form.querySelector('.holidays');
+    this.unit = form.elements.unit_id;
     this.start = form.elements.start_date;
     this.end = form.elements.end_date;
     this.archive = form.elements.archive_date;
@@ -100,7 +108,7 @@ class SectionFormManager {
     }
     this.weeksField.disabled = !this.weeks[this.duration.value];
     this.customDates = this.hasCustomDates();
-    this.showSkippedWeeks();
+    this.showFreeDays();
     this.initialValues = this.currentValues();
     this.addListeners();
     this.setupPassword();
@@ -159,7 +167,7 @@ class SectionFormManager {
     this.form.addEventListener('input', () => this.updateSaveButton());
     this.form.addEventListener('change', () => this.updateSaveButton());
     this.duration.addEventListener('change', () => this.durationChanged());
-    [this.start, this.weeksField].forEach((field) => {
+    [this.start, this.weeksField, this.unit].forEach((field) => {
       field.addEventListener('change', () => this.periodChanged());
     });
     this.number.addEventListener('change', () => this.padNumbers());
@@ -167,13 +175,13 @@ class SectionFormManager {
     [this.end, this.archive].forEach((field) => {
       field.addEventListener('input', () => {
         this.customDates = true;
-        this.showSkippedWeeks();
+        this.showFreeDays();
       });
     });
     this.estimateButton.addEventListener('click', () => {
       this.customDates = false;
       this.applyEstimate();
-      this.showSkippedWeeks();
+      this.showFreeDays();
     });
     this.form.addEventListener('submit', () => this.rememberValues());
     const cancel = this.form.querySelector('.cancel');
@@ -220,43 +228,39 @@ class SectionFormManager {
     }
   }
 
-  // The start date or the weeks changed: the dates are estimated again, unless the professor
-  // wrote them, who gets the button to estimate them
+  // The start date, the weeks, or the unit changed: the dates are estimated again, unless the
+  // professor wrote them, who gets the button to estimate them
   periodChanged() {
     if (this.customDates) {
       this.estimateButton.hidden = this.estimate() === null;
     } else {
       this.applyEstimate();
     }
-    this.showSkippedWeeks();
+    this.showFreeDays();
+  }
+
+  /**
+   * Return the id of the institution of the chosen unit, or an empty text without unit
+   * @returns {string}
+   */
+  institution() {
+    return this.unit.selectedOptions[0]?.dataset.institution ?? '';
   }
 
   /**
    * Return the end and archive dates estimated from the start date and the weeks: the last day of
    * the last week, counting the one of the start date as the first one, and without counting the
-   * weeks without lessons, whose first days are returned too, and the archive date after twice the
-   * weeks. SectionCalendar of src/courses/section_calendar.py counts the weeks of the section the
-   * same way. Return null without start date or weeks (e.g. indefinite)
-   * @returns {{end: string, archive: string, skipped: string[]}|null}
+   * weeks without lessons, which are returned too, and the archive date after twice the weeks.
+   * Return null without start date or weeks (e.g. indefinite)
+   * @returns {{end: string, archive: string, skipped: object[]}|null}
    */
   estimate() {
     const weeks = Number.parseInt(this.weeksField.value, 10);
     if (!this.start.value || this.weeksField.disabled || !(weeks > 0)) {
       return null;
     }
-    const weekday = new Date(`${this.start.value}T00:00:00Z`).getUTCDay();
-    const first = addDays(this.start.value, -((weekday - this.calendar.first_weekday + 7) % 7));
-    let end = addDays(first, weeks * 7 - 1);
-    const skipped = [];
-    // Each skipped week moves the end one week later, where it may find another one. Dates in ISO
-    // format sort as texts
-    this.calendar.skipped_weeks.forEach((week) => {
-      if (week >= first && week <= end) {
-        skipped.push(week);
-        end = addDays(end, 7);
-      }
-    });
-    return { end, archive: addDays(this.start.value, weeks * 14), skipped };
+    const taught = this.calendar.teach(this.start.value, weeks, this.institution());
+    return taught && { ...taught, archive: addDays(this.start.value, weeks * 14) };
   }
 
   // Write the estimated dates, or empty them if there is no estimate
@@ -268,13 +272,27 @@ class SectionFormManager {
     this.updateSaveButton();
   }
 
-  // Show the weeks that the end date skips, while it is the estimated one
-  showSkippedWeeks() {
+  // Show the weeks that the end date skips, while it is the estimated one, and the other days
+  // without lessons from the start date to the end date
+  showFreeDays() {
     const dates = this.estimate();
     const skipped = dates && this.end.value === dates.end ? dates.skipped : [];
-    this.skippedHint.hidden = skipped.length === 0;
-    this.skippedHint.querySelector('.dates').textContent = skipped
-      .map((week) => `${week} – ${addDays(week, 6)}`).join(', ');
+    SectionFormManager.showDays(this.skippedHint, skipped.map(({ names, first, last }) => (
+      `${names} (${daysText(first, last)})`)));
+    const holidays = this.start.value && this.end.value
+      ? this.calendar.holidays(this.start.value, this.end.value, this.institution()) : [];
+    SectionFormManager.showDays(this.holidaysHint, holidays.map(({ name, first, last }) => (
+      `${name} (${daysText(first, last)})`)));
+  }
+
+  /**
+   * Show the hint with the texts of some days, or hide it without them
+   * @param {HTMLElement} hint
+   * @param {string[]} texts
+   */
+  static showDays(hint, texts) {
+    hint.hidden = texts.length === 0;
+    hint.querySelector('.dates').textContent = texts.join(', ');
   }
 
   /**

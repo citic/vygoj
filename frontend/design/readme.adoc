@@ -187,7 +187,7 @@ Only administrators manage the units (`UnitController` in `src/units/unit_contro
 |===
 | Route | Page
 | `/admin/institutions` | The institutions, with their heads and how many units and sections they have
-| `/admin/institutions/<id>` | The tree of an institution, a table with a row per unit, each one followed by the ones inside it (`unit_tree()`), indented by its level (`data-level`, a rule of `admin.css` per level). On narrow screens the levels are closer and the number of sections is left out
+| `/admin/institutions/<id>` | The calendar of an institution (<<institution_calendar>>), and its tree, a table with a row per unit, each one followed by the ones inside it (`unit_tree()`), indented by its level (`data-level`, a rule of `admin.css` per level). On narrow screens the levels are closer and the number of sections is left out
 | `/admin/institutions/new`, `/admin/units/<id>/new` | The form of a new institution, or of a new unit inside the given one
 | `/admin/units/<id>` | The form of a unit, or of an institution, which has no _Inside_ field: a unit does not become an institution, nor moves to another one
 | `/admin/units/<id>/delete` | Deletes a unit (`POST`), and goes back to its institution
@@ -201,6 +201,30 @@ Only administrators manage the units (`UnitController` in `src/units/unit_contro
 * *Sections.* `unit_id` of `course_sections` is the unit that offers the section, optional, and tells its institution (`AcademicUnit.institution()`). The lists of sections show the short names of both, e.g. _ECCI, UCR_ (`label()`), with the whole path in the tooltip (`path_name()`). For now any professor may choose any unit (<<sections>>).
 
 Each change is an `academic_unit` event of the activity log, and each user whose roles change has a `user_update` event (<<activity_log>>).
+
+[[institution_calendar]]
+=== Calendar of an institution
+
+The days without lessons are of the institution, not of the whole judge, because several ones may share it, and every unit inside it has the same ones (`InstitutionCalendar` in `src/units/institution_calendar.py`):
+
+* Holy Week, a mark of the institution (`skips_holy_week` of `academic_units`, always false in the units inside it), because its days change each year.
+* The breaks, such as vacations and holidays (`lesson_breaks` table, `LessonBreak`): a name of up to 64 characters, the first and the last days, and whether it is `yearly`. An institution has up to 100 breaks (`MAX_BREAKS`), of up to 120 days (`MAX_BREAK_DAYS`), and they are deleted with it.
+
+A yearly break has the same days of each year from its first ones on, also across the end of a year, so adding one does not change the dates of earlier sections; Holy Week, instead, is of every year. A break that contains the end of February has its leap day too.
+
+A week is skipped when 5 or more of its 7 days are in breaks, the working days of a week, counting once the days of several breaks (<<content_dates>>). Two rules were discarded: skipping a week with any holiday, which would lose the other days of lessons, and moving dates by days, which would close the contents of a course on different weekdays. Neither are the holidays of the countries loaded from the `holidays` package, as #91 proposed: the ones of Costa Rica are single days, which skip no week, and it would be another dependency in version 0.x to keep up to date.
+
+The page of the institution has the form (`CalendarForm`), with a row per break. The rows without values are ignored, and the stored calendar has an empty row at its end, so it works without scripts; `static/js/admin/institution-calendar.js` adds and removes rows. The form replaces the whole calendar (`CalendarController.save()`, `POST /admin/institutions/<id>/calendar`), under the lock of the units.
+
+The dates of the contents are not stored: they come from the calendar in each request, so a change of the calendar moves them at once. The administrator sees first what changes (`calendar_changes()` in `src/courses/calendar_changes.py`), and confirms it (`confirm=1`):
+
+. The sections of the institution with a start date, but the ones that ended more than 26 weeks ago (`ENDED_WEEKS`), whose contents stay closed whatever moves.
+. Of them, the ones with a week that only one of both calendars skips, found without loading their courses. The 26 weeks after the end of the section count too, because a course without `duration` may plan contents beyond it.
+. Of these, the dates that change in the version of the course that each section shows, by the same rules of its update (`date_changes()`, <<content_dates>>), and the problems and pages that are closed now and would open again, which the page lists first, as a warning. Each section loads its course, so at most 50 are compared (`MAX_COMPARED_SECTIONS`), and the page tells how many more may change.
+
+If nothing changes, e.g. for a holiday, the calendar is stored without asking. The confirmation has the calendar in hidden fields, so it stores what it shows, and _Keep editing_ (`edit=1`) goes back to the form with them.
+
+The end date of a section does not move with the calendar: its professor chose it. In a course with a `duration`, skipping one more week leaves fewer weeks for the same plan, which fits in them. The professor may estimate the dates of the section again in its form. Choosing which breaks each section skips is left for the pauses of a section (#235).
 
 [[units_delegation]]
 === Future: units managed by their heads
@@ -496,7 +520,7 @@ The form marks its required fields with a red asterisk (the labels of the fields
 * _Offer_ (_Save_ when editing) is enabled while the required fields are valid and a method of enrollment is chosen.
 * When the duration changes, its suggested weeks are written in the _Weeks_ field, which is disabled for an indefinite duration.
 * The section numbers get 3 digits when the field is left (`3 5` becomes `003 005`), and the campus code 2 (`5` becomes `05`).
-* When the start date, the duration, or the weeks change, the end date is estimated as the last day of the last week, counting the week of the start date as the first one and skipping the weeks without lessons (`data-calendar`, `form_calendar()` of `src/courses/section_calendar.py`), which a hint below the end date tells, and the archive date as the start date plus twice the weeks; so the calendar of the section has the weeks that the professor wrote (<<content_dates>>). Without weeks (indefinite), they are emptied. If the professor wrote the end or archive date, they are kept, and a button with an icon below the start date estimates them again.
+* When the start date, the duration, the weeks, or the academic unit change, the end date is estimated as the last day of the last week, counting the week of the start date as the first one and skipping the weeks without lessons of the institution of the chosen unit (`data-calendar`, `form_calendar()` of `src/courses/section_calendar.py`, and `data-institution` of each unit), which a hint below the end date names, with another one for the holidays until the end date, which move nothing (`LessonCalendar` of `static/js/section/lesson-calendar.js`), and the archive date as the start date plus twice the weeks; so the calendar of the section has the weeks that the professor wrote (<<content_dates>>). Without weeks (indefinite), they are emptied. If the professor wrote the end or archive date, they are kept, and a button with an icon below the start date estimates them again.
 * When the form is saved, the browser remembers its values (`localStorage`), except the password, and fills the next new section with them and the number after the largest one, so similar sections are offered fast. Values that the form does not offer anymore (e.g. a currency removed from the settings) are skipped.
 * The password has two icon buttons: one shows it as text or hides it again, and the other copies it to the clipboard (enabled while the field has a password). Only the password that the professor types is shown: the stored one is a hash.
 * _Cancel_ asks for confirmation if the form changed.
@@ -549,7 +573,7 @@ NOTE: `half` is pending (#233): the judge takes it as `disabled` (`CourseDates.a
 `SectionCalendar` of `src/courses/section_calendar.py` turns these times into the dates of a section, from its start and end dates:
 
 * *Weeks.* They are whole, from the weekday of the `FIRST_WEEKDAY` setting (Sunday by default). The week 1 is the one of the start date, though no date is before the start date.
-* *Weeks without lessons.* With `SKIP_HOLY_WEEK`, the calendar skips Holy Week, the week with the Good Friday of the Gregorian calendar (`easter()`), as if it did not exist. Weeks with single holidays are not skipped. The setting is of the whole judge; the calendar of holidays of each institution is pending (#91).
+* *Weeks without lessons.* The calendar skips the weeks with at least 5 days without lessons (`SKIPPED_WEEK_DAYS`, `is_skipped()`) in the calendar of the institution of the section (<<institution_calendar>>), as if they did not exist, and Holy Week, the week with the Good Friday of the Gregorian calendar (`easter()`), if the institution keeps it. Weeks with single holidays are not skipped. A section without academic unit skips nothing. The weeks are counted up to the year 2200 (`LAST_YEAR`), so a calendar without any lessons does not search forever.
 * *Fit.* If the course has a `duration` and the section an end date, the units planned fill the weeks from the start to the end of the section: 16 weeks fit in a summer section of 8, where the week 3 closes on the Wednesday of the second week. Otherwise, each unit takes its real time (a professor who gives no `duration` plans real weeks). Units after the duration go on after the end of the section.
 * *Periods, not points.* A time names a whole period, a unit of the course or a day of a week. A material opens at the beginning of what its `start` names, and closes at the end of what its `finish` names: `start: 4` and `finish: 4` are the whole week 4, and `finish: 4 wed` closes before `finish: 4`, because the Wednesday is inside the week. Fractions are not valid: they name points, so `4.5` would look later than `4`, though the middle of a week is before its end.
 * *Weekdays.* They scale with the plan, so in the summer section of 8 weeks the Wednesday of the week 4 is a Friday. Dates are whole days: a day of the section that a unit takes only in part opens at its beginning and closes at its end.
@@ -762,7 +786,7 @@ An event is in the files of the month of its `time`. A run has the time when it 
 | `run_failed` | The run got no valid result: the judge did not answer one (e.g. no backend was available, or all of them had their slots taken, <<backend_load>>), or an error of the frontend stopped it (e.g. of its database). The run ends anyway, so the user runs again after the usual 5 seconds (<<run_limits>>) | `language`, `problem_folder`, `course_commit`, `problem_commit`, `student_commit`, `src`, `unsaved`, `reason`, in English, when all the backends were busy, and `review_user_id` in a review
 | `save` | The user saved their solution without running it (<<student_saves>>) | `language`, `problem_folder`, `course_commit`, `problem_commit`, and `student_commit`, as `run_new`; `new_version`: true if the save made a new version, false if the solution was the last one; `unsaved`: `repo_full` or `disk_full`, as `run_new`. No `src`: its code is in the student repo, by its commit
 | `log_download` | An administrator downloaded an archive of the log | `archive`: `log` or `submissions`
-| `academic_unit` | An administrator added, changed, or deleted an academic unit (<<academic_units>>) | `action`: `add`, `update`, or `delete`; `unit_id`: its id; for `add` and `delete`, its `name`, `acronym`, `parent_id` (null for an institution), and `head`, the username of its head or null; for `update`, `changes`: the value before and after of each of those fields that changed, as `user_update`
+| `academic_unit` | An administrator added, changed, or deleted an academic unit (<<academic_units>>), or changed the calendar of an institution | `action`: `add`, `update`, or `delete`; `unit_id`: its id; for `add` and `delete`, its `name`, `acronym`, `parent_id` (null for an institution), and `head`, the username of its head or null; for `update`, `changes`: the value before and after of each of those fields that changed, as `user_update`. The `action` is `calendar` for the calendar of an institution (<<institution_calendar>>), whose `changes` may have `skips_holy_week`, before and after, and `breaks`, a list of the ones removed and another one of the ones added, each one with its `name`, `first_day`, `last_day`, and `yearly`; a break that changed is in both
 | `sso_provider` | An administrator added, changed, or deleted a single sign-on provider | `action`: `add`, `update`, or `delete`; `provider`: its alias; `status`
 | `repo_job` | A user started a job of their student repo (<<repositories>>), or a clone or pull of a professor repo (<<professor_repos>>) | `kind`: `solutions`, `history`, `push`, or `pull`; `repo_id`: the id of the professor repo of a `pull`
 | `repo_origin` | A user set or removed the origin of their student repo | `host`: the host of the URL, empty if it was removed. The path of the repo is not logged

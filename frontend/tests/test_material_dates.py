@@ -32,7 +32,6 @@ def fixture_calendar_settings(monkeypatch):
     """ The settings of the calendars in Costa Rica """
     monkeypatch.setitem(app.config, 'TIME_ZONE', 'America/Costa_Rica')
     monkeypatch.setitem(app.config, 'FIRST_WEEKDAY', 'sunday')
-    monkeypatch.setitem(app.config, 'SKIP_HOLY_WEEK', False)
 
 @pytest.fixture(name='points')
 def fixture_points(monkeypatch) -> dict:
@@ -161,7 +160,8 @@ def test_dates_that_change():
     def changes(dates: dict, **fields) -> list:
         return [(change.label, change.old and change.old.finish.text.partition(', 11')[0],
             change.new and change.new.finish.text.partition(', 11')[0])
-            for change in date_changes(course_of(DATES), course_of(dates, **fields), section)]
+            for change in date_changes(CourseDates(course_of(DATES), section),
+                CourseDates(course_of(dates, **fields), section))]
     with app.test_request_context():
         assert not changes(DATES)
         later = { **DATES, 'intro': { 'start': 3, 'finish': 5 } }
@@ -171,9 +171,11 @@ def test_dates_that_change():
             ('1.2 Echo', 'Wed, Mar 31', 'Sat, Apr 3')]
         # The unit closes when it did, with a problem of a later date, but the others change
         fixed = { **DATES, 'sum': { 'finish': 9 } }
+        moved = { **fixed, 'intro': later['intro'] }
         assert [(change.label, change.new.finish.text.partition(', 11')[0]) for change
-            in date_changes(course_of(fixed), course_of({ **fixed, 'intro': later['intro'] }),
-            section)] == [('1.3 Picture', 'Sat, Apr 10'), ('1.4 cursors', 'Sat, Apr 10')]
+            in date_changes(CourseDates(course_of(fixed), section),
+                CourseDates(course_of(moved), section))] == [
+            ('1.3 Picture', 'Sat, Apr 10'), ('1.4 cursors', 'Sat, Apr 10')]
         assert changes({}) == [('1 Introduction', 'Sat, Apr 3', None),
             ('1.2 Echo', 'Wed, Mar 31', None)]
         # The unit of the course changes the dates of all of them
@@ -181,7 +183,8 @@ def test_dates_that_change():
             '1 Introduction', '1.2 Echo']
         new_course = course_of(DATES)
         new_course.contents[0].contents[0].name = 'new_problem'
-        assert not date_changes(course_of(DATES), new_course, section)
+        assert not date_changes(CourseDates(course_of(DATES), section),
+            CourseDates(new_course, section))
         section.start_date = None
         assert not changes(later)
 

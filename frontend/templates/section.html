@@ -50,13 +50,15 @@
                 the duration, so their changes are not lost without asking #}
             <button type="button" class="estimate button neutral small" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">event_repeat</span> {{ _('Estimate the end and archive dates') }}</button>
             {{ macros.form_field(it.form.end_date, _('Optional. End of the lessons: after it there are no more lessons, but students may still solve the final exercises and assignments. Without an end date, the section is available forever.')) }}
-            {#- section.js shows it with the dates of the week while the estimate skips it #}
-            <small class="hint skipped_weeks" hidden>{{ _('The estimate skips Holy Week, which has no lessons:') }} <span class="dates"></span></small>
+            {#- section.js shows them with their names and dates: the weeks that the estimate skips,
+                and the holidays of the institution during the section, which move no dates #}
+            <small class="hint skipped_weeks" hidden>{{ _('The estimate skips the weeks without lessons of the institution:') }} <span class="dates"></span></small>
+            <small class="hint holidays" hidden>{{ _('Other days without lessons, which do not move the dates of the contents:') }} <span class="dates"></span></small>
             {{ macros.form_field(it.form.archive_date, _('Optional. From this date, the course becomes read-only: students cannot do activities or assignments anymore.')) }}
           </fieldset>
           <fieldset class="group">
             <legend>{{ _('Section') }}</legend>
-            {{ macros.form_field(it.form.unit_id, _('Optional. The unit that offers the section, or its institution. Administrators add the ones that are missing.')) }}
+            {{ macros.form_field(it.form.unit_id, _('Optional. The unit that offers the section, or its institution, whose calendar tells the weeks without lessons. Administrators add the ones that are missing.')) }}
             {{ macros.form_field(it.form.campus, _('Optional.')) }}
             {{ macros.form_field(it.form.campus_code, _('Optional. From 00 to 99, e.g. 11 for Sede Rodrigo Facio. With the year, term, and number, it makes the code of the section, which names the folders of the solutions of its students.')) }}
             {{ macros.form_field(it.form.number, _('From 001 to 999.') if it.section else _('From 001 to 999. Write several numbers separated by spaces to offer several sections at once, e.g. 003 005 006.')) }}

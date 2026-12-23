@@ -375,6 +375,17 @@ msgstr ""
 "username y email, y opcionalmente fullname, password, role, status, "
 "language y font. Elíjalo o suéltelo aquí."
 
+#, python-format
+msgid "A break has at most %(count)d days."
+msgstr "Un período sin lecciones tiene a lo sumo %(count)d días."
+
+msgid ""
+"A break that is marked as every year repeats on the same days, from its "
+"first year on."
+msgstr ""
+"Un período marcado para cada año se repite en los mismos días, a partir "
+"de su primer año."
+
 msgid "A component without assessment tasks must weigh nothing."
 msgstr "Un rubro sin actividades evaluativas no debe pesar nada."
 
@@ -426,6 +437,9 @@ msgstr ""
 
 msgid "Academic unit"
 msgstr "Unidad académica"
+
+msgid "Academic units"
+msgstr "Unidades académicas"
 
 msgid "Account"
 msgstr "Cuenta"
@@ -562,6 +576,10 @@ msgid ""
 msgstr ""
 "Un juez en línea educativo para enseñar y aprender programación de "
 "computadoras con énfasis en el paradigma de programación concurrente"
+
+#, python-format
+msgid "An institution has at most %(count)d breaks."
+msgstr "Una institución tiene a lo sumo %(count)d períodos sin lecciones."
 
 #, python-format
 msgid "An institution has at most %(count)d units."
@@ -729,6 +747,17 @@ msgstr ""
 
 msgid "CSV example"
 msgstr "Ejemplo CSV"
+
+msgid "Calendar"
+msgstr "Calendario"
+
+#, python-format
+msgid "Calendar of %(unit)s"
+msgstr "Calendario de %(unit)s"
+
+#, python-format
+msgid "Calendar of %(unit)s saved."
+msgstr "Calendario de %(unit)s guardado."
 
 msgid "Campus"
 msgstr "Recinto"
@@ -1280,6 +1309,9 @@ msgstr "Errores"
 msgid "Estimate the end and archive dates"
 msgstr "Estimar las fechas de finalización y archivado"
 
+msgid "Every year"
+msgstr "Cada año"
+
 msgid "Exercises"
 msgstr "Ejercicios"
 
@@ -1324,6 +1356,9 @@ msgstr "Filtrar, p. ej. student:ana o exercise:2.3"
 
 msgid "Filter, e.g. student:ana or task:3.2"
 msgstr "Filtrar, p. ej. student:ana o task:3.2"
+
+msgid "First day"
+msgstr "Primer día"
 
 msgid "Font"
 msgstr "Tipografía"
@@ -1421,6 +1456,9 @@ msgstr "Caso de prueba oculto %(number)d"
 
 msgid "Hide the password"
 msgstr "Ocultar la contraseña"
+
+msgid "Holy Week"
+msgstr "Semana Santa"
 
 msgid "Home"
 msgstr "Inicio"
@@ -1625,11 +1663,17 @@ msgstr "Ocupa %(size)s de sus %(limit)s."
 msgid "It took %(seconds)s s"
 msgstr "Tardó %(seconds)s s"
 
+msgid "Its course could not be loaded, so its dates may change."
+msgstr "Su curso no se pudo cargar, así que sus fechas podrían cambiar."
+
 #, python-format
 msgid "Its task counts."
 msgid_plural "Its %(num)d tasks count."
 msgstr[0] "Cuenta su actividad."
 msgstr[1] "Cuentan sus %(num)d actividades."
+
+msgid "Keep editing"
+msgstr "Seguir editando"
 
 msgid "Kinds of repositories"
 msgstr "Tipos de repositorios"
@@ -1642,6 +1686,9 @@ msgstr "Servidor de lenguaje"
 
 msgid "Last activity"
 msgstr "Última actividad"
+
+msgid "Last day"
+msgstr "Último día"
 
 msgid "Last version"
 msgstr "Última versión"
@@ -1890,6 +1937,9 @@ msgstr "Sin fecha límite"
 msgid "No errors"
 msgstr "Sin errores"
 
+msgid "No lessons in Holy Week"
+msgstr "Sin lecciones en Semana Santa"
+
 msgid "No network connection"
 msgstr "Sin conexión a la red"
 
@@ -2086,11 +2136,13 @@ msgstr ""
 "cualquier usuario se puede inscribir."
 
 msgid ""
-"Optional. The unit that offers the section, or its institution. "
-"Administrators add the ones that are missing."
+"Optional. The unit that offers the section, or its institution, whose "
+"calendar tells the weeks without lessons. Administrators add the ones "
+"that are missing."
 msgstr ""
-"Opcional. La unidad que ofrece el grupo, o su institución. Los "
-"administradores agregan las que falten."
+"Opcional. La unidad que ofrece el grupo, o su institución, cuyo "
+"calendario indica las semanas sin lecciones. Los administradores agregan "
+"las que falten."
 
 msgid ""
 "Optional. Username or email of the person who directs or coordinates the "
@@ -2128,6 +2180,9 @@ msgstr "Origen"
 
 msgid "Origin saved."
 msgstr "Origen guardado."
+
+msgid "Other days without lessons, which do not move the dates of the contents:"
+msgstr "Otros días sin lecciones, que no mueven las fechas de los contenidos:"
 
 #, python-format
 msgid "Other sections use it, so its changes apply to them too: %(sections)s."
@@ -2346,6 +2401,9 @@ msgstr "Regular (mediado con lecciones con docente)"
 msgid "Rejected"
 msgstr "Rechazado"
 
+msgid "Remove"
+msgstr "Quitar"
+
 msgid "Remove the component"
 msgstr "Quitar el rubro"
 
@@ -2468,6 +2526,9 @@ msgstr "Guardar"
 
 msgid "Save and leave"
 msgstr "Guardar y salir"
+
+msgid "Save anyway"
+msgstr "Guardar de todos modos"
 
 msgid "Save my solution without running it"
 msgstr "Guardar mi solución sin ejecutarla"
@@ -3299,6 +3360,32 @@ msgstr ""
 "El curso aún no tiene ejercicios calificados: problemas con casos de "
 "prueba o páginas con preguntas."
 
+#, python-format
+msgid ""
+"The dates of one more section may change, and its closed contents may "
+"open again."
+msgid_plural ""
+"The dates of %(num)d more sections may change, and their closed contents "
+"may open again."
+msgstr[0] ""
+"Las fechas de un grupo más podrían cambiar, y sus contenidos cerrados "
+"podrían abrirse de nuevo."
+msgstr[1] ""
+"Las fechas de %(num)d grupos más podrían cambiar, y sus contenidos "
+"cerrados podrían abrirse de nuevo."
+
+msgid ""
+"The days without lessons of every unit of the institution. The dates of "
+"its sections skip the weeks with at least 5 days without lessons, as if "
+"they did not exist. Shorter breaks, such as a holiday, move no dates: "
+"professors see them in the form of their sections."
+msgstr ""
+"Los días sin lecciones de todas las unidades de la institución. Las "
+"fechas de sus grupos saltan las semanas con al menos 5 días sin "
+"lecciones, como si no existieran. Los períodos más cortos, como un "
+"feriado, no mueven fechas: los docentes los ven en el formulario de sus "
+"grupos."
+
 msgid "The deadline could not be saved. Reload the page and try again."
 msgstr "No se pudo guardar la fecha límite. Recargue la página e intente de nuevo."
 
@@ -3358,8 +3445,8 @@ msgstr ""
 "La entrada de la página en el archivo de configuración del curso no tiene"
 " archivo, así que la página está vacía"
 
-msgid "The estimate skips Holy Week, which has no lessons:"
-msgstr "La estimación se salta la Semana Santa, que no tiene lecciones:"
+msgid "The estimate skips the weeks without lessons of the institution:"
+msgstr "La estimación salta las semanas sin lecciones de la institución:"
 
 #, python-format
 msgid ""
@@ -3498,6 +3585,9 @@ msgid "The last assessment of this concept closed: press + to start a new one."
 msgstr ""
 "La última evaluación de este concepto se cerró: presione + para empezar "
 "una nueva."
+
+msgid "The last day must not be before the first one."
+msgstr "El último día no debe ser anterior al primero."
 
 msgid "The last version of the course, with the dates of its plan"
 msgstr "La última versión del curso, con las fechas de su plan"
@@ -3978,6 +4068,14 @@ msgstr ""
 " sección dieron a sus preguntas."
 
 #, python-format
+msgid ""
+"The week of Good Friday of each year. The next one is from %(first)s to "
+"%(last)s."
+msgstr ""
+"La semana del Viernes Santo de cada año. La próxima va del %(first)s al "
+"%(last)s."
+
+#, python-format
 msgid "The weights of the components must sum %(total)d%%."
 msgstr "Los pesos de los rubros deben sumar %(total)d%%."
 
@@ -4019,6 +4117,13 @@ msgstr ""
 "Estos cambios de las páginas de %(name)s afectan las respuestas que los "
 "estudiantes de la sección dieron a sus preguntas:"
 
+msgid ""
+"These contents are already closed for the students of their sections, and"
+" would open again:"
+msgstr ""
+"Estos contenidos ya están cerrados para los estudiantes de sus grupos, y "
+"se abrirían de nuevo:"
+
 #, python-format
 msgid ""
 "These dates of the contents of %(name)s change for the students of the "
@@ -4033,6 +4138,16 @@ msgstr "Esta unidad académica se eliminó. Elija otra."
 
 msgid "This attempt was already answered: reload the page."
 msgstr "Este intento ya se respondió: recargue la página."
+
+msgid ""
+"This calendar changes these dates of the contents of the sections of the "
+"institution, also for the contents inside each one that do not set their "
+"own. The deadlines that professors set by hand do not change."
+msgstr ""
+"Este calendario cambia estas fechas del contenido de los grupos de la "
+"institución, también las del contenido que está dentro de cada uno y no "
+"define las suyas. Las fechas límite que los docentes definieron a mano no"
+" cambian."
 
 msgid "This field is required."
 msgstr "Este campo es obligatorio."
@@ -4252,6 +4367,9 @@ msgstr "Usuarios por disco"
 msgid "Users file"
 msgstr "Archivo de usuarios"
 
+msgid "Vacations and holidays"
+msgstr "Vacaciones y feriados"
+
 msgid "Value"
 msgstr "Valor"
 
@@ -4361,6 +4479,12 @@ msgstr "Escriba el nombre de un claim, o nombres separados por puntos"
 
 msgid "Write a code of up to 2 digits, e.g. 11."
 msgstr "Escriba un código de hasta 2 dígitos, p. ej. 11."
+
+msgid "Write a date."
+msgstr "Escriba una fecha."
+
+msgid "Write a name."
+msgstr "Escriba un nombre."
 
 msgid "Write a number in each number field, e.g. 3.14 or 3,14."
 msgstr "Escriba un número en cada campo de número, p. ej. 3.14 o 3,14."
@@ -5785,4 +5909,16 @@ msgstr ""
 
 #~ msgid "Institution"
 #~ msgstr "Institución"
+
+#~ msgid ""
+#~ "Optional. The unit that offers the "
+#~ "section, or its institution. Administrators"
+#~ " add the ones that are missing."
+#~ msgstr ""
+#~ "Opcional. La unidad que ofrece el "
+#~ "grupo, o su institución. Los "
+#~ "administradores agregan las que falten."
+
+#~ msgid "The estimate skips Holy Week, which has no lessons:"
+#~ msgstr "La estimación se salta la Semana Santa, que no tiene lecciones:"
 

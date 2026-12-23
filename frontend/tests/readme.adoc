@@ -135,6 +135,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_academic_units.py`
 | The institutions and their academic units: the lists and the tree, the forms that add, change, move, and delete units, with their errors and limits, the heads and the director role that they get and lose, the events of the log, and the unit that offers a section.
 
+| `test_institution_calendar.py`
+| The calendar of an institution (#91): its form with the errors of its breaks, the confirmation with the dates that change in the sections, the closed contents that would open again, and the sections that are compared.
+
 | `test_sso.py`
 | Logins with a provider: who logs in, who is linked by email, who is created, and who is rejected.
 
@@ -202,7 +205,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | Problems with `status: draft` in their configuration file or in the catalog (#209): the contents of the course and the links between materials for a student, the professor, and an administrator, every route of a draft for a student, its points, weight, and grades, the review of a student, the message of the sections that take a version with drafts, and invalid values. It uses the helpers of `test_courses.py` and `test_problems.py`.
 
 | `test_section_calendar.py`
-| The calendar of a section (#214): the dates of the weeks, weekdays, and days of the catalog, the weeks planned for a course in shorter and longer sections, Holy Week, the first weekday, and the time zone, the dates that materials take from the sections that contain them, and the ones that are not valid.
+| The calendar of a section (#214): the dates of the weeks, weekdays, and days of the catalog, the weeks planned for a course in shorter and longer sections, the weeks without lessons of the institution of the section, the calendars for the form of a section, the first weekday, and the time zone, the dates that materials take from the sections that contain them, and the ones that are not valid.
 
 | `test_material_dates.py`
 | The dates of the materials of a course in its pages (#214): the plan of the course for its professor, the section that they or an administrator choose, also one of another course, and the labels of the sections, the dates in Spanish, the dates and states of the section of a student, in the contents, problems, and pages, and in their review, and the confirmation of the update of a section that changes them.
@@ -290,7 +293,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The switch between the view of the students and the one of the professor in the header of a course (#214), which keeps the section, and the layout of that header in wide, medium, and phone pages.
 
 | `browser/test_academic_units.py`
-| The pages of the academic units: adding and deleting them with its confirmation, and the deepest tree and its forms in the width of a phone.
+| The pages of the academic units: adding and deleting them with its confirmation, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
 
 | `browser/test_page_behavior.py`
 | The login and logout, the end of another session of the user from the preferences, the trust of the computer of the session, the notice of a session that ended for lack of activity with the link to log in again, the search while typing of the users page, the filters of the contents of a course and of the lists of courses, the links between problems, pages, and their course, the videos, audio, images, and subtitles of a statement with files of a media server (the browser applies the CSP, and the test answers for the server), the answers to the questions of a page without leaving it, also in fields of numbers and texts, the matrices laid out as tables or lists by the width of the page, the confirmation before suspending a user, the progress of the course in the total row of its contents and after the title of their column, the form of a section (weeks, dates, numbers, methods of enrollment, and the values remembered), the tabs of the page of a section in the URL (Settings and Assessment), the enrollment with a password, and the Repositories section.

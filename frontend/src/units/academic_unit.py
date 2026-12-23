@@ -33,6 +33,8 @@ class AcademicUnit(db.Model):
     __table_args__ = (
         db.CheckConstraint("name <> ''", name='academic_units_name_check'),
         db.CheckConstraint('parent_id <> id', name='academic_units_parent_id_check'),
+        db.CheckConstraint('parent_id IS NULL OR NOT skips_holy_week',
+            name='academic_units_skips_holy_week_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
     # The unit that contains this one, or None for an institution. A unit with units inside it is
@@ -45,6 +47,9 @@ class AcademicUnit(db.Model):
     # The user who directs or coordinates it, if any. The unit stays without head when its user is
     # deleted
     head_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), index=True)
+    # Whether an institution has no lessons in Holy Week, part of the calendar that its units share
+    # (units/institution_calendar.py). Always false in a unit inside another one
+    skips_holy_week = db.Column(db.Boolean, nullable=False, default=False)
     parent = db.relationship('AcademicUnit', remote_side=[id])
     head = db.relationship(User)
 

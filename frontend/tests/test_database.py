@@ -196,6 +196,8 @@ def test_concepts_get_rubrics(empty_database):
 
 # Revision before the academic units, when each section had the name of its institution
 BEFORE_ACADEMIC_UNITS = 'ff25a93fc003'
+# The one before the calendars of the institutions
+BEFORE_INSTITUTION_CALENDARS = 'a4c91e7d2b58'
 
 def test_institutions_become_academic_units(empty_database):
     """ The migration of the academic units makes an institution of each name that the sections had,
@@ -220,7 +222,7 @@ def test_institutions_become_academic_units(empty_database):
             " color_scheme, font, language) VALUES ('dora', 'Dora', '{director}', 'active',"
             " 'default', 'anaheim', 'default'), ('dan', 'Dan', '{professor,director,admin}',"
             " 'active', 'default', 'anaheim', 'default')"))
-    process = flask_db('upgrade')
+    process = flask_db('upgrade', BEFORE_INSTITUTION_CALENDARS)
     assert process.returncode == 0, process.stderr
     names = ('SELECT number, lower(academic_units.name) FROM course_sections LEFT JOIN'
         ' academic_units ON academic_units.id = unit_id ORDER BY number')

@@ -4,8 +4,8 @@ units of the course, weeks or days, because the course is offered many times. Th
 them into the dates of a section, from its start and end dates:
 
 - The unit 1 is the week (or the day) when the section starts. Weeks are whole, from the weekday of
-  the FIRST_WEEKDAY setting. Weeks without lessons are skipped, as if they did not exist: Holy Week
-  with the SKIP_HOLY_WEEK setting.
+  the FIRST_WEEKDAY setting. The weeks where the institution of the section has no lessons, or in at
+  most two of their days, are skipped, as if they did not exist (units/institution_calendar.py).
 - If the course gives its duration (e.g. 16 weeks), the units planned fill the weeks from the start
   to the end of the section, so a course of 16 weeks fits in a section of 8. Without it, or in a
   section without end date, each unit takes its real time.
@@ -23,19 +23,25 @@ import zoneinfo
 
 import vyg
 from flask import current_app as app
+from flask_babel import gettext
 
 from settings import SettingsError
+from units.institution_calendar import InstitutionCalendar, institution_calendars
 
 # Weekdays that FIRST_WEEKDAY takes, in the order of datetime.date.weekday()
 WEEKDAYS = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday')
 WEEK = datetime.timedelta(weeks=1)
+# Days without lessons that make a week be skipped, the working days of a week: single holidays do
+# not move the dates of a section
+SKIPPED_WEEK_DAYS = 5
+# Last year when the weeks of the sections are counted, long after the last date of a section
+# (MAX_YEAR in courses/course_section.py). The dates beyond it are no dates
+LAST_YEAR = 2200
 # Days of each time unit of a course (vyg.Course.time_unit)
 UNIT_DAYS = { 'week': 7, 'day': 1 }
 
 def check_config(config: dict):
     """ Raise SettingsError if a setting of the calendars in config.py is not valid """
-    if not isinstance(config['SKIP_HOLY_WEEK'], bool):
-        raise SettingsError('SKIP_HOLY_WEEK in config.py must be True or False')
     if config['FIRST_WEEKDAY'] not in WEEKDAYS:
         raise SettingsError(f'FIRST_WEEKDAY in config.py must be one of {", ".join(WEEKDAYS)}')
     try:
@@ -83,18 +89,33 @@ def holy_week(year: int) -> datetime.date:
     have no lessons, whatever the weekday when weeks start """
     return week_start(easter(year) - datetime.timedelta(days=2))
 
-def skipped_weeks(first_year: int, last_year: int) -> list:
-    """ Return the first days of the weeks without lessons of the given years, both included """
-    if not app.config['SKIP_HOLY_WEEK']:
-        return []
-    return [holy_week(year) for year in range(first_year, last_year + 1)]
+def next_holy_week() -> tuple[datetime.date, datetime.date]:
+    """ Return the first and last days of the next Holy Week, or of the current one """
+    day = today()
+    week = next(week for week in map(holy_week, (day.year, day.year + 1)) if week + WEEK > day)
+    return week, week + datetime.timedelta(days=6)
+
+def is_skipped(week: datetime.date, institution: InstitutionCalendar) -> bool:
+    """ Return whether the sections of an institution with the given calendar skip the week of the
+    given first day: Holy Week if the institution has no lessons then, or a week with at least
+    SKIPPED_WEEK_DAYS days in its breaks """
+    if institution.skips_holy_week and week == holy_week(week.year):
+        return True
+    return sum(institution.is_free(week + datetime.timedelta(days=number))
+        for number in range(7)) >= SKIPPED_WEEK_DAYS
 
 def form_calendar(first_year: int, last_year: int) -> dict:
-    """ Return what the form of a section needs to estimate its end date (section.js): the first
-    weekday of the weeks, from 0 (Sunday) to 6, as JavaScript numbers them, and the first days of
-    the weeks without lessons of the given years, as ISO texts """
+    """ Return what the form of a section needs to estimate its end date and to tell its days
+    without lessons (static/js/section/lesson-calendar.js, which skips the same weeks): the first
+    weekday of the weeks, from 0 (Sunday) to 6, as JavaScript numbers them, the days that make a
+    week be skipped, the name of Holy Week and its first days in the given years, as ISO texts, and
+    the calendar of each institution, by its id """
     return { 'first_weekday': (WEEKDAYS.index(app.config['FIRST_WEEKDAY']) + 1) % 7,
-        'skipped_weeks': [week.isoformat() for week in skipped_weeks(first_year, last_year)] }
+        'skipped_week_days': SKIPPED_WEEK_DAYS,
+        'holy_week': gettext('Holy Week'),
+        'holy_weeks': [holy_week(year).isoformat() for year in range(first_year, last_year + 1)],
+        'institutions': { institution_id: institution.values()
+            for institution_id, institution in institution_calendars().items() } }
 
 def split_time(time: int | str) -> tuple[int, int | None]:
     """ Return the number of the unit of a time of the catalog, which is checked (parse_courses()),
@@ -127,45 +148,59 @@ class SectionCalendar:
     week 4 ends. CourseDates (courses/material_dates.py) finds the ones of its materials """
 
     def __init__(self, start_date: datetime.date, end_date: datetime.date | None,
-            course: vyg.Course):
-        """ The calendar of a section of the course with the given dates, the end date is optional.
-        The time unit and the duration of the course are checked (parse_courses()) """
+            course: vyg.Course, institution: InstitutionCalendar = None):
+        """ The calendar of a section of the course with the given dates, the end date is optional,
+        and the calendar of its institution, without breaks by default. The time unit and the
+        duration of the course are checked (parse_courses()) """
         self.start_date = start_date
+        self.institution = institution or InstitutionCalendar()
         # First day of the week 1, which may be before the start date
         self.first_week = week_start(start_date)
+        # First days of the weeks with lessons found, and of the next week to look at
+        # (teaching_week())
+        self.weeks = []
+        self.next_week = self.first_week
         # Days with lessons that each unit of the course takes
         self.unit_days = UNIT_DAYS[course.time_unit]
         if course.duration and end_date:
             self.unit_days = 7 * self.teaching_weeks(end_date) / course.duration
 
     @staticmethod
-    def of_section(section, course: vyg.Course) -> 'SectionCalendar | None':
+    def of_section(section, course: vyg.Course, institution: InstitutionCalendar = None) \
+            -> 'SectionCalendar | None':
         """ Return the calendar of the section (CourseSection) with the given version of its course,
-        the one that the section shows, or None if it has no start date, so its materials have no
-        dates """
+        the one that the section shows, and the given calendar of its institution, the stored one
+        by default, or None if it has no start date, so its materials have no dates """
         if section.start_date is None:
             return None
-        return SectionCalendar(section.start_date, section.end_date, course)
+        return SectionCalendar(section.start_date, section.end_date, course,
+            institution or InstitutionCalendar.of_unit(section.unit))
 
     def teaching_weeks(self, end_date: datetime.date) -> int:
         """ Return the weeks with lessons from the start to the given end of the section, at least
         one, counting the ones where it starts and ends as whole """
-        last_week = week_start(end_date)
-        skipped = sum(self.first_week <= week <= last_week
-            for week in skipped_weeks(self.first_week.year, last_week.year))
-        return max((last_week - self.first_week) // WEEK + 1 - skipped, 1)
+        weeks = (week_start(end_date) - self.first_week) // WEEK + 1
+        return max(sum(not is_skipped(self.first_week + number * WEEK, self.institution)
+            for number in range(weeks)), 1)
 
-    def teaching_day(self, number: int) -> datetime.date:
+    def teaching_week(self, number: int) -> datetime.date | None:
+        """ Return the first day of the week of the given number among the ones with lessons, 0 for
+        the first one, or None if it is after LAST_YEAR. The weeks found are kept, because the
+        materials of a course ask for the same ones """
+        while len(self.weeks) <= number:
+            if self.next_week.year > LAST_YEAR:
+                return None
+            if not is_skipped(self.next_week, self.institution):
+                self.weeks.append(self.next_week)
+            self.next_week += WEEK
+        return self.weeks[number]
+
+    def teaching_day(self, number: int) -> datetime.date | None:
         """ Return the day of the given number among the days of the weeks with lessons, 0 for the
-        first day of the week 1, but never before the start date of the section """
-        week = self.first_week + number // 7 * WEEK
-        # Each week without lessons from the week 1 moves the next ones, maybe beyond another one
-        year = self.first_week.year
-        while (skipped := skipped_weeks(year, year)) and skipped[0] <= week:
-            if skipped[0] >= self.first_week:
-                week += WEEK
-            year += 1
-        return max(week + datetime.timedelta(days=number % 7), self.start_date)
+        first day of the week 1, but never before the start date of the section, or None if it is
+        after LAST_YEAR """
+        week = self.teaching_week(number // 7)
+        return week and max(week + datetime.timedelta(days=number % 7), self.start_date)
 
     def span(self, time: int | str) -> tuple[float, float]:
         """ Return the days with lessons that the time names, as the half-open interval of their
@@ -197,10 +232,10 @@ class SectionCalendar:
         that is some days after it, with lessons or not, with its time zone, or None if it is
         beyond the last year of the calendar, e.g. the unit 1000 of a course planned for 2 in a
         section of years """
-        try:
-            day = self.teaching_day(number) + datetime.timedelta(days=days_after)
-        except (OverflowError, ValueError):
+        day = self.teaching_day(number)
+        if day is None:
             return None
-        moment = datetime.datetime.combine(day, datetime.time.min)
+        moment = datetime.datetime.combine(day + datetime.timedelta(days=days_after),
+            datetime.time.min)
         zone = time_zone()
         return moment.replace(tzinfo=zone) if zone else moment.astimezone()

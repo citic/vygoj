@@ -8,13 +8,16 @@ import datetime
 import pytest
 
 import conftest
+import support
 from content.material_warnings import warning_text
 from courses.course_section import CourseSection
 from courses.material_dates import CourseDates
 from courses.repo_course import parse_courses
 from courses.section_calendar import (MaterialDates, SectionCalendar, easter, form_calendar,
-    holy_week, skipped_weeks, today)
+    holy_week, is_skipped, today, week_start)
+from db import db
 from problems.problem_config import MAX_TIME, ProblemConfig
+from units.institution_calendar import InstitutionCalendar, LessonBreak
 
 app = conftest.app
 
@@ -27,7 +30,6 @@ def fixture_calendar_settings(monkeypatch):
     app, whose settings the calendars read """
     monkeypatch.setitem(app.config, 'TIME_ZONE', 'America/Costa_Rica')
     monkeypatch.setitem(app.config, 'FIRST_WEEKDAY', 'sunday')
-    monkeypatch.setitem(app.config, 'SKIP_HOLY_WEEK', False)
     with app.app_context():
         yield
 
@@ -38,10 +40,28 @@ def course_of(*contents, **fields):
     assert invalid == 0
     return courses['CI0112']
 
-def calendar(start: str = START, end: str | None = END, **fields) -> SectionCalendar:
-    """ Return the calendar of a section with the dates of a course with the fields """
+def calendar(start: str = START, end: str | None = END, institution: InstitutionCalendar = None,
+        **fields) -> SectionCalendar:
+    """ Return the calendar of a section with the dates of a course with the fields, in an
+    institution with the given calendar """
     return SectionCalendar(datetime.date.fromisoformat(start),
-        end and datetime.date.fromisoformat(end), course_of(**fields))
+        end and datetime.date.fromisoformat(end), course_of(**fields), institution)
+
+def lesson_break(first: str, last: str = None, yearly: bool = False) -> LessonBreak:
+    """ Return a break with the days, or of one day """
+    return LessonBreak(name='Break', first_day=datetime.date.fromisoformat(first),
+        last_day=datetime.date.fromisoformat(last or first), yearly=yearly)
+
+def skipped(institution: InstitutionCalendar, first_year: int, last_year: int = None) -> list:
+    """ Return the first days of the weeks that an institution with the calendar skips in the
+    years """
+    week = week_start(datetime.date(first_year, 1, 1))
+    weeks = []
+    while week.year <= (last_year or first_year):
+        if week.year >= first_year and is_skipped(week, institution):
+            weeks.append(week.isoformat())
+        week += datetime.timedelta(weeks=1)
+    return weeks
 
 def text(moment: datetime.datetime) -> str:
     """ Return the weekday, date, and time of the moment, e.g. Sat 2027-04-03 23:59 """
@@ -131,11 +151,12 @@ def test_easter(year, date):
     exceptions of its rule """
     assert easter(year) == datetime.date.fromisoformat(date)
 
-def test_holy_week_is_skipped(monkeypatch):
-    """ With SKIP_HOLY_WEEK, the weeks after Holy Week move one week later, and the section has a
-    week less to fill """
-    monkeypatch.setitem(app.config, 'SKIP_HOLY_WEEK', True)
-    for dates in (calendar(end=END_AFTER_HOLY_WEEK, duration=16), calendar()):
+def test_holy_week_is_skipped():
+    """ If the institution keeps Holy Week, the weeks after it move one week later, and the section
+    has a week less to fill """
+    holy = InstitutionCalendar(skips_holy_week=True)
+    for dates in (calendar(end=END_AFTER_HOLY_WEEK, institution=holy, duration=16),
+            calendar(institution=holy)):
         # The last day before Holy Week closes at its end, not after the weeks skipped
         assert last_minute(dates, 2) == 'Sat 2027-03-20 23:59'
         assert text(dates.start(3)) == 'Sun 2027-03-28 00:00'
@@ -144,10 +165,55 @@ def test_holy_week_is_skipped(monkeypatch):
         assert last_minute(dates, 16) == 'Sat 2027-07-03 23:59'
     # A section that starts in Holy Week has its first lessons the week after, and one of several
     # years skips each one
-    assert text(calendar('2027-03-22').start(1)) == 'Sun 2027-03-28 00:00'
-    assert last_minute(calendar(end=None), 100) == 'Sat 2029-02-17 23:59'
+    assert text(calendar('2027-03-22', institution=holy).start(1)) == 'Sun 2027-03-28 00:00'
+    assert last_minute(calendar(end=None, institution=holy), 100) == 'Sat 2029-02-17 23:59'
     # A section that only has Holy Week still has a week to fill
-    assert calendar('2027-03-22', '2027-03-26', duration=16).unit_days == 7 / 16
+    assert calendar('2027-03-22', '2027-03-26', holy, duration=16).unit_days == 7 / 16
+
+@pytest.mark.parametrize('breaks, weeks', [
+    # A holiday, or four days of a week, are not enough to skip it
+    ([('2027-05-03',)], []),
+    ([('2027-05-03', '2027-05-06')], []),
+    # The working days are, of one break or of several ones, whose days count once
+    ([('2027-05-03', '2027-05-07')], ['2027-05-02']),
+    ([('2027-05-03', '2027-05-05'), ('2027-05-04', '2027-05-06'), ('2027-05-07',)],
+        ['2027-05-02']),
+    # A week of days in two weeks of the calendar leaves lessons in both of them
+    ([('2027-05-05', '2027-05-11')], []),
+    ([('2027-06-28', '2027-07-16')], ['2027-06-27', '2027-07-04', '2027-07-11'])])
+def test_weeks_without_lessons(breaks, weeks):
+    """ A week is skipped if at least 5 of its days are in breaks """
+    assert skipped(InstitutionCalendar(breaks=[lesson_break(*days) for days in breaks]),
+        2027) == weeks
+
+def test_yearly_breaks():
+    """ A yearly break repeats on the same days from its first year on, also across the end of a
+    year, and has the leap days inside it """
+    vacations = InstitutionCalendar(breaks=[lesson_break('2026-12-21', '2027-01-08', yearly=True)])
+    assert skipped(vacations, 2025, 2026) == ['2026-12-20', '2026-12-27']
+    assert skipped(vacations, 2027, 2028) == ['2027-01-03', '2027-12-19', '2027-12-26',
+        '2028-01-02', '2028-12-24', '2028-12-31']
+    once = InstitutionCalendar(breaks=[lesson_break('2026-12-21', '2027-01-08')])
+    assert skipped(once, 2026, 2028) == ['2026-12-20', '2026-12-27', '2027-01-03']
+    february = InstitutionCalendar(breaks=[lesson_break('2027-02-26', '2027-03-02', yearly=True)])
+    days = [datetime.date(2028, 2, 26) + datetime.timedelta(days=number) for number in range(-1, 7)]
+    assert [february.is_free(day) for day in days] == [False] + [True] * 6 + [False]
+    assert not february.is_free(datetime.date(2026, 3, 1))
+
+def test_breaks_move_the_dates():
+    """ The weeks after the vacations of the middle of the year move after them, the section has
+    less weeks to fill, and a calendar without lessons never ends the search of a week """
+    institution = InstitutionCalendar(True, [lesson_break('2027-05-03', '2027-05-14'),
+        lesson_break('2027-04-12')])
+    dates = calendar(institution=institution)
+    assert last_minute(dates, 7) == 'Sat 2027-05-01 23:59'
+    assert text(dates.start(8)) == 'Sun 2027-05-16 00:00'
+    assert calendar(institution=institution, duration=13).unit_days == 7
+    always = InstitutionCalendar(breaks=[lesson_break(*days, yearly=True) for days in (
+        ('2027-01-01', '2027-04-30'), ('2027-05-01', '2027-08-28'), ('2027-08-29', '2027-12-26'),
+        ('2027-12-27', '2027-12-31'))])
+    assert calendar(institution=always, duration=16).unit_days == 7 / 16
+    assert calendar(institution=always).finish(4) is None
 
 @pytest.mark.parametrize('weekday, first_day, finish, sunday', [
     ('sunday', '2027-03-21', 'Sat 2027-04-03 23:59', 'Sun 2027-03-28 23:59'),
@@ -162,14 +228,30 @@ def test_first_weekday(monkeypatch, weekday, first_day, finish, sunday):
     assert last_minute(calendar(), '4 wed') == 'Wed 2027-03-31 23:59'
     assert holy_week(2027) == datetime.date.fromisoformat(first_day)
 
-def test_calendar_of_the_form(monkeypatch):
-    """ The form of a section gets the weekday as JavaScript numbers it, and the weeks to skip """
-    assert form_calendar(2027, 2028) == { 'first_weekday': 0, 'skipped_weeks': [] }
-    monkeypatch.setitem(app.config, 'SKIP_HOLY_WEEK', True)
-    assert form_calendar(2027, 2028)['skipped_weeks'] == ['2027-03-21', '2028-04-09']
-    assert skipped_weeks(2028, 2027) == []
+def test_calendar_of_the_form(monkeypatch, database):
+    """ The form of a section gets the weekday as JavaScript numbers it, the weeks of Good Friday,
+    and the calendar of each institution """
+    assert database
+    ucr = support.add_unit(app, 'Universidad de Costa Rica', skips_holy_week=True)
+    una = support.add_unit(app, 'Universidad Nacional')
+    support.add_unit(app, 'Escuela de Informática', una)
+    labor = lesson_break('2027-05-01', yearly=True)
+    labor.institution_id = una
+    db.session.add(labor)
+    db.session.commit()
+    with app.test_request_context():
+        form = form_calendar(2027, 2028)
+    assert form['institutions'] == { ucr: { 'skips_holy_week': True, 'breaks': [] },
+        una: { 'skips_holy_week': False, 'breaks': [{ 'name': 'Break', 'first_day': '2027-05-01',
+            'last_day': '2027-05-01', 'yearly': True }] } }
+    assert (form['first_weekday'], form['skipped_week_days']) == (0, 5)
+    assert form['holy_weeks'] == ['2027-03-21', '2028-04-09']
     monkeypatch.setitem(app.config, 'FIRST_WEEKDAY', 'monday')
-    assert form_calendar(2027, 2027) == { 'first_weekday': 1, 'skipped_weeks': ['2027-03-22'] }
+    with app.test_request_context():
+        form = form_calendar(2027, 2027)
+    assert (form['first_weekday'], form['holy_weeks']) == (1, ['2027-03-22'])
+    # The context of the tests keeps its transaction, for which the next test would wait
+    db.session.rollback()
 
 def test_time_zone(monkeypatch):
     """ The dates are in the TIME_ZONE of the judge, or else in the one of the server """

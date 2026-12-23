@@ -1,6 +1,78 @@
 @import url('site.css');
 @import url('form.css');
 
+/* Confirmation of the calendar of an institution (calendar_update.html), with the dates that change
+   in its sections, and the buttons to save it or to keep editing it */
+.calendar_update form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+/* Breaks of the calendar of an institution (institution.html), a row of fields for each one. On
+   narrow screens each row is a grid of its fields with their labels, below its name; on wide ones
+   it is a row of a table, whose header has their names, and the labels are only for assistive
+   technologies */
+.breaks {
+  & thead {
+    display: none;
+  }
+
+  & input:not([type="checkbox"]) {
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  & .break {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  & .name {
+    grid-column: 1 / -1;
+  }
+
+  & :is(.name, .first_day, .last_day) {
+    border-bottom: none;
+  }
+
+  & .actions {
+    text-align: end;
+  }
+
+  @container page (width >= 640px) {
+    & thead {
+      display: table-header-group;
+    }
+
+    & label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    & .break {
+      display: table-row;
+    }
+
+    & .name {
+      min-width: 16rem;
+    }
+
+    & :is(.name, .first_day, .last_day) {
+      border-bottom: 1px solid color-mix(in srgb, var(--toolbar-border) 70%, transparent);
+    }
+
+    & .yearly {
+      text-align: center;
+    }
+  }
+}
+
 /* Institutions, and the tree of the academic units of one of them, in tables of data (site.css):
    the name of each unit is indented by its level (data-level from 0, the institution, to
    MAX_LEVELS - 1 of src/units/academic_unit.py; templates have no style attributes, so each level

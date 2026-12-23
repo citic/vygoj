@@ -3,17 +3,6 @@
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
 {%- endblock %}
-{#- The dates of a material in a version of the course (ShownDates), or a dash without them #}
-{%- macro version_dates(dates) %}
-{%- if dates and dates.start %}
-                <div class="start">{{ _('Opens') }}: {{ macros.shown_time(dates.start) }}</div>
-{%- endif %}
-{%- if dates and dates.finish %}
-                <div class="finish">{{ _('Deadline') }}: {{ macros.shown_time(dates.finish) }}</div>
-{%- endif %}
-{%- if not dates %}—{% endif %}
-{%- endmacro %}
-
 {%- block main %}
       {#- Asks the professor to confirm the update of a section to the last version of its course
           when the changes of its pages would affect the answers that its students gave to their
@@ -42,28 +31,7 @@
         <p>{{ _('The versions of %(name)s could not be compared, so the update may change the dates of its contents.', name=it.section.course.name) }}</p>
 {%- elif it.dates %}
         <p>{{ _('These dates of the contents of %(name)s change for the students of the section, also for the contents inside each one that do not set their own:', name=it.section.course.name) }}</p>
-        <table class="data_table date_changes">
-          <thead>
-            <tr>
-              <th scope="col">{{ _('Contents') }}</th>
-              <th scope="col">{{ _('Current dates') }}</th>
-              <th scope="col">{{ _('New dates') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-{%-   for change in it.dates %}
-            <tr>
-              <th scope="row">{{ change.label }}</th>
-              <td class="old_dates">
-{{- version_dates(change.old) }}
-              </td>
-              <td class="new_dates">
-{{- version_dates(change.new) }}
-              </td>
-            </tr>
-{%-   endfor %}
-          </tbody>
-        </table>
+{{- macros.date_changes(it.dates) }}
 {%- endif %}
         <form method="post" action="{{ url_for('update_section', section_id=it.section.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

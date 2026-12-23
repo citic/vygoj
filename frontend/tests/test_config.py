@@ -73,7 +73,6 @@ INVALID_SETTINGS = [
     ({ 'FAIR_SHARE_LOAD': True }, 'FAIR_SHARE_LOAD'),
     ({ 'SESSION_IDLE_MINUTES': 0 }, 'SESSION_IDLE_MINUTES'),
     ({ 'TRUSTED_SESSION_DAYS': 1.5 }, 'TRUSTED_SESSION_DAYS'),
-    ({ 'SKIP_HOLY_WEEK': 'yes' }, 'SKIP_HOLY_WEEK'),
     ({ 'FIRST_WEEKDAY': 0 }, 'FIRST_WEEKDAY'),
     ({ 'TIME_ZONE': 'Costa Rica' }, 'TIME_ZONE'),
     ({ 'TIME_ZONE': 'America' }, 'TIME_ZONE'),

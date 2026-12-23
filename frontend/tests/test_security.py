@@ -180,7 +180,7 @@ ADMIN_PAGES = ['/admin/users', '/admin/users/1', '/admin/sso/new', '/admin/sso/u
 ADMIN_ACTIONS = ['/admin/users/import', '/admin/users/1', '/admin/users/1/suspend',
     '/admin/users/1/activate', '/admin/users/1/delete', '/admin/sso/new', '/admin/sso/ucr',
     '/admin/sso/ucr/delete', '/admin/institutions/new', '/admin/units/1', '/admin/units/1/new',
-    '/admin/units/1/delete']
+    '/admin/units/1/delete', '/admin/institutions/1/calendar']
 
 @pytest.mark.parametrize('role', [None, 'student', 'professor', 'director', 'assistant'])
 def test_admin_routes_need_an_administrator(client, make_user, role, log_events):
@@ -250,6 +250,7 @@ def test_academic_units_out_of_range(client, admin, number):
             f'/admin/units/{number}/new'):
         assert client.get(url).status_code == 404, url
     assert client.post(f'/admin/units/{number}/delete').status_code == 404
+    assert client.post(f'/admin/institutions/{number}/calendar').status_code == 404
 
 # Files of course repos ----------------------------------------------------------------------------
 

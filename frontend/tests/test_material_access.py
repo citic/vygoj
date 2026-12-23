@@ -32,7 +32,6 @@ def fixture_calendar_settings(monkeypatch):
     """ The settings of the calendars in Costa Rica """
     monkeypatch.setitem(app.config, 'TIME_ZONE', 'America/Costa_Rica')
     monkeypatch.setitem(app.config, 'FIRST_WEEKDAY', 'sunday')
-    monkeypatch.setitem(app.config, 'SKIP_HOLY_WEEK', False)
 
 def close(section_id: int, material: str = 'intro', minutes: int = -10) -> str:
     """ Set by hand the deadline of the material in the section some minutes from now, by default

@@ -64,9 +64,6 @@ TIME_ZONE = ''
 # The weekday when weeks start: 'monday', ..., 'saturday', or 'sunday'. With 'sunday', the contents
 # of a week close on Saturday
 FIRST_WEEKDAY = 'sunday'
-# Whether the sections have no lessons in Holy Week, the week of the Good Friday (Easter of the
-# Gregorian calendar), so their dates skip it, as if that week did not exist
-SKIP_HOLY_WEEK = False
 # Currencies of the cost of the sections of courses, as ISO 4217 codes, the first one by default.
 # Payments are not implemented yet
 SECTION_CURRENCIES = ['USD', 'CRC', 'EUR']

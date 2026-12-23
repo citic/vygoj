@@ -172,12 +172,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `section_calendar.py`: `SectionCalendar`, the calendar of a section, which turns the `start`
     and `finish` of the materials of its course (weeks, e.g. `4` or `4 wed`, or days, `time_unit`
     and `duration` of the course, #214) into dates (`material_dates()`, the half-open interval
-    `[start, finish[`), skipping Holy Week with `SKIP_HOLY_WEEK`, the
-    check of the settings of the calendars, `form_calendar()`, the weeks for the estimate of the
-    end date in the form of a section (`static/js/section/section.js`, which counts them the same
-    way), and `today()`, the current date in `TIME_ZONE`: use it instead of
+    `[start, finish[`), skipping the weeks with at least `SKIPPED_WEEK_DAYS` days without lessons
+    in the calendar of the institution of the section (`is_skipped()`), the
+    check of the settings of the calendars, `form_calendar()`, the calendars for the estimate of the
+    end date in the form of a section (`static/js/section/lesson-calendar.js`, which skips the same
+    weeks: change both at once), and `today()`, the current date in `TIME_ZONE`: use it instead of
     `datetime.date.today()` with the dates of the sections (see "Dates of the contents" in
     `design/readme.adoc`).
+  - `calendar_changes.py`: `calendar_changes()`, what a new calendar of an institution changes in its
+    sections: the dates of their contents, and the closed ones that would open again.
   - `material_dates.py`: `CourseDates`, the dates of the materials of a version of a course as the
     pages show them (`ShownDates`, with their state): the ones of a section, by hand or from its
     calendar, the nearest one to each problem or page first (`nearest_finish()`), and the one of
@@ -497,8 +500,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     users who head a unit and takes it from the others: never set that role anywhere else.
   - `unit_controller.py`: `UnitForm` and `UnitController`, the pages of administrators with the
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
-    one (`templates/institution.html`), and the form of a unit (`templates/academic_unit.html`),
-    logged as `academic_unit`.
+    one and the form of its calendar (`templates/institution.html`), and the form of a unit
+    (`templates/academic_unit.html`), logged as `academic_unit`.
+  - `institution_calendar.py`: `InstitutionCalendar`, the days without lessons of an institution,
+    which its units share: Holy Week (`skips_holy_week` of `academic_units`) and its breaks,
+    `LessonBreak` (`lesson_breaks` table: name, first and last days, and whether it repeats every
+    year), see "Calendar of an institution" in `design/readme.adoc`.
+  - `calendar_form.py`: `CalendarForm`, the form of that calendar, with a row per break.
+  - `calendar_controller.py`: `CalendarController.save()` (`POST /admin/institutions/<id>/calendar`),
+    which asks first (`templates/calendar_update.html`) when the calendar changes dates of the
+    sections (`calendar_changes()` of `src/courses/calendar_changes.py`).
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge

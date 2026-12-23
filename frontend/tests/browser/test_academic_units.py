@@ -1,11 +1,16 @@
 """ The pages of the academic units in a browser: the administrator adds an institution and its
-units, with the head of one of them, and deletes a unit after confirming it; and the form of a
-section remembers the unit of the last one """
+units, with the head of one of them, and deletes a unit after confirming it; writes the calendar of
+the institution; and the form of a section remembers the unit of the last one """
+import datetime
+
 from playwright.sync_api import Page, expect
 
 import conftest
 import support
+from test_material_dates import DATES, commit_dates
 from browser.helpers import log_in
+from db import db
+from units.institution_calendar import LessonBreak
 
 app = conftest.app
 
@@ -81,3 +86,52 @@ def test_section_form_remembers_the_unit(page: Page, professor, course_repo):
     expect(page.locator('#taught_courses .sections .unit')).to_have_text('ECCI, UCR')
     page.goto('/course/CI0112/section/new')
     expect(page.locator('#unit_id')).to_have_value(str(unit_id))
+
+def test_calendar_of_an_institution(page: Page, admin, professor, make_repo):
+    """ The administrator adds and removes rows of breaks, and saves the calendar after the page
+    shows the dates of a section that it changes, going back to the form once """
+    course_repo = make_repo(professor)
+    commit_dates(course_repo, DATES)
+    support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    support.add_section(app, unit_id=1, start_date=datetime.date(2090, 3, 13))
+    log_in(page, admin)
+    page.goto('/admin/institutions/1')
+    rows = page.locator('.breaks .break')
+    expect(rows).to_have_count(1)
+    rows.nth(0).locator('.name input').fill('Labor day')
+    rows.nth(0).locator('.first_day input').fill('2090-05-01')
+    # A holiday has one day until the administrator writes another one
+    rows.nth(0).locator('.first_day input').blur()
+    expect(rows.nth(0).locator('.last_day input')).to_have_value('2090-05-01')
+    rows.nth(0).locator('.yearly input').check()
+    page.click('.add_break')
+    expect(rows.nth(1).locator('.name input')).to_be_focused()
+    expect(rows.nth(1).locator('.name input')).to_have_value('')
+    expect(rows.nth(1).locator('.yearly input')).not_to_be_checked()
+    page.click('.add_break')
+    rows.nth(2).locator('.name input').fill('Vacations')
+    rows.nth(2).locator('.first_day input').fill('2090-03-20')
+    rows.nth(2).locator('.last_day input').fill('2090-03-24')
+    rows.nth(1).locator('.remove').click()
+    expect(rows).to_have_count(2)
+    page.click('#calendar_form button[type="submit"]')
+    expect(page.locator('.section_changes h3')).to_have_text('CI0112, section 001')
+    page.click('button[name="edit"]')
+    # The breaks by their dates
+    expect(rows.nth(0).locator('.name input')).to_have_value('Vacations')
+    expect(rows.nth(1).locator('.yearly input')).to_be_checked()
+    page.click('#calendar_form button[type="submit"]')
+    page.click('.calendar_update button.confirm')
+    # The breaks, and an empty row
+    expect(rows).to_have_count(3)
+    expect(rows.nth(0).locator('.name input')).to_have_value('Vacations')
+    # The only row is left empty instead of removed
+    for _ in range(3):
+        rows.nth(0).locator('.remove').click()
+    expect(rows).to_have_count(1)
+    expect(rows.nth(0).locator('.name input')).to_have_value('')
+    page.click('#calendar_form button[type="submit"]')
+    page.click('.calendar_update button.confirm')
+    expect(page.get_by_text('Calendar of Universidad de Costa Rica (UCR) saved.')).to_be_visible()
+    with app.app_context():
+        assert not db.session.scalars(db.select(LessonBreak)).all()
