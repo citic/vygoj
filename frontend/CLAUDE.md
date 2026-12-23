@@ -83,9 +83,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `tools/schemas/course.schema.json` too, and one of its includes
     `tools/schemas/catalog.schema.json` (`tests/test_schemas.py`).
   - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
-    duration, weeks, optional year, term, dates, institution, campus and its code, number,
-    modality, enrollment methods and password hash, cost, the commit that it shows, and its
-    assessment scheme, a new one with the defaults for each new section),
+    duration, weeks, optional year, term, dates, the academic unit that offers it (`unit_id`),
+    campus and its code, number, modality, enrollment methods and password hash, cost, the commit
+    that it shows, and its assessment scheme, a new one with the defaults for each new section),
     `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
     solutions of its students, and `Enrollment` (`enrollments`: one section per course and user).
   - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: an optional name,
@@ -477,13 +477,28 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   repos, sortable, and `DiskUsage`, its percent and color step from the limit of their role), edit
   the student ID, full name, email, roles, and status of users, and suspend, activate, or delete
   them (never the logged administrator, who cannot remove their own administrator role nor change
-  their status either), and import users from a CSV or TSV file (`import_users()`). Suspended
+  their status either), and import users from a CSV or TSV file (`import_users()`). The director
+  role is never set there: it comes from the academic units that the user heads (`src/units/`).
+  Suspended
   users (`status` column of `users`) cannot log in, and
   `refresh_session()` in `users.py` logs out suspended and deleted users at their next request.
   Tables with data of users declare their foreign key with `ondelete='CASCADE'`, so deleting a
   user deletes it, and the folder of the user in `DATA_FOLDER` is deleted after the commit, with
   the clones of their professor repos; the key of the user who changed a row of another user
-  declares `ondelete='SET NULL'`, so the row stays (`grader_id` of `task_grades`).
+  declares `ondelete='SET NULL'`, so the row stays (`grader_id` of `task_grades`), and so does the
+  head of an academic unit (`head_id` of `academic_units`).
+- `src/units/`: package with the academic units (imported as `units.academic_unit`...), see
+  "Academic units" in `design/readme.adoc`.
+  - `academic_unit.py`: `AcademicUnit` (`academic_units` table: name, acronym, the unit that
+    contains it, `parent_id`, none for an institution, and the user who heads it, `head_id`), the
+    trees of the institutions in order (`unit_trees()`), at most `MAX_LEVELS` levels and
+    `MAX_UNITS` units each, `lock_units()`, which every request that changes the units or the
+    director role calls first, and `update_directors()`, which gives the director role to the
+    users who head a unit and takes it from the others: never set that role anywhere else.
+  - `unit_controller.py`: `UnitForm` and `UnitController`, the pages of administrators with the
+    institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
+    one (`templates/institution.html`), and the form of a unit (`templates/academic_unit.html`),
+    logged as `academic_unit`.
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge

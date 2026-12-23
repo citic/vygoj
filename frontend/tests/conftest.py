@@ -287,10 +287,12 @@ def fixture_course_repo(professor, make_repo) -> support.CourseRepoBuilder:
 @pytest.fixture(name='site')
 def fixture_site(client, professor, student, admin, course_repo):
     """ The pages of support.PAGES: the sample course with a section where the student is
-    enrolled, and a single sign-on provider. Return the client, the id of the section, and the
-    user of each kind (None for visitors) """
+    enrolled, offered by a unit of an institution, and a single sign-on provider. Return the
+    client, the id of the section, and the user of each kind (None for visitors) """
     assert course_repo
-    section_id = support.add_section(app)
+    institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    unit_id = support.add_unit(app, 'Escuela de Computación', institution_id, head=professor)
+    section_id = support.add_section(app, unit_id=unit_id)
     support.enroll(app, student, section_id)
     with app.app_context():
         db.session.add(sso.SsoProvider(alias='ucr', name='UCR', status='active',

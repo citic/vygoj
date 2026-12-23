@@ -1,6 +1,68 @@
 @import url('site.css');
 @import url('form.css');
 
+/* Institutions, and the tree of the academic units of one of them, in tables of data (site.css):
+   the name of each unit is indented by its level (data-level from 0, the institution, to
+   MAX_LEVELS - 1 of src/units/academic_unit.py; templates have no style attributes, so each level
+   is a rule). The actions are quiet icon buttons (form.css), on one line. The unit of the URL
+   (#unit_5), the last one saved, stands out. On narrow screens the levels are closer, the actions
+   wrap, and the number of sections is left out, so a deep tree fits */
+.academic_units {
+  --indent: 0.5rem;
+  --cell-padding: 0.375rem;
+
+  & :is(th, td) {
+    padding-inline: var(--cell-padding);
+  }
+
+  & :is(.units, .section_count) {
+    text-align: end;
+  }
+
+  & .section_count {
+    display: none;
+  }
+
+  & .unit {
+    --level: 0;
+
+    &[data-level="1"] { --level: 1; }
+    &[data-level="2"] { --level: 2; }
+    &[data-level="3"] { --level: 3; }
+    &[data-level="4"] { --level: 4; }
+    &[data-level="5"] { --level: 5; }
+    &[data-level="6"] { --level: 6; }
+    &[data-level="7"] { --level: 7; }
+
+    & .name {
+      padding-inline-start: calc(var(--cell-padding) + var(--level) * var(--indent));
+      overflow-wrap: anywhere;
+    }
+
+    &:target .name {
+      text-decoration: underline;
+    }
+
+    & form {
+      display: inline;
+      margin: 0;
+    }
+  }
+
+  @container page (width >= 640px) {
+    --indent: 1.25rem;
+    --cell-padding: 0.75rem;
+
+    & .section_count {
+      display: table-cell;
+    }
+
+    & .actions {
+      white-space: nowrap;
+    }
+  }
+}
+
 /* Forms of an SSO provider and of a user (form.css): the registration data of a provider, the
    colors of the statuses of a user, and the fields that cannot change in gray */
 :is(.sso_provider, .user_admin) {

@@ -82,7 +82,7 @@
 {%- endmacro %}
 
 {#- Number, year, and term of a section, e.g. 001 (2026-I), only the number without year nor term,
-    and its institution and campus if any #}
+    and its academic unit, institution, and campus if any #}
 {%- macro section_name(section) -%}
 {{ _('Section %(number)s (%(period)s)', number=section.padded_number(), period=section.period()) if section.period() else _('Section %(number)s', number=section.padded_number()) }}{% if section.place() %}, {{ section.place() }}{% endif %}
 {%- endmacro %}
@@ -131,7 +131,7 @@
                             <th scope="row" class="number">{{ section.padded_number() }}</th>
 {%- endif %}
                             <td class="period">{{ section.period() }}</td>
-                            <td class="campus">{% if section.institution %}<span class="institution">{{ section.institution }}</span>{% if section.campus %}, {% endif %}{% endif %}{{ section.campus }}</td>
+                            <td class="campus">{% if section.unit %}<span class="unit" title="{{ section.unit.path_name() }}">{{ section.unit.label() }}</span>{% if section.campus %}, {% endif %}{% endif %}{{ section.campus }}</td>
                             <td class="modality">{{ SECTION_MODALITIES[section.modality][0] }}</td>
                             <td class="duration">{{ SECTION_DURATIONS[section.duration] }}{% if section.weeks %} <span class="weeks">({{ ngettext('%(num)d week', '%(num)d weeks', section.weeks) }})</span>{% endif %}</td>
                             <td class="dates">

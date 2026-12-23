@@ -175,10 +175,12 @@ def test_logout_is_not_a_get(client, student):
 # Roles --------------------------------------------------------------------------------------------
 
 ADMIN_PAGES = ['/admin/users', '/admin/users/1', '/admin/sso/new', '/admin/sso/ucr',
-    '/admin/log', '/admin/submissions']
+    '/admin/log', '/admin/submissions', '/admin/institutions', '/admin/institutions/new',
+    '/admin/institutions/1', '/admin/units/1', '/admin/units/1/new']
 ADMIN_ACTIONS = ['/admin/users/import', '/admin/users/1', '/admin/users/1/suspend',
     '/admin/users/1/activate', '/admin/users/1/delete', '/admin/sso/new', '/admin/sso/ucr',
-    '/admin/sso/ucr/delete']
+    '/admin/sso/ucr/delete', '/admin/institutions/new', '/admin/units/1', '/admin/units/1/new',
+    '/admin/units/1/delete']
 
 @pytest.mark.parametrize('role', [None, 'student', 'professor', 'director', 'assistant'])
 def test_admin_routes_need_an_administrator(client, make_user, role, log_events):
@@ -190,7 +192,8 @@ def test_admin_routes_need_an_administrator(client, make_user, role, log_events)
     for url in ADMIN_ACTIONS:
         assert client.post(url, data={ 'fullname': 'Hacker', 'roles': 'admin' }).status_code \
             == 403, url
-    assert not log_events('user_update', 'user_delete', 'user_suspend', 'log_download')
+    assert not log_events('user_update', 'user_delete', 'user_suspend', 'log_download',
+        'academic_unit')
 
 def test_professor_routes(client, student):
     """ Professor repos are only for professors, and the routes of the repos of users need a
@@ -238,6 +241,15 @@ def test_users_out_of_range(client, admin, number):
     client.login(admin)
     assert client.get(f'/admin/users/{number}').status_code == 404
     assert client.post(f'/admin/users/{number}/suspend').status_code == 404
+
+@pytest.mark.parametrize('number', TOO_LARGE_IDS)
+def test_academic_units_out_of_range(client, admin, number):
+    """ Academic units with identifiers larger than the column are not found """
+    client.login(admin)
+    for url in (f'/admin/institutions/{number}', f'/admin/units/{number}',
+            f'/admin/units/{number}/new'):
+        assert client.get(url).status_code == 404, url
+    assert client.post(f'/admin/units/{number}/delete').status_code == 404
 
 # Files of course repos ----------------------------------------------------------------------------
 

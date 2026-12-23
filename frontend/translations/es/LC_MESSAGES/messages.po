@@ -332,6 +332,18 @@ msgstr ""
 "%(backend_value)s (%(limit)s de su config.py), así que rechaza o recorta "
 "las ejecuciones que lo superan. Use el mismo valor en ambos."
 
+#, python-format
+msgid "%(unit)s deleted."
+msgstr "%(unit)s se eliminó."
+
+#, python-format
+msgid "%(unit)s has units inside it or offers sections, so it was not deleted."
+msgstr "%(unit)s tiene unidades dentro u ofrece grupos, por lo que no se eliminó."
+
+#, python-format
+msgid "%(unit)s saved."
+msgstr "%(unit)s se guardó."
+
 msgid "(hidden test case)"
 msgstr "(caso de prueba oculto)"
 
@@ -412,6 +424,9 @@ msgstr ""
 "uso. No confíe en una computadora compartida, p. ej. en un laboratorio: "
 "ahí, la sesión se cierra después de %(minutes)d minutos sin actividad."
 
+msgid "Academic unit"
+msgstr "Unidad académica"
+
 msgid "Account"
 msgstr "Cuenta"
 
@@ -432,6 +447,9 @@ msgstr "Lo logra con mucha ayuda"
 
 msgid "Achieves it without help"
 msgstr "Lo logra sin ayuda"
+
+msgid "Acronym"
+msgstr "Siglas"
 
 msgid "Actions"
 msgstr "Acciones"
@@ -482,6 +500,16 @@ msgstr "Agregar un caso de prueba"
 
 msgid "Add a test case of mine. The next run saves it"
 msgstr "Agregar un caso de prueba mío. La próxima ejecución lo guarda"
+
+msgid "Add a unit inside"
+msgstr "Agregar una unidad dentro"
+
+#, python-format
+msgid "Add a unit inside %(unit)s"
+msgstr "Agregar una unidad dentro de %(unit)s"
+
+msgid "Add institution"
+msgstr "Agregar institución"
 
 msgid "Add repository"
 msgstr "Agregar repositorio"
@@ -535,6 +563,10 @@ msgstr ""
 "Un juez en línea educativo para enseñar y aprender programación de "
 "computadoras con énfasis en el paradigma de programación concurrente"
 
+#, python-format
+msgid "An institution has at most %(count)d units."
+msgstr "Una institución tiene a lo sumo %(count)d unidades."
+
 msgid "Annual"
 msgstr "Anual"
 
@@ -554,6 +586,9 @@ msgstr "Otro rubro tiene este nombre."
 msgid "Another criterion has this name."
 msgstr "Otro criterio tiene este nombre."
 
+msgid "Another institution has this name."
+msgstr "Otra institución tiene este nombre."
+
 msgid "Another level has this name."
 msgstr "Otro nivel tiene este nombre."
 
@@ -572,6 +607,9 @@ msgstr "Otra rúbrica tiene este nombre."
 
 msgid "Another scale has this name."
 msgstr "Otra escala tiene este nombre."
+
+msgid "Another unit has this name in the same place."
+msgstr "Otra unidad tiene este nombre en el mismo lugar."
 
 msgid "Another user has this email"
 msgstr "Otro usuario tiene este correo"
@@ -995,6 +1033,14 @@ msgid "Delete %(provider)s"
 msgstr "Eliminar %(provider)s"
 
 #, python-format
+msgid "Delete %(unit)s"
+msgstr "Eliminar %(unit)s"
+
+#, python-format
+msgid "Delete %(unit)s?"
+msgstr "¿Eliminar %(unit)s?"
+
+#, python-format
 msgid "Delete %(username)s"
 msgstr "Eliminar a %(username)s"
 
@@ -1060,6 +1106,9 @@ msgstr "Calificación directa"
 
 msgid "Director"
 msgstr "Director"
+
+msgid "Director as the head of:"
+msgstr "Dirige o coordina:"
 
 msgid "Disabled"
 msgstr "Desactivado"
@@ -1165,6 +1214,10 @@ msgstr "Editar"
 #, python-format
 msgid "Edit %(provider)s"
 msgstr "Editar %(provider)s"
+
+#, python-format
+msgid "Edit %(unit)s"
+msgstr "Editar %(unit)s"
 
 #, python-format
 msgid "Edit %(username)s"
@@ -1353,6 +1406,9 @@ msgstr "Escalas de calificación"
 msgid "Hard"
 msgstr "Difícil"
 
+msgid "Head"
+msgstr "Persona encargada"
+
 msgid "Help"
 msgstr "Ayuda"
 
@@ -1509,11 +1565,14 @@ msgstr "Entrada"
 msgid "Input and output"
 msgstr "Entrada y salida"
 
-msgid "Institution"
-msgstr "Institución"
+msgid "Inside"
+msgstr "Dentro de"
 
 msgid "Institution and campus"
 msgstr "Institución y recinto"
+
+msgid "Institutions"
+msgstr "Instituciones"
 
 msgid "Instructors"
 msgstr "Instructores"
@@ -1551,6 +1610,12 @@ msgstr ""
 
 msgid "It has not opened yet."
 msgstr "Todavía no ha abierto."
+
+msgid "It has units inside it"
+msgstr "Tiene unidades dentro"
+
+msgid "It offers sections"
+msgstr "Ofrece grupos"
 
 #, python-format
 msgid "It takes %(size)s of its %(limit)s."
@@ -1771,6 +1836,9 @@ msgstr "Fechas nuevas"
 msgid "New file"
 msgstr "Nuevo archivo"
 
+msgid "New institution"
+msgstr "Nueva institución"
+
 #, python-format
 msgid "New name of %(file)s"
 msgstr "Nuevo nombre de %(file)s"
@@ -1787,6 +1855,10 @@ msgstr "Escala nueva"
 msgid "New scheme"
 msgstr "Esquema nuevo"
 
+#, python-format
+msgid "New unit of %(unit)s"
+msgstr "Nueva unidad de %(unit)s"
+
 msgid "Next"
 msgstr "Siguiente"
 
@@ -1795,6 +1867,9 @@ msgstr "No"
 
 msgid "No abnormal stop was found before this start."
 msgstr "No se encontró una detención anormal antes de este arranque."
+
+msgid "No academic unit"
+msgstr "Sin unidad académica"
 
 msgid "No changes to save"
 msgstr "No hay cambios que guardar"
@@ -1836,6 +1911,9 @@ msgstr ""
 
 msgid "No term"
 msgstr "Sin ciclo"
+
+msgid "No user has this username nor email."
+msgstr "Ningún usuario tiene este nombre de usuario ni correo."
 
 msgid "No user matches the search."
 msgstr "Ningún usuario coincide con la búsqueda."
@@ -1992,6 +2070,9 @@ msgstr ""
 "Opcional. A partir de esta fecha el curso pasará a sólo consulta y no se "
 "podrán realizar actividades o asignaciones."
 
+msgid "Optional. Short name that the lists of sections show, e.g. UCR"
+msgstr "Opcional. Nombre corto que muestran las listas de grupos, p. ej. UCR"
+
 msgid ""
 "Optional. Single sign-on links the accounts of providers with this email "
 "to this user."
@@ -2003,6 +2084,20 @@ msgid "Optional. Students type it to enroll; without it, any user may enroll."
 msgstr ""
 "Opcional. Los estudiantes la escriben para inscribirse; sin ella, "
 "cualquier usuario se puede inscribir."
+
+msgid ""
+"Optional. The unit that offers the section, or its institution. "
+"Administrators add the ones that are missing."
+msgstr ""
+"Opcional. La unidad que ofrece el grupo, o su institución. Los "
+"administradores agregan las que falten."
+
+msgid ""
+"Optional. Username or email of the person who directs or coordinates the "
+"unit, who gets the director role."
+msgstr ""
+"Opcional. Nombre de usuario o correo de la persona que dirige o coordina "
+"la unidad, quien obtiene el rol de director."
 
 msgid ""
 "Optional. With a name, the other sections of your courses may use the "
@@ -2488,6 +2583,9 @@ msgstr "Números de grupo"
 
 msgid "Section numbers go from 001 to 999."
 msgstr "Los números de grupo van de 001 a 999."
+
+msgid "Sections"
+msgstr "Grupos"
 
 #, python-format
 msgid "Sections of %(name)s"
@@ -3208,7 +3306,9 @@ msgid "The deadline has passed."
 msgstr "La fecha límite ya pasó."
 
 msgid "The deadline has passed: the questions of this page take no more answers."
-msgstr "La fecha límite ya pasó: las preguntas de esta página no reciben más respuestas."
+msgstr ""
+"La fecha límite ya pasó: las preguntas de esta página no reciben más "
+"respuestas."
 
 msgid ""
 "The deadline has passed: you can read your solution and its versions, but"
@@ -3315,6 +3415,13 @@ msgstr ""
 "%(last_guid)s. La bitácora del servidor puede indicar la causa: "
 "journalctl -u vygoj-frontend, o data/error.log en la carpeta del frontend"
 " si corrió con make server."
+
+msgid ""
+"The heads of the academic units are directors: choose them in the page of"
+" their institution."
+msgstr ""
+"Las personas encargadas de las unidades académicas son directores: "
+"elíjalas en la página de su institución."
 
 msgid "The help that the student needed"
 msgstr "La ayuda que necesitó el estudiante"
@@ -3820,6 +3927,15 @@ msgstr ""
 "Los totales de una encuesta anónima se muestran a partir de %(count)s "
 "respuestas, así nunca revelan lo que respondió un estudiante."
 
+msgid "The unit that contains it. The units inside it move with it."
+msgstr ""
+"La unidad que la contiene. Las unidades que tiene dentro se mueven con "
+"ella."
+
+#, python-format
+msgid "The units of an institution have at most %(levels)d levels."
+msgstr "Las unidades de una institución tienen a lo sumo %(levels)d niveles."
+
 msgid "The value of a level must be higher than the one of the level before it."
 msgstr "El valor de un nivel debe ser mayor que el del nivel anterior."
 
@@ -3888,6 +4004,9 @@ msgstr ""
 msgid "There are no SSO providers. Users log in with their password."
 msgstr "No hay proveedores de SSO. Los usuarios ingresan con su contraseña."
 
+msgid "There are no institutions. Add the ones whose professors offer courses."
+msgstr "No hay instituciones. Agregue aquellas cuyos docentes ofrecen cursos."
+
 #, python-format
 msgid "There is a file named %(file)s already"
 msgstr "Ya hay un archivo llamado %(file)s"
@@ -3908,6 +4027,9 @@ msgstr ""
 "Estas fechas del contenido de %(name)s cambian para los estudiantes del "
 "grupo, también las del contenido que está dentro de cada uno y no define "
 "las suyas:"
+
+msgid "This academic unit was deleted. Choose another one."
+msgstr "Esta unidad académica se eliminó. Elija otra."
 
 msgid "This attempt was already answered: reload the page."
 msgstr "Este intento ya se respondió: recargue la página."
@@ -4030,6 +4152,9 @@ msgstr "Escriba su nombre completo"
 
 msgid "Undo"
 msgstr "Deshacer"
+
+msgid "Units"
+msgstr "Unidades"
 
 msgid "Unknown browser"
 msgstr "Navegador desconocido"
@@ -4639,6 +4764,9 @@ msgstr ""
 
 msgid "e.g. role:professor"
 msgstr "p. ej. rol:docente"
+
+msgid "e.g. the name of a university, faculty, school, or department"
+msgstr "p. ej. el nombre de una universidad, facultad, escuela o departamento"
 
 msgid "internal error, try again later"
 msgstr "error interno, intente de nuevo más tarde"
@@ -5654,4 +5782,7 @@ msgstr ""
 
 #~ msgid "a text or a number of weeks"
 #~ msgstr "un texto o un número de semanas"
+
+#~ msgid "Institution"
+#~ msgstr "Institución"
 

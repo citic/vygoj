@@ -11,6 +11,7 @@
           <summary><h2>{{ _('Administration') }}</h2></summary>
           <ul id="admin_links" class="admin_links">
             <li><a href="{{ url_for('get_users_admin') }}"><span class="icon material-symbols-outlined" aria-hidden="true">manage_accounts</span><span class="caption">{{ _('Users') }}</span></a></li>
+            <li><a href="{{ url_for('get_institutions') }}"><span class="icon material-symbols-outlined" aria-hidden="true">account_balance</span><span class="caption">{{ _('Institutions') }}</span></a></li>
             {#- The reports of the check of the backends and of the disk (reports.py), with the icon
                 of the worst of them (ok, warning, or error), and with warnings or errors, their
                 color and a badge with how many reports there are #}

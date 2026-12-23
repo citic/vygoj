@@ -194,6 +194,55 @@ def test_concepts_get_rubrics(empty_database):
     assert [after[0], after[2]] == [before[0], before[2]]
     assert [tuple(row[1:]) for row in (after[1], after[3])] == [(None, None, None)] * 2
 
+# Revision before the academic units, when each section had the name of its institution
+BEFORE_ACADEMIC_UNITS = 'ff25a93fc003'
+
+def test_institutions_become_academic_units(empty_database):
+    """ The migration of the academic units makes an institution of each name that the sections had,
+    without regard to case nor spaces, which offers them, and takes the director role, which only
+    the heads of units have. Its downgrade gives the sections the names of their institutions, also
+    the ones offered by units inside them """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    process = flask_db('upgrade', BEFORE_ACADEMIC_UNITS)
+    assert process.returncode == 0, process.stderr
+    copy = sqlalchemy.text('INSERT INTO course_sections (course_id, duration, year, term, campus,'
+        ' number, modality, self_enroll, manual_enroll, cost, currency, commit, created_at,'
+        ' assessment_scheme_id, institution) SELECT course_id, duration, year, term, campus,'
+        ' :number, modality, self_enroll, manual_enroll, cost, currency, commit, created_at,'
+        ' assessment_scheme_id, :institution FROM course_sections WHERE number = 1')
+    with engine.begin() as connection:
+        connection.execute(copy, [{ 'number': number, 'institution': name } for number, name in (
+            (3, 'Universidad de Costa Rica'), (4, ' universidad de costa rica '), (5, 'UNA'))])
+        connection.execute(sqlalchemy.text("INSERT INTO users (username, fullname, roles, status,"
+            " color_scheme, font, language) VALUES ('dora', 'Dora', '{director}', 'active',"
+            " 'default', 'anaheim', 'default'), ('dan', 'Dan', '{professor,director,admin}',"
+            " 'active', 'default', 'anaheim', 'default')"))
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    names = ('SELECT number, lower(academic_units.name) FROM course_sections LEFT JOIN'
+        ' academic_units ON academic_units.id = unit_id ORDER BY number')
+    with engine.begin() as connection:
+        assert [tuple(row) for row in connection.execute(sqlalchemy.text(names))] == [(1, None),
+            (2, None), (3, 'universidad de costa rica'), (4, 'universidad de costa rica'),
+            (5, 'una')]
+        assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM academic_units')) == 2
+        assert connection.scalars(sqlalchemy.text('SELECT roles FROM users ORDER BY id')).all() \
+            == [['professor'], ['student'], ['professor', 'admin']]
+        connection.execute(sqlalchemy.text("WITH school AS (INSERT INTO academic_units (parent_id,"
+            " name) SELECT id, 'Informática' FROM academic_units WHERE name = 'UNA' RETURNING id)"
+            ' UPDATE course_sections SET unit_id = school.id FROM school WHERE number = 1'))
+    process = flask_db('downgrade', BEFORE_ACADEMIC_UNITS)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        rows = connection.execute(sqlalchemy.text('SELECT number, lower(institution) FROM'
+            ' course_sections ORDER BY number')).all()
+    assert [tuple(row) for row in rows] == [(1, 'una'), (2, ''),
+        (3, 'universidad de costa rica'), (4, 'universidad de costa rica'), (5, 'una')]
+    assert 'academic_units' not in tables(engine)
+
 def test_upgrade_of_an_updated_database(empty_database):
     """ A database that is up to date does not change """
     flask_db, _ = empty_database
@@ -228,12 +277,13 @@ def test_names_of_constraints(test_database):
         engine.dispose()
 
 # Foreign keys to the users who changed a row of other users, which forget them when they are
-# deleted, keeping the row: the professor who graded a task of a student
-AUTHOR_KEYS = { 'task_grades_grader_id_fkey' }
+# deleted, keeping the row: the professor who graded a task of a student, and the head of an
+# academic unit
+AUTHOR_KEYS = { 'task_grades_grader_id_fkey', 'academic_units_head_id_fkey' }
 
 def test_data_of_users_is_deleted_with_them(test_database):
     """ Every foreign key to users deletes its rows with the user, but the ones of the authors of
-    changes of the rows of other users, which forget them """
+    changes of the rows of other users and of the heads of units, which forget them """
     engine = sqlalchemy.create_engine(test_database)
     try:
         inspector = sqlalchemy.inspect(engine)

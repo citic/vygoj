@@ -1,0 +1,168 @@
+""" Academic units: the organization of the institutions whose professors offer courses. A unit,
+e.g. a faculty, a school, or a department, is inside another one, its parent, and a unit without
+parent is an institution, e.g. a university. So the units of an institution are a tree, of at most
+MAX_LEVELS levels and MAX_UNITS units. Each unit may have a head, the user who directs or
+coordinates it, whatever the institution calls that position. The heads of the units have the
+director role, which nobody else has (update_directors()). Sections of courses are offered by a
+unit, which tells their institution. See "Academic units" in design/readme.adoc """
+
+import collections
+import typing
+
+import sqlalchemy
+
+from activity_log import log_event
+from db import db, is_id
+from users import User, sorted_roles
+
+# Longest name and acronym of a unit, the sizes of their columns
+MAX_NAME_LENGTH = 128
+MAX_ACRONYM_LENGTH = 16
+# Most levels of the units of an institution, counting the institution, which bound the walks from
+# a unit to its institution, and most units of an institution
+MAX_LEVELS = 8
+MAX_UNITS = 1000
+# Role of the users who head a unit (users.ROLES)
+HEAD_ROLE = 'director'
+# Spaces before the name of a unit for each level, in the lists of options
+LEVEL_INDENT = '\N{NO-BREAK SPACE}' * 4
+
+class AcademicUnit(db.Model):
+    """ An institution, or a unit inside another one """
+    __tablename__ = 'academic_units'
+    __table_args__ = (
+        db.CheckConstraint("name <> ''", name='academic_units_name_check'),
+        db.CheckConstraint('parent_id <> id', name='academic_units_parent_id_check'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    # The unit that contains this one, or None for an institution. A unit with units inside it is
+    # not deleted
+    parent_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), index=True)
+    # Its name, unique in its parent (or among the institutions) without regard to case
+    name = db.Column(db.String(MAX_NAME_LENGTH), nullable=False)
+    # Its short name, e.g. ECCI, or None
+    acronym = db.Column(db.String(MAX_ACRONYM_LENGTH))
+    # The user who directs or coordinates it, if any. The unit stays without head when its user is
+    # deleted
+    head_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), index=True)
+    parent = db.relationship('AcademicUnit', remote_side=[id])
+    head = db.relationship(User)
+
+    @staticmethod
+    def find(unit_id: int) -> 'AcademicUnit | None':
+        """ Return the unit of the given id, or None """
+        return db.session.get(AcademicUnit, unit_id) if is_id(unit_id) else None
+
+    def path(self) -> list:
+        """ Return the units from the institution to this one, both included """
+        units = [self]
+        # Changes check the levels of the tree. The bound stops the walk whatever the rows have
+        while units[0].parent is not None and len(units) < MAX_LEVELS:
+            units.insert(0, units[0].parent)
+        return units
+
+    def institution(self) -> 'AcademicUnit':
+        """ Return the institution of the unit, the unit itself if it has no parent """
+        return self.path()[0]
+
+    def short_name(self) -> str:
+        """ Return the acronym of the unit, or its name without one """
+        return self.acronym or self.name
+
+    def full_name(self) -> str:
+        """ Return the name of the unit with its acronym, if any, e.g. 'School of Physics (EF)' """
+        return f'{self.name} ({self.acronym})' if self.acronym else self.name
+
+    def label(self) -> str:
+        """ Return the short names of the unit and of its institution, e.g. 'ECCI, UCR' """
+        institution = self.institution()
+        units = [self] if self is institution else [self, institution]
+        return ', '.join(unit.short_name() for unit in units)
+
+    def path_name(self) -> str:
+        """ Return the names of the units from the institution to this one, e.g. 'Universidad de
+        Costa Rica › Facultad de Ingeniería' """
+        return ' › '.join(unit.name for unit in self.path())
+
+    def values(self) -> dict:
+        """ Return the fields of the unit for the activity log, with its head by their username """
+        return { 'name': self.name, 'acronym': self.acronym, 'parent_id': self.parent_id,
+            'head': self.head and self.head.username }
+
+db.Index('academic_units_name_key', db.func.coalesce(AcademicUnit.parent_id, 0),
+    db.func.lower(AcademicUnit.name), unique=True)
+
+class UnitRow(typing.NamedTuple):
+    """ A unit in the tree of its institution """
+    unit: AcademicUnit
+    # Its level in the tree, 0 for the institution
+    level: int
+
+def unit_trees() -> list:
+    """ Return the units of each institution, as a list of UnitRow where each unit is followed by
+    the ones inside it, both the institutions and the units of each parent by their names """
+    children = collections.defaultdict(list)
+    for unit in db.session.scalars(db.select(AcademicUnit).order_by(
+            db.func.lower(AcademicUnit.name), AcademicUnit.id)):
+        children[unit.parent_id].append(unit)
+    trees = []
+    for institution in children[None]:
+        rows, pending = [], [UnitRow(institution, 0)]
+        while pending:
+            row = pending.pop()
+            rows.append(row)
+            pending.extend(UnitRow(unit, row.level + 1)
+                for unit in reversed(children.get(row.unit.id, ())))
+        trees.append(rows)
+    return trees
+
+def unit_tree(institution: AcademicUnit) -> list:
+    """ Return the units of the given institution, as unit_trees() does """
+    return next(rows for rows in unit_trees() if rows[0].unit.id == institution.id)
+
+def unit_choices(rows: list) -> list:
+    """ Return the options of a list of units from their rows (UnitRow), as (id, name), with the
+    names of the units inside others indented """
+    return [(str(row.unit.id), f'{LEVEL_INDENT * row.level}{row.unit.full_name()}')
+        for row in rows]
+
+def branch(rows: list, unit: AcademicUnit) -> list:
+    """ Return the rows of the unit and of the ones inside it, from the rows of its institution """
+    start = next(index for index, row in enumerate(rows) if row.unit.id == unit.id)
+    end = next((index for index in range(start + 1, len(rows))
+        if rows[index].level <= rows[start].level), len(rows))
+    return rows[start:end]
+
+def lock_units():
+    """ Make the other requests that change the units wait until this one ends, so two changes at
+    the same time never leave a unit inside itself nor a tree beyond its limits, which each one
+    checks with the units that it reads. Reading the units, and storing the sections that they
+    offer, do not wait """
+    db.session.execute(sqlalchemy.text('LOCK TABLE academic_units IN SHARE ROW EXCLUSIVE MODE'))
+
+def is_head(user_id: int) -> bool:
+    """ Return whether the user of the given id heads a unit """
+    return db.session.scalar(db.select(AcademicUnit.id).where(AcademicUnit.head_id == user_id)
+        .limit(1)) is not None
+
+def update_directors(users: list) -> list:
+    """ Give the director role to the given users who head a unit, and take it from the ones who do
+    not, after a change of the heads. Return the changes as [(username, old roles, new roles)], for
+    log_directors() after the commit """
+    changes = []
+    for user in users:
+        roles = set(user.roles) - { HEAD_ROLE }
+        if is_head(user.id):
+            roles.add(HEAD_ROLE)
+        # Users without roles are students, as in the form of a user
+        new_roles = sorted_roles(roles) or ['student']
+        if new_roles != user.roles:
+            changes.append((user.username, user.roles, new_roles))
+            user.roles = new_roles
+    return changes
+
+def log_directors(changes: list):
+    """ Log the changes of update_directors(), as the ones of the form of a user """
+    for username, old_roles, new_roles in changes:
+        log_event('user_update', { 'username': username,
+            'changes': { 'roles': [old_roles, new_roles] } })

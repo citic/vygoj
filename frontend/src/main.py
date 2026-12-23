@@ -38,6 +38,7 @@ from settings import (SettingsError, config_file as settings_file, load_settings
 from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
+from units.unit_controller import UnitController
 from user_sessions import SessionController, activity_interval
 from user_sessions import check_config as check_session_config
 from db import db
@@ -580,6 +581,38 @@ def activate_user(user_id):
 def delete_user(user_id):
     """ Administrator removes a user and their data, but not their activity in the log """
     return UserAdminController.delete_user(user_id)
+
+@app.route('/admin/institutions')
+def get_institutions():
+    """ Administrator asked for the list of institutions """
+    log_visit()
+    return UnitController.get_institutions()
+
+@app.route('/admin/institutions/new', methods=['GET', 'POST'])
+def add_institution():
+    """ Administrator asked for the form of a new institution, or sent it """
+    return UnitController.add_unit()
+
+@app.route('/admin/institutions/<int:unit_id>')
+def get_institution(unit_id):
+    """ Administrator asked for the academic units of an institution """
+    log_visit()
+    return UnitController.get_institution(unit_id)
+
+@app.route('/admin/units/<int:unit_id>', methods=['GET', 'POST'])
+def edit_unit(unit_id):
+    """ Administrator asked for the form of an academic unit or institution, or sent it """
+    return UnitController.edit_unit(unit_id)
+
+@app.route('/admin/units/<int:unit_id>/new', methods=['GET', 'POST'])
+def add_unit(unit_id):
+    """ Administrator asked for the form of a new unit inside the given one, or sent it """
+    return UnitController.add_unit(unit_id)
+
+@app.route('/admin/units/<int:unit_id>/delete', methods=['POST'])
+def delete_unit(unit_id):
+    """ Administrator removes an academic unit or institution """
+    return UnitController.delete_unit(unit_id)
 
 @app.route('/admin/sso/new', methods=['GET', 'POST'])
 def add_sso_provider():

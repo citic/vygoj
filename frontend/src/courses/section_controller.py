@@ -18,9 +18,9 @@ from wtforms import validators
 from activity_log import log_event
 from content.material_warnings import warning_text
 from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH, MAX_COST,
-    MAX_INSTITUTION_LENGTH, MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER,
-    MIN_WEEKS, MIN_YEAR, MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS,
-    CourseSection, course_sections, section_code, section_labels, taken_numbers)
+    MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER, MIN_WEEKS, MIN_YEAR,
+    MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection,
+    course_sections, section_code, section_labels, taken_numbers)
 from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
     assessment_form, choosable_roots, choose_scheme, course_counts, tree_values)
 from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
@@ -41,6 +41,7 @@ from db import db
 from forms import choices
 from pages.page_changes import section_changes
 from repos.git_repo import GitError
+from units.academic_unit import unit_choices, unit_trees
 from users import MAX_PASSWORD_LENGTH, LoginAttempt, User, has_role
 
 # Numbers of the sections that the form of a new section offers at once, with up to 3 digits and
@@ -123,10 +124,10 @@ class SectionForm(flask_wtf.FlaskForm):
     end_date = wtforms.DateField(lazy_gettext('End date'), validators=[validators.Optional()])
     archive_date = wtforms.DateField(lazy_gettext('Archive date'),
         validators=[validators.Optional()])
-    # The examples of the institution and campus are names, not translated
-    institution = wtforms.StringField(lazy_gettext('Institution'),
-        validators=[validators.Length(max=MAX_INSTITUTION_LENGTH)],
-        render_kw={'placeholder': 'Universidad de Costa Rica'})
+    # The unit that offers the section, or its institution, from the ones of the administrators
+    unit_id = wtforms.SelectField(lazy_gettext('Academic unit'), choices=[],
+        coerce=lambda value: int(value) if value else None)
+    # The example of the campus is a name, not translated
     campus = wtforms.StringField(lazy_gettext('Campus'),
         validators=[validators.Length(max=MAX_CAMPUS_LENGTH)],
         render_kw={'placeholder': 'Sede Rodrigo Facio'})
@@ -163,6 +164,8 @@ class SectionForm(flask_wtf.FlaskForm):
         super().__init__(*args, **kwargs)
         # The currencies are a setting of the server, read in the request
         self.currency.choices = choices((code, code) for code in app.config['SECTION_CURRENCIES'])
+        self.unit_id.choices = choices([('', gettext('No academic unit')),
+            *(option for rows in unit_trees() for option in unit_choices(rows))])
         # True in the form of a section that exists, which has one number, and if that section has
         # students, so the fields of its code cannot change
         self.single = False
@@ -257,8 +260,7 @@ class SectionForm(flask_wtf.FlaskForm):
                 setattr(section, name, value)
         if section.duration == 'indefinite':
             section.weeks = None
-        # A request without these fields (not sent by browsers) leaves them empty
-        section.institution = (section.institution or '').strip()
+        # A request without this field (not sent by browsers) leaves it empty
         section.campus = (section.campus or '').strip()
         if self.new_password.data:
             section.set_password(self.new_password.data)
@@ -646,13 +648,18 @@ class SectionController:
     def save(form: SectionForm, new_sections: list = ()) -> bool:
         """ Store the new sections, or the changes of a section, all or none. Return False, with
         the error in the form, if the course has another section with the same code: the same
-        year, term, campus code, and number (e.g. a professor saved it meanwhile) """
+        year, term, campus code, and number (e.g. a professor saved it meanwhile), or if an
+        administrator deleted the academic unit meanwhile """
         db.session.add_all(new_sections)
         try:
             db.session.commit()
             return True
-        except IntegrityError:
+        except IntegrityError as error:
             db.session.rollback()
+            if error.orig.diag.constraint_name == 'course_sections_unit_id_fkey':
+                form.unit_id.errors.append(gettext('This academic unit was deleted. Choose'
+                    ' another one.'))
+                return False
             form.number.errors.append(gettext(
                 'The course has another section with this number in the same year, term, and'
                 ' campus code.'))

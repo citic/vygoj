@@ -1,7 +1,7 @@
 """ Sections (groups) of courses: the offers of the courses of professor repos, with their students.
 When a professor offers a prepared course (courses/repo_course.py), they fill the form of a new
-section: its duration, weeks, year, term, dates, institution, campus and its code, number, modality
-of study, methods of enrollment, and cost; each section gets an assessment scheme
+section: its duration, weeks, year, term, dates, academic unit, campus and its code, number,
+modality of study, methods of enrollment, and cost; each section gets an assessment scheme
 (courses/assessment_scheme.py), which its professor changes later. The year, term, campus code,
 and number make the code of the section (section_code(), e.g. 2026b11002), which names the folders
 of the solutions of its students in their student repos. The section shows
@@ -23,6 +23,7 @@ from courses.assessment_scheme import AssessmentScheme
 from courses.repo_course import RepoCourse, now
 from courses.section_calendar import today
 from repos.professor_repo import ProfessorRepo
+from units.academic_unit import AcademicUnit
 
 # Durations of the sections, from the shortest, as {value: name}
 DURATIONS = {
@@ -74,9 +75,7 @@ SECTION_CODE_FIELDS = ('year', 'term', 'campus_code', 'number')
 # Code of the solutions of the users who run the problems of a course without being enrolled in it:
 # its professor and administrators. Sections are numbered from 001, so no section has it
 NO_SECTION_CODE = '0000x00000'
-# Longest institution and campus names, and largest cost (the column has 12 digits, 2 of them
-# decimals)
-MAX_INSTITUTION_LENGTH = 128
+# Longest campus name, and largest cost (the column has 12 digits, 2 of them decimals)
 MAX_CAMPUS_LENGTH = 64
 MAX_COST = 10 ** 10 - 1
 # Sections that a course may have, so a professor cannot fill the database nor the clone with refs
@@ -105,8 +104,10 @@ class CourseSection(db.Model):
     start_date = db.Column(db.Date)
     end_date = db.Column(db.Date)
     archive_date = db.Column(db.Date)
-    # Institution that offers the section and its campus (recinto), or empty
-    institution = db.Column(db.String(MAX_INSTITUTION_LENGTH), nullable=False, default='')
+    # Academic unit that offers the section, e.g. a school, or an institution, or None. A unit with
+    # sections is not deleted
+    unit_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), index=True)
+    # Campus (recinto) of the section, a place, not the unit that offers it, or empty
     campus = db.Column(db.String(MAX_CAMPUS_LENGTH), nullable=False, default='')
     # Code of the campus in the institution, part of the code of the section, 0 without code. Not
     # null, because unique constraints take nulls as different values
@@ -132,6 +133,7 @@ class CourseSection(db.Model):
     assessment_scheme_id = db.Column(db.Integer, db.ForeignKey('assessment_schemes.id'),
         nullable=False)
     course = db.relationship('RepoCourse', back_populates='sections')
+    unit = db.relationship(AcademicUnit)
     assessment_scheme = db.relationship(AssessmentScheme, foreign_keys=[assessment_scheme_id])
 
     def __init__(self, **kwargs):
@@ -153,9 +155,12 @@ class CourseSection(db.Model):
 
     @staticmethod
     def order() -> tuple:
-        """ Return the order of the sections in the lists: by course, and the newest terms first """
+        """ Return the order of the sections in the lists: by course, and the newest terms first,
+        with the ones of each unit together """
+        unit_name = (db.select(AcademicUnit.name).where(AcademicUnit.id == CourseSection.unit_id)
+            .scalar_subquery())
         return (RepoCourse.name, CourseSection.year.desc(), CourseSection.term.desc(),
-            CourseSection.institution, CourseSection.campus, CourseSection.campus_code,
+            unit_name, CourseSection.unit_id, CourseSection.campus, CourseSection.campus_code,
             CourseSection.number)
 
     @staticmethod
@@ -238,8 +243,9 @@ class CourseSection(db.Model):
         return self.start_date is None or self.start_date <= today()
 
     def place(self) -> str:
-        """ Return the institution and campus of the section, e.g. 'UCR, Sede Rodrigo Facio' """
-        return ', '.join(part for part in (self.institution, self.campus) if part)
+        """ Return the unit of the section, its institution, and its campus, e.g. 'ECCI, UCR, Sede
+        Rodrigo Facio' """
+        return ', '.join(part for part in (self.unit and self.unit.label(), self.campus) if part)
 
     def set_password(self, password: str | None):
         """ Store the hash of the password of self-enrollment, or remove it if None or empty """
@@ -300,6 +306,13 @@ def course_sections(course_id: int) -> list:
         .order_by(CourseSection.year.desc(), CourseSection.term.desc(), CourseSection.number,
             CourseSection.campus_code)).all()
 
+def unit_section_counts() -> dict:
+    """ Return the number of sections that each academic unit offers, not the units inside it, as
+    {unit id: number}, without the units that offer none """
+    rows = db.session.execute(db.select(CourseSection.unit_id, db.func.count())
+        .where(CourseSection.unit_id.is_not(None)).group_by(CourseSection.unit_id))
+    return dict(rows.all())
+
 def section_labels(sections: list) -> dict:
     """ Return the shortest label that tells each of the given sections of a course from the others,
     as {id: label}: its number, e.g. 001, or its code if another one has the same number, e.g.
@@ -318,7 +331,7 @@ def taken_numbers(section: CourseSection, numbers: list) -> list:
 
 # Fields of a section that its form fills, in the order of the form
 SECTION_FIELDS = ('duration', 'weeks', 'year', 'term', 'start_date', 'end_date', 'archive_date',
-    'institution', 'campus', 'campus_code', 'number', 'modality', 'self_enroll', 'manual_enroll',
+    'unit_id', 'campus', 'campus_code', 'number', 'modality', 'self_enroll', 'manual_enroll',
     'cost', 'currency')
 
 def repo_commits(repo_id: int) -> list:

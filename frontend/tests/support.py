@@ -24,8 +24,9 @@ from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
 from reports import BACKEND_LIMITS
+from units.academic_unit import AcademicUnit, update_directors
 from user_sessions import UserSession, now
-from users import password_stamp
+from users import User, password_stamp
 
 # Address of the frontend in the requests of the tests. HTTPS, as in production: Talisman redirects
 # HTTP to HTTPS, and the session cookie is Secure
@@ -370,6 +371,20 @@ def add_section(app: flask.Flask, course: str = SAMPLE_COURSE, **fields) -> int:
         db.session.commit()
         return section.id
 
+def add_unit(app: flask.Flask, name: str, parent_id: int = None, head: TestUser = None,
+        **fields) -> int:
+    """ Add an academic unit inside the one of the given id, or an institution without it, with the
+    given head, who gets the director role, as the form of the administrators does, and return its
+    id """
+    with app.app_context():
+        unit = AcademicUnit(name=name, parent_id=parent_id, head_id=head and head.id, **fields)
+        db.session.add(unit)
+        db.session.flush()
+        if head:
+            update_directors([db.session.get(User, head.id)])
+        db.session.commit()
+        return unit.id
+
 def enroll(app: flask.Flask, user: TestUser, section_id: int):
     """ Enroll the user in the section, as its enrollment does """
     with app.app_context():
@@ -399,7 +414,8 @@ def check_unreadable_files(client: flask.testing.FlaskClient, url: str, monkeypa
 # Pages --------------------------------------------------------------------------------------------
 
 # Pages of each kind of user, with the sample course, a section where the student is enrolled (the
-# ids of both in the URLs), and a single sign-on provider ucr
+# ids of both in the URLs), a single sign-on provider ucr, and an institution with a unit inside
+# (1 and 2)
 PAGES = {
     'visitor': ['/', '/user', '/help', '/user?next=/problem/CI0112/sum'],
     'student': ['/', '/user', '/help', '/course/CI0112', '/problem/CI0112/sum',
@@ -410,7 +426,9 @@ PAGES = {
         '/section/{section_id}/student/{student_id}/problem/sum',
         '/section/{section_id}/student/{student_id}/page/cursors'],
     'admin': ['/', '/user', '/admin/users', '/admin/users/1', '/admin/users?q=role:student',
-        '/admin/sso/new', '/admin/sso/ucr', '/admin/reports', '/course/CI0112',
+        '/admin/sso/new', '/admin/sso/ucr', '/admin/institutions', '/admin/institutions/new',
+        '/admin/institutions/1', '/admin/units/1', '/admin/units/2', '/admin/units/2/new',
+        '/admin/reports', '/course/CI0112',
         '/problem/CI0112/sum'],
 }
 

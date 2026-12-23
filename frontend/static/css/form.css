@@ -55,10 +55,13 @@ textarea[readonly] {
 }
 
 /* A fieldset is a card as the ones of the courses, and its lists of options (WTForms writes them
-   as lists) have no bullets */
+   as lists) have no bullets. Browsers do not let a fieldset be narrower than its contents, so
+   without its min-width a list with long options, e.g. the academic units, widens the page on
+   phones */
 fieldset {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   margin: 1rem 0;
   padding: 1rem 1.25rem;
   border: 1px solid var(--card-border);

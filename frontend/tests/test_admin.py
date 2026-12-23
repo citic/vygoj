@@ -204,11 +204,12 @@ def reports_tile(client) -> tuple:
 
 def test_reports_page(users, backend, monkeypatch):
     """ The Reports page shows the check of the frontend and its backends of the last start. The
-    Reports tile of the home page, after the Users tile, takes the color of the worst report, and a
-    badge with how many there are: a warning before the first check, none when the backends have
-    the limits of config.py, and an error when one accepts less """
+    Reports tile of the home page, after the Users and Institutions ones, takes the color of the
+    worst report, and a badge with how many there are: a warning before the first check, none when
+    the backends have the limits of config.py, and an error when one accepts less """
     links = re.search(r'<ul id="?admin_links.*?</ul>', users.get('/').text, re.DOTALL)[0]
-    assert re.findall(r'<a href="?([^" >]+)', links)[:2] == ['/admin/users', '/admin/reports']
+    assert re.findall(r'<a href="?([^" >]+)', links)[:3] == ['/admin/users',
+        '/admin/institutions', '/admin/reports']
     assert reports_tile(users) == ('warning', 1)
     assert ('The frontend and its backends were not checked'
         in users.get('/admin/reports').text)
@@ -357,6 +358,20 @@ def test_users_without_roles_are_students(users):
     bob = get_user('bob')
     edit(users, bob.id, fullname='Bob Li')
     assert get_user('bob').roles == ['student']
+
+def test_directors_head_units(users, make_user):
+    """ The form of a user shows the units that they head, and neither gives nor takes the director
+    role, which comes from them, whatever a request sends """
+    bob = get_user('bob')
+    edit(users, bob.id, fullname='Bob Li', roles=['professor', 'director'])
+    assert get_user('bob').roles == ['professor']
+    head = make_user('eva', roles=('professor',))
+    institution_id = support.add_unit(app, 'Universidad Nacional', acronym='UNA')
+    unit_id = support.add_unit(app, 'Informática', institution_id, head=head)
+    page = users.get(f'/admin/users/{head.id}').text
+    assert f'/admin/units/{unit_id}' in page and 'Universidad Nacional › Informática' in page
+    edit(users, head.id, fullname='Eva', roles=['student'])
+    assert get_user('eva').roles == ['student', 'director']
 
 @pytest.mark.parametrize('status, event', [('suspended', 'user_suspend'),
     ('deleted', 'user_delete')])

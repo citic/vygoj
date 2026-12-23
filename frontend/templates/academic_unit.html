@@ -1,0 +1,32 @@
+{% import 'macros.html' as macros %}
+{% extends 'base.html' %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+{%- endblock %}
+{%- block main %}
+      <main class="academic_unit">
+        <h2>{{ it.title }}</h2>
+        <form method="post">
+          {{ it.form.hidden_tag() }}
+          <fieldset class="unit">
+            <legend>{{ _('Academic unit') }}</legend>
+            {{ macros.form_field(it.form.name, _('e.g. the name of a university, faculty, school, or department')) }}
+            {{ macros.form_field(it.form.acronym, _('Optional. Short name that the lists of sections show, e.g. UCR')) }}
+{%- if 'parent_id' in it.form %}
+            {{ macros.form_field(it.form.parent_id, _('The unit that contains it. The units inside it move with it.')) }}
+{%- endif %}
+            {#- The username or email of a user. The browser suggests the professors and directors #}
+            {{ macros.form_field(it.form.head, _('Optional. Username or email of the person who directs or coordinates the unit, who gets the director role.'), list='suggested_heads', autocomplete='off') }}
+            <datalist id="suggested_heads">
+{%- for user in it.suggested_heads %}
+              <option value="{{ user.username }}">{{ user.fullname }}</option>
+{%- endfor %}
+            </datalist>
+          </fieldset>
+          <p class="actions">
+            {{ it.form.save(class="button confirm") }}
+            <a class="button outline reject" href="{{ it.back_url }}">{{ _('Cancel') }}</a>
+          </p>
+        </form>
+      </main>
+{%- endblock %}

@@ -56,7 +56,7 @@
           </fieldset>
           <fieldset class="group">
             <legend>{{ _('Section') }}</legend>
-            {{ macros.form_field(it.form.institution, _('Optional.')) }}
+            {{ macros.form_field(it.form.unit_id, _('Optional. The unit that offers the section, or its institution. Administrators add the ones that are missing.')) }}
             {{ macros.form_field(it.form.campus, _('Optional.')) }}
             {{ macros.form_field(it.form.campus_code, _('Optional. From 00 to 99, e.g. 11 for Sede Rodrigo Facio. With the year, term, and number, it makes the code of the section, which names the folders of the solutions of its students.')) }}
             {{ macros.form_field(it.form.number, _('From 001 to 999.') if it.section else _('From 001 to 999. Write several numbers separated by spaces to offer several sections at once, e.g. 003 005 006.')) }}

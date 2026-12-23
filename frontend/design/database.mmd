@@ -10,6 +10,9 @@ erDiagram
     users ||--o{ enrollments : "enrolls in"
     professor_repos ||--o{ repo_courses : "has courses"
     repo_courses ||--o{ course_sections : "is offered in"
+    academic_units ||--o{ course_sections : "offers"
+    academic_units ||--o{ academic_units : "contains"
+    users ||--o{ academic_units : "heads"
     course_sections ||--o{ enrollments : "has students"
     course_sections ||--o{ section_deadlines : "sets by hand"
     repo_courses ||--o{ enrollments : "one section per student"
@@ -101,6 +104,13 @@ erDiagram
         string commit "of the last pull"
         bool hidden "not in the repo, with sections"
     }
+    academic_units {
+        int id PK
+        int parent_id FK "empty for an institution"
+        string name "unique in its parent"
+        string acronym "empty if none"
+        int head_id FK "empty if none"
+    }
     course_sections {
         int id PK
         int course_id FK
@@ -111,7 +121,7 @@ erDiagram
         date start_date
         date end_date
         date archive_date
-        string institution
+        int unit_id FK "empty if none"
         string campus
         int campus_code "0 to 99, 0 if none"
         int number "001 to 999, unique with year, term, and campus_code"

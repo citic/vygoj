@@ -216,7 +216,8 @@ def test_professor_chooses_a_section(client, professor, admin, course_repo):
     version of the course of the section that they choose, with its dates and its plan. They are
     told if it is an earlier one, or if it has no dates """
     commit_dates(course_repo, DATES)
-    past = support.add_section(app, institution='UCR', **PAST)
+    unit_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    past = support.add_section(app, unit_id=unit_id, **PAST)
     support.add_section(app, **FUTURE)
     without_dates = support.add_section(app, number=3)
     commit_dates(course_repo, { 'intro': { 'finish': 6 } })
@@ -286,7 +287,7 @@ def test_sections_of_other_courses_are_not_chosen(client, professor, course_repo
     entries = catalog(DATES)
     entries['progra1']['name'] = 'CI0999'
     make_repo(other, { **support.SAMPLE_FILES, 'vygoj.json': json.dumps(entries) })
-    section_id = support.add_section(app, 'CI0999', institution='Another place', **PAST)
+    section_id = support.add_section(app, 'CI0999', campus='Another place', **PAST)
     commit_dates(course_repo, DATES)
     client.login(professor)
     response = client.get(f'/course/CI0112?section={section_id}')

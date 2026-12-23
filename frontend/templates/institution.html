@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+{%- endblock %}
+
+{#- The button that deletes the unit, a POST with the CSRF token, confirmed by admin.js. A unit with
+    units inside it, or that offers sections, is not deleted, and its button tells why #}
+{%- macro delete_button(unit, reason) %}
+                <form method="post" action="{{ url_for('delete_unit', unit_id=unit.id) }}" data-confirm="{{ _('Delete %(unit)s?', unit=unit.full_name()) }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ reason or _('Delete') }}" aria-label="{{ _('Delete %(unit)s', unit=unit.full_name()) }}"{% if reason %} disabled{% endif %}>delete</button>
+                </form>
+{%- endmacro %}
+
+{%- block main %}
+      <main class="academic_units">
+        <h2>{{ it.title }}</h2>
+        {#- The tree of the units: the institution first, and each unit followed by the ones inside
+            it, with its name indented by its level (data-level, admin.css) #}
+        <table class="data_table" id="units">
+          <thead>
+            <tr>
+              <th scope="col">{{ _('Name') }}</th>
+              <th scope="col">{{ _('Head') }}</th>
+              <th scope="col" class="section_count">{{ _('Sections') }}</th>
+              <th scope="col" class="actions">{{ _('Actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+{%- for row in it.rows %}
+{%-   set unit = row.unit %}
+{%-   set sections = it.sections.get(unit.id, 0) %}
+            <tr class="unit" id="unit_{{ unit.id }}" data-level="{{ row.level }}">
+              <th scope="row" class="name" title="{{ unit.path_name() }}">{{ unit.full_name() }}</th>
+              <td class="head">{% if unit.head %}<a href="{{ url_for('edit_user', user_id=unit.head.id) }}" title="{{ unit.head.username }}">{{ unit.head.fullname }}</a>{% endif %}</td>
+              <td class="section_count">{{ sections }}</td>
+              <td class="actions">
+{%-   if row.level < it.max_level %}
+                <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('add_unit', unit_id=unit.id) }}" title="{{ _('Add a unit inside') }}" aria-label="{{ _('Add a unit inside %(unit)s', unit=unit.full_name()) }}">add_circle</a>
+{%-   endif %}
+                <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('edit_unit', unit_id=unit.id) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit %(unit)s', unit=unit.full_name()) }}">edit</a>
+{{- delete_button(unit, _('It has units inside it') if unit.id in it.parents else _('It offers sections') if sections else none) }}
+              </td>
+            </tr>
+{%- endfor %}
+          </tbody>
+        </table>
+      </main>
+{%- endblock %}
+{%- block scripts %}
+  {{ super() }}
+    <script src="/js/admin/admin.js" type="module" async></script>
+{%- endblock %}

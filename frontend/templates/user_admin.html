@@ -24,11 +24,19 @@
             <legend>{{ it.form.roles.label.text }}</legend>
             <ul>
 {%- for option in it.form.roles %}
-              <li>{{ option(disabled=it.is_self and option.data == 'admin') }} {{ option.label }}</li>
+              <li>{{ option(disabled=(it.is_self and option.data == 'admin') or option.data == it.head_role) }} {{ option.label }}</li>
 {%- endfor %}
             </ul>
 {%- if it.is_self %}
             <small class="hint">{{ _('You cannot remove your own administrator role.') }}</small>
+{%- endif %}
+            {#- The units that the user heads, which give them the director role #}
+{%- if it.headed_units %}
+            <small class="hint">{{ _('Director as the head of:') }}
+{%-   for unit in it.headed_units %} <a href="{{ url_for('edit_unit', unit_id=unit.id) }}" title="{{ unit.path_name() }}">{{ unit.short_name() }}</a>{{ ',' if not loop.last }}
+{%-   endfor %}</small>
+{%- else %}
+            <small class="hint">{{ _('The heads of the academic units are directors: choose them in the page of their institution.') }}</small>
 {%- endif %}
 {%- for error in it.form.roles.errors %}
             <small class="field_error">{{ error }}</small>

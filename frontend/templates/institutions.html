@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+{%- endblock %}
+{%- block main %}
+      <main class="academic_units">
+        <h2>{{ it.title }}</h2>
+        <p class="add"><a class="button outline confirm small" href="{{ url_for('add_institution') }}" aria-label="{{ _('Add institution') }}">+ {{ _('Add') }}</a></p>
+{%- if it.institutions %}
+        <table class="data_table" id="institutions">
+          <thead>
+            <tr>
+              <th scope="col">{{ _('Name') }}</th>
+              <th scope="col">{{ _('Head') }}</th>
+              <th scope="col" class="units">{{ _('Units') }}</th>
+              <th scope="col" class="section_count">{{ _('Sections') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+{%-   for row in it.institutions %}
+            <tr class="institution">
+              <th scope="row" class="name"><a href="{{ url_for('get_institution', unit_id=row.unit.id) }}">{{ row.unit.full_name() }}</a></th>
+              <td class="head">{{ row.unit.head.fullname if row.unit.head else '' }}</td>
+              <td class="units">{{ row.units }}</td>
+              <td class="section_count">{{ row.sections }}</td>
+            </tr>
+{%-   endfor %}
+          </tbody>
+        </table>
+{%- else %}
+        <p class="empty">{{ _('There are no institutions. Add the ones whose professors offer courses.') }}</p>
+{%- endif %}
+      </main>
+{%- endblock %}

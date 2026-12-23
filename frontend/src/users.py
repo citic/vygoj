@@ -99,7 +99,9 @@ def font_url(font: str) -> str | None:
 MAX_USERNAME_LENGTH = 128
 
 # Roles of the users and their names in the interface, from the lowest to the highest. A user has
-# one or more, e.g. a director who is also an administrator and a student of a course.
+# one or more, e.g. a director who is also an administrator and a student of a course. Directors
+# are the users who head an academic unit, whatever the title of their position, and nobody else
+# (update_directors() of units/academic_unit.py).
 # TODO(EliuAV): directors name professors and assign them courses, administrators do not
 ROLES = {
     'student': lazy_gettext('Student'),

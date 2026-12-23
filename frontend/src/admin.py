@@ -27,6 +27,7 @@ from repos.disk_space import DiskReport
 from repos.git_repo import user_folder
 from repos.professor_repo import ProfessorRepo
 from sso import STATUSES, SsoProvider, UserIdentity
+from units.academic_unit import HEAD_ROLE, AcademicUnit, is_head, lock_units
 from users import (FONTS, LANGUAGES, MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, ROLES,
     USER_STATUSES, User, require_admin, sorted_roles)
 
@@ -40,10 +41,12 @@ MAX_IMPORT_SIZE = 2**20
 MAX_IMPORT_ROWS = 200
 # Columns that a file of users may have, with the values that each one accepts, or the size of its
 # column for texts. username and email are required. A file cannot make administrators, whose
-# passwords must not be easy to guess (manage.py admin): they are named in the form of a user
+# passwords must not be easy to guess (manage.py admin): they are named in the form of a user, nor
+# directors, who head an academic unit (units/academic_unit.py)
 IMPORT_COLUMNS = {
     'username': MAX_USERNAME_LENGTH, 'email': 128, 'fullname': 128,
-    'password': MAX_PASSWORD_LENGTH, 'role': { role for role in ROLES if role != 'admin' },
+    'password': MAX_PASSWORD_LENGTH,
+    'role': { role for role in ROLES if role not in ('admin', HEAD_ROLE) },
     'status': USER_STATUSES, 'language': LANGUAGES, 'font': FONTS,
 }
 
@@ -255,6 +258,10 @@ class UserAdminController:
     def edit_user(user_id: int):
         """ Show the form of the user of the given id, and save it """
         require_admin()
+        if flask.request.method == 'POST':
+            # Another request that makes the user the head of a unit, or stops it, waits, so none
+            # of them stores the roles that the other one changed
+            lock_units()
         db_user = UserAdminController.find_user(user_id)
         form = UserAdminForm(obj=db_user)
         # Administrators keep their own administrator role and status, so they cannot lock
@@ -264,6 +271,11 @@ class UserAdminController:
             form.status.choices = choices([(db_user.status, FORM_STATUSES[db_user.status])])
         else:
             form.status.choices = choices(FORM_STATUSES.items())
+        # The director role comes from the academic units that the user heads, whatever the form
+        # sends. Its checkbox is disabled too
+        form.roles.data = [role for role in form.roles.data if role != HEAD_ROLE]
+        if is_head(db_user.id):
+            form.roles.data.append(HEAD_ROLE)
         if form.validate_on_submit() and UserAdminController.check_form(form, db_user):
             if form.status.data == 'deleted':
                 return UserAdminController.delete(db_user)
@@ -275,6 +287,11 @@ class UserAdminController:
             'form': form,
             'edited_user': db_user,
             'is_self': is_self(db_user),
+            'head_role': HEAD_ROLE,
+            # The academic units that the user heads, which give them the director role
+            'headed_units': db.session.scalars(db.select(AcademicUnit)
+                .where(AcademicUnit.head_id == db_user.id)
+                .order_by(db.func.lower(AcademicUnit.name))).all(),
             'breadcrumbs': [{ 'href': flask.url_for('get_users_admin', **request_params()),
                 'text': gettext('Users') }],
         })
