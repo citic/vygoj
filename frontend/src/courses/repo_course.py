@@ -18,7 +18,8 @@ import vyg
 from content.media_urls import MAX_MEDIA_URL_LENGTH, join_media_url
 from courses.concept_map import LANGUAGE_PATTERN, MAX_LANGUAGES, read_concept_map
 from db import db
-from problems.problem_config import check_defaults, check_entry_fields, entry_label
+from problems.problem_config import (ENTRY_FIELDS, check_defaults, check_entry_fields,
+    entry_label)
 from repos.professor_repo import ProfessorRepo
 from repos.student_repo import NAME_PATTERN
 
@@ -92,12 +93,12 @@ def check_media_url(entry: dict, media_url: str) -> list:
 
 def check_course_defaults(contents: dict) -> list:
     """ Check the fields that the entries of a course of the catalog and of its sections set for
-    the problems inside them (check_defaults() of problems/problem_config.py), the weights of its
-    problems and pages and the status of its problems (check_entry_fields()), and the media_url of
-    all of them (check_media_url()), removing the invalid ones from the entries. Return their
-    warnings as (path, code, parameters), where path has the positions of the entry in the contents
-    of the entries that have it, e.g. (0, 2) for the third entry of the first section of the
-    course """
+    the problems inside them (check_defaults() of problems/problem_config.py), the time unit and
+    duration of the course, the dates of its materials, the weights of its problems and pages, and
+    the status of its problems (check_entry_fields()), and the media_url of all of them
+    (check_media_url()), removing the invalid ones from the entries. Return their warnings as
+    (path, code, parameters), where path has the positions of the entry in the contents of the
+    entries that have it, e.g. (0, 2) for the third entry of the first section of the course """
     warnings = []
     # Walked without recursion, so a deep catalog never runs out of stack. Each entry goes after the
     # one that contains it, with its media_url
@@ -108,10 +109,14 @@ def check_course_defaults(contents: dict) -> list:
             continue
         warnings += [(path, code, params) for code, params in check_media_url(entry, media_url)]
         media_url = entry.get('media_url', media_url)
-        if not path or entry.get('type') in ('section', '_section'):
+        # The type of a disabled material starts with _. The root is a course, whatever it says
+        material_type = str(entry.get('type')).removeprefix('_') if path else 'course'
+        if material_type in ('course', 'section'):
             warnings += [(path, code, params) for code, params in check_defaults(entry)]
-        elif entry.get('type') in ('problem', '_problem', 'page', '_page'):
-            warnings += [(path, code, params) for code, params in check_entry_fields(entry)]
+        if material_type in ENTRY_FIELDS:
+            # The course goes before its materials, so its time_unit is already checked for them
+            warnings += [(path, code, params) for code, params
+                in check_entry_fields(entry, material_type, contents.get('time_unit'))]
         children = entry.get('contents')
         if isinstance(children, list):
             pending += [(path + (index,), child, media_url)

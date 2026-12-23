@@ -30,10 +30,11 @@
         {#- section.js enables the button of the form when its required fields are filled, writes
             the weeks of each duration (data-weeks), pads the section numbers and the campus code
             with zeros, estimates the end and archive dates from the start date and the weeks,
-            remembers the values of the form for the next new section (data-new fills a new one),
-            and asks before Cancel leaves a changed form. The form of a section posts to its page
-            with #settings, so the browser shows that tab again #}
-        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
+            skipping the ones without lessons (data-calendar), remembers the values of the form for
+            the next new section (data-new fills a new one), and asks before Cancel leaves a
+            changed form. The form of a section posts to its page with #settings, so the browser
+            shows that tab again #}
+        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}' data-calendar='{{ it.calendar|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
           {{ it.form.hidden_tag() }}
           <p class="required_note">{{ _('Fields marked with * are required.') }}</p>
           <fieldset class="period">
@@ -48,6 +49,8 @@
                 the duration, so their changes are not lost without asking #}
             <button type="button" class="estimate button neutral small" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">event_repeat</span> {{ _('Estimate the end and archive dates') }}</button>
             {{ macros.form_field(it.form.end_date, _('Optional. End of the lessons: after it there are no more lessons, but students may still solve the final exercises and assignments. Without an end date, the section is available forever.')) }}
+            {#- section.js shows it with the dates of the week while the estimate skips it #}
+            <small class="hint skipped_weeks" hidden>{{ _('The estimate skips Holy Week, which has no lessons:') }} <span class="dates"></span></small>
             {{ macros.form_field(it.form.archive_date, _('Optional. From this date, the course becomes read-only: students cannot do activities or assignments anymore.')) }}
           </fieldset>
           <fieldset class="group">

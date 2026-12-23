@@ -168,6 +168,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     its students (`templates/section_update.html`, `pages/page_changes.py`), which goes back to the
     home page or to the page of the section (`return_to=section`), and the enrollment in open
     sections (from their start date, password limited as logins).
+  - `section_calendar.py`: `SectionCalendar`, the calendar of a section, which turns the `start`
+    and `finish` of the materials of its course (weeks, e.g. `4` or `4 wed`, or days, `time_unit` and `duration` of the
+    course, #214) into dates (`material_dates()`), skipping Holy Week with `SKIP_HOLY_WEEK`, the
+    check of the settings of the calendars, `form_calendar()`, the weeks for the estimate of the
+    end date in the form of a section (`static/js/section/section.js`, which counts them the same
+    way), and `today()`, the current date in `TIME_ZONE`: use it instead of
+    `datetime.date.today()` with the dates of the sections (see "Dates of the contents" in
+    `design/readme.adoc`).
   - `section_progress.py`: `section_progress()`, the progress of the students of a section that
     the Exercises, Concepts, and Others tabs of its page show: the units and graded materials of
     the version of the course of the section, numbered as the course page (`graded_contents()`),

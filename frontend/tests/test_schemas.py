@@ -21,8 +21,8 @@ from courses import concept_map
 from courses.course_config import include_path
 from courses.repo_course import check_course_defaults, parse_courses
 from problems.integer_ranges import MAX_LENGTH, IntegerRanges
-from problems.problem_config import (DIFFICULTIES, MAX_DESCRIPTION_LENGTH, MAX_INFO_ITEMS,
-    MAX_INFO_TEXT_LENGTH, MAX_WEIGHT, PROBLEM_FIELDS, TEST_FIELDS)
+from problems.problem_config import (DIFFICULTIES, ENTRY_FIELDS, MAX_DESCRIPTION_LENGTH,
+    MAX_INFO_ITEMS, MAX_INFO_TEXT_LENGTH, MAX_WEIGHT, PROBLEM_FIELDS, TEST_FIELDS)
 from repos.student_repo import NAME_PATTERN
 
 ROOT_FOLDER = os.path.dirname(os.path.dirname(conftest.SOURCE_FOLDER))
@@ -322,12 +322,12 @@ VALID_COURSES = [
         'hist': '23b', 'dest': '2.1_objects', 'given': ['analysis', 'data'], 'todo': 'Add tests' },
         { 'type': 'problem', 'folder': 'max', 'role': 'exam', 'hist': ['23b', '24a'],
         'notes': ['Solved in class'], 'todo': ['Review', 'Translate'] }, todo='Review'),
-    course_with({ 'type': 'section', 'folder': 'week1', 'start': 1, 'finish': '2027-03-15',
+    course_with({ 'type': 'section', 'folder': 'week1', 'start': 1, 'finish': '1 wed',
         'overdue_policy': 'half', 'notes': ['First week'], 'contents': [
             { 'type': 'problem', 'folder': 'sum', 'weight': 2, 'status': 'draft',
                 'max_duration': 2.0, 'tools': 'asan lint', 'max_solution_tests': 0 },
             { 'type': 'page', 'file': 'intro.adoc', 'start': 2, 'weight': 0.5,
-                'description': 'Week 2' }] }),
+                'description': 'Week 2' }] }, time_unit='week', duration=16),
     course_with({ 'type': 'section', 'folder': 'week1', 'media_url': 'week1', 'contents': [
         { 'type': 'page', 'file': 'intro.adoc', 'media_url': '../intro/' },
         { 'type': 'problem', 'folder': 'sum', 'media_url': 'https://a.example.org' }] },
@@ -370,6 +370,8 @@ def test_valid_courses(course):
     course_with({ 'type': 'page', 'name': 'intro' }),
     course_with({ 'type': 'page', 'file': 'intro.adoc', 'max_duration': 2.0 }),
     course_with({ 'type': 'page', 'file': 'intro.adoc', 'concepts': 'stdin' }),
+    course_with({ 'type': 'section', 'folder': 'week1', 'time_unit': 'day' }),
+    course_with(start=1),
     course_with(media_url='progra1'),
     course_with(media_url='http://media.example.edu/'),
     course_with({ 'type': 'section', 'folder': 'week1', 'media_url': '' }),
@@ -410,6 +412,31 @@ def test_media_urls(media_url):
             media_url='https://a.example.edu')
     accepted = not check_course_defaults(in_course(media_url))
     assert COURSE_VALIDATOR.is_valid(in_course(media_url)) == accepted
+
+# Times of a course, valid and not valid
+TIMES = (1, 1000, '1 mon', '10 tue', '4 wed', '16 thu', '999 fri', '1000 sat', '2 sun', 0, -1, 4.5,
+    1001, '4', '0 wed', '04 wed', '1001 wed', '4.5 wed', '4 Wed', '4 wednesday', '4  wed', '4wed',
+    ' 4 wed', '4 wed ', '\u0664 wed', 'wed', '2027-03-15', '', None, True, [4], { 'week': 4 })
+
+@pytest.mark.parametrize('material_type', ['course', 'section', 'problem', 'page'])
+@pytest.mark.parametrize('field, values', [
+    ('start', TIMES), ('finish', TIMES),
+    ('duration', (1, 16, 1000, 0, 7.5, 1001, '16', '4 wed', 'semester', None, True)),
+    ('time_unit', ('week', 'day', 'month', 'Week', '', None, 7, ['week'])),
+    ('overdue_policy', ('hidden', 'disabled', 'half', 'closed', '', None, False))])
+def test_dates(material_type, field, values):
+    """ The schema and the judge accept the same dates in the entries of the catalog, and the
+    schema has them in the same materials as the judge """
+    properties = (COURSE_SCHEMA if material_type == 'course'
+        else COURSE_SCHEMA['$defs'][material_type])['properties']
+    assert (field in properties) == (field in ENTRY_FIELDS[material_type])
+    path = { 'file': 'sum.adoc' } if material_type == 'page' else { 'folder': 'sum' }
+    for value in values if field in properties else ():
+        course = (course_with(**{ field: value }) if material_type == 'course'
+            else course_with({ 'type': material_type, **path, field: value }))
+        valid = COURSE_VALIDATOR.is_valid(course)
+        # It removes the values that are not valid from the course
+        assert valid == (not check_course_defaults(course)), value
 
 @pytest.mark.parametrize('catalog', [
     {},

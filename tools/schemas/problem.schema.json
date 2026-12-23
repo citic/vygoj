@@ -92,23 +92,11 @@
         }
       ]
     },
-    "start": {
-      "description": "Date when the problem opens: a date, or a number of weeks from the start of the section. Checked, but not applied yet (citic/vygoj#47).",
-      "type": ["string", "number"]
-    },
-    "finish": {
-      "description": "Date when the problem closes: a date, or a number of weeks from the start of the section. Checked, but not applied yet (citic/vygoj#47).",
-      "type": ["string", "number"]
-    },
     "weight": {
       "description": "Weight of the problem among the problems and pages of the course, in the grade of its exercises: its points by default, 0 to leave it out. It replaces the one of its entry in the catalog.",
       "type": "number",
       "minimum": 0,
       "maximum": 1000
-    },
-    "overdue_policy": {
-      "description": "What happens to the problem after its finish date: hidden, disabled (the default), or half of its points. Checked, but not applied yet (citic/vygoj#47).",
-      "enum": ["hidden", "disabled", "half"]
     },
     "tests": {
       "description": "A list of complete test cases, which replace the files of the tests folder, or an object with fields of those files: 'default' for all of them, and the numbers of test cases as integer ranges for their own, e.g. \"004\" for input004.txt, or \"2,4,10:15,20:\". Keys apply in the order of the file, so the last one that has a test case wins.",

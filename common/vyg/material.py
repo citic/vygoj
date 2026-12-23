@@ -47,17 +47,21 @@ class Material(abstract): # pylint: disable=too-many-instance-attributes
         self.name = json_dict.get('name', self.default_name(json_dict))
         # A human readable title, such as 'Programming I', 'Hello world'
         self.title = json_dict.get('title', '')
-        # Relative date when the material is enabled to students access it. Use relative dates in
-        # repository, because they are recommendations. Absolute dates are override by course
-        # offerings in the database. A real value means weeks. An empty value means "always enabled"
-        self.start = json_dict.get('start', '')
-        # Date when the material is overdue, empty means "never overdue". Same rules than start
-        self.finish = json_dict.get('finish', '')
-        # Action policy when a material is overdue: 'hidden', 'disabled', 'half'
-        # 'hidden' means the material is not shown to students at all
-        # 'disabled' means it is shown but read-only,
-        # 'half' means students can solve the material but get half of the points
-        self.overdue_policy = json_dict.get('overdue_policy', 'disabled')
+        # When the material opens and closes to the students, as the number of a time unit of the
+        # course (Course.time_unit), e.g. 4 for the whole week 4, or a week with a weekday, e.g.
+        # '4 wed', or None to take the one of the parent. It opens at the beginning of its start,
+        # and closes at the end of its finish. They are relative because a course is offered many
+        # times: the frontend finds the dates of each section with its calendar
+        # (frontend/src/courses/section_calendar.py). Private, so they are not serialized: clients
+        # get dates, not these times
+        self._start = json_dict.get('start')
+        self._finish = json_dict.get('finish')
+        # What happens to the material after it closes, inherited from the parent:
+        # 'hidden' means that students cannot open it anymore
+        # 'disabled' means that it is shown but read-only
+        # 'half' means that students can still solve it, for half of the points
+        self._overdue_policy = (json_dict.get('overdue_policy')
+            or (parent.get_overdue_policy() if parent else 'disabled'))
         # Allowed programming languages, e.g. ['C', 'C++']. vygoj.json may write them by their
         # extension or name in any case ('cpp', 'python'). It is written by hand, so values that are
         # not the name or extension of a language of VygOJ are ignored. Materials without languages
@@ -156,6 +160,26 @@ class Material(abstract): # pylint: disable=too-many-instance-attributes
         """ Returns the address of the folder of a media server with the media files of the content
         that are not in the repo, e.g. 'https://media.example.edu/progra1/', or '' without it """
         return self._media_url
+
+    def get_start(self) -> int | str | None:
+        """ Returns the time unit of the course when the material opens, e.g. 4 or '4 wed': its own
+        one, or else the one of the nearest material that contains it, or None if it is always
+        open """
+        if self._start is not None:
+            return self._start
+        return self._parent.get_start() if self._parent else None
+
+    def get_finish(self) -> int | str | None:
+        """ Returns the time unit of the course when the material closes, as get_start(), or None
+        if it never closes """
+        if self._finish is not None:
+            return self._finish
+        return self._parent.get_finish() if self._parent else None
+
+    def get_overdue_policy(self) -> str:
+        """ Returns what happens to the material after it closes: 'hidden', 'disabled', or
+        'half' """
+        return self._overdue_policy
 
     def get_course(self) -> 'Material':
         """ Returns the course that contains this material, or None if it is not in a course.

@@ -268,7 +268,6 @@ KIND_TEXTS = {
     # MAX_ATTEMPTS of pages/question_reader.py
     'attempts': lazy_gettext('an integer from 1 to 10'),
     'count': lazy_gettext('an integer from 0'),
-    'date': lazy_gettext('a text or a number of weeks'),
     'default_tests': lazy_gettext('an object with the fields of the test cases of its problems in '
         'default, e.g. {"default": {"points": 10}}'),
     # DATE_PATTERN of problems/problem_config.py
@@ -312,6 +311,10 @@ KIND_TEXTS = {
     'text': lazy_gettext('a text'),
     'texts': lazy_gettext('a list of texts'),
     'threads': lazy_gettext('an integer or "stdin"'),
+    # MAX_TIME of problems/problem_config.py
+    'time': lazy_gettext('a week from 1 to 1000, alone or with a weekday, e.g. 4 or "4 wed"'),
+    'time_unit': lazy_gettext('"week" or "day"'),
+    'unit': lazy_gettext('an integer from 1 to 1000'),
     # MAX_WEIGHT of problems/problem_config.py
     'weight': lazy_gettext('a number from 0 to 1000'),
     'words': lazy_gettext('a text or a list of texts'),
@@ -319,7 +322,7 @@ KIND_TEXTS = {
 
 # Warnings of the entries of a course and of its sections about the fields that their pages take,
 # not only their problems
-PAGE_CATALOG_WARNINGS = ('invalid_media_url', 'relative_media_url')
+PAGE_CATALOG_WARNINGS = ('invalid_entry_field', 'invalid_media_url', 'relative_media_url')
 
 def add_catalog_warnings(material: vyg.Material, codes: tuple = tuple(WARNING_TEXTS)):
     """ Add to the problem or page the warnings of the given codes of the entries of its course and

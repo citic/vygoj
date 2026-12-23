@@ -1,7 +1,8 @@
 // Form of a section of a course (section.html): enables its button when the required fields are
 // filled, suggests the weeks of each duration, pads the section numbers (003 005 006) and the
-// campus code (05) with zeros, estimates the end and archive dates, remembers its values for the
-// next new section, and asks before Cancel leaves it changed. The server checks every field again
+// campus code (05) with zeros, estimates the end and archive dates, skipping the weeks without
+// lessons, remembers its values for the next new section, and asks before Cancel leaves it
+// changed. The server checks every field again
 
 // Key of localStorage with the values of the last section saved in this browser
 const STORAGE_KEY = 'section:values';
@@ -30,6 +31,13 @@ class SectionFormManager {
 
   // Weeks of each duration, as {duration: weeks}, Object
   weeks;
+
+  // The first weekday of the weeks, 0 for Sunday, and the first days of the weeks without lessons,
+  // from the earliest one, as { first_weekday: number, skipped_weeks: string[] }
+  calendar;
+
+  // Hint with the weeks that the estimate of the end date skips, HTMLElement
+  skippedHint;
 
   // Fields of the dates, the duration, its weeks, and the section numbers, HTMLInputElement and
   // HTMLSelectElement
@@ -75,6 +83,8 @@ class SectionFormManager {
   constructor(form) {
     this.form = form;
     this.weeks = JSON.parse(form.dataset.weeks);
+    this.calendar = JSON.parse(form.dataset.calendar);
+    this.skippedHint = form.querySelector('.skipped_weeks');
     this.start = form.elements.start_date;
     this.end = form.elements.end_date;
     this.archive = form.elements.archive_date;
@@ -90,6 +100,7 @@ class SectionFormManager {
     }
     this.weeksField.disabled = !this.weeks[this.duration.value];
     this.customDates = this.hasCustomDates();
+    this.showSkippedWeeks();
     this.initialValues = this.currentValues();
     this.addListeners();
     this.setupPassword();
@@ -156,11 +167,13 @@ class SectionFormManager {
     [this.end, this.archive].forEach((field) => {
       field.addEventListener('input', () => {
         this.customDates = true;
+        this.showSkippedWeeks();
       });
     });
     this.estimateButton.addEventListener('click', () => {
       this.customDates = false;
       this.applyEstimate();
+      this.showSkippedWeeks();
     });
     this.form.addEventListener('submit', () => this.rememberValues());
     const cancel = this.form.querySelector('.cancel');
@@ -215,22 +228,35 @@ class SectionFormManager {
     } else {
       this.applyEstimate();
     }
+    this.showSkippedWeeks();
   }
 
   /**
-   * Return the end and archive dates estimated from the start date and the weeks (the archive
-   * date after twice them), or null without start date or weeks (e.g. indefinite)
-   * @returns {{end: string, archive: string}|null}
+   * Return the end and archive dates estimated from the start date and the weeks: the last day of
+   * the last week, counting the one of the start date as the first one, and without counting the
+   * weeks without lessons, whose first days are returned too, and the archive date after twice the
+   * weeks. SectionCalendar of src/courses/section_calendar.py counts the weeks of the section the
+   * same way. Return null without start date or weeks (e.g. indefinite)
+   * @returns {{end: string, archive: string, skipped: string[]}|null}
    */
   estimate() {
     const weeks = Number.parseInt(this.weeksField.value, 10);
     if (!this.start.value || this.weeksField.disabled || !(weeks > 0)) {
       return null;
     }
-    return {
-      end: addDays(this.start.value, weeks * 7),
-      archive: addDays(this.start.value, weeks * 14),
-    };
+    const weekday = new Date(`${this.start.value}T00:00:00Z`).getUTCDay();
+    const first = addDays(this.start.value, -((weekday - this.calendar.first_weekday + 7) % 7));
+    let end = addDays(first, weeks * 7 - 1);
+    const skipped = [];
+    // Each skipped week moves the end one week later, where it may find another one. Dates in ISO
+    // format sort as texts
+    this.calendar.skipped_weeks.forEach((week) => {
+      if (week >= first && week <= end) {
+        skipped.push(week);
+        end = addDays(end, 7);
+      }
+    });
+    return { end, archive: addDays(this.start.value, weeks * 14), skipped };
   }
 
   // Write the estimated dates, or empty them if there is no estimate
@@ -240,6 +266,15 @@ class SectionFormManager {
     this.archive.value = dates ? dates.archive : '';
     this.estimateButton.hidden = true;
     this.updateSaveButton();
+  }
+
+  // Show the weeks that the end date skips, while it is the estimated one
+  showSkippedWeeks() {
+    const dates = this.estimate();
+    const skipped = dates && this.end.value === dates.end ? dates.skipped : [];
+    this.skippedHint.hidden = skipped.length === 0;
+    this.skippedHint.querySelector('.dates').textContent = skipped
+      .map((week) => `${week} – ${addDays(week, 6)}`).join(', ');
   }
 
   /**

@@ -20,6 +20,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from db import db, is_id
 from courses.assessment_scheme import AssessmentScheme
 from courses.repo_course import RepoCourse, now
+from courses.section_calendar import today
 from repos.professor_repo import ProfessorRepo
 
 # Durations of the sections, from the shortest, as {value: name}
@@ -181,10 +182,10 @@ class CourseSection(db.Model):
     def open_condition():
         """ Return the SQL condition of the sections where users may enroll themselves: with
         self-enrollment, before their end date and archive date, if any """
-        today = datetime.date.today()
+        date = today()
         return db.and_(CourseSection.self_enroll.is_(True),
-            db.or_(CourseSection.end_date.is_(None), CourseSection.end_date >= today),
-            db.or_(CourseSection.archive_date.is_(None), CourseSection.archive_date > today))
+            db.or_(CourseSection.end_date.is_(None), CourseSection.end_date >= date),
+            db.or_(CourseSection.archive_date.is_(None), CourseSection.archive_date > date))
 
     @staticmethod
     def of_student(course_id: int, user_id: int) -> 'CourseSection | None':
@@ -227,13 +228,13 @@ class CourseSection(db.Model):
 
     def is_open(self) -> bool:
         """ True if users may enroll themselves in the section now (see open_condition()) """
-        today = datetime.date.today()
-        return bool(self.self_enroll and (self.end_date is None or self.end_date >= today)
-            and (self.archive_date is None or self.archive_date > today))
+        date = today()
+        return bool(self.self_enroll and (self.end_date is None or self.end_date >= date)
+            and (self.archive_date is None or self.archive_date > date))
 
     def has_started(self) -> bool:
         """ True if the start date of the section, if any, has come, so users may enroll """
-        return self.start_date is None or self.start_date <= datetime.date.today()
+        return self.start_date is None or self.start_date <= today()
 
     def place(self) -> str:
         """ Return the institution and campus of the section, e.g. 'UCR, Sede Rodrigo Facio' """

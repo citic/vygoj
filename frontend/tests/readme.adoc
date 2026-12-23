@@ -198,6 +198,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_drafts.py`
 | Problems with `status: draft` in their configuration file or in the catalog (#209): the contents of the course and the links between materials for a student, the professor, and an administrator, every route of a draft for a student, its points, weight, and grades, the review of a student, the message of the sections that take a version with drafts, and invalid values. It uses the helpers of `test_courses.py` and `test_problems.py`.
 
+| `test_section_calendar.py`
+| The calendar of a section (#214): the dates of the weeks, weekdays, and days of the catalog, the weeks planned for a course in shorter and longer sections, Holy Week, the first weekday, and the time zone, the dates that materials take from the sections that contain them, and the ones that are not valid.
+
 | `test_grades.py`
 | The grade of each run: the points of the passed test cases of the problem and of the test cases that it requires of the user, and the grade that the problem page shows next to the Run button. It uses the helpers of runs of `test_problems.py`.
 

@@ -470,6 +470,7 @@ def test_offer_sections(teaching, course_repo, log_events):
 @pytest.mark.parametrize('fields', [{ 'weeks': '' }, { 'weeks': '61' }, { 'weeks': 'x' },
     { 'year': '1999' }, { 'year': '2101' }, { 'term': 'IV' }, { 'duration': 'forever' },
     { 'end_date': '2026-08-01' }, { 'archive_date': '2026-11-01' }, { 'start_date': '2026-02-30' },
+    { 'start_date': '0026-08-10' }, { 'end_date': '2126-11-28' }, { 'archive_date': '9999-12-31' },
     { 'self_enroll': '' }, { 'number': '0' }, { 'number': '1000' }, { 'number': '1 1' },
     { 'number': 'abc' }, { 'number': '' }, { 'number': ' '.join(map(str, range(1, 22))) },
     { 'campus_code': '100' }, { 'campus_code': 'ab' }, { 'campus_code': '-1' },

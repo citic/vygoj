@@ -55,6 +55,12 @@ class Course(Resource):
         # the locales of its entry (frontend/src/courses/repo_course.py). Empty without them. The
         # programming languages of its problems are its languages
         self.locales = []
+        # The unit of the start and finish of the materials, 'week' or 'day', and how many of them
+        # the course was planned for, e.g. 16 weeks, or None. The frontend checks them before, and
+        # fits the units planned to the weeks of each section
+        # (frontend/src/courses/section_calendar.py)
+        self.time_unit = json_dict.get('time_unit', 'week')
+        self.duration = json_dict.get('duration')
         # Courses may have an allusive image for helping users to identify it. Courses without it
         # show the gavel of VygOJ. vygoj.json is written by hand, so values that are not texts are
         # ignored

@@ -20,6 +20,8 @@ from test_page_questions import FIELDS, QUIZ, commit_page
 from test_problem_defaults import weighted_catalog
 from browser.helpers import log_in, wait_for
 from courses.course_section import CourseSection
+from courses.repo_course import parse_courses
+from courses.section_calendar import SectionCalendar
 from db import db
 from repos.student_repo import StudentRepo
 from user_sessions import UserSession
@@ -547,7 +549,9 @@ def test_section_form(page: Page, professor, course_repo):
     page.fill('#start_date', '2026-08-10')
     page.locator('#start_date').dispatch_event('change')
     start = datetime.date(2026, 8, 10)
-    expect(page.locator('#end_date')).to_have_value(str(start + datetime.timedelta(weeks=12)))
+    # The Saturday of the week 12, counting the week of the start date, a Monday
+    expect(page.locator('#end_date')).to_have_value('2026-10-31')
+    expect(page.locator('.skipped_weeks')).to_be_hidden()
     expect(page.locator('#archive_date')).to_have_value(str(start + datetime.timedelta(weeks=24)))
     page.fill('#number', '3 5')
     page.locator('#number').blur()
@@ -566,6 +570,33 @@ def test_section_form(page: Page, professor, course_repo):
     page.goto('/course/CI0112/section/new')
     expect(page.locator('#number')).to_have_value('006')
     expect(page.locator('#duration')).to_have_value('quarter')
+
+def test_section_form_skips_holy_week(page: Page, professor, course_repo, monkeypatch):
+    """ With SKIP_HOLY_WEEK, the end date that the form estimates skips Holy Week, and the form
+    tells it, until the professor writes another end date. The calendar of a section counts the
+    same weeks """
+    monkeypatch.setitem(app.config, 'SKIP_HOLY_WEEK', True)
+    assert course_repo
+    log_in(page, professor)
+    page.goto('/course/CI0112/section/new')
+    page.fill('#weeks', '16')
+    page.fill('#start_date', '2027-03-08')
+    page.locator('#start_date').dispatch_event('change')
+    end, skipped = page.locator('#end_date'), page.locator('.skipped_weeks')
+    expect(end).to_have_value('2027-07-03')
+    expect(skipped).to_have_text(re.compile('skips Holy Week.* 2027-03-21 – 2027-03-27$'))
+    expect(skipped).to_be_visible()
+    course = parse_courses({ 'course': support.SAMPLE_CATALOG['progra1'] }, '/repo')[0]['CI0112']
+    with app.app_context():
+        calendar = SectionCalendar(datetime.date(2027, 3, 8), None, course)
+        assert calendar.teaching_weeks(datetime.date.fromisoformat(end.input_value())) == 16
+    end.fill('2027-06-30')
+    expect(skipped).to_be_hidden()
+    page.fill('#start_date', '2027-08-09')
+    page.locator('#start_date').dispatch_event('change')
+    page.locator('#section_form .estimate').click()
+    expect(end).to_have_value('2027-11-27')
+    expect(skipped).to_be_hidden()
 
 def taught_section(student, make_user) -> int:
     """ Add a section of the sample course with two students and their grades: ann has 57.5 in sum

@@ -32,6 +32,9 @@ msgstr "\"hidden\", \"disabled\" o \"half\""
 msgid "\"none\" or \"lines\""
 msgstr "\"none\" o \"lines\""
 
+msgid "\"week\" or \"day\""
+msgstr "\"week\" o \"day\""
+
 #, python-format
 msgid "%(browser)s on %(system)s"
 msgstr "%(browser)s en %(system)s"
@@ -3163,6 +3166,9 @@ msgstr ""
 "La entrada de la página en el archivo de configuración del curso no tiene"
 " archivo, así que la página está vacía"
 
+msgid "The estimate skips Holy Week, which has no lessons:"
+msgstr "La estimación se salta la Semana Santa, que no tiene lecciones:"
+
 #, python-format
 msgid ""
 "The file %(file)s of the initial code of %(language)s has more than "
@@ -4101,6 +4107,10 @@ msgstr "Escriba un texto de hasta %(count)s caracteres en cada campo de texto."
 msgid "Write a valid email, or leave it empty"
 msgstr "Escriba un correo válido, o déjelo vacío"
 
+#, python-format
+msgid "Write a year from %(first)s to %(last)s."
+msgstr "Escriba un año de %(first)s a %(last)s."
+
 msgid "Write an https:// URL"
 msgstr "Escriba un URL https://"
 
@@ -4377,9 +4387,6 @@ msgstr "un texto de hasta 500 caracteres"
 msgid "a text or a list of texts"
 msgstr "un texto o una lista de textos"
 
-msgid "a text or a number of weeks"
-msgstr "un texto o un número de semanas"
-
 #, python-brace-format
 msgid ""
 "a text, or one per language, e.g. {es: Ciclo, en: Loop}, of up to 200 "
@@ -4390,6 +4397,9 @@ msgstr ""
 
 msgid "a time such as \"1h 30m 0s\""
 msgstr "un tiempo como \"1h 30m 0s\""
+
+msgid "a week from 1 to 1000, alone or with a weekday, e.g. 4 or \"4 wed\""
+msgstr "una semana de 1 a 1000, sola o con un día de la semana, p. ej. 4 o \"4 wed\""
 
 msgid "an error occurred, try again later"
 msgstr "ocurrió un error, intente de nuevo más tarde"
@@ -4412,6 +4422,9 @@ msgstr "un entero desde 1"
 
 msgid "an integer from 1 to 10"
 msgstr "un entero de 1 a 10"
+
+msgid "an integer from 1 to 1000"
+msgstr "un entero de 1 a 1000"
 
 msgid "an integer or \"stdin\""
 msgstr "un entero o \"stdin\""
@@ -5496,4 +5509,7 @@ msgstr ""
 #~ " otro esquema. Los cambios se aplican"
 #~ " de inmediato a todas las "
 #~ "calificaciones del grupo."
+
+#~ msgid "a text or a number of weeks"
+#~ msgstr "un texto o un número de semanas"
 

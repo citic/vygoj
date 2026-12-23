@@ -56,6 +56,17 @@ REPO_ORIGIN_HOSTS = ['github.com', 'gitlab.com', 'ssh.bitbucket.org', 'git.ucr.a
 # the start reports this setting as an error, and paths are not valid URLs. Empty, no professor
 # repo is a local folder
 REPO_LOCAL_ORIGINS = []
+# Dates of the sections of courses, which turn the weeks when their contents open and close (start
+# and finish of the configuration file of the course) into dates. The time zone of those dates, e.g.
+# 'America/Costa_Rica' (a name of the tz database, which the server must have): contents open at
+# 00:00 and close at 23:59 there. Empty is the time zone of the server
+TIME_ZONE = ''
+# The weekday when weeks start: 'monday', ..., 'saturday', or 'sunday'. With 'sunday', the contents
+# of a week close on Saturday
+FIRST_WEEKDAY = 'sunday'
+# Whether the sections have no lessons in Holy Week, the week of the Good Friday (Easter of the
+# Gregorian calendar), so their dates skip it, as if that week did not exist
+SKIP_HOLY_WEEK = False
 # Currencies of the cost of the sections of courses, as ISO 4217 codes, the first one by default.
 # Payments are not implemented yet
 SECTION_CURRENCIES = ['USD', 'CRC', 'EUR']

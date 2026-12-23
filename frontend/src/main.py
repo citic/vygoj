@@ -19,6 +19,7 @@ from content.media_urls import check_config as check_media_config, csp_sources
 from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES
 from courses.material_points import grade_level
+from courses.section_calendar import check_config as check_calendar_config
 from courses.section_controller import SectionController
 from courses.section_student import SectionStudentController
 from courses.student_review import ReviewController
@@ -164,6 +165,8 @@ Limits.check_config(app.config)
 check_repo_config(app.config)
 # Invalid limits of the runs of users would fail every run, or let users take the backends
 check_runs_config(app.config)
+# Invalid settings of the calendars would fail the pages with the dates of the sections
+check_calendar_config(app.config)
 # Invalid durations of the sessions would end them at once, or never. The cookie of a trusted
 # session lasts as long as it may go without use (user_sessions.py), and the others end with the
 # browser. Flask also refuses the cookies signed before that time

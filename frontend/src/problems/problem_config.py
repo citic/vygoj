@@ -39,6 +39,8 @@ MAX_DESCRIPTION_LENGTH = 500
 # as the date and duration of tools/schemas/problem.schema.json
 DATE_PATTERN = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
 DURATION_PATTERN = re.compile(r'[0-9]{1,4}h [0-5]?[0-9]m [0-5]?[0-9]s')
+# A week of a course with a weekday, e.g. '4 wed', as the time of tools/schemas/course.schema.json
+WEEKDAY_PATTERN = re.compile(r'(?:[1-9][0-9]{0,2}|1000) (?:mon|tue|wed|thu|fri|sat|sun)')
 # Difficulties of the test cases, from the easiest
 DIFFICULTIES = ('easy', 'medium', 'hard')
 
@@ -173,9 +175,20 @@ def _threads(value):
     Raise ValueError otherwise """
     return value if value == 'stdin' else _integer(value)
 
-def _date(value):
-    """ Return the value if it is a string or a number (weeks). Raise ValueError otherwise """
-    return value if isinstance(value, str) else _number(value)
+def _unit(value):
+    """ Return the value if it is the number of a time unit of a course, an integer from 1 (the
+    first week or day) to MAX_TIME. Raise ValueError otherwise """
+    if not 1 <= _integer(value) <= MAX_TIME:
+        raise ValueError(value)
+    return value
+
+def _time(value):
+    """ Return the value if it is a week of a course, alone or with a weekday, e.g. 4 or '4 wed'.
+    Raise ValueError otherwise. It has no fractions: 4 names the whole week, so 4.5 would look
+    later than 4, though the middle of a week is before its end """
+    if isinstance(value, str) and WEEKDAY_PATTERN.fullmatch(value):
+        return value
+    return _unit(value)
 
 def _choice(*options):
     """ Return a function that returns its value if it is one of the options """
@@ -201,10 +214,7 @@ PROBLEM_FIELDS = {
     'max_total_duration': ('number', _number),
     'max_output_size': ('number', _number),
     'tools': ('words', _words),
-    'start': ('date', _date),
-    'finish': ('date', _date),
     'weight': ('weight', check_weight),
-    'overdue_policy': ('overdue_policy', _choice('hidden', 'disabled', 'half')),
     # Test cases that students write (ProblemLoader.choose_solution_tests())
     'min_solution_tests': ('count', _count),
     'max_solution_tests': ('count', _count),
@@ -219,9 +229,24 @@ PROBLEM_FIELDS = {
     'status': ('status', _choice(vyg.DRAFT)),
 }
 
-# Fields of the entries of problems and pages in the catalog that check_entry_fields() checks, by
-# the type of the entry
-ENTRY_FIELDS = { 'problem': ('weight', 'status'), 'page': ('weight',) }
+# Fields of the dates of the materials of a course, which only their entries in the catalog set, as
+# PROBLEM_FIELDS: several courses may have a problem, each one in its own week
+DATE_FIELDS = {
+    'start': ('time', _time),
+    'finish': ('time', _time),
+    'overdue_policy': ('overdue_policy', _choice('hidden', 'disabled', 'half')),
+}
+# The ones that change in a course whose time_unit is the day, which has no weekdays
+DAY_FIELDS = { 'start': ('unit', _unit), 'finish': ('unit', _unit) }
+
+# Fields of the entries of the catalog that check_entry_fields() checks, by the type of the entry
+ENTRY_FIELDS = {
+    'course': { 'time_unit': ('time_unit', _choice('week', 'day')), 'duration': ('unit', _unit) },
+    'section': DATE_FIELDS,
+    'problem': { **DATE_FIELDS, **{ field: PROBLEM_FIELDS[field]
+        for field in ('weight', 'status') } },
+    'page': { **DATE_FIELDS, 'weight': PROBLEM_FIELDS['weight'] },
+}
 
 # Fields of a test case that the configuration file may set, as PROBLEM_FIELDS
 TEST_FIELDS = {
@@ -254,8 +279,11 @@ SOLUTION_TEST_FIELDS = { 'min_solution_tests': 0, 'max_solution_tests': None,
 # in the grade of its concepts
 MAX_WEIGHT = 1000
 
-# Fields that the course sets: the folder of a problem cannot change its name, place, or type
-FIXED_FIELDS = ('type', 'folder', 'name', 'contents')
+# Largest number of a time unit of a course, a week or a day, as in WEEKDAY_PATTERN
+MAX_TIME = 1000
+
+# Fields that the course sets: the folder of a problem cannot change its name, place, type, or dates
+FIXED_FIELDS = ('type', 'folder', 'name', 'contents', *DATE_FIELDS)
 
 # Key of tests with the fields of all the test cases of the files of the tests folder
 DEFAULT_TEST = 'default'
@@ -269,17 +297,22 @@ def entry_label(entry: dict) -> str:
             return value[:MAX_INFO_TEXT_LENGTH]
     return ''
 
-def check_entry_fields(entry: dict) -> list:
-    """ Check the fields of ENTRY_FIELDS of the entry of a problem or page in the catalog, and
-    remove the ones that are not valid. Return their warnings as (code, parameters): one per field
-    at most """
+def check_entry_fields(entry: dict, material_type: str, time_unit: str | None) -> list:
+    """ Check the fields of ENTRY_FIELDS of the entry of a material of the given type in the
+    catalog, whose course has the given time_unit, or None for the default one, and remove the ones
+    that are not valid. Return their warnings as (code, parameters): one per field at most """
     warnings = []
-    # The type of a disabled material starts with _
-    for field in ENTRY_FIELDS[entry['type'].removeprefix('_')]:
-        if field in entry and not is_valid(field, entry[field]):
+    for field, (kind, check) in ENTRY_FIELDS[material_type].items():
+        if field not in entry:
+            continue
+        if time_unit == 'day':
+            kind, check = DAY_FIELDS.get(field, (kind, check))
+        try:
+            check(entry[field])
+        except ValueError:
             del entry[field]
             warnings.append(('invalid_entry_field', {'material': entry_label(entry),
-                'field': field, 'kind': PROBLEM_FIELDS[field][0]}))
+                'field': field, 'kind': kind}))
     return warnings
 
 def check_defaults(entry: dict) -> list:

@@ -30,6 +30,7 @@ from courses.rubric_form import rubric_key, scale_key
 from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
 from courses.course_controller import CourseController
 from courses.repo_course import MAX_REPORTED_NAMES, RepoCourse
+from courses.section_calendar import form_calendar
 from courses.section_grade import default_weights
 from courses.section_progress import section_progress
 from db import db
@@ -205,6 +206,13 @@ class SectionForm(flask_wtf.FlaskForm):
             valid = False
         if not self.number.errors and not self.check_numbers():
             valid = False
+        # Dates of other centuries are typing errors, and the calendar of the section has no years
+        # to count its weeks
+        for field in (self.start_date, self.end_date, self.archive_date):
+            if field.data and not MIN_YEAR <= field.data.year <= MAX_YEAR:
+                field.errors.append(gettext('Write a year from %(first)s to %(last)s.',
+                    first=MIN_YEAR, last=MAX_YEAR))
+                valid = False
         start, end = self.start_date.data, self.end_date.data
         if start and end and end < start:
             self.end_date.errors.append(gettext('The end date must not be before the start date.'))
@@ -654,8 +662,10 @@ class SectionController:
             'course': repo_course,
             'section': section,
             'section_code': section_code(section) if section else None,
-            # Weeks of each duration, so section.js estimates the end and archive dates
+            # Weeks of each duration, and the weeks without lessons, so section.js estimates the end
+            # and archive dates
             'weeks': DURATION_WEEKS,
+            'calendar': form_calendar(MIN_YEAR, MAX_YEAR),
             # The tables of the exercises and the concepts of the version of the course of the
             # section with the grades of its students (section_progress.py), None if that version
             # cannot be loaded
