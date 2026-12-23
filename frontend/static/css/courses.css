@@ -1754,7 +1754,7 @@
     }
   }
 
-  & td.deadline time {
+  & td.deadline :is(time, .time_left) {
     white-space: nowrap;
   }
 
@@ -1776,7 +1776,7 @@
       opacity: 1;
     }
 
-    &:hover time {
+    &:hover :is(time, .time_left) {
       text-decoration: underline;
     }
 
@@ -1835,7 +1835,7 @@
   }
 
   /* The title of the deadlines wraps, so their column is as wide as the dates. It switches between
-     the dates of a section and the plan of the course (data-dates) */
+     the dates of a section, the plan of the course, and the time left (data-dates) */
   & th.deadline {
     white-space: normal;
     overflow-wrap: normal;
@@ -1852,13 +1852,18 @@
   }
 
   /* The parts of the dates that leave their room to the contents (course.js), but not the time of a
-     deadline that is not at the end of its day. The shortest ones have no lock either: their color
-     and dots tell the same */
+     deadline that is not at the end of its day. The time left of a deadline loses its words, and then
+     its smallest unit: its color and the dots of its row tell whether it passed. The one of a
+     material that has not opened keeps its words, which tell it apart */
   &:is([data-date-size="medium"], [data-date-size="short"]) td.deadline .time:not([data-timed]),
-  &[data-date-size="short"] td.deadline .weekday {
+  &[data-date-size="short"] td.deadline .weekday,
+  &:is([data-date-size="medium"], [data-date-size="short"]) td.deadline .finish .words,
+  &[data-date-size="short"] td.deadline .time_left > .smallest {
     display: none;
   }
 
+  &[data-dates="left"] td.deadline :is(time, .start > .label),
+  &:not([data-dates="left"]) td.deadline .time_left,
   &[data-dates="plan"] td.deadline > .dates,
   &:not([data-dates="plan"]) td.deadline > .plan {
     display: none;
@@ -1866,7 +1871,7 @@
 
   /* The texts of the deadlines of the section, not of the plan of the course, go from green, far,
      to orange, and to red in the last two days (data-urgency, site.css), all as wide. The rows of
-     the materials that closed are disabled: gray texts, a lock, and a pattern of dots (data-state,
+     the materials that closed are disabled: gray texts and a pattern of dots (data-state,
      courses/material_dates.py). The cells and rows keep their backgrounds */
   &:not([data-dates="plan"]) {
     & td.deadline[data-urgency] {
@@ -1882,13 +1887,6 @@
       &:not(:hover, :focus-within) > td.deadline[data-state="soon"] .finish {
         animation: deadline-blink calc(1s + var(--hours-left) * 0.125s) ease-in-out infinite;
       }
-    }
-
-    &:not([data-date-size="short"]) td.deadline[data-state="closed"] .finish::before {
-      content: "lock" / "";
-      margin-inline-end: 0.2em;
-      font: 1.1em/1 "Material Symbols Outlined", sans-serif;
-      vertical-align: -0.2em;
     }
 
     & tbody tr:has(> td.deadline[data-state="closed"]) {

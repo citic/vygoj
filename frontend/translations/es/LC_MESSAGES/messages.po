@@ -333,6 +333,14 @@ msgstr ""
 "las ejecuciones que lo superan. Use el mismo valor en ambos."
 
 #, python-format
+msgid "%(shown)s. Press to switch to: %(next)s"
+msgstr "%(shown)s. Presione para cambiar a: %(next)s"
+
+#, python-format
+msgid "%(time)s left"
+msgstr "Quedan %(time)s"
+
+#, python-format
 msgid "%(unit)s deleted."
 msgstr "%(unit)s se eliminó."
 
@@ -860,6 +868,10 @@ msgstr "Cerrar"
 
 msgid "Close the panel"
 msgstr "Cerrar el panel"
+
+#, python-format
+msgid "Closed %(time)s ago"
+msgstr "Cerró hace %(time)s"
 
 msgid "Code"
 msgstr "Código"
@@ -2074,6 +2086,13 @@ msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
 msgid "Opens"
 msgstr "Abre"
 
+#, python-format
+msgid "Opens in %(time)s"
+msgstr "Abre en %(time)s"
+
+msgid "Opens now"
+msgstr "Abre ahora"
+
 msgid "Optional, e.g. for an indefinite section."
 msgstr "Opcional, p. ej. para un grupo indefinido."
 
@@ -2240,6 +2259,9 @@ msgstr "Fijar %(column)s"
 
 msgid "Place of the panel"
 msgstr "Lugar del panel"
+
+msgid "Plan of the course"
+msgstr "Plan del curso"
 
 msgid "Please login to see your courses."
 msgstr "Inicie sesión para ver sus cursos."
@@ -2878,9 +2900,6 @@ msgstr ""
 
 msgid "Suspended"
 msgstr "Suspendido"
-
-msgid "Switch between the dates of the section and the plan of the course"
-msgstr "Alternar entre las fechas del grupo y el plan del curso"
 
 msgid "Switch to the professor view"
 msgstr "Cambiar a vista de docente"
@@ -4211,6 +4230,9 @@ msgstr[0] ""
 msgstr[1] ""
 "Esta versión de %(name)s tiene %(num)s problemas en borrador, que los "
 "estudiantes no ven: %(problems)s."
+
+msgid "Time left"
+msgstr "Tiempo restante"
 
 msgid "Time of the deadline"
 msgstr "Hora de la fecha límite"
@@ -5921,4 +5943,7 @@ msgstr ""
 
 #~ msgid "The estimate skips Holy Week, which has no lessons:"
 #~ msgstr "La estimación se salta la Semana Santa, que no tiene lecciones:"
+
+#~ msgid "Switch between the dates of the section and the plan of the course"
+#~ msgstr "Alternar entre las fechas del grupo y el plan del curso"
 

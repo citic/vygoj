@@ -177,7 +177,7 @@ def test_deadlines_of_the_last_days(page: Page, student, section_id, grade, blin
     pass_time(page, 60 * 10)
     assert deadline_look(page, 'picture')['cycle'] == 3.5
     closed = deadline_look(page, 'sum')
-    assert closed['cycle'] is None and 'lock' in closed['icon']
+    assert closed['cycle'] is None and closed['icon'] == 'none'
 
 def test_blinking_stops(page: Page, section_id):
     """ A deadline that blinks stays still while the pointer is over its row or the keyboard focuses

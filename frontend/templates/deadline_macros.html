@@ -10,9 +10,10 @@
 {%- if it.plan and dates and dates.manual %}&nbsp;<span class="manual symbol material-symbols-outlined" role="img" title="{{ _('Deadline set by hand') }}" aria-label="{{ _('Deadline set by hand') }}">push_pin</span>{% endif -%}
 {%- endmacro %}
 
-{#- When the material opens, until then, only in the material that sets it #}
+{#- When the material opens, until then, only in the material that sets it. Its time left has words of
+    its own, e.g. Opens in 3d 4h, so the label shows only with the dates #}
 {%- macro start(dates) %}
-{%- if dates and dates.shows_start %} <small class="start">{{ _('Opens') }}: {{ macros.shown_time(dates.start, compact=true) }}</small>{% endif -%}
+{%- if dates and dates.shows_start %} <small class="start"><span class="label">{{ _('Opens') }}:</span> {{ macros.shown_time(dates.start, compact=true) }}</small>{% endif -%}
 {%- endmacro %}
 
 {#- The deadline as the button that edits it, which adds one if the material has none. It has the
@@ -27,7 +28,8 @@
 {#- The cell of the deadline of a row: the dates of the section, or the weeks of the plan of the
     course without one (CourseDates of courses/material_dates.py), colored by how close the deadline
     is (data-urgency), and the row, by the state of the cell (data-state, courses.css). The
-    professor who chose a section has both, and data-dates of the table tells the ones that show.
+    professor who chose a section has both, and data-dates of the table tells the ones that show, or
+    that the time left does.
     The number of the row finds the cells to replace after a change #}
 {%- macro deadline_cell(item, number) %}
 {%- set dates = it.dates.shown(item) %}

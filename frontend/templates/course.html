@@ -35,16 +35,17 @@
 {%- set has_plan = it.plan and it.plan.has_dates(it.course.contents) %}
 {%- set show_dates = has_dates or has_plan or it.edits_deadlines %}
 
-{#- The header of the deadlines. For the professor, it switches between the dates of the section and
-    the plan of the course (course.js), at first the ones that the section has, or it opens the
-    newest section with dates from the last
-    version of the course, so they do not need to go back to the sections above the contents #}
+{#- The header of the deadlines. In a section, it switches between its dates, the plan of the course,
+    only for the professor and administrators, and the time left (course.js, which tells in its
+    title what it shows), at first the ones that the section has. In the last version of the course,
+    it opens the newest section with dates, so the professor does not need to go back to the sections
+    above the contents #}
 {%- macro deadline_header() %}
 {%- set icon %}&nbsp;<span class="symbol material-symbols-outlined" aria-hidden="true">event_repeat</span>{% endset %}
 {%- set dated = it.sections|selectattr('start_date')|first %}
                 <th scope="col" class="deadline">
-{%- if has_plan and (has_dates or it.edits_deadlines) -%}
-                  <button type="button" id="toggle_dates" aria-pressed="{{ 'false' if has_dates else 'true' }}" title="{{ _('Switch between the dates of the section and the plan of the course') }}">{{ _('Deadline') }}{{ icon }}</button>
+{%- if it.section and (has_dates or has_plan and it.edits_deadlines) -%}
+                  <button type="button" id="toggle_dates">{{ _('Deadline') }}{{ icon }}</button>
 {%- elif dated and not it.section -%}
                   <a href="{{ url_for('get_course', name=it.course.name, section=dated.id, q=it.query or none) }}" title="{{ _('Show the dates of section %(number)s', number=it.section_labels[dated.id]) }}">{{ _('Deadline') }}{{ icon }}</a>
 {%- else -%}
@@ -183,7 +184,7 @@
             </form>
           </div>
 {{- section_notice() }}
-          <table class="contents" data-course="{{ it.course.name }}"{% if has_plan and not has_dates %} data-dates="plan"{% endif %}{% if it.edits_deadlines %} data-deadline-url="{{ url_for('save_section_deadline', section_id=it.section.id) }}" data-csrf-token="{{ csrf_token() }}"{% endif %}{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
+          <table class="contents" data-course="{{ it.course.name }}"{% if show_dates %} data-dates="{{ 'plan' if has_plan and not has_dates else 'section' }}"{% endif %}{% if it.edits_deadlines %} data-deadline-url="{{ url_for('save_section_deadline', section_id=it.section.id) }}" data-csrf-token="{{ csrf_token() }}"{% endif %}{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
             <thead>
               <tr>
                 <th scope="col" class="name"><button type="button" id="toggle_all" aria-expanded="true">{{ _('Contents') }}</button></th>

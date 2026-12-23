@@ -192,7 +192,8 @@ def test_dates_that_change():
 
 def test_contents_of_a_student(client, professor, student, course_repo):
     """ A student sees the dates of their section, whatever section the URL says, without its plan
-    nor the other sections. A course without dates has no column """
+    nor the other sections, and with the button that switches them to the time left. A course
+    without dates has no column """
     first = support.add_section(app)
     support.enroll(app, student, first)
     client.login(student)
@@ -212,7 +213,8 @@ def test_contents_of_a_student(client, professor, student, course_repo):
         assert deadlines(response) == ['Sat Apr-08 23:59 Opens: Sun Mar-26 00:00',
             'Sat Apr-08 23:59', 'Wed Apr-05 23:59', 'Sat Apr-08 23:59', 'Sat Apr-08 23:59'], url
         assert states(response) == ['waiting'] * 5
-        assert 'section_choice' not in response.text and 'toggle_dates' not in response.text
+        assert 'section_choice' not in response.text and 'toggle_dates' in response.text
+        assert re.search(r'data-dates="?section', response.text), url
 
 def test_professor_chooses_a_section(client, professor, admin, course_repo):
     """ The professor and administrators see the weeks of the plan of the last version, or the

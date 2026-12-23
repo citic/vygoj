@@ -24,6 +24,15 @@ const MAX_BAR_WIDTH = 30;
 // without their weekday too (data-date-size of the table, rules of courses.css), each with the
 // least width that it leaves to the column of the contents, in em
 const DATE_SIZES = [['long', 18], ['medium', 12], ['short', 0]];
+// What the deadlines show (data-dates of the table, rules of courses.css), in the order of the
+// button of their header: the dates of the section, the weeks of the plan of the course, which only
+// its professor and administrators have, and the time left. Each one with its name, and the
+// elements of the page that it shows
+const DATE_VIEWS = {
+  section: { name: _('Dates'), elements: 'td.deadline time' },
+  plan: { name: _('Plan of the course'), elements: 'td.deadline > .plan .planned' },
+  left: { name: _('Time left'), elements: 'td.deadline time' },
+};
 
 // The titles of the sections of the contents, which collapse them. Their rows may have other
 // buttons, as the one that changes their deadline
@@ -123,6 +132,7 @@ class CourseManager {
     });
     CourseManager.restore();
     CourseManager.setupColumns();
+    CourseManager.setupDateViews();
     CourseManager.setupDates();
     // A search shows its first rows, not the last problem, which it may hide, and another version
     // of the course the rows that the professor was seeing
@@ -209,13 +219,47 @@ class CourseManager {
     new ResizeObserver(() => window.requestAnimationFrame(fit)).observe(header);
   }
 
+  // The button of the header of the deadlines switches what they show (DATE_VIEWS), and its title
+  // tells it. The browser remembers the choice for the course, and the page starts with it if it
+  // has something to show, or else with the one of the server. The dates of the section may show
+  // while there are none, because its professor sets them there
+  static setupDateViews() {
+    const button = document.getElementById('toggle_dates');
+    if (!button) {
+      return;
+    }
+    const table = button.closest('table');
+    const views = Object.keys(DATE_VIEWS);
+    const isEmpty = (view) => !table.querySelector(DATE_VIEWS[view].elements);
+    const next = () => {
+      const position = views.indexOf(table.dataset.dates);
+      return [...views.slice(position + 1), ...views.slice(0, position)]
+        .find((view) => view === 'section' || !isEmpty(view)) ?? table.dataset.dates;
+    };
+    const show = (view) => {
+      table.dataset.dates = view;
+      button.title = _('%(shown)s. Press to switch to: %(next)s', {
+        shown: DATE_VIEWS[view].name, next: DATE_VIEWS[next()].name,
+      });
+    };
+    const saved = window.localStorage.getItem(CourseManager.key('dates'));
+    show(views.includes(saved) && !isEmpty(saved) ? saved : table.dataset.dates);
+    button.addEventListener('click', () => {
+      show(next());
+      window.localStorage.setItem(CourseManager.key('dates'), table.dataset.dates);
+    });
+  }
+
   // The professor chooses the version of the course that the page shows, the last one or the one of
-  // a section, with the links above the contents, or the one of the header of the deadlines. The
-  // page keeps the search and its position, so they compare the same rows. The button of that
-  // header switches between the dates of the section and the plan of the course, both in the page
+  // a section, with the links above the contents, or the one of the header of the deadlines, which
+  // always opens the dates of the section. The page keeps the search and its position, so they
+  // compare the same rows
   static setupVersions() {
     document.querySelectorAll('.course :is(.section_choice, th.deadline) a').forEach((link) => {
       link.addEventListener('click', (event) => {
+        if (link.closest('th')) {
+          window.localStorage.setItem(CourseManager.key('dates'), 'section');
+        }
         if (opensElsewhere(event)) {
           return;
         }
@@ -230,12 +274,6 @@ class CourseManager {
         window.sessionStorage.setItem(CourseManager.key('position'), window.scrollY);
         window.location.assign(url);
       });
-    });
-    document.getElementById('toggle_dates')?.addEventListener('click', ({ currentTarget }) => {
-      const { dataset } = currentTarget.closest('table');
-      const isPlan = dataset.dates !== 'plan';
-      dataset.dates = isPlan ? 'plan' : 'section';
-      currentTarget.ariaPressed = String(isPlan);
     });
   }
 

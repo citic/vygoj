@@ -29,8 +29,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/material-dates.js`: the dates when the materials of a course open and close
   (`shown_time` of `macros.html`), in the time zone of the browser, in parts in the contents of
   a course (`data-compact`, the same ones as `compact_time()` of the server), with the time left
-  in the problems and pages, and in the titles of the others, counted from the seconds that the
-  server sends (`data-seconds`), not from the clock of the computer. While the page is open, it
+  in the problems and pages, in the titles of the others, and in parts beside the dates of the
+  contents of a course (`showCompactLeft()`, e.g. `17h 33min left`), counted from the seconds that
+  the server sends (`data-seconds`), not from the clock of the computer. While the page is open, it
   updates the state and the urgency of the deadlines (`data-state`, `data-urgency`, whose
   `--urgency-color` of `site.css` goes from green to orange, and red in the last two days) and the
   hours left of the ones of the last day (`--hours-left`), which blink in the contents of a course
@@ -138,12 +139,14 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   course in the total row of the contents and after the title of their column (the summary shows
   the grade of the section, from the server), opens the version of the course that the professor
   chooses, the last one or the one of a section (`section_choice`), at the same position of the
-  page, switches the deadlines between the dates of the section and the plan of the course
-  (`data-dates` of the table), leaves out the time and the weekday of the deadlines while the
-  contents need the room (`data-date-size`), sets up the deadlines that the professor of a section
-  changes by hand (`course/deadline-editor.js`, `DeadlineEditor`: the fields over the cell of a
-  deadline, which save themselves when the focus leaves them, and the cells that the server
-  answers, the ones of the material, of the ones inside it, and of the sections that contain it),
+  page, switches the deadlines between the dates of the section, the plan of the course, only for
+  the professor and administrators, and the time left (`DATE_VIEWS`, `data-dates` of the table,
+  kept in `localStorage`), leaves out the time and the weekday of the deadlines, or the words and
+  the smallest unit of the time left, while the contents need the room (`data-date-size`), sets up
+  the deadlines that the professor of a section changes by hand (`course/deadline-editor.js`,
+  `DeadlineEditor`: the fields over the cell of a deadline, which save themselves when the focus
+  leaves them, and the cells that the server answers, the ones of the material, of the ones inside
+  it, and of the sections that contain it),
   filters the contents by their titles and concepts, also with the links of the concepts and with
   the search of the URL (`?q=`), and selects the tab of the course page, Exercises, Concepts, or
   Others, by the fragment of the URL (`#concepts`, `#others`; the fragments of Exercises are the

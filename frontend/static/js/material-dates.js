@@ -2,9 +2,10 @@
 // shown_time macro of macros.html), in the contents of the course, the problems, the pages, and the
 // update of a section. The server writes them in the time zone of the judge, for the pages without
 // scripts, and this module in the one of the browser, with the time left in the problems and pages
-// (the time_left elements), and in the titles of the others. The contents of a course have them
-// in parts (data-compact), and leave out the ones that do not fit (course/course.js). site.js sets
-// them up in every page, and course/deadline-editor.js the ones that the professor changes
+// (the time_left elements), and in the titles of the others. The contents of a course have the
+// dates and the times left in parts (data-compact), show one of both, and leave out the parts that
+// do not fit (course/course.js). site.js sets them up in every page, and course/deadline-editor.js
+// the ones that the professor changes
 import _ from './i18n.js';
 
 // Format of the dates, as moment_text() of material_dates.py, and the one of their titles
@@ -12,8 +13,9 @@ const DATE_FORMAT = {
   weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
 };
 const FULL_FORMAT = { dateStyle: 'full', timeStyle: 'short' };
-// Units of the time left, from the largest, in seconds
-const UNITS = [['day', 86400], ['hour', 3600], ['minute', 60]];
+// Units of the time left, from the largest, in seconds, with their symbols, which are the same ones
+// in every language
+const UNITS = [['day', 86400, 'd'], ['hour', 3600, 'h'], ['minute', 60, 'min']];
 // Milliseconds between two updates of the time left
 const UPDATE_INTERVAL = 30000;
 // Times that the contents of a course may leave out, as the ones of material_dates.py: the ones of
@@ -81,6 +83,49 @@ export function relativeTime(seconds) {
   return new Intl.RelativeTimeFormat(document.documentElement.lang).format(value, unit);
 }
 
+// The time until or since a moment in its two largest units, e.g. ['17h', '33min'], ['12d', '4h'],
+// or only one if the other is zero, e.g. ['33min'], and a minute at least
+function durationParts(seconds) {
+  let rest = Math.max(Math.abs(seconds), UNITS.at(-1)[1]);
+  const largest = UNITS.findIndex(([, size]) => rest >= size);
+  return UNITS.slice(largest, largest + 2).map(([, size, symbol]) => {
+    const value = Math.trunc(rest / size);
+    rest -= value * size;
+    return value > 0 ? `${value}${symbol}` : '';
+  }).filter(Boolean);
+}
+
+// The message of the time left in the contents of a course, with the place of its duration. The
+// materials that closed only tell when. TODO(jhc): the ones that still take late work, 13h 18min
+// overdue (#233)
+function timeLeftMessage(seconds, isStart) {
+  if (isStart) {
+    return seconds > 0 ? _('Opens in %(time)s') : _('Opens now');
+  }
+  return seconds > 0 ? _('%(time)s left') : _('Closed %(time)s ago');
+}
+
+// Writes the time left of a compact date in parts, e.g. 17h 33min left, or Closed 13h 18min ago:
+// the words around the duration, and its largest and smallest units. The contents leave out the
+// words of the deadlines, and then the smallest unit, as the parts of the dates (data-date-size)
+function showCompactLeft(element, seconds) {
+  const [before, after] = timeLeftMessage(seconds, element.closest('.start') !== null)
+    .split('%(time)s');
+  if (after === undefined) {
+    element.textContent = before;
+    return;
+  }
+  const [largest, smallest] = durationParts(seconds);
+  const parts = [['words', before], ['largest', largest],
+    ['smallest', smallest && ` ${smallest}`], ['words', after]];
+  element.replaceChildren(...parts.filter(([, text]) => text).map(([name, text]) => {
+    const part = document.createElement('span');
+    part.className = name;
+    part.textContent = text;
+    return part;
+  }));
+}
+
 // Colors a material by the seconds left until its deadline, as CourseDates of material_dates.py
 // did when it sent the page, so the page follows the time while it is open. The ones that have not
 // opened keep their state until the page loads again, as their links
@@ -106,7 +151,8 @@ function showUrgency(element, seconds) {
   }
 }
 
-// Writes the time left of each date of the page that shows it, and colors the deadlines by it
+// Writes the time left of each date of the page that shows it, and colors the deadlines by it. In
+// the contents of a course, the date and its time left have both in their titles
 function showTimeLeft() {
   document.querySelectorAll('time[data-full]').forEach((time) => {
     const elapsed = (Date.now() - loaded.get(time)) / 1000;
@@ -116,10 +162,15 @@ function showTimeLeft() {
       showUrgency(material, seconds);
     }
     const left = time.parentElement.querySelector('.time_left');
-    if (left) {
+    const isCompact = 'compact' in time.dataset;
+    if (left && !isCompact) {
       left.textContent = `(${relativeTime(seconds)})`;
-    } else {
-      time.title = `${time.dataset.full} (${relativeTime(seconds)})`;
+      return;
+    }
+    time.title = `${time.dataset.full} (${relativeTime(seconds)})`;
+    if (left) {
+      left.title = time.title;
+      showCompactLeft(left, seconds);
     }
   });
 }

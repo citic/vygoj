@@ -136,7 +136,7 @@ def test_professor_chooses_a_section(page: Page, professor, section_id, course_r
 def test_header_switches_the_dates(page: Page, professor, section_id):
     """ The header of the deadlines stays at the top of the window while the page scrolls. It opens
     the dates of a section from the last version, without moving the page, and then it switches
-    between them and the weeks of the plan """
+    between them, the weeks of the plan, and the time left, which the page remembers """
     log_in(page, professor)
     page.set_viewport_size({ 'width': 1000, 'height': 240 })
     page.goto('/course/CI0112')
@@ -154,16 +154,86 @@ def test_header_switches_the_dates(page: Page, professor, section_id):
     # The notice of the section may move the rows, but not the position of the page
     wait_for(page, f'Math.abs(window.scrollY - {position}) < 1')
     button = page.locator('#toggle_dates')
+    expect(button).to_have_attribute('title', 'Dates. Press to switch to: Plan of the course')
     button.click()
-    expect(button).to_have_attribute('aria-pressed', 'true')
+    expect(button).to_have_attribute('title', 'Plan of the course. Press to switch to: Time left')
     expect(cell.locator('.dates')).to_be_hidden()
     expect(cell.locator('.plan')).to_have_text('Week 4, Wed')
     button.click()
-    expect(cell.locator('.dates')).to_be_visible()
+    expect(button).to_have_attribute('title', 'Time left. Press to switch to: Dates')
+    expect(cell.locator('.dates .time_left')).to_have_text(re.compile(r'^Closed \d+d( \d+h)? ago$'))
+    expect(cell.locator('.dates .time_left')).to_be_visible()
+    expect(cell.locator('.dates time')).to_be_hidden()
     expect(cell.locator('.plan')).to_be_hidden()
-    # A reload shows the page as always
+    # A reload shows the page as always, with the last choice
     page.evaluate('window.scrollTo(0, 0)')
     assert page.evaluate('window.sessionStorage.getItem("CI0112/position")') is None
+    page.reload()
+    expect(cell.locator('.time_left')).to_be_visible()
+    # The header of the last version always opens the dates
+    page.goto('/course/CI0112')
+    header.locator('a').click()
+    page.wait_for_url(f'**/course/CI0112?section={section_id}')
+    expect(cell.locator('time')).to_be_visible()
+    expect(cell.locator('.time_left')).to_be_hidden()
+    button.click()
+    button.click()
+    button.click()
+    expect(cell.locator('time')).to_be_visible()
+
+@pytest.mark.usefixtures('second_week')
+def test_student_switches_to_the_time_left(page: Page):
+    """ The header of the deadlines switches between the dates and the time left, in the two
+    largest units, which follows the time while the page is open, until the deadline passes. A
+    material that has not opened tells the time left until then """
+    page.clock.install(time=datetime.datetime(2001, 1, 1))
+    page.goto('/course/CI0112')
+    time, left = (deadline(page, 'sum').locator(f'.finish {part}')
+        for part in ('time', '.time_left'))
+    opens = page.locator('td.deadline .start .time_left')
+    label = page.locator('td.deadline .start .label')
+    expect(label).to_be_visible()
+    expect(time).to_be_visible()
+    expect(left).to_be_hidden()
+    button = page.locator('#toggle_dates')
+    button.click()
+    expect(button).to_have_attribute('title', 'Time left. Press to switch to: Dates')
+    expect(time).to_be_hidden()
+    expect(left).to_be_visible()
+    expect(left).to_have_text(re.compile(r'^7d( \d+h)? left$'))
+    expect(left).to_have_attribute('title', re.compile(r' \(in 7 days\)$'))
+    expect(label).to_be_hidden()
+    expect(opens).to_have_text(re.compile(r'^Opens in (\d+h( \d+min)?|\d+min)$'))
+    # The seconds left at each moment, with some more for the time that the test takes
+    seconds = int(time.get_attribute('data-seconds'))
+    for remaining, text in ((17 * 3600 + 33 * 60 + 40, '17h 33min left'),
+            (17 * 3600 + 40, '17h left'), (45, '1min left'),
+            (-(13 * 3600 + 18 * 60), 'Closed 13h 18min ago')):
+        # The page asks for the status of the judge after each jump, whose timeout uses the same
+        # clock, so the next jump waits for the answer
+        with page.expect_event('requestfinished', lambda sent: sent.url.endswith('/status')):
+            page.clock.fast_forward((seconds - remaining) * 1000)
+        seconds = remaining
+        expect(left).to_have_text(text)
+    expect(deadline(page, 'sum')).to_have_attribute('data-state', 'closed')
+    expect(opens).to_have_text('Opens now')
+    button.click()
+    expect(time).to_be_visible()
+    expect(left).to_be_hidden()
+
+def test_time_left_in_spanish(browser, base_url, student, section_id):
+    """ The words of the time left go where each language has them """
+    assert section_id
+    context = browser.new_context(base_url=base_url, ignore_https_errors=True, locale='es-CR')
+    page = context.new_page()
+    log_in(page, student)
+    page.goto('/course/CI0112')
+    button = page.locator('#toggle_dates')
+    expect(button).to_have_attribute('title', 'Fechas. Presione para cambiar a: Tiempo restante')
+    button.click()
+    expect(deadline(page, 'echo').locator('.time_left')).to_have_text(
+        re.compile(r'^Cerró hace \d+d( \d+h)?$'))
+    context.close()
 
 def test_dates_leave_room_to_the_contents(page: Page, student, section_id):
     """ The deadlines leave out their time, and then their weekday, while the contents need the
@@ -189,6 +259,26 @@ def test_dates_leave_room_to_the_contents(page: Page, student, section_id):
     expect(table).to_be_hidden()
     expect(table).to_have_attribute('data-date-size', 'medium')
 
+def test_time_left_leaves_room_to_the_contents(page: Page, student, section_id):
+    """ The time left leaves out its words, and then its smallest unit, as the dates their parts """
+    assert section_id
+    log_in(page, student)
+    page.goto('/course/CI0112')
+    page.click('#toggle_dates')
+    left = deadline(page, 'echo').locator('.time_left')
+    table = page.locator('.contents')
+    # A time with two units, whatever the hour of the test
+    page.evaluate("""() => document.querySelectorAll('td.deadline time').forEach((time) => {
+        time.dataset.seconds = -(100 * 86400 + 5 * 3600 + 1800);
+    })""")
+    page.evaluate("""async () => (await import('/js/material-dates.js')).setupMaterialDates()""")
+    for width, size, text in ((1200, 'long', 'Closed 100d 5h ago'), (560, 'medium', '100d 5h'),
+            (375, 'short', '100d')):
+        page.set_viewport_size({ 'width': width, 'height': 760 })
+        expect(table).to_have_attribute('data-date-size', size)
+        assert left.inner_text().strip() == text, width
+        assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
+
 def test_deadlines_in_a_phone(page: Page, student, section_id):
     """ In a phone, the deadlines take the room of the points, unless the user shows them, and
     their words are not broken """
@@ -199,9 +289,10 @@ def test_deadlines_in_a_phone(page: Page, student, section_id):
     wait_for(page, '!document.querySelector("#contents_search").hidden')
     expect(deadline(page, 'sum')).to_be_visible()
     expect(page.locator('#course_points')).to_be_hidden()
-    lines = page.locator('th.deadline').evaluate("""(header) => {
+    # The icon of the title takes another line
+    lines = page.locator('#toggle_dates').evaluate("""(button) => {
         const range = document.createRange();
-        range.selectNodeContents(header);
+        range.selectNodeContents(button.firstChild);
         return new Set([...range.getClientRects()].map(({ top }) => top)).size;
     }""")
     assert lines == 1

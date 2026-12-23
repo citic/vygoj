@@ -43,6 +43,10 @@ def button(page: Page, material: str):
     """ Return the button of the deadline of the material """
     return page.locator(f'.edit_deadline[data-material="{material}"]')
 
+def shown_date(page: Page, material: str):
+    """ Return the date of the button of the deadline of the material, without its time left """
+    return button(page, material).locator('time')
+
 def edit(page: Page, material: str, date: str = None, time: str = None):
     """ Open the fields of the deadline of the material, and type the given ones """
     button(page, material).click()
@@ -57,21 +61,21 @@ def test_deadline_of_a_unit(page: Page, contents):
     edit(page, 'intro', '2090-04-05')
     page.keyboard.press('Enter')
     for name in ('intro', 'sum', 'cursors'):
-        expect(button(page, name)).to_have_text(re.compile('^Wed Apr-05 23:59'))
-    expect(button(page, 'echo')).to_have_text('Wed Apr-01 23:59')
+        expect(shown_date(page, name)).to_have_text('Wed Apr-05 23:59')
+    expect(shown_date(page, 'echo')).to_have_text('Wed Apr-01 23:59')
     expect(page.locator('td.deadline .manual')).to_have_count(1)
     expect(page.locator('td.deadline[data-state="open"]')).to_have_count(4)
     # The new cells work as the first ones: the focus, their titles, and their fields
     expect(button(page, 'intro')).to_be_focused()
-    expect(button(page, 'sum').locator('time')).to_have_attribute('title',
+    expect(shown_date(page, 'sum')).to_have_attribute('title',
         re.compile('Wednesday, April 5, 2090 at 11:59.*in '))
     expect(page.locator('.deadline_editor')).to_have_count(0)
     assert stored() == { 'intro': '2090-04-06T05:59' }
     open_contents(page, contents)
-    expect(button(page, 'sum')).to_have_text('Wed Apr-05 23:59')
+    expect(shown_date(page, 'sum')).to_have_text('Wed Apr-05 23:59')
     edit(page, 'sum', '2090-04-07', '10:30')
     page.keyboard.press('Enter')
-    expect(button(page, 'sum')).to_have_text(re.compile('^Fri Apr-07 10:30'))
+    expect(shown_date(page, 'sum')).to_have_text('Fri Apr-07 10:30')
 
 def test_unit_follows_its_last_problem(page: Page, contents):
     """ The deadline of a unit changes with the one of its last problem, without the mark of the
@@ -80,20 +84,20 @@ def test_unit_follows_its_last_problem(page: Page, contents):
     edit(page, 'sum', '2090-04-20')
     page.keyboard.press('Enter')
     for name in ('sum', 'intro'):
-        expect(button(page, name)).to_have_text(re.compile('^Thu Apr-20 23:59'))
-    expect(button(page, 'picture')).to_have_text('Sat Apr-04 23:59')
+        expect(shown_date(page, name)).to_have_text('Thu Apr-20 23:59')
+    expect(shown_date(page, 'picture')).to_have_text('Sat Apr-04 23:59')
     expect(page.locator('td.deadline .manual')).to_have_count(1)
     edit(page, 'sum')
     page.click('.deadline_editor .automatic')
     for name in ('sum', 'intro'):
-        expect(button(page, name)).to_have_text('Sat Apr-04 23:59')
+        expect(shown_date(page, name)).to_have_text('Sat Apr-04 23:59')
     edit(page, 'intro', '2090-04-10')
     page.keyboard.press('Enter')
-    expect(button(page, 'intro')).to_have_text(re.compile('^Mon Apr-10 23:59'))
+    expect(shown_date(page, 'intro')).to_have_text('Mon Apr-10 23:59')
     edit(page, 'sum', '2090-04-20')
     page.keyboard.press('Enter')
-    expect(button(page, 'sum')).to_have_text(re.compile('^Thu Apr-20 23:59'))
-    expect(button(page, 'intro')).to_have_text(re.compile('^Mon Apr-10 23:59'))
+    expect(shown_date(page, 'sum')).to_have_text('Thu Apr-20 23:59')
+    expect(shown_date(page, 'intro')).to_have_text('Mon Apr-10 23:59')
     assert set(stored()) == { 'intro', 'sum' }
 
 def test_fields_save_themselves(page: Page, contents):
@@ -104,19 +108,19 @@ def test_fields_save_themselves(page: Page, contents):
     page.focus('.deadline_editor [name="time"]')
     page.keyboard.press('Escape')
     expect(button(page, 'sum')).to_be_focused()
-    expect(button(page, 'sum')).to_have_text('Sat Apr-04 23:59')
+    expect(shown_date(page, 'sum')).to_have_text('Sat Apr-04 23:59')
     edit(page, 'sum')
     page.click('.summary h2')
     expect(page.locator('.deadline_editor')).to_have_count(0)
     assert stored() == {}
     edit(page, 'sum', '2090-04-05')
     button(page, 'picture').click()
-    expect(button(page, 'sum')).to_have_text(re.compile('^Wed Apr-05 23:59'))
+    expect(shown_date(page, 'sum')).to_have_text('Wed Apr-05 23:59')
     expect(page.locator('td.deadline:has(.deadline_editor) .edit_deadline')).to_have_attribute(
         'data-material', 'picture')
     page.fill('.deadline_editor [name="date"]', '2090-05-01')
     page.click('.summary h2')
-    expect(button(page, 'picture')).to_have_text(re.compile('^Mon May-01 23:59'))
+    expect(shown_date(page, 'picture')).to_have_text('Mon May-01 23:59')
     assert set(stored()) == { 'sum', 'picture' }
 
 @pytest.mark.parametrize('empty', [False, True])
@@ -138,7 +142,7 @@ def test_automatic_deadline(page: Page, contents, empty):
     else:
         automatic.click()
     expect(page.locator('td.deadline .manual')).to_have_count(0)
-    expect(button(page, 'echo')).to_have_text('Wed Apr-01 23:59')
+    expect(shown_date(page, 'echo')).to_have_text('Wed Apr-01 23:59')
     assert stored() == {}
 
 @pytest.mark.browser_errors
@@ -163,7 +167,7 @@ def test_errors_of_the_saves(page: Page, contents):
     expect(date).to_be_focused()
     page.click('.summary h2')
     expect(date).to_have_count(0)
-    expect(button(page, 'sum')).to_have_text('Sat Apr-04 23:59')
+    expect(shown_date(page, 'sum')).to_have_text('Sat Apr-04 23:59')
     page.unroute('**/deadline')
     # A date that is not whole is not sent either
     edit(page, 'sum', '')
@@ -177,13 +181,13 @@ def test_deadline_in_the_time_zone_of_the_browser(page: Page, contents):
     """ The professor types the deadlines in the time zone of their browser, which shows the time of
     the ones that are not at the end of a day there """
     assert contents
-    expect(button(page, 'sum')).to_have_text('Sun Apr-05 14:59')
+    expect(shown_date(page, 'sum')).to_have_text('Sun Apr-05 14:59')
     edit(page, 'sum')
     expect(page.locator('.deadline_editor [name="time"]')).to_have_value('14:59')
     page.fill('.deadline_editor [name="date"]', '2090-04-05')
     page.fill('.deadline_editor [name="time"]', '')
     page.keyboard.press('Enter')
-    expect(button(page, 'sum')).to_have_text(re.compile('^Wed Apr-05 23:59'))
+    expect(shown_date(page, 'sum')).to_have_text('Wed Apr-05 23:59')
     assert stored() == { 'sum': '2090-04-05T14:59' }
 
 def test_deadlines_by_hand_in_a_phone(page: Page, contents):
@@ -192,7 +196,7 @@ def test_deadlines_by_hand_in_a_phone(page: Page, contents):
     assert contents
     edit(page, 'sum', '2090-04-05', '10:30')
     page.keyboard.press('Enter')
-    expect(button(page, 'sum')).to_have_text(re.compile('10:30'))
+    expect(shown_date(page, 'sum')).to_have_text(re.compile('10:30'))
     page.set_viewport_size({ 'width': 375, 'height': 760 })
     expect(button(page, 'picture').locator('.time')).to_be_hidden()
     # The unit has the time of its last problem
@@ -210,7 +214,7 @@ def test_fields_over_the_total_row(page: Page, contents):
     assert contents
     edit(page, 'cursors', '2090-04-05')
     page.keyboard.press('Enter')
-    expect(button(page, 'cursors')).to_have_text(re.compile('^Wed Apr-05 23:59'))
+    expect(shown_date(page, 'cursors')).to_have_text('Wed Apr-05 23:59')
     edit(page, 'cursors')
     automatic = page.locator('.deadline_editor .automatic')
     expect(automatic).to_be_visible()
@@ -230,11 +234,24 @@ def test_deadlines_of_a_section_without_dates(page: Page, professor, course_repo
     log_in(page, professor)
     open_contents(page, section_id)
     expect(button(page, 'sum')).to_be_hidden()
-    expect(page.locator('#toggle_dates')).to_have_attribute('aria-pressed', 'true')
+    table = page.locator('.contents')
+    expect(table).to_have_attribute('data-dates', 'plan')
+    # There is no time left without deadlines
     page.click('#toggle_dates')
-    expect(page.locator('#toggle_dates')).to_have_attribute('aria-pressed', 'false')
+    expect(table).to_have_attribute('data-dates', 'section')
     tomorrow = datetime.date.today() + datetime.timedelta(days=1)
     edit(page, 'sum', tomorrow.isoformat())
     page.keyboard.press('Enter')
     expect(page.locator('td.deadline[data-state="soon"]')).to_have_count(1)
-    expect(button(page, 'sum').locator('time')).to_have_attribute('title', re.compile('in .*hours'))
+    expect(shown_date(page, 'sum')).to_have_attribute('title', re.compile('in .*hours'))
+    # After the first one, the header has the time left too, whose deadlines change as the dates
+    page.click('#toggle_dates')
+    expect(table).to_have_attribute('data-dates', 'plan')
+    page.click('#toggle_dates')
+    expect(table).to_have_attribute('data-dates', 'left')
+    left = button(page, 'sum').locator('.time_left')
+    expect(left).to_have_text(re.compile(r'^(1d )?\d+h( \d+min)? left$'))
+    edit(page, 'sum', (tomorrow + datetime.timedelta(days=10)).isoformat())
+    page.keyboard.press('Enter')
+    expect(left).to_have_text(re.compile(r'^1[01]d( \d+h)? left$'))
+    expect(left).to_be_visible()

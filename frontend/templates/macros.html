@@ -357,7 +357,8 @@
     of the judge, which material-dates.js writes in the one of the browser, with the seconds left
     (data-seconds), or a week or day of the plan of the course. A compact date has its parts
     (CompactTime), and course.js leaves out the ones that do not fit, but not the time of a deadline
-    that is not the end of a day (data-timed) #}
+    that is not the end of a day (data-timed). The time left, which the contents of a course show
+    instead of a compact date when the user asks for it, comes from the script #}
 {%- macro shown_time(time, compact=false) -%}
 {%- if time.iso -%}
 <time datetime="{{ time.iso }}" data-seconds="{{ time.seconds }}"{% if compact %} data-compact{% endif %}>
@@ -367,6 +368,7 @@
 {{ time.text }}
 {%- endif -%}
 </time>
+{%- if compact %}<span class="time_left"></span>{% endif -%}
 {%- else -%}
 <span class="planned">{{ time.text }}</span>
 {%- endif -%}
