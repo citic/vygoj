@@ -20,7 +20,8 @@ from courses.assessment_scheme import MAX_DEPTH, TASKS
 from courses.student_tasks import added_components
 from courses.concept_assessment import ConceptAssessment
 from courses.concept_map import ConceptMap, Topic
-from courses.course_controller import MATERIAL_TYPES, CourseController
+from courses.course_contents import MATERIAL_TYPES, list_materials
+from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment, section_code
 from courses.material_points import concepts_of, drafts_of
 from courses.rubric import Rubric, concepts_rubric
@@ -125,7 +126,7 @@ def concept_materials(course, cited: dict) -> dict:
     drafts = drafts_of(CourseController.material_values(course))
     return { item.name: { 'number': number, 'title': content_title(item), 'url': item.build_url(),
             'draft': item.name in drafts }
-        for number, item in CourseController.list_materials(course.contents)
+        for number, item in list_materials(course.contents)
         if any(code in course.concept_map.concepts for code in cited.get(item.name, ())) }
 
 def concept_contents(concept_map: ConceptMap, language: str) -> list:

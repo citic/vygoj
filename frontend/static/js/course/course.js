@@ -19,6 +19,15 @@ const URL_DELAY = 300;
 const MIN_CONCEPTS_WIDTH = 5;
 const MAX_CONCEPTS_SHARE = 0.45;
 const MAX_BAR_WIDTH = 30;
+// Sizes of the deadlines, from the largest one: whole (Sat Apr-03 23:59), without their time, and
+// without their weekday too (data-date-size of the table, rules of courses.css), each with the
+// least width that it leaves to the column of the contents, in em
+const DATE_SIZES = [['long', 18], ['medium', 12], ['short', 0]];
+
+// Whether a click on a link opens it in another tab or window, which stays to the browser
+function opensElsewhere(event) {
+  return event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
+}
 
 // Shows the progress of each problem and page as a percentage and a bar: the grade of the logged
 // user in this course, stored in the database, or 0, which is the percentage of the points of the
@@ -109,13 +118,20 @@ class CourseManager {
     });
     CourseManager.restore();
     CourseManager.setupColumns();
-    // A search shows its first rows, not the last problem, which it may hide
-    if (CourseManager.terms().length === 0) {
+    CourseManager.setupDates();
+    // A search shows its first rows, not the last problem, which it may hide, and another version
+    // of the course the rows that the professor was seeing
+    const position = CourseManager.takePosition();
+    if (position === null && CourseManager.terms().length === 0) {
       CourseManager.scrollToMaterial();
     }
     document.querySelector('.course .contents').addEventListener('click', CourseManager.toggle);
     document.getElementById('toggle_all').addEventListener('click', CourseManager.toggleAll);
+    CourseManager.setupVersions();
     CourseManager.setupSearch();
+    if (position !== null) {
+      window.scrollTo({ top: position, behavior: 'instant' });
+    }
   }
 
   // The text of the sum of the values of a field (points or weight) of the materials that are more
@@ -156,7 +172,70 @@ class CourseManager {
       };
     }
     // eslint-disable-next-line no-new -- it listens to its menu and its separators
-    new TableColumns(table, document.querySelector('#contents_search .column_menu'), `${table.dataset.course}/columns`, resizable);
+    new TableColumns(table, document.querySelector('.contents_tools .column_menu'), `${table.dataset.course}/columns`, resizable);
+  }
+
+  // The deadlines take the largest size that leaves enough room to the contents, again when the
+  // width of their column changes: with the page, or with the columns that the user hides, shows,
+  // or resizes. Their titles have the whole dates (material-dates.js)
+  static setupDates() {
+    const table = document.querySelector('.course .contents');
+    const header = table.querySelector('thead .name');
+    if (!table.querySelector('td.deadline time')) {
+      return;
+    }
+    const fit = () => {
+      // The contents have no width while another tab of the page is selected
+      if (header.offsetWidth === 0) {
+        return;
+      }
+      const em = parseFloat(getComputedStyle(table).fontSize) || 16;
+      DATE_SIZES.some(([size, width]) => {
+        table.dataset.dateSize = size;
+        return header.offsetWidth >= width * em;
+      });
+    };
+    fit();
+    new ResizeObserver(() => window.requestAnimationFrame(fit)).observe(header);
+  }
+
+  // The professor chooses the version of the course that the page shows, the last one or the one of
+  // a section, with the links above the contents, or the one of the header of the deadlines. The
+  // page keeps the search and its position, so they compare the same rows. The button of that
+  // header switches between the dates of the section and the plan of the course, both in the page
+  static setupVersions() {
+    document.querySelectorAll('.course :is(.section_choice, th.deadline) a').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        if (opensElsewhere(event)) {
+          return;
+        }
+        event.preventDefault();
+        const url = CourseManager.searchUrl();
+        const section = new URL(link.href).searchParams.get('section');
+        if (section) {
+          url.searchParams.set('section', section);
+        } else {
+          url.searchParams.delete('section');
+        }
+        window.sessionStorage.setItem(CourseManager.key('position'), window.scrollY);
+        window.location.assign(url);
+      });
+    });
+    document.getElementById('toggle_dates')?.addEventListener('click', ({ currentTarget }) => {
+      const { dataset } = currentTarget.closest('table');
+      const isPlan = dataset.dates !== 'plan';
+      dataset.dates = isPlan ? 'plan' : 'section';
+      currentTarget.ariaPressed = String(isPlan);
+    });
+  }
+
+  // The position of the page before the professor chose another version of the course, in pixels,
+  // or null. It is used once, so a reload shows the page as always
+  static takePosition() {
+    const key = CourseManager.key('position');
+    const position = Number.parseFloat(window.sessionStorage.getItem(key));
+    window.sessionStorage.removeItem(key);
+    return Number.isFinite(position) ? position : null;
   }
 
   // The filter of the contents applies while the user types (filter.js). The server fills the
@@ -196,15 +275,20 @@ class CourseManager {
   static keepUrl() {
     clearTimeout(CourseManager.urlTimer);
     CourseManager.urlTimer = setTimeout(() => {
-      const url = new URL(window.location.href);
-      const { value } = document.querySelector('#contents_search input[type="search"]');
-      if (value.trim()) {
-        url.searchParams.set('q', value.trim());
-      } else {
-        url.searchParams.delete('q');
-      }
-      window.history.replaceState(null, '', url);
+      window.history.replaceState(null, '', CourseManager.searchUrl());
     }, URL_DELAY);
+  }
+
+  // The URL of the page with the search that the field has now
+  static searchUrl() {
+    const url = new URL(window.location.href);
+    const { value } = document.querySelector('#contents_search input[type="search"]');
+    if (value.trim()) {
+      url.searchParams.set('q', value.trim());
+    } else {
+      url.searchParams.delete('q');
+    }
+    return url;
   }
 
   // A click on the link of a concept of this course, in its contents or in the side panel, writes
@@ -213,8 +297,7 @@ class CourseManager {
   static followConcept(event) {
     const link = event.target.closest('a.concept');
     const url = link && new URL(link.href);
-    if (!link || url.pathname !== window.location.pathname
-      || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
+    if (!link || url.pathname !== window.location.pathname || opensElsewhere(event)) {
       return;
     }
     event.preventDefault();
@@ -408,7 +491,7 @@ class CourseManager {
   static save() {
     const collapsed = document.querySelectorAll('[data-type="section"] [aria-expanded="false"]');
     const titles = [...collapsed].map((button) => button.textContent);
-    window.localStorage.setItem(CourseManager.key(), titles.join('\n'));
+    window.localStorage.setItem(CourseManager.key('collapsed'), titles.join('\n'));
     CourseManager.showToggleAll();
   }
 
@@ -419,15 +502,16 @@ class CourseManager {
   }
 
   static restore() {
-    const titles = (window.localStorage.getItem(CourseManager.key()) ?? '').split('\n');
+    const titles = (window.localStorage.getItem(CourseManager.key('collapsed')) ?? '').split('\n');
     const buttons = [...document.querySelectorAll('[data-type="section"] button')];
     buttons.filter((button) => titles.includes(button.textContent))
       .forEach((button) => CourseManager.expand(button, false));
     CourseManager.save();
   }
 
-  static key() {
-    return `${document.querySelector('.course .contents').dataset.course}/collapsed`;
+  // The key of a value of this course in localStorage or sessionStorage
+  static key(name) {
+    return `${document.querySelector('.course .contents').dataset.course}/${name}`;
   }
 
   // Shows a percentage rounded half up, as the home page does, with its bar, in the color of its

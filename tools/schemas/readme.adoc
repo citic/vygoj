@@ -29,7 +29,7 @@ https://json-schema.org/[JSON Schemas] (version 2020-12) of the files that profe
 The configuration file of a problem has the fields of the table. Their status tells what the judge does with each one:
 
 * [blue]#supported#: the judge uses it. These are the fields of the judge, with the names of the fields of `vyg.Problem` and `vyg.TestCase`, which work as "Problem configuration" in link:../../frontend/design/readme.adoc[the design of the frontend] explains.
-* [darkorange]#pending#: the judge will use it when the issue of its status is done, and course repos may write it already. The judge checks the dates of the contents (`time_unit`, `duration`, `start`, `finish`, and `overdue_policy` of <<catalog>>) but does not apply them yet; it ignores the others until then.
+* [darkorange]#pending#: the judge will use it when the issue of its status is done, and course repos may write it already. The judge checks the dates of the contents (`time_unit`, `duration`, `start`, `finish`, and `overdue_policy` of <<catalog>>), and its pages show them, but nothing opens nor closes with them yet; it ignores the others until then.
 * [gray]#ignored#: comments for the authors of the problem and for other tools, which the judge ignores, and always will.
 * [red]#unknown#: data of the problem that the judge ignores, and whose use has not been decided yet.
 

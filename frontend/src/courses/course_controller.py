@@ -5,12 +5,14 @@ import flask
 from flask import current_app as app
 from flask_babel import get_locale
 import vyg
-from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, hides_drafts,
-    section_code)
+from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, course_sections,
+    hides_drafts, section_code, section_labels)
 from courses.assessment_scheme import AssessmentScheme
+from courses.course_contents import list_materials
 from courses.material_concepts import contents_concepts
-from courses.material_points import (concepts_of, course_values, drafts_of, earned_points,
-    points_of, total_points, weights_of)
+from courses.material_dates import CourseDates, ShownDates
+from courses.material_points import (concepts_of, course_drafts, course_values, drafts_of,
+    earned_points, points_of, total_points, weights_of)
 from courses.repo_course import RepoCourse, parse_courses
 from courses.rubric import concepts_rubric
 from courses.student_concepts import StudentConcepts
@@ -30,9 +32,6 @@ MAX_CACHED_VERSIONS = 8
 # splits them in pages of this size, with a search (static/js/courses/courses.js)
 COURSES_PER_PAGE = 10
 SECTIONS_PER_PAGE = 10
-# Types of the materials that the course page links, and that their pages link to the ones before
-# and after them in the course: problems and pages
-MATERIAL_TYPES = ('problem', 'page')
 
 # The threads of a gunicorn worker share the cache of courses. The lock prevents two threads from
 # changing it at once
@@ -296,33 +295,7 @@ class CourseController:
         ''' Return the points and weights of the problems and pages of the course that the course
         page lists, as {name: MaterialValue} '''
         return course_values(course, [material for _, material
-            in CourseController.list_materials(course.contents)])
-
-    @staticmethod
-    def drafts(course) -> set:
-        ''' Return the names of the problems of the course that are drafts. Its pages are not
-        loaded, which would convert them '''
-        return drafts_of(course_values(course, [material for _, material
-            in CourseController.list_materials(course.contents)
-            if isinstance(material, vyg.Problem)]))
-
-    @staticmethod
-    def list_materials(contents, prefix='', hidden=frozenset()) -> list:
-        ''' Return the problems and pages in the contents as (number, material), numbered as on
-        the course page (e.g. '3.7.4'), without the disabled ones (their type starts with '_'),
-        which the course page does not list, nor the ones of the hidden names (drafts), which
-        keep the numbers of the others, so the professor and the students see the same ones '''
-        materials = []
-        enabled = [item for item in contents if not item.type.startswith('_')]
-        for index, item in enumerate(enabled, 1):
-            number = f'{prefix}{index}'
-            if item.type in MATERIAL_TYPES:
-                if item.name not in hidden:
-                    materials.append((number, item))
-            elif item.type == 'section':
-                materials += CourseController.list_materials(item.contents, f'{number}.',
-                    hidden)
-        return materials
+            in list_materials(course.contents)])
 
     @staticmethod
     def neighbors(material, code: str) -> tuple:
@@ -330,9 +303,8 @@ class CourseController:
         (number, material) in the order of the course page, or None at the ends of the course,
         without the drafts if the users of the section of the given code do not see them '''
         course = material.get_course()
-        hidden = (CourseController.drafts(course) if hides_drafts(code)
-            else frozenset())
-        materials = CourseController.list_materials(course.contents, hidden=hidden)
+        hidden = course_drafts(course) if hides_drafts(code) else frozenset()
+        materials = list_materials(course.contents, hidden=hidden)
         names = [item.name for _, item in materials]
         if material.name not in names:
             return None, None
@@ -342,9 +314,35 @@ class CourseController:
         return previous, following
 
     @staticmethod
+    def dates_of(material: vyg.Material, review=None) -> ShownDates | None:
+        ''' Return the dates of the problem or page in the section whose version of the course the
+        logged user sees, or in the one of the student of the review (StudentReview), for its page,
+        or None without dates or section (its professor and administrators) '''
+        course = material.get_course()
+        section = review.section if review else CourseController.course_view(course.name)[1]
+        return CourseDates(course, section).shown(material) if section else None
+
+    @staticmethod
+    def page_version(name: str) -> tuple:
+        ''' Return the course of the given name in the version that its page shows, its section, and
+        the code of the section of the solutions of the logged user, as find_section_version(), and
+        the sections that the user may choose. The professor of the course and administrators, who
+        see it without being enrolled, choose one (?section=<id>) to see the version of the course
+        and the dates of its students, with their own grades. The students see their section,
+        whatever the URL says '''
+        course, section, code = CourseController.find_section_version(name)
+        if not course or code != NO_SECTION_CODE:
+            return course, section, code, []
+        sections = course_sections(RepoCourse.find(name).id)
+        chosen_id = flask.request.args.get('section', type=int)
+        chosen = next((other for other in sections if other.id == chosen_id), None)
+        shown = chosen and CourseController.load_course(chosen.course, chosen)
+        return (shown, chosen, code, sections) if shown else (course, section, code, sections)
+
+    @staticmethod
     def get_course(course_name: str):
         ''' User clicked a course '''
-        course, section, code = CourseController.find_section_version(course_name)
+        course, section, code, sections = CourseController.page_version(course_name)
         if not course: # TODO(i): and user logged in
             flask.abort(404)
         values = CourseController.material_values(course)
@@ -352,12 +350,24 @@ class CourseController:
         grades = Progress.load(course.name, code)
         concepts, tasks, grade = CourseController.grade_of(course, section, code, grades)
         drafts, hide_drafts = drafts_of(values), hides_drafts(code)
-        it = {
+        owner = CourseController.is_owner(course_name)
+        return flask.render_template('course.html', it={
             'user': flask.session.get('user'),
             'breadcrumbs': [
                 { 'href': f"/course/{course.name}", 'text': course.name },
             ],
             'course': course,
+            # The section whose version of the course and dates the page shows, or None, and the
+            # ones that the user may choose, none for a student, with their labels
+            'section': section,
+            'sections': sections,
+            'section_labels': section_labels(sections),
+            'owner': owner,
+            # The dates of the materials for the Deadline column, which the contents leave out if
+            # no material has them: the ones of the section, or the plan of the course without one
+            'dates': CourseDates(course, section),
+            # The plan of the version of the section, which the user who chose it may see instead
+            'plan': CourseDates(course, None) if section and sections else None,
             # The names of the problems that are drafts, and whether the contents leave them out,
             # for a student, or mark them, for the professor and administrators
             'drafts': drafts,
@@ -370,7 +380,7 @@ class CourseController:
             # course sees which ones its map lacks, as the other warnings of its materials
             'material_concepts': contents_concepts(course,
                 concepts_of(values, drafts if hide_drafts else frozenset()), str(get_locale()),
-                checked=CourseController.is_owner(course_name)),
+                checked=owner),
             'scripts': [
                 '<script src="/js/course/course.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>',
@@ -398,9 +408,7 @@ class CourseController:
             # The components of tasks of the scheme of the section with the grades of the logged
             # user, read only, for the Others tab, or None if the scheme has none with tasks
             'tasks': tasks.table() if tasks.has_tasks() else None,
-        }
-        # print(json.dumps(it, indent=2))
-        return flask.render_template('course.html', it=it)
+        })
 
     @staticmethod
     def last_problem(course_name: str, code: str) -> str | None:

@@ -16,6 +16,7 @@ from content.material_cache import MaterialCache
 from courses import concept_map
 from courses.concept_map import (attribute_concepts, entry_concepts, join_concepts, localized,
     read_concept_map)
+from courses.course_contents import list_materials
 from courses.course_controller import CourseController
 from courses.repo_course import RepoCourse, parse_courses
 from db import db
@@ -232,7 +233,7 @@ def loaded_materials() -> dict:
         course = CourseController.load_course(db.session.scalar(db.select(RepoCourse)
             .filter_by(name=support.SAMPLE_COURSE)))
         return { material.name: (ProblemLoader if material.type == 'problem' else PageLoader).load(
-            material) for _, material in CourseController.list_materials(course.contents) }
+            material) for _, material in list_materials(course.contents) }
 
 @needs_asciidoctor
 def test_concepts_of_problems_and_pages(client, professor, course_repo):

@@ -10,6 +10,7 @@
 
 import _ from './i18n.js';
 import SidePanel from './components/side-panel.js';
+import { setupMaterialDates } from './material-dates.js';
 import './session-activity.js';
 
 // Milliseconds between status checks while connected, and while disconnected. Disconnected pages
@@ -217,6 +218,8 @@ class Site {
     this.setupFlashMessages();
     // The side panel, which buttons of the page open, e.g. the information of a problem
     SidePanel.main();
+    // The dates of the materials of a course, in the time zone of the browser
+    setupMaterialDates();
     // No image of the page is shown broken
     document.querySelectorAll('img').forEach(showImageOrFallback);
     // Tables of data split in pages are searched in the server while the user types. A search

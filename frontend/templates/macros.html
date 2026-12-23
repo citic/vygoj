@@ -229,7 +229,7 @@
 {%- endmacro %}
 
 {#- Menu that hides and shows the columns of a table, given as (name, label), in the form of the
-    search above it: table-columns.js shows it, since it does nothing without the script. name of
+    search above it or before it: table-columns.js shows it, since it does nothing without the script. name of
     a column is the class of its cells #}
 {%- macro column_menu(columns) %}
             <div class="column_menu" hidden>
@@ -351,4 +351,40 @@
         <ul class="message_log review_notice">
           <li data-category="info"><span class="icon" role="img" aria-label="{{ _('Information') }}" title="{{ _('Information') }}">info</span><p>{{ text }}</p></li>
         </ul>
+{%- endmacro %}
+
+{#- When a material opens or closes (ShownTime of courses/material_dates.py): a date in the time zone
+    of the judge, which material-dates.js writes in the one of the browser, with the seconds left
+    (data-seconds), or a week or day of the plan of the course. A compact date has its parts
+    (CompactTime), and course.js leaves out the ones that do not fit #}
+{%- macro shown_time(time, compact=false) -%}
+{%- if time.iso -%}
+<time datetime="{{ time.iso }}" data-seconds="{{ time.seconds }}"{% if compact %} data-compact{% endif %}>
+{%- if compact -%}
+<span class="weekday">{{ time.compact.weekday }}</span> <span class="date">{{ time.compact.date }}</span> <span class="time">{{ time.compact.time }}</span>
+{%- else -%}
+{{ time.text }}
+{%- endif -%}
+</time>
+{%- else -%}
+<span class="planned">{{ time.text }}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{#- The dates of a problem or a page below its title, for the students of a section and the
+    professor who reviews one of them (ShownDates): when it opens, until then, and its deadline,
+    with the time left (material-dates.js) #}
+{%- macro material_dates(dates) %}
+{%- if dates and (dates.finish or dates.state == 'waiting') %}
+        <dl class="material_dates" data-state="{{ dates.state }}">
+{%- if dates.state == 'waiting' %}
+          <dt>{{ _('Opens') }}</dt>
+          <dd class="start">{{ shown_time(dates.start) }} <span class="time_left"></span></dd>
+{%- endif %}
+{%- if dates.finish %}
+          <dt>{{ _('Deadline') }}</dt>
+          <dd class="finish">{{ shown_time(dates.finish) }} <span class="time_left"></span></dd>
+{%- endif %}
+        </dl>
+{%- endif %}
 {%- endmacro %}

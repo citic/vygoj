@@ -165,17 +165,27 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`static/js/section/section-page.js`, `section.js`, and `assessment.js`; the fields of the
     code of a section with students are read only), the update
     of a section to the last pull, confirmed first when the changes of its pages affect answers of
-    its students (`templates/section_update.html`, `pages/page_changes.py`), which goes back to the
+    its students or when its dates change (`update_changes()`, `templates/section_update.html`,
+    `pages/page_changes.py`, `date_changes()` of `material_dates.py`), which goes back to the
     home page or to the page of the section (`return_to=section`), and the enrollment in open
     sections (from their start date, password limited as logins).
   - `section_calendar.py`: `SectionCalendar`, the calendar of a section, which turns the `start`
-    and `finish` of the materials of its course (weeks, e.g. `4` or `4 wed`, or days, `time_unit` and `duration` of the
-    course, #214) into dates (`material_dates()`), skipping Holy Week with `SKIP_HOLY_WEEK`, the
+    and `finish` of the materials of its course (weeks, e.g. `4` or `4 wed`, or days, `time_unit`
+    and `duration` of the course, #214) into dates (`material_dates()`, the half-open interval
+    `[start, finish[`), skipping Holy Week with `SKIP_HOLY_WEEK`, the
     check of the settings of the calendars, `form_calendar()`, the weeks for the estimate of the
     end date in the form of a section (`static/js/section/section.js`, which counts them the same
     way), and `today()`, the current date in `TIME_ZONE`: use it instead of
     `datetime.date.today()` with the dates of the sections (see "Dates of the contents" in
     `design/readme.adoc`).
+  - `material_dates.py`: `CourseDates`, the dates of the materials of a version of a course as the
+    pages show them (`ShownDates`, with their state): the ones of a section, or the weeks of the
+    plan of the course for its professor, who sees the course without a section or as the one that
+    they choose (`?section=<id>`, `CourseController.page_version()`), and `date_changes()`, the
+    ones that change with the update of a section.
+  - `course_contents.py`: `numbered_contents()`, the enabled contents of a course with the numbers
+    of the course page, and `list_materials()`, only its problems and pages, also without the
+    drafts. Use them instead of walking the contents again.
   - `section_progress.py`: `section_progress()`, the progress of the students of a section that
     the Exercises, Concepts, and Others tabs of its page show: the units and graded materials of
     the version of the course of the section, numbered as the course page (`graded_contents()`),

@@ -241,6 +241,10 @@ msgid "%(jobs)s running"
 msgstr "%(jobs)s en ejecución"
 
 #, python-format
+msgid "%(month)s-%(day)s"
+msgstr "%(day)s-%(month)s"
+
+#, python-format
 msgid "%(name)s, section %(number)s"
 msgstr "%(name)s, grupo %(number)s"
 
@@ -936,6 +940,9 @@ msgstr "Moneda"
 msgid "Current code"
 msgstr "Código actual"
 
+msgid "Current dates"
+msgstr "Fechas actuales"
+
 msgid "Current password"
 msgstr "Contraseña actual"
 
@@ -950,6 +957,10 @@ msgstr "Fecha"
 
 msgid "Dates"
 msgstr "Fechas"
+
+#, python-format
+msgid "Day %(number)s"
+msgstr "Día %(number)s"
 
 msgid "Deadline"
 msgstr "Fecha límite"
@@ -1545,6 +1556,9 @@ msgstr "Servidor de lenguaje"
 msgid "Last activity"
 msgstr "Última actividad"
 
+msgid "Last version"
+msgstr "Última versión"
+
 msgid "Layout"
 msgstr "Distribución"
 
@@ -1729,6 +1743,9 @@ msgstr "Nueva evaluación de %(concept)s"
 msgid "New assessment of %(concept)s for %(student)s"
 msgstr "Nueva evaluación de %(concept)s para %(student)s"
 
+msgid "New dates"
+msgstr "Fechas nuevas"
+
 msgid "New file"
 msgstr "Nuevo archivo"
 
@@ -1901,6 +1918,9 @@ msgstr "Solo borradores cubren este concepto, y los estudiantes no los ven"
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
 
+msgid "Opens"
+msgstr "Abre"
+
 msgid "Optional, e.g. for an indefinite section."
 msgstr "Opcional, p. ej. para un grupo indefinido."
 
@@ -2008,6 +2028,9 @@ msgstr "Página %(page)d de %(pages)d"
 #, python-format
 msgid "Page %(page)s of %(pages)s"
 msgstr "Página %(page)s de %(pages)s"
+
+msgid "Page of the section"
+msgstr "Página del grupo"
 
 msgid "Pages"
 msgstr "Páginas"
@@ -2495,6 +2518,10 @@ msgstr "Mostrar los conceptos en las filas"
 msgid "Show the contents of the course about %(concept)s"
 msgstr "Mostrar los contenidos del curso sobre %(concept)s"
 
+#, python-format
+msgid "Show the dates of section %(number)s"
+msgstr "Mostrar las fechas del grupo %(number)s"
+
 msgid "Show the exercises in the rows"
 msgstr "Mostrar los ejercicios en las filas"
 
@@ -2658,6 +2685,9 @@ msgstr ""
 
 msgid "Suspended"
 msgstr "Suspendido"
+
+msgid "Switch between the dates of the section and the plan of the course"
+msgstr "Alternar entre las fechas del grupo y el plan del curso"
 
 msgid "TSV example"
 msgstr "Ejemplo TSV"
@@ -3300,6 +3330,9 @@ msgstr ""
 "La última evaluación de este concepto se cerró: presione + para empezar "
 "una nueva."
 
+msgid "The last version of the course, with the dates of its plan"
+msgstr "La última versión del curso, con las fechas de su plan"
+
 msgid ""
 "The levels from the lowest one, each with its value, which goes up from a"
 " level to the next one, and its descriptor, which tells what a student "
@@ -3641,6 +3674,13 @@ msgstr ""
 msgid "The section has assessed concepts already: their rubric cannot change."
 msgstr "El grupo ya evaluó conceptos: su rúbrica no puede cambiar."
 
+msgid ""
+"The section has no start date, so its contents are always open and have "
+"no deadlines."
+msgstr ""
+"El grupo no tiene fecha de inicio, así que su contenido siempre está "
+"abierto y no tiene fechas límite."
+
 msgid "The section has no students yet."
 msgstr "El grupo aún no tiene estudiantes."
 
@@ -3652,6 +3692,16 @@ msgstr ""
 "El grupo tiene estudiantes, así que su año, ciclo, código de recinto y "
 "número no pueden cambiar: forman su código, que nombra las carpetas de "
 "sus soluciones."
+
+msgid "The section shows an earlier version of the course."
+msgstr "El grupo muestra una versión anterior del curso."
+
+msgid ""
+"The section shows an earlier version of the course. Its students see the "
+"changes of the last pull after you update it."
+msgstr ""
+"El grupo muestra una versión anterior del curso. Sus estudiantes verán "
+"los cambios del último pull cuando usted lo actualice."
 
 msgid "The section shows the last version of the course"
 msgstr "El grupo muestra la última versión del curso"
@@ -3733,6 +3783,14 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The versions of %(name)s could not be compared, so the update may change "
+"the dates of its contents."
+msgstr ""
+"No se pudieron comparar las versiones de %(name)s, así que la "
+"actualización podría cambiar las fechas de su contenido."
+
+#, python-format
+msgid ""
 "The versions of the pages of %(name)s could not be compared, so the "
 "update may change the answers that the students of the section gave to "
 "their questions."
@@ -3779,6 +3837,15 @@ msgid ""
 msgstr ""
 "Estos cambios de las páginas de %(name)s afectan las respuestas que los "
 "estudiantes de la sección dieron a sus preguntas:"
+
+#, python-format
+msgid ""
+"These dates of the contents of %(name)s change for the students of the "
+"section, also for the contents inside each one that do not set their own:"
+msgstr ""
+"Estas fechas del contenido de %(name)s cambian para los estudiantes del "
+"grupo, también las del contenido que está dentro de cada uno y no define "
+"las suyas:"
 
 msgid "This attempt was already answered: reload the page."
 msgstr "Este intento ya se respondió: recargue la página."
@@ -4038,6 +4105,14 @@ msgstr "Advertencia"
 
 msgid "Warnings"
 msgstr "Advertencias"
+
+#, python-format
+msgid "Week %(number)s"
+msgstr "Semana %(number)s"
+
+#, python-format
+msgid "Week %(number)s, %(weekday)s"
+msgstr "Semana %(number)s, %(weekday)s"
 
 msgid "Weeks"
 msgstr "Semanas"
@@ -4399,7 +4474,9 @@ msgid "a time such as \"1h 30m 0s\""
 msgstr "un tiempo como \"1h 30m 0s\""
 
 msgid "a week from 1 to 1000, alone or with a weekday, e.g. 4 or \"4 wed\""
-msgstr "una semana de 1 a 1000, sola o con un día de la semana, p. ej. 4 o \"4 wed\""
+msgstr ""
+"una semana de 1 a 1000, sola o con un día de la semana, p. ej. 4 o \"4 "
+"wed\""
 
 msgid "an error occurred, try again later"
 msgstr "ocurrió un error, intente de nuevo más tarde"

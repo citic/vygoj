@@ -50,6 +50,8 @@ class PageController:
             ],
             'page': page,
             'review': review,
+            # When the page opens and closes for the students of the section, or None
+            'dates': CourseController.dates_of(page, review),
             # A review shows the answer keys of the questions that have them behind a button
             'answer_keys': bool(review) and any(not bank.survey for bank in page.banks),
             # The banks of the page with the questions drawn for the user, the points that they

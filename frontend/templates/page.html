@@ -12,6 +12,7 @@
         {#- The title of the page in the configuration file of the course, or else the one at the
             start of its content #}
         <h2{{ macros.content_lang(it.page.get_course()) }}>{{ it.page.title or it.page.content_title or it.page.name }}</h2>
+{{- macros.material_dates(it.dates) }}
 {%- if it.points > 0 %}
         {#- The points that the answers of the user earned, which question-form.js updates #}
         <p class="points" id="page_points" aria-live="polite">{{ _('%(earned)s/%(total)s points', earned=it.earned_points, total=it.points) }}</p>

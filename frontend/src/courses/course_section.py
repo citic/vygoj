@@ -11,6 +11,7 @@ section of each course, so /course/<name> shows them the commit of their section
 with self-enrollment are in the Available courses of every user while their end and archive dates
 have not passed, and users enroll in them from their start date """
 
+import collections
 import datetime
 
 from flask_babel import lazy_gettext
@@ -292,6 +293,20 @@ def section_code(section: CourseSection) -> str:
     """ Return the code of the section, e.g. 2026b11002 (see TERM_LETTERS) """
     return (f'{section.year:04d}{TERM_LETTERS.get(section.term, NO_TERM_LETTER)}'
         f'{section.campus_code:02d}{section.number:03d}')
+
+def course_sections(course_id: int) -> list:
+    """ Return the sections of the course, the newest terms first, by their numbers """
+    return db.session.scalars(db.select(CourseSection).where(CourseSection.course_id == course_id)
+        .order_by(CourseSection.year.desc(), CourseSection.term.desc(), CourseSection.number,
+            CourseSection.campus_code)).all()
+
+def section_labels(sections: list) -> dict:
+    """ Return the shortest label that tells each of the given sections of a course from the others,
+    as {id: label}: its number, e.g. 001, or its code if another one has the same number, e.g.
+    2026b11001 """
+    counts = collections.Counter(section.number for section in sections)
+    return { section.id: section.padded_number() if counts[section.number] == 1
+        else section_code(section) for section in sections }
 
 def taken_numbers(section: CourseSection, numbers: list) -> list:
     """ Return the numbers of the given ones that other sections of the course of the section have

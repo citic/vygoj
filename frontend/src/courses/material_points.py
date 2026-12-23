@@ -15,6 +15,7 @@ import typing
 import weakref
 
 import vyg
+from courses.course_contents import list_materials
 from pages.page_loader import PageLoader
 from problems.problem_loader import ProblemLoader
 from repos.git_repo import GitError
@@ -77,6 +78,12 @@ def weights_of(values: dict) -> dict:
 def drafts_of(values: dict) -> set:
     """ Return the names of the problems of the values ({name: MaterialValue}) that are drafts """
     return { name for name, value in values.items() if value.draft }
+
+def course_drafts(course: vyg.Course) -> set:
+    """ Return the names of the problems of the course that are drafts. Its pages are not loaded,
+    which would convert them """
+    return drafts_of(course_values(course, [material for _, material
+        in list_materials(course.contents) if isinstance(material, vyg.Problem)]))
 
 def concepts_of(values: dict, hidden: set = frozenset()) -> dict:
     """ Return the codes of the concepts of the materials of the values ({name: MaterialValue}) as

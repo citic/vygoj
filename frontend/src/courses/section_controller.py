@@ -28,7 +28,10 @@ from courses.rubric import (Rubric, Scale, item_name_taken, remove_unused_items,
     sections_using_items)
 from courses.rubric_form import rubric_key, scale_key
 from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
+from courses.course_contents import list_materials
 from courses.course_controller import CourseController
+from courses.material_dates import date_changes
+from courses.material_points import course_drafts
 from courses.repo_course import MAX_REPORTED_NAMES, RepoCourse
 from courses.section_calendar import form_calendar
 from courses.section_grade import default_weights
@@ -261,6 +264,17 @@ class SectionForm(flask_wtf.FlaskForm):
         elif self.remove_password.data:
             section.set_password(None)
 
+def update_changes(section: CourseSection) -> tuple:
+    """ Return the changes of the last version of the course of the section that its professor
+    confirms before the update: the ones of the pages that its students answered
+    (section_changes()), and the ones of the dates of its contents (date_changes()), each of
+    them None if the versions cannot be compared """
+    old_course = CourseController.load_course(section.course, section)
+    new_course = CourseController.load_course(section.course)
+    dates = (date_changes(old_course, new_course, section) if old_course and new_course
+        else None)
+    return section_changes(section), dates
+
 class SectionController:
     """ Routes of the sections: offer a course in a new section, show and edit a section and its
     assessment scheme, update it, and enroll in it """
@@ -466,10 +480,10 @@ class SectionController:
     def update(section_id: int):
         """ Make the section show the last version of its course, the commit of the last pull of
         its repo, and release its old commit if no other section shows it. If the changes of
-        the pages would affect the answers that its students gave to their questions, or they
-        cannot be compared, the professor confirms it first (confirm=1 in the form). The page of
-        the section sends return_to=section, so the professor goes back to it, and the home page
-        sends nothing """
+        the pages would affect the answers that its students gave to their questions, the dates of
+        its contents change, or they cannot be compared, the professor confirms it first (confirm=1
+        in the form). The page of the section sends return_to=section, so the professor goes back
+        to it, and the home page sends nothing """
         section = SectionController.own_section(section_id)
         repo_course = section.course
         old_commit, new_commit = section.commit, repo_course.commit
@@ -482,8 +496,8 @@ class SectionController:
             flask.flash(gettext('Section %(number)s of %(name)s already shows the last version.',
                 number=section.padded_number(), name=repo_course.name), 'info')
         elif (flask.request.form.get('confirm') != '1'
-                and (changes := section_changes(section)) != []):
-            return SectionController.confirm_update(section, changes, to_page)
+                and (changes := update_changes(section)) != ([], [])):
+            return SectionController.confirm_update(section, *changes, to_page)
         elif SectionController.prepare(repo_course, new_commit):
             section.commit = new_commit
             db.session.commit()
@@ -503,9 +517,9 @@ class SectionController:
         course = CourseController.load_course(repo_course)
         if course is None:
             return
-        drafts = CourseController.drafts(course)
+        drafts = course_drafts(course)
         # In the order of the course page
-        names = [material.name for _, material in CourseController.list_materials(course.contents)
+        names = [material.name for _, material in list_materials(course.contents)
             if material.name in drafts]
         if names:
             shown = ', '.join(names[:MAX_REPORTED_NAMES])
@@ -525,17 +539,19 @@ class SectionController:
         return flask.url_for('get_index', _anchor='taught_courses')
 
     @staticmethod
-    def confirm_update(section: CourseSection, changes: list | None, to_page: bool):
+    def confirm_update(section: CourseSection, changes: list | None, dates: list | None,
+            to_page: bool):
         """ Ask the professor to confirm the update of the section, with the changes of its pages
-        that would affect the answers of its students ([(page, [(code, params)])]), or None if
-        they could not be compared. The form of the confirmation, and its Cancel, go back where
-        the update came from (to_page) """
+        that would affect the answers of its students ([(page, [(code, params)])]), and the ones of
+        the dates of its contents (DateChange), or None if they could not be compared. The form of
+        the confirmation, and its Cancel, go back where the update came from (to_page) """
         return flask.render_template('section_update.html', it={
             'title': gettext('Update section %(number)s', number=section.padded_number()),
             'user': flask.session.get('user'),
             'section': section,
             'changes': None if changes is None else [(page, [warning_text(code, params)
                 for code, params in page_changes]) for page, page_changes in changes],
+            'dates': dates,
             'return_to': 'section' if to_page else None,
             'back_url': SectionController.back_url(section, to_page),
         })

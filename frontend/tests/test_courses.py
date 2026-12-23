@@ -14,6 +14,7 @@ import pytest
 import conftest
 import support
 import manage
+from courses.course_contents import list_materials
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment
 from courses.material_points import find_values, points_of
@@ -234,7 +235,7 @@ def counted_points() -> tuple:
         MaterialCache.clear()
         course = CourseController.load_course(repo_course())
         points = points_of(CourseController.material_values(course))
-        problems = [problem for _, problem in CourseController.list_materials(course.contents)
+        problems = [problem for _, problem in list_materials(course.contents)
             if problem.type == "problem"]
         assert all(MaterialCache.get(problem) is None for problem in problems)
         return points, [ProblemLoader.load(problem) for problem in problems]
@@ -257,7 +258,7 @@ def test_points_are_counted_with_three_git_processes(course_repo, monkeypatch):
         MaterialCache.clear()
         course = CourseController.load_course(db.session.scalar(db.select(RepoCourse)
             .filter_by(name=support.SAMPLE_COURSE)))
-        problems = [problem for _, problem in CourseController.list_materials(course.contents)
+        problems = [problem for _, problem in list_materials(course.contents)
             if problem.type == "problem"]
         commands.clear()
         assert find_values(course, problems) == { 'sum': (3, 3, False, ()),

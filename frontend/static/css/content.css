@@ -11,6 +11,37 @@
   background-color: var(--surface-alt);
 }
 
+/* The dates of a problem or a page below its title, for the students of a section: orange when the
+   deadline is near, as in the contents of the course, and gray after it */
+.material_dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  margin: 0.5rem 0;
+
+  & > dt {
+    font-weight: 600;
+
+    &::after {
+      content: ':';
+    }
+  }
+
+  & > dd {
+    margin: 0;
+    margin-inline-end: 1rem;
+  }
+
+  &[data-state="soon"] > .finish {
+    color: var(--grade-borderline);
+    font-weight: 600;
+  }
+
+  &[data-state="closed"] > .finish {
+    color: var(--muted-text);
+  }
+}
+
 /* Statement of a problem, or content of a page, written by the course authors and cleaned by the
    sanitizer. The narrower the statement, the bigger its letters: 1rem when wide, up to 1.25rem
    when narrow */

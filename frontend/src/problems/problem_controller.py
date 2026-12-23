@@ -105,6 +105,8 @@ class ProblemController:
             ],
             'problem': problem,
             'review': review,
+            # When the problem opens and closes for the students of the section, or None
+            'dates': CourseController.dates_of(problem, review),
             # The language of the last version of the solution of the student of the review, which
             # the page starts with
             'language': review.last_language(problem) if review else None,

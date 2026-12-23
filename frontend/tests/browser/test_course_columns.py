@@ -21,11 +21,14 @@ CONCEPTS = { 'sum': ['addition', 'whole numbers'], 'echo': ['output', 'addition_
 
 @pytest.fixture(name='course_page')
 def fixture_course_page(page: Page, professor, course_repo) -> Page:
-    """ The page of the sample course, whose problems cite concepts, opened by its professor """
+    """ The page of the sample course, whose problems cite concepts and close in the week 4 of its
+    plan, opened by its professor """
     configs = { name: { 'concepts': codes } for name, codes in CONCEPTS.items() }
     configs['sum']['tests'] = { '002': { 'hidden': True, 'points': 2 } }
-    course_repo.commit({ f'intro/{name}/vygoj.json': json.dumps(config)
-        for name, config in configs.items() })
+    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
+    catalog['progra1']['contents'][0]['finish'] = 4
+    course_repo.commit({ 'vygoj.json': json.dumps(catalog),
+        **{ f'intro/{name}/vygoj.json': json.dumps(config) for name, config in configs.items() } })
     log_in(page, professor)
     page.goto('/course/CI0112')
     expect(page.locator('#contents_search')).to_be_visible()
@@ -188,31 +191,36 @@ def test_resize_the_columns(course_page: Page):
     assert page.evaluate(bar_width) == 0
 
 def test_columns_of_a_narrow_page(course_page: Page):
-    """ A narrow page hides the widest columns until the user shows them, and it never scrolls
-    sideways """
+    """ A narrow page hides the widest columns, and the points to leave their room to the deadlines,
+    until the user shows them, and it never scrolls sideways """
     page = course_page
     page.set_viewport_size({ 'width': 400, 'height': 800 })
     concepts = page.locator('.contents th.concepts')
     expect(concepts).to_be_hidden()
-    expect(page.locator('.contents th.points')).to_be_visible()
+    expect(page.locator('.contents th.points')).to_be_hidden()
+    expect(page.locator('.contents th.deadline')).to_be_visible()
     page.click('.column_menu button')
     box = page.locator('.column_menu').get_by_label('Concepts')
     expect(box).not_to_be_checked()
     box.check()
     expect(concepts).to_be_visible()
     page.set_viewport_size({ 'width': 1280, 'height': 800 })
-    expect(page.locator('.column_menu').get_by_label('Deadline')).to_be_checked()
+    expect(page.locator('.column_menu').get_by_label('Points')).to_be_checked()
     page.set_viewport_size({ 'width': 400, 'height': 800 })
-    expect(page.locator('.column_menu').get_by_label('Deadline')).not_to_be_checked()
+    expect(page.locator('.column_menu').get_by_label('Points')).not_to_be_checked()
+    expect(page.locator('.column_menu').get_by_label('Deadline')).to_be_checked()
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
 
 def test_columns_of_a_student(page: Page, student, professor, course_repo):
-    """ A student gets the column without marks, and the menu without the concepts in a course that
-    cites none """
+    """ A student gets the menu without the concepts in a course that cites none, and without the
+    deadlines in a course without dates, whose points a narrow page shows """
     assert professor and course_repo
     support.enroll(app, student, support.add_section(app))
     log_in(page, student)
     page.goto('/course/CI0112')
     page.click('.column_menu button')
-    expect(page.locator('.column_menu label')).to_have_text(['Deadline', 'Points', 'Progress'])
+    expect(page.locator('.column_menu label')).to_have_text(['Points', 'Progress'])
     expect(page.locator('.contents .concepts')).to_have_count(0)
+    expect(page.locator('.contents .deadline')).to_have_count(0)
+    page.set_viewport_size({ 'width': 400, 'height': 800 })
+    expect(page.locator('.contents th.points')).to_be_visible()

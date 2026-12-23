@@ -201,6 +201,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_section_calendar.py`
 | The calendar of a section (#214): the dates of the weeks, weekdays, and days of the catalog, the weeks planned for a course in shorter and longer sections, Holy Week, the first weekday, and the time zone, the dates that materials take from the sections that contain them, and the ones that are not valid.
 
+| `test_material_dates.py`
+| The dates of the materials of a course in its pages (#214): the plan of the course for its professor, the section that they or an administrator choose, also one of another course, and the labels of the sections, the dates in Spanish, the dates and states of the section of a student, in the contents, problems, and pages, and in their review, and the confirmation of the update of a section that changes them.
+
 | `test_grades.py`
 | The grade of each run: the points of the passed test cases of the problem and of the test cases that it requires of the user, and the grade that the problem page shows next to the Run button. It uses the helpers of runs of `test_problems.py`.
 
@@ -261,6 +264,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_course_columns.py`
 | The columns of the contents of a course (#207): the search by concepts, by any word or by the field `concept`, with a whole concept, quotes, and the title of a section; the links of the concepts in the column and in the side panel, the search kept in the URL, also after a reload and in collapsed sections; the marks of the concepts that the map lacks, also in the side panel; and the columns hidden with their menu, resized with the pointer and the arrow keys within their bounds, kept after a reload, and the ones hidden in a narrow page until the user shows them.
+
+| `browser/test_material_dates.py`
+| The dates of the materials of a course (#214): in the time zone of the browser, the time left though the clock of the computer is wrong, the same texts as the server in each language, the parts of the dates that show in the room that the contents leave, the section that the professor chooses, which keeps the search, the header that stays in sight and switches between its dates and the plan, and the deadlines in a phone. It uses the helpers of `test_material_dates.py`.
 
 | `browser/test_page_behavior.py`
 | The login and logout, the end of another session of the user from the preferences, the trust of the computer of the session, the notice of a session that ended for lack of activity with the link to log in again, the search while typing of the users page, the filters of the contents of a course and of the lists of courses, the links between problems, pages, and their course, the videos, audio, images, and subtitles of a statement with files of a media server (the browser applies the CSP, and the test answers for the server), the answers to the questions of a page without leaving it, also in fields of numbers and texts, the matrices laid out as tables or lists by the width of the page, the confirmation before suspending a user, the progress of the course in the total row of its contents and after the title of their column, the form of a section (weeks, dates, numbers, methods of enrollment, and the values remembered), the tabs of the page of a section in the URL (Settings and Assessment), the enrollment with a password, and the Repositories section.

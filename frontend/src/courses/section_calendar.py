@@ -96,6 +96,12 @@ def form_calendar(first_year: int, last_year: int) -> dict:
     return { 'first_weekday': (WEEKDAYS.index(app.config['FIRST_WEEKDAY']) + 1) % 7,
         'skipped_weeks': [week.isoformat() for week in skipped_weeks(first_year, last_year)] }
 
+def split_time(time: int | str) -> tuple[int, int | None]:
+    """ Return the number of the unit of a time of the catalog, which is checked (parse_courses()),
+    and its weekday, 0 for Monday, or None without it, e.g. (4, 2) for '4 wed' """
+    unit, _, weekday = str(time).partition(' ')
+    return int(unit), [name[:3] for name in WEEKDAYS].index(weekday) if weekday else None
+
 class MaterialDates(typing.NamedTuple):
     """ When a material opens and closes to the students of a section, or None if it is always open,
     or never closes. It is open in the half-open interval [start, finish[, so what arrives before
@@ -158,11 +164,11 @@ class SectionCalendar:
         """ Return the days with lessons that the time names, as the half-open interval of their
         numbers (teaching_day()): the ones of a unit of the course, e.g. 4, or of a weekday of a
         week, e.g. '4 wed'. They have fractions if the weeks of the section are not as many as the
-        ones of the course. The time is checked (parse_courses()) """
-        unit, _, weekday = str(time).partition(' ')
-        begin, end = int(unit) - 1, int(unit)
-        if weekday:
-            begin += week_position([name[:3] for name in WEEKDAYS].index(weekday)) / 7
+        ones of the course """
+        unit, weekday = split_time(time)
+        begin, end = unit - 1, unit
+        if weekday is not None:
+            begin += week_position(weekday) / 7
             end = begin + 1 / 7
         # Rounded, so the errors of floating point do not move them to other days
         return round(begin * self.unit_days, 6), round(end * self.unit_days, 6)

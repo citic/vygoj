@@ -1489,6 +1489,53 @@
   }
 }
 
+/* The controls above the contents of the course: the menu of the columns, the versions of the course
+   for its professor, the last one or the ones of the sections, and the search at the end */
+.course .contents_tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0;
+  font-size: 0.875rem;
+
+  & > [role="search"] {
+    flex: 1 1 14rem;
+    margin: 0;
+  }
+
+  & > .column_menu .symbol {
+    font-size: 1.25rem;
+  }
+}
+
+.course .section_choice {
+  & > ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & .button {
+    display: block;
+    min-width: 0;
+  }
+
+  & .button[aria-current="true"] {
+    border-color: var(--label-color);
+    background-color: color-mix(in srgb, var(--accent) 25%, Canvas);
+  }
+}
+
+.course .section_notice {
+  margin: 0;
+  color: var(--muted-text);
+  font-size: 0.875rem;
+}
+
 /* Contents of the course: a row for each section, problem, or page, with its deadline, points,
    and progress, and the total row. course.js sets --depth and --progress, and data-graded on the
    progress cells. The user sets the widths of the concepts and of the bar of the progress
@@ -1504,7 +1551,10 @@
   width: 100%;
   font-size: var(--font-size);
   margin-top: 1.5rem;
-  border-collapse: collapse;
+
+  /* The borders of collapsed cells would not stay with the headers at the top of the window */
+  border-collapse: separate;
+  border-spacing: 0;
 
   & :is(th, td) {
     padding: 0.5rem 0.75rem;
@@ -1515,8 +1565,17 @@
     overflow-wrap: anywhere;
   }
 
+  /* The headers stay at the top of the window while the page scrolls. They stick together, because
+     the lines below headers that stick on their own would have gaps between them */
+  & thead {
+    position: sticky;
+    top: var(--sticky-top, 0);
+    z-index: 2;
+  }
+
   & thead th {
     border-bottom: 2px solid var(--bg-color);
+    background-color: Canvas;
     color: var(--bg-color);
     font-size: 1em;
     text-transform: uppercase;
@@ -1563,13 +1622,13 @@
     cursor: pointer;
   }
 
-  & th button:focus-visible {
+  & th :is(button, a):focus-visible {
     outline: 2px solid var(--bg-color);
   }
 
   /* Triangle of the site (site.css) in a box of fixed size so the title does not move when it
      changes. Its size comes from the table, so every title, small or big, has the same one */
-  & th button::before {
+  & th button[aria-expanded]::before {
     content: '';
     display: inline-block;
     width: 1em;
@@ -1621,6 +1680,57 @@
     width: 1%;
     white-space: nowrap;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* The deadline of each material, orange when it is near and gray after it, with the date when
+     it opens below it (data-state, courses/material_dates.py) */
+  & td.deadline {
+    &[data-state="soon"] {
+      color: var(--grade-borderline);
+      font-weight: 600;
+    }
+
+    &[data-state="closed"] {
+      color: var(--muted-text);
+    }
+
+    & .start {
+      display: block;
+      color: var(--muted-text);
+      font-weight: normal;
+    }
+  }
+
+  /* The title of the deadlines wraps, so their column is as wide as the dates. It switches between
+     the dates of a section and the plan of the course (data-dates) */
+  & th.deadline {
+    white-space: normal;
+    overflow-wrap: normal;
+
+    & a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    & .symbol {
+      font-size: 1.1em;
+      vertical-align: -0.15em;
+    }
+  }
+
+  /* The parts of the dates that leave their room to the contents (course.js) */
+  & td.deadline time {
+    white-space: nowrap;
+  }
+
+  &:is([data-date-size="medium"], [data-date-size="short"]) td.deadline .time,
+  &[data-date-size="short"] td.deadline .weekday {
+    display: none;
+  }
+
+  &[data-dates="plan"] td.deadline > .dates,
+  &:not([data-dates="plan"]) td.deadline > .plan {
+    display: none;
   }
 
   /* Points and weights are numbers, aligned by their units, under their titles */
@@ -1701,10 +1811,21 @@
       display: none;
     }
 
-    /* The deadline column is still empty, the weights are the least used one, and the concepts
-       the widest one, so they give their room to the contents, unless the user shows them */
+    /* The words of a deadline that do not fit take another line, and the icon of their title too */
+    & th.deadline .symbol {
+      display: block;
+    }
+
+    & td.deadline {
+      white-space: normal;
+      overflow-wrap: normal;
+    }
+
+    /* The weights are the least used column, and the concepts the widest one, so they give their
+       room to the contents, unless the user shows them, and the points to the deadlines, if the
+       course has them */
+    &:has(th.deadline):not([data-shown-columns~="points"]) .points,
     &:not([data-shown-columns~="concepts"]) .concepts,
-    &:not([data-shown-columns~="deadline"]) .deadline,
     &:not([data-shown-columns~="weight"]) .weight {
       display: none;
     }
@@ -1824,7 +1945,8 @@
 }
 
 /* Confirmation of the update of a section (section_update.html): the changes of each page that
-   would affect the answers of its students, and the buttons to update anyway or cancel */
+   would affect the answers of its students, the dates that change, and the buttons to update
+   anyway or cancel */
 .section_update {
   & .page_changes h3 {
     margin-bottom: 0.25rem;
