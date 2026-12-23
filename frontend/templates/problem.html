@@ -59,6 +59,9 @@
             </ul>
           </aside>
 {%- endif %}
+{%- if it.closes %}
+{{- macros.closed_notice(_('The deadline has passed: you can read your solution and its versions, but not change, save, nor run it.'), it.read_only) }}
+{%- endif %}
           {#- The files of the solution are the tabs of a box with the toolbar and the code editor,
               as in the editors of IDEs. problem.js makes a tab for each file, and the + button
               adds one #}

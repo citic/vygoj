@@ -14,6 +14,7 @@ from content.document import CONTENT_SCRIPTS
 from content.material_warnings import warning_text, warning_texts
 from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
+from courses.material_access import Attempt, MaterialAccess
 from db import db
 from pages.answer import Answer
 from pages.fields import MAX_TEXT_LENGTH
@@ -22,6 +23,7 @@ from pages.page_loader import PageLoader, file_path
 from pages.questions import PageQuestions
 from pages.survey_results import survey_results
 from repos.git_repo import GitError
+from repos.student_repo import NAME_PATTERN
 from users import Progress, User
 
 
@@ -38,8 +40,9 @@ class PageController:
         page, section_code = (review.load_page(page_name) if review
             else fetch_page(course_name, page_name))
         student = review.student if review else None
-        questions = page_questions(page, section_code, student)
-        previous, following = CourseController.neighbors(page, section_code)
+        access = MaterialAccess.of_user(page, review)
+        questions = page_questions(page, section_code, student, access.read_only())
+        previous, following = CourseController.neighbors(page, section_code, access.unopened())
         owner = bool(review) or CourseController.is_owner(course_name)
         return flask.render_template('page.html', it={
             'title': page.title or page.content_title or page.name,
@@ -51,7 +54,11 @@ class PageController:
             'page': page,
             'review': review,
             # When the page opens and closes for the students of the section, or None
-            'dates': CourseController.dates_of(page, review),
+            'dates': access.shown_dates(),
+            # Whether its deadline stops the user, now or later, and whether it passed, so its
+            # questions take no more answers
+            'closes': access.closes(),
+            'read_only': access.read_only(),
             # A review shows the answer keys of the questions that have them behind a button
             'answer_keys': bool(review) and any(not bank.survey for bank in page.banks),
             # The banks of the page with the questions drawn for the user, the points that they
@@ -92,10 +99,14 @@ class PageController:
         """ User answered a question of a page (its form: question, and answer:<item> for each
         item): store and grade a new attempt, and the grade of the page, and answer the question
         in its new state, as HTML in JSON for the script of the page ({html, page_points}, the
-        text of the points of the page), or else with a redirect to the question """
-        page, section_code = fetch_page(course_name, page_name)
+        text of the points of the page), or else with a redirect to the question. An answer that
+        arrives before the page opens or after its deadline is rejected """
+        name = flask.request.form.get('question', '')
+        # The name is not checked yet, and the log keeps only the ones that a question may have
+        page, section_code = fetch_page(course_name, page_name, Attempt('answer', vyg.TsvLog.now(),
+            { 'question': name } if NAME_PATTERN.fullmatch(name) else {}))
         questions = page_questions(page, section_code)
-        bank, question = page.find_question(flask.request.form.get('question', ''))
+        bank, question = page.find_question(name)
         if not question or not questions.is_drawn(question):
             return answer_error(page, gettext('This question is not in the page.'), 404)
         state = questions.state(question)
@@ -156,32 +167,36 @@ def form_values(questions: PageQuestions, question: vyg.Question) -> tuple:
         values[name] = value
     return values, None
 
-def fetch_page(course_name: str, page_name: str) -> tuple:
+def fetch_page(course_name: str, page_name: str, attempt: Attempt = None) -> tuple:
     """ Return the page in the version of its course that the logged user sees, with its file
     loaded, and the code of the section of their answers (see
     CourseController.find_course_version()), or abort with 404, or with 503 if git fails (e.g. it
-    takes too long), which is not kept: the next request loads the page again """
-    course, section_code = CourseController.find_course_version(course_name)
+    takes too long), which is not kept: the next request loads the page again. A page that its dates
+    do not let the students of a section open now, or answer with the given attempt, is 403
+    (MaterialAccess.check()) """
+    course, section, section_code = CourseController.find_section_version(course_name)
     if not course:
         flask.abort(404)
     page = course.find_symbol(page_name)
     if not page or not isinstance(page, vyg.Page):
         flask.abort(404)
+    MaterialAccess(page, section, section_code, attempt and attempt.arrived).check(attempt)
     try:
         return PageLoader.load(page), section_code
     except GitError:
         app.logger.exception('could not load the page %s of %s', page_name, course_name)
         flask.abort(503)
 
-def page_questions(page: vyg.Page, section_code: str, student: User = None) -> PageQuestions:
+def page_questions(page: vyg.Page, section_code: str, student: User = None,
+        overdue: bool = False) -> PageQuestions:
     """ Return the questions of the page drawn for the logged user (or for the given student, whom
     their professor reviews, with the answer keys), with their answers in the section of the
-    given code """
+    given code, read only if the deadline of the page passed (overdue) """
     user_id, username = ((student.id, student.username) if student
         else (User.logged_id(), flask.session['user']['email']))
     answers = Answer.load(user_id, page.get_course().name, section_code,
         page.name) if page.banks else {}
-    return PageQuestions(page, username, answers, review=student is not None)
+    return PageQuestions(page, username, answers, review=student is not None, overdue=overdue)
 
 def store_answers(page: vyg.Page, section_code: str, question: vyg.Question, values: dict,
         number: int) -> dict | None:

@@ -1,4 +1,5 @@
 import '../components/question-form.js';
+import { whenClosed } from '../material-dates.js';
 
 // Page of a course (templates/page.html), e.g. a lesson: its questions (<question-form>) send the
 // answers of the user, and the points of the page follow them. In the review of a student by their
@@ -14,6 +15,18 @@ class PageManager {
       }
     });
     PageManager.setupAnswerKeys(document.getElementById('answer_keys'));
+    whenClosed(PageManager.close);
+  }
+
+  // The deadline of the page passed: its questions take no more answers, which the server rejects
+  static close() {
+    document.querySelectorAll('question-form').forEach((question) => {
+      question.querySelectorAll('input:not([type="hidden"])').forEach((input) => {
+        input.disabled = true;
+      });
+      question.querySelectorAll('footer > :is([type="submit"], .attempts)')
+        .forEach((element) => element.remove());
+    });
   }
 
   // Shows the button of the answer keys of a review, if the page has it, which shows them while it

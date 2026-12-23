@@ -102,6 +102,12 @@ def split_time(time: int | str) -> tuple[int, int | None]:
     unit, _, weekday = str(time).partition(' ')
     return int(unit), [name[:3] for name in WEEKDAYS].index(weekday) if weekday else None
 
+def end_order(time: int | str) -> tuple[int, int]:
+    """ Return the key that sorts the times of the catalog by when they end: a whole week, e.g. 4,
+    after its weekdays, e.g. '4 wed', which go in the order of the weeks """
+    unit, weekday = split_time(time)
+    return unit, 7 if weekday is None else week_position(weekday)
+
 class MaterialDates(typing.NamedTuple):
     """ When a material opens and closes to the students of a section, or None if it is always open,
     or never closes. It is open in the half-open interval [start, finish[, so what arrives before

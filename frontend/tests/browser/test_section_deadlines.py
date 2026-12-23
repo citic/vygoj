@@ -73,6 +73,29 @@ def test_deadline_of_a_unit(page: Page, contents):
     page.keyboard.press('Enter')
     expect(button(page, 'sum')).to_have_text(re.compile('^Fri Apr-07 10:30'))
 
+def test_unit_follows_its_last_problem(page: Page, contents):
+    """ The deadline of a unit changes with the one of its last problem, without the mark of the
+    ones by hand, and goes back with it, until the unit has its own """
+    assert contents
+    edit(page, 'sum', '2090-04-20')
+    page.keyboard.press('Enter')
+    for name in ('sum', 'intro'):
+        expect(button(page, name)).to_have_text(re.compile('^Thu Apr-20 23:59'))
+    expect(button(page, 'picture')).to_have_text('Sat Apr-04 23:59')
+    expect(page.locator('td.deadline .manual')).to_have_count(1)
+    edit(page, 'sum')
+    page.click('.deadline_editor .automatic')
+    for name in ('sum', 'intro'):
+        expect(button(page, name)).to_have_text('Sat Apr-04 23:59')
+    edit(page, 'intro', '2090-04-10')
+    page.keyboard.press('Enter')
+    expect(button(page, 'intro')).to_have_text(re.compile('^Mon Apr-10 23:59'))
+    edit(page, 'sum', '2090-04-20')
+    page.keyboard.press('Enter')
+    expect(button(page, 'sum')).to_have_text(re.compile('^Thu Apr-20 23:59'))
+    expect(button(page, 'intro')).to_have_text(re.compile('^Mon Apr-10 23:59'))
+    assert set(stored()) == { 'intro', 'sum' }
+
 def test_fields_save_themselves(page: Page, contents):
     """ The fields save when the focus leaves them, but not between them, and the deadline that the
     professor clicks opens after that save. Escape and fields without changes save nothing """
@@ -171,8 +194,10 @@ def test_deadlines_by_hand_in_a_phone(page: Page, contents):
     page.keyboard.press('Enter')
     expect(button(page, 'sum')).to_have_text(re.compile('10:30'))
     page.set_viewport_size({ 'width': 375, 'height': 760 })
-    expect(button(page, 'intro').locator('.time')).to_be_hidden()
-    expect(button(page, 'sum').locator('.time')).to_be_visible()
+    expect(button(page, 'picture').locator('.time')).to_be_hidden()
+    # The unit has the time of its last problem
+    for name in ('sum', 'intro'):
+        expect(button(page, name).locator('.time')).to_be_visible()
     expect(button(page, 'sum').locator('.weekday')).to_be_hidden()
     edit(page, 'sum')
     box = page.locator('.deadline_editor').bounding_box()

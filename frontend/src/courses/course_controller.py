@@ -10,7 +10,7 @@ from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, 
 from courses.assessment_scheme import AssessmentScheme
 from courses.course_contents import list_materials
 from courses.material_concepts import contents_concepts
-from courses.material_dates import CourseDates, ShownDates
+from courses.material_dates import CourseDates
 from courses.material_points import (concepts_of, course_drafts, course_values, drafts_of,
     earned_points, points_of, total_points, weights_of)
 from courses.repo_course import RepoCourse, parse_courses
@@ -298,12 +298,13 @@ class CourseController:
             in list_materials(course.contents)])
 
     @staticmethod
-    def neighbors(material, code: str) -> tuple:
+    def neighbors(material, code: str, unopened: frozenset = frozenset()) -> tuple:
         ''' Return the problems or pages before and after the given one in its course, as
         (number, material) in the order of the course page, or None at the ends of the course,
-        without the drafts if the users of the section of the given code do not see them '''
+        without the drafts if the users of the section of the given code do not see them, nor the
+        ones of the given names, which they may not open now (MaterialAccess.unopened()) '''
         course = material.get_course()
-        hidden = course_drafts(course) if hides_drafts(code) else frozenset()
+        hidden = unopened | (course_drafts(course) if hides_drafts(code) else frozenset())
         materials = list_materials(course.contents, hidden=hidden)
         names = [item.name for _, item in materials]
         if material.name not in names:
@@ -312,15 +313,6 @@ class CourseController:
         previous = materials[index - 1] if index > 0 else None
         following = materials[index + 1] if index + 1 < len(materials) else None
         return previous, following
-
-    @staticmethod
-    def dates_of(material: vyg.Material, review=None) -> ShownDates | None:
-        ''' Return the dates of the problem or page in the section whose version of the course the
-        logged user sees, or in the one of the student of the review (StudentReview), for its page,
-        or None without dates or section (its professor and administrators) '''
-        course = material.get_course()
-        section = review.section if review else CourseController.course_view(course.name)[1]
-        return CourseDates(course, section).shown(material) if section else None
 
     @staticmethod
     def page_version(name: str) -> tuple:

@@ -2,7 +2,8 @@
 holiday. The others come from the catalog of the course, by the calendar of the section
 (courses/section_calendar.py). The deadline of a section of the contents is also the one of the
 materials inside it that have none of their own, by hand or in the catalog, as the ones of the
-catalog (CourseDates of courses/material_dates.py joins both). See "Dates of the contents" in
+catalog (CourseDates of courses/material_dates.py joins both). A section without a deadline by hand
+closes with its last activity. See "Dates of the contents" in
 design/readme.adoc """
 import datetime
 

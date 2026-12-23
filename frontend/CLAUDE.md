@@ -180,16 +180,27 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `design/readme.adoc`).
   - `material_dates.py`: `CourseDates`, the dates of the materials of a version of a course as the
     pages show them (`ShownDates`, with their state): the ones of a section, by hand or from its
-    calendar, the nearest one to each material first (`moments()`, `finish()`), or the weeks of the
-    plan of the course for its professor, who sees the course without a section or as the one that
-    they choose (`?section=<id>`, `CourseController.page_version()`), and `date_changes()`, the
-    ones that change with the update of a section.
+    calendar, the nearest one to each problem or page first (`nearest_finish()`), and the one of
+    the last exercise for each section of the contents without a deadline by hand (`finish()`,
+    `activities()`), or the weeks of the plan of the course for its professor, who sees the course
+    without a section or as the one that they choose (`?section=<id>`,
+    `CourseController.page_version()`), how close their deadlines are (`URGENCY_LEVELS`, the same
+    as `static/js/material-dates.js`), what students may do now with a material (`access()`), and
+    `date_changes()`, the ones that change with the update of a section.
+  - `material_access.py`: `MaterialAccess`, what the logged user may do now with a problem or page
+    by its dates (#214): only the students of a section are stopped. `check()`, which
+    `fetch_problem_version()` and `fetch_page()` call, aborts with 403 (JSON, or
+    `templates/not_open.html`) when the material is not open, or when an `Attempt` (a run, save, or
+    answer, with the moment when it arrived) is out of the dates, which it logs (`run_rejected`,
+    `save_rejected`, `answer_rejected`): never load a problem or page for a user without it (see
+    "Opening and closing" in `design/readme.adoc`).
   - `section_deadline.py`: `SectionDeadline` (`section_deadlines` table), the deadlines that the
     professor of a section sets by hand, by the names of the materials (#214), as the last minute
     when they are open, and `check_deadline()`, the body of a change, checked.
   - `deadline_controller.py`: `DeadlineController`, the changes of those deadlines in the Deadline
     column of the course page (`POST /section/<id>/deadline`, the `section_deadline` event), which
-    answers the cells of the material and of the ones inside it (`templates/deadline_cells.html`).
+    answers the cells of the material, of the ones inside it, and of the sections that contain it
+    (`templates/deadline_cells.html`).
   - `course_contents.py`: `numbered_contents()`, the enabled contents of a course with the numbers
     of the course page, and `list_materials()`, only its problems and pages, also without the
     drafts. Use them instead of walking the contents again.

@@ -74,7 +74,8 @@
     by their weights in the progress: the ones that the course gives, which a column shows only in
     a course with some (show_weights), or else their
     points. The rows of drafts have no points nor progress, and a mark for the professor and
-    administrators; students do not get them, but the other rows keep their numbers. The
+    administrators; students do not get them, but the other rows keep their numbers. The materials
+    that students may not open now, by their dates, have no link for them. The
     progress cell of each problem and page has its name, where Return to the course scrolls #}
 {%- macro course_rows(contents, level, prefix='') %}
   {%- for item in contents if not item.type.startswith('_') %}
@@ -96,7 +97,9 @@
 {{- course_rows(item.contents, level + 1, number ~ '.') }}
     {%- else %}
               <td class="name">
-      {%- if item.type in ['problem', 'page'] -%}
+      {%- if item.type in ['problem', 'page'] and it.hide_drafts and it.dates.access(item) == 'none' -%}
+                <span class="unopened" title="{{ _('The deadline has passed.') if it.dates.shown(item).state == 'closed' else _('It has not opened yet.') }}">{{ label }}</span>
+      {%- elif item.type in ['problem', 'page'] -%}
                 <a href="{{ item.build_url() }}">{{ label }}</a>
         {%- if item.type == 'problem' %}
                 <button type="button" class="small quiet neutral material-symbols-outlined material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.course.name, problem_name=item.name) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Information') }}" aria-label="{{ _('Information of %(problem)s', problem=label) }}" hidden>info</button>

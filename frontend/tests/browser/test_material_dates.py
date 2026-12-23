@@ -46,18 +46,24 @@ def test_dates_in_the_time_zone_of_the_browser(page: Page, student, section_id):
     expect(time).to_have_attribute('title', re.compile(r'April 2, 2020 .*\([\d,]+ days ago\)'))
     expect(deadline(page, 'echo')).to_have_attribute('data-state', 'closed')
 
-def test_time_left(page: Page, student, course_repo):
-    """ A problem and a page tell the time left until they open and close, by the clock of the
-    server, though the one of the computer is wrong """
+@pytest.fixture(name='second_week')
+def fixture_second_week(page: Page, student, course_repo):
+    """ A section whose second week starts tomorrow, when its unit closes and its page opens, with
+    its student logged in """
     commit_dates(course_repo, { 'intro': { 'finish': 2 }, 'cursors': { 'start': 2 } })
-    # The second week starts tomorrow, so the first one is the last six days and today
+    # The first week is the last six days and today
     start = datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=-6))).date()
     first = start - datetime.timedelta(days=6)
     app.config['FIRST_WEEKDAY'] = first.strftime('%A').lower()
     support.enroll(app, student, support.add_section(app, start_date=first))
+    log_in(page, student)
+
+@pytest.mark.usefixtures('second_week')
+def test_time_left(page: Page):
+    """ A problem tells the time left until it closes, by the clock of the server, though the one of
+    the computer is wrong """
     wrong_time = datetime.datetime(2001, 1, 1)
     page.clock.install(time=wrong_time)
-    log_in(page, student)
     page.goto('/problem/CI0112/sum')
     finish = page.locator('.material_dates .finish')
     expect(finish.locator('.time_left')).to_have_text('(in 7 days)')
@@ -66,9 +72,23 @@ def test_time_left(page: Page, student, course_repo):
     page.clock.set_system_time(wrong_time + datetime.timedelta(days=6))
     page.clock.run_for(30000)
     expect(finish.locator('.time_left')).to_have_text(re.compile(r'^\(in (2[4-9]|[34]\d) hours\)$'))
+
+# The browser writes in its console that the server answered 403
+@pytest.mark.browser_errors
+@pytest.mark.usefixtures('second_week')
+def test_unopened_page(page: Page):
+    """ The contents have no link to a page that has not opened, and its address only tells the time
+    left until it opens, with a link to the course """
+    page.goto('/course/CI0112')
+    row = page.locator('.contents tr', has=page.locator('td.deadline .start'))
+    expect(row.locator('td.name .unopened')).to_be_visible()
+    expect(row.locator('td.name a')).to_have_count(0)
     page.goto('/page/CI0112/cursors')
+    expect(page.locator('.not_open .reason')).to_have_text('It has not opened yet.')
     expect(page.locator('.material_dates .start .time_left')).to_have_text(
         re.compile(r'^\(in \d+ (hours|minutes?)\)$'))
+    page.get_by_role('link', name='Return to the course').click()
+    page.wait_for_url('**/course/CI0112')
 
 @pytest.mark.parametrize('locale', ['en-US', 'es-CR'])
 def test_script_writes_the_dates_as_the_server(browser, base_url, student, section_id, locale):

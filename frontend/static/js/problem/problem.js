@@ -4,6 +4,7 @@ import {
 } from '../vyg.js';
 import { CHECK_EVENT, STATUS_EVENT, formatBytes } from '../site.js';
 import { showGrade } from '../progress.js';
+import { whenClosed } from '../material-dates.js';
 import _ from '../i18n.js';
 import '../components/monaco-editor.js';
 import LanguageClient, { fileUri } from '../components/lang-client.js';
@@ -264,6 +265,9 @@ class ProblemManager {
     // The Save button of the toolbar of the code editor, which commits the solution without
     // running it. Null in the review of a student, which saves nothing
     this.saveButton = null; // HTMLButtonElement
+    // True after the deadline of the problem, for the students of a section: they read their
+    // solution, but do not change, save, nor run it, which the server rejects
+    this.readOnly = false; // boolean
     // Clears the result of the last save next to the Save button after SAVE_STATUS_TIME
     this.saveStatusTimer = null; // number
     // The result after running the user code
@@ -346,6 +350,7 @@ class ProblemManager {
       this.loadTestCases();
       this.setupRunEnvironment();
       this.setupLeaving();
+      whenClosed(() => this.showReadOnly());
     } catch (error) {
       console.error(error);
       const message = error instanceof Error ? error.message : String(error);
@@ -357,6 +362,37 @@ class ProblemManager {
     // Visitors never get the page (require_login() of the server), so the button is there
     this.runButton = document.getElementById('run_button');
     this.saveButton = document.getElementById('save_button');
+    // The server shows the notice in the page of a problem whose deadline passed
+    this.readOnly = document.getElementById('closed_notice')?.hidden === false;
+  }
+
+  // Leaves the solution and the test cases of the user only to be read after the deadline: their
+  // editors, the buttons that change them, and Run and Save
+  showReadOnly() {
+    this.readOnly = true;
+    // The name of a file that the user was writing is dropped
+    this.finishFileName?.('blur');
+    this.languageClient?.close();
+    this.languageClient = null;
+    const editors = document.querySelectorAll('.solution monaco-editor');
+    editors.forEach((editor) => editor.toggleAttribute('readonly', true));
+    ['cut', 'paste', 'undo', 'redo', 'clear', 'revert'].forEach((action) => {
+      document.getElementById(`${action}_button`).disabled = true;
+    });
+    document.getElementById('run_hint').hidden = true;
+    this.showTabs();
+    this.selectFile(this.selectedFile());
+    this.showSides();
+    if (this.problem.tests.length === 0) {
+      ['args', 'active_test_input']
+        .forEach((id) => document.getElementById(id).toggleAttribute('readonly', true));
+    } else {
+      if (this.userTests) {
+        this.showUserTabs();
+      }
+      this.showTestCase(this.activeTestCaseIndex);
+    }
+    this.updateButtons();
   }
 
   // Open the statement links in a new tab, so students do not leave their solution.
@@ -648,7 +684,9 @@ class ProblemManager {
   newSide(name) {
     const side = document.importNode(document.getElementById('side_window').content.firstElementChild, true);
     this.sideCount += 1;
-    side.querySelector('monaco-editor').id = `side_editor_${this.sideCount}`;
+    const editor = side.querySelector('monaco-editor');
+    editor.id = `side_editor_${this.sideCount}`;
+    editor.toggleAttribute('readonly', this.readOnly);
     side.dataset.file = name;
     side.dataset.floating = '';
     side.addEventListener('change', ({ target, detail }) => {
@@ -873,11 +911,12 @@ class ProblemManager {
   showTabs() {
     const main = this.mainFile();
     const tabs = [...this.files.keys()]
-      .map((name) => ProblemManager.fileTab(name, name !== main, true));
+      .map((name) => ProblemManager.fileTab(name, name !== main && !this.readOnly, !this.readOnly));
     const tabControl = document.querySelector('.solution > tab-control');
     tabControl.querySelector('[role="tablist"]').replaceChildren(...tabs);
     tabControl.update();
-    document.getElementById('add_file').disabled = this.files.size >= limit('maxSolutionFiles')
+    document.getElementById('add_file').disabled = this.readOnly
+      || this.files.size >= limit('maxSolutionFiles')
       || !SOLUTION_EXTENSIONS[ProblemManager.language()]?.length;
   }
 
@@ -1008,14 +1047,14 @@ class ProblemManager {
 
   // Edits the name of the file in its tab, also of the main file, which stays the first one
   renameFile(name) {
-    if (this.files.has(name)) {
+    if (this.files.has(name) && !this.readOnly) {
       this.editFileName(name);
     }
   }
 
   // Removes the file, after asking if it has code
   closeFile(name) {
-    if (!this.files.has(name) || name === this.mainFile()) {
+    if (!this.files.has(name) || name === this.mainFile() || this.readOnly) {
       return;
     }
     const question = _('Do you want to close %(file)s? Its code will be deleted.', { file: name });
@@ -1378,7 +1417,8 @@ class ProblemManager {
       this.updateTestCases();
     }
     // The test cases of the user do not take the place of the ones of the problem
-    document.getElementById('add_test').disabled = this.userTests.length >= this.maxUserTests();
+    document.getElementById('add_test').disabled = this.readOnly
+      || this.userTests.length >= this.maxUserTests();
   }
 
   // Shows a button after the tabs for each test case that the problem requires of the user and
@@ -1397,7 +1437,7 @@ class ProblemManager {
       button.title = _('Required test case of mine: click to write it');
       return button;
     }));
-    group.hidden = count === 0;
+    group.hidden = count === 0 || this.readOnly;
   }
 
   // Returns the most test cases that the user may write: the ones that the problem takes, up to
@@ -1417,7 +1457,7 @@ class ProblemManager {
   // True if the user edits the expected output and error of the test case at the index of its
   // tab: only the ones of the user, if the problem compares them
   editsExpected(index) {
-    return index >= this.problem.tests.length && this.comparesUserTests();
+    return index >= this.problem.tests.length && this.comparesUserTests() && !this.readOnly;
   }
 
   // Returns the test case of the problem or of the user at the index of its tab
@@ -1444,15 +1484,15 @@ class ProblemManager {
     // and give the read-only ones the background of read-only fields
     const mine = index >= this.problem.tests.length;
     const expected = this.editsExpected(index);
-    ['args', 'active_test_input']
-      .forEach((id) => document.getElementById(id).toggleAttribute('readonly', !mine));
+    ['args', 'active_test_input'].forEach((id) => document.getElementById(id)
+      .toggleAttribute('readonly', !mine || this.readOnly));
     ['active_test_expected_output', 'active_test_expected_error']
       .forEach((id) => document.getElementById(id).toggleAttribute('readonly', !expected));
     ['output_diff', 'error_diff']
       .forEach((id) => document.getElementById(id).toggleAttribute('original-editable', expected));
     const remove = document.getElementById('delete_test');
     if (remove) {
-      remove.disabled = !mine;
+      remove.disabled = !mine || this.readOnly;
     }
     this.showDescription(index);
     this.showTestOutput(index);
@@ -1477,6 +1517,7 @@ class ProblemManager {
     text.hidden = mine;
     field.value = mine ? description : '';
     field.hidden = !mine;
+    field.readOnly = this.readOnly;
     row.hidden = !mine && !description;
   }
 
@@ -1596,7 +1637,7 @@ class ProblemManager {
     this.viewStates.clear();
     // The backups are not the current code, so they must not be saved as such
     this.showStoredCode(() => this.showFiles(files, parseFiles(backups, language, false) ?? {}));
-    if (LanguageClient.supports(language)) {
+    if (LanguageClient.supports(language) && !this.readOnly) {
       const message = { action: 'lang_server', language }; // Message object
       const getKey = () => ProblemManager.sendJson(message, FETCH_TIMEOUT);
       this.languageClient = new LanguageClient(this.editors[0], language, getKey);
@@ -1862,11 +1903,11 @@ class ProblemManager {
     const hasCode = [...this.files.values()].some((model) => model.getValue().trim().length > 0);
     const busy = this.running || this.saving;
     if (this.runButton) {
-      this.runButton.disabled = busy || !this.online || !hasCode;
+      this.runButton.disabled = busy || !this.online || !hasCode || this.readOnly;
       this.runButton.querySelector('.label').textContent = this.running ? _('Running') : _('Run');
     }
     if (this.saveButton) {
-      this.saveButton.disabled = busy || !hasCode;
+      this.saveButton.disabled = busy || !hasCode || this.readOnly;
     }
     this.updateUnsaved();
   }
@@ -1874,9 +1915,10 @@ class ProblemManager {
   // Returns whether the user changed the solution in the chosen language or their test cases
   // since the last version in their student repo: the files in the editor differ from the ones of
   // that version (or from the initial code if there is none), or the test cases from the stored
-  // ones. False while they are not known, and in the review of a student, which saves nothing
+  // ones. False while they are not known, and when they cannot be saved: in the review of a
+  // student, and after the deadline
   hasUnsavedChanges() {
-    if (!this.saveButton || this.savedFiles === undefined) {
+    if (!this.saveButton || this.savedFiles === undefined || this.readOnly) {
       return false;
     }
     const saved = this.savedFiles ?? this.initialFiles(ProblemManager.language());

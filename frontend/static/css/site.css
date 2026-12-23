@@ -159,6 +159,20 @@ Monospace:
   color: var(--muted-text);
 }
 
+/* Color of a deadline by how close it is (data-urgency, URGENCY_LEVELS of
+   src/courses/material_dates.py), --urgency-color, from the green of far ones to the orange of the
+   ones of the next two days, through olive, with the contrast of both. The contents of a course,
+   the problems, and the pages show it */
+[data-urgency] {
+  --urgency-color: color-mix(in oklch, var(--grade-complete), var(--grade-borderline) var(--urgency));
+}
+
+[data-urgency="1"] { --urgency: 0%; }
+[data-urgency="2"] { --urgency: 40%; }
+[data-urgency="3"] { --urgency: 65%; }
+[data-urgency="4"] { --urgency: 85%; }
+[data-urgency="5"] { --urgency: 100%; }
+
 /* Font chosen by the user in the preferences (FONTS in src/users.py), on the page or on a sample
    of the preferences. --font-scale makes the fonts with big letters a little smaller, so all of
    them look as big as Anaheim, which is narrow and small */

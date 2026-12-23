@@ -13,6 +13,7 @@ import conftest
 import support
 from courses.course_section import CourseSection
 from courses.material_dates import CourseDates, date_changes
+from courses.material_points import MaterialValue
 from courses.repo_course import parse_courses
 from db import db
 
@@ -32,6 +33,18 @@ def fixture_calendar_settings(monkeypatch):
     monkeypatch.setitem(app.config, 'TIME_ZONE', 'America/Costa_Rica')
     monkeypatch.setitem(app.config, 'FIRST_WEEKDAY', 'sunday')
     monkeypatch.setitem(app.config, 'SKIP_HOLY_WEEK', False)
+
+@pytest.fixture(name='points')
+def fixture_points(monkeypatch) -> dict:
+    """ The points of the materials of the courses of course_of(), which have no repo, as {name:
+    points}, 1 for the others, and None for a draft. The tests change them """
+    points = { 'cursors': 0 }
+    def course_values(_course, materials: list) -> dict:
+        """ Return the values as courses.material_points does """
+        return { item.name: MaterialValue(points.get(item.name, 1) or 0, 1,
+            points.get(item.name, 1) is None) for item in materials }
+    monkeypatch.setattr('courses.material_dates.course_values', course_values)
+    return points
 
 def catalog(dates: dict = None, **fields) -> dict:
     """ Return the catalog of the sample course with the given dates of its contents, as {name:
@@ -75,6 +88,7 @@ def versions(response) -> list:
 
 # Dates to show ------------------------------------------------------------------------------------
 
+@pytest.mark.usefixtures('points')
 def test_plan_of_the_course():
     """ Without a section, the dates are the units of the plan, and the start only shows in the
     material that sets it """
@@ -94,6 +108,21 @@ def test_plan_of_the_course():
         assert dates.shown(course.find_symbol('sum')).finish.text == 'Day 26'
         assert dates.shown(course.find_symbol('echo')) is None
         assert not CourseDates(course_of(), None).has_dates(course_of().contents)
+
+@pytest.mark.usefixtures('points')
+@pytest.mark.parametrize('finishes, plan', [
+    ((None, None, None), 'Week 4'), ((3, 5, '4 wed'), 'Week 5'), ((3, 3, 2), 'Week 3'),
+    # The whole week ends after its days, and the weeks start on Sunday
+    (('5 mon', '5 sun', None), 'Week 5, Mon'), (('5 mon', 5, '5 sat'), 'Week 5')])
+def test_plan_of_a_section_follows_its_last_activity(finishes, plan):
+    """ The week of the plan of a section of the contents is the one of its last activity, the page
+    without questions aside """
+    with app.test_request_context():
+        dates = { name: { 'finish': finish } for name, finish
+            in zip(('sum', 'echo', 'picture'), finishes) if finish }
+        course = course_of({ 'intro': { 'finish': 4 }, 'cursors': { 'finish': 9 }, **dates })
+        shown = CourseDates(course, None).shown(course.find_symbol('intro'))
+        assert shown.finish.text == plan
 
 @pytest.mark.parametrize('fields, state, shows_start', [
     ({ 'start': 4, 'finish': 5 }, 'waiting', True),
@@ -123,9 +152,11 @@ def test_time_left():
         assert finish.text.replace('\u202f', ' ') == 'Thu, Mar 25, 11:59 PM'
         assert start.iso == '2027-03-21T00:00:00-06:00' and start.seconds == -78 * 3600
 
+@pytest.mark.usefixtures('points')
 def test_dates_that_change():
     """ The changes of the dates between two versions of a course list the material that changed,
-    not the ones inside it that change with it, nor the ones that only one version has """
+    not the ones inside it that change with it, nor the section that follows its last activity,
+    nor the ones that only one version has """
     section = CourseSection(start_date=START, assessment_scheme_id=1)
     def changes(dates: dict, **fields) -> list:
         return [(change.label, change.old and change.old.finish.text.partition(', 11')[0],
@@ -138,6 +169,11 @@ def test_dates_that_change():
         assert changes({ **DATES, 'sum': { 'finish': 5 }, 'echo': {} }) == [
             ('1.1 Sum of two numbers', 'Sat, Apr 3', 'Sat, Apr 10'),
             ('1.2 Echo', 'Wed, Mar 31', 'Sat, Apr 3')]
+        # The unit closes when it did, with a problem of a later date, but the others change
+        fixed = { **DATES, 'sum': { 'finish': 9 } }
+        assert [(change.label, change.new.finish.text.partition(', 11')[0]) for change
+            in date_changes(course_of(fixed), course_of({ **fixed, 'intro': later['intro'] }),
+            section)] == [('1.3 Picture', 'Sat, Apr 10'), ('1.4 cursors', 'Sat, Apr 10')]
         assert changes({}) == [('1 Introduction', 'Sat, Apr 3', None),
             ('1.2 Echo', 'Wed, Mar 31', None)]
         # The unit of the course changes the dates of all of them

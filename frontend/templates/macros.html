@@ -374,10 +374,10 @@
 
 {#- The dates of a problem or a page below its title, for the students of a section and the
     professor who reviews one of them (ShownDates): when it opens, until then, and its deadline,
-    with the time left (material-dates.js) #}
+    with the time left (material-dates.js), which colors it (data-urgency) #}
 {%- macro material_dates(dates) %}
 {%- if dates and (dates.finish or dates.state == 'waiting') %}
-        <dl class="material_dates" data-state="{{ dates.state }}">
+        <dl class="material_dates" data-state="{{ dates.state }}"{% if dates.urgency %} data-urgency="{{ dates.urgency }}"{% endif %}>
 {%- if dates.state == 'waiting' %}
           <dt>{{ _('Opens') }}</dt>
           <dd class="start">{{ shown_time(dates.start) }} <span class="time_left"></span></dd>
@@ -388,4 +388,13 @@
 {%- endif %}
         </dl>
 {%- endif %}
+{%- endmacro %}
+
+{#- The notice that the deadline of a problem or page passed for a student, in the given text. It is
+    hidden until then, only where the deadline stops the user (MaterialAccess.closes()): the script
+    of the page shows it when that happens while it is open #}
+{%- macro closed_notice(text, closed) %}
+        <ul class="message_log" id="closed_notice" aria-live="polite"{% if not closed %} hidden{% endif %}>
+          <li data-category="warning"><span class="icon" aria-hidden="true">lock</span><p>{{ text }}</p></li>
+        </ul>
 {%- endmacro %}

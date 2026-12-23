@@ -4,7 +4,8 @@
 // the browser. A change saves itself when the focus leaves the fields, or with Enter, and Escape
 // drops it. Without a date, the material takes its automatic deadline again, from the catalog of
 // the course, which a button of the editor shows for the ones set by hand. The server answers the
-// cells of the material and of the ones inside it, which may take its deadline
+// cells of the material, of the ones inside it, which may take its deadline, and of the sections
+// that contain it, which follow their last activity
 import _ from '../i18n.js';
 import { compactParts, setupMaterialDates } from '../material-dates.js';
 

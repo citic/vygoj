@@ -21,6 +21,15 @@ const UPDATE_INTERVAL = 30000;
 const DAY_START = '00:00';
 const DAY_END = '23:59';
 
+// The most seconds left of each level of urgency of a deadline, from the highest one, as
+// URGENCY_LEVELS of material_dates.py. A deadline farther than all of them has the level 1, and the
+// highest level is the state soon
+const URGENCY_LEVELS = [[2 * 86400, 5], [4 * 86400, 4], [7 * 86400, 3], [14 * 86400, 2]];
+const SOON = 5;
+// Event of the element with the dates of a material (data-state) whose deadline passes while the
+// page is open, which reaches the document
+const CLOSED_EVENT = 'materialclosed';
+
 // When the server sent each date of the page, in milliseconds, WeakMap of HTMLTimeElement to
 // number. The seconds that it sent count from then, so the clock of the computer may be wrong
 const loaded = new WeakMap();
@@ -67,11 +76,35 @@ export function relativeTime(seconds) {
   return new Intl.RelativeTimeFormat(document.documentElement.lang).format(value, unit);
 }
 
-// Writes the time left of each date of the page that shows it
+// Colors a material by the seconds left until its deadline, as CourseDates of material_dates.py
+// did when it sent the page, so the page follows the time while it is open. The ones that have not
+// opened keep their state until the page loads again, as their links
+function showUrgency(element, seconds) {
+  const { dataset } = element;
+  if (seconds <= 0) {
+    delete dataset.urgency;
+    if (dataset.state !== 'closed') {
+      dataset.state = 'closed';
+      element.dispatchEvent(new CustomEvent(CLOSED_EVENT, { bubbles: true }));
+    }
+    return;
+  }
+  const urgency = URGENCY_LEVELS.find(([most]) => seconds <= most)?.[1] ?? 1;
+  dataset.urgency = String(urgency);
+  if (dataset.state !== 'waiting') {
+    dataset.state = urgency === SOON ? 'soon' : 'open';
+  }
+}
+
+// Writes the time left of each date of the page that shows it, and colors the deadlines by it
 function showTimeLeft() {
   document.querySelectorAll('time[data-full]').forEach((time) => {
     const elapsed = (Date.now() - loaded.get(time)) / 1000;
     const seconds = Number(time.dataset.seconds) - elapsed;
+    const material = time.closest('.finish')?.closest('[data-state]');
+    if (material) {
+      showUrgency(material, seconds);
+    }
     const left = time.parentElement.querySelector('.time_left');
     if (left) {
       left.textContent = `(${relativeTime(seconds)})`;
@@ -79,6 +112,26 @@ function showTimeLeft() {
       time.title = `${time.dataset.full} (${relativeTime(seconds)})`;
     }
   });
+}
+
+// Shows the notice of a problem or page whose deadline passed (closed_notice of macros.html), and
+// calls the function that leaves it to be read only, now or when the deadline passes while the
+// page is open. Only the pages whose deadline stops the user have the notice, not the review of a
+// student
+export function whenClosed(close) {
+  const notice = document.getElementById('closed_notice');
+  if (!notice) {
+    return;
+  }
+  const show = () => {
+    notice.hidden = false;
+    close();
+  };
+  if (!notice.hidden || document.querySelector('.material_dates')?.dataset.state === 'closed') {
+    show();
+  } else {
+    document.addEventListener(CLOSED_EVENT, show, { once: true });
+  }
 }
 
 // Writes the dates of an element of the page that the server has just sent

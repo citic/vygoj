@@ -1,0 +1,116 @@
+""" What the users may do now with the problems and pages of a course, by the dates of their section
+(CourseDates of courses/material_dates.py, #214): the students of a section open them from their
+start, and solve them until their deadline, and then they only read them, or nothing if their
+overdue_policy is hidden. The dates do not stop the professor of the course, administrators, nor the
+review of a student. The server decides with the moment when each request arrived, whatever the page
+shows. See "Dates of the contents" in design/readme.adoc """
+import datetime
+import typing
+
+import flask
+from flask_babel import force_locale, gettext
+
+import vyg
+from activity_log import log_event
+from courses.course_contents import list_materials
+from courses.course_controller import CourseController
+from courses.course_section import NO_SECTION_CODE, CourseSection
+from courses.material_dates import CourseDates, ShownDates
+
+class Attempt(typing.NamedTuple):
+    """ Something that a user sent to solve a problem or a page, which its dates may reject """
+    # run, save, or answer. A rejected one is a run_rejected, save_rejected, or answer_rejected
+    # event of the activity log
+    action: str
+    # When its request arrived: what arrives before the deadline is on time, though it ends later
+    arrived: datetime.datetime
+    # Fields for the data of its event, already checked and bounded
+    data: dict
+
+class MaterialAccess:
+    """ What the logged user may do with a problem or page of a course """
+
+    def __init__(self, material: vyg.Material, section: CourseSection | None, section_code: str,
+            now: datetime.datetime = None):
+        """ The access to the material at the moment now (this one by default) of the user who sees
+        the version of its course of the section (None for the last pull), and whose solutions are
+        in the section of the given code (CourseController.find_section_version()) """
+        self.material = material
+        self.section_code = section_code
+        self.dates = CourseDates(material.get_course(), section, now)
+        # Whether the dates stop the user: only the students of a section
+        self.bound = section is not None and section_code != NO_SECTION_CODE
+
+    @staticmethod
+    def of_user(material: vyg.Material, review=None) -> 'MaterialAccess':
+        """ Return the access of the logged user to the material, or of the professor who sees it in
+        the review of a student (StudentReview) """
+        if review:
+            return MaterialAccess(material, review.section, NO_SECTION_CODE)
+        _, section, code = CourseController.course_view(material.get_course().name)
+        return MaterialAccess(material, section, code)
+
+    def shown_dates(self) -> ShownDates | None:
+        """ Return the dates of the material in the section for its page, or None without dates or
+        section """
+        return None if self.dates.planned else self.dates.shown(self.material)
+
+    def closes(self) -> bool:
+        """ True if the deadline of the material stops the user, now or later, so its page tells
+        them when it happens """
+        return self.bound and self.dates.moments(self.material).finish is not None
+
+    def read_only(self) -> bool:
+        """ True if the user may read the material, but not solve it anymore """
+        return self.bound and self.dates.access(self.material) == 'read'
+
+    def unopened(self) -> frozenset:
+        """ Return the names of the problems and pages of the course that the user may not open now,
+        which the links to the materials before and after another one leave out """
+        if not self.bound:
+            return frozenset()
+        return frozenset(material.name for _, material
+            in list_materials(self.material.get_course().contents)
+            if self.dates.access(material) == 'none')
+
+    def check(self, attempt: Attempt = None):
+        """ Stop the request with 403 if the user may not open the material now, or may not solve it
+        with the given attempt, which is logged. The page of a material that does not open tells
+        its dates, and the scripts get a JSON error, as in other errors """
+        access = self.dates.access(self.material) if self.bound else 'solve'
+        if access == 'solve' or access == 'read' and not attempt:
+            return
+        closed = self.dates.state(self.dates.moments(self.material)) == 'closed'
+        if attempt:
+            self.log_rejection(attempt, closed)
+        if flask.request.is_json or flask.request.accept_mimetypes.best == 'application/json':
+            flask.abort(flask.make_response({ 'error': rejection_reason(closed) }, 403))
+        if access == 'read':
+            # A form of a page without scripts goes back to it, which tells that it is closed
+            flask.flash(rejection_reason(closed), 'warning')
+            flask.abort(flask.redirect(self.material.build_url(), 303))
+        course = self.material.get_course()
+        flask.abort(flask.make_response(flask.render_template('not_open.html', it={
+            'user': flask.session.get('user'),
+            'breadcrumbs': [{ 'href': course.build_url(), 'text': course.name }],
+            'title': self.material.title or self.material.name,
+            'course': course,
+            'reason': rejection_reason(closed),
+            'dates': self.shown_dates(),
+        }), 403))
+
+    def log_rejection(self, attempt: Attempt, closed: bool):
+        """ Log the attempt that the dates of the material rejected, with the reason in English,
+        whatever the language of the user, and the date, so the professor may check a claim """
+        dates = self.dates.moments(self.material)
+        with force_locale('en'):
+            reason = rejection_reason(closed)
+        moment = dates.last_minute if closed else dates.start
+        log_event(f'{attempt.action}_rejected', { **attempt.data, 'reason': reason,
+            'deadline' if closed else 'start': moment.isoformat() }, attempt.arrived,
+            course=self.material.get_course().name, section_code=self.section_code,
+            material=self.material.name, type=self.material.type)
+
+def rejection_reason(closed: bool) -> str:
+    """ Return why the dates of a material stop a user: it closed, or it has not opened yet """
+    return gettext('The deadline has passed.') if closed else gettext('It has not opened yet.')

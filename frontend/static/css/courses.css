@@ -1718,18 +1718,8 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* The deadline of each material, orange when it is near and gray after it, with the date when
-     it opens below it (data-state, courses/material_dates.py) */
+  /* The date when a material opens, below its deadline */
   & td.deadline {
-    &[data-state="soon"] {
-      color: var(--grade-borderline);
-      font-weight: 600;
-    }
-
-    &[data-state="closed"] {
-      color: var(--muted-text);
-    }
-
     & .start {
       display: block;
       color: var(--muted-text);
@@ -1835,7 +1825,8 @@
   }
 
   /* The parts of the dates that leave their room to the contents (course.js), but not the time of a
-     deadline that is not at the end of its day */
+     deadline that is not at the end of its day. The shortest ones have no icon of their state
+     either: their colors and dots tell the same */
   &:is([data-date-size="medium"], [data-date-size="short"]) td.deadline .time:not([data-timed]),
   &[data-date-size="short"] td.deadline .weekday {
     display: none;
@@ -1844,6 +1835,49 @@
   &[data-dates="plan"] td.deadline > .dates,
   &:not([data-dates="plan"]) td.deadline > .plan {
     display: none;
+  }
+
+  /* The texts of the deadlines of the section, not of the plan of the course, go from green, far,
+     to orange, near (data-urgency, site.css), with an alarm in the last two days, unless the user
+     finished the material. The rows of the materials that closed are disabled: gray texts, a lock,
+     and a pattern of dots (data-state, courses/material_dates.py). The cells and rows keep
+     their backgrounds */
+  &:not([data-dates="plan"]) {
+    & td.deadline[data-urgency] {
+      color: var(--urgency-color);
+    }
+
+    & td.deadline[data-state="closed"] {
+      --state-icon: "lock" / "";
+    }
+
+    &:not([data-date-size="short"]) td.deadline[data-state] .finish::before {
+      content: var(--state-icon, none);
+      margin-inline-end: 0.2em;
+      font: 1.1em/1 "Material Symbols Outlined", sans-serif;
+      vertical-align: -0.2em;
+    }
+
+    & tr:not(:has([data-grade-level="complete"])) > td.deadline[data-state="soon"] {
+      --state-icon: "alarm" / "";
+
+      font-weight: 600;
+    }
+
+    & tbody tr:has(> td.deadline[data-state="closed"]) {
+      background-image: radial-gradient(light-dark(#33333317, #cccccc17) 1px, transparent 2px);
+      background-size: 5px 5px;
+
+      &,
+      & a:not([data-lacking]) {
+        color: var(--muted-text);
+      }
+    }
+
+    & td.name .unopened {
+      color: var(--muted-text);
+      cursor: not-allowed;
+    }
   }
 
   /* Points and weights are numbers, aligned by their units, under their titles */

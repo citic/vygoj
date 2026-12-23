@@ -30,8 +30,12 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`shown_time` of `macros.html`), in the time zone of the browser, in parts in the contents of
   a course (`data-compact`, the same ones as `compact_time()` of the server), with the time left
   in the problems and pages, and in the titles of the others, counted from the seconds that the
-  server sends (`data-seconds`), not from the clock of the computer. `site.js` sets them up in
-  every page, and `course/deadline-editor.js` the ones that the server answers.
+  server sends (`data-seconds`), not from the clock of the computer. While the page is open, it
+  updates the state and the urgency of the deadlines (`data-state`, `data-urgency`, whose
+  `--urgency-color` of `site.css` goes from green to orange), and `whenClosed()` calls the
+  function of a problem or page that leaves it read only when its deadline passes
+  (`showReadOnly()` of `problem.js`, `close()` of `page.js`), with its `#closed_notice`. `site.js`
+  sets them up in every page, and `course/deadline-editor.js` the ones that the server answers.
 - `js/paged-list.js`: `PagedList`, the items of a list in the page that a search filters and splits
   in pages, without asking the server (the lists of courses of the home page and their sections).
 - `js/progress.js`: grades and progress of students: their levels (`GRADE_LEVELS`, the same as
@@ -133,12 +137,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   contents need the room (`data-date-size`), sets up the deadlines that the professor of a section
   changes by hand (`course/deadline-editor.js`, `DeadlineEditor`: the fields over the cell of a
   deadline, which save themselves when the focus leaves them, and the cells that the server
-  answers, the ones of the material and of the ones inside it), filters the contents by their
-  titles and concepts, also with the links of the concepts and with the search of the URL (`?q=`),
-  and selects the tab of the course page, Exercises, Concepts, or Others, by the fragment of the
-  URL (`#concepts`, `#others`; the fragments of Exercises are the materials that Return to the
-  course scrolls to), with `selectPanel()` of `<tab-control>`, as `section-page.js` does, and shows
-  the dates of the tasks of Others in the time zone of the browser.
+  answers, the ones of the material, of the ones inside it, and of the sections that contain it),
+  filters the contents by their titles and concepts, also with the links of the concepts and with
+  the search of the URL (`?q=`), and selects the tab of the course page, Exercises, Concepts, or
+  Others, by the fragment of the URL (`#concepts`, `#others`; the fragments of Exercises are the
+  materials that Return to the course scrolls to), with `selectPanel()` of `<tab-control>`, as
+  `section-page.js` does, and shows the dates of the tasks of Others in the time zone of the
+  browser.
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
   `.page_content`, the area of the page between its header and footer, is the container of the
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not

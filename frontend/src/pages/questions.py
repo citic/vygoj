@@ -25,14 +25,20 @@ class PageQuestions:
     """ The questions of a page for a student in a section: the ones drawn for them from each bank,
     and their state with the answers of the student """
 
-    def __init__(self, page: vyg.Page, username: str, answers: dict, review: bool = False):
+    def __init__(self, page: vyg.Page, username: str, answers: dict, review: bool = False,
+            overdue: bool = False):
         """ Draw the questions of the page for the user of the given username, with their answers
         in the section of the page, as Answer.load() returns them. In a review, their professor
         sees them read only, with their answer keys (key_of()), which the page hides behind a
-        button """
+        button. After the deadline of the page (overdue), the student sees them read only too, and
+        the ones that they did not close keep their answers hidden: other sections may still be
+        answering them """
         self.page = page
         self.username = username
         self.review = review
+        self.overdue = overdue
+        # Neither a review nor a page after its deadline takes answers
+        self.read_only = review or overdue
         # The questions drawn from each bank, in the order of the bank
         self.drawn = [self.draw(index, bank, answers) for index, bank in enumerate(page.banks)]
         # The state of each question drawn, by name
@@ -160,12 +166,12 @@ class PageQuestions:
             'status': ('answered' if state.bank.survey and closed else 'solved' if state.solved()
                 else 'closed' if closed else 'open'),
             'survey': state.bank.survey,
-            'attempts_left': state.bank.attempts - state.used(),
+            # None after the deadline, when the attempts left are lost
+            'attempts_left': None if self.overdue else state.bank.attempts - state.used(),
             'earned': normal_points(state.grade()),
             'points': state.bank.points,
             'feedback': question.get_feedback() if closed else '',
-            # A review takes no answers
-            'readonly': self.review,
+            'readonly': self.read_only,
         }
 
     def item_view(self, question: vyg.Question, name: str) -> dict:
@@ -196,7 +202,7 @@ class PageQuestions:
             'status': status,
             # Rounded down, so a text 99.6% similar is not shown as 100%
             'similarity': int(score * 100) if status == 'similar' else None,
-            'locked': score is not None or closed or self.review,
+            'locked': score is not None or closed or self.read_only,
             'answer': question.right_value(name).answer() if reveal else '',
             'key': key.key() if key is not None else '',
         }
@@ -208,7 +214,7 @@ class PageQuestions:
         options are disabled, and every option when the item is right or the question is
         closed """
         state = self.state(question)
-        locked = name in state.right or state.closed() or self.review
+        locked = name in state.right or state.closed() or self.read_only
         last = state.last_value(name)
         key = self.key_of(question, name)
         options = []
@@ -258,7 +264,7 @@ class PageQuestions:
             'categories': part['categories'],
             'items': [self.matrix_item_view(question, name, letter)
                 for letter, name in zip(string.ascii_lowercase, names)],
-            'locked': closed or self.review,
+            'locked': closed or self.read_only,
             # After a failed attempt of an open question, how many items are right
             'right_count': (sum(name in state.right for name in names)
                 if state.used() and not closed and not state.bank.survey else None),

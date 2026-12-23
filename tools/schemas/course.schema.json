@@ -48,11 +48,11 @@
       "$ref": "#/$defs/media_address"
     },
     "time_unit": {
-      "description": "Pending (citic/vygoj#214): the unit of the start and finish of the materials of the course: week (the default) or day.",
+      "description": "The unit of the start and finish of the materials of the course: week (the default) or day.",
       "enum": ["week", "day"]
     },
     "duration": {
-      "description": "Pending (citic/vygoj#214): how many time units the course is planned for, e.g. 16 weeks. The dates of a section with a start and an end fit them to its weeks, e.g. to a summer course of 8. Without it, each unit takes its real time.",
+      "description": "How many time units the course is planned for, e.g. 16 weeks. The dates of a section with a start and an end fit them to its weeks, e.g. to a summer course of 8. Without it, each unit takes its real time.",
       "$ref": "#/$defs/unit"
     },
     "tests": { "$ref": "#/$defs/default_tests" },
@@ -101,15 +101,15 @@
       ]
     },
     "start": {
-      "description": "Pending (citic/vygoj#214): when the material opens, at the beginning of the week or day, e.g. 4 for the first day of the week 4 of the section, or 4 wed for its Wednesday, at 00:00: the one of the section that contains it by default, or always open without them.",
+      "description": "When the material opens, at the beginning of the week or day, e.g. 4 for the first day of the week 4 of the section, or 4 wed for its Wednesday, at 00:00: the one of the section that contains it by default, or always open without them.",
       "$ref": "#/$defs/time"
     },
     "finish": {
-      "description": "Pending (citic/vygoj#214): when the material closes, at the end of the week or day, e.g. 4 for the last day of the week 4 of the section, or 4 wed for its Wednesday, at 23:59: the one of the section that contains it by default, or never without them.",
+      "description": "When the material closes, at the end of the week or day, e.g. 4 for the last day of the week 4 of the section, or 4 wed for its Wednesday, at 23:59: the one of the section that contains it by default, or never without them.",
       "$ref": "#/$defs/time"
     },
     "overdue_policy": {
-      "description": "Pending (citic/vygoj#214): what happens to the material after it closes: hidden, disabled (the default), or half of its points. The one of the section that contains it by default.",
+      "description": "What students can do with the material after it closes: nothing, not even read it (hidden), only read it (disabled, the default), or solve it for half of its points (half, pending in citic/vygoj#233: the judge takes it as disabled for now). The one of the section that contains it by default.",
       "enum": ["hidden", "disabled", "half"]
     },
     "problem_fields": {

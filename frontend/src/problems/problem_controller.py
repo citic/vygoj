@@ -21,6 +21,7 @@ from content.material_warnings import warning_texts
 from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
 from courses.course_section import hides_drafts
+from courses.material_access import Attempt, MaterialAccess
 from db import db
 from repos.disk_space import RepoQuota, disk_low, pack_student_repo
 from repos.git_repo import GitError
@@ -92,7 +93,8 @@ class ProblemController:
         cache, where the next user of the browser could find it """
         problem, section_code = (review.load_problem(problem_name) if review
             else fetch_problem_version(course_name, problem_name))
-        previous, following = CourseController.neighbors(problem, section_code)
+        access = MaterialAccess.of_user(problem, review)
+        previous, following = CourseController.neighbors(problem, section_code, access.unopened())
         user = flask.session.get('user')
         return flask.render_template('problem.html', it={
             'stylesheet': 'problems',
@@ -106,7 +108,11 @@ class ProblemController:
             'problem': problem,
             'review': review,
             # When the problem opens and closes for the students of the section, or None
-            'dates': CourseController.dates_of(problem, review),
+            'dates': access.shown_dates(),
+            # Whether its deadline stops the user, now or later, and whether it passed: they read
+            # the problem and their solution, but do not change, save, nor run it
+            'closes': access.closes(),
+            'read_only': access.read_only(),
             # The language of the last version of the solution of the student of the review, which
             # the page starts with
             'language': review.last_language(problem) if review else None,
@@ -201,9 +207,15 @@ class ProblemController:
             arrived: datetime.datetime, review=None):
         """ Answer the valid message of the client, which arrived at the given moment: send the
         problem, a key for the language server, judge the solution (of the review, if any), or
-        save it without judging it """
+        save it without judging it. The dates of the problem reject the runs and saves of students
+        that arrive before it opens or after its deadline """
+        attempt = None
+        if message.action in USER_ACTIONS:
+            # The language of the message is not checked yet, and the log keeps only known ones
+            attempt = Attempt(message.action, arrived, { 'language': message.language }
+                if message.language in vyg.LANGUAGE_NAMES.values() else {})
         problem, section_code = (review.load_problem(problem_name) if review
-            else fetch_problem_version(course_name, problem_name))
+            else fetch_problem_version(course_name, problem_name, attempt))
         if message.action == 'fetch_problem':
             return ProblemController.to_client_json(problem)
         # Only the languages enabled for the problem may be sent to the judge
@@ -631,19 +643,22 @@ def excerpt_sizes(sizes: list, each: int, total: int) -> list:
         total -= shown[index]
     return shown
 
-def fetch_problem_version(course_name: str, problem_name: str) -> tuple:
+def fetch_problem_version(course_name: str, problem_name: str, attempt: Attempt = None) -> tuple:
     """ Return the problem in the version of its course that the logged user sees, with its files
     loaded, and the code of the section of the solutions of the user in their student repo (see
     CourseController.find_course_version()), or abort with 404, or with 503 if git fails (e.g. it
     takes too long), which is not kept: the next request loads the problem again. A draft is 404
-    too for the students of a section (load_problem()) """
-    course, section_code = CourseController.find_course_version(course_name)
+    too for the students of a section (load_problem()), and a problem that its dates do not let them
+    open now, or solve with the given attempt (a run or save), 403 (MaterialAccess.check()) """
+    course, section, section_code = CourseController.find_section_version(course_name)
     if not course:
         flask.abort(404)
     problem = course.find_symbol(problem_name)
     if not problem or not isinstance(problem, vyg.Problem):
         flask.abort(404)
-    return load_problem(problem, section_code), section_code
+    loaded = load_problem(problem, section_code)
+    MaterialAccess(loaded, section, section_code, attempt and attempt.arrived).check(attempt)
+    return loaded, section_code
 
 def load_problem(problem: vyg.Problem, section_code: str) -> vyg.Problem:
     """ Return the problem of a course with its files loaded for the users of the section of the

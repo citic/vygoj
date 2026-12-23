@@ -1,0 +1,15 @@
+{#- A problem or page that the students of a section may not open now: it has not opened yet, or it
+    closed and its overdue_policy hides it (MaterialAccess of courses/material_access.py) #}
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/pages.css">
+{%- endblock %}
+{%- block main %}
+      <main class="not_open">
+        <h2{{ macros.content_lang(it.course) }}>{{ it.title }}</h2>
+{{- macros.material_dates(it.dates) }}
+        <p class="reason">{{ it.reason }}</p>
+        <p class="return"><a href="{{ it.course.build_url() }}">{{ _('Return to the course') }}</a></p>
+      </main>
+{%- endblock %}

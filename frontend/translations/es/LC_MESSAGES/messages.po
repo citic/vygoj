@@ -1549,6 +1549,9 @@ msgstr ""
 "Ya calificó actividades evaluativas o conceptos, así que solo cambian su "
 "nombre y su descripción. Cópiela para cambiar más."
 
+msgid "It has not opened yet."
+msgstr "Todavía no ha abierto."
+
 #, python-format
 msgid "It takes %(size)s of its %(limit)s."
 msgstr "Ocupa %(size)s de sus %(limit)s."
@@ -3199,9 +3202,20 @@ msgstr ""
 "prueba o páginas con preguntas."
 
 msgid "The deadline could not be saved. Reload the page and try again."
+msgstr "No se pudo guardar la fecha límite. Recargue la página e intente de nuevo."
+
+msgid "The deadline has passed."
+msgstr "La fecha límite ya pasó."
+
+msgid "The deadline has passed: the questions of this page take no more answers."
+msgstr "La fecha límite ya pasó: las preguntas de esta página no reciben más respuestas."
+
+msgid ""
+"The deadline has passed: you can read your solution and its versions, but"
+" not change, save, nor run it."
 msgstr ""
-"No se pudo guardar la fecha límite. Recargue la página e intente de "
-"nuevo."
+"La fecha límite ya pasó: puede leer su solución y sus versiones, pero no "
+"cambiarla, guardarla ni ejecutarla."
 
 msgid "The deadline is not valid."
 msgstr "La fecha límite no es válida."

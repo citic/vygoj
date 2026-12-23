@@ -6,7 +6,7 @@
 {#- A deadline of the column, with the mark of the ones set by hand, only for the professor and
     administrators who chose a section #}
 {%- macro finish(dates) %}
-{%- if dates and dates.finish %}{{ macros.shown_time(dates.finish, compact=true) }}{% endif %}
+{%- if dates and dates.finish %}<span class="finish">{{ macros.shown_time(dates.finish, compact=true) }}</span>{% endif %}
 {%- if it.plan and dates and dates.manual %}&nbsp;<span class="manual symbol material-symbols-outlined" role="img" title="{{ _('Deadline set by hand') }}" aria-label="{{ _('Deadline set by hand') }}">push_pin</span>{% endif -%}
 {%- endmacro %}
 
@@ -25,12 +25,13 @@
 {%- endmacro %}
 
 {#- The cell of the deadline of a row: the dates of the section, or the weeks of the plan of the
-    course without one (CourseDates of courses/material_dates.py), colored by their state. The
+    course without one (CourseDates of courses/material_dates.py), colored by how close the deadline
+    is (data-urgency), and the row, by the state of the cell (data-state, courses.css). The
     professor who chose a section has both, and data-dates of the table tells the ones that show.
     The number of the row finds the cells to replace after a change #}
 {%- macro deadline_cell(item, number) %}
 {%- set dates = it.dates.shown(item) %}
-              <td class="deadline"{% if it.edits_deadlines %} data-number="{{ number }}"{% endif %}{% if dates and dates.state %} data-state="{{ dates.state }}"{% endif %}>
+              <td class="deadline"{% if it.edits_deadlines %} data-number="{{ number }}"{% endif %}{% if dates and dates.state %} data-state="{{ dates.state }}"{% endif %}{% if dates and dates.urgency %} data-urgency="{{ dates.urgency }}"{% endif %}>
 {%- if it.plan -%}
 {%- set plan = it.plan.shown(item) -%}
 <span class="dates">{{ edit_button(item, dates) if it.edits_deadlines and it.dates.accepts_deadline(item) else finish(dates) }}{{ start(dates) }}</span><span class="plan">{{ finish(plan) }}{{ start(plan) }}</span>

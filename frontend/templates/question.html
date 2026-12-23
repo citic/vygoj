@@ -5,9 +5,10 @@
     and of the question when it closes, and its attempts left and points. A question of a survey
     has no marks, attempts, nor points. page.html shows it in its bank, and the server answers
     each answer with it, which question-form.js puts in the place of the old one. It has no
-    answer keys while it is open, except in the review of a student by their professor
-    (readonly), which takes no answers, and has the keys of every item (span class="key"), which
-    pages.css shows only when the professor presses the Answer keys button #}
+    answer keys while it is open, except in the review of a student by their professor, which has
+    the keys of every item (span class="key"), which pages.css shows only when the professor
+    presses the Answer keys button. A review takes no answers, nor a page after its deadline
+    (readonly) #}
           <question-form id="question_{{ question.name }}" data-status="{{ question.status }}">
             <form method="post" action="{{ answer_url }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -95,7 +96,7 @@
 {%-   if not question.readonly %}
                 <button type="submit" class="button action small">{{ _('Answer') }}</button>
 {%-   endif %}
-{%-   if not question.survey %}
+{%-   if not question.survey and question.attempts_left is not none %}
                 <p class="attempts">{{ ngettext('%(num)s attempt left', '%(num)s attempts left', question.attempts_left) }}</p>
 {%-   endif %}
 {%- elif question.status == 'answered' %}

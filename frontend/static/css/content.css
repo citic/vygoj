@@ -11,8 +11,8 @@
   background-color: var(--surface-alt);
 }
 
-/* The dates of a problem or a page below its title, for the students of a section: orange when the
-   deadline is near, as in the contents of the course, and gray after it */
+/* The dates of a problem or a page below its title, for the students of a section: the deadline has
+   the color of its urgency (site.css), as in the contents of the course, and is gray after it */
 .material_dates {
   display: flex;
   flex-wrap: wrap;
@@ -32,8 +32,11 @@
     margin-inline-end: 1rem;
   }
 
+  &[data-urgency] > .finish {
+    color: var(--urgency-color);
+  }
+
   &[data-state="soon"] > .finish {
-    color: var(--grade-borderline);
     font-weight: 600;
   }
 
