@@ -715,6 +715,12 @@ msgstr "Cursos disponibles"
 msgid "Average"
 msgstr "Promedio"
 
+#, python-format
+msgid "Average of %(num)d student"
+msgid_plural "Average of %(num)d students"
+msgstr[0] "Promedio de %(num)d estudiante"
+msgstr[1] "Promedio de %(num)d estudiantes"
+
 msgid ""
 "Average of the grades of the students of the section, without the ones "
 "who have attempted nothing"
@@ -992,6 +998,9 @@ msgstr "Cuente a lo sumo las actividades del rubro."
 
 msgid "Counted"
 msgstr "Cuentan"
+
+msgid "Course"
+msgstr "Curso"
 
 #, python-format
 msgid "Course %(name)s offered in section %(numbers)s."
@@ -1702,9 +1711,6 @@ msgstr "Última actividad"
 msgid "Last day"
 msgstr "Último día"
 
-msgid "Last version"
-msgstr "Última versión"
-
 msgid "Layout"
 msgstr "Distribución"
 
@@ -2316,7 +2322,7 @@ msgid "Professor values"
 msgstr "Valores de docente"
 
 msgid "Professor view"
-msgstr "Vista de docente"
+msgstr "Vista docente"
 
 msgid "Programming language"
 msgstr "Lenguaje de programación"
@@ -2902,7 +2908,7 @@ msgid "Suspended"
 msgstr "Suspendido"
 
 msgid "Switch to the professor view"
-msgstr "Cambiar a vista de docente"
+msgstr "Cambiar a vista docente"
 
 msgid "Switch to the student view"
 msgstr "Cambiar a vista de estudiante"
@@ -3344,6 +3350,13 @@ msgstr ""
 msgid "The course %(name)s has too many sections."
 msgstr "El curso %(name)s tiene demasiados grupos."
 
+msgid ""
+"The course as the last pull of its repository left it, with the dates of "
+"its plan"
+msgstr ""
+"El curso como quedó en el último Pull de su repositorio, con las fechas "
+"de su plan"
+
 #, python-format
 msgid ""
 "The course has another section with the number %(numbers)s in the same "
@@ -3607,9 +3620,6 @@ msgstr ""
 
 msgid "The last day must not be before the first one."
 msgstr "El último día no debe ser anterior al primero."
-
-msgid "The last version of the course, with the dates of its plan"
-msgstr "La última versión del curso, con las fechas de su plan"
 
 msgid ""
 "The levels from the lowest one, each with its value, which goes up from a"
@@ -5946,4 +5956,10 @@ msgstr ""
 
 #~ msgid "Switch between the dates of the section and the plan of the course"
 #~ msgstr "Alternar entre las fechas del grupo y el plan del curso"
+
+#~ msgid "Last version"
+#~ msgstr "Última versión"
+
+#~ msgid "The last version of the course, with the dates of its plan"
+#~ msgstr "La última versión del curso, con las fechas de su plan"
 

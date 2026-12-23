@@ -352,6 +352,7 @@ class CourseController:
             # The section whose version of the course and dates the page shows, or None, and the
             # ones that the user may choose, none for a student, with their labels
             'section': section,
+            'section_code': section_code(section) if section else None,
             'sections': sections,
             'section_labels': section_labels(sections),
             'owner': owner,

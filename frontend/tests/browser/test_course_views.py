@@ -18,15 +18,38 @@ def test_switch_keeps_the_section(page: Page, professor, course_repo):
     log_in(page, professor)
     page.goto(f'/course/CI0112?section={section_id}')
     name = page.locator('.summary .view_name')
-    expect(name).to_have_text('Student view · 001')
+    expect(name).to_have_text('Student view • Section 001')
     page.get_by_role('link', name='Switch to the professor view').click()
     page.wait_for_url(f'**/section/{section_id}')
-    expect(name).to_have_text('Professor view · 001')
+    expect(name).to_have_text('Professor view • Section 001')
     expect(page.locator('#exercises')).to_be_visible()
     page.get_by_role('link', name='Switch to the student view').click()
     page.wait_for_url(f'**/course/CI0112?section={section_id}')
-    expect(name).to_have_text('Student view · 001')
+    expect(name).to_have_text('Student view • Section 001')
     expect(page.locator('.section_choice [aria-current="true"]')).to_have_text('001')
+
+def test_choice_keeps_the_view(page: Page, professor, course_repo):
+    """ The buttons below the header open the other section in the view where the professor is, in
+    the same tab of the page of the section, and the course without section """
+    assert course_repo
+    first = support.add_section(app, **PAST)
+    second = support.add_section(app, **FUTURE)
+    log_in(page, professor)
+    page.goto(f'/section/{first}')
+    choice, name = page.locator('.section_choice'), page.locator('.summary .view_name')
+    page.click('#settings_tab')
+    choice.get_by_text('002').click()
+    page.wait_for_url(f'**/section/{second}#settings')
+    expect(name).to_have_text('Professor view • Section 002')
+    expect(choice.locator('[aria-current="true"]')).to_have_text('002')
+    expect(page.locator('#settings')).to_be_visible()
+    expect(page.locator('#exercises')).to_be_hidden()
+    choice.get_by_text('Course').click()
+    page.wait_for_url('**/course/CI0112')
+    expect(name).to_have_text('Course')
+    choice.get_by_text('001').click()
+    page.wait_for_url(f'**/course/CI0112?section={first}')
+    expect(name).to_have_text('Student view • Section 001')
 
 @pytest.mark.parametrize('banner', ['', 'img/course.svg'])
 def test_switch_looks_as_enter(page: Page, professor, course_repo, banner):
@@ -50,12 +73,40 @@ def test_switch_looks_as_enter(page: Page, professor, course_repo, banner):
         page.goto(url)
         assert look('.view_button') == enter, url
 
+@pytest.mark.parametrize('scheme', ['light', 'dark'])
+def test_header_looks_as_a_card(page: Page, professor, student, course_repo, scheme):
+    """ The header of a course has the frame, the surface, and the line above the sections of the
+    cards of the home page, in both views and for the students, who have no sections to choose """
+    assert course_repo
+    section_id = support.add_section(app, **PAST)
+    support.enroll(app, student, section_id)
+    def look(card: str, sections: str = None) -> list:
+        """ Return the styles of the frame of the card and of the line above its sections """
+        return [page.locator(selector).first.evaluate("""(element, names) => {
+            const style = getComputedStyle(element);
+            return names.map((name) => style[name]);
+        }""", names) for selector, names in ((card, ['border', 'borderRadius', 'backgroundColor']),
+            (sections, ['borderTop', 'backgroundColor'])) if selector]
+    page.emulate_media(color_scheme=scheme)
+    log_in(page, professor)
+    card = look('#taught_courses .course_item', '#taught_courses .sections')
+    assert card[0][0].startswith('1px solid') and card[1][0].startswith('1px solid')
+    for url in ('/course/CI0112', f'/course/CI0112?section={section_id}', f'/section/{section_id}'):
+        page.goto(url)
+        assert look('.course_details', '.section_choice') == card, url
+    page.context.clear_cookies()
+    log_in(page, student)
+    page.goto('/course/CI0112')
+    expect(page.locator('.section_choice')).to_have_count(0)
+    assert look('.course_details') == card[:1]
+
 @pytest.mark.parametrize('width', [1280, 800, 375])
 def test_layout_of_the_header(page: Page, professor, course_repo, width):
     """ The switch is toward the center of the header, and leaves the title of the course and its
-    code in a line each, in both views """
-    assert course_repo
+    code in a line each, in both views, also with the button that updates the section. The
+    buttons of the sections continue the header, after a label that a phone leaves out """
     section_id = support.add_section(app, **PAST)
+    commit_dates(course_repo, { 'intro': { 'finish': 6 } })
     log_in(page, professor)
     page.set_viewport_size({ 'width': width, 'height': 760 })
     for url in (f'/course/CI0112?section={section_id}', f'/section/{section_id}'):
@@ -64,6 +115,12 @@ def test_layout_of_the_header(page: Page, professor, course_repo, width):
             for selector in ('.summary', '.summary .view'))
         middle = switch['x'] + switch['width'] / 2 - header['x']
         assert middle == pytest.approx(header['width'] / 2, abs=header['width'] * 0.08), url
+        choice = page.locator('.section_choice').bounding_box()
+        assert (choice['x'], choice['width']) == (header['x'], header['width']), url
+        assert choice['y'] == pytest.approx(header['y'] + header['height'], abs=1), url
+        label = page.locator('.section_choice .label')
+        expect(label).to_have_text('Section:')
+        expect(label).to_be_visible(visible=width > 640)
         for text in ('.summary h2', '.summary dd', '.summary .view_button'):
             lines = page.locator(text).first.evaluate("""(element) => {
                 const range = document.createRange();

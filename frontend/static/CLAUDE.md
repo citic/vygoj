@@ -77,9 +77,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `form-tables.js`, the helpers of the tables of both (renaming the fields, the options of the
   selects, and the sums of the weights, `showSum()`, whose last field is invalid while they are not
   100, after the own error of each field); `section-page.js`, its tabs (Exercises, Concepts,
-  Others, Settings, and Assessment, chosen by the fragment of the URL), and `progress-table.js`
-  (`ProgressTable`), the table of the progress of its students in the exercises, in the concepts,
-  or in the tasks of the components of tasks of its scheme (`KINDS`, by the `data-kind` of the
+  Others, Settings, and Assessment, chosen by the fragment of the URL, which the links to the other
+  sections keep), and `progress-table.js` (`ProgressTable`), the table of the
+  progress of its students in the exercises, in the concepts, or in the tasks of the components of
+  tasks of its scheme (`KINDS`, by the `data-kind` of the
   table), which the professor transposes, resizes, and filters, and which scrolls sideways in its
   frame while it is wider than the page; the grades of problems and pages are links to the review of
   their student, the achievements of the concepts to their rows in the pages of the students
@@ -138,11 +139,12 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `page/` for the pages of courses, `user/`). `course/course.js` also shows the progress of the
   course in the total row of the contents and after the title of their column (the summary shows
   the grade of the section, from the server), opens the version of the course that the professor
-  chooses, the last one or the one of a section (`section_choice`), at the same position of the
-  page, switches the deadlines between the dates of the section, the plan of the course, only for
-  the professor and administrators, and the time left (`DATE_VIEWS`, `data-dates` of the table,
-  kept in `localStorage`), leaves out the time and the weekday of the deadlines, or the words and
-  the smallest unit of the time left, while the contents need the room (`data-date-size`), sets up
+  chooses below its header, the last one or the one of a section (`section_choice`), at the same
+  position of the page, switches the deadlines between the dates of the section, the plan of the
+  course, only for the professor and administrators, and the time left (`DATE_VIEWS`, `data-dates`
+  of the table, kept in `localStorage`), leaves out the time and the weekday of the
+  deadlines, or the words and the smallest unit of the time left, while the contents need the room
+  (`data-date-size`), sets up
   the deadlines that the professor of a section changes by hand (`course/deadline-editor.js`,
   `DeadlineEditor`: the fields over the cell of a deadline, which save themselves when the focus
   leaves them, and the cells that the server answers, the ones of the material, of the ones inside
@@ -179,7 +181,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`COURSES_PER_PAGE`, `SECTIONS_PER_PAGE`). Search in the server only what the server splits in
   pages: each search there is a query. Cards (courses, repos, fieldsets, tables of data) share
   the frame of `--card-border` of `site.css`, and all but the tables of data its surface,
-  `--card-bg`, so they stand out from the page; the fieldsets that the professor adds on demand
+  `--card-bg`, so they stand out from the page; the cards of the courses in the home page
+  (`.course_item`) and the header of the pages of a course (`.course_details`) also share their
+  rules in `courses.css`, so change them there for both; the fieldsets that the professor adds on demand
   to the form of the assessment schemes take surfaces of their own (`--nested-card-bg`,
   `--rubric-card-bg`, `--scale-card-bg`, a square palette around the turquoise of the site).
   Each fieldset of a form is a card as the ones of the courses, with its `legend` as its title on

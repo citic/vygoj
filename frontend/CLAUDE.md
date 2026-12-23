@@ -644,7 +644,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   read only in the course page), and `task_macros.html` (the tables of the tasks of the components
   of tasks of a student, the same) hold macros that pages import, as `course_header.html`, the
   header of a course that its page and the page of a section share, with the button that switches
-  the professor between both views, and `deadline_macros.html`, the cells of the Deadline column
+  the professor between both views, and the buttons below it that choose the course or one of its
+  sections (`section_choice`), and `deadline_macros.html`, the cells of the Deadline column
   of the contents of a course; a template with texts at its top level is imported `with context`,
   since Jinja keeps the module of a template imported without it, with the texts in the language
   of its first page.

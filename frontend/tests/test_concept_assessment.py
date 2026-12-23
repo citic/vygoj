@@ -629,7 +629,7 @@ def test_section_without_concepts(client, professor, student, course_repo):
     response = client.get(f'/section/{section_id}')
     assert re.search(r'id="?exercises_tab', response.text)
     assert 'concepts_tab' not in response.text and 'data-kind="concepts"' not in response.text
-    assert re.search(r'<p class="?student_count"?>Students: 1</p>', response.text)
+    assert '<dt>Average of 1 student</dt>' in response.text
     page = client.get(f'/section/{section_id}/student/{student.id}').text
     assert re.search(rf'href="?/section/{section_id}#exercises"?', page)
     client.login(student)

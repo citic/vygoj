@@ -80,7 +80,7 @@ def states(response) -> list:
     return re.findall(r'data-state="?(\w+)', response.text)
 
 def versions(response) -> list:
-    """ Return the versions of the course that its professor may choose, as (label, chosen) """
+    """ Return the course and its sections, which its professor may choose, as (label, chosen) """
     choice = response.text.partition('section_choice')[2].partition('</nav>')[0]
     return [(label, 'aria-current' in attributes)
         for attributes, label in re.findall(r'<a ([^>]*)>([^<]+)</a>', choice)]
@@ -230,7 +230,7 @@ def test_professor_chooses_a_section(client, professor, admin, course_repo):
     response = client.get('/course/CI0112')
     assert deadlines(response) == ['Week 6'] * 5 and not states(response)
     assert 'Section 001 · 2026-II · UCR' in response.text
-    assert versions(response) == [('Last version', True), ('001', False), ('002', False),
+    assert versions(response) == [('Course', True), ('001', False), ('002', False),
         ('003', False)]
     # The header opens the first section with dates
     assert 'Show the dates of section 001' in response.text
@@ -241,7 +241,7 @@ def test_professor_chooses_a_section(client, professor, admin, course_repo):
     response = client.get(f'/course/CI0112?section={past}')
     assert deadlines(response)[2] == 'Wed Apr-01 23:59 Week 4, Wed'
     assert states(response) == ['closed'] * 5 and 'toggle_dates' in response.text
-    assert versions(response)[:2] == [('Last version', False), ('001', True)]
+    assert versions(response)[:2] == [('Course', False), ('001', True)]
     assert 'an earlier version' in response.text and f'/section/{past}' in response.text
     response = client.get(f'/course/CI0112?section={without_dates}')
     # The section shows the plan of its version of the course, after the button (its add icon)
@@ -269,7 +269,7 @@ def test_sections_with_the_same_number(client, professor, course_repo):
     support.add_section(app, number=2)
     client.login(professor)
     response = client.get('/course/CI0112?q=echo')
-    assert versions(response) == [('Last version', True), ('2027a11001', False),
+    assert versions(response) == [('Course', True), ('2027a11001', False),
         ('2026b00001', False), ('002', False)]
     assert 'Show the dates of section 2027a11001' in response.text
     links = re.findall(r'href="?([^" >]*[?&;]section=[^" >]*)', response.text)

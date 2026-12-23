@@ -818,14 +818,14 @@ def update_form(response) -> str | None:
     return match and match[0]
 
 def test_update_from_the_section_page(teaching, course_repo):
-    """ The page of a section shows its code below its title, instead of its name, and its
-    version of the course, with a button that updates it when the repo has a newer one, which
+    """ The page of a section shows its code in the header of the course, instead of its name, and
+    its version of the course, with a button that updates it when the repo has a newer one, which
     comes back to the page. Updates from the home page, or with another value of return_to (never
     a URL), go back to the home page """
     offer(teaching)
     section_id = sections()[0].id
     response = teaching.get(f'/section/{section_id}')
-    assert 'Code of the section: <code>2026b11001</code>' in response.text
+    assert 'Code: <code>2026b11001</code>' in response.text
     assert 'Section 001 (2026-II)' not in response.text
     assert update_form(response) is None
     change_title(course_repo, 'New')

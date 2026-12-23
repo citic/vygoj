@@ -663,7 +663,7 @@ def test_section_page_from_the_home_page(page: Page, professor, student, make_us
     page.wait_for_url(f'**/section/{section_id}')
     expect(page.locator('#exercises')).to_be_visible()
     expect(page.locator('#settings')).to_be_hidden()
-    expect(page.locator('.student_count')).to_have_text('Students: 2')
+    expect(page.locator('.summary .total dt')).to_have_text('Average of 2 students')
     page.go_back()
     row.locator('.edit').click()
     page.wait_for_url(f'**/section/{section_id}#settings')

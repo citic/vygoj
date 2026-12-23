@@ -7,40 +7,87 @@
 {#- The banner, the picture, the title, and the data of the course (vyg.Course), and the grade of
     the user, or the average of the students of the section (grade_summary()), rounded half up as
     the card of the course in the home page, with the grade and weight of each component below it.
-    A call block adds the switch of the view (view_switch()) #}
-{%- macro course_header(course, grade, title, hint='') %}
-          <header class="summary">
+    A call block adds the view where the user is (course_view()). It is a card as the ones of the
+    home page (course_entry() of macros.html), with the buttons of the sections (choice,
+    section_choice()) in the place of their table #}
+{%- macro course_header(course, grade, title, hint='', choice='') %}
+          <section class="course_details">
+            <header class="summary">
 {%- if course.banner %}
-            <img class="banner" src="{{ course.file_url(course.banner) }}" alt="">
+              <img class="banner" src="{{ course.file_url(course.banner) }}" alt="">
 {%- endif %}
-            <img class="picture" src="{{ course.file_url(course.image) }}" data-fallback="/img/logo2.svg" alt="" width="64" height="60">
-            <h2{{ macros.content_lang(course) }}>{{ course.title }}</h2>
-            <dl>
-              <dt>{{ _('Code') }}</dt>
-              <dd>{{ course.name }}</dd>
-              <dt>{{ _('Instructors') }}</dt>
-              <dd>
+              <img class="picture" src="{{ course.file_url(course.image) }}" data-fallback="/img/logo2.svg" alt="" width="64" height="60">
+              <h2{{ macros.content_lang(course) }}>{{ course.title }}</h2>
+              <dl>
+                <dt>{{ _('Code') }}</dt>
+                <dd>{{ course.name }}</dd>
+                <dt>{{ _('Instructors') }}</dt>
+                <dd>
 {%- for instructor in course.authors %}
-                <a href="/prof/{{ instructor }}">{{ instructor }}</a>
+                  <a href="/prof/{{ instructor }}">{{ instructor }}</a>
 {%- endfor %}
-              </dd>
-            </dl>
+                </dd>
+              </dl>
 {{- caller() if caller }}
-            <dl class="total"{% if hint %} title="{{ hint }}"{% endif %}>
-              <dt>{{ title }}</dt>
-              <dd class="grade" id="course_grade" data-grade-level="{{ grade.level }}">{{ grade.text }}%</dd>
+              <dl class="total"{% if hint %} title="{{ hint }}"{% endif %}>
+                <dt>{{ title }}</dt>
+                <dd class="grade" id="course_grade" data-grade-level="{{ grade.level }}">{{ grade.text }}%</dd>
 {%- for key, component in grade.components.items() %}
-              <dd class="component" data-component="{{ key }}">{{ grade.names[key] or concept_macros.component_names[key] }} ({{ grade.weights[key] }}%): <data value="{{ component.text }}" data-grade-level="{{ component.level }}">{{ component.text }}%</data></dd>
+                <dd class="component" data-component="{{ key }}">{{ grade.names[key] or concept_macros.component_names[key] }} ({{ grade.weights[key] }}%): <data value="{{ component.text }}" data-grade-level="{{ component.level }}">{{ component.text }}%</data></dd>
 {%- endfor %}
-            </dl>
-          </header>
+              </dl>
+            </header>
+{{- choice }}
+          </section>
 {%- endmacro %}
 
-{#- The view of the course where the professor is, with the label of its section or version, and the
-    button that opens the other one, with the icon of its role #}
-{%- macro view_switch(view, version, url, label, icon) %}
+{#- The center of the header, only for who may choose a section (section_choice()): the name of the
+    view and its section, or only the name in the course without section, and the version of the
+    course that it shows (version_facts()). A call block adds the button that opens the other view
+    of the section (view_button()) between them #}
+{%- macro course_view(name, commit, section=none, section_code='', update='') %}
             <div class="view">
-              <p class="view_name">{{ view }} · {{ version }}</p>
-              <a class="button outline view_button" href="{{ url }}"><span class="symbol material-symbols-outlined" aria-hidden="true">{{ icon }}</span> {{ label }}</a>
+              <p class="view_name">{{ name }}{% if section %} • {{ _('Section %(number)s', number=section.padded_number()) }}{% endif %}</p>
+{{- caller() if caller }}
+{{- version_facts(commit, section_code, update) }}
             </div>
+{%- endmacro %}
+
+{#- The button that switches between the view of the students and the one of the professor, with the
+    icon of the role of the view that it opens #}
+{%- macro view_button(url, label, icon) %}
+              <a class="button outline view_button" href="{{ url }}"><span class="symbol material-symbols-outlined" aria-hidden="true">{{ icon }}</span> {{ label }}</a>
+{%- endmacro %}
+
+{#- The code of the section, which names the folders of the solutions of its students, and the
+    version of the course that they see, its commit, with the form that updates it, if any #}
+{%- macro version_facts(commit, section_code='', update='') %}
+              <ul class="version_facts">
+{%- if section_code %}
+                <li class="section_code" title="{{ _('Code of the section') }}">{{ _('Code') }}: <code>{{ section_code }}</code></li>
+{%- endif %}
+                <li class="version" title="{{ _('Version of the course') }}">{{ _('Version') }} <code title="{{ commit }}">{{ commit[:7] }}</code>{{ update }}</li>
+              </ul>
+{%- endmacro %}
+
+{#- The buttons below the header, after their label, with what its professor and administrators may see: the course as
+    the last pull left it, unless the repo does not have it anymore, and each one of its sections
+    (course_sections()), with their labels (section_labels()). The chosen section is none in the
+    course. The sections open in the view where the user is: the one of the students, with the
+    search of its contents (query), or the one of the professor (professor_view), in the same tab
+    (section-page.js). Nothing without sections #}
+{%- macro section_choice(name, sections, labels, chosen=none, professor_view=false, query='') %}
+{%- if sections %}
+            <nav class="section_choice" aria-label="{{ _('Sections of %(name)s', name=name) }}">
+              <p class="label">{{ _('Section') }}:</p>
+              <ul>
+{%- if not sections[0].course.hidden %}
+                <li class="whole_course"><a class="button small outline neutral" href="{{ url_for('get_course', name=name, q=query or none) }}" title="{{ _('The course as the last pull of its repository left it, with the dates of its plan') }}"{% if not chosen %} aria-current="true"{% endif %}>{{ _('Course') }}</a></li>
+{%- endif %}
+{%- for section in sections %}
+                <li class="section"><a class="button small outline neutral" href="{{ url_for('get_section', section_id=section.id) if professor_view else url_for('get_course', name=name, section=section.id, q=query or none) }}" title="{{ [_('Section %(number)s', number=section.padded_number()), section.period(), section.place()]|select|join(' · ') }}"{% if chosen and section.id == chosen.id %} aria-current="true"{% endif %}>{{ labels[section.id] }}</a></li>
+{%- endfor %}
+              </ul>
+            </nav>
+{%- endif %}
 {%- endmacro %}

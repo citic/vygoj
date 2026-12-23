@@ -250,10 +250,10 @@ class CourseManager {
     });
   }
 
-  // The professor chooses the version of the course that the page shows, the last one or the one of
-  // a section, with the links above the contents, or the one of the header of the deadlines, which
-  // always opens the dates of the section. The page keeps the search and its position, so they
-  // compare the same rows
+  // The professor chooses what the page shows, the course as its last pull left it, or one of its
+  // sections, with the links below the header of the course, or the one of the header of the
+  // deadlines, which always opens the dates of the section. The page keeps the search and its
+  // position, so they compare the same rows
   static setupVersions() {
     document.querySelectorAll('.course :is(.section_choice, th.deadline) a').forEach((link) => {
       link.addEventListener('click', (event) => {

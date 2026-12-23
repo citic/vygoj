@@ -110,7 +110,7 @@ def test_script_writes_the_dates_as_the_server(browser, base_url, student, secti
 
 def test_professor_chooses_a_section(page: Page, professor, section_id, course_repo):
     """ The buttons of the sections show the version of the course and the dates of each one, and
-    keep the search. The weeks of the plan come back with the last version """
+    keep the search. The weeks of the plan come back with the course """
     commit_dates(course_repo, { 'intro': { 'finish': 6 } })
     future = support.add_section(app, **FUTURE)
     log_in(page, professor)
@@ -129,7 +129,7 @@ def test_professor_chooses_a_section(page: Page, professor, section_id, course_r
     versions.get_by_text('002').click()
     page.wait_for_url(f'**/course/CI0112?q=echo&section={future}')
     expect(deadline(page, 'echo')).to_have_attribute('data-state', 'open')
-    versions.get_by_text('Last version').click()
+    versions.get_by_text('Course').click()
     page.wait_for_url('**/course/CI0112?q=echo')
     expect(deadline(page, 'echo')).to_have_text('Week 6')
 

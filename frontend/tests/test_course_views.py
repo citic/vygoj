@@ -9,11 +9,12 @@ import sqlalchemy
 
 import conftest
 import support
-from test_material_dates import FUTURE, PAST
+from test_material_dates import FUTURE, PAST, commit_dates
 from test_pages import check_page
 from test_task_grades import add_component
 from courses.concept_assessment import ConceptAssessment, now
 from courses.course_section import CourseSection
+from courses.repo_course import RepoCourse
 from courses.section_grade import EXERCISE_WEIGHTS, average_summary
 from courses.task_grade import TaskGrade
 from db import db
@@ -31,6 +32,28 @@ def view(response) -> tuple | None:
         assert 'view_button' not in response.text
         return None
     return match[1], re.sub(r'<span.*?</span>', '', match[3]).strip(), match[2]
+
+def view_name(response) -> str | None:
+    """ Return the view that the header of the page names, also without the button, or None """
+    match = re.search(r'<p class="?view_name"?>([^<]*)</p>', response.text)
+    return match and match[1]
+
+def facts(response) -> list:
+    """ Return the texts of the code of the section and of the version of the course """
+    match = re.search(r'<ul class="?version_facts"?>(.*?)</ul>', response.text, re.DOTALL)
+    return [' '.join(re.sub(r'<form.*?</form>|<[^>]+>', '', fact, flags=re.DOTALL).split())
+        for fact in re.findall(r'<li[^>]*>(.*?)</li>', match[1], re.DOTALL)] if match else []
+
+def choices(response) -> list:
+    """ Return the buttons below the header, as (label, URL, chosen) """
+    match = re.search(r'<nav class="?section_choice"?.*?</nav>', response.text, re.DOTALL)
+    return [(label, re.search(r'href="?([^" >]*)', attributes)[1], 'aria-current' in attributes)
+        for attributes, label in re.findall(r'<a ([^>]*)>([^<]+)</a>', match[0])] if match else []
+
+def last_commit() -> str:
+    """ Return the short commit of the last pull of the course """
+    with app.app_context():
+        return RepoCourse.find(COURSE).commit[:7]
 
 def grade(response) -> tuple:
     """ Return the text and the level of the grade of the header of the page, and the ones of each
@@ -82,9 +105,9 @@ def test_average_of_failed_attempts():
 # Header of the views ------------------------------------------------------------------------------
 
 def test_professor_switches_the_view(client, professor, course_repo):
-    """ Both views have the header of the course, which names the view and the section, and its
-    button opens the other view of the same section. The last version of the course opens the
-    newest section """
+    """ Both views have the header of the course, which names the view and the section, with its
+    code and its version of the course, and its button opens the other view of the same section.
+    The course without section has only its version: both views are of a section """
     assert course_repo
     first = support.add_section(app, **PAST)
     newest = support.add_section(app, **{ **FUTURE, 'year': 2027, 'term': 'I' })
@@ -93,17 +116,78 @@ def test_professor_switches_the_view(client, professor, course_repo):
         student_view, professor_view = f'/course/{COURSE}?section={section_id}', \
             f'/section/{section_id}'
         response = check_page(client, student_view)
-        assert view(response) == (f'Student view · {label}', 'Switch to the professor view',
-            professor_view)
+        code = { '001': '2026b00001', '002': '2027a00002' }[label]
+        assert view(response) == (f'Student view • Section {label}',
+            'Switch to the professor view', professor_view)
+        assert facts(response) == [f'Code: {code}', f'Version {last_commit()}']
         response = check_page(client, professor_view)
-        assert view(response) == (f'Professor view · {label}', 'Switch to the student view',
-            student_view)
+        assert view(response) == (f'Professor view • Section {label}',
+            'Switch to the student view', student_view)
+        assert facts(response) == [f'Code: {code}', f'Version {last_commit()}']
         assert re.search(r'<header class="?summary"?>.*?<h2[^>]*>Programming I</h2>.*?</header>',
             response.text, re.DOTALL)
-        assert re.search(r'<dt>Average</dt>', response.text)
+        # The header has the data of the section, so the page has no title of its own
+        assert 'Section 00' not in ''.join(re.findall(r'<h2.*?</h2>', response.text, re.DOTALL))
+    response = check_page(client, f'/course/{COURSE}')
+    assert view(response) is None and view_name(response) == 'Course'
+    assert facts(response) == [f'Version {last_commit()}']
+
+def test_professor_chooses_a_section(client, professor, course_repo):
+    """ The buttons below the header open the course, or the other sections in the same view. A
+    course without sections has none, and one that the repo does not have anymore only its
+    sections """
+    assert course_repo
+    client.login(professor)
     response = client.get(f'/course/{COURSE}')
-    assert view(response) == ('Student view · Last version', 'Switch to the professor view',
-        f'/section/{newest}')
+    assert not choices(response) and view_name(response) is None
+    first = support.add_section(app, **PAST)
+    second = support.add_section(app, **FUTURE)
+    course = ('Course', f'/course/{COURSE}')
+    def student_view(section_id: int) -> str:
+        return f'/course/{COURSE}?section={section_id}'
+    assert choices(client.get(f'/course/{COURSE}')) == [(*course, True),
+        ('001', student_view(first), False), ('002', student_view(second), False)]
+    assert choices(client.get(student_view(second))) == [(*course, False),
+        ('001', student_view(first), False), ('002', student_view(second), True)]
+    assert choices(client.get(f'/section/{first}')) == [(*course, False),
+        ('001', f'/section/{first}', True), ('002', f'/section/{second}', False)]
+    with app.app_context():
+        RepoCourse.find(COURSE).hidden = True
+        db.session.commit()
+    assert [label for label, _, _ in choices(client.get(f'/section/{first}'))] == ['001', '002']
+
+def test_update_in_the_header(client, professor, course_repo):
+    """ The header of the page of a section updates it when the repo has a newer version of the
+    course, and the view of its students does not """
+    section_id = support.add_section(app)
+    old = last_commit()
+    client.login(professor)
+    update = f'/section/{section_id}/update'
+    assert update not in client.get(f'/section/{section_id}').text
+    commit_dates(course_repo, { 'intro': { 'finish': 6 } })
+    assert last_commit() != old
+    response = check_page(client, f'/section/{section_id}')
+    assert facts(response) == ['Code: 2026b00001', f'Version {old}']
+    header = re.search(r'<header class="?summary"?>.*?</header>', response.text, re.DOTALL)[0]
+    assert update in header
+    response = client.get(f'/course/{COURSE}?section={section_id}')
+    assert facts(response) == ['Code: 2026b00001', f'Version {old}'] and update not in response.text
+    assert facts(client.get(f'/course/{COURSE}')) == [f'Version {last_commit()}']
+
+def test_students_in_the_title_of_the_average(client, professor, student, make_user, course_repo):
+    """ The title of the average has the number of students of the section, also of the ones who
+    attempted nothing """
+    assert course_repo
+    section_id = support.add_section(app)
+    client.login(professor)
+    def title(language: str) -> str:
+        response = client.get(f'/section/{section_id}', headers={ 'Accept-Language': language })
+        return re.search(r'<dl class="?total"?[^>]*>\s*<dt>([^<]*)</dt>', response.text)[1]
+    assert title('en') == 'Average of 0 students'
+    support.enroll(app, student, section_id)
+    assert (title('en'), title('es')) == ('Average of 1 student', 'Promedio de 1 estudiante')
+    support.enroll(app, make_user('bob'), section_id)
+    assert (title('en'), title('es')) == ('Average of 2 students', 'Promedio de 2 estudiantes')
 
 def test_views_in_spanish(client, professor, course_repo):
     """ The header names the views in the language of the user """
@@ -112,13 +196,14 @@ def test_views_in_spanish(client, professor, course_repo):
     client.login(professor)
     headers = { 'Accept-Language': 'es' }
     assert view(client.get(f'/course/{COURSE}?section={section_id}', headers=headers))[:2] \
-        == ('Vista de estudiante · 001', 'Cambiar a vista de docente')
+        == ('Vista de estudiante • Grupo 001', 'Cambiar a vista docente')
     assert view(client.get(f'/section/{section_id}', headers=headers))[:2] \
-        == ('Vista de docente · 001', 'Cambiar a vista de estudiante')
+        == ('Vista docente • Grupo 001', 'Cambiar a vista de estudiante')
 
 def test_who_switches_the_view(client, professor, admin, student, course_repo):
     """ Only the professor of a course with sections has the button: its students, the
-    administrators, and who is not a professor anymore cannot open the page of a section """
+    administrators, and who is not a professor anymore cannot open the page of a section. The
+    administrators choose a section too, and its students see neither the view nor the buttons """
     assert course_repo
     client.login(professor)
     assert view(client.get(f'/course/{COURSE}')) is None
@@ -129,19 +214,22 @@ def test_who_switches_the_view(client, professor, admin, student, course_repo):
         client.login(user)
         response = client.get(f'/course/{COURSE}?section={section_id}')
         assert response.status_code == 200 and view(response) is None
+        assert view_name(response) == (None if user is student else 'Student view • Section 001')
+        assert [label for label, _, _ in choices(response)] == ([] if user is student
+            else ['Course', '001'])
         assert client.get(f'/section/{section_id}').status_code == 403
     client.logout()
     client.login(professor)
-    assert view(client.get(f'/course/{COURSE}'))
+    assert view(client.get(f'/course/{COURSE}?section={section_id}'))
     with app.app_context():
         db.session.get(User, professor.id).roles = ['student']
         db.session.commit()
-    assert view(client.get(f'/course/{COURSE}')) is None
+    assert view(client.get(f'/course/{COURSE}?section={section_id}')) is None
     assert client.get(f'/section/{section_id}').status_code == 403
 
 def test_section_of_a_course_that_cannot_be_read(client, professor, course_repo, monkeypatch):
     """ The page of a section whose version of the course cannot be read has no header, but its
-    settings still open """
+    title, its data, and its settings """
     assert course_repo
     section_id = support.add_section(app)
     client.login(professor)
@@ -150,6 +238,8 @@ def test_section_of_a_course_that_cannot_be_read(client, professor, course_repo,
     response = client.get(f'/section/{section_id}')
     assert response.status_code == 200 and view(response) is None
     assert not re.search(r'class="?summary', response.text) and 'section_form' in response.text
+    assert '<h2>Section 001 of CI0112</h2>' in response.text
+    assert facts(response) == ['Code: 2026b00001', f'Version {last_commit()}']
 
 def test_average_of_a_section(client, professor, student, make_user, course_repo):
     """ The header of the page of a section has the average of the grades that its students see,

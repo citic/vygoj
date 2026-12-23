@@ -8,7 +8,8 @@ import ProgressTable from './progress-table.js';
 // (#exercises, #concepts, #others, #settings, e.g. from the Edit icon of the home page, or
 // #assessment), or else the one that the server selected (the tab of a form after it was sent),
 // and the URL keeps the tab that the professor chooses, so a reload shows it. The forms
-// themselves are set up by section.js and assessment.js. The update of the section to the last
+// themselves are set up by section.js and assessment.js. The buttons of the other sections, below
+// the header of the course, open their pages in the same tab. The update of the section to the last
 // version of its course, which cannot be undone from the page, asks first, as the home page does
 
 const tabControl = document.querySelector('.section_page .section_tabs');
@@ -31,6 +32,12 @@ if (tabControl) {
   window.addEventListener('hashchange', selectFragment);
   tabControl.addEventListener('change', keepTab);
 }
+
+// The page of a section without the tab of the fragment shows the one that its server selects. The
+// handler only completes the link, so the browser also opens it in another tab or window
+document.querySelectorAll('.section_page .section_choice .section a').forEach((link) => {
+  link.addEventListener('click', () => { link.hash = window.location.hash; });
+});
 
 const update = document.querySelector('.section_page form.update');
 update?.addEventListener('submit', (event) => {

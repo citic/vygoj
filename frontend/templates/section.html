@@ -5,22 +5,17 @@
     <link rel="stylesheet" href="/css/courses.css">
 {%- endblock %}
 
-{#- The version of the course that the students of the section see: the commit of the last pull
-    for a new section, or the one where the section was offered or updated. When the repo has a
-    newer pull of the course, the button at its right updates the section to it, after asking
-    (section-page.js), and comes back to the page (return_to) #}
-{%- macro section_version() %}
-{%- set commit = it.section.commit if it.section else it.course.commit %}
-        <div class="version">
-          <p>{{ _('Version of the course') }}: <code title="{{ commit }}">{{ commit[:7] }}</code></p>
-{%- if it.section and it.section.commit != it.course.commit and not it.course.hidden %}
-          <form class="update" method="post" action="{{ url_for('update_section', section_id=it.section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=it.section.padded_number(), name=it.course.name) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="return_to" value="section">
-            <button type="submit" class="button small outline action" title="{{ _('Show the last version of the course') }}"><span class="symbol material-symbols-outlined" aria-hidden="true">sync</span> {{ _('Update') }}</button>
-          </form>
+{#- The button that updates the section to the last pull of its course, when the repo has a newer
+    one than the version that its students see: the commit of the last pull when the section was
+    offered or updated. It asks first (section-page.js), and comes back to the page (return_to) #}
+{%- macro section_update() %}
+{%- if it.section.commit != it.course.commit and not it.course.hidden %}
+                  <form class="update" method="post" action="{{ url_for('update_section', section_id=it.section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=it.section.padded_number(), name=it.course.name) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="return_to" value="section">
+                    <button type="submit" class="button small outline action" title="{{ _('Show the last version of the course') }}"><span class="symbol material-symbols-outlined" aria-hidden="true">sync</span> {{ _('Update') }}</button>
+                  </form>
 {%- endif %}
-        </div>
 {%- endmacro %}
 
 {#- The form of a new section, or of the one of the page, in its Settings tab #}
@@ -151,21 +146,22 @@
           #others from the page of a student #}
       <main class="section_page">
         {#- The header of the course page, with the average of the students of the section instead of
-            the grade of the user. Its button opens the course as they see it #}
+            the grade of the user, and the number of its students in the title of the average. Its
+            button opens the course as they see it, and the buttons below it the pages of the other
+            sections. Without the version of the course, which cannot be read, the title of the page
+            and the data of the section take its place #}
 {%- if it.header_course %}
-{%- call headers.course_header(it.header_course, it.average, _('Average'), _('Average of the grades of the students of the section, without the ones who have attempted nothing')) %}
-{{- headers.view_switch(_('Professor view'), it.section_label, url_for('get_course', name=it.course.name, section=it.section.id), _('Switch to the student view'), 'person') }}
+{%- set students = it.progress.students if it.progress else 0 %}
+{%- set choice = headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, professor_view=true) %}
+{%- call headers.course_header(it.header_course, it.average, ngettext('Average of %(num)d student', 'Average of %(num)d students', students), _('Average of the grades of the students of the section, without the ones who have attempted nothing'), choice) %}
+{%- call headers.course_view(_('Professor view'), it.section.commit, it.section, it.section_code, section_update()) %}
+{{- headers.view_button(url_for('get_course', name=it.course.name, section=it.section.id), _('Switch to the student view'), 'person') }}
 {%- endcall %}
-{%- endif %}
+{%- endcall %}
+{%- else %}
         <h2>{{ it.title }}</h2>
-        <div class="section_facts">
-          {#- The code of the section names the folders of the solutions of its students #}
-          <p class="section_code">{{ _('Code of the section') }}: <code>{{ it.section_code }}</code></p>
-{%- if it.progress is not none %}
-          <p class="student_count">{{ _('Students') }}: {{ it.progress.students }}</p>
+{{- headers.version_facts(it.section.commit, it.section_code, section_update()) }}
 {%- endif %}
-{{- section_version() }}
-        </div>
         <tab-control class="section_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Parts of the section') }}">
             <button type="button" id="exercises_tab" role="tab" aria-controls="exercises" aria-selected="{{ 'true' if it.selected_tab == 'exercises' else 'false' }}">{{ _('Exercises') }}</button>
@@ -202,7 +198,8 @@
 {%- else %}
       <main class="section_form">
         <h2>{{ it.title }}</h2>
-{{- section_version() }}
+        {#- The version that the students of the new section will see: the last pull #}
+        <p class="version">{{ _('Version of the course') }}: <code title="{{ it.course.commit }}">{{ it.course.commit[:7] }}</code></p>
 {{- section_form() }}
       </main>
 {%- endif %}

@@ -682,6 +682,7 @@ class SectionController:
                 name=repo_course.name)
             assessment = assessment or assessment_form(section, User.logged_id(), sent=False)
         course = CourseController.load_course(repo_course, section) if section else None
+        sections = course_sections(repo_course.id) if section else []
         return flask.render_template('section.html', it={
             'title': title,
             'user': flask.session.get('user'),
@@ -693,10 +694,10 @@ class SectionController:
             # cannot be loaded, with the average of the grades of its students
             'header_course': course,
             'average': section_average(section, course) if course else None,
-            # The label of the section in the course page, whose view of the students the header
-            # opens
-            'section_label': section_labels(course_sections(repo_course.id))[section.id]
-                if section else None,
+            # The sections of the course with their labels, whose pages the buttons below the header
+            # open
+            'sections': sections,
+            'section_labels': section_labels(sections),
             # Weeks of each duration, and the days without lessons of each institution, so
             # section.js estimates the end and archive dates
             'weeks': DURATION_WEEKS,

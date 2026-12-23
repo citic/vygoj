@@ -283,11 +283,10 @@
   }
 }
 
-/* Form of a section (section.html): the version of the course that it shows, and the hints and
-   errors below the fields */
+/* Form of a section (section.html): the version of the course that a new one shows, and the hints
+   and errors below the fields */
 .section_form {
   & .version,
-  & .section_code,
   & .locked_note {
     color: var(--muted-text);
   }
@@ -363,28 +362,14 @@
   }
 }
 
-/* Page of a section for its professor (section.html): the header of the course (.summary), the
-   code of the section, the number of its students, and the version of the course in a line below
-   its title, with the button that updates the section at the right of the version when the repo
-   has a newer one, and its tabs, the progress of its students in the exercises and in the
-   concepts, its form (.section_form, Settings), and the form of its assessment schemes
-   (.assessment_form, Assessment) */
+/* Page of a section for its professor (section.html): the header of the course (.summary), with
+   the button that updates the section at the right of its version when the repo has a newer one,
+   the buttons of the other sections (.section_choice), and its tabs, the progress of its students
+   in the exercises and in the concepts, its form (.section_form, Settings), and the form of its
+   assessment schemes (.assessment_form, Assessment) */
 .section_page {
-  & > .section_facts,
-  & .version {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 0.75rem;
-  }
-
-  & > .section_facts {
-    column-gap: 2rem;
-    color: var(--muted-text);
-
-    & p {
-      margin: 0;
-    }
+  & .update {
+    margin: 0;
   }
 
   & .update button {
@@ -870,7 +855,6 @@
 .sections {
   container: sections / inline-size;
   padding: 0.25rem 1rem 0.5rem;
-  border-top: 1px solid var(--toolbar-border);
   font-size: 0.9rem;
 
   & > .list_search {
@@ -1118,23 +1102,49 @@
   padding-inline: 0.5rem 0.75rem;
 }
 
-/* Card of a course in the lists: a thin frame with its header, and its sections below a line. The
-   header has the picture at the left of the code and title, the description, and the facts
-   (authors, sections, students), and at its right the progress and the actions. The link of
-   Enter covers the header, so any part of it enters the course, which a light tint tells under
-   the pointer. The banner of the course, if any, fades into the header from its right edge */
-.course_item {
+/* The cards of a course: the ones of the lists of the home page (.course_item), and the one at the
+   top of its page and of the pages of its sections (.course_details). A thin frame, which crops the
+   banner at its corners, with a header, a grid with the picture and the title of the course, and
+   its sections below a line: their table (.sections), or the buttons that choose one
+   (.section_choice) */
+:is(.course_item, .course_details) {
   container: course / inline-size;
   border: 1px solid var(--card-border);
   border-radius: 0.5rem;
   background-color: var(--card-bg);
+  overflow: clip;
 
   & > header {
-    --banner-width: 0px;
-
     position: relative;
     isolation: isolate;
     display: grid;
+    overflow: hidden;
+  }
+
+  & > :is(.sections, .section_choice) {
+    border-top: 1px solid var(--toolbar-border);
+  }
+
+  & .picture {
+    grid-area: picture;
+  }
+
+  & > header > :is(h2, h3) {
+    grid-area: title;
+    padding: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Card of a course in the lists. The header has the picture at the left of the code and title, the description, and the facts
+   (authors, sections, students), and at its right the progress and the actions. The link of
+   Enter covers the header, so any part of it enters the course, which a light tint tells under
+   the pointer. The banner of the course, if any, fades into the header from its right edge */
+.course_item {
+  & > header {
+    --banner-width: 0px;
+
     grid-template:
       "picture title" auto
       "description description" auto
@@ -1143,13 +1153,6 @@
     gap: 0.25rem 0.875rem;
     align-items: center;
     padding: 0.875rem 1rem;
-    border-radius: calc(0.5rem - 1px);
-    overflow: hidden;
-  }
-
-  & > header:has(+ .sections) {
-    border-end-start-radius: 0;
-    border-end-end-radius: 0;
   }
 
   & > header:has(.enter):hover {
@@ -1157,7 +1160,6 @@
   }
 
   & .picture {
-    grid-area: picture;
     width: 2.75rem;
     height: auto;
     align-self: start;
@@ -1165,14 +1167,10 @@
 
   /* The code of the course in small letters of code above its title */
   & h3 {
-    grid-area: title;
     margin: 0;
-    padding: 0;
     background: none;
     color: inherit;
     font-size: 1.1rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
   }
 
   & .code {
@@ -1392,31 +1390,26 @@
   }
 }
 
-/* Course details as a banner, in the course page and in the page of a section
-   (course_header.html): picture, title, and data at the left, the grade at the right, and, for the
-   professor, the switch between both pages in the middle. The title and the data meet in the
-   middle, so they stay together when the grade is taller. The banner of the course, if any, goes
-   behind them. It is a container as the cards, whose rules its button shares */
+/* Card with the details of a course at the top of the course page and of the page of a section
+   (course_header.html). Its header has the picture, title, and data at the left, the grade at the
+   right, and, for the professor and administrators, the view where they are in the middle, with
+   the switch between both pages. The title and the data meet in the middle, so they stay together
+   when the grade is taller. The banner of the course, if any, goes behind them */
+.course_details {
+  margin: 1.5rem 0 1rem;
+}
+
 :is(.course, .section_page) .summary {
-  container: course / inline-size;
-  display: grid;
   grid-template: "picture title progress" auto "picture data progress" auto / auto minmax(0, 1fr) auto;
   column-gap: 2rem;
-  margin-top: 1.5rem;
   padding: 1.5rem 2rem;
-  border-radius: 0.5rem;
-  background-color: rgb(128 128 128 / 8%);
 
   /* Title of the course, without the rule of the headings: the banner frames it */
   & h2 {
-    grid-area: title;
     align-self: end;
     margin: 0 0 0.25rem;
-    padding: 0;
     border: none;
     font-size: 1.15rem;
-    font-weight: 600;
-    overflow-wrap: anywhere;
   }
 
   /* Data of the course: the names in a column and their values next to them */
@@ -1468,11 +1461,11 @@
   }
 
   & > .picture {
-    grid-area: picture;
     align-self: center;
   }
 
-  /* The view where the professor is, over the button that opens the other one */
+  /* The view where the professor is, over the button that opens the other one, and the code of the
+     section and the version of the course */
   &:has(> .view) {
     grid-template:
       "picture title view progress" auto
@@ -1505,13 +1498,9 @@
 }
 
 /* Banner of a course behind its summary in the course page. It covers it, cropped to its size,
-   under a layer of the surface color that keeps the text readable over any banner, in the light
-   and dark schemes */
+   under a layer of the color of the card that keeps the text readable over any banner, in the
+   light and dark schemes */
 :is(.course, .section_page) .summary:has(> .banner:not([hidden])) {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-
   /* No grid area, so it covers the padding too */
   & > .banner {
     grid-area: auto;
@@ -1528,31 +1517,57 @@
     position: absolute;
     inset: 0;
     z-index: -1;
-    background-color: color-mix(in srgb, var(--surface) 80%, transparent);
+    background-color: color-mix(in srgb, var(--card-bg) 80%, transparent);
   }
 }
 
-/* The controls above the contents of the course: the menu of the columns, the versions of the course
-   for its professor, the last one or the ones of the sections, and the search at the end */
-.course .contents_tools {
+/* The code of a section and the version of the course that it shows, in the header of the course
+   (course_header.html), separated by a dot, with the button that updates the version at its
+   right */
+:is(.course, .section_page) .version_facts {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1rem;
-  margin: 0.5rem 0;
+  justify-content: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0;
+  padding: 0;
   font-size: 0.875rem;
+  list-style: none;
 
-  & > [role="search"] {
-    flex: 1 1 14rem;
-    margin: 0;
+  & > :is(.section_code, .version) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5ch;
   }
 
-  & > .column_menu .symbol {
-    font-size: 1.25rem;
+  & > .section_code::after {
+    content: "•";
+    margin-inline-start: 0.25rem;
   }
 }
 
-.course .section_choice {
+/* The page of a section without header, whose version of the course cannot be read */
+.section_page > .version_facts {
+  justify-content: start;
+  color: var(--muted-text);
+}
+
+/* What the professor and administrators may see, the course or one of its sections, below the header
+   of the card of the course (course_header.html), after a label that small screens leave out */
+:is(.course, .section_page) .section_choice {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.5rem 2rem;
+  font-size: 0.875rem;
+
+  & > .label {
+    margin: 0;
+    color: var(--muted-text);
+  }
+
   & > ul {
     display: flex;
     flex-wrap: wrap;
@@ -1570,6 +1585,26 @@
   & .button[aria-current="true"] {
     border-color: var(--label-color);
     background-color: color-mix(in srgb, var(--accent) 25%, Canvas);
+  }
+}
+
+/* The controls above the contents of the course: the menu of the columns, and the search at the
+   end */
+.course .contents_tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.5rem 0;
+  font-size: 0.875rem;
+
+  & > [role="search"] {
+    flex: 1 1 14rem;
+    margin: 0;
+  }
+
+  & > .column_menu .symbol {
+    font-size: 1.25rem;
   }
 }
 
@@ -1977,6 +2012,14 @@
 
     & .total {
       justify-self: end;
+    }
+  }
+
+  :is(.course, .section_page) .section_choice {
+    padding-inline: 1rem;
+
+    & > .label {
+      display: none;
     }
   }
 
