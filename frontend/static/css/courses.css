@@ -363,24 +363,26 @@
   }
 }
 
-/* Page of a section for its professor (section.html): its code, the number of its students, and
-   the version of the course below its title, with the button that updates the section at the right
-   of the version when the repo has a newer one, and its tabs, the progress of its students in the
-   exercises and in the concepts, its form (.section_form, Settings), and the form of its
-   assessment schemes (.assessment_form, Assessment) */
+/* Page of a section for its professor (section.html): the header of the course (.summary), the
+   code of the section, the number of its students, and the version of the course in a line below
+   its title, with the button that updates the section at the right of the version when the repo
+   has a newer one, and its tabs, the progress of its students in the exercises and in the
+   concepts, its form (.section_form, Settings), and the form of its assessment schemes
+   (.assessment_form, Assessment) */
 .section_page {
-  & > :is(.section_code, .student_count, .version) {
-    margin: 0.25rem 0;
-    color: var(--muted-text);
-  }
-
-  & > .version {
+  & > .section_facts,
+  & .version {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.25rem 0.75rem;
+  }
 
-    & > p {
+  & > .section_facts {
+    column-gap: 2rem;
+    color: var(--muted-text);
+
+    & p {
       margin: 0;
     }
   }
@@ -1378,10 +1380,12 @@
   }
 }
 
-/* Course details as a banner: picture, title, and data at the left, the grade at the right. The
-   title and the data meet in the middle, so they stay together when the grade is taller.
-   The banner of the course, if any, goes behind them */
-.course .summary {
+/* Course details as a banner, in the course page and in the page of a section
+   (course_header.html): picture, title, and data at the left, the grade at the right, and, for the
+   professor, the switch between both pages in the middle. The title and the data meet in the
+   middle, so they stay together when the grade is taller. The banner of the course, if any, goes
+   behind them */
+:is(.course, .section_page) .summary {
   display: grid;
   grid-template: "picture title progress" auto "picture data progress" auto / auto minmax(0, 1fr) auto;
   column-gap: 2rem;
@@ -1455,6 +1459,38 @@
     align-self: center;
   }
 
+  /* The view where the professor is, over the button that opens the other one */
+  &:has(> .view) {
+    grid-template:
+      "picture title view progress" auto
+      "picture data view progress" auto / auto minmax(0, 1fr) auto minmax(max-content, 1fr);
+
+    & > .total {
+      justify-self: end;
+    }
+  }
+
+  & > .view {
+    grid-area: view;
+    align-self: center;
+    display: flex;
+    flex-flow: column wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 1rem;
+
+    & > .view_name {
+      margin: 0;
+      font-weight: 600;
+    }
+
+    & > .view_button {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+    }
+  }
+
   /* The grade over a banner needs a color with contrast in the dark scheme too */
   &:has(> .banner:not([hidden])) .total {
     color: var(--label-color);
@@ -1464,7 +1500,7 @@
 /* Banner of a course behind its summary in the course page. It covers it, cropped to its size,
    under a layer of the surface color that keeps the text readable over any banner, in the light
    and dark schemes */
-.course .summary:has(> .banner:not([hidden])) {
+:is(.course, .section_page) .summary:has(> .banner:not([hidden])) {
   position: relative;
   isolation: isolate;
   overflow: hidden;
@@ -1769,13 +1805,33 @@
   }
 }
 
+/* Medium screens: the switch of the view in a line of its own, so it does not squeeze the title and
+   the data of the course */
+@container page (width <= 900px) {
+  :is(.course, .section_page) .summary:has(> .view) {
+    grid-template:
+      "picture title progress" auto
+      "picture data progress" auto
+      "view view view" auto / auto minmax(0, 1fr) auto;
+
+    & > .view {
+      flex-direction: row;
+      margin-top: 0.75rem;
+    }
+  }
+}
+
 /* Small screens: thinner cells and no bars leave room for the contents column */
 @container page (width <= 640px) {
-  .course .summary {
+  :is(.course, .section_page) .summary {
     padding: 1rem;
 
-    /* The picture and the progress above, so the title and the data get the whole width */
-    grid-template: "picture progress" auto "title title" auto "data data" auto / auto 1fr;
+    /* The picture and the progress above, so the title, the data, and the switch of the view get
+       the whole width */
+    &,
+    &:has(> .view) {
+      grid-template: "picture progress" auto "title title" auto "data data" auto "view view" auto / auto 1fr;
+    }
 
     & > .picture {
       width: 3rem;

@@ -648,6 +648,13 @@ msgstr "Cursos disponibles"
 msgid "Average"
 msgstr "Promedio"
 
+msgid ""
+"Average of the grades of the students of the section, without the ones "
+"who have attempted nothing"
+msgstr ""
+"Promedio de las calificaciones de los estudiantes del grupo, sin quienes "
+"no han intentado nada"
+
 msgid "Average of the students assessed in each concept"
 msgstr "Promedio de los estudiantes evaluados en cada concepto"
 
@@ -2118,6 +2125,9 @@ msgstr "Repositorios de docente"
 msgid "Professor values"
 msgstr "Valores de docente"
 
+msgid "Professor view"
+msgstr "Vista de docente"
+
 msgid "Programming language"
 msgstr "Lenguaje de programación"
 
@@ -2647,6 +2657,9 @@ msgstr ""
 msgid "Student repository"
 msgstr "Repositorio de estudiante"
 
+msgid "Student view"
+msgstr "Vista de estudiante"
+
 msgid "Students"
 msgstr "Estudiantes"
 
@@ -2688,6 +2701,12 @@ msgstr "Suspendido"
 
 msgid "Switch between the dates of the section and the plan of the course"
 msgstr "Alternar entre las fechas del grupo y el plan del curso"
+
+msgid "Switch to the professor view"
+msgstr "Cambiar a vista de docente"
+
+msgid "Switch to the student view"
+msgstr "Cambiar a vista de estudiante"
 
 msgid "TSV example"
 msgstr "Ejemplo TSV"

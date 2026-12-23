@@ -1,4 +1,5 @@
 {% import 'macros.html' as macros %}
+{% import 'course_header.html' as headers with context %}
 {% extends 'base.html' %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
@@ -147,13 +148,22 @@
           /section/5#settings from the Edit icon of the home page, #assessment, or #concepts and
           #others from the page of a student #}
       <main class="section_page">
+        {#- The header of the course page, with the average of the students of the section instead of
+            the grade of the user. Its button opens the course as they see it #}
+{%- if it.header_course %}
+{%- call headers.course_header(it.header_course, it.average, _('Average'), _('Average of the grades of the students of the section, without the ones who have attempted nothing')) %}
+{{- headers.view_switch(_('Professor view'), it.section_label, url_for('get_course', name=it.course.name, section=it.section.id), _('Switch to the student view'), 'person') }}
+{%- endcall %}
+{%- endif %}
         <h2>{{ it.title }}</h2>
-        {#- The code of the section names the folders of the solutions of its students #}
-        <p class="section_code">{{ _('Code of the section') }}: <code>{{ it.section_code }}</code></p>
+        <div class="section_facts">
+          {#- The code of the section names the folders of the solutions of its students #}
+          <p class="section_code">{{ _('Code of the section') }}: <code>{{ it.section_code }}</code></p>
 {%- if it.progress is not none %}
-        <p class="student_count">{{ _('Students') }}: {{ it.progress.students }}</p>
+          <p class="student_count">{{ _('Students') }}: {{ it.progress.students }}</p>
 {%- endif %}
 {{- section_version() }}
+        </div>
         <tab-control class="section_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Parts of the section') }}">
             <button type="button" id="exercises_tab" role="tab" aria-controls="exercises" aria-selected="{{ 'true' if it.selected_tab == 'exercises' else 'false' }}">{{ _('Exercises') }}</button>

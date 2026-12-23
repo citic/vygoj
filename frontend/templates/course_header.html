@@ -1,0 +1,46 @@
+{#- The header of a course, the same one in its two views: the one of its students (course.html) and
+    the one of the professor of a section (section.html). Import it with context, since it has
+    texts of concept_macros.html #}
+{% import 'macros.html' as macros %}
+{% import 'concept_macros.html' as concept_macros with context %}
+
+{#- The banner, the picture, the title, and the data of the course (vyg.Course), and the grade of
+    the user, or the average of the students of the section (grade_summary()), rounded half up as
+    the card of the course in the home page, with the grade and weight of each component below it.
+    A call block adds the switch of the view (view_switch()) #}
+{%- macro course_header(course, grade, title, hint='') %}
+          <header class="summary">
+{%- if course.banner %}
+            <img class="banner" src="{{ course.file_url(course.banner) }}" alt="">
+{%- endif %}
+            <img class="picture" src="{{ course.file_url(course.image) }}" data-fallback="/img/logo2.svg" alt="" width="64" height="60">
+            <h2{{ macros.content_lang(course) }}>{{ course.title }}</h2>
+            <dl>
+              <dt>{{ _('Code') }}</dt>
+              <dd>{{ course.name }}</dd>
+              <dt>{{ _('Instructors') }}</dt>
+              <dd>
+{%- for instructor in course.authors %}
+                <a href="/prof/{{ instructor }}">{{ instructor }}</a>
+{%- endfor %}
+              </dd>
+            </dl>
+{{- caller() if caller }}
+            <dl class="total"{% if hint %} title="{{ hint }}"{% endif %}>
+              <dt>{{ title }}</dt>
+              <dd class="grade" id="course_grade" data-grade-level="{{ grade.level }}">{{ grade.text }}%</dd>
+{%- for key, component in grade.components.items() %}
+              <dd class="component" data-component="{{ key }}">{{ grade.names[key] or concept_macros.component_names[key] }} ({{ grade.weights[key] }}%): <data value="{{ component.text }}" data-grade-level="{{ component.level }}">{{ component.text }}%</data></dd>
+{%- endfor %}
+            </dl>
+          </header>
+{%- endmacro %}
+
+{#- The view of the course where the professor is, with the label of its section or version, and the
+    button that opens the other one, with the icon of its role #}
+{%- macro view_switch(view, version, url, label, icon) %}
+            <div class="view">
+              <p class="view_name">{{ view }} · {{ version }}</p>
+              <a class="button small outline neutral view_button" href="{{ url }}"><span class="symbol material-symbols-outlined" aria-hidden="true">{{ icon }}</span> {{ label }}</a>
+            </div>
+{%- endmacro %}

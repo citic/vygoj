@@ -197,6 +197,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     or the scores of their tasks (`task_progress()`), which `static/js/section/progress-table.js`
     shows in a table each, the grades of the exercises as links to their reviews, and the names
     of the students as links to their pages (see "Page of a section" in `design/readme.adoc`).
+  - `section_average.py`: `section_average()`, the average of the grades of the students of a
+    section, with the ones of its components, for the header of its page, from the grades of every
+    student loaded at once (`average_summary()` of `section_grade.py`).
   - `student_review.py`: `StudentReview` and `ReviewController`, the review of a student of a
     section by its professor, from the links of the grades of the table of its progress
     (`/section/<id>/student/<user_id>/problem/<name>` and `.../page/<name>`, with the subpaths of
@@ -262,8 +265,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     tasks, the average of their best tasks that count, `best_tasks()`) weighed by the weights of the assessment scheme of the
     section (`COMPONENT_WEIGHTS`, 40 and 60, by default, or `EXERCISE_WEIGHTS` in a course without
     concepts, `default_weights()`), only the components that the course has
-    (`component_weights()`), and `grade_summary()`, the grade for the pages, with the names of the
-    components of tasks.
+    (`component_weights()`), `grade_summary()`, the grade for the pages, with the names of the
+    components of tasks, and `average_summary()`, the average of the ones of several students,
+    without the ones who attempted nothing.
   - `concept_map.py`: `read_concept_map()`, the concept map of a course (`concept_map` of its entry
     in the catalog, #228): a `ConceptMap` with its tree of `Topic`, its `Concept` by code, and its
     relations (`is_a`, `depends_on`), bounded and checked (cycles too), its texts in the locales of
@@ -594,9 +598,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `assessment_scale.html`) do not extend it. `macros.html`, `concept_macros.html` (the table of
   the concepts of a student, editable for the professor and read only in the course page), and
   `task_macros.html` (the tables of the tasks of the components of tasks of a student, the same)
-  hold macros that pages import; a template with texts at its top level is imported `with context`, since
-  Jinja keeps the module of a template imported without it, with the texts in the language of its
-  first page.
+  hold macros that pages import, as `course_header.html`, the header of a course that its page and
+  the page of a section share, with the button that switches the professor between both views; a
+  template with texts at its top level is imported `with context`, since Jinja keeps the module of
+  a template imported without it, with the texts in the language of its first page.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and
   then `config/config.py` (or the file of the `VYGOJ_CONFIG` environment variable, which the tests
   use): local, git-ignored settings that replace only the defaults that differ.

@@ -7,6 +7,8 @@ tasks that the professor adds, the average of the best tasks that count of the s
 course without concepts that weigh is graded by its other components alone. See "Assessment of
 concepts" in design/readme.adoc """
 
+import statistics
+
 from courses.concept_assessment import grade_view
 
 # Components of the catalog and their weights, as integer percentages that sum 100, in the order of
@@ -53,3 +55,23 @@ def grade_summary(components: dict, attempted: dict, weights: tuple = COMPONENT_
         'components': { key: grade_view(components[key], 0, attempted[key]) for key in counted },
         'weights': { key: f'{round(weight, 1):g}' for key, weight in counted.items() },
         'names': { key: names[key] for key in counted if key in names } }
+
+def average_summary(students: list, empty: dict, weights: tuple = COMPONENT_WEIGHTS,
+        names: dict = None) -> dict:
+    """ Return the average of the grades of the students of a section for the pages, as
+    grade_summary(), from the grades of the components of each one and whether they attempted
+    something of them ((components, attempted), as grade_summary() takes them), and the components
+    of a student who attempted nothing. As in the tables of the page of the section, the students
+    who attempted nothing do not count: neither in the average of the grades, nor in the one of
+    each component """
+    averages, attempted = {}, {}
+    for key, nothing in empty.items():
+        grades = [components[key] for components, some in students if some[key]]
+        averages[key] = statistics.fmean(grades) if grades else nothing
+        attempted[key] = bool(grades)
+    counted = component_weights(empty, weights)
+    totals = [section_grade(components, weights) for components, some in students
+        if any(some[key] for key in counted)]
+    average = statistics.fmean(totals) if totals else 0
+    return { **grade_summary(averages, attempted, weights, names), 'value': average,
+        **grade_view(average, 0, bool(totals)) }

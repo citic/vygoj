@@ -37,15 +37,18 @@ class StudentConcepts:
     # The notes of the assessments that the page shows: only the ones for the student
     NOTES = ('student_notes',)
 
-    def __init__(self, course, user_id: int | None, section_code: str, rubric: Rubric):
+    def __init__(self, course, user_id: int | None, section_code: str, rubric: Rubric,
+            records: dict = None):
         """ The concepts of the version of the course (vyg.Course), with the assessments of the
         user of the given id in the section of the given code, none without a user nor concepts,
-        assessed with the given rubric (concepts_rubric()) """
+        assessed with the given rubric (concepts_rubric()). The assessments are the given records
+        ({concept code: ConceptRecord}), if they were loaded with the ones of other students """
         self.course = course
         self.rubric = rubric
         self.concept_map = course.concept_map or ConceptMap()
-        self.records = ConceptAssessment.of_student(user_id, course.name, section_code) \
-            if user_id is not None and self.concept_map.concepts else {}
+        self.records = records or {}
+        if records is None and user_id is not None and self.concept_map.concepts:
+            self.records = ConceptAssessment.of_student(user_id, course.name, section_code)
         self.language = str(get_locale())
 
     def has_concepts(self) -> bool:
@@ -128,12 +131,20 @@ class StudentConcepts:
     def grade(self, grades: dict, material_weights: dict, weights: tuple = COMPONENT_WEIGHTS,
             names: dict = None, tasks: dict = None) -> dict:
         """ Return the grade of the student in the section for the pages (grade_summary()), from
-        their grades in the problems and pages of the course and the weight of each one ({name:
-        value}), the weights and names of the components of the assessment scheme of the section
-        (AssessmentScheme.component_weights() and component_names()), and the grades of its
-        components of tasks ({key: (grade, attempted)}, StudentTasks.component_grades(), #229): the
-        progress in the exercises, as the course page shows it, the grade of the concepts, only
-        the ones that the course has, and the grades of the components of tasks """
+        the grades of its components (component_grades()), and their weights and names
+        (AssessmentScheme.component_weights() and component_names()) """
+        return grade_summary(*self.component_grades(grades, material_weights, weights, tasks),
+            weights, names)
+
+    def component_grades(self, grades: dict, material_weights: dict,
+            weights: tuple = COMPONENT_WEIGHTS, tasks: dict = None) -> tuple:
+        """ Return the grades of the student in the components of the assessment scheme of the
+        section, and whether they attempted something of each one, as ({key: percentage, or None if
+        the course does not have it}, {key: bool}), from their grades in the problems and pages of
+        the course and the weight of each one ({name: value}), and the grades of the components of
+        tasks ({key: (grade, attempted)}, StudentTasks.component_grades(), #229): the progress in
+        the exercises, as the course page shows it, the grade of the concepts, and the grades of
+        the components of tasks """
         concepts = concepts_grade(self.concept_map, self.records, self.rubric)
         components = { key: 0.0 for key, _ in weights }
         attempted = { key: False for key in components }
@@ -143,4 +154,4 @@ class StudentConcepts:
             concepts=self.concepts_attempted())
         for key, (grade, some) in (tasks or {}).items():
             components[key], attempted[key] = grade, some
-        return grade_summary(components, attempted, weights, names)
+        return components, attempted

@@ -20,7 +20,7 @@ from content.material_warnings import warning_text
 from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH, MAX_COST,
     MAX_INSTITUTION_LENGTH, MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER,
     MIN_WEEKS, MIN_YEAR, MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS,
-    CourseSection, section_code, taken_numbers)
+    CourseSection, course_sections, section_code, section_labels, taken_numbers)
 from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
     assessment_form, choosable_roots, choose_scheme, course_counts, tree_values)
 from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
@@ -33,6 +33,7 @@ from courses.course_controller import CourseController
 from courses.material_dates import date_changes
 from courses.material_points import course_drafts
 from courses.repo_course import MAX_REPORTED_NAMES, RepoCourse
+from courses.section_average import section_average
 from courses.section_calendar import form_calendar
 from courses.section_grade import default_weights
 from courses.section_progress import section_progress
@@ -671,6 +672,7 @@ class SectionController:
             title = gettext('Section %(number)s of %(name)s', number=section.padded_number(),
                 name=repo_course.name)
             assessment = assessment or assessment_form(section, User.logged_id(), sent=False)
+        course = CourseController.load_course(repo_course, section) if section else None
         return flask.render_template('section.html', it={
             'title': title,
             'user': flask.session.get('user'),
@@ -678,6 +680,14 @@ class SectionController:
             'course': repo_course,
             'section': section,
             'section_code': section_code(section) if section else None,
+            # The version of the course of the section for the header of its page, None if it
+            # cannot be loaded, with the average of the grades of its students
+            'header_course': course,
+            'average': section_average(section, course) if course else None,
+            # The label of the section in the course page, whose view of the students the header
+            # opens
+            'section_label': section_labels(course_sections(repo_course.id))[section.id]
+                if section else None,
             # Weeks of each duration, and the weeks without lessons, so section.js estimates the end
             # and archive dates
             'weeks': DURATION_WEEKS,

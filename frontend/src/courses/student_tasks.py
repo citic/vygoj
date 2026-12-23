@@ -83,9 +83,12 @@ class StudentTasks:
     # the course page; the notes for the professor stay in the server
     NOTES = ('student_notes',)
 
-    def __init__(self, scheme, user_id: int | None, course: str, section_code: str):
+    def __init__(self, scheme, user_id: int | None, course: str, section_code: str,
+            grades: dict = None):
         """ The components of the scheme (AssessmentScheme), with the grades of the user of the
-        given id in the section of the given course and code, none without a user """
+        given id in the section of the given course and code, none without a user: the given ones
+        ({component id: {task number: TaskGrade}}), if they were loaded with the ones of other
+        students """
         self.components = added_components(scheme)
         self.task_components = scheme.task_components()
         # The component of a scheme of each nested component, by its id: a nested scheme breaks
@@ -94,8 +97,9 @@ class StudentTasks:
             for component in nested.components if component.kind == SCHEME and component.breakdown
             for child in component.breakdown.components }
         ids = [component.id for component in self.task_components if component.id is not None]
-        self.grades = TaskGrade.of_users(ids, course, section_code, [user_id]).get(user_id, {}) \
-            if user_id is not None else {}
+        self.grades = grades or {}
+        if grades is None and user_id is not None:
+            self.grades = TaskGrade.of_users(ids, course, section_code, [user_id]).get(user_id, {})
 
     def has_tasks(self) -> bool:
         """ Return whether some component of tasks has tasks """
