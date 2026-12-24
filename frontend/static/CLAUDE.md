@@ -114,7 +114,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   follows the answers, with its components; its frame scrolls it sideways only while it
   is wider than the page, as the one of `ProgressTable`, so its headers stick to the
   window; the prerequisites to review before the concepts that the student does not achieve
-  follow the answers (`showSuggestions()`, from `templates/concept_suggestions.html`); and the
+  follow the answers (`showSuggestions()`, from `templates/concept_suggestions.html`), and the
+  buttons of the concepts of other courses show in the side panel how the student did there
+  (`templates/concept_requisites.html`); and the
   concept of the fragment of the URL (`#concept=<code>`), e.g. of the link of a prerequisite,
   shows in the middle of the window with its first value focused (see "Assessment of concepts" in
   `design/readme.adoc`).

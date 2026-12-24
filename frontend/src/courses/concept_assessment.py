@@ -98,6 +98,31 @@ class ConceptAssessment(db.Model):
         return records
 
     @staticmethod
+    def assessed_concepts(user_id: int, courses: list) -> list:
+        """ Return the concepts of the courses of the given names that the user has assessments
+        with values of, in any section, as (course, section code, concept code) """
+        return db.session.execute(db.select(ConceptAssessment.course,
+            ConceptAssessment.section_code, ConceptAssessment.concept_code).where(
+            ConceptAssessment.user_id == user_id, ConceptAssessment.course.in_(courses),
+            ConceptAssessment.criterion_values.is_not(None)).distinct()).all()
+
+    @staticmethod
+    def of_concept(user_id: int, courses: list, concept_code: str) -> dict:
+        """ Return the assessments with values of the user in the concept of the given code in the
+        courses of the given names, by their section, as {(course, section code):
+        ConceptRecord} """
+        rows = db.session.scalars(db.select(ConceptAssessment).where(
+            ConceptAssessment.user_id == user_id, ConceptAssessment.course.in_(courses),
+            ConceptAssessment.concept_code == concept_code,
+            ConceptAssessment.criterion_values.is_not(None)).order_by(ConceptAssessment.created,
+            ConceptAssessment.id))
+        records = {}
+        for assessment in rows:
+            records.setdefault((assessment.course, assessment.section_code),
+                ConceptRecord()).assessments.append(assessment)
+        return records
+
+    @staticmethod
     def start(user_id: int, course: str, section_code: str,
             concept_code: str) -> 'ConceptAssessment':
         """ Return a new empty assessment of the concept of the student, added to the session """

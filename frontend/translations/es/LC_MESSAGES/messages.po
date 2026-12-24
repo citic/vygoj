@@ -690,6 +690,13 @@ msgstr "Esquema de evaluación"
 msgid "Assessment schemes"
 msgstr "Esquemas de evaluación"
 
+msgid "Assessments in other courses"
+msgstr "Evaluaciones en otros cursos"
+
+#, python-format
+msgid "Assessments in other courses: %(concept)s"
+msgstr "Evaluaciones en otros cursos: %(concept)s"
+
 #, python-format
 msgid "Assessments of %(concept)s"
 msgstr "Evaluaciones de %(concept)s"
@@ -1251,6 +1258,9 @@ msgstr ""
 "Cada actividad evaluativa o concepto de los rubros que usan la rúbrica se"
 " califica con un nivel de cada criterio, según la escala del criterio. "
 "Los pesos de los criterios reparten su calificación, en porcentajes."
+
+msgid "Earlier assessments"
+msgstr "Evaluaciones anteriores"
 
 msgid "Easy"
 msgstr "Fácil"
@@ -2100,6 +2110,10 @@ msgstr "Solo para este estudiante, y nunca antes de las fechas del grupo."
 
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
+
+#, python-format
+msgid "Open the page of %(name)s in that section"
+msgstr "Abrir la página de %(name)s en ese grupo"
 
 msgid "Opens"
 msgstr "Abre"
@@ -4137,6 +4151,9 @@ msgstr ""
 "La solución, su entrada y mis casos de prueba son muy largos: a lo sumo "
 "%(size)s en total"
 
+msgid "The student has no assessments of this concept in other courses."
+msgstr "El estudiante no tiene evaluaciones de este concepto en otros cursos."
+
 msgid "The students of the sections do not see this problem"
 msgstr "Los estudiantes de los grupos no ven este problema"
 
@@ -4264,6 +4281,9 @@ msgstr "No hay instituciones. Agregue aquellas cuyos docentes ofrecen cursos."
 #, python-format
 msgid "There is a file named %(file)s already"
 msgstr "Ya hay un archivo llamado %(file)s"
+
+msgid "These assessments do not count in the grade of this course."
+msgstr "Estas evaluaciones no cuentan en la nota de este curso."
 
 #, python-format
 msgid ""

@@ -1,0 +1,41 @@
+{#- How a student did in a concept in the courses that their course requires (#239), for the side
+    panel of the page of the student for their professor (SectionStudentController.show_requisites(),
+    side-panel.js): an HTML fragment, without the layout of the site, whose data-panel-title is the
+    title of the panel. For each section where the student got assessments of the concept
+    (requisite_assessments.py), the ones with the last assessment first: its course, the date of the
+    last assessment, the achievement, the last value of each criterion of its own rubric with its
+    level, the earlier assessments with the achievement after each one, and a link to the page of
+    the student there, if they are still enrolled in it. The notes are only in that page #}
+{%- import 'macros.html' as macros with context %}
+{%- macro grade(achievement) %}<data value="{{ achievement.text }}" data-grade-level="{{ achievement.level }}">{{ achievement.text }}%</data>{% endmacro %}
+<article class="concept_requisites" data-panel-title="{{ _('Assessments in other courses') }}">
+  <h3>{{ it.concept }}</h3>
+{%- for item in it.sections %}
+  <section class="course">
+    <h4>{{ item.title or item.section.course.name }}</h4>
+    <p class="section">{{ item.section.course.name }} · {{ macros.section_name(item.section) }}</p>
+    <dl class="criteria">
+      <dt class="achievement">{{ _('Achievement') }}</dt><dd class="achievement">{{ grade(item.achievement) }} <time datetime="{{ item.day }}">{{ item.date }}</time></dd>
+{%-   for criterion in item.criteria %}
+      <dt>{{ criterion.name }} <small class="weight">({{ criterion.weight }}%)</small></dt><dd>{% if criterion.value is none %}<span class="empty">{{ _('not assessed yet') }}</span>{% else %}{{ criterion.text }}{% if criterion.level %} · {{ criterion.level }}{% endif %}{% endif %}</dd>
+{%-   endfor %}
+    </dl>
+{%-   if item.earlier %}
+    <h5>{{ _('Earlier assessments') }}</h5>
+    <ul class="earlier">
+{%-     for step in item.earlier %}
+      <li><time datetime="{{ step.day }}">{{ step.date }}</time> {{ grade(step.achievement) }}</li>
+{%-     endfor %}
+    </ul>
+{%-   endif %}
+{%-   if item.url %}
+    <p class="student_link"><a href="{{ item.url }}">{{ _('Open the page of %(name)s in that section', name=it.student_name) }}</a></p>
+{%-   endif %}
+  </section>
+{%- else %}
+  <p class="empty">{{ _('The student has no assessments of this concept in other courses.') }}</p>
+{%- endfor %}
+{%- if it.sections %}
+  <p class="note">{{ _('These assessments do not count in the grade of this course.') }}</p>
+{%- endif %}
+</article>

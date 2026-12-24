@@ -254,6 +254,49 @@
   }
 }
 
+/* How a student did in a concept in other courses in the side panel
+   (templates/concept_requisites.html): for each section, its course, the achievement in the color of
+   its level with its date, the criteria as names and values, and the earlier assessments */
+.concept_requisites {
+  & :is(h3, h4, h5) {
+    margin: 0.75rem 0 0;
+  }
+
+  & dl {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.75rem;
+    margin: 0.5rem 0;
+  }
+
+  & dd {
+    margin: 0;
+  }
+
+  & .achievement {
+    font-weight: 600;
+  }
+
+  & p {
+    margin: 0.25rem 0;
+  }
+
+  & ul {
+    margin: 0.25rem 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & :is(time, .section, .weight, .empty, .note) {
+    color: var(--muted-text);
+    font-weight: normal;
+  }
+
+  & .note {
+    margin-top: 1rem;
+  }
+}
+
 /* Information of a problem in the side panel (templates/problem_info.html): its title, its facts
    as names and values, and its test cases in a table with a bar of the points of each one, in the
    color of its difficulty (green, blue, or orange, gray without one), and a legend of the colors

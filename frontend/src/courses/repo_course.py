@@ -17,7 +17,8 @@ import datetime
 
 import vyg
 from content.media_urls import MAX_MEDIA_URL_LENGTH, join_media_url
-from courses.concept_map import LANGUAGE_PATTERN, MAX_LANGUAGES, load_concept_map
+from courses.concept_map import (LANGUAGE_PATTERN, MAX_LANGUAGES, CourseName,
+    load_concept_map)
 from db import db
 from problems.problem_config import (ENTRY_FIELDS, check_defaults, check_entry_fields,
     entry_label)
@@ -204,6 +205,7 @@ def parse_course(contents: dict, folder: str) -> vyg.Course:
     add_warnings(course, warnings)
     course.locales = read_locales(contents.get('locales'), course)
     course.concept_map = load_concept_map(contents.get('concept_map'), course.locales)
+    course.concept_map.course = CourseName(course.name, course.title)
     return course
 
 def parse_courses(catalog: dict, folder: str, linked: str = None) -> tuple:

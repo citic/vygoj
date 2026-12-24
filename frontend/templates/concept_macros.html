@@ -38,13 +38,15 @@
 {#- The prerequisites to review before a concept that the student does not achieve (#227,
     concept_prerequisites.py), below its name: a link to the row of each one, with its achievement
     if it fails too, or why it has none; or that all of them are achieved. The professor and the
-    student read the same text #}
+    student read the same text, but the name of a concept that only other courses assess is a button
+    for the professor, if the student has assessments there, which shows them in the side panel (the
+    fragment of requisites_url, #239). It is not hidden without scripts, since it is a name #}
 {%- macro prerequisites_note(suggestion) %}
               <p class="prerequisites" data-concept="{{ suggestion.code }}">
 {%- if suggestion.prerequisites -%}
                 <span class="label">{{ _('Review first:') }}</span>
 {%-   for item in suggestion.prerequisites %}
-{%-     if item.state == 'outside' %} {{ item.name }} ({{ _('not assessed in this course') }})
+{%-     if item.state == 'outside' %} {% if item.requisites_url %}<button type="button" class="requisite" data-panel-url="{{ item.requisites_url }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Assessments in other courses') }}">{{ item.name }}</button>{% else %}{{ item.name }}{% endif %} ({{ _('not assessed in this course') }})
 {%-     else %} <a href="#concept={{ item.code|urlencode }}">{{ item.name }}</a>
 {%-       if item.achievement %} <data value="{{ item.achievement.text }}" data-grade-level="{{ item.achievement.level }}">{{ item.achievement.text }}%</data>
 {%-       else %} ({{ _('not assessed yet') }})
@@ -79,7 +81,9 @@
 {%- macro notes_text(notes) %}{% for line in notes.splitlines() if line.strip() %}<p>{{ line }}</p>{% endfor %}{% endmacro %}
 
 {#- The row of a concept: its name, whose definition, if any, shows as its title and below it when
-    it is clicked, the prerequisites to review if the student does not achieve it, the dates of its
+    it is clicked, a button that shows in the side panel how the student did in it in the courses
+    that this one requires, if they were assessed there (requisites_url, only for the professor),
+    the prerequisites to review if the student does not achieve it, the dates of its
     assessments, the values of the last one in each criterion, with the ones of earlier assessments
     that count (placeholders of the fields of the professor), its achievement, and the notes of the
     last one: for the professor, fields, disabled when it closed, and the notes for the professor;
@@ -91,10 +95,11 @@
 {%- set state = row.state %}
 {%- set latest = state.history[-1] if state.history else {} %}
             <tr class="concept" data-concept="{{ row.code }}" data-level="{{ row.level }}" data-state='{{ state|tojson }}'>
+{%- set requisites %}{% if row.requisites_url %}<button type="button" class="small quiet neutral material-symbols-outlined requisites_info" data-panel-url="{{ row.requisites_url }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Assessments in other courses') }}" aria-label="{{ _('Assessments in other courses: %(concept)s', concept=row.name) }}" hidden>history</button>{% endif %}{% endset %}
 {%- if row.definition %}
-              <th scope="row" class="name"><details class="definition"><summary title="{{ row.definition }}">{{ concept_name(row) }}</summary><p>{{ row.definition }}</p></details>
+              <th scope="row" class="name">{{ requisites }}<details class="definition"><summary title="{{ row.definition }}">{{ concept_name(row) }}</summary><p>{{ row.definition }}</p></details>
 {%- else %}
-              <th scope="row" class="name">{{ concept_name(row) }}
+              <th scope="row" class="name">{{ requisites }}{{ concept_name(row) }}
 {%- endif %}
 {%- if row.suggestion %}
 {{- prerequisites_note(row.suggestion) }}

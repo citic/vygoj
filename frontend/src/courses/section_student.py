@@ -10,18 +10,22 @@ of its concept, or opens the first one, and [+] opens a new one after the last o
 is the one of the Concepts tab of the course page (courses/student_concepts.py), with fields, and
 the notes for the professor. Its Others tab has the components of tasks of the assessment scheme of
 the section (#229), whose scores and notes for the student the professor types there, and which save
-themselves too (EditableTasks, courses/task_grade.py). The page also shows the grade of the student
+themselves too (EditableTasks, courses/task_grade.py). The concepts that the course takes from the
+courses that it requires show in the side panel how the student did in them there (#239,
+courses/requisite_assessments.py). The page also shows the grade of the student
 in the section (courses/section_grade.py). See "Assessment of concepts" and "Assessment schemes" in
 design/readme.adoc """
 import flask
-from flask_babel import gettext
+from flask_babel import get_locale, gettext
 
 from activity_log import log_event
 from courses.concept_assessment import NOTE_FIELDS, ConceptAssessment, check_fields
 from courses.concept_map import Concept
 from courses.contents_view import contents_view
 from courses.course_controller import CourseController
+from courses.course_section import section_code
 from courses.material_points import weights_of
+from courses.requisite_assessments import RequisiteAssessments
 from courses.rubric import concepts_rubric
 from courses.section_controller import SectionController
 from courses.student_concepts import StudentConcepts
@@ -44,6 +48,7 @@ class EditableConcepts(StudentConcepts):
         super().__init__(review.course, review.student.id, review.section_code,
             concepts_rubric(self.scheme))
         self.review = review
+        self.requisites = RequisiteAssessments(review)
 
     def concept(self, code: str) -> Concept:
         """ Return the concept of the given code, or stop the request with 404 if the map does not
@@ -65,6 +70,11 @@ class EditableConcepts(StudentConcepts):
             'editable': latest is None or is_open,
             'can_open': latest is not None and not is_open,
             'closes_in': round(seconds_left, 1) if is_open else None }
+
+    def requisites_url(self, code: str) -> str | None:
+        """ Return the URL of the assessments of the student in the concept of the given code in the
+        courses that this one requires, for the side panel, or None if there are none """
+        return self.requisites.url(code)
 
     def student_grade(self, tasks: StudentTasks = None) -> dict:
         """ Return the grade of the student in the section, which the page shows below their name,
@@ -216,6 +226,28 @@ class SectionStudentController:
             'rubric': rubric_view(concepts_rubric(scheme)),
             'lock_minutes': scheme.lock_minutes,
             'criterion': flask.request.args.get('criterion', type=int),
+        })
+
+    @staticmethod
+    def show_requisites(section_id: int, user_id: int, concept_code: str):
+        """ Answer how the student did in the concept of the given code in the courses that the one
+        of the section requires (requisite_assessments.py), an HTML fragment for the side panel of
+        the page of the student, and log who looked at it, or 404 if the course does not take the
+        concept from another one """
+        review = StudentReview.find(section_id, user_id)
+        requisites = RequisiteAssessments(review)
+        concept_map = requisites.concept_map
+        if concept_code not in concept_map.assessed_in:
+            flask.abort(404)
+        sections = requisites.view(concept_code)
+        log_event('concept_lookup', { 'assessed_user_id': review.student.id,
+            'concept': concept_code, 'sections': [{ 'course': item['section'].course.name,
+                'section_code': section_code(item['section']) } for item in sections] },
+            course=review.course.name, section_code=review.section_code)
+        return flask.render_template('concept_requisites.html', it={
+            'concept': concept_map.name(concept_code, str(get_locale())),
+            'student_name': review.student_name(),
+            'sections': sections,
         })
 
     @staticmethod

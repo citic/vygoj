@@ -257,7 +257,8 @@ class EditableConceptTable extends ConceptTable {
   // Shows the prerequisites to review before the concepts that the student does not achieve, from
   // the fragment of concept_suggestions.html that the server answers, below the names of the
   // concepts of every row, since a change of a concept also changes the ones that depend on it.
-  // The ones that stay the same are not replaced, so their links keep the focus
+  // The ones that stay the same are not replaced, so their links keep the focus, and the button
+  // that opened the side panel (aria-expanded) closes it again
   showSuggestions(html) {
     // The parser runs no scripts, and the server wrote the fragment with a template
     const notes = new Map([...new DOMParser().parseFromString(html, 'text/html')
@@ -269,10 +270,18 @@ class EditableConceptTable extends ConceptTable {
         shown?.remove();
       } else if (!shown) {
         row.querySelector('th.name').append(document.adoptNode(note));
-      } else if (shown.innerHTML !== note.innerHTML) {
+      } else if (EditableConceptTable.closedNote(shown) !== note.innerHTML) {
         shown.replaceWith(document.adoptNode(note));
       }
     });
+  }
+
+  // The HTML of a note with its buttons as the server writes them, before one opened the side panel
+  static closedNote(note) {
+    const copy = note.cloneNode(true);
+    copy.querySelectorAll('[aria-expanded]')
+      .forEach((button) => button.setAttribute('aria-expanded', 'false'));
+    return copy.innerHTML;
   }
 
   // Shows the answer of the server for the row: the state of its concept, the last row, the grade

@@ -275,6 +275,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`ConceptRecord.recorded_achievement()`), or that have no values, and the ones behind the
     ones that fail, at most `MAX_SUGGESTED` (see "Assessment of concepts" in
     `design/readme.adoc`).
+  - `requisite_assessments.py`: `RequisiteAssessments`, how a student did in the concepts that
+    their course takes from the ones that it requires (#239), for the side panel of their page
+    (`GET .../concept/<code>/requisites`, `templates/concept_requisites.html`, the
+    `concept_lookup` event): only in the sections of the courses of the professor of the section
+    (`sections()`), never by the name of a course alone, since another professor may have a copy
+    of its repo, and without notes (see "Assessment of concepts" in `design/readme.adoc`).
   - `student_concepts.py`: `StudentConcepts`, the concepts of the map of a course with the
     assessments of a student in a section, read only: the rows of their table in the tree of
     their topics, with the state of each concept and the prerequisites to review before it
@@ -339,7 +345,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     of the courses that it requires (#227): `concepts` has only the ones that the course assesses,
     the ones that it defines and the ones that its topics reassess, and `known` also the other
     ones of those courses, which its materials may cite; `ConceptMap.prerequisites()`, the
-    concepts that one depends on, also through the ones more general than it; and the concepts of
+    concepts that one depends on, also through the ones more general than it; `assessed_in`, the
+    required courses that assess each concept that it takes from them; and the concepts of
     problems and pages,
     the ones of their entry joined with the ones of their file (`join_concepts()`, warned when they are not known, with the most similar
     one, `similar()`) (see "Concept maps" in `design/readme.adoc`). A change of its fields
@@ -688,7 +695,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
   pages extend it and fill blocks. Views pass data to templates in a single `it` object.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`,
-  `assessment_scale.html`, `deadline_cells.html`, `concept_suggestions.html`) do not extend it.
+  `assessment_scale.html`, `deadline_cells.html`, `concept_suggestions.html`,
+  `concept_requisites.html`) do not extend it.
   `macros.html`, `concept_macros.html` (the table of the concepts of a student, editable for the
   professor and read only in the course page), and `task_macros.html` (the tables of the tasks of
   the components of tasks of a student, the same) hold macros that pages import, as

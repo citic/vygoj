@@ -790,6 +790,30 @@
     font-size: 0.85rem;
   }
 
+  /* The name of a prerequisite that only other courses assess, which shows how the student did there
+     in the side panel, looks as the links of the others */
+  & .prerequisites .requisite {
+    all: unset;
+    color: LinkText;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--bg-color);
+    }
+  }
+
+  /* The button of a concept that shows how the student did in it in other courses, at the end of
+     the line of its name: before it, since the definition of a concept takes the whole line */
+  & .requisites_info {
+    float: inline-end;
+    margin-inline-start: 0.25rem;
+    font-size: 1.2em;
+  }
+
   & :is(.weight, .save_status) {
     color: var(--muted-text);
   }

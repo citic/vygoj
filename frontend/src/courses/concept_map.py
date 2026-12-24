@@ -167,6 +167,11 @@ class Relation(typing.NamedTuple):
     type: str
     target: str
 
+class CourseName(typing.NamedTuple):
+    """ The course of a map, for the maps of the courses that require it: its name and title """
+    name: str
+    title: str
+
 class ConceptMap: # pylint: disable=too-many-instance-attributes
     """ The concept map of a course, read from the concept_map of its entry in the catalog
     (load_concept_map()), linked with the maps of the courses that it requires (link()), and the
@@ -174,6 +179,8 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
 
     def __init__(self, locales: list = ()):
         """ An empty map of a course with the given locales (none: any language) """
+        # The course of the map, which the reader of the courses sets, CourseName
+        self.course = CourseName('', '')
         # Languages of the texts of the course, the main one first, which is the language of the
         # texts that lack the one of the user (FALLBACK_LANGUAGE without them), str[]
         self.locales = list(locales)
@@ -190,6 +197,9 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
         # Concepts that the materials of the course may cite: the ones that the map defines, and
         # then the ones of the maps of the courses that it requires, {code: Concept}
         self.known = {}
+        # The courses that the course requires that assess each concept of known that the map does
+        # not define, the one that defines it first, {code: tuple of CourseName}
+        self.assessed_in = {}
         # Relations between the concepts of known, the ones of the maps of the courses that it
         # requires first, Relation[], and the targets of each concept in each type of them, in the
         # same order, {(code, type): code[]}
@@ -307,10 +317,28 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
                     self.warn('shared_concept', concept=code)
                 else:
                     self.known[code] = concept
+        self.link_courses(requisites)
         self.link_concepts(reassess_weight)
         self.link_relations(requisites)
         if self._hidden_warnings:
             self.warnings.append(('more_concept_map_warnings', {'count': self._hidden_warnings}))
+
+    def link_courses(self, requisites: list):
+        """ Find the courses of the given maps that assess each concept that this map takes from
+        them: the one that defines it and the ones that reassess it. If several ones define a code,
+        it is of a different concept in each one, so only the course of the known one is kept """
+        repeated = set()
+        for other in requisites:
+            for code in other.defined:
+                if code in self.assessed_in:
+                    repeated.add(code)
+                elif code not in self.defined:
+                    self.assessed_in[code] = (other.course,)
+        for other in requisites:
+            reassessed = { code for topic in other.walk() for code in topic.reassess }
+            for code in reassessed - repeated - other.defined.keys():
+                if code in self.assessed_in:
+                    self.assessed_in[code] += (other.course,)
 
     def link_concepts(self, reassess_weight: int | float):
         """ Find the concepts that the course assesses: the known ones that each topic reassesses,

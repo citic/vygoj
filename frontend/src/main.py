@@ -413,6 +413,12 @@ def open_concept_assessment(section_id, user_id, concept):
     """ The professor of a section opens a new assessment of a concept of a student """
     return SectionStudentController.open_new(section_id, user_id, concept)
 
+@app.route(f'{REVIEW_URL}/concept/<concept>/requisites')
+def get_requisite_assessments(section_id, user_id, concept):
+    """ The side panel of the page of a student asked how they did in a concept in the courses that
+    the one of the section requires """
+    return SectionStudentController.show_requisites(section_id, user_id, concept)
+
 @app.route('/section/<int:section_id>/scale')
 def get_assessment_scale(section_id):
     """ The side panel of the page of a student asked how to assess the concepts of the students of
