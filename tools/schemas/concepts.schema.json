@@ -1,0 +1,184 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/concepts.schema.json",
+  "title": "VygOJ concept map of a course",
+  "description": "The concept map of a course of a course repo (citic/vygoj#228): the value of concept_map in the course, or a file that it includes. Its topics by their code, in their order, up to 200 in the map. None of them, unless it is inside another one, is named include. The judge skips the parts that are not valid with a warning for the professor, which the problems of the course show. See tools/schemas/readme.adoc.",
+  "type": "object",
+  "propertyNames": { "allOf": [
+    { "$ref": "course.schema.json#/$defs/name" },
+    { "not": { "const": "include" } }
+  ] },
+  "additionalProperties": { "$ref": "#/$defs/topic" },
+  "$defs": {
+    "reassess": {
+      "description": "Concepts of the courses that this one requires (its prerequisites and corequisites) that it assesses again, in this topic: codes, or objects with a code and its fields, e.g. [loop, {condition: {weight: 0.5}}].",
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "course.schema.json#/$defs/name" },
+          {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 1,
+            "propertyNames": { "$ref": "course.schema.json#/$defs/name" },
+            "additionalProperties": { "$ref": "#/$defs/reassessed" }
+          }
+        ]
+      },
+      "uniqueItems": true
+    },
+    "reassessed": {
+      "description": "The fields of a concept that the course assesses again, which only this course has. Nothing for none.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "weight": {
+          "description": "Weight of the concept in the grade of the concepts of a student: the reassess_weight of the course by default, 0 to leave it out.",
+          "$ref": "#/$defs/weight"
+        },
+        "is_a": {
+          "description": "More general concepts, which this one is a kind of, besides the ones that its own course tells.",
+          "$ref": "#/$defs/codes"
+        },
+        "depends_on": {
+          "description": "Concepts that students need to learn this one in this course, besides the ones that its own course tells, e.g. [iterator].",
+          "$ref": "#/$defs/codes"
+        },
+        "notes": {
+          "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+          "$ref": "problem.schema.json#/$defs/texts"
+        },
+        "todo": {
+          "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+          "$ref": "course.schema.json#/$defs/text_or_texts"
+        }
+      }
+    },
+    "codes": {
+      "description": "Codes of concepts of the map, or of the maps of the courses that its course requires, wherever they are defined. The relations of a kind make no cycles, and a map has up to 4000.",
+      "type": "array",
+      "items": { "$ref": "course.schema.json#/$defs/name" },
+      "maxItems": 4000,
+      "uniqueItems": true
+    },
+    "weight": { "type": "number", "minimum": 0, "maximum": 1000 },
+    "topics": {
+      "description": "Topics by their code, in their order, up to 200 in the map, and 8 levels of topics inside topics. Topics only order the concepts: the professor assesses the concepts.",
+      "type": "object",
+      "propertyNames": { "$ref": "course.schema.json#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/topic" }
+    },
+    "topic": {
+      "description": "A topic: its name, the concepts of other courses that it reassesses, its own concepts, and the topics inside it, in this order. Nothing for a topic without them yet.",
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Name of the topic: its code by default.",
+          "$ref": "#/$defs/localized_name"
+        },
+        "reassess": { "$ref": "#/$defs/reassess" },
+        "concepts": { "$ref": "#/$defs/concepts" },
+        "topics": { "$ref": "#/$defs/topics" },
+        "notes": {
+          "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+          "$ref": "problem.schema.json#/$defs/texts"
+        },
+        "todo": {
+          "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+          "$ref": "course.schema.json#/$defs/text_or_texts"
+        }
+      }
+    },
+    "concepts": {
+      "description": "Concepts by their code, in their order, up to 1000 in the map. A code is unique in the map, and a concept is in one topic.",
+      "type": "object",
+      "propertyNames": { "$ref": "course.schema.json#/$defs/name" },
+      "additionalProperties": { "$ref": "#/$defs/concept" }
+    },
+    "concept": {
+      "description": "A concept: nothing (its code is its name), its name, or an object with its fields.",
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/localized_name" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "name": {
+              "description": "Name of the concept: its code by default.",
+              "$ref": "#/$defs/localized_name"
+            },
+            "definition": {
+              "description": "Definition of the concept: a text of up to 2000 characters, the same in every language, or one per language.",
+              "oneOf": [
+                { "$ref": "#/$defs/definition" },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 8,
+                  "propertyNames": { "$ref": "course.schema.json#/$defs/locale" },
+                  "additionalProperties": { "$ref": "#/$defs/definition" }
+                }
+              ]
+            },
+            "synonyms": {
+              "description": "Other names of the concept, up to 32: a list, the same in every language, or one list per language, e.g. {es: [Bucle], en: [Iteration]}.",
+              "oneOf": [
+                { "$ref": "#/$defs/synonym_list" },
+                {
+                  "type": "object",
+                  "minProperties": 1,
+                  "maxProperties": 8,
+                  "propertyNames": { "$ref": "course.schema.json#/$defs/locale" },
+                  "additionalProperties": { "$ref": "#/$defs/synonym_list" }
+                }
+              ]
+            },
+            "weight": {
+              "description": "Weight of the concept in the grade of the concepts of a student: 1 by default, 0 to leave it out.",
+              "$ref": "#/$defs/weight"
+            },
+            "is_a": {
+              "description": "More general concepts, which this one is a kind of, e.g. [loop].",
+              "$ref": "#/$defs/codes"
+            },
+            "depends_on": {
+              "description": "Concepts that students need to learn this one, only the direct ones, e.g. [condition].",
+              "$ref": "#/$defs/codes"
+            },
+            "notes": {
+              "description": "Metadata: notes and comments for the authors. The judge ignores them.",
+              "$ref": "problem.schema.json#/$defs/texts"
+            },
+            "todo": {
+              "description": "Metadata: pending work, a text or a list of texts. The judge ignores it.",
+              "$ref": "course.schema.json#/$defs/text_or_texts"
+            }
+          }
+        }
+      ]
+    },
+    "localized_name": {
+      "description": "A name of up to 200 characters, the same in every language, or one per language, e.g. {es: Ciclo, en: Loop}. Users see the one of their language, or else the one of the main locale of the course, or else the first one.",
+      "oneOf": [
+        { "$ref": "#/$defs/map_name" },
+        {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 8,
+          "propertyNames": { "$ref": "course.schema.json#/$defs/locale" },
+          "additionalProperties": { "$ref": "#/$defs/map_name" }
+        }
+      ]
+    },
+    "map_name": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "\\S" },
+    "definition": { "type": "string", "minLength": 1, "maxLength": 2000, "pattern": "\\S" },
+    "synonym_list": {
+      "type": "array",
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/map_name" }
+    }
+  }
+}

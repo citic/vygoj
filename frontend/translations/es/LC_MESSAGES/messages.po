@@ -3241,6 +3241,34 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The concept map: ignored %(concept)s in %(field)s of %(place)s: neither "
+"the map nor the ones of the courses that this one requires have that "
+"concept"
+msgstr ""
+"El mapa conceptual: se ignoró %(concept)s en %(field)s de %(place)s: ni "
+"el mapa ni los de los cursos que este requiere tienen ese concepto"
+
+#, python-format
+msgid ""
+"The concept map: ignored %(concept)s in reassess of %(place)s: the maps "
+"of the courses that this one requires (prerequisites and corequisites) do"
+" not have that concept"
+msgstr ""
+"El mapa conceptual: se ignoró %(concept)s en reassess de %(place)s: los "
+"mapas de los cursos que este requiere (prerequisites y corequisites) no "
+"tienen ese concepto"
+
+msgid ""
+"The concept map: ignored include: the file of a map cannot include "
+"others, and none of its topics may have that code, unless it is inside "
+"another one"
+msgstr ""
+"El mapa conceptual: se ignoró include: el archivo de un mapa no puede "
+"incluir otros, y ninguno de sus temas puede tener ese código, salvo que "
+"esté dentro de otro"
+
+#, python-format
+msgid ""
 "The concept map: ignored the concept %(concept)s, which another topic "
 "already has: each concept is in one topic"
 msgstr ""
@@ -3265,21 +3293,14 @@ msgstr ""
 
 #, python-brace-format, python-format
 msgid ""
-"The concept map: ignored the relation %(number)s, which must be an object"
-" with from, type (is_a or depends_on), and to, e.g. {from: loop, type: "
-"depends_on, to: condition}"
+"The concept map: ignored the item %(number)s of reassess of %(place)s, "
+"which must be the code of a concept, alone or with its weight, "
+"depends_on, or is_a, e.g. loop or {loop: {weight: 0.5}}: check its "
+"indentation"
 msgstr ""
-"El mapa conceptual: se ignoró la relación %(number)s, que debe ser un "
-"objeto con from, type (is_a o depends_on) y to, p. ej. {from: loop, type:"
-" depends_on, to: condition}"
-
-#, python-format
-msgid ""
-"The concept map: ignored the relation %(number)s: the map has no concept "
-"%(concept)s"
-msgstr ""
-"El mapa conceptual: se ignoró la relación %(number)s: el mapa no tiene el"
-" concepto %(concept)s"
+"El mapa conceptual: se ignoró el elemento %(number)s de reassess de "
+"%(place)s, que debe ser el código de un concepto, solo o con su weight, "
+"depends_on o is_a, p. ej. loop o {loop: {weight: 0.5}}: revise su sangría"
 
 #, python-format
 msgid ""
@@ -3300,12 +3321,35 @@ msgstr ""
 "conceptos %(concepts)s, p. ej. a %(type)s b y b %(type)s a: elimine una "
 "de ellas"
 
+#, python-format
+msgid ""
+"The concept map: this course and the ones that it requires define the "
+"concept %(concept)s more than once: define it in only one of them, and "
+"put it in reassess in the others"
+msgstr ""
+"El mapa conceptual: este curso y los que requiere definen el concepto "
+"%(concept)s más de una vez: defínalo en solo uno de ellos, y póngalo en "
+"reassess en los demás"
+
+#, python-format
+msgid ""
+"The configuration file of the course: ignored %(course)s in %(field)s, "
+"which must be the key of another course of the configuration file of the "
+"repository, e.g. progra1"
+msgstr ""
+"El archivo de configuración del curso: se ignoró %(course)s en %(field)s,"
+" que debe ser la clave de otro curso del archivo de configuración del "
+"repositorio, p. ej. progra1"
+
+#, python-brace-format
 msgid ""
 "The configuration file of the course: ignored concept_map, which must be "
-"an object with topics and relations"
+"an object of topics by their code, or the include of the file that has "
+"it, e.g. {include: courses/progra1-concepts.yaml}"
 msgstr ""
 "El archivo de configuración del curso: se ignoró concept_map, que debe "
-"ser un objeto con topics y relations"
+"ser un objeto de temas por su código, o el include del archivo que lo "
+"tiene, p. ej. {include: courses/progra1-concepts.yaml}"
 
 #, python-format
 msgid ""
@@ -3421,6 +3465,14 @@ msgstr ""
 "El curso tiene otro grupo con este número en el mismo año, ciclo y código"
 " de recinto."
 
+#, python-format
+msgid ""
+"The course has no concept map, because %(file)s could not be included: "
+"%(reason)s"
+msgstr ""
+"El curso no tiene mapa conceptual, porque no se pudo incluir %(file)s: "
+"%(reason)s"
+
 msgid ""
 "The course has no concept map: its professor writes it in the "
 "configuration file of the course (concept_map)."
@@ -3434,6 +3486,14 @@ msgid ""
 msgstr ""
 "El curso aún no tiene ejercicios calificados: problemas con casos de "
 "prueba o páginas con preguntas."
+
+#, python-format
+msgid ""
+"The course requires more than %(count)s courses, directly or through "
+"others, so its concept map ignored the ones of the rest"
+msgstr ""
+"El curso requiere más de %(count)s cursos, directamente o a través de "
+"otros, así que su mapa conceptual ignoró los conceptos del resto"
 
 #, python-format
 msgid ""
@@ -4826,16 +4886,28 @@ msgid "a date that exists, written YYYY-MM-DD, e.g. \"2026-12-05\""
 msgstr "una fecha que exista, escrita AAAA-MM-DD, p. ej. \"2026-12-05\""
 
 #, python-brace-format
-msgid "a list of relations, e.g. [{from: loop, type: depends_on, to: condition}]"
+msgid ""
+"a list of codes of concepts of the courses that this one requires, alone "
+"or with their fields, e.g. [loop, {condition: {weight: 0.5}}]"
 msgstr ""
-"una lista de relaciones, p. ej. [{from: loop, type: depends_on, to: "
-"condition}]"
+"una lista de códigos de conceptos de los cursos que este requiere, solos "
+"o con sus campos, p. ej. [loop, {condition: {weight: 0.5}}]"
+
+msgid "a list of codes of concepts, e.g. [loop, condition]"
+msgstr "una lista de códigos de conceptos, p. ej. [loop, condition]"
 
 msgid "a list of test cases or an object of settings"
 msgstr "una lista de casos de prueba o un objeto de ajustes"
 
 msgid "a list of texts"
 msgstr "una lista de textos"
+
+msgid ""
+"a list of up to 32 keys of other courses of the configuration file of the"
+" repository, e.g. [progra1]"
+msgstr ""
+"una lista de hasta 32 claves de otros cursos del archivo de configuración"
+" del repositorio, p. ej. [progra1]"
 
 msgid "a list of up to 32 texts of up to 120 characters"
 msgstr "una lista de hasta 32 textos de hasta 120 caracteres"
@@ -4932,8 +5004,8 @@ msgstr ""
 "un objeto de temas por su código, p. ej. {loops: {name: Ciclos, concepts:"
 " {...}}}"
 
-msgid "an object with the fields name, concepts, and topics"
-msgstr "un objeto con los campos name, concepts y topics"
+msgid "an object with the fields name, reassess, concepts, and topics"
+msgstr "un objeto con los campos name, reassess, concepts y topics"
 
 #, python-brace-format
 msgid ""
@@ -5000,6 +5072,9 @@ msgstr "mensaje no válido"
 
 msgid "it is not a file, e.g. it is a symbolic link"
 msgstr "no es un archivo, p. ej. es un enlace simbólico"
+
+msgid "it is not an object of topics"
+msgstr "no es un objeto de temas"
 
 msgid "it is not an object with a course"
 msgstr "no es un objeto con un curso"
@@ -6029,4 +6104,46 @@ msgstr ""
 
 #~ msgid "Deadline set by hand"
 #~ msgstr "Fecha límite puesta a mano"
+
+#~ msgid ""
+#~ "The concept map: ignored the relation"
+#~ " %(number)s, which must be an object"
+#~ " with from, type (is_a or "
+#~ "depends_on), and to, e.g. {from: loop,"
+#~ " type: depends_on, to: condition}"
+#~ msgstr ""
+#~ "El mapa conceptual: se ignoró la "
+#~ "relación %(number)s, que debe ser un "
+#~ "objeto con from, type (is_a o "
+#~ "depends_on) y to, p. ej. {from: "
+#~ "loop, type: depends_on, to: condition}"
+
+#~ msgid ""
+#~ "The concept map: ignored the relation"
+#~ " %(number)s: the map has no concept"
+#~ " %(concept)s"
+#~ msgstr ""
+#~ "El mapa conceptual: se ignoró la "
+#~ "relación %(number)s: el mapa no tiene"
+#~ " el concepto %(concept)s"
+
+#~ msgid ""
+#~ "The configuration file of the course:"
+#~ " ignored concept_map, which must be "
+#~ "an object with topics and relations"
+#~ msgstr ""
+#~ "El archivo de configuración del curso:"
+#~ " se ignoró concept_map, que debe ser"
+#~ " un objeto con topics y relations"
+
+#~ msgid ""
+#~ "a list of relations, e.g. [{from: "
+#~ "loop, type: depends_on, to: condition}]"
+#~ msgstr ""
+#~ "una lista de relaciones, p. ej. "
+#~ "[{from: loop, type: depends_on, to: "
+#~ "condition}]"
+
+#~ msgid "an object with the fields name, concepts, and topics"
+#~ msgstr "un objeto con los campos name, concepts y topics"
 

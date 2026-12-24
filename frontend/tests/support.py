@@ -1,6 +1,7 @@
 """ Helpers of the tests of the frontend, used by the fixtures of conftest.py and by the tests: the
 users of the tests, a test client that sends the CSRF token as the pages do, a fake backend that
 answers the runs, and professor repos made in the data folder of a test, with a sample course """
+import copy
 import dataclasses
 import html
 import json
@@ -17,6 +18,7 @@ import urllib3
 
 import vyg
 from content.material_cache import MaterialCache
+from courses.concept_map import ConceptMap, load_concept_map
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse, parse_courses, sync_courses
 from db import db
@@ -200,11 +202,11 @@ SAMPLE_CATALOG = {
         'type': 'course', 'name': 'CI0112', 'title': 'Programming I', 'languages': ['c', 'py'],
         'description': 'Introduction to programming', 'image': 'img/course.svg',
         # Concepts of the page of each student for the professor (section_student.html)
-        'concept_map': { 'topics': {
+        'concept_map': {
             'basics': { 'name': { 'en': 'Basics', 'es': 'Bases' }, 'concepts': {
                     'addition': { 'name': 'Addition', 'definition': 'Adds two numbers' },
                     'output': { 'name': 'Output', 'weight': 2 } },
-                'topics': { 'files': { 'concepts': { 'cursor': 'Cursor' } } } } } },
+                'topics': { 'files': { 'concepts': { 'cursor': 'Cursor' } } } } },
         'contents': [{
             'type': 'section', 'folder': 'intro', 'name': 'intro', 'title': 'Introduction',
             'contents': [
@@ -242,6 +244,22 @@ SAMPLE_FILES = {
     'intro/_lessons/read.c': 'int main(void) { return getchar(); }\n',
 }
 SAMPLE_COURSE = 'CI0112'
+
+def read_concept_map(value, locales: list = (), requisites: list = (),
+        reassess_weight: int | float = 1) -> ConceptMap:
+    """ Return the concept map of the given concept_map and locales of a course, linked with the
+    maps of the courses that it requires, whose concepts it reassesses with the given weight by
+    default, as the ones of a catalog (linked_courses()) """
+    concept_map = load_concept_map(value, locales)
+    concept_map.link(requisites, reassess_weight)
+    return concept_map
+
+def linked_courses(catalog: dict, folder: str = 'repo') -> dict:
+    """ Return the valid courses of the catalog of a repo, with the files in the folder, by their
+    name, each one with its concept map linked, as the pages load it (parse_courses()), which
+    does not change the catalog """
+    return { name: parse_courses(copy.deepcopy(catalog), folder, name)[0][name]
+        for name in parse_courses(copy.deepcopy(catalog), folder)[0] }
 
 # Errors of Ruby when the memory of asciidoctor runs out (ASCIIDOCTOR_MAX_MEMORY)
 MEMORY_ERRORS = b'failed to allocate memory\n  Use --trace to show backtrace\n'

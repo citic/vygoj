@@ -47,8 +47,9 @@ class Course(Resource):
         self.commit = ''
         self.repo = ''
         # The concept map of the course: its concepts in a tree of topics, and the relations
-        # between them, which the frontend reads from the concept_map of its entry
-        # (frontend/src/courses/concept_map.py). None until it is read
+        # between them, which the frontend reads from the concept_map of its entry, and from the
+        # ones of the courses that it requires (frontend/src/courses/concept_map.py). None until
+        # it is read
         self.concept_map = None
         # The natural languages of the texts of the course (its locales), by their codes of ISO
         # 639-1, the main one first, e.g. ['es', 'en'], which the frontend reads and checks from

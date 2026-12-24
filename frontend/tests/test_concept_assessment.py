@@ -19,12 +19,12 @@ import pytest
 
 import conftest
 import support
+from support import read_concept_map
 from test_courses import apply_assessment, section_progress
 from test_rubrics import BANDS, HELP, rubric_fields, rubric_of, scale_fields, scale_of
 from courses.assessment_scheme import DEFAULT_LOCK_MINUTES
 from courses.concept_assessment import (MAX_NOTES_LENGTH, ConceptAssessment, ConceptRecord,
     check_fields, concepts_grade, grade_text, now)
-from courses.concept_map import read_concept_map
 from courses.course_section import CourseSection
 from courses.rubric import (BUILTIN_TEXTS, CONTINUOUS, DISCRETE, Rubric, Scale,
     concepts_rubric)
@@ -91,8 +91,8 @@ def test_grade_of_the_concepts():
     """ The grade of the concepts of a student weighs the achievement of every concept of the map
     by its weight, with 0 for the ones without values, and so each criterion; a map whose concepts
     weigh nothing gives no grade """
-    concept_map = read_concept_map({ 'topics': { 'basics': { 'concepts': {
-        'a': 'A', 'b': { 'name': 'B', 'weight': 3 }, 'c': { 'name': 'C', 'weight': 0 } } } } })
+    concept_map = read_concept_map({ 'basics': { 'concepts': {
+        'a': 'A', 'b': { 'name': 'B', 'weight': 3 }, 'c': { 'name': 'C', 'weight': 0 } } } })
     rubric = help_rubric()
     records = { 'a': ConceptRecord([assessment(3, 3, 3)]),
         'c': ConceptRecord([assessment(3, None, None)]) }
@@ -100,8 +100,7 @@ def test_grade_of_the_concepts():
     assert grade['achievement'] == pytest.approx(25)
     assert grade['criteria'] == pytest.approx([25, 25, 25])
     assert concepts_grade(concept_map, {}, rubric)['achievement'] == 0
-    assert concepts_grade(read_concept_map({ 'topics': { 'basics': None } }), records,
-        rubric) is None
+    assert concepts_grade(read_concept_map({ 'basics': None }), records, rubric) is None
 
 def test_text_of_grades():
     """ Grades are rounded half up, as the scripts of the pages do """

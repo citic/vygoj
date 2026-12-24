@@ -241,7 +241,11 @@ DAY_FIELDS = { 'start': ('unit', _unit), 'finish': ('unit', _unit) }
 
 # Fields of the entries of the catalog that check_entry_fields() checks, by the type of the entry
 ENTRY_FIELDS = {
-    'course': { 'time_unit': ('time_unit', _choice('week', 'day')), 'duration': ('unit', _unit) },
+    'course': { 'time_unit': ('time_unit', _choice('week', 'day')), 'duration': ('unit', _unit),
+        # The courses that it requires, by their keys in the catalog, and the weight of the
+        # concepts of theirs that it assesses again (courses/concept_map.py)
+        'prerequisites': ('requisites', _names), 'corequisites': ('requisites', _names),
+        'reassess_weight': ('weight', check_weight) },
     'section': DATE_FIELDS,
     'problem': { **DATE_FIELDS, **{ field: PROBLEM_FIELDS[field]
         for field in ('weight', 'status') } },

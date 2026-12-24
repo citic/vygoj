@@ -11,15 +11,14 @@
   },
   "$defs": {
     "include": {
-      "description": "A course in a file of its own, a .json or .yaml file with the object of the course, which cannot include others.",
+      "description": "A course in a file of its own, a .json or .yaml file with the object of the course, which cannot include others, but for its concept map.",
       "type": "object",
       "additionalProperties": false,
       "required": ["include"],
       "properties": {
         "include": {
           "description": "Path of the file of the course, relative to the root of the repo, e.g. courses/progra1.yaml. The paths inside the file are relative to the root of the repo too.",
-          "type": "string",
-          "pattern": "^(?!/)(?!(.*/)?\\.\\.(/|$))[^\\n\\x00]+\\.(json|yaml)$"
+          "$ref": "course.schema.json#/$defs/included_file"
         }
       }
     }

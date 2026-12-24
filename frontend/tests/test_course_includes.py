@@ -1,11 +1,14 @@
 """ Courses in files of their own, which the catalog of a course repo includes (#222): the paths of
 an included course are relative to the root of the repo, the includes that cannot be used leave
-out only their courses with their errors, and the limits of the files. The errors that a pull
-reports are in test_repos.py. See "Course repositories" in design/readme.adoc """
+out only their courses with their errors, and the limits of the files; and the concept maps in
+files of their own, which leave their course without a map when they cannot be used (#227). The
+errors that a pull reports are in test_repos.py. See "Course repositories" in design/readme.adoc """
 import json
 
 import conftest
 import support
+from support import linked_courses
+from test_page_changes import warnings
 from content.material_folder import material_path
 from courses import course_config
 from courses.course_config import MAX_INCLUDES, MAX_REPORTED_LENGTH, CourseConfig
@@ -102,6 +105,80 @@ def test_limits_of_the_includes(tmp_path, monkeypatch):
     assert errors[1] == { 'course': 'x' * MAX_REPORTED_LENGTH,
         'file': 'y' * MAX_REPORTED_LENGTH, 'error': 'invalid_include' }
 
+def test_included_concept_maps(tmp_path):
+    """ The concept map of a course may be in a file of its own, from the root of the repo, whether
+    the course is in the catalog or in an included file. Its file has the topics, and cannot
+    include others: a topic may only have that name inside another one """
+    concept_map = PROGRA1['concept_map']
+    course = { **PROGRA1, 'concept_map': { 'include': 'courses/progra1-concepts.json' } }
+    catalog, errors = load_catalog(tmp_path, {
+        'vygoj.json': json.dumps({ 'progra1': { 'include': 'courses/progra1.json' },
+            'inline': { 'type': 'course', 'name': 'CS101',
+                'concept_map': { 'include': './courses/nested.yaml' } } }),
+        'courses/progra1.json': json.dumps(course),
+        'courses/progra1-concepts.json': json.dumps(concept_map),
+        'courses/nested.yaml': ('include: courses/progra1-concepts.json\n'
+            'loops: { topics: { include: { concepts: { loop: Loop } } } }\n'),
+    })
+    assert catalog['progra1'] == PROGRA1 and not errors
+    courses = linked_courses(catalog)
+    assert not courses['CI0112'].get_warnings()
+    assert list(courses['CI0112'].concept_map.concepts) == ['addition', 'output', 'cursor']
+    assert courses['CS101'].get_warnings() == [('nested_concept_map_include', {})]
+    assert list(courses['CS101'].concept_map.concepts) == ['loop']
+
+def test_concept_maps_that_cannot_be_included(tmp_path):
+    """ An include of a concept map whose file cannot be used leaves its course without a map, with
+    a warning that tells the file and why, and never leaves out the course """
+    includes = { 'missing': 'courses/missing.yaml', 'out': '../concepts.yaml', 'number': 42,
+        'link': 'courses/link.yaml', 'folder': 'courses/folder.yaml',
+        'invalid': 'courses/invalid.yaml', 'list': 'courses/list.json', 'long': 'y' * 500 }
+    catalog = { key: { 'type': 'course', 'name': key, 'concept_map': { 'include': path } }
+        for key, path in includes.items() }
+    catalog['fields'] = { 'type': 'course', 'name': 'fields',
+        'concept_map': { 'include': 'courses/ok.yaml', 'loops': None } }
+    catalog, errors = load_catalog(tmp_path, { 'vygoj.json': json.dumps(catalog),
+        'courses/ok.yaml': 'loops: { concepts: { loop: Loop } }\n',
+        'courses/folder.yaml/info.yaml': 'loops: { concepts: { loop: Loop } }\n',
+        'courses/invalid.yaml': 'loops: [\n', 'courses/list.json': '[]',
+    }, links={ 'courses/link.yaml': 'ok.yaml' })
+    courses = linked_courses(catalog)
+    assert not errors and list(courses) == list(catalog)
+    assert { name: course.get_warnings() for name, course in courses.items() } == {
+        name: [('concept_map_include', { 'file': file, 'reason': reason })]
+        for name, file, reason in (('missing', 'courses/missing.yaml', 'missing_file'),
+            ('out', '../concepts.yaml', 'invalid_include'), ('number', '42', 'invalid_include'),
+            ('link', 'courses/link.yaml', 'not_file'),
+            ('folder', 'courses/folder.yaml', 'not_file'),
+            ('invalid', 'courses/invalid.yaml', 'invalid_file'),
+            ('list', 'courses/list.json', 'not_object'),
+            ('long', 'y' * MAX_REPORTED_LENGTH, 'invalid_include'),
+            ('fields', 'courses/ok.yaml', 'invalid_include')) }
+    assert not any(course.concept_map.concepts for course in courses.values())
+
+def test_limits_of_the_included_concept_maps(tmp_path, monkeypatch):
+    """ The files of the concept maps count with the ones of the courses in the limits of the
+    includes, their number and their size, and the courses are included first """
+    concept_map = 'loops: { concepts: { loop: Loop } }\n'
+    courses = { f'c{number}': f'type: course\nname: C{number}\nconcept_map: {{ include: m.yaml }}\n'
+        for number in range(2) }
+    files = { 'vygoj.json': json.dumps({ key: { 'include': f'{key}.yaml' } for key in courses }),
+        'm.yaml': concept_map, **{ f'{key}.yaml': text for key, text in courses.items() } }
+    monkeypatch.setattr(course_config, 'MAX_INCLUDES', 3)
+    catalog, errors = load_catalog(tmp_path, files)
+    loaded = linked_courses(catalog)
+    assert not errors and list(loaded['C0'].concept_map.concepts) == ['loop']
+    assert loaded['C1'].get_warnings() == [('concept_map_include',
+        { 'file': 'm.yaml', 'reason': 'too_many_includes' })]
+    monkeypatch.setattr(course_config, 'MAX_INCLUDES', MAX_INCLUDES)
+    size = len(files['vygoj.json']) + sum(len(text) for text in courses.values())
+    monkeypatch.setattr(course_config, 'MAX_SIZE', size + len(concept_map))
+    catalog, errors = load_catalog(tmp_path / 'other', files)
+    loaded = linked_courses(catalog)
+    assert not errors and list(loaded['C0'].concept_map.concepts) == ['loop']
+    assert loaded['C1'].get_warnings() == [('concept_map_include',
+        { 'file': 'm.yaml', 'reason': 'too_big' })]
+
 def test_problems_of_an_included_course(client, professor, course_repo):
     """ The pages of a course of an included file read its problems and images from their paths
     relative to the root of the repo """
@@ -111,3 +188,13 @@ def test_problems_of_an_included_course(client, professor, course_repo):
     page = client.get('/problem/CI0112/sum')
     assert page.status_code == 200 and 'Write the sum of two numbers.' in page.text
     assert client.get('/course/CI0112/files/img/course.svg').status_code == 200
+
+def test_page_of_a_course_without_its_concept_map(client, professor, course_repo):
+    """ A course whose concept map could not be included keeps its pages, and the ones of its
+    problems tell its professor the file and why """
+    course = { **PROGRA1, 'concept_map': { 'include': 'courses/concepts.yaml' } }
+    course_repo.commit({ 'vygoj.json': json.dumps({ 'progra1': course }) })
+    client.login(professor)
+    assert client.get('/course/CI0112').status_code == 200
+    assert warnings(client.get('/problem/CI0112/sum').text) == ['The course has no concept map, '
+        'because courses/concepts.yaml could not be included: the repository has no such file']

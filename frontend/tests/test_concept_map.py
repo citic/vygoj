@@ -1,7 +1,8 @@
 """ The concept map of a course in the catalog (#228): its topics, concepts, and relations, the
 warnings of the parts that the judge skips, the concepts that problems and pages cite, joined from
 their entry in the catalog and their own files and checked against the map, and their names in the
-information panel. See "Concept maps" in design/readme.adoc """
+information panel. The concepts of the courses that a course requires are in
+test_concept_requisites.py. See "Concept maps" in design/readme.adoc """
 import json
 import re
 
@@ -10,12 +11,12 @@ import pytest
 import conftest
 import support
 import vyg
+from support import linked_courses, read_concept_map
 from test_page_changes import warnings
 from test_page_questions import needs_asciidoctor
 from content.material_cache import MaterialCache
 from courses import concept_map
-from courses.concept_map import (attribute_concepts, entry_concepts, join_concepts, localized,
-    read_concept_map)
+from courses.concept_map import attribute_concepts, entry_concepts, join_concepts, localized
 from courses.course_contents import list_materials
 from courses.course_controller import CourseController
 from courses.repo_course import RepoCourse, parse_courses
@@ -26,19 +27,18 @@ from problems.problem_loader import ProblemLoader
 app = conftest.app
 
 # A map with a topic inside another one, the three forms of concepts, and texts in languages
-MAP = { 'topics': {
+MAP = {
     'basics': None,
     'io': { 'name': { 'es': 'Entrada y salida', 'en': 'Input and output' }, 'concepts': {
             'variable': None,
             'stdin': 'Standard input',
             'stdout': { 'es': 'Salida estándar', 'en': 'Standard output' },
             'printf': { 'name': { 'es': 'Imprimir' }, 'definition': 'Writes formatted text',
-                'synonyms': { 'es': ['imprimir'] }, 'weight': 2, 'notes': ['Also puts'] } },
-        'topics': { 'files': { 'concepts': { 'fopen': 'Open a file' } } } },
-    'loops': { 'concepts': { 'loop': 'Loop' } } },
-    'relations': [{ 'from': 'printf', 'type': 'depends_on', 'to': 'stdout' },
-        { 'from': 'printf', 'type': 'depends_on', 'to': 'stdout' },
-        { 'from': 'fopen', 'type': 'is_a', 'to': 'stdin' }] }
+                'synonyms': { 'es': ['imprimir'] }, 'weight': 2, 'notes': ['Also puts'],
+                'depends_on': ['loop', 'stdout', 'loop'] } },
+        'topics': { 'files': { 'concepts': {
+            'fopen': { 'name': 'Open a file', 'is_a': ['stdin'] } } } } },
+    'loops': { 'concepts': { 'loop': 'Loop' } } }
 
 def warning_codes(value) -> list:
     """ Return the codes of the warnings of the concept map of the given value """
@@ -54,8 +54,9 @@ def topic_codes(topics: list) -> list:
 
 def test_topics_concepts_and_relations():
     """ A map has its topics in a tree, its concepts by their code in the order of the tree, the
-    concepts of a topic before the topics inside it, and its relations without repeated ones.
-    Concepts are nothing (named by their code), a name, or an object with their fields """
+    concepts of a topic before the topics inside it, and the relations of its concepts without
+    repeated ones, also with a concept defined later. Concepts are nothing (named by their code),
+    a name, or an object with their fields """
     concepts = read_concept_map(MAP)
     assert not concepts.warnings
     assert topic_codes(concepts.topics) == [('basics', 1), ('io', 1), ('files', 2), ('loops', 1)]
@@ -66,8 +67,8 @@ def test_topics_concepts_and_relations():
     assert (printf.definition, printf.synonyms, printf.weight) == ('Writes formatted text',
         { 'es': ['imprimir'] }, 2)
     assert concepts.concepts['loop'].weight == 1
-    assert concepts.relations == [{ 'from': 'printf', 'type': 'depends_on', 'to': 'stdout' },
-        { 'from': 'fopen', 'type': 'is_a', 'to': 'stdin' }]
+    assert concepts.relations == [('printf', 'depends_on', 'loop'),
+        ('printf', 'depends_on', 'stdout'), ('fopen', 'is_a', 'stdin')]
 
 def test_names_in_the_language_of_the_user():
     """ A name is the same in every language, or the one of the language of the user, or else the
@@ -85,64 +86,65 @@ def test_names_in_the_language_of_the_user():
     (None, []),
     ({}, []),
     ([], ['invalid_concept_map']),
-    ({ 'topic': {} }, ['unknown_concept_map_field']),
-    ({ 'topics': [] }, ['invalid_concept_map_field']),
-    ({ 'topics': { 'loops': 'Loops' } }, ['invalid_concept_map_field']),
-    ({ 'topics': { 'nested loops': {} } }, ['invalid_concept_code']),
-    ({ 'topics': { 'loops': { 'concept': {} } } }, ['unknown_concept_map_field']),
-    ({ 'topics': { 'loops': { 'concepts': ['loop'] } } }, ['invalid_concept_map_field']),
-    ({ 'topics': { 'loops': { 'name': '' } } }, ['invalid_concept_map_field']),
-    ({ 'topics': { 'loops': { 'concepts': { 'for loop': None } } } }, ['invalid_concept_code']),
-    ({ 'topics': { 'loops': { 'concepts': { 'loop': 5 } } } }, ['invalid_concept_map_field']),
-    ({ 'topics': { 'loops': { 'concepts': { 'loop': { 'nam': 'Loop' } } } } },
-        ['invalid_concept_map_field']),
-    ({ 'topics': { 'loops': { 'concepts': { 'loop': { 'name': 'Loop', 'es': 'Ciclo' } } } } },
+    ({ 'loops': 'Loops' }, ['invalid_concept_map_field']),
+    ({ 'nested loops': {} }, ['invalid_concept_code']),
+    ({ 'include': 'courses/progra1-concepts.yaml' }, ['nested_concept_map_include']),
+    ({ 'loops': { 'topics': { 'include': None } } }, []),
+    ({ 'loops': { 'topics': [] } }, ['invalid_concept_map_field']),
+    ({ 'loops': { 'concept': {} } }, ['unknown_concept_map_field']),
+    ({ 'loops': { 'concepts': ['loop'] } }, ['invalid_concept_map_field']),
+    ({ 'loops': { 'name': '' } }, ['invalid_concept_map_field']),
+    ({ 'loops': { 'concepts': { 'for loop': None } } }, ['invalid_concept_code']),
+    ({ 'loops': { 'concepts': { 'loop': 5 } } }, ['invalid_concept_map_field']),
+    ({ 'loops': { 'concepts': { 'loop': { 'nam': 'Loop' } } } }, ['invalid_concept_map_field']),
+    ({ 'loops': { 'concepts': { 'loop': { 'name': 'Loop', 'es': 'Ciclo' } } } },
         ['unknown_concept_map_field']),
-    ({ 'topics': { 'loops': { 'concepts': { 'loop': { 'weight': -1 } } } } },
+    ({ 'loops': { 'concepts': { 'loop': { 'weight': -1 } } } }, ['invalid_concept_map_field']),
+    ({ 'loops': { 'concepts': { 'loop': { 'weight': True } } } }, ['invalid_concept_map_field']),
+    ({ 'loops': { 'concepts': { 'loop': { 'synonyms': 'cycle' } } } },
         ['invalid_concept_map_field']),
-    ({ 'topics': { 'loops': { 'concepts': { 'loop': { 'weight': True } } } } },
+    ({ 'loops': { 'concepts': { 'loop': { 'definition': 'd' * 2001 } } } },
         ['invalid_concept_map_field']),
-    ({ 'topics': { 'loops': { 'concepts': { 'loop': { 'synonyms': 'cycle' } } } } },
-        ['invalid_concept_map_field']),
-    ({ 'topics': { 'loops': { 'concepts': { 'loop': { 'definition': 'd' * 2001 } } } } },
-        ['invalid_concept_map_field']),
-    ({ 'topics': { 'a': { 'concepts': { 'loop': None } }, 'b': { 'concepts': { 'loop': None } } } },
+    ({ 'a': { 'concepts': { 'loop': None } }, 'b': { 'concepts': { 'loop': None } } },
         ['repeated_concept']),
-    ({ 'relations': {} }, ['invalid_concept_map_field']),
-    ({ 'relations': [{ 'from': 'a', 'to': 'b' }] }, ['invalid_relation']),
-    ({ 'relations': [{ 'from': 'a', 'type': 'part_of', 'to': 'b' }] }, ['invalid_relation']),
-    ({ 'relations': [{ 'from': 'a', 'type': 'is_a', 'to': 'b' }] }, ['unknown_relation_concept']),
+    ({ 'loops': { 'concepts': { 'loop': { 'is_a': 'cycle' } } } }, ['invalid_concept_map_field']),
+    ({ 'loops': { 'concepts': { 'loop': { 'is_a': [5] } } } }, ['invalid_concept_map_field']),
+    ({ 'loops': { 'concepts': { 'loop': { 'is_a': ['cycle'] } } } }, ['unknown_relation_concept']),
+    ({ 'loops': { 'concepts': { 'loop': { 'part_of': ['cycle'], 'weight': 1 } } } },
+        ['unknown_concept_map_field']),
+    ({ 'loops': { 'reassess': 'loop' } }, ['invalid_concept_map_field']),
+    ({ 'loops': { 'reassess': { 'loop': None } } }, ['invalid_concept_map_field']),
 ])
 def test_invalid_parts_are_skipped(value, codes):
     """ The parts of a map that are not valid are skipped with a warning for the professor: a map
-    that is not an object, unknown fields, values of other types, invalid codes, repeated
-    concepts, and invalid relations or of concepts that the map does not have """
+    that is not an object, unknown fields, values of other types, invalid codes, an include in the
+    file of a map, repeated concepts, and relations with concepts that the map does not have """
     assert warning_codes(value) == codes
 
 def test_warnings_tell_where():
     """ The warnings of a map tell the field and the topic or concept of the mistake """
-    concepts = read_concept_map({ 'topics': { 'loops': { 'concepts': { 'loop': { 'weight': 'x' },
-        'for loop': None } } }, 'relations': [{ 'from': 'loop', 'type': 'is_a', 'to': 'cycle' }] })
+    concepts = read_concept_map({ 'loops': { 'concepts': {
+        'loop': { 'weight': 'x', 'is_a': ['cycle'] }, 'for loop': None } } })
     assert concepts.warnings == [
         ('invalid_concept_map_field', { 'place': 'loop', 'field': 'weight', 'kind': 'weight' }),
         ('invalid_concept_code', { 'code': 'for loop', 'place': 'loops' }),
-        ('unknown_relation_concept', { 'number': 1, 'concept': 'cycle' })]
+        ('unknown_relation_concept', { 'place': 'loop', 'field': 'is_a', 'concept': 'cycle' })]
     assert list(concepts.concepts) == ['loop']
 
 def test_cycles_of_relations():
     """ The relations of a type may not make cycles: the warning lists the concepts of the cycles,
     not the ones that only lead to them, and relations of other types do not count """
-    concepts = { code: None for code in 'abcdef' }
-    relations = [('a', 'depends_on', 'b'), ('b', 'depends_on', 'c'), ('c', 'depends_on', 'a'),
-        ('d', 'depends_on', 'a'), ('c', 'depends_on', 'e'), ('e', 'is_a', 'f'), ('f', 'is_a', 'e'),
-        ('a', 'is_a', 'b')]
-    value = { 'topics': { 'all': { 'concepts': concepts } }, 'relations': [
-        { 'from': source, 'type': kind, 'to': target } for source, kind, target in relations] }
-    assert read_concept_map(value).warnings == [
+    concepts = { 'a': { 'depends_on': ['b'], 'is_a': ['b'] }, 'b': { 'depends_on': ['c'] },
+        'c': { 'depends_on': ['a', 'e'] }, 'd': { 'depends_on': ['a'] }, 'e': { 'is_a': ['f'] },
+        'f': { 'is_a': ['e'] } }
+    assert read_concept_map({ 'all': { 'concepts': concepts } }).warnings == [
         ('relation_cycle', { 'type': 'is_a', 'concepts': 'e, f' }),
         ('relation_cycle', { 'type': 'depends_on', 'concepts': 'a, b, c' })]
-    value['relations'] = value['relations'][3:6]
-    assert not read_concept_map(value).warnings
+    concepts.update(c={ 'depends_on': ['e'] }, f=None)
+    assert not read_concept_map({ 'all': { 'concepts': concepts } }).warnings
+    concepts.update(d={ 'depends_on': ['d'] })
+    assert read_concept_map({ 'all': { 'concepts': concepts } }).warnings == [
+        ('relation_cycle', { 'type': 'depends_on', 'concepts': 'd' })]
 
 def test_limits_of_maps(monkeypatch):
     """ A map has bounded concepts, topics, levels of topics, and relations: the rest is ignored
@@ -153,18 +155,17 @@ def test_limits_of_maps(monkeypatch):
     monkeypatch.setattr(concept_map, 'MAX_TOPIC_DEPTH', 2)
     monkeypatch.setattr(concept_map, 'MAX_RELATIONS', 1)
     deep = { 'topics': { 'b': { 'topics': { 'c': {} } } } }
-    value = { 'topics': { 'a': { 'concepts': { code: None for code in 'wxyz' } },
-        'deep': deep, 'other': {} },
-        'relations': [{ 'from': 'w', 'type': 'is_a', 'to': 'x' }] * 3 }
+    value = { 'a': { 'concepts': { 'w': { 'is_a': ['x', 'y'], 'depends_on': ['y'] }, 'x': None,
+        'y': { 'is_a': ['x'] }, 'z': None } }, 'deep': deep, 'other': {} }
     concepts = read_concept_map(value)
-    assert concepts.warnings == [('too_many_concepts', { 'count': 3 }),
-        ('deep_topics', { 'count': 2 }), ('too_many_topics', { 'count': 3 }),
-        ('too_many_relations', { 'count': 1 })]
+    assert concepts.warnings == [('too_many_relations', { 'count': 1 }),
+        ('too_many_concepts', { 'count': 3 }), ('deep_topics', { 'count': 2 }),
+        ('too_many_topics', { 'count': 3 })]
     assert (list(concepts.concepts), len(concepts.relations)) == (['w', 'x', 'y'], 1)
     assert topic_codes(concepts.topics) == [('a', 1), ('deep', 1), ('b', 2)]
     monkeypatch.setattr(concept_map, 'MAX_WARNINGS', 2)
     codes = { f'loop {number}': None for number in range(5) }
-    assert read_concept_map({ 'topics': { 'loops': { 'concepts': codes } } }).warnings[2:] == [
+    assert read_concept_map({ 'loops': { 'concepts': codes } }).warnings[2:] == [
         ('more_concept_map_warnings', { 'count': 3 })]
 
 # Concepts of materials ----------------------------------------------------------------------------
@@ -172,7 +173,7 @@ def test_limits_of_maps(monkeypatch):
 def sample_problem(value: dict | None) -> vyg.Problem:
     """ Return the problem sum of the sample course with the concept map of the given value """
     catalog = { 'progra1': { **support.SAMPLE_CATALOG['progra1'], 'concept_map': value } }
-    course = parse_courses(catalog, 'repo')[0]['CI0112']
+    course = linked_courses(catalog)['CI0112']
     return course.contents[0].contents[0]
 
 def test_concepts_of_materials():
@@ -202,7 +203,7 @@ def test_concepts_of_materials():
 
 def test_concepts_without_map():
     """ A course without concepts in its map does not check the concepts of its materials """
-    for value in (None, { 'topics': { 'basics': None } }):
+    for value in (None, { 'basics': None }):
         problem = sample_problem(value)
         assert join_concepts(problem, ['nested loops']) == ['nested loops']
         assert not problem.get_warnings()
@@ -268,12 +269,11 @@ def test_names_of_concepts_in_the_information(client, professor, course_repo):
 def test_warnings_of_the_map(client, professor, admin, course_repo):
     """ The problem pages tell the professor who owns the repo the warnings of the concept map of
     the course, and only them """
-    value = { 'topics': { 'io': { 'concepts': { 'stdin': None, 'stdout': None } } },
-        'relations': [{ 'from': 'stdin', 'type': 'is_a', 'to': 'files' }] }
+    value = { 'io': { 'concepts': { 'stdin': { 'is_a': ['files'] }, 'stdout': None } } }
     commit_concepts(course_repo, value, ['stdin'], ['stdout'])
     client.login(professor)
     page = client.get('/problem/CI0112/sum').text
-    assert 'The concept map: ignored the relation 1: the map has no concept files' in page
+    assert 'The concept map: ignored files in is_a of stdin: neither the map nor' in page
     client.login(admin)
     page = client.get('/problem/CI0112/sum')
     assert page.status_code == 200 and 'The concept map' not in page.text
@@ -295,9 +295,9 @@ def test_texts_in_the_locales_of_the_course():
         { 'language': 'en', 'place': 'io', 'locales': 'es' })]
     assert only_spanish.name('stdout', 'en') == 'Salida estándar'
     assert only_spanish.concepts['printf'].synonyms == { 'es': ['imprimir'] }
-    english = read_concept_map({ 'topics': { 'io': { 'concepts': {
+    english = read_concept_map({ 'io': { 'concepts': {
         'stdin': { 'en': 'Standard input' }, 'loop': { 'name': 'Loop',
-            'synonyms': { 'en': ['iteration'], 'fr': ['boucle'] } } } } } }, ['es'])
+            'synonyms': { 'en': ['iteration'], 'fr': ['boucle'] } } } } }, ['es'])
     assert [params['language'] for _, params in english.warnings] == ['en', 'fr']
     assert english.name('stdin', 'en') == 'stdin'
     assert english.concepts['loop'].synonyms == []

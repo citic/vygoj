@@ -3,8 +3,8 @@ with the fields that the judge checks: the schema of the configuration file of a
 PROBLEM_FIELDS and TEST_FIELDS of problems/problem_config.py, and the schemas of the catalog of a
 course repo and of its courses with the fields that courses and sections set for their problems
 (vyg.INHERITED_FIELDS and vyg.INHERITED_TEST_FIELDS), the names of materials, and the paths of
-the included files (include_path() of courses/course_config.py). The judge does not read the
-schemas (see tools/schemas/readme.adoc) """
+the included files (include_path() of courses/course_config.py), and the schema of concept maps with
+courses/concept_map.py. The judge does not read the schemas (see tools/schemas/readme.adoc) """
 import ast
 import copy
 import json
@@ -19,7 +19,7 @@ import support
 import vyg
 from courses import concept_map
 from courses.course_config import include_path
-from courses.repo_course import check_course_defaults, parse_courses
+from courses.repo_course import check_course_defaults
 from problems.integer_ranges import MAX_LENGTH, IntegerRanges
 from problems.problem_config import (DIFFICULTIES, ENTRY_FIELDS, MAX_DESCRIPTION_LENGTH,
     MAX_INFO_ITEMS, MAX_INFO_TEXT_LENGTH, MAX_WEIGHT, PROBLEM_FIELDS, TEST_FIELDS)
@@ -37,14 +37,15 @@ def load_schema(name: str) -> dict:
     with open(os.path.join(SCHEMAS_FOLDER, f'{name}.schema.json'), encoding='utf-8') as file:
         return json.load(file)
 
-SCHEMAS = { name: load_schema(name) for name in ('problem', 'course', 'catalog') }
-SCHEMA, COURSE_SCHEMA = SCHEMAS['problem'], SCHEMAS['course']
+SCHEMAS = { name: load_schema(name) for name in ('problem', 'course', 'concepts', 'catalog') }
+SCHEMA, COURSE_SCHEMA, MAP_SCHEMA = (SCHEMAS[name] for name in ('problem', 'course', 'concepts'))
 # The schemas refer to each other by URLs relative to their $id, which validators resolve from
 # the schemas that they have, without downloading them
 REGISTRY = Registry().with_resources((schema['$id'], Resource.from_contents(schema))
     for schema in SCHEMAS.values())
 VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
 COURSE_VALIDATOR = jsonschema.Draft202012Validator(COURSE_SCHEMA, registry=REGISTRY)
+MAP_VALIDATOR = jsonschema.Draft202012Validator(MAP_SCHEMA, registry=REGISTRY)
 CATALOG_VALIDATOR = jsonschema.Draft202012Validator(SCHEMAS['catalog'], registry=REGISTRY)
 
 def judge_fields(properties: dict) -> set:
@@ -274,25 +275,40 @@ def test_names_of_materials():
 
 def test_concept_maps():
     """ The schema bounds the concept map and the locales of a course as the judge (#228) """
-    definitions = COURSE_SCHEMA['$defs']
-    assert definitions['relation']['properties']['type']['enum'] == list(concept_map.RELATION_TYPES)
-    assert definitions['relation']['required'] == list(concept_map.RELATION_FIELDS)
-    assert definitions['concept_map']['properties']['relations']['maxItems'] == (
-        concept_map.MAX_RELATIONS)
+    definitions = MAP_SCHEMA['$defs']
+    assert definitions['codes']['maxItems'] == concept_map.MAX_RELATIONS
+    assert MAP_SCHEMA['propertyNames']['allOf'][1] == {
+        'not': { 'const': concept_map.INCLUDE_KEY } }
     assert definitions['map_name']['maxLength'] == concept_map.MAX_NAME_LENGTH
     assert definitions['definition']['maxLength'] == concept_map.MAX_DEFINITION_LENGTH
     assert definitions['synonym_list']['maxItems'] == concept_map.MAX_SYNONYMS
-    assert definitions['locale']['pattern'] == f'^{concept_map.LANGUAGE_PATTERN.pattern}$'
+    assert COURSE_SCHEMA['$defs']['locale']['pattern'] == (
+        f'^{concept_map.LANGUAGE_PATTERN.pattern}$')
     assert COURSE_SCHEMA['properties']['locales']['maxItems'] == concept_map.MAX_LANGUAGES
     assert definitions['localized_name']['oneOf'][1]['maxProperties'] == concept_map.MAX_LANGUAGES
     long_form = definitions['concept']['oneOf'][2]['properties']
-    assert long_form['weight']['maximum'] == MAX_WEIGHT
+    assert definitions['weight']['maximum'] == MAX_WEIGHT
+    assert COURSE_SCHEMA['properties']['reassess_weight']['maximum'] == MAX_WEIGHT
+    assert COURSE_SCHEMA['$defs']['requisites']['maxItems'] == MAX_INFO_ITEMS
     assert set(long_form) == set(concept_map.CONCEPT_FIELDS)
     assert set(definitions['topic']['properties']) == set(concept_map.TOPIC_FIELDS)
-    assert set(definitions['concept_map']['properties']) == set(concept_map.MAP_FIELDS)
+    assert set(definitions['reassessed']['properties']) == set(concept_map.REASSESS_FIELDS)
+
+def test_valid_concept_maps():
+    """ The schema accepts a concept map in its file, also one that reassesses the concepts of
+    another one, with every form of them, and the judge takes them without warnings """
+    again = { 'files': { 'reassess': ['fopen', { 'stdin': None }, { 'printf': { 'weight': 0.5,
+        'is_a': ['fopen'], 'depends_on': ['fprintf'], 'notes': ['With files'], 'todo': 'Test' } }],
+        'concepts': { 'fprintf': { 'depends_on': ['stdout'] } } } }
+    for value in (CONCEPT_MAP, again):
+        assert MAP_VALIDATOR.is_valid(value), validation_errors(MAP_VALIDATOR, value)
+    first = support.read_concept_map(CONCEPT_MAP)
+    second = support.read_concept_map(again, requisites=[first])
+    assert not first.warnings and not second.warnings
+    assert list(second.concepts) == ['fopen', 'stdin', 'printf', 'fprintf']
 
 # A concept map with every form of its topics, concepts, and texts
-CONCEPT_MAP = { 'notes': ['First draft'], 'topics': {
+CONCEPT_MAP = {
     'basics': None,
     'io': { 'name': { 'es': 'Datos y entrada/salida', 'en': 'Data and input/output' },
         'todo': 'Review', 'concepts': {
@@ -301,11 +317,9 @@ CONCEPT_MAP = { 'notes': ['First draft'], 'topics': {
             'stdout': { 'es': 'Salida estándar', 'en': 'Standard output' },
             'printf': { 'name': 'printf', 'definition': { 'en': 'Writes formatted text' },
                 'synonyms': { 'es': ['imprimir'], 'en': ['print'] }, 'weight': 2,
-                'notes': ['Also puts'] },
+                'depends_on': ['stdout', 'variable'], 'notes': ['Also puts'] },
             'scanf': { 'weight': 0.5, 'synonyms': ['read'] } },
-        'topics': { 'files': { 'concepts': { 'fopen': 'fopen' } } } } },
-    'relations': [{ 'from': 'printf', 'type': 'depends_on', 'to': 'stdout' },
-        { 'from': 'fopen', 'type': 'is_a', 'to': 'stdin' }] }
+        'topics': { 'files': { 'concepts': { 'fopen': { 'is_a': ['stdin'] } } } } } }
 
 VALID_COURSES = [
     support.SAMPLE_CATALOG['progra1'],
@@ -343,8 +357,8 @@ def test_valid_courses(course):
     assert COURSE_VALIDATOR.is_valid(course), validation_errors(COURSE_VALIDATOR, course)
     assert CATALOG_VALIDATOR.is_valid({ 'concurrency': course })
     assert not check_course_defaults(copy.deepcopy(course))
-    courses, invalid = parse_courses({ 'concurrency': copy.deepcopy(course) }, 'repo')
-    assert invalid == 0 and not courses[course['name']].get_warnings()
+    courses = support.linked_courses({ 'concurrency': course })
+    assert not courses[course['name']].get_warnings()
 
 @pytest.mark.parametrize('course', [
     { 'type': 'course', 'contents': [] },
@@ -380,24 +394,44 @@ def test_valid_courses(course):
     course_with(locales=['es', 'es']),
     course_with(locales=['spa']),
     course_with(concept_map=[]),
-    course_with(concept_map={ 'concepts': { 'loop': 'Loop' } }),
-    course_with(concept_map={ 'topics': { 'loops': { 'concept': { 'loop': 'Loop' } } } }),
-    course_with(concept_map={ 'topics': { 'loops': { 'concepts': { 'for loop': 'For' } } } }),
-    course_with(concept_map={ 'topics': { 'loops': { 'concepts': { 'loop': 5 } } } }),
-    course_with(concept_map={ 'topics': { 'loops': { 'concepts': {
-        'loop': { 'Spanish': 'Ciclo' } } } } }),
-    course_with(concept_map={ 'topics': { 'loops': { 'concepts': {
-        'loop': { 'name': 'Loop', 'es': 'Ciclo' } } } } }),
-    course_with(concept_map={ 'topics': { 'loops': { 'concepts': {
-        'loop': { 'weight': -1 } } } } }),
-    course_with(concept_map={ 'relations': [{ 'from': 'a', 'type': 'part_of', 'to': 'b' }] }),
-    course_with(concept_map={ 'relations': [{ 'from': 'a', 'to': 'b' }] }),
+    course_with(concept_map={ 'loops': { 'concept': { 'loop': 'Loop' } } }),
+    course_with(concept_map={ 'include': 'courses/concepts.txt' }),
+    course_with(concept_map={ 'include': 'courses/concepts.yaml', 'loops': None }),
+    course_with(prerequisites='progra1'),
+    course_with(prerequisites=['progra1', 'progra1']),
+    course_with(corequisites={ 'progra1': 'courses/progra1-concepts.yaml' }),
+    course_with(reassess_weight=-1),
 ])
 def test_invalid_courses(course):
     """ Courses without type or name, with unknown fields, typos, values of other types, or
     materials without type, folder, or file, or with fields of other materials are not valid """
     assert not COURSE_VALIDATOR.is_valid(course)
     assert not CATALOG_VALIDATOR.is_valid({ 'concurrency': course })
+
+@pytest.mark.parametrize('value', [
+    [],
+    { 'include': 'courses/concepts.yaml' },
+    { 'nested loops': None },
+    { 'loops': 'Loops' },
+    { 'loops': { 'relations': [] } },
+    *({ 'loops': { 'concepts': concepts } } for concepts in (['loop'], { 'for loop': 'For' },
+        { 'loop': 5 }, { 'loop': { 'Spanish': 'Ciclo' } },
+        { 'loop': { 'name': 'Loop', 'es': 'Ciclo' } }, { 'loop': { 'weight': -1 } },
+        { 'loop': { 'is_a': 'cycle' } }, { 'loop': { 'depends_on': [5] } },
+        { 'loop': { 'part_of': ['cycle'] } })),
+    *({ 'loops': { 'reassess': items } } for items in ('loop', { 'loop': None }, [5], [['loop']],
+        [{}], [{ 'loop': None, 'weight': 2 }], [{ 'loop': 0.5 }], [{ 'loop': { 'weight': '1' } }],
+        [{ 'loop': { 'name': 'Loop' } }], [{ 'loop': { 'is_a': 'cycle' } }])),
+])
+def test_invalid_concept_maps(value):
+    """ The schema refuses the same mistakes of a concept map, alone in its file or in its course,
+    about which the judge warns the professor. The concepts that it reassesses exist """
+    assert not MAP_VALIDATOR.is_valid(value)
+    # The include of a map takes its place in its course, where it is valid
+    if 'include' not in value:
+        assert not COURSE_VALIDATOR.is_valid(course_with(concept_map=value))
+    other = support.read_concept_map({ 'other': { 'concepts': { 'loop': None } } })
+    assert support.read_concept_map(value, requisites=[other]).warnings
 
 @pytest.mark.parametrize('media_url', ['week1', 'week1/', 'a', '../week 1', 'week1 ', ' week1',
     '/progra1', 'día/1:30', 'https://media.example.edu', 'https://media.example.edu/a b/',
@@ -442,7 +476,8 @@ def test_dates(material_type, field, values):
     {},
     support.SAMPLE_CATALOG,
     { 'progra1': { 'include': 'courses/progra1.yaml' }, 'progra2': { 'include': 'progra2.json' },
-        'concurrency': course_with() },
+        'concurrency': course_with(prerequisites=['progra2'], corequisites=[], reassess_weight=0.5,
+            concept_map={ 'include': 'courses/concurrency-concepts.yaml' }) },
 ])
 def test_valid_catalogs(catalog):
     """ Catalogs with courses written in them or included from their files are valid """
@@ -481,5 +516,6 @@ def test_include_paths(path, valid):
     """ The schema accepts only paths of included files that the judge accepts, and refuses some
     that it accepts, which may be written in a simpler way (courses/../progra1.yaml) """
     assert CATALOG_VALIDATOR.is_valid({ 'progra1': { 'include': path } }) == valid
+    assert COURSE_VALIDATOR.is_valid(course_with(concept_map={ 'include': path })) == valid
     if valid:
         assert include_path({ 'include': path }) == path

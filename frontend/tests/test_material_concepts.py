@@ -11,12 +11,12 @@ import pytest
 
 import conftest
 import support
+from support import read_concept_map
 from test_concept_map import MAP, commit_concepts, loaded_materials, sample_problem
 from test_courses import section_progress
 from test_page_questions import needs_asciidoctor
 from content.material_cache import MaterialCache
 from courses import concept_map
-from courses.concept_map import read_concept_map
 from courses.course_controller import CourseController
 from courses.material_concepts import concept_query, contents_concepts
 from courses.material_points import concepts_of

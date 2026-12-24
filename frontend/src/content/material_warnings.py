@@ -11,10 +11,11 @@ import vyg
 # of the changes of a page that affect the answers of the sections that show another version of
 # it (page_changes.py), and of the concept map of the course and the concepts that a problem or
 # page cites (courses/concept_map.py). Their parameters are the name of the file, the field, the
-# number of the test case, of the bank of questions, or of the relation (from 1), the id of the
-# question, its item (question.item), the kind of value expected, the error found, a limit (size,
-# seconds), the numbers of the sections, the name of the course or section that set a field for
-# its problems (material), the code of a concept and the topic or map where it is (place), or the
+# number of the test case, of the bank of questions, or of the item of a list (from 1), the id of
+# the question, its item (question.item), the kind of value expected, the error found, a limit
+# (size, seconds), the numbers of the sections, the name of the course or section that set a field
+# for its problems (material), the code of a concept and the topic, concept, or map where it is
+# (place), the key of a course, the reason why a file was not included (INCLUDE_TEXTS), or the
 # addresses of images, videos, or audio, and the media servers of MEDIA_HOSTS (urls, hosts)
 WARNING_TEXTS = {
     'anonymous_without_survey': lazy_gettext('The bank of questions %(bank)s: ignored '
@@ -28,6 +29,8 @@ WARNING_TEXTS = {
         'must have exactly one right option, marked (x)'),
     'choose_too_large': lazy_gettext('The bank of questions %(bank)s chooses %(choose)s questions, '
         'but it has %(count)s valid ones, so each student gets all of them'),
+    'concept_map_include': lazy_gettext('The course has no concept map, because %(file)s could '
+        'not be included: %(reason)s'),
     'conversion_memory': lazy_gettext('%(file)s was not converted to HTML, so it is empty: '
         'asciidoctor needs more than %(size)s bytes of memory for it. Check that its include:: '
         'and attributes do not repeat a text too many times'),
@@ -50,7 +53,8 @@ WARNING_TEXTS = {
         'the code of a topic or concept must have up to 64 letters without accents, digits, _, '
         '+, or -'),
     'invalid_concept_map': lazy_gettext('The configuration file of the course: ignored '
-        'concept_map, which must be an object with topics and relations'),
+        'concept_map, which must be an object of topics by their code, or the include of the file '
+        'that has it, e.g. {include: courses/progra1-concepts.yaml}'),
     'invalid_concept_map_field': lazy_gettext('The concept map: ignored the field %(field)s of '
         '%(place)s, which must be %(kind)s'),
     'invalid_default': lazy_gettext('The configuration file of the course: ignored the field '
@@ -90,9 +94,9 @@ WARNING_TEXTS = {
         'configuration file of the course'),
     'invalid_question_id': lazy_gettext('The question %(question)s was left out: its id must have '
         'up to 64 letters without accents, digits, _, +, or -'),
-    'invalid_relation': lazy_gettext('The concept map: ignored the relation %(number)s, '
-        'which must be an object with from, type (is_a or depends_on), and to, e.g. {from: loop, '
-        'type: depends_on, to: condition}'),
+    'invalid_reassess': lazy_gettext('The concept map: ignored the item %(number)s of reassess '
+        'of %(place)s, which must be the code of a concept, alone or with its weight, depends_on, '
+        'or is_a, e.g. loop or {loop: {weight: 0.5}}: check its indentation'),
     'invalid_test': lazy_gettext('%(file)s: ignored the test case %(test)s of tests, which must '
         'be an object'),
     'invalid_test_field': lazy_gettext('%(file)s: ignored the field %(field)s of the test case '
@@ -138,6 +142,9 @@ WARNING_TEXTS = {
         'warnings, not shown: fix the ones above first'),
     'nested_banks': lazy_gettext('Removed the banks of questions inside other banks '
         '(%(count)s): close each bank before the next one'),
+    'nested_concept_map_include': lazy_gettext('The concept map: ignored include: the file of a '
+        'map cannot include others, and none of its topics may have that code, unless it is '
+        'inside another one'),
     'nested_items': lazy_gettext('The question %(question)s was left out: an item of its '
         'matrix has a list inside it: start all of its items with the same mark, e.g. -, ., or '
         '1., 2., 3., since AsciiDoc nests the items of another mark in the item before them'),
@@ -190,6 +197,9 @@ WARNING_TEXTS = {
         'may be the main one, the one that runs, so it is %(file)s, the first by name: name the '
         'main file %(main)s, or write the entry point of the program (e.g. main) in only one of '
         'them'),
+    'shared_concept': lazy_gettext('The concept map: this course and the ones that it requires '
+        'define the concept %(concept)s more than once: define it in only one of them, and put it '
+        'in reassess in the others'),
     'similar_concept': lazy_gettext('The concept %(concept)s is not in the concept map of '
         'the course: did you mean %(similar)s?'),
     'skipped_initial_file': lazy_gettext('Students do not get %(file)s of the initial code: '
@@ -232,6 +242,8 @@ WARNING_TEXTS = {
         'have up to %(count)s items'),
     'too_many_relations': lazy_gettext('The concept map has more than %(count)s '
         'relations, so it ignored the rest'),
+    'too_many_requisites': lazy_gettext('The course requires more than %(count)s courses, '
+        'directly or through others, so its concept map ignored the ones of the rest'),
     'too_many_solution_tests': lazy_gettext('%(file)s: max_solution_tests is more than the '
         '%(count)s test cases that students may write in the judge, so they may write %(count)s'),
     'too_many_tests': lazy_gettext('The problem has more than %(count)s test cases, so nobody can '
@@ -249,8 +261,15 @@ WARNING_TEXTS = {
         'does not have'),
     'unknown_page_format': lazy_gettext('%(file)s is not AsciiDoc (.adoc), Markdown (.md), nor '
         'HTML (.html), so the page is empty'),
-    'unknown_relation_concept': lazy_gettext('The concept map: ignored the relation '
-        '%(number)s: the map has no concept %(concept)s'),
+    'unknown_reassess': lazy_gettext('The concept map: ignored %(concept)s in reassess of '
+        '%(place)s: the maps of the courses that this one requires (prerequisites and '
+        'corequisites) do not have that concept'),
+    'unknown_relation_concept': lazy_gettext('The concept map: ignored %(concept)s in '
+        '%(field)s of %(place)s: neither the map nor the ones of the courses that this one '
+        'requires have that concept'),
+    'unknown_requisite': lazy_gettext('The configuration file of the course: ignored '
+        '%(course)s in %(field)s, which must be the key of another course of the configuration '
+        'file of the repository, e.g. progra1'),
     'unknown_test': lazy_gettext('%(file)s: ignored %(test)s of tests: no input file of the tests '
         'folder has its numbers'),
     'unknown_text_locale': lazy_gettext('The concept map: ignored the texts in %(language)s, the '
@@ -283,15 +302,16 @@ KIND_TEXTS = {
     'integer': lazy_gettext('an integer'),
     'map_concepts': lazy_gettext('an object of concepts by their code, e.g. '
         '{loop: Loop, condition: {name: Condition}}'),
-    'map_relations': lazy_gettext('a list of relations, e.g. [{from: loop, '
-        'type: depends_on, to: condition}]'),
+    'map_codes': lazy_gettext('a list of codes of concepts, e.g. [loop, condition]'),
+    'map_reassess': lazy_gettext('a list of codes of concepts of the courses that this one '
+        'requires, alone or with their fields, e.g. [loop, {condition: {weight: 0.5}}]'),
     # MAX_SYNONYMS and MAX_NAME_LENGTH of courses/concept_map.py
     'map_synonyms': lazy_gettext('a list of up to 32 texts, or one per language, e.g. {es: '
         '[Bucle], en: [Iteration]}'),
     # MAX_NAME_LENGTH and MAX_DEFINITION_LENGTH of courses/concept_map.py
     'map_text': lazy_gettext('a text, or one per language, e.g. {es: Ciclo, en: Loop}, of up '
         'to 200 characters, or 2000 in a definition'),
-    'map_topic': lazy_gettext('an object with the fields name, concepts, and '
+    'map_topic': lazy_gettext('an object with the fields name, reassess, concepts, and '
         'topics'),
     'map_topics': lazy_gettext('an object of topics by their code, e.g. '
         '{loops: {name: Loops, concepts: {...}}}'),
@@ -306,6 +326,9 @@ KIND_TEXTS = {
     'positive_points': lazy_gettext('a number more than 0, up to 1000000'),
     # The similarity of a text field of pages/question_reader.py
     'similarity': lazy_gettext('a percentage from 1 to 100, e.g. 80%'),
+    # MAX_INFO_ITEMS of problems/problem_config.py
+    'requisites': lazy_gettext('a list of up to 32 keys of other courses of the configuration '
+        'file of the repository, e.g. [progra1]'),
     'status': lazy_gettext('"draft", or left out when the problem is finished'),
     'tests': lazy_gettext('a list of test cases or an object of settings'),
     'text': lazy_gettext('a text'),
@@ -318,6 +341,19 @@ KIND_TEXTS = {
     # MAX_WEIGHT of problems/problem_config.py
     'weight': lazy_gettext('a number from 0 to 1000'),
     'words': lazy_gettext('a text or a list of texts'),
+}
+
+# Why the file of a concept map could not be included, by the code of its error
+# (courses/course_config.py), as INCLUDE_ERRORS of static/js/user/repos.js for the ones of courses
+INCLUDE_TEXTS = {
+    'invalid_include': lazy_gettext('an include has only the path of a .json or .yaml file of the '
+        'repository, relative to its root'),
+    'too_many_includes': lazy_gettext('the configuration file includes up to 64 files'),
+    'missing_file': lazy_gettext('the repository has no such file'),
+    'not_file': lazy_gettext('it is not a file, e.g. it is a symbolic link'),
+    'too_big': lazy_gettext('the configuration file and its included files exceed 1 MiB together'),
+    'invalid_file': lazy_gettext('it is not valid JSON or YAML'),
+    'not_object': lazy_gettext('it is not an object of topics'),
 }
 
 # Warnings of the entries of a course and of its sections about the fields that their pages take,
@@ -348,4 +384,6 @@ def warning_text(code: str, params: dict) -> str:
     params = dict(params)
     if 'kind' in params:
         params['kind'] = str(KIND_TEXTS.get(params['kind'], params['kind']))
+    if 'reason' in params:
+        params['reason'] = str(INCLUDE_TEXTS.get(params['reason'], params['reason']))
     return str(WARNING_TEXTS[code]) % params

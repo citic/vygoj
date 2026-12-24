@@ -21,6 +21,9 @@ https://json-schema.org/[JSON Schemas] (version 2020-12) of the files that profe
 
 |link:course.schema.json[`course.schema.json`]
 |A course of the catalog, or a file of a course that the catalog includes (<<catalog>>).
+
+|link:concepts.schema.json[`concepts.schema.json`]
+|The concept map of a course, in the course or in a file of its own that the course includes (<<concept_map>>).
 |===
 
 [[problem]]
@@ -130,7 +133,7 @@ min_solution_tests: 2   # test cases that each student must write
 [[catalog]]
 == Catalog of a course repo
 
-The configuration file of the root of a course repo is its catalog: the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` that the root has. It is an object with a key of each course, e.g. `progra1`, whose value is the course (`course.schema.json`), or an include of the file of the course (`catalog.schema.json`, {issues}/222[#222]). An include has only the key `include`, with the path of a `.json` or `.yaml` file relative to the root of the repo, e.g. `courses/progra1.yaml`; the file has the course as it would be under its key, and cannot include others. The paths inside a course are relative to the root of the repo, or to the folder of the section that holds them, also in an included file: never to the folder of the file.
+The configuration file of the root of a course repo is its catalog: the first of `vygoj.json`, `vygoj.yaml`, `info.json`, and `info.yaml` that the root has. It is an object with a key of each course, e.g. `progra1`, whose value is the course (`course.schema.json`), or an include of the file of the course (`catalog.schema.json`, {issues}/222[#222]). An include has only the key `include`, with the path of a `.json` or `.yaml` file relative to the root of the repo, e.g. `courses/progra1.yaml`; the file has the course as it would be under its key, and cannot include others, but for the file of its concept map (<<concept_map>>). The paths inside a course are relative to the root of the repo, or to the folder of the section that holds them, also in an included file: never to the folder of the file.
 
 A course has its materials in `contents`, in their order, each one an object with its `type`: a `section` has its own `contents`, so sections nest; a `problem` is a folder with its statement, initial code, test cases, and configuration file (<<problem>>); and a `page` is a file in AsciiDoc, Markdown, or HTML, e.g. a lesson. A type that starts with `_` (`_section`, `_problem`, or `_page`) disables the material: the course page does not show it.
 
@@ -151,7 +154,10 @@ The entries of the catalog have the fields of the table, whose statuses are the 
 |`languages` |course, section, problem |list of texts |[blue]#supported# |Languages by extension or name, as `languages` in <<problem>>, which replace the ones of the course and of the outer sections: each problem gets the ones of them that it supports, or else all of them.
 |`media_url` |all |text |[blue]#supported# |Address of the folder of a media server with the videos, audio, and images of the statements and pages that are not in the repo ({issues}/215[#215]): an `https://` address, which replaces the ones of the course and of the outer sections, or a path, which is joined to them, with a final `/` or without it. E.g. in a section with `media_url: week1` of a course with `media_url: https://media.example.edu/progra1`, `video::cursor.mp4[]` plays the file `cursor.mp4` of the folder of its page or problem, or else `https://media.example.edu/progra1/week1/cursor.mp4`. The administrator of the judge must allow the server. A course has an `https://` address. The judge ignores a value that is not valid, with a warning for the professor.
 |`contents` |course, section |list of objects |[blue]#supported# |Materials of the course or section, in their order.
-|`concept_map` |course |object |[blue]#supported# |The concepts that the students of the course learn, in a tree of topics, and the relations between them (<<concept_map>>, {issues}/228[#228]).
+|`concept_map` |course |object |[blue]#supported# |The concepts that the students of the course learn, in a tree of topics, and the relations between them, or an include of the file that has them, e.g. `{include: courses/progra1-concepts.yaml}` (<<concept_map>>, {issues}/228[#228]).
+|`prerequisites` |course |list of texts |[blue]#supported# |The courses that students pass before this one, up to 32, by their keys in the catalog (`progra1`, not `CI0112`). The course knows their concepts: it may cite, relate to, and reassess them (<<requisites>>, {issues}/227[#227]). The judge ignores a key that the catalog does not have, with a warning for the professor. It does not check whether a student passed them.
+|`corequisites` |course |list of texts |[blue]#supported# |The courses that students take before this one or with it, as `prerequisites`. Two courses may be corequisites of each other.
+|`reassess_weight` |course |number |[blue]#supported# |Weight of the concepts of other courses that the course reassesses, from 0 to 1000, for the ones that do not set their own (<<requisites>>): 1 by default.
 |`concepts` |problem, page |list of texts |[blue]#supported# |Codes of the concepts of the concept map that the material practices or teaches, e.g. `[loop, condition]`, as `concepts` in <<problem>>. The ones of a problem are joined with the ones of its configuration file, and the ones of a page with the `:concepts:` attribute of its file in AsciiDoc, e.g. `:concepts: loop, condition`.
 |`folder` |section, problem |text |[blue]#supported# |Folder of the section or problem, relative to the folder of the section that holds it, or to the root of the repo. Required in a problem.
 |`file` |page |text |[blue]#supported# |File of the page, `.adoc`, `.md`, or `.html`, relative to the folder of the section that holds it, or to the root of the repo, e.g. `_lessons/file_concept.adoc`. Its folder is the folder of the page. Required.
@@ -175,6 +181,7 @@ The entries of the catalog have the fields of the table, whose statuses are the 
 * A course has `type: course`, which the judge does not check, and its materials one of the six types: the judge skips a course with another type in its contents.
 * `name` matches `[A-Za-z0-9_+-]{1,64}` in every material. The judge skips a course with another name, and warns the professor of a problem with another one, which students cannot run.
 * `tests` of a course or section has only `default`, with the fields of the test cases whose scope has `course` in <<problem>>; the judge skips the others with a warning. The entry of a problem has no `tests`, which would make the judge skip the course.
+* `prerequisites` and `corequisites` do not repeat a key, and `concept_map` has the include or the topics, never both.
 * An `include` is a path inside the repo without `..` nor a final `/`, of a `.json` or `.yaml` file. The judge also accepts paths that go back inside the repo, such as `courses/../progra1.yaml`.
 
 For example, in YAML:
@@ -210,35 +217,95 @@ concurrency:
 [[concept_map]]
 === Concept map of a course
 
-The `concept_map` of a course ({issues}/228[#228]) has the concepts that its students learn, which its problems and pages cite by their code in `concepts`, and which the professor of a section assesses for each student. Its `topics` only order the concepts: each topic has its `name`, its `concepts`, and the `topics` inside it, after its concepts. Topics and concepts are objects by their code, in their order, and a code is written as the name of a material (`[A-Za-z0-9_+-]{1,64}`). A concept is in one topic, and its code is unique in the map; a topic and a concept may share a code.
+The `concept_map` of a course ({issues}/228[#228]) has the concepts that its students learn, which its problems and pages cite by their code in `concepts`, and which the professor of a section assesses for each student. It is an object of topics by their code, which only order the concepts: each topic has its `name`, the concepts of other courses that it reassesses (`reassess`, <<requisites>>), its `concepts`, and the `topics` inside it, in that order. Topics and concepts are objects by their code, in their order, and a code is written as the name of a material (`[A-Za-z0-9_+-]{1,64}`). A concept is in one topic, and its code is unique in the map; a topic and a concept may share a code. No topic of the first level may have the code `include`.
 
-A concept is nothing (its code is its name), its name (the short form), or an object with its fields (the long form): `name`, `definition`, `synonyms`, and `weight` in the grade of the concepts of a student, 1 by default and up to 1000 (0 leaves it out). A name or definition is a text, the same in every language, or one per language by its code of two letters, e.g. `{es: Ciclo, en: Loop}`: users see the one of their language, or else the one of the main locale of the course (the first one of its `locales`, or English without them), or else the first one. In a course with `locales`, the judge ignores the texts in other languages, with a warning for the professor. Names have up to 200 characters, and definitions up to 2000. `synonyms` is a list of up to 32 names, or one list per language.
+A map may be in a file of its own, `.yaml` or `.json`, which the course includes, whether the course is in the catalog or in its own file: `concept_map: {include: courses/progra1-concepts.yaml}`. The path is relative to the root of the repo, the file has the topics, without `concept_map`, and it cannot include others. The files of the maps count with the ones of the courses in the limits of the includes: 64 files, and 1 MiB together with the catalog. When the file cannot be used, the course keeps working without its map, and its problems tell the professor why.
 
-`relations` is a list of up to 4000 relations between two concepts of the map: `{from: a, type: is_a, to: b}` (b is more general than a) or `{from: a, type: depends_on, to: b}` (b is a prerequisite of a). The relations of a type must not make cycles. The map, its topics, and the long form of concepts take `notes` and `todo` too, which the judge ignores.
+A concept is nothing (its code is its name), its name (the short form), or an object with its fields (the long form): `name`, `definition`, `synonyms`, its relations, and `weight` in the grade of the concepts of a student, 1 by default and up to 1000 (0 leaves it out). A name or definition is a text, the same in every language, or one per language by its code of two letters, e.g. `{es: Ciclo, en: Loop}`: users see the one of their language, or else the one of the main locale of the course (the first one of its `locales`, or English without them), or else the first one. In a course with `locales`, the judge ignores the texts in other languages, with a warning for the professor. Names have up to 200 characters, and definitions up to 2000. `synonyms` is a list of up to 32 names, or one list per language.
+
+The relations of a concept with others are two lists of codes in its long form: `is_a`, the concepts that are more general than it (`counter_loop` with `is_a: [loop]` is a kind of `loop`), and `depends_on`, the ones that students need before it. The order does not matter: a relation may name a concept that the map defines later. The relations of a type must not make cycles, and a map has up to 4000 relations. Topics and the long form of concepts take `notes` and `todo` too, which the judge ignores.
 
 [source,yaml]
 ----
-locales: [es, en]
-concept_map:
+# courses/progra1-concepts.yaml
+input_output:
+  name: {es: Entrada y salida de datos, en: Data input/output}
   topics:
-    data_io:
-      name: {es: Datos y entrada/salida, en: Data and input/output}
+    files:                                          # a topic inside input_output
+      name: {es: Archivos, en: Files}
       concepts:
-        data_type: {es: Tipo de datos, en: Data type}           # short form
-        stdin: Standard input                                   # the same in every language
-        printf:                                                 # long form
-          name: {es: Salida con formato, en: Formatted output}
-          synonyms: {es: [imprimir], en: [print]}
-          weight: 2
-      topics:
-        files:
-          concepts:
-            fopen:                                              # named by its code
-  relations:
-    - {from: printf, type: depends_on, to: data_type}
+        stdin: {es: Entrada estándar, en: Standard input}     # short form
+        file: {es: Archivo, en: File}
+        cursor: Cursor                              # the same in every language
+loops:
+  name: {es: Ciclos, en: Loops}
+  concepts:
+    loop: {es: Ciclo, en: Loop}
+    counter_loop:                                   # long form
+      name: {es: Ciclo controlado por contador, en: Counter-controlled loop}
+      synonyms: {en: [for loop]}
+      is_a: [loop]
+      weight: 2
+    collection_loop:
+      name: {es: Ciclo controlado por colección, en: Collection-controlled loop}
+      is_a: [loop]
 ----
 
-The judge reads the map with a limit of 1000 concepts, 200 topics, 8 levels of topics inside topics, and the limits above, and skips what is not valid with a warning for the professor, which the problems of the course show: an unknown field, a value of another type, an invalid or repeated code, a relation with an unknown type or concept, or a cycle (whose relations stay). The schema rejects the same mistakes, and also the fields of the long form mixed with languages, e.g. `{name: Loop, es: Ciclo}`.
+The judge reads the map with a limit of 1000 concepts, 200 topics, 8 levels of topics inside topics, and the limits above, and skips what is not valid with a warning for the professor, which the problems of the course show: an unknown field, a value of another type, an invalid or repeated code, a relation with an unknown concept, or a cycle (whose relations stay). The schema rejects the same mistakes, but for the ones that need the whole map or the ones of other courses (repeated and unknown concepts, and cycles), and also the fields of the long form mixed with languages, e.g. `{name: Loop, es: Ciclo}`.
+
+[[cited_concepts]]
+==== Concepts that a material cites
+
+Problems and pages cite in `concepts` only the concepts that they practice or teach, each one with its most specific code: a problem about loops with a counter cites `counter_loop`, and not `loop` too, since `is_a` tells it. Do not cite what students need to know before, such as `variable` in every problem: `depends_on` tells it once, in the map. So the search of a concept finds the materials to practice it, and not half of the course.
+
+[[requisites]]
+==== Concepts of other courses
+
+A course that requires others (`prerequisites`, `corequisites`) knows their concepts, and also the ones of the courses that these require ({issues}/227[#227]). For example, _Programación II_, which requires the course of the map above:
+
+[source,yaml]
+----
+# courses/progra2.yaml
+type: course
+name: CI0113
+title: Programación II
+locales: [es, en]
+prerequisites: [progra1]        # its key in vygoj.yaml
+reassess_weight: 0.5            # weight of the concepts of progra1 that it reassesses
+concept_map:
+  include: courses/progra2-concepts.yaml
+contents:
+  - {type: problem, folder: average, concepts: [counter_loop, iterator]}
+----
+
+[source,yaml]
+----
+# courses/progra2-concepts.yaml
+input_output:
+  name: {es: Entrada y salida de datos, en: Data input/output}
+  reassess:
+    - file
+    - cursor: {weight: 0.25}
+  concepts:
+    unsigned_integer: {es: Entero sin signo, en: Unsigned integer}
+flow_control:
+  name: {es: Control de flujo, en: Flow control}
+  reassess:
+    - counter_loop
+    - collection_loop: {depends_on: [iterator]}
+generics:
+  name: {es: Programación genérica, en: Generic programming}
+  concepts:
+    iterator: {es: Iterador, en: Iterator}
+----
+
+* The problems and pages of the course cite the concepts of the courses that it requires as its own ones, without defining them again, and its concepts relate to them.
+* The course assesses only the concepts that it defines, and the ones that its topics have in `reassess`, a list of codes: students are asked about them again, in the topic of this course, and their values count in its grade, apart from the ones of the other course. In the example, `stdin` and `loop` are known, but not assessed.
+* The weight of a reassessed concept is its own `weight`, or else the `reassess_weight` of the course, or else 1. The weight that it has in the other course does not count, since each course decides what matters in it. With 0, the concept is assessed and shown, but does not count in the grade, e.g. for a diagnosis at the beginning of the course.
+* An item of `reassess` with fields is an object with only the code of the concept, whose value may have `weight`, `depends_on`, `is_a`, `notes`, and `todo`. In YAML, write them between braces (`- cursor: {weight: 0.25}`), or in the lines below with two more levels of indentation than the dash. Its name, definition, and synonyms are the ones of the course that defines it. Its relations are added to the ones that it has there, but only for this course and the ones that require it: in the example, `collection_loop` depends on `iterator` only from _Programación II_ on.
+* Define each concept in only one course, the first one that teaches it. If a course and one that it requires define the same code, the course uses its own concept, with a warning.
+
+A course requires up to 32 courses, directly or through others, and it reassesses and defines up to 1000 concepts. The judge skips with a warning the concepts of `reassess` that no required course defines, and the ones that the course defines itself or reassesses twice. The schema checks only their form, because it does not know the other files.
 
 [[editors]]
 == Validation in editors
@@ -260,7 +327,7 @@ Editors that understand JSON Schema validate and complete the files while they a
 
 A single file can name its schema in its first line instead: `# yaml-language-server: $schema=https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/problem.schema.json`.
 
-The catalog has the names of the configuration files of problems, and the included files of courses may have any name, so a catalog in YAML and the included files name their schema in their first line, which wins over the settings:
+The catalog has the names of the configuration files of problems, and the included files of courses and concept maps may have any name, so a catalog in YAML and the included files name their schema in their first line, which wins over the settings:
 
 [source,yaml]
 ----
@@ -274,16 +341,26 @@ progra1:
 # yaml-language-server: $schema=https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/course.schema.json
 type: course
 name: CI0112
+concept_map:
+  include: courses/progra1-concepts.yaml
 ----
 
-A file in JSON cannot name its schema in it: a `$schema` key would be one more course in a catalog, and an unknown field in a course. So a catalog in JSON needs a name that no problem uses, e.g. `vygoj.json` with problems in `info.json`, and an entry of `json.schemas` with `catalog.schema.json` for that name (`"fileMatch": ["**/vygoj.json"]`), and so do the included files in JSON with `course.schema.json`, e.g. in a folder of their own (`"fileMatch": ["**/courses/*.json"]`).
+[source,yaml]
+----
+# yaml-language-server: $schema=https://raw.githubusercontent.com/citic/vygoj/main/tools/schemas/concepts.schema.json
+loops:
+  concepts:
+    loop: {es: Ciclo, en: Loop}
+----
+
+A file in JSON cannot name its schema in it: a `$schema` key would be one more course in a catalog, and an unknown field in a course, or a topic in a concept map. So a catalog in JSON needs a name that no problem uses, e.g. `vygoj.json` with problems in `info.json`, and an entry of `json.schemas` with `catalog.schema.json` for that name (`"fileMatch": ["**/vygoj.json"]`), and so do the included files in JSON with `course.schema.json`, e.g. in a folder of their own (`"fileMatch": ["**/courses/*.json"]`), and the concept maps in JSON with `concepts.schema.json`, e.g. with names that the ones of the courses do not match (`"fileMatch": ["**/concepts/*.json"]`).
 
 [[validators]]
 == Validators
 
-Any validator of JSON Schema 2020-12 checks a whole repo, e.g. the package https://pypi.org/project/jsonschema/[jsonschema] of Python: the catalog with `catalog.schema.json`, its included files with `course.schema.json`, and the configuration file of each problem with `problem.schema.json`. To read YAML as the judge does, a validator reads dates and numbers with leading zeros as texts (see `_SafeYamlLoader` in `frontend/src/config_file.py`).
+Any validator of JSON Schema 2020-12 checks a whole repo, e.g. the package https://pypi.org/project/jsonschema/[jsonschema] of Python: the catalog with `catalog.schema.json`, its included files with `course.schema.json`, the files of the concept maps with `concepts.schema.json`, and the configuration file of each problem with `problem.schema.json`. To read YAML as the judge does, a validator reads dates and numbers with leading zeros as texts (see `_SafeYamlLoader` in `frontend/src/config_file.py`).
 
-The schema of the catalog refers to the one of courses, and both to the one of problems, by URLs relative to their `$id`. A validator that does not download them needs the three files, e.g. in a `referencing.Registry` of Python with each schema under its `$id`, as `frontend/tests/test_schemas.py` does.
+The schema of the catalog refers to the one of courses, which refers to the ones of concept maps and problems, by URLs relative to their `$id`. A validator that does not download them needs the four files, e.g. in a `referencing.Registry` of Python with each schema under its `$id`, as `frontend/tests/test_schemas.py` does.
 
 [[development]]
 == Development
@@ -291,6 +368,6 @@ The schema of the catalog refers to the one of courses, and both to the one of p
 The judge does not read the schemas, nor depends on `jsonschema`: `frontend/src/problems/problem_config.py` checks each field of a configuration file on its own, and skips only the wrong ones with a warning, so a mistake never breaks a problem, and `parse_courses()` of `frontend/src/courses/repo_course.py` skips only the courses of the catalog that are not valid. The schemas repeat its rules, so a change of the fields of the judge changes them too:
 
 * A new field, or a new option of a field, goes to `problem.schema.json` in the same change, with a description, and to the table of <<problem>> with its status. The description of a pending field that the judge ignores starts with `Pending (` and its issues, and the one of an ignored or unknown field with `Metadata:`. When the judge uses a field, its description loses that start, and its status becomes supported.
-* A new field of the entries of the catalog goes to `course.schema.json` and to the table of <<catalog>>, and a change of its includes to `catalog.schema.json`. A new field that courses and sections set for their problems (`vyg.INHERITED_FIELDS`) goes to `problem_fields` of `course.schema.json`, which refers to its definition in `problem.schema.json`.
-* `frontend/tests/test_schemas.py` (`make test-quick` in `frontend/`, with `jsonschema` and `referencing` in its `TEST_DEPS`) checks that the schema of problems has the fields of the judge (`PROBLEM_FIELDS` and `TEST_FIELDS`) and no other besides the metadata and the pending fields, their options, the bounds of the points (`vyg.MAX_POINTS`), the languages of VygOJ, and the tools of the backend; that the schema of courses has the fields that problems take (`vyg.INHERITED_FIELDS` and `vyg.INHERITED_TEST_FIELDS`) and the names of the judge (`NAME_PATTERN`); that the schema of the concept map has the fields, relations, and limits of `frontend/src/courses/concept_map.py`; that the judge accepts every path of an include that the schema of the catalog accepts (`include_path()`); that every `$ref` resolves; and that the schemas accept and reject a few examples, and the judge takes the valid courses without warnings.
+* A new field of the entries of the catalog goes to `course.schema.json` and to the table of <<catalog>>, a change of its includes to `catalog.schema.json` and to `included_file` of `course.schema.json`, and one of the concept maps to `concepts.schema.json` and to <<concept_map>>. A new field that courses and sections set for their problems (`vyg.INHERITED_FIELDS`) goes to `problem_fields` of `course.schema.json`, which refers to its definition in `problem.schema.json`.
+* `frontend/tests/test_schemas.py` (`make test-quick` in `frontend/`, with `jsonschema` and `referencing` in its `TEST_DEPS`) checks that the schema of problems has the fields of the judge (`PROBLEM_FIELDS` and `TEST_FIELDS`) and no other besides the metadata and the pending fields, their options, the bounds of the points (`vyg.MAX_POINTS`), the languages of VygOJ, and the tools of the backend; that the schema of courses has the fields that problems take (`vyg.INHERITED_FIELDS` and `vyg.INHERITED_TEST_FIELDS`) and the names of the judge (`NAME_PATTERN`); that the schema of concept maps has the fields, relations, and limits of `frontend/src/courses/concept_map.py`, and refuses maps about which the judge warns; that the judge accepts every path of an include that the schemas accept (`include_path()`); that every `$ref` resolves; and that the schemas accept and reject a few examples, and the judge takes the valid courses without warnings.
 * Editors and validators read the schemas of the `main` branch by their URL (their `$id`), so a change reaches them when it is pushed to `main`.

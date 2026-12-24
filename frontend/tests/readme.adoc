@@ -178,13 +178,16 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The information of a problem for the side panel (#206): its facts and test cases escaped in the fragment, the shares of the bars, the column of descriptions only when a test case has one, invalid values skipped, who gets it, the `info` event, and the backend, which never gets it. The descriptions of test cases (#212): the ones of hidden test cases in the problem page, and the ones of the students, saved by a run that changes only them, which the backend never gets. It uses the helpers of runs of `test_problems.py`.
 
 | `test_course_includes.py`
-| Courses in files of their own that the catalog includes (#222): JSON and YAML, paths relative to the root of the repo, the includes that cannot be used and their errors, the limits of the files, and the pages of an included course. The errors that a pull reports are in `test_repos.py`.
+| Courses in files of their own that the catalog includes (#222): JSON and YAML, paths relative to the root of the repo, the includes that cannot be used and their errors, the limits of the files, and the pages of an included course; and the concept maps in files of their own (#227), which leave their course without a map, with a warning, when they cannot be used, and count in the same limits. The errors that a pull reports are in `test_repos.py`.
 
 | `test_problem_defaults.py`
 | The fields that a course and its sections set in the catalog for the problems inside them (#220): their precedence, lists replaced whole, the default test case merged field by field, invalid values skipped with warnings for the professor only, inherited values of the test cases of students adjusted without warnings, the problem that the backend receives, the points of the course page, and the weights of the problems and pages, the invalid ones skipped with a warning. It uses the helpers of `test_problems.py` and `test_courses.py`.
 
 | `test_concept_map.py`
 | The concept map of a course in the catalog (#228): its tree of topics, the forms of its concepts, names in the language of the user, the parts that are not valid skipped with a warning, cycles of relations, and its limits; and the concepts of problems and pages, joined from their entry and their files and checked against the map, the warnings in their pages for the professor only, and their names in the information panel; the locales of a course: the invalid ones ignored with a warning, the texts of the map in its main locale when they lack the language of the user, the ones in other languages ignored, and its main locale in the `lang` attribute of its titles and statements. The tests of pages need Asciidoctor.
+
+| `test_concept_requisites.py`
+| The concepts of the courses that a course requires (#227): the known concepts, which its materials cite without warnings, and the ones that it assesses, its own ones and the ones of `reassess`, with their weights and their invalid items; the relations and cycles between maps; the prerequisites and corequisites through other courses, mutual, unknown, and too many; the concepts defined twice; the map of only one course; and the pages of a problem, a section, and a course. Its courses are the example of `tools/schemas/readme.adoc`. It uses the helpers of `test_courses.py` and `test_page_changes.py`.
 
 | `test_material_concepts.py`
 | The concepts of the problems and pages of a course in its pages (#207): read with their points, without loading the problems; the Concepts column of the contents, with the names in the language of the user, the marks and warnings of the ones that the map lacks only for the professor of the course, no column without concepts, and the ones of drafts hidden from students; the search of the URL, escaped and bounded; the links of the information panel, with the same marks and warnings; and the problems and pages that cover each concept in the page of a section, with the version of the section. It uses the helpers of `test_concept_map.py` and `test_courses.py`.
@@ -250,7 +253,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `static/js/vyg.js` mirrors the shared model, every language of VygOJ is supported, and the catalogs of translations have every text of the interface with its placeholders.
 
 | `test_schemas.py`
-| The schemas of `tools/schemas/` agree with the judge (#221): the fields of problems and of their test cases, the fields that courses, sections, and the entries of problems set for their problems, the names of materials, the paths of included files, and the fields and limits of concept maps. Their references resolve, and they accept and reject examples of problems, courses, and catalogs; the judge takes the valid courses without warnings.
+| The schemas of `tools/schemas/` agree with the judge (#221): the fields of problems and of their test cases, the fields that courses, sections, and the entries of problems set for their problems, the names of materials, the paths of included files, and the fields and limits of concept maps. Their references resolve, and they accept and reject examples of problems, courses, concept maps, and catalogs; the judge takes the valid courses and maps without warnings.
 |===
 
 The tests of the client are in `browser/` (<<browser>>):

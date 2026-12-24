@@ -81,7 +81,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     problems of a course"), and joins the `media_url` of each entry to the one of its parent
     (`check_media_url()`). A change of the fields of the catalog changes
     `tools/schemas/course.schema.json` too, and one of its includes
-    `tools/schemas/catalog.schema.json` (`tests/test_schemas.py`).
+    `tools/schemas/catalog.schema.json` (`tests/test_schemas.py`). It reads the concept maps of
+    all the courses (`parse_course()`), and then links only the one of the course that a page
+    loads (`linked`) with the ones of the courses that it requires (`find_requisites()`,
+    `link_concept_map()`); a pull links none, since the linked maps of a catalog with thousands of
+    courses would take gigabytes.
   - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
     duration, weeks, optional year, term, dates, the academic unit that offers it (`unit_id`),
     campus and its code, number, modality, enrollment methods and password hash, cost, the commit
@@ -318,14 +322,18 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`component_weights()`), `grade_summary()`, the grade for the pages, with the names of the
     components of tasks, and `average_summary()`, the average of the ones of several students,
     without the ones who attempted nothing.
-  - `concept_map.py`: `read_concept_map()`, the concept map of a course (`concept_map` of its entry
-    in the catalog, #228): a `ConceptMap` with its tree of `Topic`, its `Concept` by code, and its
-    relations (`is_a`, `depends_on`), bounded and checked (cycles too), its texts in the locales of
-    the course (`in_locales()`), shown in the language of the user or else in its main locale
-    (`text()`), whose warnings `parse_courses()` keeps in the course, in the `concept_map` of the
-    `vyg.Course`; and the concepts of problems and pages, the ones of their entry joined with the
-    ones of their file (`join_concepts()`, warned when the map lacks them, with the most similar
-    one, `similar()`) (see "Concept maps" in `design/readme.adoc`).
+  - `concept_map.py`: `load_concept_map()`, the concept map of a course (`concept_map` of its entry
+    in the catalog, #228): a `ConceptMap`, which `MapReader` reads, with its tree of `Topic`, its
+    `Concept` by code, and its relations (`is_a`, `depends_on`), bounded and checked (cycles too),
+    its texts in the locales of the course (`in_locales()`), shown in the language of the user or
+    else in its main locale (`text()`), whose warnings `parse_courses()` keeps in the course, in
+    the `concept_map` of the `vyg.Course`; `ConceptMap.link()`, which completes it with the maps
+    of the courses that it requires (#227): `concepts` has only the ones that the course assesses,
+    the ones that it defines and the ones that its topics reassess, and `known` also the other
+    ones of those courses, which its materials may cite; and the concepts of problems and pages,
+    the ones of their entry joined with the ones of their file (`join_concepts()`, warned when they are not known, with the most similar
+    one, `similar()`) (see "Concept maps" in `design/readme.adoc`). A change of its fields
+    changes `tools/schemas/concepts.schema.json` too (`tests/test_schemas.py`).
   - `material_concepts.py`: the concepts of the problems and pages as the pages show them (#207):
     `concept_view()`, their name and synonyms in the language of the user, and the search of the
     contents of the course by them (`concept_query()`, `?q=concept:<code>`); `contents_concepts()`,
@@ -336,7 +344,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     courses, which may include the file of each course (`{"include": "courses/progra1.yaml"}`,
     paths relative to the root, one level, `MAX_INCLUDES` files and `MAX_SIZE` bytes in all); the
     includes that cannot be used leave out their courses, and their errors go to the pull job
-    (`include_errors`).
+    (`include_errors`). A course may include the file of its concept map, in the same limits
+    (`include_concept_maps()`), and one that cannot be used leaves the course without its map,
+    with a warning.
   - `material_points.py`: the points and weights of the problems and pages of each version of a
     course (`course_values()`, kept while the cache of courses keeps the version): the weight of the
     catalog or of the configuration file of the problem, or else its points (`material_value()`),

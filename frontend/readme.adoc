@@ -592,35 +592,52 @@ progra2:
 
 `courses/progra1.yaml` has the course as it would be under its key (`type: course`, `name`, `contents`...), and every path in it, as `folder` or `image`, is relative to the root of the repository, not to the folder of the file. Included files are real files of the repository, not symbolic links, and cannot include others. A configuration file includes up to 64 files, of up to 1 MiB together with it. A course whose file cannot be included is skipped, and the messages of the pull tell why.
 
-A course may have a concept map in its entry, `concept_map`: the concepts that its students learn, ordered in topics, which may have topics inside them, and the relations between the concepts. Problems and pages cite the concepts that they practice or teach by their code, in `concepts`, and the contents of the course and the information panel of a problem show their names in the language of the user (<<course_contents>>). The professor of a section assesses the concepts of each student in the page of the student (see the sections of a course below). The entry tells the natural languages of the texts of the course in `locales`, the main one first (the programming languages of its problems are `languages`). For example:
+A course may have a concept map in its entry, `concept_map`: the concepts that its students learn, ordered in topics, which may have topics inside them, and the relations between the concepts. The map may be in a file of its own too, `concept_map: {include: courses/progra1-concepts.yaml}`, with the rules of the files of courses; if it cannot be included, the course works without its map, and its problems tell the professor why. Problems and pages cite the concepts that they practice or teach by their code, in `concepts`, and the contents of the course and the information panel of a problem show their names in the language of the user (<<course_contents>>). The professor of a section assesses the concepts of each student in the page of the student (see the sections of a course below). The entry tells the natural languages of the texts of the course in `locales`, the main one first (the programming languages of its problems are `languages`). For example:
 
 [source,yaml]
 ----
 locales: [es, en]                    # Spanish first, then English
 concept_map:
-  topics:
-    data_io:
-      name: {es: Datos y entrada/salida, en: Data and input/output}
-      concepts:
-        variable: Variable                                   # the same in every language
-        stream: {es: Flujo, en: Stream}                      # one name per language
-        stdin: {es: Entrada estándar, en: Standard input}
-        printf:
-          name: {es: Salida con formato, en: Formatted output}
-          synonyms: {es: [imprimir], en: [print]}
-          weight: 2                  # in the grade of the concepts, 1 by default
-      topics:
-        files:                       # a topic inside data_io
-          concepts:
-            fopen: {es: Abrir un archivo, en: Open a file}
-  relations:
-    - {from: printf, type: depends_on, to: variable}    # printf needs variable first
-    - {from: stdin, type: is_a, to: stream}            # stdin is a kind of stream
+  data_io:                           # a topic
+    name: {es: Datos y entrada/salida, en: Data and input/output}
+    concepts:
+      variable: Variable                                   # the same in every language
+      stream: {es: Flujo, en: Stream}                      # one name per language
+      stdin:
+        name: {es: Entrada estándar, en: Standard input}
+        is_a: [stream]               # stdin is a kind of stream
+      printf:
+        name: {es: Salida con formato, en: Formatted output}
+        synonyms: {es: [imprimir], en: [print]}
+        depends_on: [variable]       # printf needs variable first
+        weight: 2                    # in the grade of the concepts, 1 by default
+    topics:
+      files:                         # a topic inside data_io
+        concepts:
+          fopen: {es: Abrir un archivo, en: Open a file}
 contents:
   - {type: problem, folder: hello, concepts: [printf]}
 ----
 
-Topics only order the concepts, and the professor assesses the concepts. Codes are written as the names of problems, and a concept is in one topic. A concept is its name, the same in every language or one per language, or an object with its `name`, `definition`, `synonyms`, and `weight`; users see the name in their language, or else the one of the main locale of the course (English in a course without `locales`). The texts of the map are in the locales of the course: the ones in other languages are left out. The pages of the course tell browsers and screen readers that their titles and statements are in its main locale. A map has up to 1000 concepts and 200 topics. The problem pages tell the professor the mistakes of the map, such as a concept in two topics, a misspelled field, a text in a language that is not a locale, a relation with a concept that the map does not have, or relations that go in a circle, and the course keeps working without the wrong parts. They also tell the concepts of problems and pages that the map does not have, with the most similar code of the map. link:../tools/schemas/readme.adoc#concept_map[The readme of the schemas] has every field.
+Topics only order the concepts, and the professor assesses the concepts. Codes are written as the names of problems, and a concept is in one topic. A concept is its name, the same in every language or one per language, or an object with its `name`, `definition`, `synonyms`, `weight`, and relations (`is_a` and `depends_on`, lists of codes); users see the name in their language, or else the one of the main locale of the course (English in a course without `locales`). The texts of the map are in the locales of the course: the ones in other languages are left out. The pages of the course tell browsers and screen readers that their titles and statements are in its main locale. A map has up to 1000 concepts and 200 topics. The problem pages tell the professor the mistakes of the map, such as a concept in two topics, a misspelled field, a text in a language that is not a locale, a relation with a concept that the map does not have, or relations that go in a circle, and the course keeps working without the wrong parts. They also tell the concepts of problems and pages that the map does not have, with the most similar code of the map. link:../tools/schemas/readme.adoc#concept_map[The readme of the schemas] has every field.
+
+A course may require others of the same repository: `prerequisites` has the ones that students pass before it, and `corequisites` the ones that they may take with it, by their keys in the configuration file of the root. The problems and pages of the course cite the concepts of those courses without defining them again, and also the ones of the courses that these require. The course assesses again only the ones that its topics list in `reassess`, with the weight that they set, or else the `reassess_weight` of the course (1 by default), beside its own concepts. For example, in the course `progra2`, which requires `progra1`:
+
+[source,yaml]
+----
+prerequisites: [progra1]
+reassess_weight: 0.5                 # each concept of progra1 weighs half of a new one
+concept_map:
+  flow_control:
+    name: {es: Control de flujo, en: Flow control}
+    reassess:                        # concepts that progra1 defines
+      - counter_loop
+      - collection_loop: {weight: 0.25, depends_on: [iterator]}
+    concepts:                        # new concepts
+      iterator: {es: Iterador, en: Iterator}
+----
+
+A weight of 0 assesses a concept without counting it in the grade, e.g. for a diagnosis. The values that a student got in the other course stay in it: the assessments of each course start empty. The judge does not check whether students passed the courses that a course requires. link:../tools/schemas/readme.adoc#requisites[The readme of the schemas] has the rules.
 
 In the _Professor repositories_ tab of the _Repositories_ section of the home page (beside the _Student repository_ tab, below the SSH key), professors add the SSH address of each repository (e.g. `git@github.com:ann/courses.git`), and give read access to the SSH key that the section shows. _Clone_ copies the repository to VygOJ, and _Pull_ brings its changes later; both convert the pages of its courses written in AsciiDoc, so students do not wait for them, and a page that did not change is not converted again. The messages of the section tell the courses found, or what is wrong. A repository cannot be named `student_repo`, `ssh`, `jobs`, or `cache`, which are other folders of the professor in VygOJ.
 
