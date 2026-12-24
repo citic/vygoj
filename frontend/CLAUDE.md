@@ -87,7 +87,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     campus and its code, number, modality, enrollment methods and password hash, cost, the commit
     that it shows, and its assessment scheme, a new one with the defaults for each new section),
     `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
-    solutions of its students, and `Enrollment` (`enrollments`: one section per course and user).
+    solutions of its students, `with_section()`, the URL of a course, problem, or page that keeps
+    the section that its professor chose (`CourseController.chosen_section()`): use it, also in
+    the templates, for the links between a course and its materials, and `Enrollment` (`enrollments`: one section per course and user).
   - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: an optional name,
     unique without regard to case, a description, whether it is `nested`, the section that owns
     it, the only one that changes it, and the lock minutes of the assessments of concepts), which

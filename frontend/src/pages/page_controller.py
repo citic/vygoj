@@ -14,6 +14,7 @@ from content.document import CONTENT_SCRIPTS
 from content.material_warnings import warning_text, warning_texts
 from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
+from courses.course_section import with_section
 from courses.material_access import Attempt, MaterialAccess
 from db import db
 from pages.answer import Answer
@@ -43,14 +44,18 @@ class PageController:
         access = MaterialAccess.of_user(page, review)
         questions = page_questions(page, section_code, student, access.read_only())
         previous, following = CourseController.neighbors(page, section_code, access.unopened())
+        chosen = None if review else CourseController.chosen_section(course_name, section_code)
         owner = bool(review) or CourseController.is_owner(course_name)
         return flask.render_template('page.html', it={
             'title': page.title or page.content_title or page.name,
             'user': flask.session.get('user'),
             'breadcrumbs': review.breadcrumbs(page) if review else [
-                { 'href': page.get_course().build_url(), 'text': course_name },
-                { 'href': PageLoader.page_url(page), 'text': page.name },
+                { 'href': with_section(page.get_course().build_url(), chosen),
+                    'text': course_name },
+                { 'href': with_section(PageLoader.page_url(page), chosen), 'text': page.name },
             ],
+            # The section that the professor chose in the course page, where the links go back
+            'chosen_section': chosen,
             'page': page,
             'review': review,
             # When the page opens and closes for the students of the section, or None

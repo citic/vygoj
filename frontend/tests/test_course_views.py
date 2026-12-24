@@ -2,7 +2,10 @@
 students, the page of the course (course.html), and the one of the professor, the page of a section
 (section.html), whose header has the average of the grades of its students
 (src/courses/section_average.py). The header is in templates/course_header.html """
+import html
+import json
 import re
+from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 import sqlalchemy
@@ -199,6 +202,67 @@ def test_views_in_spanish(client, professor, course_repo):
         == ('Vista de estudiante • Grupo 001', 'Cambiar a vista docente')
     assert view(client.get(f'/section/{section_id}', headers=headers))[:2] \
         == ('Vista docente • Grupo 001', 'Cambiar a vista de estudiante')
+
+def hrefs(response, path: str) -> set:
+    """ Return the links of the page whose path starts with the given one, unescaped """
+    return { html.unescape(url) for url in re.findall(r'(?:href|data-panel-url)="?([^" >]*)',
+        response.text) if url.startswith(path) }
+
+def test_links_keep_the_chosen_section(client, professor, admin, course_repo):
+    """ The problems and pages opened from a section come back to it: the breadcrumbs, Return to
+    the course, the materials before and after them, and their concepts. The ones opened from the
+    course without section come back to it """
+    course_repo.commit({ 'intro/echo/vygoj.json': json.dumps({ 'concepts': ['output'] }) })
+    section_id = support.add_section(app)
+    course, materials = f'/course/{COURSE}', ('/problem/', '/page/')
+    for user in (professor, admin):
+        client.login(user)
+        for query in (f'?section={section_id}', ''):
+            end = query.replace('?', '&')
+            response = check_page(client, f'{course}{query}')
+            assert { f'/problem/{COURSE}/{name}{query}' for name in ('sum', 'echo', 'picture') } \
+                | { f'/page/{COURSE}/cursors{query}', f'/problem/{COURSE}/echo/info{query}' } \
+                <= hrefs(response, materials)
+            response = check_page(client, f'/problem/{COURSE}/echo{query}')
+            assert hrefs(response, f'{course}') == { f'{course}{query}', f'{course}{query}#echo' }
+            assert hrefs(response, materials) == { f'/problem/{COURSE}/{name}{query}'
+                for name in ('sum', 'echo', 'picture', 'echo/info') }
+            response = client.get(f'/problem/{COURSE}/echo/info{query}')
+            link, = hrefs(response, course)
+            assert dict(parse_qsl(urlsplit(link).query)) == { 'q': 'concept:output',
+                **dict(parse_qsl(end)) }
+            response = check_page(client, f'/page/{COURSE}/cursors{query}')
+            assert hrefs(response, course) == { f'{course}{query}', f'{course}{query}#cursors' }
+            assert f'/problem/{COURSE}/picture{query}' in hrefs(response, materials)
+        client.logout()
+
+def test_sections_that_the_links_ignore(client, professor, student, course_repo):
+    """ The links do not keep a section that the course does not have, nor the one that a student
+    writes in the URL """
+    assert course_repo
+    section_id, other = support.add_section(app), support.add_section(app, **FUTURE)
+    support.enroll(app, student, section_id)
+    course = f'/course/{COURSE}'
+    client.login(professor)
+    for value in ('999', '0', '-1', 'x', '99999999999999999999', '', '"><b>'):
+        response = client.get(f'/problem/{COURSE}/sum', query_string={ 'section': value })
+        assert response.status_code == 200
+        assert hrefs(response, course) == { course, f'{course}#sum' }, value
+    with app.app_context():
+        # The section of another course of the same professor
+        section = db.session.get(CourseSection, other)
+        foreign = RepoCourse(name='CI9999', repo_id=section.course.repo_id,
+            commit=section.course.commit)
+        db.session.add(foreign)
+        db.session.flush()
+        section.course_id = foreign.id
+        db.session.commit()
+    response = client.get(f'/problem/{COURSE}/sum?section={other}')
+    assert hrefs(response, course) == { course, f'{course}#sum' }
+    client.logout()
+    client.login(student)
+    for url in (f'/problem/{COURSE}/sum', f'/page/{COURSE}/cursors', course):
+        assert 'section=' not in ''.join(hrefs(client.get(f'{url}?section={section_id}'), '/')), url
 
 def test_who_switches_the_view(client, professor, admin, student, course_repo):
     """ Only the professor of a course with sections has the button: its students, the

@@ -22,7 +22,7 @@
 {%- set cited = it.material_concepts.get(name) %}
               <td class="concepts">
 {%- if cited %}
-{{- macros.cited_concepts(cited, it.course.name) }}
+{{- macros.cited_concepts(cited, it.course.name, it.chosen_section) }}
 {%- endif -%}
               </td>
 {%- endif %}
@@ -101,9 +101,9 @@
       {%- if item.type in ['problem', 'page'] and it.hide_drafts and it.dates.access(item) == 'none' -%}
                 <span class="unopened" title="{{ _('The deadline has passed.') if it.dates.shown(item).state == 'closed' else _('It has not opened yet.') }}">{{ label }}</span>
       {%- elif item.type in ['problem', 'page'] -%}
-                <a href="{{ item.build_url() }}">{{ label }}</a>
+                <a href="{{ with_section(item.build_url(), it.chosen_section) }}">{{ label }}</a>
         {%- if item.type == 'problem' %}
-                <button type="button" class="small quiet neutral material-symbols-outlined material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.course.name, problem_name=item.name) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Information') }}" aria-label="{{ _('Information of %(problem)s', problem=label) }}" hidden>info</button>
+                <button type="button" class="small quiet neutral material-symbols-outlined material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.course.name, problem_name=item.name, section=it.chosen_section.id if it.chosen_section else none) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Information') }}" aria-label="{{ _('Information of %(problem)s', problem=label) }}" hidden>info</button>
           {%- if draft %}
                 <small class="draft" title="{{ _('The students of the sections do not see this problem') }}">{{ _('Draft') }}</small>
           {%- endif %}

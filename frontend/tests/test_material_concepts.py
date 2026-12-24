@@ -190,8 +190,9 @@ def test_marks_of_the_information_panel(client, student, admin, professor, cours
 
 def test_contents_of_each_concept_of_a_section(client, professor, course_repo):
     """ The table of the concepts of a section has the problems that cite each concept of the map,
-    in the order and with the numbers of the course page, their URLs, and which ones are drafts,
-    in the version of the course that the section shows. The concepts out of the map have no row """
+    in the order and with the numbers of the course page, their URLs, whose links come back to the
+    section, and which ones are drafts, in the version of the course that the section shows. The
+    concepts out of the map have no row """
     course_repo.commit({
         'intro/picture/vygoj.json': json.dumps({ 'concepts': ['output', 'mutex'] }),
         'intro/sum/vygoj.json': json.dumps({ 'concepts': ['output', 'addition'] }),
@@ -204,13 +205,14 @@ def test_contents_of_each_concept_of_a_section(client, professor, course_repo):
     assert { row['code']: row.get('materials') for row in progress['contents'] } == {
         'basics': None, 'addition': ['sum', 'echo'], 'output': ['sum', 'picture'], 'files': None,
         'cursor': [] }
+    query = f'?section={section_id}'
     assert progress['materials'] == {
-        'sum': { 'number': '1.1', 'title': 'Sum of two numbers', 'url': '/problem/CI0112/sum',
-            'draft': False },
-        'echo': { 'number': '1.2', 'title': 'Echo', 'url': '/problem/CI0112/echo',
+        'sum': { 'number': '1.1', 'title': 'Sum of two numbers',
+            'url': f'/problem/CI0112/sum{query}', 'draft': False },
+        'echo': { 'number': '1.2', 'title': 'Echo', 'url': f'/problem/CI0112/echo{query}',
             'draft': True },
-        'picture': { 'number': '1.3', 'title': 'Picture', 'url': '/problem/CI0112/picture',
-            'draft': False } }
+        'picture': { 'number': '1.3', 'title': 'Picture',
+            'url': f'/problem/CI0112/picture{query}', 'draft': False } }
 
 @needs_asciidoctor
 def test_pages_that_cover_a_concept(client, professor, course_repo):
@@ -222,4 +224,4 @@ def test_pages_that_cover_a_concept(client, professor, course_repo):
     materials = { row['code']: row['materials'] for row in progress['contents']
         if row['type'] == 'concept' }
     assert materials['stdout'] == ['sum', 'cursors'] and materials['printf'] == ['sum']
-    assert progress['materials']['cursors']['url'] == '/page/CI0112/cursors'
+    assert progress['materials']['cursors']['url'] == f'/page/CI0112/cursors?section={section_id}'

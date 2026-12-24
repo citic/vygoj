@@ -321,6 +321,12 @@ def section_labels(sections: list) -> dict:
     return { section.id: section.padded_number() if counts[section.number] == 1
         else section_code(section) for section in sections }
 
+def with_section(url: str, section: CourseSection | None) -> str:
+    """ Return the URL of a course, or of a problem or page of it, with the section that its
+    professor or an administrator chose in the course page (CourseController.chosen_section()), so
+    the links of the problem or page come back to it, or the same URL without section """
+    return f'{url}?section={section.id}' if section else url
+
 def taken_numbers(section: CourseSection, numbers: list) -> list:
     """ Return the numbers of the given ones that other sections of the course of the section have
     in its year, term, and campus code, which would give them the same code """

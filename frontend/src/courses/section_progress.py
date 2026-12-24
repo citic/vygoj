@@ -22,9 +22,9 @@ from courses.concept_assessment import ConceptAssessment
 from courses.concept_map import ConceptMap, Topic
 from courses.course_contents import MATERIAL_TYPES, list_materials
 from courses.course_controller import CourseController
-from courses.course_section import CourseSection, Enrollment, section_code
+from courses.course_section import CourseSection, Enrollment, section_code, with_section
 from courses.material_points import concepts_of, drafts_of
-from courses.rubric import Rubric, concepts_rubric
+from courses.rubric import concepts_rubric
 from courses.task_grade import TaskGrade
 from db import db
 from users import Progress, User
@@ -44,8 +44,7 @@ def section_progress(section: CourseSection) -> dict | None:
     return {
         'students': len(students),
         'exercises': exercise_progress(course, code, students),
-        'concepts': concept_progress(course, code, students,
-            concepts_rubric(section.assessment_scheme)),
+        'concepts': concept_progress(course, section, students),
         'others': task_progress(section.assessment_scheme, course.name, code, students),
     }
 
@@ -91,19 +90,21 @@ def graded_contents(contents: list, values: dict, prefix: str = '', level: int =
                 rows += [row, *inner]
     return rows
 
-def concept_progress(course, code: str, students: list, rubric: Rubric) -> dict | None:
-    """ Return the achievement of the students of the section of the given code in the concepts
-    of the map of the course, for the Concepts tab of its page: {contents: [...], materials: {...},
-    students: [...]} (concept_contents() with the materials that cite each concept, their
-    concept_materials(), and student_rows() with the achievement of the concepts that have values,
-    by their code, with two decimals, with the rubric of the concepts of the section), or None if
-    the map has no concepts """
+def concept_progress(course, section: CourseSection, students: list) -> dict | None:
+    """ Return the achievement of the students of the section in the concepts of the map of the
+    course, for the Concepts tab of its page: {contents: [...], materials: {...}, students: [...]}
+    (concept_contents() with the materials that cite each concept, their concept_materials(), and
+    student_rows() with the achievement of the concepts that have values, by their code, with two
+    decimals, with the rubric of the concepts of the section), or None if the map has no
+    concepts """
     concept_map = course.concept_map or ConceptMap()
     if not concept_map.concepts:
         return None
     cited = concepts_of(CourseController.material_values(course))
-    materials = concept_materials(course, cited)
-    records = ConceptAssessment.of_users(course.name, code, [user.id for user in students])
+    materials = concept_materials(course, section, cited)
+    rubric = concepts_rubric(section.assessment_scheme)
+    records = ConceptAssessment.of_users(course.name, section_code(section),
+        [user.id for user in students])
     grades = {}
     for user_id, concepts in records.items():
         achievements = { concept: record.achievement(rubric)
@@ -117,15 +118,16 @@ def concept_progress(course, code: str, students: list, rubric: Rubric) -> dict 
     return { 'contents': contents, 'materials': materials,
         'students': student_rows(students, grades) }
 
-def concept_materials(course, cited: dict) -> dict:
+def concept_materials(course, section: CourseSection, cited: dict) -> dict:
     """ Return the problems and pages of the course that cite some concept of its map, in the order
     of the course page, from the concepts that each one cites ({name: codes}), as {name: {number,
     title, url, draft}}: its number and title in the course page, the URL where its professor sees
-    it, and whether it is a draft, which does not cover its concepts yet, since the students do not
-    see it. Disabled ones are left out, as in the course page """
+    it, whose links come back to the course page of the section, and whether it is a draft, which
+    does not cover its concepts yet, since the students do not see it. Disabled ones are left out,
+    as in the course page """
     drafts = drafts_of(CourseController.material_values(course))
-    return { item.name: { 'number': number, 'title': content_title(item), 'url': item.build_url(),
-            'draft': item.name in drafts }
+    return { item.name: { 'number': number, 'title': content_title(item),
+            'url': with_section(item.build_url(), section), 'draft': item.name in drafts }
         for number, item in list_materials(course.contents)
         if any(code in course.concept_map.concepts for code in cited.get(item.name, ())) }
 

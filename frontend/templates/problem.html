@@ -20,7 +20,7 @@
             shows it), at the end of the line of the title of the statement (problems.css): outside
             its summary, which holds only the title, and its details, which hide all but the
             summary when they close #}
-        <button type="button" class="small quiet neutral material-symbols-outlined material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.problem.get_course().name, problem_name=it.problem.name) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Information') }}" aria-label="{{ _('Information of %(problem)s', problem=title) }}" hidden>info</button>
+        <button type="button" class="small quiet neutral material-symbols-outlined material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.problem.get_course().name, problem_name=it.problem.name, section=it.chosen_section.id if it.chosen_section else none) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Information') }}" aria-label="{{ _('Information of %(problem)s', problem=title) }}" hidden>info</button>
         {#- The title of the problem, or the one at the start of its statement, folds the statement #}
         <details class="description" open>
           <summary><h2{{ macros.content_lang(it.problem.get_course()) }}>{{ title }}</h2></summary>
@@ -281,7 +281,7 @@
           </details>
           <output id="test_verdict"></output>
         </section>
-{{- macros.material_links(it.problem, it.previous, it.next, it.review) }}
+{{- macros.material_links(it.problem, it.previous, it.next, it.review, it.chosen_section) }}
 {%- if it.user and not it.review %}
         {#- problem.js opens it when a link of the site would leave the page with unsaved changes:
             its buttons close it with their value (form method="dialog") #}

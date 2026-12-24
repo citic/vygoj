@@ -57,8 +57,8 @@ def notice(response) -> bool | None:
     return tag and 'hidden' not in tag[0]
 
 def linked(response, name: str) -> bool:
-    """ True if the page links the problem or page of the given name """
-    return bool(re.search(rf'href="?/(problem|page)/CI0112/{name}[" >]', response.text))
+    """ True if the page links the problem or page of the given name, also in a chosen section """
+    return bool(re.search(rf'href="?/(problem|page)/CI0112/{name}[" >?]', response.text))
 
 # Rules --------------------------------------------------------------------------------------------
 

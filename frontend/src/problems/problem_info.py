@@ -28,7 +28,9 @@ class ProblemInfoController:
         log_event('info', course=course_name, section_code=section_code, material=problem_name,
             type='problem')
         return flask.render_template('problem_info.html',
-            it=problem_info(problem, checked=CourseController.is_owner(course_name)))
+            it={ **problem_info(problem, checked=CourseController.is_owner(course_name)),
+                # The section that the links of the concepts keep
+                'chosen_section': CourseController.chosen_section(course_name, section_code) })
 
 def problem_info(problem: vyg.Problem, checked: bool) -> dict:
     """ Return the information of the problem for templates/problem_info.html: its title, its valid

@@ -19,7 +19,7 @@
 {%-   if it.concepts %}
     <dt>{{ _('Concepts') }}</dt>
     <dd class="concepts">
-{{- macros.cited_concepts(it.concepts, it.course_name) }}
+{{- macros.cited_concepts(it.concepts, it.course_name, it.chosen_section) }}
     </dd>
 {%-   endif %}
 {%-   if fields.creation_date %}

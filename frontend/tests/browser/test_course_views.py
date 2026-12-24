@@ -1,5 +1,8 @@
 """ The switch between the view of the students and the one of the professor in the header of a
 course (templates/course_header.html, #214), and the layout of that header in a browser """
+import json
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 
@@ -50,6 +53,31 @@ def test_choice_keeps_the_view(page: Page, professor, course_repo):
     choice.get_by_text('001').click()
     page.wait_for_url(f'**/course/CI0112?section={first}')
     expect(name).to_have_text('Student view • Section 001')
+
+def test_problems_return_to_the_section(page: Page, professor, course_repo):
+    """ The professor opens a problem from a section, goes to the next ones, and returns to the
+    section, at the row of the material, or to its contents about a concept """
+    course_repo.commit({ 'intro/echo/vygoj.json': json.dumps({ 'concepts': ['output'] }) })
+    section_id = support.add_section(app, **PAST)
+    log_in(page, professor)
+    page.goto(f'/course/CI0112?section={section_id}')
+    name, course = page.locator('.summary .view_name'), f'**/course/CI0112?section={section_id}'
+    page.click('.contents a[href^="/problem/CI0112/sum"]')
+    page.wait_for_url(f'**/problem/CI0112/sum?section={section_id}')
+    page.click('.materials a[rel="next"]')
+    page.wait_for_url(f'**/problem/CI0112/echo?section={section_id}')
+    page.click('.materials a:not([rel])')
+    page.wait_for_url(f'{course}#echo')
+    expect(name).to_have_text('Student view • Section 001')
+    page.go_back()
+    page.locator('.breadcrumbs a', has_text='CI0112').click()
+    page.wait_for_url(course)
+    page.go_back()
+    page.locator('.material_info').click()
+    page.locator('#side_panel a.concept').click()
+    page.wait_for_url(re.compile(rf'/course/CI0112\?(?=.*section={section_id}\b)(?=.*q=concept)'))
+    expect(name).to_have_text('Student view • Section 001')
+    expect(page.locator('.contents a[href^="/problem/CI0112/sum"]')).to_be_hidden()
 
 @pytest.mark.parametrize('banner', ['', 'img/course.svg'])
 def test_switch_looks_as_enter(page: Page, professor, course_repo, banner):

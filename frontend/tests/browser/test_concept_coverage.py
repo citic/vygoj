@@ -44,8 +44,10 @@ def test_contents_of_the_concepts(concepts: Page):
     page.fill('#concepts input[type="search"]', 'concept:addition')
     expect(row_of(page, 'Addition')).to_be_visible()
     expect(row_of(page, 'Cursor')).to_be_hidden()
+    section_id = page.url.rpartition('/')[2].partition('#')[0]
     links.first.click()
-    page.wait_for_url('**/problem/CI0112/sum')
+    # Its links come back to the section
+    page.wait_for_url(f'**/problem/CI0112/sum?section={section_id}')
 
 def test_concepts_without_contents(concepts: Page):
     """ The concepts that no content covers, or only drafts, are in another color, after an icon

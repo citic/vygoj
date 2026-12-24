@@ -211,21 +211,22 @@
     contents of the course filtered by it, which course.js applies without loading the page again
     in the course page. data-concept is its code, and data-synonyms its other names, which the
     search of the contents finds too. data-lacking marks one that the concept map of the course
-    does not have, for its professor #}
-{%- macro concept_link(concept, course_name) -%}
-<a class="concept" href="{{ url_for('get_course', name=course_name, q=concept.query) }}" data-concept="{{ concept.code }}"{% if concept.synonyms %} data-synonyms='{{ concept.synonyms|tojson }}'{% endif %}{% if concept.lacking %} data-lacking{% endif %} title="{{ _('Show the contents of the course about %(concept)s', concept=concept.name) }}">{{ concept.name }}</a>
+    does not have, for its professor. The link keeps the section that the professor chose, if
+    any #}
+{%- macro concept_link(concept, course_name, chosen_section=none) -%}
+<a class="concept" href="{{ url_for('get_course', name=course_name, section=chosen_section.id if chosen_section else none, q=concept.query) }}" data-concept="{{ concept.code }}"{% if concept.synonyms %} data-synonyms='{{ concept.synonyms|tojson }}'{% endif %}{% if concept.lacking %} data-lacking{% endif %} title="{{ _('Show the contents of the course about %(concept)s', concept=concept.name) }}">{{ concept.name }}</a>
 {%- endmacro %}
 
 {#- The concepts that a problem or page cites (material_concepts() and contents_concepts() of
     courses/material_concepts.py), separated by commas. For the professor of the course, the ones
     that its concept map lacks are in red (data-lacking), after an icon whose title tells each one,
     with the most similar concept of the map, one per line (&#10;) #}
-{%- macro cited_concepts(cited, course_name) %}
+{%- macro cited_concepts(cited, course_name, chosen_section=none) %}
 {%-   if cited.warnings %}
 {%-     set title %}{% for text in cited.warnings %}{{ text }}{% if not loop.last %}&#10;{% endif %}{% endfor %}{% endset %}
                 <span class="concept_warning material-symbols-outlined" role="img" title="{{ title }}" aria-label="{{ title }}">warning</span>
 {%-   endif %}
-{%-   for concept in cited.concepts %} {{ concept_link(concept, course_name) }}{{ ',' if not loop.last }}{% endfor %}
+{%-   for concept in cited.concepts %} {{ concept_link(concept, course_name, chosen_section) }}{{ ',' if not loop.last }}{% endfor %}
 {%- endmacro %}
 
 {#- Menu that hides and shows the columns of a table, given as (name, label), in the form of the
@@ -315,32 +316,33 @@
 {#- Link to the material before or after a problem or a page, with its number and title as on the
     course page, or to its review for the same student. neighbor is (number, material), or none at
     the ends of the course #}
-{%- macro neighbor_link(neighbor, rel, text, icon, review) %}
+{%- macro neighbor_link(neighbor, rel, text, icon, review, chosen_section) %}
   {%- if neighbor %}
     {%- set number, material = neighbor %}
     {%- set label = number ~ ' ' ~ (material.title or material.folder or material.name) %}
-          <a href="{{ review.url(material) if review else material.build_url() }}" rel="{{ rel }}" title="{{ label }}"><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span><small>{{ text }}</small><span class="name">{{ label }}</span></a>
+          <a href="{{ review.url(material) if review else with_section(material.build_url(), chosen_section) }}" rel="{{ rel }}" title="{{ label }}"><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span><small>{{ text }}</small><span class="name">{{ label }}</span></a>
   {%- endif %}
 {%- endmacro %}
 
 {#- Links at the end of a problem or a page (content.css): the material before it, the course,
     which scrolls to the material, with the section of the material, and the material after it.
     previous and following are (number, material) as the course page numbers them, or none at the
-    ends of the course (CourseController.neighbors()). In the review of a student
+    ends of the course (CourseController.neighbors()). They keep the section that the professor
+    chose in the course page (CourseController.chosen_section()), if any. In the review of a student
     (StudentReview of courses/student_review.py), they go to the reviews of the materials before
     and after it, and the middle one returns to the progress of the section #}
-{%- macro material_links(material, previous, following, review=none) %}
+{%- macro material_links(material, previous, following, review=none, chosen_section=none) %}
   {%- set course = material.get_course() %}
   {%- set section = material.get_parent() %}
         <nav class="materials" aria-label="{{ _('Materials of the course') }}">
-{{- neighbor_link(previous, 'prev', _('Previous'), 'arrow_back', review) }}
+{{- neighbor_link(previous, 'prev', _('Previous'), 'arrow_back', review, chosen_section) }}
 {%- if review %}
           <a href="{{ review.back_url() }}" title="{{ _('Return to the progress of the section') }}"><small>{{ review.student_name() }}</small><span class="section">{{ review.section_name() }}</span></a>
 {%- else %}
-          <a href="{{ course.build_url() }}#{{ material.name }}" title="{{ _('Return to the course') }}"><small>{{ course.title or course.name }}</small>
+          <a href="{{ with_section(course.build_url(), chosen_section) }}#{{ material.name }}" title="{{ _('Return to the course') }}"><small>{{ course.title or course.name }}</small>
             {%- if section is not sameas course %}<span class="section">{{ section.title or section.folder }}</span>{% endif %}</a>
 {%- endif %}
-{{- neighbor_link(following, 'next', _('Next'), 'arrow_forward', review) }}
+{{- neighbor_link(following, 'next', _('Next'), 'arrow_forward', review, chosen_section) }}
         </nav>
 {%- endmacro %}
 

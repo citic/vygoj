@@ -20,7 +20,7 @@ from content.material_folder import material_path
 from content.material_warnings import warning_texts
 from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
-from courses.course_section import hides_drafts
+from courses.course_section import hides_drafts, with_section
 from courses.material_access import Attempt, MaterialAccess
 from db import db
 from repos.disk_space import RepoQuota, disk_low, pack_student_repo
@@ -95,6 +95,7 @@ class ProblemController:
             else fetch_problem_version(course_name, problem_name))
         access = MaterialAccess.of_user(problem, review)
         previous, following = CourseController.neighbors(problem, section_code, access.unopened())
+        chosen = None if review else CourseController.chosen_section(course_name, section_code)
         user = flask.session.get('user')
         return flask.render_template('problem.html', it={
             'stylesheet': 'problems',
@@ -102,9 +103,12 @@ class ProblemController:
             'user': user,
             'breadcrumbs': review.breadcrumbs(problem) if review else [
                 # TODO(I): course
-                { 'href': problem.get_course().build_url(), 'text': course_name },
-                { 'href': problem.build_url(), 'text': problem.name },
+                { 'href': with_section(problem.get_course().build_url(), chosen),
+                    'text': course_name },
+                { 'href': with_section(problem.build_url(), chosen), 'text': problem.name },
             ],
+            # The section that the professor chose in the course page, where the links go back
+            'chosen_section': chosen,
             'problem': problem,
             'review': review,
             # When the problem opens and closes for the students of the section, or None

@@ -315,6 +315,18 @@ class CourseController:
         return previous, following
 
     @staticmethod
+    def chosen_section(name: str, code: str) -> CourseSection | None:
+        ''' Return the section of the course of the given name that the URL chooses (?section=<id>),
+        or None: only the professor of the course and administrators choose one, whose solutions
+        have no section (the given code, as find_course_version() returns it). The students see
+        their section, whatever the URL says '''
+        section_id = flask.request.args.get('section', type=int)
+        if code != NO_SECTION_CODE or section_id is None:
+            return None
+        section = CourseSection.find(section_id)
+        return section if section and section.course.name == name else None
+
+    @staticmethod
     def page_version(name: str) -> tuple:
         ''' Return the course of the given name in the version that its page shows, its section, and
         the code of the section of the solutions of the logged user, as find_section_version(), and
@@ -326,8 +338,7 @@ class CourseController:
         if not course or code != NO_SECTION_CODE:
             return course, section, code, []
         sections = course_sections(RepoCourse.find(name).id)
-        chosen_id = flask.request.args.get('section', type=int)
-        chosen = next((other for other in sections if other.id == chosen_id), None)
+        chosen = CourseController.chosen_section(name, code)
         shown = chosen and CourseController.load_course(chosen.course, chosen)
         return (shown, chosen, code, sections) if shown else (course, section, code, sections)
 
@@ -355,6 +366,8 @@ class CourseController:
             'section_code': section_code(section) if section else None,
             'sections': sections,
             'section_labels': section_labels(sections),
+            # The section that the links to the problems and pages keep, none for a student
+            'chosen_section': section if sections else None,
             'owner': owner,
             # The dates of the materials for the Deadline column, which the contents leave out if
             # no material has them: the ones of the section, or the plan of the course without one

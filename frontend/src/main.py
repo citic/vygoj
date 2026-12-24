@@ -17,7 +17,7 @@ from backends import Backends
 from browser_storage import storage_owner
 from content.media_urls import check_config as check_media_config, csp_sources
 from courses.course_controller import CourseController
-from courses.course_section import DURATIONS, MODALITIES
+from courses.course_section import DURATIONS, MODALITIES, with_section
 from courses.deadline_controller import DeadlineController
 from courses.material_points import grade_level
 from courses.section_calendar import check_config as check_calendar_config
@@ -61,6 +61,8 @@ app.jinja_env.globals.update(FONTS=FONTS, DEFAULT_FONT=DEFAULT_FONT, font_url=fo
     ROLES=ROLES)
 # The lists of sections of the home page show the names of their durations and modalities
 app.jinja_env.globals.update(SECTION_DURATIONS=DURATIONS, SECTION_MODALITIES=MODALITIES)
+# The links between a course and its problems and pages keep the section that its professor chose
+app.jinja_env.globals.update(with_section=with_section)
 # Grades and progress take the color of their level (data-grade-level of site.css)
 app.jinja_env.globals.update(grade_level=grade_level)
 # The pages of a logged user tell the owner of the data that they keep in the browser
