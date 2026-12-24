@@ -49,6 +49,14 @@ def section_progress(section: CourseSection) -> dict | None:
         'others': task_progress(section.assessment_scheme, course.name, code, students),
     }
 
+def has_progress(section: CourseSection) -> bool:
+    """ Return whether a student enrolled in the section has a grade, also 0, in an exercise of its
+    course """
+    return db.session.scalar(db.select(Progress.id)
+        .join(Enrollment, Enrollment.user_id == Progress.user_id)
+        .where(Enrollment.section_id == section.id, Progress.course == section.course.name,
+            Progress.section_code == section_code(section)).limit(1)) is not None
+
 def student_rows(students: list, grades: dict) -> list:
     """ Return the students of a table of the page of a section, with their id, which the links to
     their pages take, and their grades in the items of the table ({user id: {key: grade}}) """

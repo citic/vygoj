@@ -173,8 +173,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     of a section to the last pull, confirmed first when the changes of its pages affect answers of
     its students or when its dates change (`update_changes()`, `templates/section_update.html`,
     `pages/page_changes.py`, `date_changes()` of `material_dates.py`), which goes back to the
-    home page or to the page of the section (`return_to=section`), and the enrollment in open
-    sections (from their start date, password limited as logins).
+    home page or to the page of the section (`return_to=section`), the confirmation of the form of
+    a section that changes the dates of students with progress (`confirm_dates()`,
+    `period_changes.py`, `templates/section_dates.html`), and the enrollment in open sections
+    (from their start date, password limited as logins).
   - `section_calendar.py`: `SectionCalendar`, the calendar of a section, which turns the `start`
     and `finish` of the materials of its course (weeks, e.g. `4` or `4 wed`, or days, `time_unit`
     and `duration` of the course, #214) into dates (`material_dates()`, the half-open interval
@@ -188,6 +190,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `design/readme.adoc`).
   - `calendar_changes.py`: `calendar_changes()`, what a new calendar of an institution changes in its
     sections: the dates of their contents, and the closed ones that would open again.
+  - `period_changes.py`: `period_changes()`, what the start date, end date, and academic unit of the
+    form of a section change in the dates of its contents, and the ones that would open again or
+    close, only when a student has progress in it (`has_progress()` of `section_progress.py`, #238).
   - `date_rules.py`: `DateRules`, when the materials of a version of a course open and close in a
     section, by hand or from its calendar: the nearest date to each problem or page wins
     (`nearest_start()`, `nearest_finish()`), and each section of the contents without a deadline by
@@ -198,8 +203,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the one that they choose (`?section=<id>`, `CourseController.page_version()`), how close their
     deadlines are (`URGENCY_LEVELS`, the same as `static/js/material-dates.js`), what students may
     do now with a material (`access()`), the deadlines that changed without the date when their
-    material opens (`keeps_start()`), and `date_changes()`, the ones that change with the update
-    of a section.
+    material opens (`keeps_start()`), `date_changes()`, the ones that change with the update of a
+    section, the calendar of its institution, or its own dates, and `access_changes()`, the
+    problems and pages that other dates open again or close now.
   - `student_dates.py`: `StudentDates(CourseDates)`, the dates of a student with extensions (#234),
     over the ones of their section and never before them, `dates_for()`, the dates that a user sees,
     and `extended_students()`, the ones with extensions. Take the dates of a student from them,

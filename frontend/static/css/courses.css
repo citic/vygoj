@@ -2250,12 +2250,13 @@
 
 /* Confirmation of the update of a section (section_update.html): the changes of each page that
    would affect the answers of its students, the dates that change, and the buttons to update
-   anyway or cancel */
-.section_update {
-  & .page_changes h3 {
-    margin-bottom: 0.25rem;
-  }
+   anyway or cancel. The one of the dates of a section (section_dates.html) has the same buttons */
+.section_update .page_changes h3 {
+  margin-bottom: 0.25rem;
+}
 
+.section_update,
+.section_dates {
   & form {
     display: flex;
     flex-wrap: wrap;

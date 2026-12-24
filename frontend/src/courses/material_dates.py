@@ -12,7 +12,7 @@ import vyg
 from babel.dates import format_skeleton, format_time, get_day_names, get_month_names
 from flask_babel import get_locale, gettext
 
-from courses.course_contents import numbered_contents
+from courses.course_contents import list_materials, numbered_contents
 from courses.date_rules import DateRules, without
 from courses.section_calendar import MaterialDates, add_days, end_order, split_time
 
@@ -220,9 +220,29 @@ def material_label(number: str, material: vyg.Material) -> str:
     """ Return the number and title of the material in the course page """
     return f'{number} {material.title or material.folder or material.name}'
 
+class AccessChanges(typing.NamedTuple):
+    """ The problems and pages of a section that other dates open or close now for its students, as
+    their labels (material_label()) """
+    # The ones already closed that open again, now or later
+    reopened: list
+    # The ones that close, or that are open now and would wait for a later start
+    closed: list
+
+def access_changes(old_dates: CourseDates, new_dates: CourseDates) -> AccessChanges:
+    """ Return the problems and pages that change for the students of a section now, from its old
+    dates to the new ones, both of the same version of its course at the same moment """
+    changes = AccessChanges([], [])
+    for number, material in list_materials(new_dates.course.contents):
+        old, new = (dates.state(dates.moments(material)) for dates in (old_dates, new_dates))
+        if old == 'closed' and new != 'closed':
+            changes.reopened.append(material_label(number, material))
+        elif old not in ('closed', new) and new in ('closed', 'waiting'):
+            changes.closed.append(material_label(number, material))
+    return changes
+
 class DateChange(typing.NamedTuple):
-    """ The dates of a material of a section that change, with another version of its course or
-    another calendar of its institution """
+    """ The dates of a material of a section that change, with another version of its course,
+    another calendar of its institution, or other dates of the section """
     # material_label()
     label: str
     old: ShownDates | None
@@ -230,12 +250,14 @@ class DateChange(typing.NamedTuple):
 
 def date_changes(old_dates: CourseDates, new_dates: CourseDates) -> list:
     """ Return the dates that change for the students of a section, from its old dates to the new
-    ones, of another version of its course or calendar of its institution, as DateChange in the
-    order of the new version. A material whose dates change as the ones of the section that
-    contains it is not listed: they are the same change. Neither is a section that changes only
+    ones, of another version of its course, calendar of its institution, or start and end of the
+    section, as DateChange in the order of the new version. A material whose dates change as the
+    ones of the section that contains it is not listed: they are the same change, unless that
+    section shows other dates, the ones of its last activity. Neither is a section that changes only
     because it follows its last activity, which is listed, nor the materials that only one of the
     versions has """
-    # The dates in both versions that each section whose change is listed gives to its materials
+    # The dates in both versions that each section gives to its materials, if a listed change tells
+    # them
     listed = {}
     changes = []
     for number, material in numbered_contents(new_dates.course.contents):
@@ -243,11 +265,13 @@ def date_changes(old_dates: CourseDates, new_dates: CourseDates) -> list:
         if old_material is None or old_material.type != material.type:
             continue
         given = old_dates.given_moments(old_material), new_dates.given_moments(material)
-        if (given[0] == given[1]
-                or old_dates.moments(old_material) == new_dates.moments(material)):
+        moments = old_dates.moments(old_material), new_dates.moments(material)
+        if given[0] == given[1] or moments[0] == moments[1]:
             continue
-        listed[material] = given
-        if given != listed.get(material.get_parent()):
+        if given == listed.get(material.get_parent()):
+            listed[material] = given
+        else:
+            listed[material] = given if given == moments else None
             changes.append(DateChange(material_label(number, material),
                 old_dates.shown(old_material), new_dates.shown(material)))
     return changes

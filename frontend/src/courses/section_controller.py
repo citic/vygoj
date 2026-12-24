@@ -32,6 +32,7 @@ from courses.course_contents import list_materials
 from courses.course_controller import CourseController
 from courses.material_dates import CourseDates, date_changes
 from courses.material_points import course_drafts
+from courses.period_changes import PeriodChanges, period_changes
 from courses.repo_course import MAX_REPORTED_NAMES, RepoCourse
 from courses.section_average import section_average
 from courses.section_calendar import form_calendar
@@ -251,6 +252,13 @@ class SectionForm(flask_wtf.FlaskForm):
                 num=MAX_NUMBERS))
         return not self.number.errors
 
+    def sent_values(self) -> list:
+        """ Return the names and values of the fields as the request sent them, for the hidden
+        fields of the page that confirms them, which sends the form again """
+        return [(field.name, value) for field in self
+            if field.name not in ('csrf_token', 'save')
+            for value in flask.request.form.getlist(field.name)]
+
     def store_in(self, section: CourseSection, number: int):
         """ Copy the valid fields to the section, with the given number, and its password if the
         professor typed one or removed it. A locked form keeps the code of the section """
@@ -279,6 +287,33 @@ def update_changes(section: CourseSection) -> tuple:
     dates = (date_changes(CourseDates(old_course, section), CourseDates(new_course, section))
         if old_course and new_course else None)
     return section_changes(section), dates
+
+def edit_changes(old_values: dict, section: CourseSection, form: SectionForm) -> dict:
+    """ Return what the form changed in the section, stored already, from its old values
+    (CourseSection.values()), for the activity log, as {field: [old, new]} """
+    new_values = section.values()
+    changes = { name: [old, new_values[name]]
+        for name, old in old_values.items() if old != new_values[name] }
+    if form.new_password.data:
+        changes['password'] = [old_values['password'], True]
+    return changes
+
+def confirm_dates(section: CourseSection, form: SectionForm, changes: PeriodChanges):
+    """ Return the page that asks the professor to confirm the form of the section, with the dates
+    of its contents that it changes for its students. It has the form in hidden fields, also the
+    password of the section if the professor typed one, so the browser does not store the page """
+    return flask.render_template('section_dates.html', it={
+        'title': gettext('Dates of section %(number)s', number=section.padded_number()),
+        'user': flask.session.get('user'),
+        'section': section,
+        'fields': form.sent_values(),
+        'changes': changes,
+        'breadcrumbs': [
+            { 'href': flask.url_for('get_index', _anchor='taught_courses'),
+                'text': section.course.name },
+            { 'href': flask.url_for('get_section', section_id=section.id),
+                'text': section_code(section) }],
+    }), 200, { 'Cache-Control': 'no-store' }
 
 class SectionController:
     """ Routes of the sections: offer a course in a new section, show and edit a section and its
@@ -331,10 +366,15 @@ class SectionController:
     @staticmethod
     def show(section_id: int):
         """ Show the page of a section of the logged professor, with the progress of its students
-        and its forms, and save the form of the section. A scheme with a name in the URL
+        and its forms, and save the form of the section, confirmed first (confirm=1) if it changes
+        the dates of the contents for students with progress (period_changes()), whose Cancel
+        (cancel) goes back to the form of the stored section. A scheme with a name in the URL
         (?scheme=<id>) shows in the Assessment tab, read only, which the section may use or copy
         instead of its own """
         section = SectionController.own_section(section_id)
+        if 'cancel' in flask.request.form:
+            return flask.redirect(flask.url_for('get_section', section_id=section.id,
+                _anchor='settings'))
         shown = SectionController.shown_scheme(section)
         if shown is not None and flask.request.method == 'GET':
             return SectionController.render(SectionController.section_form(section, sent=False),
@@ -342,14 +382,14 @@ class SectionController:
                 shown=shown), tab='assessment')
         form = SectionController.section_form(section)
         if form.validate_on_submit():
+            dates = (period_changes(section, form.start_date.data, form.end_date.data,
+                form.unit_id.data) if flask.request.form.get('confirm') != '1' else None)
+            if dates is not None:
+                return confirm_dates(section, form, dates)
             old_values = section.values()
             form.store_in(section, form.number.numbers()[0])
             if SectionController.save(form):
-                new_values = section.values()
-                changes = { name: [old, new_values[name]]
-                    for name, old in old_values.items() if old != new_values[name] }
-                if form.new_password.data:
-                    changes['password'] = [old_values['password'], True]
+                changes = edit_changes(old_values, section, form)
                 if changes:
                     log_event('section_edit', { 'section_id': section.id, 'changes': changes },
                         course=section.course.name, section_code=section_code(section))

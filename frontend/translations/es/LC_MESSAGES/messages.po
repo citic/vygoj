@@ -1070,6 +1070,10 @@ msgid "Dates"
 msgstr "Fechas"
 
 #, python-format
+msgid "Dates of section %(number)s"
+msgstr "Fechas del grupo %(number)s"
+
+#, python-format
 msgid "Day %(number)s"
 msgstr "Día %(number)s"
 
@@ -2939,6 +2943,18 @@ msgstr ""
 "un archivo .ale en Alecci), nombrados con letras sin tildes, dígitos, _ y"
 " -, y sin carpetas"
 
+#, python-format
+msgid ""
+"Students of the section already have progress in it, and these settings "
+"change these dates of the contents of %(name)s, also for the contents "
+"inside each one that do not set their own. The deadlines that you set by "
+"hand do not change."
+msgstr ""
+"Los estudiantes del grupo ya tienen progreso en él, y esta configuración "
+"cambia estas fechas del contenido de %(name)s, también las del contenido "
+"que está dentro de cada uno y no define las suyas. Las fechas límite que "
+"usted definió a mano no cambian."
+
 msgid "Submissions"
 msgstr "Envíos"
 
@@ -4208,6 +4224,16 @@ msgstr "Los valores de la evaluación no son válidos."
 msgid "The values of the grade are not valid."
 msgstr "Los valores de la calificación no son válidos."
 
+#, python-format
+msgid ""
+"The version of %(name)s of the section could not be read, so these "
+"settings may change the dates of its contents. Students of the section "
+"already have progress in it."
+msgstr ""
+"No se pudo leer la versión de %(name)s que muestra el grupo, así que esta "
+"configuración podría cambiar las fechas de su contenido. Los estudiantes "
+"del grupo ya tienen progreso en él."
+
 msgid ""
 "The version of the course could not be prepared. Pull the repository and "
 "try again."
@@ -4294,11 +4320,21 @@ msgstr ""
 "estudiantes de la sección dieron a sus preguntas:"
 
 msgid ""
+"These contents are already closed for the students of the section, and "
+"would open again:"
+msgstr ""
+"Estos contenidos ya están cerrados para los estudiantes del grupo, y se "
+"abrirían de nuevo:"
+
+msgid ""
 "These contents are already closed for the students of their sections, and"
 " would open again:"
 msgstr ""
 "Estos contenidos ya están cerrados para los estudiantes de sus grupos, y "
 "se abrirían de nuevo:"
+
+msgid "These contents would be closed for the students of the section:"
+msgstr "Estos contenidos quedarían cerrados para los estudiantes del grupo:"
 
 #, python-format
 msgid ""

@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/courses.css">
+{%- endblock %}
+
+{#- A warning with the problems and pages that the new dates open or close now #}
+{%- macro access_warning(kind, text, labels) %}
+          <li class="{{ kind }}" data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ text }} {{ labels|join(', ') }}</p></li>
+{%- endmacro %}
+
+{%- block main %}
+      {#- Asks the professor to confirm the form of a section (Settings) when its start date, end
+          date, or academic unit change the dates of the contents, and its students have progress
+          (SectionController.confirm_dates()). Its form has the values of that form in hidden
+          fields, so Save anyway stores what the professor wrote, and Cancel goes back to the stored
+          ones. Cancel is not a link, because this page has the URL of the section, and a link to it
+          would only look for its fragment here #}
+      <main class="section_dates">
+        <h2>{{ it.title }}</h2>
+{%- if it.changes.dates is none %}
+        <p>{{ _('The version of %(name)s of the section could not be read, so these settings may change the dates of its contents. Students of the section already have progress in it.', name=it.section.course.name) }}</p>
+{%- else %}
+{%-   if it.changes.reopened or it.changes.closed %}
+        <ul class="message_log">
+{%-     if it.changes.reopened %}
+{{- access_warning('reopened', _('These contents are already closed for the students of the section, and would open again:'), it.changes.reopened) }}
+{%-     endif %}
+{%-     if it.changes.closed %}
+{{- access_warning('closed', _('These contents would be closed for the students of the section:'), it.changes.closed) }}
+{%-     endif %}
+        </ul>
+{%-   endif %}
+        <p>{{ _('Students of the section already have progress in it, and these settings change these dates of the contents of %(name)s, also for the contents inside each one that do not set their own. The deadlines that you set by hand do not change.', name=it.section.course.name) }}</p>
+{{- macros.date_changes(it.changes.dates) }}
+{%- endif %}
+        <form method="post" action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="confirm" value="1">
+{%- for name, value in it.fields %}
+          <input type="hidden" name="{{ name }}" value="{{ value }}">
+{%- endfor %}
+          <button type="submit" class="button confirm">{{ _('Save anyway') }}</button>
+          <button type="submit" class="cancel button outline reject" name="cancel" value="1">{{ _('Cancel') }}</button>
+        </form>
+      </main>
+{%- endblock %}

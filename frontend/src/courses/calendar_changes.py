@@ -4,10 +4,9 @@ and the contents already closed for their students that would open again. See "C
 institution" in design/readme.adoc """
 import typing
 
-from courses.course_contents import numbered_contents
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection
-from courses.material_dates import CourseDates, date_changes, material_label
+from courses.material_dates import CourseDates, access_changes, date_changes
 from courses.repo_course import RepoCourse
 from courses.section_calendar import WEEK, is_skipped, today, week_start
 from db import db
@@ -84,10 +83,5 @@ def section_changes(section: CourseSection, old_calendar: InstitutionCalendar,
     old_dates = CourseDates(course, section, institution=old_calendar)
     # Both at the same moment
     new_dates = CourseDates(course, section, now=old_dates.now, institution=new_calendar)
-    def is_closed(dates: CourseDates, material) -> bool:
-        return dates.state(dates.moments(material)) == 'closed'
-    reopened = [material_label(number, material)
-        for number, material in numbered_contents(course.contents)
-        if material.type != 'section' and is_closed(old_dates, material)
-            and not is_closed(new_dates, material)]
-    return SectionChanges(section, date_changes(old_dates, new_dates), reopened)
+    return SectionChanges(section, date_changes(old_dates, new_dates),
+        access_changes(old_dates, new_dates).reopened)
