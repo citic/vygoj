@@ -27,6 +27,7 @@ from forms import choices
 from repos.disk_space import DiskReport
 from repos.git_repo import user_folder
 from repos.professor_repo import ProfessorRepo
+from resumes.resume import Resume
 from sso import STATUSES, SsoProvider, UserIdentity
 from units.academic_unit import HEAD_ROLE, AcademicUnit, is_head, lock_units
 from users import (FONTS, LANGUAGES, MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, ROLES,
@@ -106,6 +107,8 @@ class UserAdminForm(flask_wtf.FlaskForm):
     status = wtforms.RadioField(lazy_gettext('Status'), choices=[])
     # Administrators remove a photo that is not appropriate, but never choose one
     remove_avatar = wtforms.BooleanField(lazy_gettext('Remove the photo'))
+    # They hide the public page of a résumé too, but never change what its user wrote
+    hides_resume = wtforms.BooleanField(lazy_gettext('Hide the public résumé'))
     save = wtforms.SubmitField(lazy_gettext('Save'))
 
 class DiskUsage:
@@ -266,7 +269,8 @@ class UserAdminController:
             # of them stores the roles that the other one changed
             lock_units()
         db_user = UserAdminController.find_user(user_id)
-        form = UserAdminForm(obj=db_user)
+        resume = Resume.of_user(db_user.id)
+        form = UserAdminForm(obj=db_user, hides_resume=resume.hidden)
         # Administrators keep their own administrator role and status, so they cannot lock
         # themselves out. Its checkbox is disabled, so browsers do not send it
         if is_self(db_user):
@@ -290,6 +294,8 @@ class UserAdminController:
             'form': form,
             'edited_user': db_user,
             'is_self': is_self(db_user),
+            # The public page of the résumé of the user, if any
+            'resume': resume,
             'head_role': HEAD_ROLE,
             # The academic units that the user heads, which give them the director role
             'headed_units': db.session.scalars(db.select(AcademicUnit)
@@ -311,8 +317,8 @@ class UserAdminController:
 
     @staticmethod
     def save_user(form: UserAdminForm, db_user: User):
-        """ Store the data of the valid form in the given user, remove their photo if the form asks
-        for it, and log the values that changed """
+        """ Store the data of the valid form in the given user, remove their photo and hide their
+        public résumé if the form asks for it, and log the values that changed """
         values = {
             'fullname': form.fullname.data.strip(),
             # In lowercase, as the import of users and single sign-on store them
@@ -326,6 +332,11 @@ class UserAdminController:
             setattr(db_user, name, value)
         old_avatar = (User.set_avatar(db_user.username, None)[1] if form.remove_avatar.data
             else None)
+        # A user without résumé has nothing to hide, and the form does not have the box
+        resume = Resume.of_user(db_user.id)
+        if resume.has_page() and resume.hidden != form.hides_resume.data:
+            changes['resume_hidden'] = [resume.hidden, form.hides_resume.data]
+            resume.hidden = form.hides_resume.data
         db.session.commit()
         if old_avatar:
             delete_avatar(db_user.username, old_avatar)

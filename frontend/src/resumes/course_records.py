@@ -56,6 +56,8 @@ def courses_taught(user_id: int) -> list:
     (CourseRecord), without the ones that have no students, e.g. to try a course """
     sections = CourseSection.taught_by(user_id)
     students = CourseSection.student_counts(sections)
-    return [CourseRecord(section, CourseController.load_course(section.course, section))
+    # The last version of each course, instead of the one of each section, since only its title is
+    # shown, and a professor may have many sections
+    return [CourseRecord(section, CourseController.load_course(section.course))
         for section in newest_first([section for section in sections
             if students.get(section.id)])]

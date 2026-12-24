@@ -582,6 +582,13 @@ msgid "Already exists"
 msgstr "Ya existe"
 
 msgid ""
+"An administrator hid your public résumé, so the link does not work. Write"
+" to them to show it again."
+msgstr ""
+"Un administrador ocultó su currículo público, por lo que el enlace no "
+"funciona. Escríbale para que lo muestre de nuevo."
+
+msgid ""
 "An assessment closes after these minutes without changes. More minutes "
 "open again the recent ones."
 msgstr ""
@@ -665,6 +672,17 @@ msgstr "Respuestas de %(name)s en el %(section)s, solo para lectura."
 
 msgid "Answers of each student"
 msgstr "Respuestas de cada estudiante"
+
+msgid ""
+"Anyone with the link sees your résumé without a VygOJ account, e.g. an "
+"employer: your name, emails, websites, and all the rest, but for what you"
+" leave out below. Search engines are told not to list it. You may change "
+"or disable the link at any time."
+msgstr ""
+"Cualquier persona que tenga el enlace ve su currículo sin una cuenta de "
+"VygOJ, por ejemplo un empleador: su nombre, correos, sitios web y todo lo"
+" demás, salvo lo que excluya abajo. Se pide a los buscadores que no lo "
+"listen. Puede cambiar o desactivar el enlace en cualquier momento."
 
 msgid "Applies"
 msgstr "Aplica"
@@ -810,6 +828,12 @@ msgstr "Cambiar contraseña"
 
 msgid "Change the deadline"
 msgstr "Cambiar la fecha límite"
+
+msgid "Change the link"
+msgstr "Cambiar el enlace"
+
+msgid "Change the link? The current one will stop working."
+msgstr "¿Desea cambiar el enlace? El actual dejará de funcionar."
 
 #, python-format
 msgid ""
@@ -961,6 +985,9 @@ msgstr "Copiar"
 
 msgid "Copy the SSH key"
 msgstr "Copiar la clave SSH"
+
+msgid "Copy the link"
+msgstr "Copiar el enlace"
 
 msgid "Copy the password"
 msgstr "Copiar la contraseña"
@@ -1192,6 +1219,12 @@ msgstr "Director"
 
 msgid "Director as the head of:"
 msgstr "Dirige o coordina:"
+
+msgid "Disable the link"
+msgstr "Desactivar el enlace"
+
+msgid "Disable the link? Your résumé will not be public anymore."
+msgstr "¿Desea desactivar el enlace? Su currículo dejará de ser público."
 
 msgid "Disabled"
 msgstr "Desactivado"
@@ -1486,6 +1519,9 @@ msgstr "Generar últimas soluciones"
 msgid "Generate solution history"
 msgstr "Generar historial de soluciones"
 
+msgid "Generate the public link"
+msgstr "Generar enlace público"
+
 msgid "Generating..."
 msgstr "Generando..."
 
@@ -1544,6 +1580,9 @@ msgstr "Caso de prueba oculto %(number)d"
 
 msgid "Hide the password"
 msgstr "Ocultar la contraseña"
+
+msgid "Hide the public résumé"
+msgstr "Ocultar el currículo público"
 
 msgid "Holy Week"
 msgstr "Semana Santa"
@@ -1677,6 +1716,15 @@ msgstr ""
 
 msgid "In progress"
 msgstr "En curso"
+
+msgid "Include my academic record"
+msgstr "Incluir mi registro académico"
+
+msgid "Include my phones and address"
+msgstr "Incluir mis teléfonos y dirección"
+
+msgid "Include my photo"
+msgstr "Incluir mi fotografía"
 
 msgid "Indefinite"
 msgstr "Indefinida"
@@ -2174,9 +2222,15 @@ msgstr "Solo para este estudiante, y nunca antes de las fechas del grupo."
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
 
+msgid "Open"
+msgstr "Abrir"
+
 #, python-format
 msgid "Open the page of %(name)s in that section"
 msgstr "Abrir la página de %(name)s en ese grupo"
+
+msgid "Open the public résumé"
+msgstr "Abrir el currículo público"
 
 msgid "Opens"
 msgstr "Abre"
@@ -2300,6 +2354,11 @@ msgstr "Origen"
 
 msgid "Origin saved."
 msgstr "Origen guardado."
+
+msgid "Other changes in this page are not saved, and they will be lost. Continue?"
+msgstr ""
+"Hay otros cambios sin guardar en esta página, que se perderán. ¿Desea "
+"continuar?"
 
 msgid "Other days without lessons, which do not move the dates of the contents:"
 msgstr "Otros días sin lecciones, que no mueven las fechas de los contenidos:"
@@ -2473,6 +2532,12 @@ msgstr "Proveedor %(provider)s eliminado."
 #, python-format
 msgid "Provider %(provider)s saved."
 msgstr "Proveedor %(provider)s guardado."
+
+msgid "Public link"
+msgstr "Enlace público"
+
+msgid "Public link saved."
+msgstr "Enlace público guardado."
 
 msgid "Pull"
 msgstr "Actualizar"
@@ -3978,13 +4043,6 @@ msgstr ""
 "Las otras sesiones se cerraron. Sus navegadores tendrán que ingresar de "
 "nuevo."
 
-msgid ""
-"The other tab has changes that are not saved, and they will be lost. "
-"Continue?"
-msgstr ""
-"La otra pestaña tiene cambios sin guardar, que se perderán. ¿Desea "
-"continuar?"
-
 msgid "The panel could not be loaded. Try again later."
 msgstr "No se pudo cargar el panel. Intente de nuevo más tarde."
 
@@ -4010,6 +4068,9 @@ msgid ""
 msgstr ""
 "El docente proveerá luego los correos de sus estudiantes, en un "
 "formulario o con un archivo CSV o TSV."
+
+msgid "The public link does not work anymore."
+msgstr "El enlace público ya no funciona."
 
 #, python-format
 msgid ""
@@ -4247,6 +4308,9 @@ msgstr "El recurso solicitado no se encontró en este sitio."
 
 msgid "The review of a student saves nothing"
 msgstr "La revisión de un estudiante no guarda nada"
+
+msgid "The résumé has a new public link."
+msgstr "El currículo tiene un nuevo enlace público."
 
 msgid "The résumé was not saved: correct its fields in red."
 msgstr "El currículo no se guardó: corrija los campos en rojo."
@@ -4566,6 +4630,9 @@ msgstr "Esta pregunta no está en la página."
 
 msgid "This question takes no more answers."
 msgstr "Esta pregunta no admite más respuestas."
+
+msgid "This résumé is empty."
+msgstr "Este currículo está vacío."
 
 msgid "This session was ended from another one. Log in again."
 msgstr "Esta sesión se cerró desde otra. Ingrese de nuevo."
@@ -6434,4 +6501,24 @@ msgstr ""
 
 #~ msgid "an object with the fields name, concepts, and topics"
 #~ msgstr "un objeto con los campos name, concepts y topics"
+
+#~ msgid ""
+#~ "The other tab has changes that are"
+#~ " not saved, and they will be "
+#~ "lost. Continue?"
+#~ msgstr ""
+#~ "La otra pestaña tiene cambios sin "
+#~ "guardar, que se perderán. ¿Desea "
+#~ "continuar?"
+
+#~ msgid ""
+#~ "Anyone with the link sees your "
+#~ "résumé without a VygOJ account, e.g. "
+#~ "an employer: your name, emails, "
+#~ "websites, and all the rest, but "
+#~ "for what you leave out below. "
+#~ "Search engines do not list it. You"
+#~ " may change or disable the link "
+#~ "at any time."
+#~ msgstr ""
 

@@ -40,6 +40,11 @@ erDiagram
         int user_id PK "and FK"
         json content "what the user wrote, without empty values"
         datetime updated_at
+        string public_guid UK "of its public link, null without it"
+        bool shows_avatar "in the public page"
+        bool shows_contact "phones and address"
+        bool shows_record "academic record"
+        bool hidden "by an administrator"
     }
     progress {
         int id PK

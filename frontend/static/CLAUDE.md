@@ -29,6 +29,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/form-rows.js`: `FormRows`, the rows of a list of a form (a `FieldList` of WTForms) that the
   user adds and removes, numbered as the server names their fields: the breaks of the calendar of
   an institution, and the lists of a résumé.
+- `js/copy-field.js`: `copyField()`, the button that copies the text of a field (the password of a
+  section, the public link of a résumé).
 - `js/material-dates.js`: the dates when the materials of a course open and close
   (`shown_time` of `macros.html`), in the time zone of the browser, in parts in the contents of
   a course (`data-compact`, the same ones as `compact_time()` of the server), with the time left

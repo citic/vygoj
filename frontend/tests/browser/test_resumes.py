@@ -1,23 +1,24 @@
 """ The résumé of a user in a browser: its tab in the preferences, with the rows of its lists and
-the question before losing the changes of the other tab, and its page, read and printed """
+the question before losing the changes of the other tab, its page, read and printed, and its public
+link """
 from playwright.sync_api import Page, expect
 
 import conftest
-from browser.helpers import log_in
+from browser.helpers import log_in, wait_for
 from resumes.resume import Resume
 
 app = conftest.app
 
 def open_tab(page: Page):
-    """ Open the Résumé tab of the preferences """
-    page.goto('/user')
-    page.click('#resume_tab')
+    """ Open the Résumé tab of the preferences. The script of the page shows the one of the URL """
+    page.goto('/')
+    page.goto('/user#resume')
     expect(page.locator('#resume')).to_be_visible()
 
 def content_of(user) -> dict:
     """ Return the stored content of the résumé of the user """
     with app.app_context():
-        return Resume.content_of(user.id)
+        return Resume.of_user(user.id).content
 
 def answer_dialogs(page: Page) -> tuple:
     """ Answer the questions of the page with the last of the returned answers ([bool], accept or
@@ -36,7 +37,10 @@ def test_write_and_read_the_resume(page: Page, student):
     """ The user adds and removes rows of the lists, saves the résumé, stays in its tab, and reads
     and prints it """
     log_in(page, student)
-    open_tab(page)
+    page.goto('/user')
+    wait_for(page, 'customElements.get("tab-control") !== undefined')
+    page.click('#resume_tab')
+    expect(page.locator('#resume')).to_be_visible()
     assert page.url.endswith('/user#resume')
     page.fill('#phones-0', '2511-0000')
     page.click('.phones .add_row')
@@ -95,7 +99,8 @@ def test_errors_of_the_resume(page: Page, student):
     expect(page.locator('#resume .field_error')).to_have_text('Write the role.')
     expect(page.locator('#experience-0-organization')).to_have_value('ACME')
     assert content_of(student) == {}
-    # Those changes are not saved yet
+    # Those changes are not saved yet. The server shows the tab, before the scripts of the page run
+    expect(page.locator('.phones .add_row')).to_be_visible()
     answers, texts = answer_dialogs(page)
     page.click('#settings_tab')
     page.click('#confirm_button')
@@ -136,3 +141,45 @@ def test_unsaved_changes(page: Page, student):
     expect(page.locator('.flash_messages:not([hidden])')).to_contain_text('Résumé saved')
     assert len(texts) == 3
     assert content_of(student) == { 'address': 'San José' }
+
+def test_public_link(page: Page, student, browser):
+    """ The user makes the public link, copies it, changes it after confirming, and disables it,
+    and a visitor reads the résumé with it. Its form asks before losing the changes of the résumé,
+    and the page shows it again after each button """
+    log_in(page, student)
+    answers, texts = answer_dialogs(page)
+    open_tab(page)
+    page.fill('#address', 'San José')
+    page.click('#link_form [value=change]')
+    assert len(texts) == 1 and 'not saved' in texts[0]
+    page.click('#resume_form [type=submit]')
+    expect(page.locator('.flash_messages:not([hidden])')).to_contain_text('Résumé saved')
+    page.check('#shows_contact')
+    page.click('#link_form [value=change]')
+    field = page.locator('#resume_link')
+    expect(field).to_be_in_viewport()
+    expect(page.locator('#shows_contact')).to_be_checked()
+    link = field.input_value()
+    page.context.grant_permissions(['clipboard-read', 'clipboard-write'])
+    page.click('.copy_link')
+    expect(page.locator('.copy_link')).to_have_attribute('aria-label', 'Copied')
+    assert page.evaluate('navigator.clipboard.readText()') == link
+    # A visitor, without the session of the user
+    context = browser.new_context(ignore_https_errors=True)
+    visitor = context.new_page()
+    visitor.goto(link)
+    expect(visitor.locator('.resume h2')).to_have_text(student.fullname)
+    expect(visitor.locator('.resume .address')).to_have_text('San José')
+    expect(visitor.locator('#print')).to_be_visible()
+    expect(visitor.locator('.page_actions a')).to_have_count(0)
+    # The question of the button that changes the link, refused and accepted
+    page.click('#link_form [value=change]')
+    assert len(texts) == 2 and 'stop working' in texts[1]
+    expect(field).to_have_value(link)
+    answers.append(True)
+    page.click('#link_form [value=change]')
+    expect(field).not_to_have_value(link)
+    assert visitor.goto(link).status == 404
+    page.click('#link_form [value=disable]')
+    expect(field).to_have_count(0)
+    context.close()

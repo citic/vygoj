@@ -7,7 +7,7 @@
         <h2>{{ _('Preferences for %(role)s user %(email)s', role=it.user.roles|join(' '), email=it.user.email) }}</h2>
         {#- The preferences and the résumé, a tab each, the one of the fragment of the URL, or the
             résumé when it was sent with errors (preferences.js) #}
-        <tab-control class="preference_tabs" data-unsaved="{{ _('The other tab has changes that are not saved, and they will be lost. Continue?') }}">
+        <tab-control class="preference_tabs" data-unsaved="{{ _('Other changes in this page are not saved, and they will be lost. Continue?') }}">
           <div class="tabs" role="tablist" aria-label="{{ _('Preferences') }}">
             <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'false' if it.resume.selected else 'true' }}">{{ _('Settings') }}</button>
             <button type="button" id="resume_tab" role="tab" aria-controls="resume" aria-selected="{{ 'true' if it.resume.selected else 'false' }}">{{ _('Résumé') }}</button>
@@ -123,6 +123,7 @@
           </section>
           <section id="resume" role="tabpanel" aria-labelledby="resume_tab"{% if not it.resume.selected %} hidden{% endif %}>
 {{- resume_macros.resume_form(it.resume.form, it.resume.selected) }}
+{{- resume_macros.link_form(it.resume.link_form, it.resume.link, it.resume.hidden) }}
           </section>
         </tab-control>
       </main>

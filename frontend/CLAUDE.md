@@ -40,16 +40,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/resumes/`: package with the résumés of the users (#241, imported as `resumes.resume`...),
   see "Résumés" in `design/readme.adoc`. Their content is personal data: never log it.
   - `resume.py`: `Resume` (`resumes` table), what each user wrote, in a JSON column (`FIELDS`),
-    without empty values, and the order of its entries with dates (`entry_order()`).
+    without empty values, the order of its entries with dates (`entry_order()`), and its public
+    link (`public_guid`), with what its page shows (`SHOWN_COLUMNS`, `public_content()`).
   - `resume_form.py`: `ResumeForm`, its form, with a row per item of its lists, their limits and
-    checks (plain text, `is_website()` for the links).
+    checks (plain text, `is_website()` for the links), and `LinkForm`, the one of the link.
   - `course_records.py`: the courses that VygOJ adds to a résumé, never stored in it: the ones
     that the user took (`courses_taken()`, with the grade only of the sections that ended), and
     the ones that they taught (`courses_taught()`, only the sections with students).
   - `resume_view.py`: `resume_view()`, the résumé as `templates/resume.html` shows it.
   - `resume_controller.py`: `ResumeController`, the Résumé tab of the preferences
     (`templates/resume_macros.html` in `user.html`; `main.py` gives its `tab()` to
-    `UserForm.show_form()`, since `users.py` cannot import it) and the page of the résumé.
+    `UserForm.show_form()`, since `users.py` cannot import it), the page of the résumé, and its
+    public page and photo, which visitors open with the link (`find_public()`). A new field of the
+    résumé goes to the public page too: think whether it needs a box. Never log the guid.
 - `src/user_sessions.py`: `UserSession` (`user_sessions` table), a row per login of a user in a
   browser, whose `session_guid` the cookie keeps: `refresh_session()` of `users.py` ends the
   sessions without a row and the expired ones (`expired()`: `SESSION_IDLE_MINUTES` without
@@ -562,7 +565,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   disk that each user takes (`DISK_SIZE`, the stored sizes of their student repo and professor
   repos, sortable, and `DiskUsage`, its percent and color step from the limit of their role), edit
   the student ID, full name, email, roles, and status of users, remove their photo
-  (`avatars.py`), and suspend, activate, or delete them (never the logged administrator, who
+  (`avatars.py`), hide their public résumé (`src/resumes/`), and suspend, activate, or delete them (never the logged administrator, who
   cannot remove their own administrator role nor change their status either), and import users
   from a CSV or TSV file (`import_users()`). The director role is never set there: it comes from
   the academic units that the user heads (`src/units/`). Suspended

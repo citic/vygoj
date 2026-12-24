@@ -39,16 +39,19 @@
 {%- set resume = it.resume %}
       {#- The résumé of a user, to read it and print it (resume.css): only the sections with
           something. The user writes them in their preferences, but for the courses, which VygOJ
-          adds #}
+          adds. It is also the public page, which visitors open with its link: it has only what the
+          server gives it, without the buttons of the user #}
       <main class="resume">
         <p class="page_actions">
+{%- if it.editable %}
           <a class="button outline confirm" href="{{ url_for('user', _anchor='resume') }}">{{ _('Edit') }}</a>
+{%- endif %}
           <button type="button" id="print" class="button outline action" hidden>{{ _('Print') }}</button>
         </p>
         <article>
           <header>
-{%- if it.avatar_guid %}
-            <img class="avatar" src="{{ avatar_url(it.avatar_guid, 'large') }}" alt="{{ _('Photo of %(name)s', name=it.title) }}">
+{%- if it.photo_url %}
+            <img class="avatar" src="{{ it.photo_url }}" alt="{{ _('Photo of %(name)s', name=it.title) }}">
 {%- endif %}
             <h2>{{ it.title }}</h2>
 {%- if resume.phones or resume.emails or resume.websites or resume.address %}
@@ -163,7 +166,7 @@
           </section>
 {%- endif %}
 {%- if not resume.values()|select|list %}
-          <p class="empty">{{ _('Your résumé is empty.') }} <a href="{{ url_for('user', _anchor='resume') }}">{{ _('Write it in your preferences') }}</a></p>
+          <p class="empty">{% if it.editable %}{{ _('Your résumé is empty.') }} <a href="{{ url_for('user', _anchor='resume') }}">{{ _('Write it in your preferences') }}</a>{% else %}{{ _('This résumé is empty.') }}{% endif %}</p>
 {%- endif %}
         </article>
       </main>

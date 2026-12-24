@@ -4,6 +4,7 @@
 // lessons of the institution of the chosen unit, tells its other days without lessons, remembers
 // its values for the next new section, and asks before Cancel leaves it changed. The server checks
 // every field again
+import copyField from '../copy-field.js';
 import { LessonCalendar, addDays } from './lesson-calendar.js';
 
 // Key of localStorage with the values of the last section saved in this browser
@@ -12,8 +13,6 @@ const STORAGE_KEY = 'section:values';
 const NOT_REMEMBERED = ['csrf_token', 'password'];
 // Largest number of a section
 const MAX_NUMBER = 999;
-// Milliseconds that the copy button of the password says that it was copied
-const COPIED_TIME = 2000;
 
 /**
  * Return the days as a text, e.g. 2027-03-21 – 2027-03-27, or the only one
@@ -129,7 +128,7 @@ class SectionFormManager {
     updateCopy();
     this.password.addEventListener('input', updateCopy);
     this.showButton.addEventListener('click', () => this.togglePassword());
-    this.copyButton.addEventListener('click', () => this.copyPassword());
+    this.copyButton.addEventListener('click', () => copyField(this.password, this.copyButton));
   }
 
   // Show the password as text, or hide it again, with the icon and name of the next action
@@ -141,26 +140,6 @@ class SectionFormManager {
     const label = shown ? this.showButton.dataset.hide : this.showButton.dataset.show;
     this.showButton.setAttribute('aria-label', label);
     this.showButton.title = label;
-  }
-
-  // Copy the password to the clipboard, and say so in the button for a moment. If the browser
-  // refuses (e.g. an http:// address), the password is selected for the professor to copy it
-  async copyPassword() {
-    const label = this.copyButton.getAttribute('aria-label');
-    try {
-      await navigator.clipboard.writeText(this.password.value);
-      this.copyButton.textContent = 'check';
-      this.copyButton.setAttribute('aria-label', this.copyButton.dataset.done);
-      this.copyButton.title = this.copyButton.dataset.done;
-      setTimeout(() => {
-        this.copyButton.textContent = 'content_copy';
-        this.copyButton.setAttribute('aria-label', label);
-        this.copyButton.title = label;
-      }, COPIED_TIME);
-    } catch {
-      this.password.focus();
-      this.password.select();
-    }
   }
 
   addListeners() {

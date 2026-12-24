@@ -1,13 +1,15 @@
 """ The résumés of the users: their form in the preferences, with its checks, the page where each
-one reads theirs, and what VygOJ adds to it, the courses that the user took and taught. See
-"Résumés" in design/readme.adoc """
+one reads theirs, what VygOJ adds to it, the courses that the user took and taught, and its public
+link, which anyone opens. See "Résumés" in design/readme.adoc """
 import datetime
 import json
+import re
 
 import pytest
 
 import conftest
 import support
+from test_avatars import choose
 from courses.course_section import CourseSection
 from db import db
 from resumes.resume import Resume, changed_fields, entry_order
@@ -48,7 +50,7 @@ CONTENT = {
 def content_of(user: support.TestUser) -> dict:
     """ Return the stored content of the résumé of the user """
     with app.app_context():
-        return Resume.content_of(user.id)
+        return Resume.of_user(user.id).content
 
 def store(user: support.TestUser, content: dict):
     """ Store the content of the résumé of the user """
@@ -235,3 +237,136 @@ def test_deleting_the_user_deletes_the_resume(student):
         db.session.execute(db.delete(User).filter_by(id=student.id))
         db.session.commit()
     assert support.count(app, Resume) == 0
+
+# Public link --------------------------------------------------------------------------------------
+
+def set_link(client, action: str, *boxes) -> str | None:
+    """ Press a button of the form of the public link with the given boxes marked, and return the
+    path of the link, or None without link """
+    response = client.post('/user/resume/link',
+        data={ 'action': action, **{ f'shows_{name}': 'y' for name in boxes } })
+    assert (response.status_code, response.headers['Location']) == (302, '/user#public_link')
+    match = re.search(r'/resume/[0-9a-f]{32}', client.get('/user').text)
+    return match and match[0]
+
+def test_public_link(client, student, log_events):
+    """ Visitors open the link until its user changes or disables it, and see what they wrote, but
+    for their phones and address, and never their username """
+    store(student, CONTENT)
+    client.login(student)
+    assert '/resume/' not in client.get('/user').text.replace('/user/resume', '')
+    link = set_link(client, 'change', 'avatar')
+    client.logout()
+    response = client.get(link)
+    assert response.status_code == 200
+    assert response.headers['Cache-Control'] == 'no-store'
+    assert 'noindex' in response.headers['X-Robots-Tag']
+    for text in (student.fullname, 'ann@example.com', 'example.com/ann?q=1', 'Master',
+            'Li, A. (2023). Processes.'):
+        assert text in response.text
+    for text in ('2511-0000', 'San José', '/user#resume', 'Academic record'):
+        assert text not in response.text
+    client.login(student)
+    assert set_link(client, 'save', 'avatar', 'contact') == link
+    page = client.get(link).text
+    assert '2511-0000' in page and 'San José' in page
+    new_link = set_link(client, 'change')
+    assert new_link != link
+    assert client.get(link).status_code == 404
+    assert client.get(new_link).status_code == 200
+    assert set_link(client, 'disable') is None
+    assert client.get(new_link).status_code == 404
+    # The log tells what the user did, and that someone opened the résumé, never the link
+    assert [event['data'] for event in log_events('resume_link')] == [
+        { 'action': 'change', 'shows': ['avatar'] },
+        { 'action': 'save', 'shows': ['avatar', 'contact'] },
+        { 'action': 'change', 'shows': [] }, { 'action': 'disable', 'shows': [] }]
+    visits = [event for event in log_events('visit') if event['path'] == '/resume']
+    assert [event['data'] for event in visits] == [{ 'resume_user_id': student.id }] * 3
+    assert not any(link[8:] in json.dumps(event) for event in log_events())
+
+def test_invalid_links(client, student):
+    """ Links that nobody made are not found, and the form takes only its buttons """
+    client.login(student)
+    for link in ('/resume/None', f'/resume/{"0" * 32}', f'/resume/{"A" * 32}',
+            f'/resume/{"0" * 32}/photo.avif', '/resume/x/photo.avif'):
+        assert client.get(link).status_code == 404
+    assert client.post('/user/resume/link', data={ 'action': 'show' }).status_code == 400
+    assert client.post('/user/resume/link', data={}).status_code == 400
+    assert support.count(app, Resume) == 0
+
+def test_public_academic_record(client, student, course_repo):
+    """ The public page has the academic record only if its user wants """
+    with_credits(course_repo, 4)
+    support.enroll(app, student, support.add_section(app, end_date=day(-1)))
+    client.login(student)
+    for boxes, shown in (((), False), (('record',), True)):
+        page = client.get(set_link(client, 'change', *boxes))
+        assert (support.cells(page, 'credits') == ['4']) == shown
+        assert ('Academic record' in page.text) == shown
+
+def test_public_photo(client, student):
+    """ The photo is public only through the link, while its user shows it """
+    client.login(student)
+    choose(client, student)
+    link = set_link(client, 'change', 'avatar')
+    client.logout()
+    assert f'{link}/photo.avif' in client.get(link).text
+    response = client.get(f'{link}/photo.avif')
+    assert (response.status_code, response.mimetype) == (200, 'image/avif')
+    assert response.headers['Cache-Control'] == 'no-store'
+    # The URL of the avatar still needs a session
+    with app.app_context():
+        guid = db.session.get(User, student.id).avatar_guid
+    assert guid not in client.get(link).text
+    assert client.get(f'/user/avatar/{guid}/large.avif').status_code == 404
+    client.login(student)
+    assert set_link(client, 'save') == link
+    client.logout()
+    assert client.get(f'{link}/photo.avif').status_code == 404
+    assert 'photo.avif' not in client.get(link).text
+
+def test_suspended_users_have_no_public_resume(client, student):
+    """ The link of a suspended user does not work until they are activated again """
+    client.login(student)
+    link = set_link(client, 'change')
+    client.logout()
+    for status, code in (('suspended', 404), ('active', 200)):
+        with app.app_context():
+            db.session.get(User, student.id).status = status
+            db.session.commit()
+        assert client.get(link).status_code == code
+
+def test_administrators_hide_the_public_resume(client, student, admin, log_events):
+    """ An administrator hides the public page of a user, who cannot show it again, also with a
+    new link, and only administrators open it then """
+    url = f'/admin/users/{student.id}'
+    fields = { 'fullname': student.fullname, 'email': '', 'roles': 'student', 'status': 'active' }
+    client.login(admin)
+    assert 'hides_resume' not in client.get(url).text
+    # Without a public page there is nothing to hide
+    client.post(url, data={ **fields, 'hides_resume': 'y' })
+    assert not log_events('user_update')
+    client.logout()
+    client.login(student)
+    link = set_link(client, 'change')
+    client.logout()
+    client.login(admin)
+    assert link in client.get(url).text
+    client.post(url, data={ **fields, 'hides_resume': 'y' })
+    assert log_events('user_update')[0]['data'] == { 'username': student.username,
+        'changes': { 'resume_hidden': [False, True] } }
+    assert client.get(link).status_code == 200
+    client.logout()
+    assert client.get(link).status_code == 404
+    client.login(student)
+    assert 'An administrator hid your public résumé' in client.get('/user').text
+    new_link = set_link(client, 'change')
+    assert client.get(new_link).status_code == 404
+    # The user still reads and changes their résumé
+    assert client.get('/user/resume').status_code == 200
+    client.logout()
+    client.login(admin)
+    client.post(url, data=fields)
+    client.logout()
+    assert client.get(new_link).status_code == 200

@@ -103,12 +103,12 @@ def avatar_url(avatar_guid: str | None, size: str) -> str | None:
     """ Return the URL of the avatar of the guid in the given size, or None without avatar """
     return avatar_guid and flask.url_for('get_avatar', avatar_guid=avatar_guid, size=size)
 
-def send_avatar(username: str, avatar_guid: str, size: str):
+def send_avatar(username: str, avatar_guid: str, size: str, max_age: int = AVATAR_MAX_AGE):
     """ Send the avatar of the user in the given size, or answer 404 if its file is missing. Only
-    the browser of the user who asked for it may keep it, never a proxy """
+    the browser of the user who asked for it may keep it, never a proxy, for max_age seconds """
     folder, name = os.path.split(avatar_path(username, avatar_guid, size))
     response = flask.send_from_directory(folder, name, mimetype='image/avif',
-        max_age=AVATAR_MAX_AGE)
+        max_age=max_age)
     response.cache_control.public = None
     response.cache_control.private = True
     return response

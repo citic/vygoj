@@ -13,7 +13,7 @@ from flask_babel import get_locale, gettext, lazy_gettext, ngettext
 from wtforms import validators
 
 from forms import choices
-from resumes.resume import FIELDS, entry_order
+from resumes.resume import FIELDS, SHOWN_COLUMNS, entry_order
 
 # Most rows of each list, so a résumé does not take the disk nor the time of the server
 MAX_CONTACTS = 5
@@ -201,3 +201,16 @@ class ResumeForm(flask_wtf.FlaskForm):
                     'Write at most %(num)d rows.', most)]
                 valid = False
         return valid
+
+class LinkForm(flask_wtf.FlaskForm):
+    """ The public link of the résumé, below its form in the same tab: what its page shows, with
+    the names of SHOWN_COLUMNS, and what the pressed button does with the link: save keeps it,
+    change makes one, instead of the one that there was, if any, and disable removes it """
+    shows_avatar = wtforms.BooleanField(lazy_gettext('Include my photo'))
+    shows_contact = wtforms.BooleanField(lazy_gettext('Include my phones and address'))
+    shows_record = wtforms.BooleanField(lazy_gettext('Include my academic record'))
+    action = wtforms.StringField(validators=[validators.AnyOf(('save', 'change', 'disable'))])
+
+    def shown(self) -> dict:
+        """ Return the values of the boxes """
+        return { name: getattr(self, name).data for name in SHOWN_COLUMNS }

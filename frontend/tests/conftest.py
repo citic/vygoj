@@ -73,6 +73,7 @@ from content.material_cache import MaterialCache
 from courses.course_controller import CourseController
 from db import db
 from problems import problem_controller, problem_version
+from resumes.resume import Resume
 # pylint: enable=wrong-import-position
 
 app = main.app
@@ -287,8 +288,9 @@ def fixture_course_repo(professor, make_repo) -> support.CourseRepoBuilder:
 @pytest.fixture(name='site')
 def fixture_site(client, professor, student, admin, course_repo):
     """ The pages of support.PAGES: the sample course with a section where the student is
-    enrolled, offered by a unit of an institution, and a single sign-on provider. Return the
-    client, the id of the section, and the user of each kind (None for visitors) """
+    enrolled, offered by a unit of an institution, a single sign-on provider, and the public résumé
+    of the student. Return the client, the id of the section, and the user of each kind (None for
+    visitors) """
     assert course_repo
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     unit_id = support.add_unit(app, 'Escuela de Computación', institution_id, head=professor)
@@ -298,6 +300,10 @@ def fixture_site(client, professor, student, admin, course_repo):
         db.session.add(sso.SsoProvider(alias='ucr', name='UCR', status='active',
             discovery_url='https://sso.example.com/.well-known/openid-configuration',
             client_id='vygoj'))
+        Resume.store(student.id, { 'phones': ['2511-0000'],
+            'education': [{ 'start_year': 2020, 'title': 'Bachelor', 'institution': 'UCR' }] })
+        Resume.store_link(student.id, public_guid=support.RESUME_GUID,
+            shows_contact=True, shows_record=True)
         db.session.commit()
     return { 'client': client, 'section_id': section_id, 'visitor': None, 'student': student,
         'professor': professor, 'admin': admin }

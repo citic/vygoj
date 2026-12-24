@@ -101,6 +101,43 @@
           </fieldset>
 {%- endmacro %}
 
+{#- The public link of the résumé, a form of its own below the one of the résumé: what its page
+    shows, and its buttons, which make, change, or disable the link, after asking (preferences.js).
+    hidden tells that an administrator hid the public page #}
+{%- macro link_form(form, link, hidden) %}
+        <form method="post" id="link_form" action="{{ url_for('set_resume_link') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <fieldset class="public_link" id="public_link">
+            <legend>{{ _('Public link') }}</legend>
+            <p class="hint">{{ _('Anyone with the link sees your résumé without a VygOJ account, e.g. an employer: your name, emails, websites, and all the rest, but for what you leave out below. Search engines are told not to list it. You may change or disable the link at any time.') }}</p>
+{%- if hidden %}
+            <p class="field_error">{{ _('An administrator hid your public résumé, so the link does not work. Write to them to show it again.') }}</p>
+{%- endif %}
+{%- if link %}
+            <p class="link">
+              <input type="url" id="resume_link" value="{{ link }}" aria-label="{{ _('Public link') }}" readonly>
+              <button type="button" class="copy_link button neutral small symbol material-symbols-outlined" title="{{ _('Copy the link') }}" aria-label="{{ _('Copy the link') }}" data-done="{{ _('Copied') }}" hidden>content_copy</button>
+              <a class="button small outline confirm" href="{{ link }}" target="_blank" rel="noopener">{{ _('Open') }}</a>
+            </p>
+{%- endif %}
+            <ul class="shown">
+{%- for box in (form.shows_avatar, form.shows_contact, form.shows_record) %}
+              <li>{{ box() }} {{ box.label }}</li>
+{%- endfor %}
+            </ul>
+            <p class="actions">
+{%- if link %}
+              <button type="submit" name="action" value="save" class="button confirm">{{ _('Save') }}</button>
+              <button type="submit" name="action" value="change" class="button outline reject" data-confirm="{{ _('Change the link? The current one will stop working.') }}">{{ _('Change the link') }}</button>
+              <button type="submit" name="action" value="disable" class="button outline reject" data-confirm="{{ _('Disable the link? Your résumé will not be public anymore.') }}">{{ _('Disable the link') }}</button>
+{%- else %}
+              <button type="submit" name="action" value="change" class="button confirm">{{ _('Generate the public link') }}</button>
+{%- endif %}
+            </p>
+          </fieldset>
+        </form>
+{%- endmacro %}
+
 {#- The form of the résumé. The token has no id, since the form of the preferences has another one.
     unsaved tells that the form has changes that are not saved, after errors #}
 {%- macro resume_form(form, unsaved) %}

@@ -15,6 +15,44 @@
   border-radius: 0;
 }
 
+/* The public link of the résumé (link_form of resume_macros.html): the link, read only, with its
+   buttons at its right, and the buttons of its form */
+.public_link {
+  & .hint {
+    margin-top: 0;
+  }
+
+  & .link {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    align-items: stretch;
+    margin: 0 0 1rem;
+  }
+
+  & .link > input {
+    flex: 1 1 16rem;
+    min-width: 0;
+  }
+
+  & .copy_link {
+    min-width: auto;
+    font-family: "Material Symbols Outlined", sans-serif;
+    font-size: 1.25rem;
+  }
+
+  & .link > a {
+    align-content: center;
+  }
+
+  & .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0;
+  }
+}
+
 /* The entries of the résumé with dates. On narrow screens each row is a grid of its fields with
    their labels; on wide ones it is a row of a table, whose header has their names. The labels of
    the months and years stay hidden: a title above them on narrow screens tells which date it is */

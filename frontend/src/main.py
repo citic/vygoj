@@ -517,6 +517,21 @@ def save_resume():
     """ User sent the form of their résumé """
     return ResumeController.save()
 
+@app.route('/user/resume/link', methods=['POST'])
+def set_resume_link():
+    """ User makes, changes, or disables the public link of their résumé, or what it shows """
+    return ResumeController.set_link()
+
+@app.route('/resume/<public_guid>')
+def get_public_resume(public_guid):
+    """ Anyone with the public link of a résumé reads it, without a session """
+    return ResumeController.show_public(public_guid)
+
+@app.route('/resume/<public_guid>/photo.avif')
+def get_public_photo(public_guid):
+    """ Browser asked for the photo of a public résumé """
+    return ResumeController.get_public_photo(public_guid)
+
 @app.route('/user/avatar/<avatar_guid>/<size>.avif')
 def get_avatar(avatar_guid, size):
     """ Browser asked for the avatar of a user, large or small. Only logged users get it """

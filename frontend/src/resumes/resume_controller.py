@@ -1,27 +1,44 @@
 """ The pages of the résumé of a user (resumes/resume.py): the Résumé tab of their preferences,
-where they write it, and the page where they read and print it """
+where they write it and make its public link, the page where they read and print it, and its public
+page, which anyone with the link opens, without a session """
 import flask
 from flask_babel import gettext
 
 from activity_log import log_event
+from avatars import avatar_url, send_avatar
 from db import db
-from resumes.resume import Resume, changed_fields
-from resumes.resume_form import ResumeForm
+from resumes.resume import SHOWN_COLUMNS, Resume, changed_fields, new_guid
+from resumes.resume_form import LinkForm, ResumeForm
 from resumes.resume_view import resume_view
-from users import User, UserForm, require_login
+from sso import site_url_for
+from users import User, UserForm, is_admin, require_login
+
+# Headers of the public pages: search engines do not list them, and nothing keeps them, so they
+# are gone when their user disables the link
+PUBLIC_HEADERS = { 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Cache-Control': 'no-store' }
 
 class ResumeController:
-    """ Shows and saves the résumé of the logged user """
+    """ Shows and saves the résumé of the logged user, and shows the public ones """
 
     @staticmethod
     def tab(form: ResumeForm = None) -> dict:
         """ Return the data of the Résumé tab of the preferences (templates/user.html): the form
-        with the stored résumé of the logged user, or the given one, which has errors. The latter
-        selects the tab, whose changes are not saved yet """
+        with the stored résumé of the logged user, or the given one, which has errors, and its
+        public link. The latter form selects the tab, whose changes are not saved yet """
+        resume = Resume.of_user(User.logged_id())
         return {
-            'form': form or ResumeForm.of_content(Resume.content_of(User.logged_id())),
+            'form': form or ResumeForm.of_content(resume.content),
             'selected': form is not None,
+            'link_form': LinkForm(formdata=None, obj=resume),
+            'link': ResumeController.link(resume),
+            'hidden': resume.hidden,
         }
+
+    @staticmethod
+    def link(resume: Resume) -> str | None:
+        """ Return the public link of the résumé, or None without it """
+        return resume.public_guid and site_url_for('get_public_resume',
+            public_guid=resume.public_guid)
 
     @staticmethod
     def show():
@@ -31,8 +48,9 @@ class ResumeController:
         return flask.render_template('resume.html', it={
             'title': user.fullname or user.username,
             'user': flask.session['user'],
-            'resume': resume_view(user.id, Resume.content_of(user.id)),
-            'avatar_guid': user.avatar_guid,
+            'resume': resume_view(user.id, Resume.of_user(user.id).content),
+            'photo_url': avatar_url(user.avatar_guid, 'large'),
+            'editable': True,
         })
 
     @staticmethod
@@ -46,7 +64,7 @@ class ResumeController:
             return UserForm.show_preferences(ResumeController.tab(form))
         user_id = User.logged_id()
         content = form.content()
-        fields = changed_fields(Resume.content_of(user_id), content)
+        fields = changed_fields(Resume.of_user(user_id).content, content)
         if fields:
             Resume.store(user_id, content)
             db.session.commit()
@@ -54,3 +72,64 @@ class ResumeController:
             log_event('resume_edit', { 'fields': fields })
         flask.flash(gettext('Résumé saved.'), 'success')
         return flask.redirect(flask.url_for('user', _anchor='resume'))
+
+    @staticmethod
+    def set_link():
+        """ Save what the public page of the résumé of the logged user shows, and make, change, or
+        disable its link, and go back to its tab """
+        require_login()
+        form = LinkForm()
+        if not form.validate_on_submit():
+            flask.abort(400)
+        columns, action = form.shown(), form.action.data
+        if action != 'save':
+            columns['public_guid'] = new_guid() if action == 'change' else None
+        Resume.store_link(User.logged_id(), **columns)
+        db.session.commit()
+        # The log never has the guid, which opens the résumé
+        log_event('resume_link', { 'action': action,
+            'shows': [name.removeprefix('shows_') for name in SHOWN_COLUMNS if columns[name]] })
+        flask.flash({ 'save': gettext('Public link saved.'),
+            'change': gettext('The résumé has a new public link.'),
+            'disable': gettext('The public link does not work anymore.') }[action], 'success')
+        return flask.redirect(flask.url_for('user', _anchor='public_link'))
+
+    @staticmethod
+    def find_public(public_guid: str) -> tuple:
+        """ Return the résumé of the public link of the guid and its user, or answer 404: without
+        that link, when its user is suspended, or when an administrator hid it, but for the
+        administrators, who review it """
+        resume = Resume.of_guid(public_guid)
+        user = resume and User.find(resume.user_id)
+        if not user or user.status != 'active' or (resume.hidden and not is_admin()):
+            flask.abort(404)
+        return resume, user
+
+    @staticmethod
+    def show_public(public_guid: str):
+        """ Show the résumé of the public link of the guid to anyone, with only what its user
+        chose, and never their username nor the email of their account """
+        resume, user = ResumeController.find_public(public_guid)
+        # The path of the log does not have the guid, which opens the résumé
+        log_event('visit', { 'resume_user_id': user.id }, path='/resume')
+        photo_url = (flask.url_for('get_public_photo', public_guid=public_guid)
+            if resume.shows_avatar and user.avatar_guid else None)
+        return flask.render_template('resume.html', it={
+            'title': user.fullname or gettext('Résumé'),
+            'user': flask.session.get('user'),
+            'resume': resume_view(user.id, resume.public_content(), resume.shows_record),
+            'photo_url': photo_url,
+            'editable': False,
+        }), 200, PUBLIC_HEADERS
+
+    @staticmethod
+    def get_public_photo(public_guid: str):
+        """ Send the photo of the résumé of the public link of the guid, if its user shows it. Its
+        URL is the one of the link, and not the one of the avatar, which only logged users open, so
+        it stops working with the link """
+        resume, user = ResumeController.find_public(public_guid)
+        if not resume.shows_avatar or not user.avatar_guid:
+            flask.abort(404)
+        response = send_avatar(user.username, user.avatar_guid, 'large', max_age=0)
+        response.headers.update(PUBLIC_HEADERS)
+        return response

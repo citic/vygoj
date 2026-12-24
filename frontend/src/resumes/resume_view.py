@@ -45,10 +45,12 @@ def record_view(record: CourseRecord) -> dict:
         'grade': record.grade,
     }
 
-def resume_view(user_id: int, content: dict) -> dict:
-    """ Return the fields of the résumé of the user for its template, from its content """
+def resume_view(user_id: int, content: dict, shows_record: bool = True) -> dict:
+    """ Return the fields of the résumé of the user for its template, from its content, with their
+    academic record only if it is shown """
     dated = { name: [{ **entry, 'period': period_text(entry) } for entry in content.get(name, [])]
         for name in ('education', 'experience') }
     return { **content, **dated,
-        'courses_taken': [record_view(record) for record in courses_taken(user_id)],
+        'courses_taken': [record_view(record) for record in courses_taken(user_id)]
+            if shows_record else [],
         'courses_taught': [record_view(record) for record in courses_taught(user_id)] }
