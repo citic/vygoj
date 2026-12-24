@@ -6,7 +6,9 @@ import datetime
 from babel.dates import format_skeleton
 from flask_babel import get_locale, gettext
 
-from resumes.course_records import CourseRecord, courses_taken, courses_taught
+from resumes.course_records import (CourseRecord, assistantships, courses_taken,
+    courses_taught)
+from resumes.resume import entry_order
 
 def month_text(date: datetime.date) -> str:
     """ Return the month and year of the date in the language of the user, e.g. Mar 2026 """
@@ -28,6 +30,10 @@ def period_text(entry: dict) -> str:
         end = gettext('present')
     return ' – '.join(dict.fromkeys(text for text in (start, end) if text))
 
+def with_periods(entries: list) -> list:
+    """ Return the entries of the résumé with their dates as the text that the pages show """
+    return [{ **entry, 'period': period_text(entry) } for entry in entries]
+
 def record_view(record: CourseRecord) -> dict:
     """ Return a course that the user took or taught as the tables of the résumé show it. One
     without dates shows its term as its start, e.g. 2026-I """
@@ -48,9 +54,12 @@ def record_view(record: CourseRecord) -> dict:
 def resume_view(user_id: int, content: dict, shows_record: bool = True) -> dict:
     """ Return the fields of the résumé of the user for its template, from its content, with their
     academic record only if it is shown """
-    dated = { name: [{ **entry, 'period': period_text(entry) } for entry in content.get(name, [])]
-        for name in ('education', 'experience') }
-    return { **content, **dated,
+    # The sections where the user was an assistant are work experience too, if they show them
+    shown = [entry for assistant, entry in assistantships(user_id) if assistant.shown]
+    experience = sorted([*content.get('experience', []), *shown], key=entry_order)
+    return { **content,
+        'education': with_periods(content.get('education', [])),
+        'experience': with_periods(experience),
         'courses_taken': [record_view(record) for record in courses_taken(user_id)]
             if shows_record else [],
         'courses_taught': [record_view(record) for record in courses_taught(user_id)] }

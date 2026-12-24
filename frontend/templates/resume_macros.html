@@ -60,8 +60,10 @@
 {%- endmacro %}
 
 {#- A table of entries with dates (EntryForm): their first two texts in a column each, and their
-    details. Narrow screens show each row as a grid of its fields with their labels #}
-{%- macro entry_table(field, title, names, limit) %}
+    details. Narrow screens show each row as a grid of its fields with their labels. Below the
+    table, the sections where the user was an assistant, by their ids, which are read only: the user
+    only marks the ones that their résumé shows #}
+{%- macro entry_table(field, title, names, limit, assistantships=none, shown=()) %}
           <fieldset class="{{ field.name }}">
             <legend>{{ title }}</legend>
             <div class="row_list" data-name="{{ field.name }}" data-max-rows="{{ limit }}">
@@ -98,6 +100,15 @@
 {{- list_errors(field) }}
 {{- add_button() }}
             </div>
+{%- if assistantships %}
+            <p class="list_title" id="assistantships_title">{{ _('Added by VygOJ: courses where you were an assistant') }}</p>
+            <small class="hint">{{ _('Your résumé shows the marked ones.') }}</small>
+            <ul class="assistantships" aria-labelledby="assistantships_title">
+{%-   for id, entry in assistantships.items() %}
+              <li><label><input type="checkbox" name="assistantships" value="{{ id }}"{% if id in shown %} checked{% endif %}> <span class="assistantship">{% if entry.period %}{{ entry.period }}: {% endif %}{{ entry.details }}{% if entry.organization %} <small class="place">{{ entry.organization }}</small>{% endif %}</span></label></li>
+{%-   endfor %}
+            </ul>
+{%- endif %}
           </fieldset>
 {%- endmacro %}
 
@@ -140,10 +151,10 @@
 
 {#- The form of the résumé. The token has no id, since the form of the preferences has another one.
     unsaved tells that the form has changes that are not saved, after errors #}
-{%- macro resume_form(form, unsaved) %}
+{%- macro resume_form(form, assistantships, unsaved) %}
         <form method="post" id="resume_form" action="{{ url_for('save_resume', _anchor='resume') }}"{% if unsaved %} data-unsaved{% endif %}>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <p class="introduction"><span class="hint">{{ _('Fill only what you want to show. VygOJ adds the courses that you took here, with their credits and grades, and the ones that you taught.') }}</span> <a class="button small outline confirm" href="{{ url_for('get_resume') }}">{{ _('View and print') }}</a></p>
+          <p class="introduction"><span class="hint">{{ _('Fill only what you want to show. VygOJ adds the courses that you took here, with their credits and grades, and the ones where you were a professor or an assistant.') }}</span> <a class="button small outline confirm" href="{{ url_for('get_resume') }}">{{ _('View and print') }}</a></p>
           <fieldset class="personal_information">
             <legend>{{ _('Personal information') }}</legend>
             <div class="contacts">
@@ -155,7 +166,7 @@
 {{ macros.form_field(form.summary, _('Who you are, and your areas of interest.')) }}
           </fieldset>
 {{- entry_table(form.education, _('Formal education'), ['title', 'institution'], form.LIMITS.education) }}
-{{- entry_table(form.experience, _('Work experience'), ['role', 'organization'], form.LIMITS.experience) }}
+{{- entry_table(form.experience, _('Work experience'), ['role', 'organization'], form.LIMITS.experience, assistantships, form.assistantships.data or ()) }}
           <p class="hint">{{ _('The months are optional. An entry with a start and without an end goes on until the present.') }}</p>
           <fieldset class="publications">
             <legend>{{ _('Peer-reviewed publications') }}</legend>

@@ -48,6 +48,14 @@ msgid "%(component)s, task %(number)s"
 msgstr "%(component)s, actividad %(number)s"
 
 #, python-format
+msgid "%(course)s, section %(number)s"
+msgstr "%(course)s, grupo %(number)s"
+
+#, python-format
+msgid "%(course)s, section %(number)s. Professor: %(professor)s"
+msgstr "%(course)s, grupo %(number)s. Docente: %(professor)s"
+
+#, python-format
 msgid "%(criterion)s of task %(number)d of %(component)s"
 msgstr "%(criterion)s de la actividad %(number)d de %(component)s"
 
@@ -245,6 +253,18 @@ msgid "%(month)s-%(day)s"
 msgstr "%(day)s-%(month)s"
 
 #, python-format
+msgid "%(name)s is already an assistant of the section."
+msgstr "%(name)s ya es asistente del grupo."
+
+#, python-format
+msgid "%(name)s is an assistant of the section."
+msgstr "%(name)s es asistente del grupo."
+
+#, python-format
+msgid "%(name)s is not an assistant of the section anymore."
+msgstr "%(name)s ya no es asistente del grupo."
+
+#, python-format
 msgid "%(name)s, section %(number)s"
 msgstr "%(name)s, grupo %(number)s"
 
@@ -435,6 +455,10 @@ msgstr ""
 msgid "A scheme cannot break down a component of itself."
 msgstr "Un esquema no puede desglosar uno de sus propios rubros."
 
+#, python-format
+msgid "A section has at most %(count)d assistants."
+msgstr "Un grupo tiene como máximo %(count)d asistentes."
+
 msgid "A section number is repeated."
 msgstr "Un número de grupo está repetido."
 
@@ -562,6 +586,9 @@ msgstr ""
 "Agregue esta clave pública a sus repositorios en su servicio de Git (p. "
 "ej. una deploy key en GitHub): con acceso de escritura al origen de su "
 "repositorio de estudiante, y de lectura a sus repositorios de docente."
+
+msgid "Added by VygOJ: courses where you were an assistant"
+msgstr "Agregado por VygOJ: cursos en los que fue asistente"
 
 msgid "Address"
 msgstr "Dirección"
@@ -734,6 +761,12 @@ msgstr "Evaluaciones del estudiante"
 
 msgid "Assistant"
 msgstr "Asistente"
+
+msgid "Assistants"
+msgstr "Asistentes"
+
+msgid "Assistantships"
+msgstr "Asistencias"
 
 #, python-format
 msgid "At least %(length)d characters"
@@ -1057,6 +1090,9 @@ msgid "Course %(name)s offered in section %(numbers)s."
 msgid_plural "Course %(name)s offered in sections %(numbers)s."
 msgstr[0] "Curso %(name)s ofrecido en el grupo %(numbers)s."
 msgstr[1] "Curso %(name)s ofrecido en los grupos %(numbers)s."
+
+msgid "Course assistant"
+msgstr "Asistente de curso"
 
 msgid "Course contents"
 msgstr "Contenidos"
@@ -1455,10 +1491,12 @@ msgstr "Archivos de su solución"
 
 msgid ""
 "Fill only what you want to show. VygOJ adds the courses that you took "
-"here, with their credits and grades, and the ones that you taught."
+"here, with their credits and grades, and the ones where you were a "
+"professor or an assistant."
 msgstr ""
-"Llene solo lo que quiera mostrar. VygOJ agrega los cursos que ha llevado "
-"aquí, con sus créditos y calificaciones, y los que ha impartido."
+"Llene solo lo que desee mostrar. VygOJ agrega los cursos que ha llevado "
+"aquí, con sus créditos y calificaciones, y aquellos en los que fue "
+"docente o asistente."
 
 msgid "Filter"
 msgstr "Filtrar"
@@ -2063,6 +2101,9 @@ msgstr "No se encontró una detención anormal antes de este arranque."
 msgid "No academic unit"
 msgstr "Sin unidad académica"
 
+msgid "No active user has this username or email."
+msgstr "Ningún usuario activo tiene este nombre de usuario o correo."
+
 msgid "No changes to save"
 msgstr "No hay cambios que guardar"
 
@@ -2622,6 +2663,18 @@ msgstr "Rechazado"
 
 msgid "Remove"
 msgstr "Quitar"
+
+#, python-format
+msgid "Remove %(name)s"
+msgstr "Quitar a %(name)s"
+
+#, python-format
+msgid ""
+"Remove %(name)s from the assistants? Their résumé will not show this "
+"section."
+msgstr ""
+"¿Desea quitar a %(name)s de los asistentes? Su currículo no mostrará este"
+" grupo."
 
 msgid "Remove my photo"
 msgstr "Quitar mi foto"
@@ -4439,6 +4492,15 @@ msgstr ""
 msgid "The units of an institution have at most %(levels)d levels."
 msgstr "Las unidades de una institución tienen a lo sumo %(levels)d niveles."
 
+msgid ""
+"The users who help you in the section. Their résumé shows it, if they "
+"want. It gives them no permissions: they do not see the progress nor the "
+"data of the students."
+msgstr ""
+"Las personas que le ayudan en el grupo. Su currículo lo muestra, si lo "
+"desean. No les da permisos: no ven el progreso ni los datos de los "
+"estudiantes."
+
 msgid "The value of a level must be higher than the one of the level before it."
 msgstr "El valor de un nivel debe ser mayor que el del nivel anterior."
 
@@ -5079,6 +5141,9 @@ msgstr ""
 "Aún no está matriculado en ningún curso: matricule uno de los cursos "
 "disponibles."
 
+msgid "You are the professor of the section."
+msgstr "Usted es docente del grupo."
+
 msgid "You cannot remove your own administrator role."
 msgstr "No puede quitar su propio rol de administrador."
 
@@ -5136,6 +5201,9 @@ msgstr "Su ejecución anterior aún no ha terminado. Espere su resultado."
 
 msgid "Your résumé is empty."
 msgstr "Su currículo está vacío."
+
+msgid "Your résumé shows the marked ones."
+msgstr "Su currículo muestra los marcados."
 
 #, python-format
 msgid "Your session ended after %(days)d days without use. Log in again."
@@ -6521,4 +6589,16 @@ msgstr ""
 #~ " may change or disable the link "
 #~ "at any time."
 #~ msgstr ""
+
+#~ msgid ""
+#~ "Fill only what you want to show."
+#~ " VygOJ adds the courses that you "
+#~ "took here, with their credits and "
+#~ "grades, and the ones that you "
+#~ "taught."
+#~ msgstr ""
+#~ "Llene solo lo que quiera mostrar. "
+#~ "VygOJ agrega los cursos que ha "
+#~ "llevado aquí, con sus créditos y "
+#~ "calificaciones, y los que ha impartido."
 

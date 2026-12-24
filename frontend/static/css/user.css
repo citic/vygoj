@@ -275,6 +275,32 @@
     grid-row: 2;
   }
 
+  /* The sections where the user was an assistant, read only, with a box each one that tells
+     whether the résumé shows it */
+  & #assistantships_title {
+    margin-top: 1.5rem;
+  }
+
+  & .assistantships {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & .assistantships label {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0 0.5rem;
+    padding: 0.25rem 0;
+    font-weight: normal;
+  }
+
+  & .assistantships .place {
+    display: block;
+    color: var(--muted-text);
+  }
+
   /* The legend of .others has the same text as its label */
   & .others > label,
   & .rows > li > label {

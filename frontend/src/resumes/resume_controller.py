@@ -6,10 +6,12 @@ from flask_babel import gettext
 
 from activity_log import log_event
 from avatars import avatar_url, send_avatar
+from courses.section_assistant import SectionAssistant
 from db import db
+from resumes.course_records import assistantships
 from resumes.resume import SHOWN_COLUMNS, Resume, changed_fields, new_guid
 from resumes.resume_form import LinkForm, ResumeForm
-from resumes.resume_view import resume_view
+from resumes.resume_view import period_text, resume_view
 from sso import site_url_for
 from users import User, UserForm, is_admin, require_login
 
@@ -26,9 +28,14 @@ class ResumeController:
         with the stored résumé of the logged user, or the given one, which has errors, and its
         public link. The latter form selects the tab, whose changes are not saved yet """
         resume = Resume.of_user(User.logged_id())
+        assisted = assistantships(resume.user_id)
         return {
-            'form': form or ResumeForm.of_content(resume.content),
+            'form': form or ResumeForm.of_content(resume.content,
+                [assistant.id for assistant, _ in assisted if assistant.shown]),
             'selected': form is not None,
+            # The sections where the user was an assistant, read only, by the ids of their boxes
+            'assistantships': { assistant.id: { **entry, 'period': period_text(entry) }
+                for assistant, entry in assisted },
             'link_form': LinkForm(formdata=None, obj=resume),
             'link': ResumeController.link(resume),
             'hidden': resume.hidden,
@@ -67,11 +74,24 @@ class ResumeController:
         fields = changed_fields(Resume.of_user(user_id).content, content)
         if fields:
             Resume.store(user_id, content)
+        if ResumeController.show_assistantships(user_id, form.assistantships.data or []):
+            fields.append('assistantships')
+        if fields:
             db.session.commit()
             # The log tells what changed, never what the user wrote, which is personal data
             log_event('resume_edit', { 'fields': fields })
         flask.flash(gettext('Résumé saved.'), 'success')
         return flask.redirect(flask.url_for('user', _anchor='resume'))
+
+    @staticmethod
+    def show_assistantships(user_id: int, shown: list) -> bool:
+        """ Show in the résumé of the user only the assistantships of the given ids, in the
+        transaction of the request, and return whether some of them changed """
+        changed = [assistant for assistant in SectionAssistant.of_user(user_id)
+            if assistant.shown != (assistant.id in shown)]
+        for assistant in changed:
+            assistant.shown = not assistant.shown
+        return bool(changed)
 
     @staticmethod
     def set_link():

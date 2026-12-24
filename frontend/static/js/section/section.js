@@ -164,15 +164,32 @@ class SectionFormManager {
     });
     this.form.addEventListener('submit', () => this.rememberValues());
     const cancel = this.form.querySelector('.cancel');
-    cancel.addEventListener('click', (event) => {
-      // The password is not a remembered value, so it is compared with the one of the page
-      const changed = this.currentValues() !== this.initialValues
-        || this.password.value !== this.password.defaultValue;
+    const askToLeave = (event) => {
       // eslint-disable-next-line no-alert -- a native dialog is enough to confirm leaving a form
-      if (changed && !window.confirm(cancel.dataset.confirm)) {
+      if (this.hasChanges() && !window.confirm(cancel.dataset.confirm)) {
         event.preventDefault();
       }
+    };
+    cancel.addEventListener('click', askToLeave);
+    // The forms of the assistants, below this one, load the page again, which loses its changes.
+    // The ones that remove an assistant ask that too, once
+    document.querySelectorAll('.assistants form').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        askToLeave(event);
+        const question = form.dataset.confirm;
+        // eslint-disable-next-line no-alert -- a native dialog is enough for a rare action
+        if (!event.defaultPrevented && question && !window.confirm(question)) {
+          event.preventDefault();
+        }
+      });
     });
+  }
+
+  // Whether the form has changes that are not saved. The password is not a remembered value, so it
+  // is compared with the one of the page
+  hasChanges() {
+    return this.currentValues() !== this.initialValues
+      || this.password.value !== this.password.defaultValue;
   }
 
   // The button is enabled when the required fields are valid and a method of enrollment is chosen

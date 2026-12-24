@@ -34,6 +34,7 @@ from courses.material_dates import CourseDates, date_changes
 from courses.material_points import course_drafts
 from courses.period_changes import PeriodChanges, period_changes
 from courses.repo_course import MAX_REPORTED_NAMES, RepoCourse
+from courses.section_assistant import SectionAssistant
 from courses.section_average import section_average
 from courses.section_calendar import form_calendar
 from courses.section_grade import default_weights
@@ -392,6 +393,8 @@ class SectionController:
             old_values, old_password = section.values(), section.password
             form.store_in(section, form.number.numbers()[0])
             if SectionController.save(form):
+                SectionAssistant.refresh(section)
+                db.session.commit()
                 changes = edit_changes(old_values, old_password, section)
                 if changes:
                     log_event('section_edit', { 'section_id': section.id, 'changes': changes },
@@ -548,6 +551,7 @@ class SectionController:
             return SectionController.confirm_update(section, *changes, to_page)
         elif SectionController.prepare(repo_course, new_commit):
             section.commit = new_commit
+            SectionAssistant.refresh(section)
             db.session.commit()
             SectionController.release(repo_course, old_commit)
             log_event('section_update', { 'section_id': section.id,
@@ -756,6 +760,8 @@ class SectionController:
             'scheme_fieldsets': SchemeFieldsets(assessment) if section else None,
             'scheme_choices': choosable_roots(section, User.logged_id()) if section else [],
             'scheme_choice': SchemeChoiceForm(formdata=None) if section else None,
+            # Its assistants, in its Settings tab (assistant_controller.py)
+            'assistants': SectionAssistant.of_section(section.id) if section else [],
             # The tab of the page of a section that the server selects: the one of the form that
             # was sent, or else Exercises. The script of the page selects the one of the URL
             # instead, e.g. #settings from the Edit icon of the home page

@@ -349,8 +349,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   removing buttons of the tab list, the page calls its `update()`, which finds the tabs again.
   With several `role="tabpanel"` children, each tab has the panel of its position instead
   (`panelOf()`), which the tab control shows while the others are `hidden`: the lists of courses
-  of the home page (`courses.js`) and the tabs of the page of a section (`section-page.js`). Its
-  styles are in `site.css`.
+  of the home page (`courses.js`) and the tabs of the page of a section (`section-page.js`).
+  `showTarget()` selects the tab that contains the element of the fragment of the URL, and
+  scrolls to it (`#assistants`, `#public_link`). Its styles are in `site.css`.
   `problem.html` shows the test cases as its tabs, and `problem.js` adds the ones of the user
   after them, with the purple border of `--user-test`, and the buttons of the required ones that
   are missing next to the tab list (`missing_tests`), outside it: a tab list has only tabs.

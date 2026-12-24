@@ -93,6 +93,37 @@
         </form>
 {%- endmacro %}
 
+{#- The assistants of the section, below its form in the Settings tab, with a button to remove each
+    one, after asking, and a form to add one. section.js asks first if they would lose changes of
+    the form of the section #}
+{%- macro assistant_list() %}
+        <fieldset class="assistants" id="assistants">
+          <legend>{{ _('Assistants') }}</legend>
+          <p class="hint">{{ _('The users who help you in the section. Their résumé shows it, if they want. It gives them no permissions: they do not see the progress nor the data of the students.') }}</p>
+{%- if it.assistants %}
+          <ul>
+{%-   for assistant in it.assistants %}
+{%-     set name = assistant.user.fullname or assistant.user.username %}
+            <li>
+              {{ macros.avatar(assistant.user.avatar_guid) }}
+              <span class="name">{{ name }} <small class="username">{{ assistant.user.username }}</small></span>
+              <form method="post" action="{{ url_for('remove_section_assistant', section_id=it.section.id, assistant_id=assistant.id) }}" data-confirm="{{ _('Remove %(name)s from the assistants? Their résumé will not show this section.', name=name) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ _('Remove') }}" aria-label="{{ _('Remove %(name)s', name=name) }}">remove</button>
+              </form>
+            </li>
+{%-   endfor %}
+          </ul>
+{%- endif %}
+          <form method="post" class="add_assistant" action="{{ url_for('add_section_assistant', section_id=it.section.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label for="assistant_user">{{ _('Username/Email') }}</label>
+            <input type="text" id="assistant_user" name="user" maxlength="128" autocomplete="off" required>
+            <button type="submit" class="button outline confirm">{{ _('Add') }}</button>
+          </form>
+        </fieldset>
+{%- endmacro %}
+
 {#- The progress of the students of the section in a tab of its page, the one of the given kind:
     exercises (the units and graded exercises of its version of the course), concepts (the
     topics and concepts of its concept map), or others (the components of tasks of its assessment
@@ -186,6 +217,7 @@
 {%- endif %}
           <section id="settings" class="section_form" role="tabpanel" aria-labelledby="settings_tab"{% if it.selected_tab != 'settings' %} hidden{% endif %}>
 {{- section_form() }}
+{{- assistant_list() }}
           </section>
           <section id="assessment" class="section_form" role="tabpanel" aria-labelledby="assessment_tab"{% if it.selected_tab != 'assessment' %} hidden{% endif %}>
 {% include 'section_assessment.html' %}

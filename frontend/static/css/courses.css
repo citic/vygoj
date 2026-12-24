@@ -22,6 +22,55 @@
   }
 }
 
+/* The assistants of a section, a card below its form in the Settings tab (section.html): a row for
+   each one, with the button that removes them at its end, and the field that adds one */
+.assistants {
+  margin-top: 2rem;
+
+  & > .hint {
+    margin-top: 0;
+  }
+
+  & ul {
+    max-width: 32rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  & li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+  }
+
+  & li + li {
+    border-top: 1px solid var(--card-border);
+  }
+
+  & .name {
+    overflow-wrap: anywhere;
+  }
+
+  & .username {
+    color: var(--muted-text);
+  }
+
+  & .add_assistant {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  & #assistant_user {
+    flex: 0 1 20rem;
+    min-width: 0;
+  }
+}
+
 /* The menu that hides and shows the columns of the table below a search (column_menu of
    macros.html, table-columns.js), at the start of its line: a button, and the boxes of the columns
    in a card over the table */

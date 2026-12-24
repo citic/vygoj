@@ -17,6 +17,7 @@ from avatars import avatar_url
 from backends import Backends
 from browser_storage import storage_owner
 from content.media_urls import check_config as check_media_config, csp_sources
+from courses.assistant_controller import AssistantController
 from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES, with_section
 from courses.deadline_controller import DeadlineController
@@ -341,6 +342,16 @@ def check_scheme_name(section_id):
 def update_section(section_id):
     """ The professor of a section makes it show the last version of its course """
     return SectionController.update(section_id)
+
+@app.route('/section/<int:section_id>/assistant', methods=['POST'])
+def add_section_assistant(section_id):
+    """ The professor of a section adds an assistant to it """
+    return AssistantController.add(section_id)
+
+@app.route('/section/<int:section_id>/assistant/<int:assistant_id>/remove', methods=['POST'])
+def remove_section_assistant(section_id, assistant_id):
+    """ The professor of a section removes an assistant from it """
+    return AssistantController.remove(section_id, assistant_id)
 
 @app.route('/section/<int:section_id>/deadline', methods=['POST'])
 def save_section_deadline(section_id):

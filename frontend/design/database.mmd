@@ -19,6 +19,8 @@ erDiagram
     course_sections ||--o{ section_deadlines : "sets by hand"
     course_sections ||--o{ student_deadlines : "extends"
     users ||--o{ student_deadlines : "has extended"
+    course_sections |o--o{ section_assistants : "is helped by"
+    users ||--o{ section_assistants : "helps in"
     repo_courses ||--o{ enrollments : "one section per student"
     sso_providers ||..o{ user_identities : "alias"
 
@@ -172,6 +174,20 @@ erDiagram
         string material "as in section_deadlines, unique in the section and student"
         datetime start "when it opens for the student, null if the professor did not shift it"
         datetime deadline "last minute for the student, null if only its start shifted"
+    }
+    section_assistants {
+        int id PK
+        int user_id FK
+        int section_id FK "unique with the user, null after the section is deleted"
+        string course_title "from here to professor_name, a copy of the section"
+        int number
+        string place "unit, institution, and campus"
+        int year "null if none"
+        date start_date
+        date end_date
+        string professor_name
+        bool shown "in the résumé of the user"
+        datetime created_at
     }
     enrollments {
         int id PK

@@ -167,14 +167,20 @@ class ResumeForm(flask_wtf.FlaskForm):
     experience = list_field(wtforms.FormField(ExperienceForm), MAX_ENTRIES)
     publications = list_field(text_field(lazy_gettext('Reference'), rows=2), MAX_PUBLICATIONS)
     others = text_field(lazy_gettext('Others'), rows=4)
+    # The sections where the user was an assistant that the résumé shows, by the ids of their rows.
+    # The controller applies only the ones of the user, so the others are not an error, e.g. one
+    # that its professor removed meanwhile
+    assistantships = wtforms.SelectMultipleField(lazy_gettext('Assistantships'), coerce=int,
+        choices=[], validate_choice=False)
     # The lists of the form, with the most rows of each one
     LIMITS = { 'phones': MAX_CONTACTS, 'emails': MAX_CONTACTS, 'websites': MAX_CONTACTS,
         'education': MAX_ENTRIES, 'experience': MAX_ENTRIES, 'publications': MAX_PUBLICATIONS }
 
     @staticmethod
-    def of_content(content: dict) -> 'ResumeForm':
-        """ Return the form with the content of a résumé, not the one that a request sent """
-        return ResumeForm(formdata=None, data=content)
+    def of_content(content: dict, shown_ids: list) -> 'ResumeForm':
+        """ Return the form with the content of a résumé and the ids of the assistantships that it
+        shows, not the form that a request sent """
+        return ResumeForm(formdata=None, data={ **content, 'assistantships': shown_ids })
 
     def rows(self, name: str) -> list:
         """ Return the values of the rows of the list that are not empty, without repeated texts,

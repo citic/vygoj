@@ -45,8 +45,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `resume_form.py`: `ResumeForm`, its form, with a row per item of its lists, their limits and
     checks (plain text, `is_website()` for the links), and `LinkForm`, the one of the link.
   - `course_records.py`: the courses that VygOJ adds to a résumé, never stored in it: the ones
-    that the user took (`courses_taken()`, with the grade only of the sections that ended), and
-    the ones that they taught (`courses_taught()`, only the sections with students).
+    that the user took (`courses_taken()`, with the grade only of the sections that ended), the
+    ones that they taught (`courses_taught()`, only the sections with students), and the sections
+    where they were assistants (`assistantships()`, entries of their work experience).
   - `resume_view.py`: `resume_view()`, the résumé as `templates/resume.html` shows it.
   - `resume_controller.py`: `ResumeController`, the Résumé tab of the preferences
     (`templates/resume_macros.html` in `user.html`; `main.py` gives its `tab()` to
@@ -201,6 +202,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     a section that changes the dates of students with progress (`confirm_dates()`,
     `period_changes.py`, `templates/section_dates.html`), and the enrollment in open sections
     (from their start date, password limited as logins).
+  - `section_assistant.py`: `SectionAssistant` (`section_assistants` table), the users whom the
+    professor of a section names as its assistants (#243), with a copy of the section for their
+    résumés (`section_copy()`, made again by `refresh()` after a change of the section), which
+    stays when the section is deleted (`section_id` null). It gives no permissions: never check
+    them with it without the approval of the developer. `assistant_controller.py`
+    (`AssistantController`) adds and removes them in the Settings tab of the page of the section
+    (the `section_assistant` event), see "Assistants of a section" in `design/readme.adoc`.
   - `section_calendar.py`: `SectionCalendar`, the calendar of a section, which turns the `start`
     and `finish` of the materials of its course (weeks, e.g. `4` or `4 wed`, or days, `time_unit`
     and `duration` of the course, #214) into dates (`material_dates()`, the half-open interval
@@ -574,8 +582,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   Tables with data of users declare their foreign key with `ondelete='CASCADE'`, so deleting a
   user deletes it, and the folder of the user in `DATA_FOLDER` is deleted after the commit, with
   the clones of their professor repos; the key of the user who changed a row of another user
-  declares `ondelete='SET NULL'`, so the row stays (`grader_id` of `task_grades`), and so does the
-  head of an academic unit (`head_id` of `academic_units`).
+  declares `ondelete='SET NULL'`, so the row stays (`grader_id` of `task_grades`), and so do the
+  head of an academic unit (`head_id` of `academic_units`) and the section of an assistant
+  (`section_id` of `section_assistants`).
 - `src/units/`: package with the academic units (imported as `units.academic_unit`...), see
   "Academic units" in `design/readme.adoc`.
   - `academic_unit.py`: `AcademicUnit` (`academic_units` table: name, acronym, the unit that
@@ -700,7 +709,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `config/config.py`), with the `NAMING_CONVENTION` of the constraints and indexes that the models
   do not name (the names PostgreSQL gives them), and `is_id()`, which the `find()` of the models
   check before a query with an id of a URL: an id out of the range of the column fails the
-  query. `execute_apart()` runs a statement in a transaction of its own, so measures stored in the
+  query. `commit_unique()` commits a row that another request may have stored meanwhile, and
+  tells whether it did. `execute_apart()` runs a statement in a transaction of its own, so measures stored in the
   middle of a request (the sizes of repos) never commit its half-done changes.
 - `migrations/`: the migrations of the database (Alembic through Flask-Migrate, registered in
   `main.py`): `versions/` has a script per change of the schema, applied in order by

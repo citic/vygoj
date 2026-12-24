@@ -16,9 +16,8 @@ import datetime
 import hmac
 
 from flask_babel import lazy_gettext
-from sqlalchemy.exc import IntegrityError
 
-from db import db, is_id
+from db import commit_unique, db, is_id
 from courses.assessment_scheme import AssessmentScheme
 from courses.repo_course import RepoCourse, now
 from courses.section_calendar import today
@@ -265,12 +264,7 @@ class CourseSection(db.Model):
         if CourseSection.of_student(self.course_id, user_id):
             return False
         db.session.add(Enrollment(user_id=user_id, course_id=self.course_id, section_id=self.id))
-        try:
-            db.session.commit()
-        except IntegrityError:
-            db.session.rollback()
-            return False
-        return True
+        return commit_unique()
 
     def padded_number(self) -> str:
         """ Return the number of the section with 3 digits, e.g. 001. Its code is another value

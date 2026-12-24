@@ -1,13 +1,18 @@
 """ What VygOJ adds to the résumé of a user (resumes/resume.py): the courses that they took, with
-their credits and their grade, and the courses that they taught. They come from the sections of the
-database and from the version of the course of each one, so they are always up to date, and the
-user does not write them """
+their credits and their grade, the courses that they taught, and the ones where they were
+assistants. The two first ones come from the sections of the database and from the version of the
+course of each one, so they are always up to date, and the last ones from the copies of
+courses/section_assistant.py. The user does not write them """
 import datetime
 import typing
 
+from flask_babel import gettext
+
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, section_code
+from courses.section_assistant import SectionAssistant
 from courses.section_calendar import today
+from resumes.resume import entry_order
 from users import Progress
 
 class CourseRecord(typing.NamedTuple):
@@ -61,3 +66,29 @@ def courses_taught(user_id: int) -> list:
     return [CourseRecord(section, CourseController.load_course(section.course))
         for section in newest_first([section for section in sections
             if students.get(section.id)])]
+
+def assistantship_entry(assistant: SectionAssistant) -> dict:
+    """ Return the section where the user was an assistant as an entry of their work experience, as
+    the ones that they write (resumes/resume.py) """
+    values = { 'course': assistant.course_title, 'number': f'{assistant.number:03d}',
+        'professor': assistant.professor_name }
+    entry = {
+        'role': gettext('Course assistant'),
+        'organization': assistant.place,
+        'details': gettext('%(course)s, section %(number)s. Professor: %(professor)s', **values)
+            if assistant.professor_name else gettext('%(course)s, section %(number)s', **values),
+    }
+    dates = { 'start': assistant.start_date, 'end': assistant.end_date }
+    for name, date in dates.items():
+        if date:
+            entry[f'{name}_year'], entry[f'{name}_month'] = date.year, date.month
+        elif assistant.year and not any(dates.values()):
+            # A section without dates is of its year, instead of going on
+            entry[f'{name}_year'] = assistant.year
+    return entry
+
+def assistantships(user_id: int) -> list:
+    """ Return the sections where the user is or was an assistant, the newest first, each one as
+    (SectionAssistant, its entry of the work experience) """
+    return sorted(((assistant, assistantship_entry(assistant))
+        for assistant in SectionAssistant.of_user(user_id)), key=lambda item: entry_order(item[1]))

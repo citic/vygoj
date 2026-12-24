@@ -93,6 +93,20 @@ class TabControl extends HTMLElement {
     return index >= 0;
   }
 
+  // Selects the tab of the element of the given id, a panel or something inside it, e.g. the one of
+  // the fragment of the URL, without telling the page. The browser could not scroll to an element
+  // inside a hidden panel, so this does it
+  showTarget(id) {
+    const target = document.getElementById(id);
+    const panel = this.panels.find((candidate) => candidate.contains(target));
+    if (panel) {
+      this.selectPanel(panel.id);
+      if (panel !== target) {
+        target.scrollIntoView();
+      }
+    }
+  }
+
   // Selects the tab at the index and tells the page with a change event
   select(index) {
     this.selectedIndex = index;

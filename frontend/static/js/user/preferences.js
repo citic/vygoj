@@ -51,17 +51,7 @@ document.querySelectorAll('.user_preferences .sessions time').forEach((time) => 
 // reload shows it
 const tabs = document.querySelector('.preference_tabs');
 if (tabs) {
-  const showTab = () => {
-    const target = document.getElementById(window.location.hash.slice(1));
-    const panel = target?.closest('.preference_tabs > [role="tabpanel"]');
-    if (panel) {
-      tabs.selectPanel(panel.id);
-    }
-    if (panel && panel !== target) {
-      // The browser could not scroll to it while its tab was hidden
-      target.scrollIntoView();
-    }
-  };
+  const showTab = () => tabs.showTarget(window.location.hash.slice(1));
   showTab();
   window.addEventListener('hashchange', showTab);
   tabs.addEventListener('change', ({ target }) => {

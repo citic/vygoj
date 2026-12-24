@@ -14,9 +14,9 @@ import ProgressTable from './progress-table.js';
 
 const tabControl = document.querySelector('.section_page .section_tabs');
 
-// Selects the tab of the fragment of the URL
+// Selects the tab of the fragment of the URL, also of something inside it (#assistants)
 function selectFragment() {
-  tabControl.selectPanel(window.location.hash.slice(1));
+  tabControl.showTarget(window.location.hash.slice(1));
 }
 
 // Writes the selected tab in the URL
