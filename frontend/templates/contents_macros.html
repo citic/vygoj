@@ -64,6 +64,7 @@
               <input type="date" name="date" min="2000-01-01" max="2100-12-31" aria-label="{{ _('Date of the deadline') }}">
               <input type="time" name="time" aria-label="{{ _('Time of the deadline') }}">
               <button type="button" class="button small outline neutral automatic" title="{{ _('Restore the deadline of the section') if it.review else _('Restore the automatic deadline') }}" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">restart_alt</span> <span class="text"></span></button>
+              <label class="shift_start" title="{{ _('It opens as many days later or earlier as you move its deadline.') }}" hidden><input type="checkbox" name="shift_start"> {{ _('Shift the opening date too') }}</label>
               <label class="shift_others" title="{{ shift_title }}{% if it.review %} {{ _('Only for this student, and never before the dates of the section.') }}{% endif %}"><input type="checkbox" name="shift"> {{ _('Shift the next deadlines') }}</label>
               {#- Enter in the fields sends the form, which needs a button to do it with several. It
                   shows only to shift other deadlines, with how many and how much #}

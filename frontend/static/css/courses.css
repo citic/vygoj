@@ -1823,6 +1823,16 @@
       font-size: 1em;
       vertical-align: -0.15em;
     }
+
+    /* The warning of a deadline that changed without the date when its material opens, which does
+       not matter once it opens */
+    & .keeps_start {
+      color: light-dark(var(--reject-bg), var(--warning));
+    }
+  }
+
+  & td.deadline:not([data-state="waiting"]) .keeps_start {
+    display: none;
   }
 
   & tr:hover .edit_deadline {
@@ -1836,9 +1846,9 @@
   }
 
   /* The fields of a deadline, over its cell, so the columns keep their widths, with the button of
-     the automatic one and the box that shifts the next ones below them, also over the total row,
-     which sticks to the bottom of the window. deadline-editor.js sets --shift where they would
-     leave the page */
+     the automatic one and the boxes that shift its opening and the next ones below them, also over
+     the total row, which sticks to the bottom of the window. deadline-editor.js sets --shift where
+     they would leave the page */
   & td.deadline:has(> .deadline_editor) {
     position: relative;
   }
@@ -1865,7 +1875,7 @@
       opacity: 0.6;
     }
 
-    & > :is(.automatic, .shift_others):not([hidden]) {
+    & > :is(.automatic, .shift_start, .shift_others):not([hidden]) {
       grid-column: 1 / -1;
       display: flex;
       align-items: center;

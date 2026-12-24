@@ -12,6 +12,9 @@
 // many deadlines shift, and how much, and saves them. The server decides which ones do
 // (src/courses/deadline_shift.py)
 //
+// Another box shifts only the date when the material opens, as many days as its deadline, while it
+// has not opened. The ones whose deadline changed without it have a warning until they open
+//
 // In the page of a student (#234), the deadlines are the ones of the student, over the ones of the
 // section: they are extended, never before the ones of the section (data-least of their buttons),
 // which are their automatic ones
@@ -71,6 +74,12 @@ export default class DeadlineEditor {
   // The deadline that the professor edits, Date, or null if the material has none
   current = null;
 
+  // The box that shifts the date when the material opens too, HTMLInputElement, and its label,
+  // HTMLLabelElement
+  opening;
+
+  openingLabel;
+
   // Whether the fields have the automatic deadline because its button put it there, to take it
   // again when the others shift, boolean
   restoring = false;
@@ -96,6 +105,8 @@ export default class DeadlineEditor {
     this.shift = this.form.elements.shift;
     this.shiftLabel = this.form.querySelector('.shift_others');
     this.shiftButton = this.form.querySelector('[type="submit"]');
+    this.opening = this.form.elements.shift_start;
+    this.openingLabel = this.form.querySelector('.shift_start');
     table.addEventListener('click', ({ target }) => {
       const button = target.closest('.edit_deadline');
       if (button) {
@@ -157,6 +168,7 @@ export default class DeadlineEditor {
     // Without a deadline there are no days to shift the others
     this.shiftLabel.hidden = !time;
     this.shift.checked = false;
+    this.opening.checked = false;
     this.restoring = false;
     this.showShift();
     this.settled = this.values();
@@ -198,6 +210,21 @@ export default class DeadlineEditor {
     return deadline ? daysBetween(this.current, deadline) : 0;
   }
 
+  // Whether the material may open later or earlier with its deadline: it has a date of its own when
+  // it opens, which has not passed. The shift of the next deadlines shifts it already
+  mayShiftStart() {
+    return this.button.dataset.mayShiftStart !== undefined && !this.shift.checked
+      && this.button.closest('td').dataset.state === 'waiting';
+  }
+
+  // Whether the date when the material opens shifts with the deadline of the fields: a new day, or
+  // the one that the professor set before by hand, without shifting it
+  shiftsStart() {
+    const deadline = this.deadline();
+    return this.opening.checked && this.mayShiftStart() && deadline !== null
+      && (this.button.dataset.manual !== undefined || daysBetween(this.current, deadline) !== 0);
+  }
+
   // The exercises whose deadline changes in a shift, also the one that the professor edits, as
   // DeadlineShift of deadline_shift.py finds them: the open ones that close later, or that are
   // inside it, and the ones that take its deadline. The ones of a student that already have the
@@ -222,9 +249,11 @@ export default class DeadlineEditor {
       }).length;
   }
 
-  // Shows the automatic deadline, and the button of the shift while the others shift, with how many
-  // deadlines change, and the days, e.g. Shift 14 deadlines +7d
+  // Shows the automatic deadline, the box of the opening date while it may shift alone, and the
+  // button of the shift while the others shift, with how many deadlines change, and the days, e.g.
+  // Shift 14 deadlines +7d
   showShift() {
+    this.openingLabel.hidden = !this.mayShiftStart();
     const automatic = this.automaticDeadline();
     this.automatic.querySelector('.text').textContent = automatic
       ? Object.values(compactParts(automatic)).join(' ') : _('No deadline');
@@ -251,9 +280,11 @@ export default class DeadlineEditor {
     }
   }
 
-  // The text of the fields, to know whether they changed, also while a date is not whole
+  // The text of the fields, to know whether they changed, also while a date is not whole, and
+  // whether the opening date shifts
   values() {
-    return [this.date, this.time].map((field) => `${field.value} ${field.validity.badInput}`).join();
+    return [...[this.date, this.time].map((field) => `${field.value} ${field.validity.badInput}`),
+      this.shiftsStart()].join();
   }
 
   // Removes the fields, and gives the focus back to the button if asked to
@@ -333,6 +364,7 @@ export default class DeadlineEditor {
           material,
           deadline: deadline && `${deadline.toISOString().slice(0, 16)}+00:00`,
           shift_days: this.shiftDays(),
+          shift_start: deadline !== null && this.shiftsStart(),
         }),
         keepalive: true,
         signal: AbortSignal.timeout(SAVE_TIMEOUT),

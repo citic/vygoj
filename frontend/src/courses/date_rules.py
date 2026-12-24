@@ -143,6 +143,21 @@ class DateRules:
         """ True if the professor may set the deadline of the material by hand """
         return accepts_deadline(material)
 
+    def sets_start(self, material: vyg.Material) -> bool:
+        """ True if the material has its own start, by hand or in the catalog """
+        return (self.start_by_hand(material, self.starts) is not None
+            or self.calendar is not None and material.get_own_start() is not None)
+
+    def sets_finish(self, material: vyg.Material) -> bool:
+        """ True if the material has its own finish, by hand or in the catalog """
+        return (self.deadline_by_hand(material, self.deadlines) is not None
+            or self.calendar is not None and material.get_own_finish() is not None)
+
+    def original_moments(self, material: vyg.Material) -> MaterialDates:
+        """ Return when the material would open and close without any date by hand, or, for a
+        student, without the extensions """
+        return MaterialDates(self.nearest_start(material, {}), self.finish(material, {}))
+
     def changes_start(self, material: vyg.Material) -> bool:
         """ True if the material would open at another moment without its start by hand """
         return (self.nearest_start(material, without(self.starts, material.name))

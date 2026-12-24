@@ -1,6 +1,6 @@
 """ The dates that the professor of a section sets for one of its students (#234): the extensions of
 the deadlines, e.g. of a student who was sick, and when the materials open, which only changes with
-the deadlines that shift together (courses/deadline_shift.py). The other dates of the student are
+their deadlines (courses/deadline_shift.py). The other dates of the student are
 the ones of the section (StudentDates of courses/student_dates.py joins both). No reason is stored,
 since it may be about the health of the student. See "Extensions for a student" in
 design/readme.adoc """

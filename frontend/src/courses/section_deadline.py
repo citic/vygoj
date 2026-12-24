@@ -1,11 +1,12 @@
 """ The dates that the professor of a section sets by hand (#214): the deadlines of the contents,
-e.g. to give more time for a problem, and when they open, which only changes with the deadlines that
-shift together (courses/deadline_shift.py, #235). The others come from the catalog of the course, by
-the calendar of the section (courses/section_calendar.py). The dates of a section of the contents
-are also the ones of the materials inside it that have none of their own, by hand or in the catalog,
-as the ones of the catalog (CourseDates of courses/material_dates.py joins both). A section without
-a deadline by hand closes with its last activity. A student may have dates of their own over these
-ones (courses/student_deadline.py, #234). See "Dates of the contents" in design/readme.adoc """
+e.g. to give more time for a problem, and when they open, which only changes with their deadline or
+with the ones that shift together (courses/deadline_shift.py, #235). The others come from the
+catalog of the course, by the calendar of the section (courses/section_calendar.py). The dates of a
+section of the contents are also the ones of the materials inside it that have none of their own, by
+hand or in the catalog, as the ones of the catalog (CourseDates of courses/material_dates.py joins
+both). A section without a deadline by hand closes with its last activity. A student may have dates
+of their own over these ones (courses/student_deadline.py, #234). See "Dates of the contents" in
+design/readme.adoc """
 import datetime
 import typing
 
@@ -108,17 +109,25 @@ class DeadlineChange(typing.NamedTuple):
     # The days that the deadlines that follow it shift too, negative to earlier dates, or 0 if they
     # stay
     shift_days: int
+    # Whether the material also opens as many days later or earlier as its deadline, when the others
+    # stay: a shift moves the openings already
+    shift_start: bool = False
 
 def check_deadline(body) -> DeadlineChange:
     """ Return the change of a deadline of the JSON body, e.g. { 'material': 'sum',
-    'deadline': '2026-12-27T23:59-06:00', 'shift_days': 7 }. Raise ValueError if it is not valid """
-    if not isinstance(body, dict) or set(body) != { 'material', 'deadline', 'shift_days' }:
+    'deadline': '2026-12-27T23:59-06:00', 'shift_days': 7, 'shift_start': False }. Raise
+    ValueError if it is not valid """
+    if not isinstance(body, dict) or set(body) != { 'material', 'deadline', 'shift_days',
+            'shift_start' }:
         raise ValueError('not a deadline of a material')
     material, text, days = body['material'], body['deadline'], body['shift_days']
+    shift_start = body['shift_start']
     if not isinstance(material, str):
         raise ValueError('the name of the material is not a text')
     if isinstance(days, bool) or not isinstance(days, int) or abs(days) > MAX_SHIFT_DAYS:
         raise ValueError('the days to shift are not an integer, or are too many')
+    if not isinstance(shift_start, bool) or shift_start and (text is None or days):
+        raise ValueError('the opening shifts only with a deadline that changes alone')
     if text is None:
         return DeadlineChange(material, None, days)
     if not isinstance(text, str) or len(text) > MAX_TIME_LENGTH:
@@ -128,4 +137,4 @@ def check_deadline(body) -> DeadlineChange:
     # the sections, and none is out of the range of the dates in any time zone
     if deadline.utcoffset() is None or not MIN_YEAR <= deadline.year <= MAX_YEAR:
         raise ValueError('the deadline has no time zone, or its year is out of range')
-    return DeadlineChange(material, deadline.replace(second=0, microsecond=0), days)
+    return DeadlineChange(material, deadline.replace(second=0, microsecond=0), days, shift_start)

@@ -193,7 +193,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     weeks of the plan of the course for its professor, who sees the course without a section or as
     the one that they choose (`?section=<id>`, `CourseController.page_version()`), how close their
     deadlines are (`URGENCY_LEVELS`, the same as `static/js/material-dates.js`), what students may
-    do now with a material (`access()`), and `date_changes()`, the ones that change with the update
+    do now with a material (`access()`), the deadlines that changed without the date when their
+    material opens (`keeps_start()`), and `date_changes()`, the ones that change with the update
     of a section.
   - `student_dates.py`: `StudentDates(CourseDates)`, the dates of a student with extensions (#234),
     over the ones of their section and never before them, `dates_for()`, the dates that a user sees,
@@ -212,11 +213,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     "Opening and closing" in `design/readme.adoc`).
   - `section_deadline.py`: `SectionDeadline` (`section_deadlines` table), the dates that the
     professor of a section sets by hand, by the names of the materials (#214): their deadlines, as
-    the last minute when they are open, and when they open, which only a shift sets, and
-    `check_deadline()`, the body of a change, checked (`DeadlineChange`).
+    the last minute when they are open, and when they open, which only a shift or the box of the
+    opening sets, and `check_deadline()`, the body of a change, checked (`DeadlineChange`).
   - `deadline_shift.py`: `changed_dates()`, the dates of a section, or of a student, after a change
-    of a deadline by hand, and `DeadlineShift`, the ones that follow it, which shift the same days
-    (#235), refused with a `DeadlineError` (see "Shift of the deadlines" in `design/readme.adoc`;
+    of a deadline by hand, `shift_opening()`, when its material opens, only if the professor asks
+    for it, and `DeadlineShift`, the ones that follow it, which shift the same days (#235), refused
+    with a `DeadlineError` (see "Shift of the deadlines" in `design/readme.adoc`;
     the count of the page, `shiftedCount()` of `static/js/course/deadline-editor.js`, follows the
     same rules: change both at once).
   - `deadline_controller.py`: `DeadlineController`, the changes of those deadlines in the Deadline

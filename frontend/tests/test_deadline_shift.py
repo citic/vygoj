@@ -74,6 +74,17 @@ def change(dates: CourseDates, name: str, deadline: str | None, days: int, time:
     return changed_dates(dates, dates.course.find_symbol(name),
         DeadlineChange(name, deadline and moment(deadline, time), days))
 
+def move(dates: CourseDates, name: str, deadline: str) -> CourseDates:
+    """ Return the dates after the professor moves the deadline of the material to the day, and when
+    it opens with it, without shifting the others """
+    return changed_dates(dates, dates.course.find_symbol(name),
+        DeadlineChange(name, moment(deadline), 0, shift_start=True))
+
+def reviewed(dates: CourseDates) -> list:
+    """ Return the names of the materials with the warning of a deadline that changed without the
+    date when they open """
+    return [name for name in shown(dates) if dates.keeps_start(dates.course.find_symbol(name))]
+
 def shown(dates: CourseDates, *names) -> dict:
     """ Return the days when the materials open and close, all of them by default, as {name: 'start
     finish'} """
@@ -216,6 +227,58 @@ def test_refused_shifts():
     assert change(new, 'loops', '05-16', 1) is new
     assert change(dates, 'loops', None, 7) is dates
 
+@pytest.mark.usefixtures('context')
+def test_opening_moves_with_its_deadline():
+    """ An exam that has not opened opens as many days later or earlier as its deadline closes,
+    also if the professor asks for it later, and the others stay """
+    dates = dates_of()
+    late = change(dates, 'exam2', '05-26', 0)
+    assert shown(late, 'exam2') == { 'exam2': '05-19 05-26' } and reviewed(late) == ['exam2']
+    for before in (dates, late):
+        new = move(before, 'exam2', '05-26')
+        assert set_by_hand(new) == ({ 'exam2' }, { 'exam2' }) and not reviewed(new)
+        assert shown(new) == { **shown(dates), 'exam2': '05-26 05-26', 'exams': '- 05-26' }
+        assert move(new, 'exam2', '05-26') is new
+    # The days count from the automatic dates, not from the last ones
+    assert reviewed(change(new, 'exam2', '05-28', 0)) == ['exam2']
+    assert shown(move(new, 'exam2', '05-12'), 'exam2') == { 'exam2': '05-12 05-12' }
+    back = move(new, 'exam2', '05-19')
+    assert back.starts == {} and shown(back) == shown(dates)
+    assert set_by_hand(change(new, 'exam2', None, 0)) == (set(), set())
+
+@pytest.mark.usefixtures('context')
+def test_opening_of_a_unit():
+    """ A unit opens with its deadline too, and so do its problems without their own start, unless
+    one with its own deadline would close before it opens """
+    new = move(dates_of(), 'arrays', '05-24')
+    assert shown(new, 'arrays', 'sort', 'search') == { 'arrays': '05-18 05-24',
+        'sort': '05-18 05-24', 'search': '05-18 05-19' } and not reviewed(new)
+    assert reviewed(change(dates_of(), 'arrays', '05-24', 0)) == ['arrays']
+    with pytest.raises(DeadlineError, match='would close before they open'):
+        move(dates_of(), 'arrays', '05-29')
+
+@pytest.mark.usefixtures('context')
+def test_warnings_of_the_openings():
+    """ There is no warning after a shift, which moves both dates, also of a unit with the ones
+    inside it, nor in what takes the start of its unit, in what opened already, or in another time
+    of the same day """
+    dates = dates_of()
+    assert not reviewed(dates) and not reviewed(change(dates, 'loops', '05-22', 7))
+    for name, day in (('sort', '05-29'), ('loops', '05-22'), ('exam1', '05-22')):
+        assert not reviewed(change(dates, name, day, 0)), name
+    assert not reviewed(change(dates, 'exam2', '05-19', 0, time='10:00'))
+    late = change(dates, 'exam2', '05-26', 0)
+    late.now = moment('05-19', '00:00')
+    assert not reviewed(late)
+
+@pytest.mark.usefixtures('context')
+@pytest.mark.parametrize('name', ['loops', 'sort', 'exam1', 'free'])
+def test_openings_that_do_not_move(name):
+    """ The date when something opens does not move if it passed, if it is the one of its unit, or
+    if there is none """
+    with pytest.raises(DeadlineError, match='changed meanwhile'):
+        move(dates_of(), name, '05-29')
+
 def test_professor_shifts_the_deadlines(client, professor, course_repo, log_events):
     """ The server stores the shift at once, answers the cells that changed, and logs the dates of
     each problem and page before and after """
@@ -225,7 +288,7 @@ def test_professor_shifts_the_deadlines(client, professor, course_repo, log_even
             section('last', problem('free'))] } }) })
     section_id = support.add_section(app, start_date=datetime.date(2090, 3, 13))
     client.login(professor)
-    response = set_deadline(client, section_id, 'sum', '2090-04-15T23:59-06:00', 7)
+    response = set_deadline(client, section_id, 'sum', '2090-04-15T23:59-06:00', shift_days=7)
     assert response.status_code == 200
     for number, changed in { '1': True, '1.1': True, '1.2': True, '2': True, '2.1': True,
             '3': False, '3.1': False }.items():
@@ -242,10 +305,11 @@ def test_professor_shifts_the_deadlines(client, professor, course_repo, log_even
         'picture': { 'start': ['2090-04-16T00:00:00-06:00', '2090-04-23T00:00:00-06:00'],
             'deadline': ['2090-04-22T23:59:00-06:00', '2090-04-29T23:59:00-06:00'] } }
     # The same request again changes nothing
-    assert set_deadline(client, section_id, 'sum', '2090-04-15T23:59-06:00', 7).status_code == 200
+    assert set_deadline(client, section_id, 'sum', '2090-04-15T23:59-06:00',
+        shift_days=7).status_code == 200
     assert len(log_events('section_deadline')) == 1
-    response = set_deadline(client, section_id, 'sum', '2090-05-15T23:59-06:00', 7)
+    response = set_deadline(client, section_id, 'sum', '2090-05-15T23:59-06:00', shift_days=7)
     assert response.status_code == 400 and 'Reload the page' in response.get_json()['error']
-    assert set_deadline(client, section_id, 'sum', None, -7).status_code == 200
+    assert set_deadline(client, section_id, 'sum', None, shift_days=-7).status_code == 200
     with app.app_context():
         assert SectionDeadline.of_section(section_id) == ({}, {})

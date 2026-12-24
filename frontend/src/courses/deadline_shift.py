@@ -37,7 +37,7 @@ def changed_dates(dates: CourseDates, material: vyg.Material, change: DeadlineCh
         # The deadline may be the automatic one already, after an equal request
         changes = change.deadline + MINUTE != dates.moments(material).finish
     else:
-        changes = change.deadline != dates.deadlines.get(name)
+        changes = change.shift_start or change.deadline != dates.deadlines.get(name)
     if not changes:
         return dates
     new_dates = dates.copy()
@@ -51,11 +51,28 @@ def changed_dates(dates: CourseDates, material: vyg.Material, change: DeadlineCh
     elif least and not new_dates.changes_finish(material):
         # The date of the section is not an extension for the student
         new_dates.deadlines.pop(name, None)
+    if change.shift_start:
+        shift_opening(new_dates, material)
     start = new_dates.moments(material).start
     if change.deadline and start and change.deadline < start:
         raise DeadlineError(gettext('The deadline must be after the date when it opens.'))
     same = (new_dates.starts, new_dates.deadlines) == (dates.starts, dates.deadlines)
     return dates if same else new_dates
+
+def shift_opening(dates: CourseDates, material: vyg.Material):
+    """ Open the material as many days later or earlier than its original date as it closes, without
+    changing the others. Raise DeadlineError if it cannot, e.g. because it opened after the
+    professor loaded the page, or if something inside it with its own deadline would never open """
+    if not dates.may_shift_start(material):
+        raise DeadlineError(gettext('The deadlines changed meanwhile. Reload the page and try'
+            ' again.'))
+    dates.starts[material.name] = dates.start_with_deadline(material)
+    if not dates.changes_start(material):
+        dates.starts.pop(material.name)
+    inside = [dates.moments(item) for _, item in list_materials(material.contents)]
+    if any(item.start and item.finish and item.finish <= item.start for item in inside):
+        raise DeadlineError(gettext('Some of its exercises would close before they open. Shift the'
+            ' next deadlines too.'))
 
 class DeadlineShift:
     """ The shift of the problems and pages that close after a material, by their dates, not by
@@ -100,9 +117,9 @@ class DeadlineShift:
             if material is self.edited:
                 continue
             start, finish = self.old.given_moments(material)
-            if self.sets_start(material) and start and start > self.old.now:
+            if self.old.sets_start(material) and start and start > self.old.now:
                 self.shift_start(material, add_days(start, self.days))
-            if self.sets_finish(material) and finish and self.moves(finish, material):
+            if self.old.sets_finish(material) and finish and self.moves(finish, material):
                 self.shift_finish(material,
                     self.old.bounded_finish(material, add_days(finish, self.days)))
         # The automatic deadline of a problem or page may be the one of a section that shifted. A
@@ -133,16 +150,6 @@ class DeadlineShift:
             return self.moves(finish, material)
         return start is not None and (start >= self.finish or self.is_inside(material))
 
-    def sets_start(self, material: vyg.Material) -> bool:
-        """ True if the material has its own start, by hand or in the catalog """
-        return (self.old.start_by_hand(material, self.old.starts) is not None
-            or self.old.calendar is not None and material.get_own_start() is not None)
-
-    def sets_finish(self, material: vyg.Material) -> bool:
-        """ True if the material has its own finish, by hand or in the catalog """
-        return (self.old.deadline_by_hand(material, self.old.deadlines) is not None
-            or self.old.calendar is not None and material.get_own_finish() is not None)
-
     def heirs(self, material: vyg.Material, sets: typing.Callable) -> list:
         """ Return what is right inside the section of the contents, or the course, that takes its
         date, which the function tells whether a material sets """
@@ -159,16 +166,16 @@ class DeadlineShift:
     def shift_start(self, material: vyg.Material, start: datetime.datetime):
         """ Set the new start of the problems and pages that take the one of the material and that
         shift, in the material if all of them do """
-        takers = self.takers(material, self.sets_start)
+        takers = self.takers(material, self.old.sets_start)
         shifting = [self.shifts(taker) for taker in takers]
         if not takers:
             # Nothing takes it, but the page shows when the section opens
-            shifting = [self.sets_start(material) and self.shifts(material)]
+            shifting = [self.old.sets_start(material) and self.shifts(material)]
         if all(shifting) and self.is_stored(material):
             self.new.starts[material.name] = start
             self.changed.add(material.name)
         elif any(shifting):
-            for item in self.heirs(material, self.sets_start):
+            for item in self.heirs(material, self.old.sets_start):
                 self.shift_start(item, start)
 
     def shift_finish(self, material: vyg.Material, finish: datetime.datetime):
@@ -177,14 +184,14 @@ class DeadlineShift:
         its last activity, which it follows """
         follows = (material.type in ('section', 'course')
             and self.old.deadline_by_hand(material, self.old.deadlines) is None)
-        if follows and not self.takers(material, self.sets_finish):
+        if follows and not self.takers(material, self.old.sets_finish):
             return
         if self.is_stored(material) and not (follows
                 and self.old.last_finish(material, self.target_finish) != finish):
             self.new.deadlines[material.name] = finish - MINUTE
             self.changed.add(material.name)
             return
-        for item in self.heirs(material, self.sets_finish):
+        for item in self.heirs(material, self.old.sets_finish):
             self.shift_finish(item, finish)
 
     def is_stored(self, material: vyg.Material) -> bool:
@@ -193,7 +200,7 @@ class DeadlineShift:
 
     def takes_edited(self, material: vyg.Material) -> bool:
         """ True if the material closes when the edited one says, or is the edited one """
-        while material not in (None, self.edited) and not self.sets_finish(material):
+        while material not in (None, self.edited) and not self.old.sets_finish(material):
             material = material.get_parent()
         return material is self.edited
 

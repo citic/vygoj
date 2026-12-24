@@ -20,10 +20,14 @@
 
 {#- The deadline as the button that edits it, which adds one if the material has none. It has the
     name of the material, and the automatic deadline of one with dates by hand, and the one where it
-    goes back when the others shift back too, and the one of the section for a student, whose
-    deadline is never before it, for static/js/course/deadline-editor.js #}
+    goes back when the others shift back too, the one of the section for a student, whose deadline is
+    never before it, and whether the date when it opens may shift too, for
+    static/js/course/deadline-editor.js. A warning before the dates tells that the deadline changed
+    without the date when it opens, until then #}
 {%- macro edit_button(item, dates) -%}
-<button type="button" class="edit_deadline" data-material="{{ item.name }}"{% if dates and dates.manual %} data-manual data-automatic="{{ dates.automatic or '' }}" data-restored="{{ dates.restored or '' }}"{% endif %}{% if dates and dates.least %} data-least="{{ dates.least }}"{% endif %} title="{{ _('Extend the deadline for this student') if it.review else _('Change the deadline') if dates and dates.finish else _('Add a deadline') }}">
+{%- set review_dates = _('The deadline changed, but not the opening date. Review both.') -%}
+<button type="button" class="edit_deadline" data-material="{{ item.name }}"{% if dates and dates.manual %} data-manual data-automatic="{{ dates.automatic or '' }}" data-restored="{{ dates.restored or '' }}"{% endif %}{% if dates and dates.least %} data-least="{{ dates.least }}"{% endif %}{% if dates and dates.may_shift_start %} data-may-shift-start{% endif %} title="{{ _('Extend the deadline for this student') if it.review else _('Change the deadline') if dates and dates.finish else _('Add a deadline') }}">
+{%- if dates and dates.keeps_start %}<span class="keeps_start symbol material-symbols-outlined" role="img" title="{{ review_dates }}" aria-label="{{ review_dates }}">warning</span>&nbsp;{% endif -%}
 {%- if dates and dates.finish %}{{ finish(dates) }}{% else %}<span class="symbol material-symbols-outlined" aria-hidden="true">add</span>{% endif -%}
 </button>
 {%- endmacro %}

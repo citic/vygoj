@@ -1,14 +1,16 @@
 """ The extensions of the deadlines that the professor of a section gives to a student in the
 Exercises tab of their page (static/js/course/deadline-editor.js, #234) in a browser: the pin of
-the extended ones, the dates before the ones of the section, the shift of the next deadlines, and
-the icon of the student in the page of the section """
+the extended ones, the dates before the ones of the section, the shift of the next deadlines, the
+one of the opening of an exam, and the icon of the student in the page of the section """
+import re
+
 import pytest
 from playwright.sync_api import Page, expect
 
 import conftest
 import support
 from browser.helpers import log_in, wait_for
-from browser.test_section_deadlines import add_weeks, button, edit, shown_date
+from browser.test_section_deadlines import EXAM, add_weeks, button, edit, shown_date, start_date
 from test_student_deadlines import stored
 
 app = conftest.app
@@ -111,6 +113,27 @@ def test_shift_for_a_student(page: Page, section_id, student):
         expect(shown_date(page, name)).to_have_text(f'{date} 23:59')
     expect(page.locator('td.deadline .manual')).to_have_count(0)
     assert stored() == {}
+
+def test_exam_of_a_student(page: Page, student, professor, course_repo):
+    """ An exam extended for a student has a warning, which the student does not see, until its
+    opening moves too """
+    section_id = add_weeks(course_repo, **EXAM)
+    support.enroll(app, student, section_id)
+    log_in(page, professor)
+    open_student(page, section_id, student)
+    warning = page.locator('td.deadline .keeps_start')
+    edit(page, 'echo', '2090-04-19')
+    page.keyboard.press('Enter')
+    expect(warning).to_be_visible()
+    edit(page, 'echo')
+    page.check('.deadline_editor [name="shift_start"]')
+    page.click('.deadline_editor [name="date"]')
+    page.keyboard.press('Enter')
+    expect(warning).to_have_count(0)
+    expect(start_date(page, 'echo')).to_have_text(re.compile('Wed Apr-19'))
+    expect(shown_date(page, 'echo')).to_have_text('Wed Apr-19 23:59')
+    page.goto(f'/course/CI0112?section={section_id}')
+    expect(shown_date(page, 'echo')).to_have_text('Wed Apr-12 23:59')
 
 def test_icon_of_the_student_in_the_section(page: Page, section_id, student):
     """ The names of the students with extensions have an icon in the table of the exercises, in

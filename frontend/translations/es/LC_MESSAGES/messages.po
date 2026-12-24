@@ -1679,6 +1679,9 @@ msgstr "Tiene unidades dentro"
 msgid "It offers sections"
 msgstr "Ofrece grupos"
 
+msgid "It opens as many days later or earlier as you move its deadline."
+msgstr "Abre tantos días después o antes como usted mueva su fecha límite."
+
 #, python-format
 msgid "It takes %(size)s of its %(limit)s."
 msgstr "Ocupa %(size)s de sus %(limit)s."
@@ -2735,6 +2738,9 @@ msgstr "Correr 1 evaluación %(days)s"
 msgid "Shift the next deadlines"
 msgstr "Correr demás evaluaciones"
 
+msgid "Shift the opening date too"
+msgstr "Correr también la apertura"
+
 msgid ""
 "Short name chosen in VygOJ for URLs and for SSO_CLIENT_SECRETS in "
 "config.py, e.g. ucr. It is not the client ID. It cannot be changed later."
@@ -2837,6 +2843,13 @@ msgid ""
 msgstr ""
 "Solución de %(name)s en el %(section)s, de su última ejecución. Puede "
 "editarla y ejecutarla, pero sus cambios y ejecuciones no se guardan."
+
+msgid ""
+"Some of its exercises would close before they open. Shift the next "
+"deadlines too."
+msgstr ""
+"Algunos de sus ejercicios cerrarían antes de abrir. Corra también las "
+"demás evaluaciones."
 
 #, python-format
 msgid "Sort by %(column)s"
@@ -3447,6 +3460,9 @@ msgstr ""
 "lecciones, como si no existieran. Los períodos más cortos, como un "
 "feriado, no mueven fechas: los docentes los ven en el formulario de sus "
 "grupos."
+
+msgid "The deadline changed, but not the opening date. Review both."
+msgstr "La fecha límite cambió, pero no la apertura. Revise ambas."
 
 msgid "The deadline could not be saved. Reload the page and try again."
 msgstr "No se pudo guardar la fecha límite. Recargue la página e intente de nuevo."

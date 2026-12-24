@@ -245,6 +245,7 @@ def test_lessons_in_a_break(manager, dated_section, professor):
     skipped = dates()
     # The unit has the latest date, and its problems close with it or before
     finish = max(skipped) - WEEK
-    answer = set_deadline(manager, dated_section['id'], 'intro', finish.isoformat(), -7)
+    answer = set_deadline(manager, dated_section['id'], 'intro', finish.isoformat(),
+        shift_days=-7)
     assert answer.status_code == 200
     assert dates() == [date - WEEK for date in skipped]

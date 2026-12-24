@@ -14,7 +14,7 @@ from flask_babel import get_locale, gettext
 
 from courses.course_contents import numbered_contents
 from courses.date_rules import DateRules, without
-from courses.section_calendar import MaterialDates, end_order, split_time
+from courses.section_calendar import MaterialDates, add_days, end_order, split_time
 
 # The deadline of a material is near when it is this close, and the course page highlights it
 SOON = datetime.timedelta(days=2)
@@ -74,6 +74,11 @@ class ShownDates(typing.NamedTuple):
     # Its last minute for the section, in the dates of a student, whose deadline is never before it
     # (courses/student_dates.py), or None if it never closes, or in the dates of the section
     least: str | None = None
+    # Whether the professor may shift the start of the material with its deadline
+    # (CourseDates.may_shift_start()), and whether its deadline by hand changed the day without it,
+    # so the professor should review both
+    may_shift_start: bool = False
+    keeps_start: bool = False
 
 class CourseDates(DateRules):
     """ The dates of the materials of a version of a course in a section, or its plan without a
@@ -82,6 +87,28 @@ class CourseDates(DateRules):
     def is_manual(self, material: vyg.Material) -> bool:
         """ True if the pages mark the dates of the material as set by hand """
         return material.name in self.deadlines or material.name in self.starts
+
+    def may_shift_start(self, material: vyg.Material) -> bool:
+        """ True if the start of the material may shift as many days as its deadline: it is its
+        own, not the one of the section of the contents that has it, it has not passed, and there is
+        an original deadline to count the days from """
+        start = self.nearest_start(material, self.starts)
+        return (self.sets_start(material) and start is not None and start > self.now
+            and None not in self.original_moments(material))
+
+    def start_with_deadline(self, material: vyg.Material) -> datetime.datetime:
+        """ Return when the material would open if its start shifted as many days as its deadline,
+        from their original dates, only if may_shift_start(). The automatic deadline of a section
+        of the contents is not the original one if the ones inside it shifted too """
+        original = self.original_moments(material)
+        days = self.moments(material).last_minute.date() - original.last_minute.date()
+        return add_days(original.start, days.days)
+
+    def keeps_start(self, material: vyg.Material) -> bool:
+        """ True if the professor changed the day of the deadline of the material by hand, but did
+        not shift its start with it, e.g. of an exam of one day, which would be open several """
+        return (material.name in self.deadlines and self.may_shift_start(material)
+            and self.start_with_deadline(material) != self.nearest_start(material, self.starts))
 
     def shown(self, material: vyg.Material) -> ShownDates | None:
         """ Return the dates of the material as the pages show them, or None if it has none """
@@ -102,7 +129,9 @@ class CourseDates(DateRules):
             return None
         shown = ShownDates(start, finish, state, urgency,
             shows_start=bool(start and changes and state in (None, 'waiting')),
-            least=last_minute_text(self.least_finish(material)))
+            least=last_minute_text(self.least_finish(material)),
+            may_shift_start=self.may_shift_start(material),
+            keeps_start=self.keeps_start(material))
         if not self.is_manual(material):
             return shown
         return shown._replace(manual=True, automatic=last_minute_text(self.finish(material,

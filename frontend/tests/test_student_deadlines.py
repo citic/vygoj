@@ -11,11 +11,12 @@ import pytest
 import conftest
 import support
 from test_courses import section_progress
-from test_deadline_shift import (change, dates_of, fixture_context, moment, set_by_hand, shown)
+from test_deadline_shift import (change, dates_of, fixture_context, moment, move, reviewed,
+    set_by_hand, shown)
 from test_material_dates import (DATES, FUTURE, PAST, commit_dates, deadlines, fixture_points,
     states)
 from test_problems import age_runs, run, runs
-from test_section_deadlines import pins, set_deadline
+from test_section_deadlines import change_body, pins, set_deadline
 from courses.course_section import CourseSection
 from courses.deadline_shift import DeadlineError
 from courses.student_dates import StudentDates
@@ -42,11 +43,12 @@ def manual(dates: StudentDates) -> list:
     """ Return the names of the materials with the mark of an extension """
     return [name for name in shown(dates) if dates.is_manual(dates.course.find_symbol(name))]
 
-def extend(client, enrolled: tuple, material, deadline, shift_days=0):
-    """ Send the deadline of the material for a student, (section id, user), as their page does """
+def extend(client, enrolled: tuple, material, deadline, **shift):
+    """ Send the deadline of the material for a student, (section id, user), as their page does
+    (change_body()) """
     section_id, student = enrolled
     return client.post_json(f'/section/{section_id}/student/{student.id}/deadline',
-        { 'material': material, 'deadline': deadline, 'shift_days': shift_days })
+        change_body(material, deadline, **shift))
 
 def stored() -> dict:
     """ Return the deadlines of the students in the database, {(user id, material): UTC time} """
@@ -170,6 +172,19 @@ def test_shift_from_a_closed_problem():
     assert shown(new, 'for', 'while', 'sort', 'exam2') == { 'for': '05-02 05-22',
         'while': '05-02 05-12', 'sort': '05-16 05-29', 'exam2': '05-19 05-19' }
 
+@pytest.mark.usefixtures('context')
+def test_opening_of_an_exam_for_a_student():
+    """ The exam of a student moves whole, from the dates of the section, which stay, and has a
+    warning while only its deadline moved """
+    section_dates = move(dates_of(), 'exam2', '05-20')
+    late = change(student_of(section_dates), 'exam2', '05-26', 0)
+    assert shown(late, 'exam2') == { 'exam2': '05-20 05-26' } and reviewed(late) == ['exam2']
+    new = move(late, 'exam2', '05-26')
+    assert shown(new, 'exam2') == { 'exam2': '05-26 05-26' } and not reviewed(new)
+    assert manual(new) == ['exam2'] and not reviewed(section_dates)
+    assert shown(section_dates, 'exam2') == { 'exam2': '05-20 05-20' }
+    assert set_by_hand(change(new, 'exam2', None, 0)) == (set(), set())
+
 # Requests -----------------------------------------------------------------------------------------
 
 def test_professor_extends_a_deadline(client, section_id, student, zoe, log_events):
@@ -249,7 +264,7 @@ def test_shift_is_stored_for_the_student(client, professor, student, course_repo
     section_id = support.add_section(app, **FUTURE)
     support.enroll(app, student, section_id)
     client.login(professor)
-    response = extend(client, (section_id, student), 'echo', '2090-04-12T23:59-06:00', 7)
+    response = extend(client, (section_id, student), 'echo', '2090-04-12T23:59-06:00', shift_days=7)
     assert response.status_code == 200, response.text
     with app.app_context():
         starts, own_deadlines = StudentDeadline.of_student(section_id, student.id)
@@ -258,6 +273,30 @@ def test_shift_is_stored_for_the_student(client, professor, student, course_repo
     assert set(own_deadlines) == { 'echo', 'intro' } and set(starts) == { 'intro' }
     data = log_events('student_deadline')[0]['data']
     assert data['shift_days'] == 7 and set(data['shifted']) == { 'sum', 'picture', 'cursors' }
+
+def test_opening_with_the_deadline(client, professor, student, course_repo, log_events):
+    """ The professor extends a unit that has not opened, with a warning until it opens later too.
+    The student sees both dates without it, and the log keeps them """
+    commit_dates(course_repo, DATES)
+    section_id = support.add_section(app, **FUTURE)
+    support.enroll(app, student, section_id)
+    client.login(professor)
+    warning = 'The deadline changed, but not the opening date'
+    path = f'/section/{section_id}/student/{student.id}'
+    assert 'data-may-shift-start' in client.get(path).text
+    for shift_start in (False, True):
+        response = extend(client, (section_id, student), 'intro', '2090-04-15T23:59-06:00',
+            shift_start=shift_start)
+        assert response.status_code == 200, response.text
+        assert (warning in response.text) == (warning in client.get(path).text) != shift_start
+        if not shift_start:
+            client.login(student)
+            page = client.get('/course/CI0112').text
+            assert warning not in page and 'data-may-shift-start' not in page
+            client.login(professor)
+    assert 'Opens' in response.text and 'Apr-02' in response.text
+    first, second = (row['data'] for row in log_events('student_deadline'))
+    assert 'start' not in first and second['start'] == [None, '2090-04-02T00:00:00-06:00']
 
 def test_refused_extensions(client, section_id, student, course_repo, log_events):
     """ A deadline that is not valid, or that is before the one of the section, gets 400 with its

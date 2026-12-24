@@ -161,7 +161,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`course/deadline-editor.js`, `DeadlineEditor`: the fields over the cell of a deadline, which save
   themselves when the focus leaves them, the box that shifts the next deadlines, which saves only
   with its button (`shiftDays()`, `shiftedCount()`, by the rules of
-  `src/courses/deadline_shift.py`), and the cells that the server answers, the ones of the material,
+  `src/courses/deadline_shift.py`), the one that shifts the date when the material opens
+  (`shiftsStart()`), and the cells that the server answers, the ones of the material,
   of the ones inside it, of the sections that contain it, and of the others that shifted). In the
   page of a student, the same editor extends the deadlines only for them (#234), never before the
   ones of the section (`data-least` of their buttons).
