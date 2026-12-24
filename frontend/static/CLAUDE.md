@@ -90,7 +90,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   tasks to their rows there (`#task=<component id>.<number>`), the grade of a component averages
   the best tasks that count of each student, with the others crossed out (`data-dropped`), or
   weighs the grades of the components of the scheme that breaks it down (`gradeOf()`), and the
-  names of the students are links to the same tab of their pages (see "Page of a section" and
+  names of the students are links to the same tab of their pages, after an icon in the table of the
+  exercises if they have extensions of the deadlines (`extended`) (see "Page of a section" and
   "Review of a student" in `design/readme.adoc`).
   `student-tabs.js` has the tabs of the page of a student (`section_student.html`): it selects the
   one of the fragment of the URL (`#exercises`, `#concepts`, `#others`, a concept, or a task) and
@@ -161,7 +162,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   themselves when the focus leaves them, the box that shifts the next deadlines, which saves only
   with its button (`shiftDays()`, `shiftedCount()`, by the rules of
   `src/courses/deadline_shift.py`), and the cells that the server answers, the ones of the material,
-  of the ones inside it, of the sections that contain it, and of the others that shifted).
+  of the ones inside it, of the sections that contain it, and of the others that shifted). In the
+  page of a student, the same editor extends the deadlines only for them (#234), never before the
+  ones of the section (`data-least` of their buttons).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
   `.page_content`, the area of the page between its header and footer, is the container of the
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not

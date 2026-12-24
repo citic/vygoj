@@ -21,7 +21,6 @@ from courses.concept_assessment import NOTE_FIELDS, ConceptAssessment, check_fie
 from courses.concept_map import Concept
 from courses.contents_view import contents_view
 from courses.course_controller import CourseController
-from courses.material_dates import CourseDates
 from courses.material_points import weights_of
 from courses.rubric import concepts_rubric
 from courses.section_controller import SectionController
@@ -189,9 +188,9 @@ class SectionStudentController:
             ],
             'review': review,
             # The table of the contents as the student sees it, for the Exercises tab, with the
-            # links of the professor of the section
-            **contents_view(CourseDates(review.course, review.section), review.section,
-                review.grades, hide_drafts=True),
+            # links of the professor of the section, who extends the deadlines there
+            **contents_view(review.dates(), review.section, review.grades, hide_drafts=True),
+            'edits_deadlines': True,
             'chosen_section': review.section,
             # The table of the concepts, which the Concepts tab of the course page shows too
             'concepts': concepts.table(),

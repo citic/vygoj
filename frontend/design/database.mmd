@@ -16,6 +16,8 @@ erDiagram
     academic_units ||--o{ lesson_breaks : "has no lessons in"
     course_sections ||--o{ enrollments : "has students"
     course_sections ||--o{ section_deadlines : "sets by hand"
+    course_sections ||--o{ student_deadlines : "extends"
+    users ||--o{ student_deadlines : "has extended"
     repo_courses ||--o{ enrollments : "one section per student"
     sso_providers ||..o{ user_identities : "alias"
 
@@ -150,6 +152,14 @@ erDiagram
         string material "section, problem, or page, unique in the section"
         datetime start "when it opens, null if the professor did not shift it"
         datetime deadline "last minute when it is open, null if only its start shifted"
+    }
+    student_deadlines {
+        int id PK
+        int section_id FK
+        int user_id FK
+        string material "as in section_deadlines, unique in the section and student"
+        datetime start "when it opens for the student, null if the professor did not shift it"
+        datetime deadline "last minute for the student, null if only its start shifted"
     }
     enrollments {
         int id PK

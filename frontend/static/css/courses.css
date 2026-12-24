@@ -602,13 +602,15 @@
     text-decoration: line-through;
   }
 
-  /* The concepts that no problem nor page covers for the students, after a warning, 1.5em wide
-     (WARNING_WIDTH of progress-table.js), which their headers never crop */
+  /* The concepts that no problem nor page covers for the students, after a warning */
   & th[data-warning] {
     color: var(--error-text);
   }
 
-  & .coverage_warning {
+  /* The icons before the labels of the concepts that no content covers, and of the students with
+     extensions of the deadlines, 1.5em wide (ICON_WIDTH of progress-table.js), which their headers
+     never crop */
+  & :is(.coverage_warning, .extended) {
     display: inline-block;
     width: 1.2em;
     font-size: 1.25em;
@@ -1795,7 +1797,8 @@
   }
 
   /* The deadlines that the professor of a section changes are buttons that look as the ones of the
-     students, underlined under the pointer, with a pin if they were set by hand. The ones to add
+     students, underlined under the pointer, with a pin if they were set by hand, or extended for the
+     student of the page. The ones to add
      show under the pointer, or always in a screen without one, as the ones of the concepts */
   & .edit_deadline {
     all: unset;

@@ -1,9 +1,10 @@
 """ What the users may do now with the problems and pages of a course, by the dates of their section
-(CourseDates of courses/material_dates.py, #214): the students of a section open them from their
-start, and solve them until their deadline, and then they only read them, or nothing if their
-overdue_policy is hidden. The dates do not stop the professor of the course, administrators, nor the
-review of a student. The server decides with the moment when each request arrived, whatever the page
-shows. See "Dates of the contents" in design/readme.adoc """
+(CourseDates of courses/material_dates.py, #214), and the ones that its professor set for each
+student (courses/student_dates.py, #234): the students of a section open them from their start, and
+solve them until their deadline, and then they only read them, or nothing if their overdue_policy is
+hidden. The dates do not stop the professor of the course, administrators, nor the review of a
+student. The server decides with the moment when each request arrived, whatever the page shows. See
+"Dates of the contents" in design/readme.adoc """
 import datetime
 import typing
 
@@ -15,7 +16,9 @@ from activity_log import log_event
 from courses.course_contents import list_materials
 from courses.course_controller import CourseController
 from courses.course_section import NO_SECTION_CODE, CourseSection
-from courses.material_dates import CourseDates, ShownDates
+from courses.material_dates import ShownDates
+from courses.student_dates import dates_for
+from users import User
 
 class Attempt(typing.NamedTuple):
     """ Something that a user sent to solve a problem or a page, which its dates may reject """
@@ -31,28 +34,32 @@ class MaterialAccess:
     """ What the logged user may do with a problem or page of a course """
 
     def __init__(self, material: vyg.Material, section: CourseSection | None, section_code: str,
-            now: datetime.datetime = None):
-        """ The access to the material at the moment now (this one by default) of the user who sees
-        the version of its course of the section (None for the last pull), and whose solutions are
-        in the section of the given code (CourseController.find_section_version()) """
+            now: datetime.datetime = None, student_id: int = None):
+        """ The access to the material at the moment now (this one by default) of the logged user,
+        who sees the version of its course of the section (None for the last pull), and whose
+        solutions are in the section of the given code (CourseController.find_section_version()).
+        The professor who reviews a student sees the dates of the one of the given id """
         self.material = material
         self.section_code = section_code
-        self.dates = CourseDates(material.get_course(), section, now)
         # Whether the dates stop the user: only the students of a section
         self.bound = section is not None and section_code != NO_SECTION_CODE
+        if self.bound:
+            student_id = User.logged_id()
+        self.dates = dates_for(material.get_course(), section, student_id, now)
 
     @staticmethod
     def of_user(material: vyg.Material, review=None) -> 'MaterialAccess':
         """ Return the access of the logged user to the material, or of the professor who sees it in
         the review of a student (StudentReview) """
         if review:
-            return MaterialAccess(material, review.section, NO_SECTION_CODE)
+            return MaterialAccess(material, review.section, NO_SECTION_CODE,
+                student_id=review.student.id)
         _, section, code = CourseController.course_view(material.get_course().name)
         return MaterialAccess(material, section, code)
 
     def shown_dates(self) -> ShownDates | None:
-        """ Return the dates of the material in the section for its page, or None without dates or
-        section """
+        """ Return the dates of the material for its page, the ones of the student or of the
+        section, or None without dates or section """
         return None if self.dates.planned else self.dates.shown(self.material)
 
     def closes(self) -> bool:

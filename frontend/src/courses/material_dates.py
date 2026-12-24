@@ -1,26 +1,20 @@
 """ The dates when the materials of a course open and close, as its pages show them: the ones of a
-section, which its calendar finds (courses/section_calendar.py) or its professor sets by hand
-(courses/section_deadline.py), or the weeks or days of the plan of the course for its professor, who
-sees it without a section, e.g. 'Week 4'. The server writes the
-dates in the time zone of the judge, and static/js/material-dates.js in the one of the browser, with
-the time left, which it counts from the seconds that the server sends, so a wrong clock in the
-computer of the user does not change it. See "Dates of the contents" in design/readme.adoc """
-import copy
+section (courses/date_rules.py), or the weeks or days of the plan of the course for its professor,
+who sees it without a section, e.g. 'Week 4'. The ones of a student with extensions are in
+courses/student_dates.py. The server writes the dates in the time zone of the judge, and
+static/js/material-dates.js in the one of the browser, with the time left, which it counts from the
+seconds that the server sends, so a wrong clock in the computer of the user does not change it. See
+"Dates of the contents" in design/readme.adoc """
 import datetime
-import functools
 import typing
 
 import vyg
 from babel.dates import format_skeleton, format_time, get_day_names, get_month_names
 from flask_babel import get_locale, gettext
 
-from courses.course_contents import list_materials, numbered_contents
-from courses.course_section import CourseSection
-from courses.material_points import course_values
-from courses.section_calendar import (MaterialDates, SectionCalendar, end_order, split_time,
-    time_zone)
-from courses.section_deadline import SectionDeadline, accepts_deadline
-from units.institution_calendar import InstitutionCalendar
+from courses.course_contents import numbered_contents
+from courses.date_rules import DateRules, without
+from courses.section_calendar import MaterialDates, end_order, split_time
 
 # The deadline of a material is near when it is this close, and the course page highlights it
 SOON = datetime.timedelta(days=2)
@@ -29,8 +23,6 @@ SOON = datetime.timedelta(days=2)
 # are in static/js/material-dates.js
 URGENCY_LEVELS = ((SOON, 5), (datetime.timedelta(days=4), 4), (datetime.timedelta(days=7), 3),
     (datetime.timedelta(days=14), 2))
-# A material is open during the last minute that its deadline names
-MINUTE = datetime.timedelta(minutes=1)
 # Times that the contents of a course may leave out, because people take them for granted: the ones
 # of a material that opens at the beginning of a day, and of one that closes at its end
 DAY_START, DAY_END = '00:00', '23:59'
@@ -79,102 +71,17 @@ class ShownDates(typing.NamedTuple):
     # Its last minute without the dates by hand of what is inside it either, where a section goes
     # back when the deadlines that shifted with it shift back too (courses/deadline_shift.py)
     restored: str | None = None
+    # Its last minute for the section, in the dates of a student, whose deadline is never before it
+    # (courses/student_dates.py), or None if it never closes, or in the dates of the section
+    least: str | None = None
 
-class CourseDates:
+class CourseDates(DateRules):
     """ The dates of the materials of a version of a course in a section, or its plan without a
-    section """
+    section, as the pages show them """
 
-    def __init__(self, course: vyg.Course, section: CourseSection | None,
-            now: datetime.datetime = None, institution: InstitutionCalendar = None):
-        """ The dates of the given version of the course, the one that the section shows, at the
-        moment now (this one by default), e.g. the arrival of a request, with the given calendar
-        of its institution (the stored one by default) """
-        self.course = course
-        self.planned = section is None
-        # None too in a section without start date, whose materials have no dates
-        self.calendar = section and SectionCalendar.of_section(section, course, institution)
-        # The dates that the professor set by hand, also in a section without start date: when the
-        # materials open, and their deadlines
-        self.starts, self.deadlines = (SectionDeadline.of_section(section.id) if section
-            else ({}, {}))
-        # The same moment for every material
-        self.now = now or datetime.datetime.now(datetime.timezone.utc)
-
-    def copy(self) -> 'CourseDates':
-        """ Return the same dates at the same moment, whose dates by hand may change apart """
-        other = copy.copy(self)
-        other.starts, other.deadlines = dict(self.starts), dict(self.deadlines)
-        return other
-
-    @functools.cached_property
-    def values(self) -> dict:
-        """ The values of the problems and pages of the course, {name: MaterialValue}, found only if
-        a page shows the deadline of a section of the contents """
-        return course_values(self.course,
-            [material for _, material in list_materials(self.course.contents)])
-
-    def moments(self, material: vyg.Material) -> MaterialDates:
-        """ Return when the material opens and closes in the section """
-        return self.given_moments(material)._replace(finish=self.finish(material, self.deadlines))
-
-    def given_moments(self, material: vyg.Material) -> MaterialDates:
-        """ Return when the materials inside the given one that have no dates of their own open and
-        close, or the material itself if it is a problem or page """
-        return MaterialDates(self.nearest_start(material, self.starts),
-            self.nearest_finish(material, self.deadlines))
-
-    def finish(self, material: vyg.Material, deadlines: dict) -> datetime.datetime | None:
-        """ Return when the material closes with the given deadlines by hand ({name: last minute}),
-        in the time zone of the sections. A section of the contents closes with the last of its
-        activities, unless it has a deadline by hand """
-        if material.type == 'section' and material.name not in deadlines:
-            return self.last_finish(material, lambda item: self.nearest_finish(item, deadlines))
-        return self.nearest_finish(material, deadlines)
-
-    def nearest_start(self, material: vyg.Material, starts: dict) -> datetime.datetime | None:
-        """ Return the nearest date to the material when something opens, with the given ones by
-        hand ({name: start}), as nearest_finish() """
-        while material is not None:
-            start, time = starts.get(material.name), material.get_own_start()
-            if start is not None:
-                return start.astimezone(time_zone())
-            if self.calendar and time is not None:
-                return self.calendar.start(time)
-            material = material.get_parent()
-        return None
-
-    def nearest_finish(self, material: vyg.Material, deadlines: dict) -> datetime.datetime | None:
-        """ Return the nearest date to the material when something closes, from its own to the ones
-        of the sections that contain it, and by hand before the one of the catalog, or None """
-        while material is not None:
-            deadline, time = deadlines.get(material.name), material.get_own_finish()
-            if deadline is not None:
-                return deadline.astimezone(time_zone()) + MINUTE
-            if self.calendar and time is not None:
-                return self.calendar.finish(time)
-            material = material.get_parent()
-        return None
-
-    def last_finish(self, section: vyg.Material, finish_of: typing.Callable,
-            order: typing.Callable = None):
-        """ Return the last finish of the activities of the section of the contents, by the function
-        that finds the one of each material and the key that sorts them, or None if one of them
-        never closes. A section without activities has its own """
-        finishes = [finish_of(item) for item in self.activities(section)] or [finish_of(section)]
-        return None if None in finishes else max(finishes, key=order)
-
-    def activities(self, section: vyg.Material) -> list:
-        """ Return the exercises of the section of the contents, its problems and its pages with
-        questions, or its other pages if it has none, without the drafts, which students do not
-        see """
-        materials = [material for _, material in list_materials(section.contents)
-            if not self.values[material.name].draft]
-        return [material for material in materials if material.type == 'problem'
-            or self.values[material.name].points > 0] or materials
-
-    def accepts_deadline(self, material: vyg.Material) -> bool:
-        """ True if the professor may set the deadline of the material by hand """
-        return accepts_deadline(material)
+    def is_manual(self, material: vyg.Material) -> bool:
+        """ True if the pages mark the dates of the material as set by hand """
+        return material.name in self.deadlines or material.name in self.starts
 
     def shown(self, material: vyg.Material) -> ShownDates | None:
         """ Return the dates of the material as the pages show them, or None if it has none """
@@ -193,23 +100,14 @@ class CourseDates:
             finish = self.shown_time(dates.last_minute, dates.finish, DAY_END)
         if start is None and finish is None:
             return None
-        shows_start = bool(start and changes and state in (None, 'waiting'))
-        if material.name not in self.deadlines and material.name not in self.starts:
-            return ShownDates(start, finish, state, urgency, shows_start)
-        others = { name: deadline for name, deadline in self.deadlines.items()
-            if name != material.name }
-        automatic, restored = (MaterialDates(None, moment).last_minute for moment in (
-            self.finish(material, others), self.restored_finish(material)))
-        return ShownDates(start, finish, state, urgency, shows_start, manual=True,
-            automatic=automatic and automatic.isoformat(),
-            restored=restored and restored.isoformat())
-
-    def restored_finish(self, material: vyg.Material) -> datetime.datetime | None:
-        """ Return when the material would close without its deadline by hand nor the ones of what
-        is inside it (ShownDates.restored) """
-        names = { material.name, *(item.name for _, item in numbered_contents(material.contents)) }
-        return self.finish(material, { name: deadline for name, deadline in self.deadlines.items()
-            if name not in names })
+        shown = ShownDates(start, finish, state, urgency,
+            shows_start=bool(start and changes and state in (None, 'waiting')),
+            least=last_minute_text(self.least_finish(material)))
+        if not self.is_manual(material):
+            return shown
+        return shown._replace(manual=True, automatic=last_minute_text(self.finish(material,
+                without(self.deadlines, material.name))),
+            restored=last_minute_text(self.restored_finish(material)))
 
     def has_dates(self, contents: list) -> bool:
         """ True if a material of the contents has a date to show """
@@ -263,6 +161,10 @@ class CourseDates:
             return None
         return ShownTime(moment_text(shown), shown.isoformat(),
             int((moment - self.now).total_seconds()), compact_time(shown, usual))
+
+def last_minute_text(finish: datetime.datetime | None) -> str | None:
+    """ Return the last minute of a material that closes at the finish, in ISO 8601, or None """
+    return finish and MaterialDates(None, finish).last_minute.isoformat()
 
 def moment_text(moment: datetime.datetime) -> str:
     """ Return the date and time in the language of the page and in its own time zone, as

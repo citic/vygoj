@@ -148,7 +148,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The review of a student by the professor of their section, from the links of the table of its progress: the problem page with the solution, grade, versions, and test cases of the student, runs that save neither commits nor grades and are logged with the id of the student, who may review (only the professor of the course, and only students enrolled in that section), the links between the materials of the student and back to the section, and the page with the answers of the student, read only, with the answer keys of its questions and fields. The test of the page needs Asciidoctor.
 
 | `test_student_exercises.py`
-| The Exercises tab of the page of a student for the professor of their section (#234): the same rows, points, dates, and grades as the course page of the student, never the ones of others, the links to the reviews, also of what has not opened, the drafts left out, and the search of the URL. It uses the helpers of `test_courses.py` and `test_material_dates.py`.
+| The Exercises tab of the page of a student for the professor of their section (#234), whose deadlines are extended in `test_student_deadlines.py`: the same rows, points, dates, and grades as the course page of the student, never the ones of others, the links to the reviews, also of what has not opened, the drafts left out, and the search of the URL. It uses the helpers of `test_courses.py` and `test_material_dates.py`.
 
 | `test_course_pages.py`
 | The pages of courses (lessons): their files in AsciiDoc, Markdown, and HTML, their warnings for the professor, the images, videos, and audio of their folders, their place among the materials of the course, and the paths of their files.
@@ -218,6 +218,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 
 | `test_deadline_shift.py`
 | The shift of the deadlines that follow the one that the professor of a section changes (#235): the ones that shift by their dates, and the ones that stay, their starts, the time of their days, an exam that moves to an earlier date, the shifts taken back, the dates by hand of before, where the new ones are set, the changes that are refused, and the ones that arrive twice, the cells that the server answers, and the log. It uses the helpers of `test_material_dates.py` and `test_section_deadlines.py`.
+
+| `test_student_deadlines.py`
+| The extensions of the deadlines for a student (#234): the date that wins between the ones of the student, of the section, and of the catalog, never before the section, what never closes, the shift of the next ones and how it is taken back, the marks of the page of the student and of the page of the section, the runs of the student and of the others, the log, the changes that are not valid, who makes them, and their deletion with the student or the section. It uses the helpers of `test_courses.py`, `test_deadline_shift.py`, `test_material_dates.py`, `test_problems.py`, and `test_section_deadlines.py`.
 
 | `test_material_access.py`
 | What the dates of the materials let the students of a section do (#214): the problems and pages that closed, read only or hidden, and the ones that have not opened, in every route, the runs, saves, and answers rejected by the moment when they arrive, and their events in the log, the levels of urgency of the deadlines, the rows of the contents, and the professor, the administrators, and the reviews, which the dates do not stop. It uses the helpers of `test_material_dates.py`, `test_page_questions.py`, `test_problems.py`, `test_review.py`, and `test_saves.py`.
@@ -294,6 +297,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_section_deadlines.py`
 | The fields of the deadlines that the professor of a section sets by hand (#214): the deadline of a unit and the ones of its materials, the unit that follows its last problem, the saves with Enter and when the focus leaves the fields, Escape, the automatic deadline that comes back, the errors of the server and of the network, the time zone of the browser, a phone, a section without start date, and the shift of the next deadlines (#235), with its button, the keyboard, its errors, and a phone. It uses the helpers of `test_material_dates.py` and `test_section_deadlines.py`.
+
+| `browser/test_student_deadlines.py`
+| The extensions of the deadlines in the page of a student (#234): the pin at the right of the date, the button with the deadline of the section, the dates before it, the shift of the next ones, which counts the ones that change, the icon of the student in the table of the page of the section, and the course page of the student, without marks. It uses the helpers of `browser/test_section_deadlines.py`, `test_material_dates.py`, and `test_student_deadlines.py`.
 
 | `browser/test_material_access.py`
 | The deadlines that passed (#214): a closed problem, whose solution the student reads but does not change, the problem and the page whose deadline passes while they are open, and the rows of the contents of a course, with dots when they closed and the texts of their deadlines colored by how close their deadlines are, also as the time passes, and the ones of the last day, which blink by the hours left and the grade of the student. It uses the helpers of `test_material_access.py`, `test_material_dates.py`, and `test_page_questions.py`.

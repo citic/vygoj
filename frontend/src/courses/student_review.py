@@ -16,6 +16,7 @@ from activity_log import log_event
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, section_code
 from courses.section_controller import SectionController
+from courses.student_dates import StudentDates
 from pages.page_controller import PageController
 from pages.page_loader import PageLoader
 from problems.problem_controller import ProblemController, load_problem, user_tests
@@ -87,6 +88,15 @@ class StudentReview:
         """ Return the URL of the page of the student (section_student.py) """
         return flask.url_for('get_section_student', section_id=self.section.id,
             user_id=self.student.id)
+
+    def deadline_url(self) -> str:
+        """ Return the URL that changes the deadlines of the student (deadline_controller.py) """
+        return flask.url_for('save_student_deadline', section_id=self.section.id,
+            user_id=self.student.id)
+
+    def dates(self) -> StudentDates:
+        """ Return the dates of the contents of the course for the student, now """
+        return StudentDates.of_student(self.course, self.section, self.student.id)
 
     def back_url(self) -> str:
         """ Return the URL of the page of the section in the tab of its exercises, where the review

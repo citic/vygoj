@@ -263,10 +263,9 @@ def test_deadlines_of_a_section_without_dates(page: Page, professor, course_repo
 
 # Shift of the next deadlines ----------------------------------------------------------------------
 
-@pytest.fixture(name='weeks')
-def fixture_weeks(page: Page, professor, course_repo) -> int:
-    """ The contents of a course whose units close in three weeks, open for its professor. Return
-    the id of the section """
+def add_weeks(course_repo) -> int:
+    """ Commit a course whose units close in three weeks, with a problem each: sum on April 8, echo
+    on April 15, and picture on April 22. Return the id of a section of it """
     entries = catalog()
     unit = entries['progra1']['contents'][0]
     first, second, third, page_entry = unit['contents']
@@ -275,7 +274,13 @@ def fixture_weeks(page: Page, professor, course_repo) -> int:
         { 'type': 'section', 'folder': name, 'name': name, 'finish': week, 'contents': [entry] }
         for name, week, entry in (('loops', 5, second), ('arrays', 6, third))]
     course_repo.commit({ 'vygoj.json': json.dumps(entries) })
-    section_id = support.add_section(app, start_date=datetime.date(2090, 3, 13))
+    return support.add_section(app, start_date=datetime.date(2090, 3, 13))
+
+@pytest.fixture(name='weeks')
+def fixture_weeks(page: Page, professor, course_repo) -> int:
+    """ The contents of a course whose units close in three weeks, open for its professor. Return
+    the id of the section """
+    section_id = add_weeks(course_repo)
     log_in(page, professor)
     open_contents(page, section_id)
     return section_id

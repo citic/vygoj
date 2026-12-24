@@ -20,6 +20,11 @@ def fixture_calendar_settings(monkeypatch):
     monkeypatch.setitem(app.config, 'TIME_ZONE', 'America/Costa_Rica')
     monkeypatch.setitem(app.config, 'FIRST_WEEKDAY', 'sunday')
 
+@pytest.fixture(name='classmates')
+def fixture_classmates(student, make_user) -> tuple:
+    """ Two students of the same section """
+    return student, make_user('zoe')
+
 def pages(client, professor, student, section_id: int, query: str = '') -> tuple:
     """ Return the course page of the student, and the page of the student for the professor, who
     ends logged in """
@@ -38,15 +43,14 @@ def rows(response) -> list:
             re.DOTALL)]
 
 @pytest.mark.parametrize('period', [PAST, FUTURE])
-def test_contents_as_the_student_sees_them(client, professor, student, make_user, course_repo,
-        period):
+def test_contents_as_the_student_sees_them(client, professor, classmates, course_repo, period):
     """ The page of a student starts in the tab of the contents of the course, with the same rows,
     points, dates, and grades as their course page, never the ones of the professor nor of another
-    student. The professor changes no dates there """
+    student """
     commit_dates(course_repo, DATES)
     section_id = support.add_section(app, **{ **period, 'number': 1 })
-    zoe = make_user('zoe')
-    for user, grade in ((student, 40), (zoe, 90)):
+    student, _ = classmates
+    for user, grade in zip(classmates, (40, 90)):
         support.enroll(app, user, section_id)
         store_grade(user, 'sum', grade)
     course_page, student_page = pages(client, professor, student, section_id)
@@ -59,7 +63,7 @@ def test_contents_as_the_student_sees_them(client, professor, student, make_user
     for page in (course_page, student_page):
         assert re.findall(r'data-grade="?([\d.]+)', page.text) == ['40.0'], page.request.path
         assert support.cells(page, 'points') == support.cells(course_page, 'points')
-    assert 'edit_deadline' not in student_page.text
+    assert 'edit_deadline' not in course_page.text
 
 @pytest.mark.parametrize('period', [PAST, FUTURE])
 def test_links_to_the_reviews(client, professor, student, course_repo, period):

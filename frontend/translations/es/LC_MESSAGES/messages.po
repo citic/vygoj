@@ -1348,6 +1348,12 @@ msgstr "Explica"
 msgid "Explains the concept in their own words"
 msgstr "Explica el concepto con sus propias palabras"
 
+msgid "Extend the deadline for this student"
+msgstr "Prorrogar la fecha límite para este estudiante"
+
+msgid "Extended for this student"
+msgstr "Prórroga para este estudiante"
+
 msgid "Fields marked with * are required."
 msgstr "Los campos marcados con * son obligatorios."
 
@@ -2083,6 +2089,9 @@ msgstr "Arriba"
 msgid "Only drafts cover this concept, and students do not see them"
 msgstr "Solo borradores cubren este concepto, y los estudiantes no los ven"
 
+msgid "Only for this student, and never before the dates of the section."
+msgstr "Solo para este estudiante, y nunca antes de las fechas del grupo."
+
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
 
@@ -2486,6 +2495,9 @@ msgstr "Casos de prueba tuyos requeridos que faltan: %(missing)s de %(required)s
 
 msgid "Restore the automatic deadline"
 msgstr "Restaurar la fecha límite automática"
+
+msgid "Restore the deadline of the section"
+msgstr "Restaurar la fecha límite del grupo"
 
 msgid "Result"
 msgstr "Resultado"
@@ -3361,8 +3373,8 @@ msgid ""
 "The contents that close after this one shift the same days, and open "
 "those days later or earlier too. The ones that closed stay."
 msgstr ""
-"Lo que cierra después de este contenido se corre los mismos días, y también"
-" su apertura si no ha abierto. Lo que ya cerró se queda igual."
+"Lo que cierra después de este contenido se corre los mismos días, y "
+"también su apertura si no ha abierto. Lo que ya cerró se queda igual."
 
 #, python-format
 msgid "The course %(name)s has too many sections."
@@ -3459,6 +3471,9 @@ msgstr "La fecha límite no es válida."
 
 msgid "The deadline must be after the date when it opens."
 msgstr "La fecha límite debe ser posterior a la fecha de apertura."
+
+msgid "The deadline of a student cannot be before the one of the section."
+msgstr "La fecha límite de un estudiante no puede ser anterior a la del grupo."
 
 msgid "The deadlines changed meanwhile. Reload the page and try again."
 msgstr ""
@@ -4532,6 +4547,9 @@ msgstr "Ancho de los encabezados de las filas"
 
 msgid "Width of the progress"
 msgstr "Ancho del progreso"
+
+msgid "With extended deadlines"
+msgstr "Con prórrogas"
 
 msgid "Word wrap"
 msgstr "Ajuste de línea"

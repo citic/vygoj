@@ -353,6 +353,11 @@ def enroll_section(section_id):
 # The problem page of a review asks for the same paths as the one of a problem, after its own
 REVIEW_URL = '/section/<int:section_id>/student/<int:user_id>'
 
+@app.route(f'{REVIEW_URL}/deadline', methods=['POST'])
+def save_student_deadline(section_id, user_id):
+    """ The professor of a section extended the deadline of a material for a student """
+    return DeadlineController.save_student(section_id, user_id)
+
 @app.route(f'{REVIEW_URL}/problem/<name>')
 def get_review_problem(section_id, user_id, name):
     """ The professor of a section sees the solution of a student to a problem """

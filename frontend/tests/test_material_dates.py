@@ -42,7 +42,7 @@ def fixture_points(monkeypatch) -> dict:
         """ Return the values as courses.material_points does """
         return { item.name: MaterialValue(points.get(item.name, 1) or 0, 1,
             points.get(item.name, 1) is None) for item in materials }
-    monkeypatch.setattr('courses.material_dates.course_values', course_values)
+    monkeypatch.setattr('courses.date_rules.course_values', course_values)
     return points
 
 def catalog(dates: dict = None, **fields) -> dict:

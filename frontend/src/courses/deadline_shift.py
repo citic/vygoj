@@ -1,7 +1,7 @@
-""" The changes of the deadlines by hand of a section (courses/section_deadline.py): the one of a
-material, and the ones that follow it, which shift the same days if the professor asks for it, e.g.
-when the section loses a week of lessons (#235). See "Shift of the deadlines" in
-design/readme.adoc """
+""" The changes of the deadlines by hand of a section (courses/section_deadline.py), or of one of
+its students (courses/student_deadline.py): the one of a material, and the ones that follow it,
+which shift the same days if the professor asks for it, e.g. when the section loses a week of
+lessons (#235). See "Shift of the deadlines" in design/readme.adoc """
 import datetime
 import typing
 
@@ -9,7 +9,8 @@ import vyg
 from flask_babel import gettext
 
 from courses.course_contents import enabled_contents, list_materials, numbered_contents
-from courses.material_dates import MINUTE, CourseDates
+from courses.date_rules import MINUTE
+from courses.material_dates import CourseDates
 from courses.section_calendar import LAST_YEAR, add_days
 from courses.section_deadline import DeadlineChange, accepts_deadline
 
@@ -22,10 +23,14 @@ class DeadlineError(Exception):
 
 def changed_dates(dates: CourseDates, material: vyg.Material, change: DeadlineChange) \
         -> CourseDates:
-    """ Return the dates of the section after the change of the deadline of the material, or the
-    given ones if it changes nothing, e.g. when its request arrives twice. Raise DeadlineError if it
-    cannot be done """
+    """ Return the dates of the section, or of the student, after the change of the deadline of the
+    material, or the given ones if it changes nothing, e.g. when its request arrives twice. Raise
+    DeadlineError if it cannot be done """
     name = material.name
+    least = dates.least_finish(material)
+    if change.deadline and least and change.deadline + MINUTE < least:
+        raise DeadlineError(gettext('The deadline of a student cannot be before the one of the'
+            ' section.'))
     if change.deadline is None:
         changes = name in dates.deadlines or name in dates.starts
     elif change.shift_days:
@@ -43,10 +48,14 @@ def changed_dates(dates: CourseDates, material: vyg.Material, change: DeadlineCh
         new_dates.deadlines[name] = change.deadline
     if change.shift_days:
         DeadlineShift(dates, new_dates, material, change.shift_days).apply()
+    elif least and not new_dates.changes_finish(material):
+        # The date of the section is not an extension for the student
+        new_dates.deadlines.pop(name, None)
     start = new_dates.moments(material).start
     if change.deadline and start and change.deadline < start:
         raise DeadlineError(gettext('The deadline must be after the date when it opens.'))
-    return new_dates
+    same = (new_dates.starts, new_dates.deadlines) == (dates.starts, dates.deadlines)
+    return dates if same else new_dates
 
 class DeadlineShift:
     """ The shift of the problems and pages that close after a material, by their dates, not by
@@ -55,7 +64,10 @@ class DeadlineShift:
     those days later or earlier too. The ones that closed stay.
 
     A date by hand is set where the material had it, by hand or in the catalog, so a unit still
-    gives its deadline to its problems """
+    gives its deadline to its problems.
+
+    In the dates of a student, all of them are the ones of the student, over the ones of the
+    section, and none goes before them (StudentDates of courses/student_dates.py) """
 
     def __init__(self, old: CourseDates, new: CourseDates, edited: vyg.Material, days: int):
         """ The shift of the old dates by the days, not zero, in the new ones, which have the
@@ -91,7 +103,8 @@ class DeadlineShift:
             if self.sets_start(material) and start and start > self.old.now:
                 self.shift_start(material, add_days(start, self.days))
             if self.sets_finish(material) and finish and self.moves(finish, material):
-                self.shift_finish(material, add_days(finish, self.days))
+                self.shift_finish(material,
+                    self.old.bounded_finish(material, add_days(finish, self.days)))
         # The automatic deadline of a problem or page may be the one of a section that shifted. A
         # section follows its last activity
         if (self.edited.type != 'section'
@@ -122,13 +135,13 @@ class DeadlineShift:
 
     def sets_start(self, material: vyg.Material) -> bool:
         """ True if the material has its own start, by hand or in the catalog """
-        return material.name in self.old.starts or (self.old.calendar is not None
-            and material.get_own_start() is not None)
+        return (self.old.start_by_hand(material, self.old.starts) is not None
+            or self.old.calendar is not None and material.get_own_start() is not None)
 
     def sets_finish(self, material: vyg.Material) -> bool:
         """ True if the material has its own finish, by hand or in the catalog """
-        return material.name in self.old.deadlines or (self.old.calendar is not None
-            and material.get_own_finish() is not None)
+        return (self.old.deadline_by_hand(material, self.old.deadlines) is not None
+            or self.old.calendar is not None and material.get_own_finish() is not None)
 
     def heirs(self, material: vyg.Material, sets: typing.Callable) -> list:
         """ Return what is right inside the section of the contents, or the course, that takes its
@@ -163,7 +176,7 @@ class DeadlineShift:
         material, but not in a section without a deadline by hand if it would show another one than
         its last activity, which it follows """
         follows = (material.type in ('section', 'course')
-            and material.name not in self.old.deadlines)
+            and self.old.deadline_by_hand(material, self.old.deadlines) is None)
         if follows and not self.takers(material, self.sets_finish):
             return
         if self.is_stored(material) and not (follows
@@ -189,25 +202,21 @@ class DeadlineShift:
         if self.takes_edited(material):
             return self.given_finish
         finish = self.old.moments(material).finish
-        return add_days(finish, self.days) if finish and self.moves(finish, material) else finish
+        if finish is None or not self.moves(finish, material):
+            return finish
+        return self.old.bounded_finish(material, add_days(finish, self.days))
 
     def drop_automatic(self):
         """ Remove the new dates by hand that are the automatic ones, e.g. when the professor takes
-        back a shift, so the materials follow the catalog again """
+        back a shift, so the materials follow the catalog again, or the section of the student """
         new = self.new
         for _, material in numbered_contents(new.course.contents):
             if material.name not in self.changed:
                 continue
-            starts = { name: start for name, start in new.starts.items() if name != material.name }
-            deadlines = { name: deadline for name, deadline in new.deadlines.items()
-                if name != material.name }
-            given = new.given_moments(material)
-            if new.nearest_start(material, starts) == given.start:
-                new.starts = starts
-            # A section also shows its deadline, not only gives it
-            if (new.nearest_finish(material, deadlines) == given.finish
-                    and new.finish(material, deadlines) == new.moments(material).finish):
-                new.deadlines = deadlines
+            if not new.changes_start(material):
+                new.starts.pop(material.name, None)
+            if not new.changes_finish(material):
+                new.deadlines.pop(material.name, None)
 
     def check(self):
         """ Raise DeadlineError if a shift to earlier dates closes others that are open, or if one

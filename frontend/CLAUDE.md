@@ -184,15 +184,25 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `design/readme.adoc`).
   - `calendar_changes.py`: `calendar_changes()`, what a new calendar of an institution changes in its
     sections: the dates of their contents, and the closed ones that would open again.
-  - `material_dates.py`: `CourseDates`, the dates of the materials of a version of a course as the
-    pages show them (`ShownDates`, with their state): the ones of a section, by hand or from its
-    calendar, the nearest one to each problem or page first (`nearest_start()`, `nearest_finish()`),
-    and the one of the last exercise for each section of the contents without a deadline by hand
-    (`finish()`, `activities()`), or the weeks of the plan of the course for its professor, who sees
-    the course without a section or as the one that they choose (`?section=<id>`,
-    `CourseController.page_version()`), how close their deadlines are (`URGENCY_LEVELS`, the same as
-    `static/js/material-dates.js`), what students may do now with a material (`access()`), and
-    `date_changes()`, the ones that change with the update of a section.
+  - `date_rules.py`: `DateRules`, when the materials of a version of a course open and close in a
+    section, by hand or from its calendar: the nearest date to each problem or page wins
+    (`nearest_start()`, `nearest_finish()`), and each section of the contents without a deadline by
+    hand has the one of its last exercise (`finish()`, `activities()`).
+  - `material_dates.py`: `CourseDates(DateRules)`, the dates of the materials of a version of a
+    course as the pages show them (`ShownDates`, with their state): the ones of a section, or the
+    weeks of the plan of the course for its professor, who sees the course without a section or as
+    the one that they choose (`?section=<id>`, `CourseController.page_version()`), how close their
+    deadlines are (`URGENCY_LEVELS`, the same as `static/js/material-dates.js`), what students may
+    do now with a material (`access()`), and `date_changes()`, the ones that change with the update
+    of a section.
+  - `student_dates.py`: `StudentDates(CourseDates)`, the dates of a student with extensions (#234),
+    over the ones of their section and never before them, `dates_for()`, the dates that a user sees,
+    and `extended_students()`, the ones with extensions. Take the dates of a student from them,
+    never from `CourseDates`, which has the ones of the section (see "Extensions for a student" in
+    `design/readme.adoc`).
+  - `student_deadline.py`: `StudentDeadline` (`student_deadlines` table), the dates that the
+    professor of a section sets for a student, with the columns and statements of `DatesByHand` of
+    `section_deadline.py`. Do not store the reason of an extension: it may be health data.
   - `material_access.py`: `MaterialAccess`, what the logged user may do now with a problem or page
     by its dates (#214): only the students of a section are stopped. `check()`, which
     `fetch_problem_version()` and `fetch_page()` call, aborts with 403 (JSON, or
@@ -204,15 +214,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     professor of a section sets by hand, by the names of the materials (#214): their deadlines, as
     the last minute when they are open, and when they open, which only a shift sets, and
     `check_deadline()`, the body of a change, checked (`DeadlineChange`).
-  - `deadline_shift.py`: `changed_dates()`, the dates of a section after a change of a deadline by
-    hand, and `DeadlineShift`, the ones that follow it, which shift the same days (#235), refused
-    with a `DeadlineError` (see "Shift of the deadlines" in `design/readme.adoc`; the count of the
-    page, `shiftedCount()` of `static/js/course/deadline-editor.js`, follows the same rules: change
-    both at once).
+  - `deadline_shift.py`: `changed_dates()`, the dates of a section, or of a student, after a change
+    of a deadline by hand, and `DeadlineShift`, the ones that follow it, which shift the same days
+    (#235), refused with a `DeadlineError` (see "Shift of the deadlines" in `design/readme.adoc`;
+    the count of the page, `shiftedCount()` of `static/js/course/deadline-editor.js`, follows the
+    same rules: change both at once).
   - `deadline_controller.py`: `DeadlineController`, the changes of those deadlines in the Deadline
     column of the course page (`POST /section/<id>/deadline`, the `section_deadline` event), which
     answers the cells of the material, of the ones inside it, of the sections that contain it, and
-    of the others that shifted (`templates/deadline_cells.html`).
+    of the others that shifted (`templates/deadline_cells.html`), and the extensions of a student
+    in their page (`POST /section/<id>/student/<user_id>/deadline`, the `student_deadline` event).
   - `contents_view.py`: `contents_view()`, the data of the table of the contents of a course
     (`templates/contents_macros.html`, `static/js/course/contents-table.js`), which the course page
     and the Exercises tab of the page of a student share: a change of the table changes both.
@@ -288,8 +299,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     of a section for its professor (`/section/<id>/student/<user_id>`,
     `templates/section_student.html`, `static/js/section/student-concepts.js`), checked by
     `StudentReview.find()`: the grade of the student in the section, the contents of the course as
-    the student sees them, whose links open their reviews (Exercises tab, `contents_view()`), and
-    the concepts of the map in the tree of their topics, with their definitions and the assessments
+    the student sees them, whose links open their reviews, and whose deadlines the professor
+    extends for the student (Exercises tab, `contents_view()`, `StudentReview.dates()`), and the
+    concepts of the map in the tree of their topics, with their definitions and the assessments
     of the student, which save themselves (`POST .../concept/<code>`, and
     `.../concept/<code>/new` for a new one, 409 after the last one closed), and the
     `concept_assess` event, without the text of the notes

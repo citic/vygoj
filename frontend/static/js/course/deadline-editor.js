@@ -11,6 +11,10 @@
 // never checked when the editor opens. Then the change does not save itself: a button tells how
 // many deadlines shift, and how much, and saves them. The server decides which ones do
 // (src/courses/deadline_shift.py)
+//
+// In the page of a student (#234), the deadlines are the ones of the student, over the ones of the
+// section: they are extended, never before the ones of the section (data-least of their buttons),
+// which are their automatic ones
 import _ from '../i18n.js';
 import { compactParts, setupMaterialDates } from '../material-dates.js';
 
@@ -75,6 +79,9 @@ export default class DeadlineEditor {
   // the focus leaves them, string
   settled = '';
 
+  // The first date that the field takes for a section, string
+  firstDate;
+
   // The save that the server has not answered, Promise of whether it worked, or null
   pending = null;
 
@@ -84,6 +91,7 @@ export default class DeadlineEditor {
     this.form = document.importNode(template.content, true).querySelector('form');
     this.date = this.form.elements.date;
     this.time = this.form.elements.time;
+    this.firstDate = this.date.min;
     this.automatic = this.form.querySelector('.automatic');
     this.shift = this.form.elements.shift;
     this.shiftLabel = this.form.querySelector('.shift_others');
@@ -142,6 +150,8 @@ export default class DeadlineEditor {
     const time = this.button.querySelector('time');
     this.current = time && new Date(time.dateTime);
     this.fill(this.current);
+    const { least } = this.button.dataset;
+    this.date.min = least ? fieldValues(new Date(least)).date : this.firstDate;
     this.date.setCustomValidity('');
     this.automatic.hidden = this.button.dataset.manual === undefined;
     // Without a deadline there are no days to shift the others
@@ -190,9 +200,11 @@ export default class DeadlineEditor {
 
   // The exercises whose deadline changes in a shift, also the one that the professor edits, as
   // DeadlineShift of deadline_shift.py finds them: the open ones that close later, or that are
-  // inside it, and the ones that take its deadline
+  // inside it, and the ones that take its deadline. The ones of a student that already have the
+  // date of the section do not go to an earlier one
   shiftedCount() {
     const { number } = this.button.closest('td').dataset;
+    const earlier = this.shiftDays() < 0;
     return [...this.table.querySelectorAll('tr:has(.progress[data-points]) > td.deadline')]
       .filter((cell) => {
         const time = cell.querySelector('.dates .finish time');
@@ -200,6 +212,10 @@ export default class DeadlineEditor {
           return false;
         }
         const date = new Date(time.dateTime);
+        const least = cell.querySelector('.edit_deadline')?.dataset.least;
+        if (earlier && least && date <= new Date(least)) {
+          return false;
+        }
         const isInside = `${cell.dataset.number}.`.startsWith(`${number}.`);
         return (isInside && date.getTime() === this.current.getTime())
           || (cell.dataset.state !== 'closed' && (isInside || date > this.current));

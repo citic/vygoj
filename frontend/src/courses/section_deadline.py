@@ -4,8 +4,8 @@ shift together (courses/deadline_shift.py, #235). The others come from the catal
 the calendar of the section (courses/section_calendar.py). The dates of a section of the contents
 are also the ones of the materials inside it that have none of their own, by hand or in the catalog,
 as the ones of the catalog (CourseDates of courses/material_dates.py joins both). A section without
-a deadline by hand closes with its last activity. See "Dates of the contents" in
-design/readme.adoc """
+a deadline by hand closes with its last activity. A student may have dates of their own over these
+ones (courses/student_deadline.py, #234). See "Dates of the contents" in design/readme.adoc """
 import datetime
 import typing
 
@@ -23,16 +23,12 @@ MAX_TIME_LENGTH = 40
 # Most days that a change shifts the deadlines that follow it, a year
 MAX_SHIFT_DAYS = 366
 
-class SectionDeadline(db.Model):
-    """ The dates by hand of a material of the course for the students of a section """
-    __tablename__ = 'section_deadlines'
-    __table_args__ = (db.UniqueConstraint('section_id', 'material'),
-        db.CheckConstraint('start IS NOT NULL OR deadline IS NOT NULL',
-            name='section_deadlines_dates_check'))
+class DatesByHand:
+    """ The dates by hand of a material of a course, and the statements that read and change them,
+    which the tables of the dates of a section (SectionDeadline) and of a student (StudentDeadline
+    of courses/student_deadline.py) share. The owner of the dates is the columns that tell whose
+    they are, e.g. section_id=3 """
     id = db.Column(db.Integer, primary_key=True)
-    # Deleting the section deletes its deadlines
-    section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id', ondelete='CASCADE'),
-        nullable=False)
     # Name of the section of the contents, problem, or page in the catalog of the course, as the
     # grades have it (Progress). A material that the version of the section does not have keeps its
     # dates, in case that another version has it again
@@ -43,37 +39,59 @@ class SectionDeadline(db.Model):
     # or None if only its start changed
     deadline = db.Column(db.DateTime(timezone=True))
 
-    @staticmethod
-    def of_section(section_id: int | None) -> tuple:
-        """ Return the dates by hand of the section of the given id, as two dictionaries: when its
-        materials open, {material name: start}, and their deadlines, {material name: deadline}, none
-        for a section that is not stored yet (None) """
-        if section_id is None:
-            return {}, {}
-        rows = db.session.execute(db.select(SectionDeadline.material, SectionDeadline.start,
-            SectionDeadline.deadline).where(SectionDeadline.section_id == section_id)).all()
-        return ({ row.material: row.start for row in rows if row.start },
-            { row.material: row.deadline for row in rows if row.deadline })
+    @classmethod
+    def load(cls, **owner) -> tuple:
+        """ Return the dates by hand of the owner, as dates_by_name() """
+        return dates_by_name(db.session.execute(db.select(cls.material, cls.start, cls.deadline)
+            .filter_by(**owner)))
 
-    @staticmethod
-    def store(section_id: int, dates: dict):
-        """ Set the dates by hand of the materials in the section, {material name: (start,
+    @classmethod
+    def replace(cls, dates: dict, **owner):
+        """ Set the dates by hand of the materials for the owner, {material name: (start,
         deadline)}, replacing the previous ones, each of them None for the automatic one, and
         commit them all or none """
         automatic = [name for name, moments in dates.items() if moments == (None, None)]
-        rows = [{ 'section_id': section_id, 'material': name, 'start': start, 'deadline': deadline }
+        rows = [{ **owner, 'material': name, 'start': start, 'deadline': deadline }
             for name, (start, deadline) in dates.items() if name not in automatic]
         if automatic:
-            db.session.execute(db.delete(SectionDeadline).where(
-                SectionDeadline.section_id == section_id, SectionDeadline.material.in_(automatic)))
+            db.session.execute(db.delete(cls).filter_by(**owner)
+                .where(cls.material.in_(automatic)))
         if rows:
             # In one statement, so two changes at the same time never store two rows
-            statement = postgresql.insert(SectionDeadline).values(rows)
+            statement = postgresql.insert(cls).values(rows)
             db.session.execute(statement.on_conflict_do_update(
-                index_elements=['section_id', 'material'],
+                index_elements=[*owner, 'material'],
                 set_={ 'start': statement.excluded.start,
                     'deadline': statement.excluded.deadline }))
         db.session.commit()
+
+def dates_by_name(rows) -> tuple:
+    """ Return the dates by hand of the rows, as two dictionaries: when the materials open,
+    {material name: start}, and their deadlines, {material name: deadline} """
+    rows = list(rows)
+    return ({ row.material: row.start for row in rows if row.start },
+        { row.material: row.deadline for row in rows if row.deadline })
+
+class SectionDeadline(DatesByHand, db.Model):
+    """ The dates by hand of a material of the course for the students of a section """
+    __tablename__ = 'section_deadlines'
+    __table_args__ = (db.UniqueConstraint('section_id', 'material'),
+        db.CheckConstraint('start IS NOT NULL OR deadline IS NOT NULL',
+            name='section_deadlines_dates_check'))
+    # Deleting the section deletes its deadlines
+    section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id', ondelete='CASCADE'),
+        nullable=False)
+
+    @staticmethod
+    def of_section(section_id: int | None) -> tuple:
+        """ Return the dates by hand of the section of the given id (dates_by_name()), none for a
+        section that is not stored yet (None) """
+        return ({}, {}) if section_id is None else SectionDeadline.load(section_id=section_id)
+
+    @staticmethod
+    def store(section_id: int, dates: dict):
+        """ Set the dates by hand of the materials in the section (DatesByHand.replace()) """
+        SectionDeadline.replace(dates, section_id=section_id)
 
 def accepts_deadline(material: vyg.Material) -> bool:
     """ True if the material may have dates by hand, which are stored by its name. A section of

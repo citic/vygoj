@@ -103,8 +103,9 @@ const DEFAULT_CELL_WIDTH = 6;
 const MIN_MATERIALS_WIDTH = 4;
 const DEFAULT_MATERIALS_WIDTH = 18;
 const TITLES_WIDTH = 12;
-// Width of the warning before the label of a concept without materials, in em (courses.css)
-const WARNING_WIDTH = 1.5;
+// Width of the icon before the label of a concept without materials, or of a student with
+// extensions, in em (courses.css)
+const ICON_WIDTH = 1.5;
 // Room beyond its short label, in em, from which a header shows its long label, cropped if it
 // does not fit: the title of a content after its number, or the full name of a student. The
 // narrowest columns, as wide as a total or an average with its decimals, show only the short ones
@@ -190,10 +191,11 @@ function readContents(contents, kind, materials) {
 }
 
 // The students of a section, with their username as short label and their full name as long one,
-// and their id, which the links to their reviews take (null if it is not valid)
+// their id, which the links to their reviews take (null if it is not valid), and whether some
+// deadline was extended for them, which only the table of the exercises tells
 function readStudents(students) {
   return students.map(({
-    id, username, fullname, grades,
+    id, username, fullname, grades, extended,
   }, index) => ({
     index,
     id: Number.isSafeInteger(id) && id > 0 ? id : null,
@@ -204,6 +206,7 @@ function readStudents(students) {
     long: String(fullname || username),
     title: fullname ? `${fullname} (${username})` : String(username),
     search: fold(`${username} ${fullname}`),
+    extended: extended === true,
     grades: grades && typeof grades === 'object' ? grades : {},
   }));
 }
@@ -752,8 +755,8 @@ export default class ProgressTable {
 
   // The header of the item in a row or in a column, with its label, which fitLabels() makes short
   // or long, and its whole text in its title. The label of a student is a link to the same tab of
-  // their page, and the one of a concept that the students find in no material starts with a
-  // warning
+  // their page, which starts with an icon if some deadline was extended for them, and the one of a
+  // concept that the students find in no material starts with a warning
   header(item, axis) {
     const header = document.createElement('th');
     header.scope = axis === 'row' ? 'row' : 'col';
@@ -774,13 +777,9 @@ export default class ProgressTable {
     label.className = 'label';
     if (item.warning) {
       header.dataset.warning = '';
-      header.title = `${item.title}\n${item.warning}`;
-      const icon = document.createElement('span');
-      icon.className = 'coverage_warning material-symbols-outlined';
-      icon.role = 'img';
-      icon.ariaLabel = item.warning;
-      icon.textContent = 'warning';
-      label.append(icon);
+      ProgressTable.addIcon(header, label, 'coverage_warning', 'warning', item.warning);
+    } else if (item.extended) {
+      ProgressTable.addIcon(header, label, 'extended', 'more_time', _('With extended deadlines'));
     }
     const text = document.createTextNode(item.long);
     label.append(text);
@@ -789,6 +788,18 @@ export default class ProgressTable {
       span: label, text, item, axis,
     });
     return header;
+  }
+
+  // Adds an icon to the label of the header, of the given class and glyph, with what it tells also
+  // in the title of the header
+  static addIcon(header, label, className, glyph, text) {
+    header.title += `\n${text}`;
+    const icon = document.createElement('span');
+    icon.className = `${className} material-symbols-outlined`;
+    icon.role = 'img';
+    icon.ariaLabel = text;
+    icon.textContent = glyph;
+    label.append(icon);
   }
 
   // Measures the short and long label of each header in its font, with the indentation of the
@@ -811,7 +822,7 @@ export default class ProgressTable {
       const style = window.getComputedStyle(label.span);
       context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const padding = (parseFloat(style.paddingInlineStart) || 0)
-        + (label.item.warning ? WARNING_WIDTH * this.em : 0);
+        + (label.item.warning || label.item.extended ? ICON_WIDTH * this.em : 0);
       Object.assign(label, {
         short: padding + context.measureText(label.item.short).width,
         long: padding + context.measureText(label.item.long).width,

@@ -28,10 +28,12 @@
 
 {#- Whether a material has dates in the section, or in the plan of its version of the course, and
     whether the contents have the Deadline column: in a course whose materials have dates, or for
-    the professor of a section, who may set them by hand #}
+    the professor of a section, who may set them by hand, but not for one of its students, whose
+    deadlines are only extended #}
 {%- set has_dates = it.dates.has_dates(it.course.contents) %}
 {%- set has_plan = it.plan and it.plan.has_dates(it.course.contents) %}
-{%- set show_dates = has_dates or has_plan or it.edits_deadlines %}
+{%- set show_dates = has_dates or has_plan or it.edits_deadlines and not it.review %}
+{%- set edits_deadlines = it.edits_deadlines and show_dates %}
 
 {#- The header of the deadlines. In a section, it switches between its dates, the plan of the course,
     only for the professor and administrators, and the time left (contents-table.js, which tells in
@@ -54,14 +56,15 @@
 
 {#- The fields of a deadline, which deadline-editor.js puts over the cell that the professor edits.
     Without a date, or with the button, which has the text of the automatic deadline, the material
-    takes that one again #}
+    takes that one again: the one of the catalog, or, for a student, the one of the section #}
 {%- macro deadline_editor() %}
+{%- set shift_title = _('The contents that close after this one shift the same days, and open those days later or earlier too. The ones that closed stay.') %}
           <template id="deadline_editor">
             <form class="deadline_editor">
               <input type="date" name="date" min="2000-01-01" max="2100-12-31" aria-label="{{ _('Date of the deadline') }}">
               <input type="time" name="time" aria-label="{{ _('Time of the deadline') }}">
-              <button type="button" class="button small outline neutral automatic" title="{{ _('Restore the automatic deadline') }}" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">restart_alt</span> <span class="text"></span></button>
-              <label class="shift_others" title="{{ _('The contents that close after this one shift the same days, and open those days later or earlier too. The ones that closed stay.') }}"><input type="checkbox" name="shift"> {{ _('Shift the next deadlines') }}</label>
+              <button type="button" class="button small outline neutral automatic" title="{{ _('Restore the deadline of the section') if it.review else _('Restore the automatic deadline') }}" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">restart_alt</span> <span class="text"></span></button>
+              <label class="shift_others" title="{{ shift_title }}{% if it.review %} {{ _('Only for this student, and never before the dates of the section.') }}{% endif %}"><input type="checkbox" name="shift"> {{ _('Shift the next deadlines') }}</label>
               {#- Enter in the fields sends the form, which needs a button to do it with several. It
                   shows only to shift other deadlines, with how many and how much #}
               <button type="submit" class="button small confirm" hidden></button>
@@ -156,7 +159,7 @@
             </form>
           </div>
 {{- notice }}
-          <table class="contents" data-course="{{ it.course.name }}"{% if show_dates %} data-dates="{{ 'plan' if has_plan and not has_dates else 'section' }}"{% endif %}{% if it.edits_deadlines %} data-deadline-url="{{ url_for('save_section_deadline', section_id=it.section.id) }}" data-csrf-token="{{ csrf_token() }}"{% endif %}{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
+          <table class="contents" data-course="{{ it.course.name }}"{% if show_dates %} data-dates="{{ 'plan' if has_plan and not has_dates else 'section' }}"{% endif %}{% if edits_deadlines %} data-deadline-url="{{ it.review.deadline_url() if it.review else url_for('save_section_deadline', section_id=it.section.id) }}" data-csrf-token="{{ csrf_token() }}"{% endif %}{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
             <thead>
               <tr>
                 <th scope="col" class="name"><button type="button" id="toggle_all" aria-expanded="true">{{ _('Contents') }}</button></th>
@@ -195,7 +198,7 @@
               </tr>
             </tfoot>
           </table>
-{%- if it.edits_deadlines %}
+{%- if edits_deadlines %}
 {{- deadline_editor() }}
 {%- endif %}
           <p class="empty" id="contents_empty" hidden>{{ _('Nothing in the contents matches the search.') }}</p>

@@ -14,6 +14,7 @@ from courses.material_points import course_drafts, course_values, weights_of
 from courses.repo_course import RepoCourse, parse_courses
 from courses.rubric import concepts_rubric
 from courses.student_concepts import StudentConcepts
+from courses.student_dates import dates_for
 from courses.student_tasks import StudentTasks
 from repos.disk_space import DiskReport
 from repos.git_repo import GitError, user_folder
@@ -353,10 +354,12 @@ class CourseController:
             'breadcrumbs': [
                 { 'href': f"/course/{course.name}", 'text': course.name },
             ],
-            # The table of the contents, with the dates of the section, or the plan of the course
-            # without one. Only the professor who owns the course sees which concepts its map lacks
-            **contents_view(CourseDates(course, section), section, grades, hides_drafts(code),
-                checked=owner),
+            # The table of the contents, with the dates of the student or of the section, or the
+            # plan of the course without one. Only the professor who owns the course sees which
+            # concepts its map lacks
+            **contents_view(dates_for(course, section,
+                None if code == NO_SECTION_CODE else User.logged_id()), section, grades,
+                hides_drafts(code), checked=owner),
             # The code of the section, and the sections that the user may choose, none for a
             # student, with their labels
             'section_code': section_code(section) if section else None,

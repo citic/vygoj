@@ -25,6 +25,7 @@ from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment, section_code, with_section
 from courses.material_points import concepts_of, drafts_of
 from courses.rubric import concepts_rubric
+from courses.student_dates import extended_students
 from courses.task_grade import TaskGrade
 from db import db
 from users import Progress, User
@@ -43,7 +44,7 @@ def section_progress(section: CourseSection) -> dict | None:
     code = section_code(section)
     return {
         'students': len(students),
-        'exercises': exercise_progress(course, code, students),
+        'exercises': exercise_progress(course, section, students),
         'concepts': concept_progress(course, section, students),
         'others': task_progress(section.assessment_scheme, course.name, code, students),
     }
@@ -54,14 +55,17 @@ def student_rows(students: list, grades: dict) -> list:
     return [{ 'id': user.id, 'username': user.username, 'fullname': user.fullname,
         'grades': grades.get(user.id, {}) } for user in students]
 
-def exercise_progress(course, code: str, students: list) -> dict:
-    """ Return the progress of the students of the section of the given code in the exercises of
-    the course, for the Exercises tab of its page: {contents: [...], students: [...]}
-    (graded_contents(), and student_rows() with their grades by the names of the materials) """
+def exercise_progress(course, section: CourseSection, students: list) -> dict:
+    """ Return the progress of the students of the section in the exercises of the course, for the
+    Exercises tab of its page: {contents: [...], students: [...]} (graded_contents(), and
+    student_rows() with their grades by the names of the materials, and extended for the ones with
+    extensions of the deadlines) """
     values = CourseController.material_values(course)
-    grades = Progress.of_users(course.name, code, [user.id for user in students])
+    grades = Progress.of_users(course.name, section_code(section), [user.id for user in students])
+    extended = extended_students(course, section)
     return { 'contents': graded_contents(course.contents, values),
-        'students': student_rows(students, grades) }
+        'students': [{ **row, 'extended': True } if row['id'] in extended else row
+            for row in student_rows(students, grades)] }
 
 def content_title(item) -> str:
     """ Return the title of a section, problem, or page of a course, as the course page shows it """
