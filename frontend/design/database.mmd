@@ -6,6 +6,7 @@ erDiagram
     users ||--o{ runs : "starts"
     users ||--o{ answers : "answers"
     users ||--o{ user_identities : "logs in with"
+    users ||--o| resumes : "writes"
     users ||--o{ professor_repos : "owns"
     users ||--o{ enrollments : "enrolls in"
     professor_repos ||--o{ repo_courses : "has courses"
@@ -34,6 +35,11 @@ erDiagram
         string language
         bigint student_repo_size "bytes, measured after each run"
         string avatar_guid UK "names the files of the photo, null without one"
+    }
+    resumes {
+        int user_id PK "and FK"
+        json content "what the user wrote, without empty values"
+        datetime updated_at
     }
     progress {
         int id PK

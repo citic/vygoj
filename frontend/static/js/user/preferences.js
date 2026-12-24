@@ -1,9 +1,12 @@
+import '../components/tab-control.js';
 import AvatarEditor from './avatar-editor.js';
+import UnsavedForms from './unsaved-forms.js';
+import './resume-form.js';
 
 // Preview the color scheme and the font as soon as the user chooses them (in preferences); Save
 // stores them
 const root = document.documentElement;
-document.querySelector('.user_preferences form')?.addEventListener('change', ({ target }) => {
+document.querySelector('#settings form')?.addEventListener('change', ({ target }) => {
   if (target.name === 'font') {
     root.dataset.font = target.value;
   } else if (target.name === 'color_scheme' && target.value === 'default') {
@@ -30,6 +33,23 @@ document.querySelectorAll('.user_preferences .sessions time').forEach((time) => 
     time.textContent = date.toLocaleString(root.lang, { dateStyle: 'medium', timeStyle: 'short' });
   }
 });
+
+// The tabs of the preferences: Settings and Résumé. The fragment of the URL selects one (#resume),
+// and keeps the one that the user chooses, so a reload shows it
+const tabs = document.querySelector('.preference_tabs');
+if (tabs) {
+  const showTab = () => tabs.selectPanel(window.location.hash.slice(1));
+  showTab();
+  window.addEventListener('hashchange', showTab);
+  tabs.addEventListener('change', ({ target }) => {
+    // The change events of the fields of the panels bubble to the tabs too
+    if (target === tabs) {
+      window.history.replaceState(null, '', `#${tabs.panelOf(tabs.selectedIndex).id}`);
+    }
+  });
+  new UnsavedForms(tabs.querySelectorAll('#settings_form, #resume_form'), tabs.dataset.unsaved)
+    .start();
+}
 
 // The photo of the user, only in the preferences: the login form loads this script too
 const photo = document.querySelector('.user_preferences .photo');

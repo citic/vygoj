@@ -1,0 +1,216 @@
+@import url('site.css');
+@import url('form.css');
+
+/* The page of a résumé (resume.html): its header with the photo beside the name and the contact
+   data, and a section of each kind, with the dates of the entries at their left when the page has
+   space, and the tables of the courses, whose rows are lines of labeled values on phones */
+.resume {
+  max-width: 60rem;
+  margin-inline: auto;
+
+  & .page_actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+  }
+
+  & header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem 1.5rem;
+    align-items: center;
+  }
+
+  & header > .avatar {
+    --avatar-size: 6rem;
+  }
+
+  & header > h2 {
+    margin: 0;
+  }
+
+  & header > h2:first-child,
+  & .contact {
+    grid-column: 1 / -1;
+  }
+
+  & .contact {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    margin: 0;
+  }
+
+  & .contact > dt {
+    grid-column: 1;
+    color: var(--muted-text);
+  }
+
+  & .contact > dd {
+    grid-column: 2;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & :is(.summary, .details, .address, .publications li, .others p) {
+    overflow-wrap: anywhere;
+  }
+
+  & .entries {
+    padding: 0;
+    list-style: none;
+  }
+
+  & .entries > li {
+    margin-bottom: 1rem;
+    break-inside: avoid;
+  }
+
+  & .entries :is(h4, p) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  & .period {
+    color: var(--muted-text);
+  }
+
+  & :is(.institution, .organization) {
+    font-style: italic;
+  }
+
+  & .publications li {
+    margin-bottom: 0.5rem;
+    break-inside: avoid;
+  }
+
+  & table {
+    width: 100%;
+  }
+
+  & thead {
+    display: none;
+  }
+
+  & tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  & tbody :is(th, td) {
+    padding: 0;
+    border: none;
+  }
+
+  & tbody th {
+    flex: 1 1 100%;
+    order: -1;
+  }
+
+  & td:empty {
+    display: none;
+  }
+
+  & td::before {
+    content: attr(data-label) ' ';
+    color: var(--muted-text);
+  }
+
+  & th small {
+    display: block;
+    color: var(--muted-text);
+    font-weight: normal;
+  }
+
+  @container page (width >= 640px) {
+    & header > .avatar {
+      --avatar-size: 9rem;
+
+      grid-row: 1 / span 2;
+    }
+
+    & header > .avatar ~ .contact {
+      grid-column: 2;
+    }
+
+    & thead {
+      display: table-header-group;
+    }
+
+    & tbody tr {
+      display: table-row;
+    }
+
+    & tbody :is(th, td) {
+      display: table-cell;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid color-mix(in srgb, var(--toolbar-border) 70%, transparent);
+    }
+
+    & td::before {
+      content: none;
+    }
+
+    & :is(.start, .end) {
+      width: 7rem;
+      white-space: nowrap;
+    }
+
+    & :is(.credits, .grade, .number) {
+      width: 7rem;
+      text-align: end;
+    }
+
+    & .entries > li {
+      display: grid;
+      grid-template-columns: 11rem minmax(0, 1fr);
+      column-gap: 1rem;
+    }
+
+    & .entries > li > * {
+      grid-column: 2;
+    }
+
+    & .entries > li > .period {
+      grid-row: 1;
+      grid-column: 1;
+    }
+  }
+}
+
+/* A printed résumé, or saved as a PDF file, has only the résumé, always with dark text over white,
+   whatever the color scheme of the user */
+@media print {
+  :root:root {
+    --dark-scheme: 0;
+
+    color-scheme: light;
+  }
+
+  .site_header,
+  .site_footer,
+  .flash_messages,
+  .side_panel,
+  .resume .page_actions {
+    display: none;
+  }
+
+  /* The margins are the ones of the paper */
+  .page_content,
+  .resume {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .resume h3 {
+    break-after: avoid;
+  }
+
+  .resume tr {
+    break-inside: avoid;
+  }
+}

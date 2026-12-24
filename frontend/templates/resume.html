@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/resume.css">
+{%- endblock %}
+
+{#- A text of the user, with its ends of line, which the minifier of the pages would remove #}
+{%- macro lines(text) %}
+{%- for line in text.split('\n') %}{{ line }}{% if not loop.last %}<br>{% endif %}{% endfor %}
+{%- endmacro %}
+
+{#- The entries of the résumé with dates, which go at the left of their texts: the main one, the
+    place, and the details #}
+{%- macro entry_list(entries, main, place) %}
+            <ul class="entries">
+{%- for entry in entries %}
+              <li>
+{%-   if entry.period %}
+                <p class="period">{{ entry.period }}</p>
+{%-   endif %}
+                <h4>{{ entry[main] }}</h4>
+{%-   if entry[place] %}
+                <p class="{{ place }}">{{ entry[place] }}</p>
+{%-   endif %}
+{%-   if entry.details %}
+                <p class="details">{{ lines(entry.details) }}</p>
+{%-   endif %}
+              </li>
+{%- endfor %}
+            </ul>
+{%- endmacro %}
+
+{#- The title of a course, and the unit, institution, and campus that offered it #}
+{%- macro course_cell(record) %}
+                  <th scope="row" class="course"{{ macros.content_lang(record.course) }}>{{ record.title }}{% if record.place %} <small class="place">{{ record.place }}</small>{% endif %}</th>
+{%- endmacro %}
+
+{%- block main %}
+{%- set resume = it.resume %}
+      {#- The résumé of a user, to read it and print it (resume.css): only the sections with
+          something. The user writes them in their preferences, but for the courses, which VygOJ
+          adds #}
+      <main class="resume">
+        <p class="page_actions">
+          <a class="button outline confirm" href="{{ url_for('user', _anchor='resume') }}">{{ _('Edit') }}</a>
+          <button type="button" id="print" class="button outline action" hidden>{{ _('Print') }}</button>
+        </p>
+        <article>
+          <header>
+{%- if it.avatar_guid %}
+            <img class="avatar" src="{{ avatar_url(it.avatar_guid, 'large') }}" alt="{{ _('Photo of %(name)s', name=it.title) }}">
+{%- endif %}
+            <h2>{{ it.title }}</h2>
+{%- if resume.phones or resume.emails or resume.websites or resume.address %}
+            <dl class="contact">
+{%-   if resume.phones %}
+              <dt>{{ _('Phones') }}</dt>
+{%-     for phone in resume.phones %}
+              <dd class="phone">{{ phone }}</dd>
+{%-     endfor %}
+{%-   endif %}
+{%-   if resume.emails %}
+              <dt>{{ _('Emails') }}</dt>
+{%-     for email in resume.emails %}
+              <dd class="email"><a href="mailto:{{ email|urlencode }}">{{ email }}</a></dd>
+{%-     endfor %}
+{%-   endif %}
+{%-   if resume.websites %}
+              <dt>{{ _('Websites') }}</dt>
+{%-     for website in resume.websites %}
+              <dd class="website"><a href="{{ website }}" rel="nofollow noopener noreferrer">{{ website|replace('https://', '', 1) }}</a></dd>
+{%-     endfor %}
+{%-   endif %}
+{%-   if resume.address %}
+              <dt>{{ _('Address') }}</dt>
+              <dd class="address">{{ lines(resume.address) }}</dd>
+{%-   endif %}
+            </dl>
+{%- endif %}
+          </header>
+{%- if resume.summary %}
+          <p class="summary">{{ lines(resume.summary) }}</p>
+{%- endif %}
+{%- if resume.education %}
+          <section class="education">
+            <h3>{{ _('Formal education') }}</h3>
+{{- entry_list(resume.education, 'title', 'institution') }}
+          </section>
+{%- endif %}
+{%- if resume.courses_taken %}
+          <section class="courses_taken">
+            <h3>{{ _('Academic record') }}</h3>
+            <table class="data_table">
+              <thead>
+                <tr>
+                  <th scope="col" class="start">{{ _('Start') }}</th>
+                  <th scope="col" class="end">{{ _('End') }}</th>
+                  <th scope="col" class="course">{{ _('Course') }}</th>
+                  <th scope="col" class="credits">{{ _('Credits') }}</th>
+                  <th scope="col" class="grade">{{ _('Grade') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%-   for record in resume.courses_taken %}
+                <tr>
+                  <td class="start" data-label="{{ _('Start') }}">{{ record.start }}</td>
+                  <td class="end" data-label="{{ _('End') }}">{{ record.end }}</td>
+{{- course_cell(record) }}
+                  <td class="credits" data-label="{{ _('Credits') }}">{{ record.credits }}</td>
+                  <td class="grade" data-label="{{ _('Grade') }}">{% if not record.ended %}{{ _('In progress') }}{% elif record.grade %}{{ record.grade.text }}%{% endif %}</td>
+                </tr>
+{%-   endfor %}
+              </tbody>
+            </table>
+            <p class="hint">{{ _('The grades are the ones in VygOJ of the courses that ended. They are not official: the institution of each course certifies them.') }}</p>
+          </section>
+{%- endif %}
+{%- if resume.courses_taught %}
+          <section class="courses_taught">
+            <h3>{{ _('Courses taught') }}</h3>
+            <table class="data_table">
+              <thead>
+                <tr>
+                  <th scope="col" class="start">{{ _('Start') }}</th>
+                  <th scope="col" class="end">{{ _('End') }}</th>
+                  <th scope="col" class="course">{{ _('Course') }}</th>
+                  <th scope="col" class="number">{{ _('Section') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%-   for record in resume.courses_taught %}
+                <tr>
+                  <td class="start" data-label="{{ _('Start') }}">{{ record.start }}</td>
+                  <td class="end" data-label="{{ _('End') }}">{{ record.end }}</td>
+{{- course_cell(record) }}
+                  <td class="number" data-label="{{ _('Section') }}">{{ record.number }}</td>
+                </tr>
+{%-   endfor %}
+              </tbody>
+            </table>
+          </section>
+{%- endif %}
+{%- if resume.experience %}
+          <section class="experience">
+            <h3>{{ _('Work experience') }}</h3>
+{{- entry_list(resume.experience, 'role', 'organization') }}
+          </section>
+{%- endif %}
+{%- if resume.publications %}
+          <section class="publications">
+            <h3>{{ _('Peer-reviewed publications') }}</h3>
+            <ul>
+{%-   for publication in resume.publications %}
+              <li>{{ lines(publication) }}</li>
+{%-   endfor %}
+            </ul>
+          </section>
+{%- endif %}
+{%- if resume.others %}
+          <section class="others">
+            <h3>{{ _('Others') }}</h3>
+            <p>{{ lines(resume.others) }}</p>
+          </section>
+{%- endif %}
+{%- if not resume.values()|select|list %}
+          <p class="empty">{{ _('Your résumé is empty.') }} <a href="{{ url_for('user', _anchor='resume') }}">{{ _('Write it in your preferences') }}</a></p>
+{%- endif %}
+        </article>
+      </main>
+{%- endblock %}
+{%- block scripts %}
+  {{ super() }}
+    <script src="/js/user/resume.js" type="module" async></script>
+{%- endblock %}

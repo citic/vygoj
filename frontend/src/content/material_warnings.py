@@ -287,6 +287,8 @@ KIND_TEXTS = {
     # MAX_ATTEMPTS of pages/question_reader.py
     'attempts': lazy_gettext('an integer from 1 to 10'),
     'count': lazy_gettext('an integer from 0'),
+    # MAX_CREDITS of problems/problem_config.py
+    'credits': lazy_gettext('a number from 0 to 100'),
     'default_tests': lazy_gettext('an object with the fields of the test cases of its problems in '
         'default, e.g. {"default": {"points": 10}}'),
     # DATE_PATTERN of problems/problem_config.py

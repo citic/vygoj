@@ -37,6 +37,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   global of the templates); `User.set_avatar()` replaces it, and its caller deletes the old files
   after the commit. Only logged users get them (`User.get_avatar()`). Show them with the `avatar`
   macro of `macros.html` (see "Avatars" in `design/readme.adoc`).
+- `src/resumes/`: package with the résumés of the users (#241, imported as `resumes.resume`...),
+  see "Résumés" in `design/readme.adoc`. Their content is personal data: never log it.
+  - `resume.py`: `Resume` (`resumes` table), what each user wrote, in a JSON column (`FIELDS`),
+    without empty values, and the order of its entries with dates (`entry_order()`).
+  - `resume_form.py`: `ResumeForm`, its form, with a row per item of its lists, their limits and
+    checks (plain text, `is_website()` for the links).
+  - `course_records.py`: the courses that VygOJ adds to a résumé, never stored in it: the ones
+    that the user took (`courses_taken()`, with the grade only of the sections that ended), and
+    the ones that they taught (`courses_taught()`, only the sections with students).
+  - `resume_view.py`: `resume_view()`, the résumé as `templates/resume.html` shows it.
+  - `resume_controller.py`: `ResumeController`, the Résumé tab of the preferences
+    (`templates/resume_macros.html` in `user.html`; `main.py` gives its `tab()` to
+    `UserForm.show_form()`, since `users.py` cannot import it) and the page of the résumé.
 - `src/user_sessions.py`: `UserSession` (`user_sessions` table), a row per login of a user in a
   browser, whose `session_guid` the cookie keeps: `refresh_session()` of `users.py` ends the
   sessions without a row and the expired ones (`expired()`: `SESSION_IDLE_MINUTES` without

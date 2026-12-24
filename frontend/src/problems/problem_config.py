@@ -93,6 +93,13 @@ def check_weight(value) -> int | float:
         raise ValueError(value)
     return value
 
+def _credits(value) -> int | float:
+    """ Return the value if it is a number of credits of a course, from 0 to MAX_CREDITS, with
+    decimals in some institutions. Raise ValueError otherwise """
+    if not 0 <= _number(value) <= MAX_CREDITS:
+        raise ValueError(value)
+    return value
+
 def _positive_points(value):
     """ Return the value if it is a number of points more than 0, up to MAX_POINTS. Raise
     ValueError otherwise """
@@ -245,7 +252,8 @@ ENTRY_FIELDS = {
         # The courses that it requires, by their keys in the catalog, and the weight of the
         # concepts of theirs that it assesses again (courses/concept_map.py)
         'prerequisites': ('requisites', _names), 'corequisites': ('requisites', _names),
-        'reassess_weight': ('weight', check_weight) },
+        'reassess_weight': ('weight', check_weight),
+        'credits': ('credits', _credits) },
     'section': DATE_FIELDS,
     'problem': { **DATE_FIELDS, **{ field: PROBLEM_FIELDS[field]
         for field in ('weight', 'status') } },
@@ -282,6 +290,9 @@ SOLUTION_TEST_FIELDS = { 'min_solution_tests': 0, 'max_solution_tests': None,
 # Largest weight of a problem or page in the grade of the exercises of a course, and of a concept
 # in the grade of its concepts
 MAX_WEIGHT = 1000
+
+# Most credits of a course
+MAX_CREDITS = 100
 
 # Largest number of a time unit of a course, a week or a day, as in WEEKDAY_PATTERN
 MAX_TIME = 1000

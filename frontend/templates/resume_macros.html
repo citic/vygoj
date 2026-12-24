@@ -1,0 +1,135 @@
+{% import 'macros.html' as macros %}
+{#- The form of the résumé of the user, in its tab of the preferences (user.html), imported with
+    context. Its lists have a row per item, which resume-form.js adds and removes #}
+
+{#- A field of a row, with its errors. Its label is only for assistive technologies where the title
+    of the list or the header of the table tells what it is (user.css) #}
+{%- macro row_field(field) %}
+                  {{ field.label }}
+                  {{ field(**dict(kwargs, **{'aria-invalid': 'true' if field.errors else false})) }}
+{%-   for error in field.errors %}
+                  <small class="field_error">{{ error }}</small>
+{%-   endfor %}
+{%- endmacro %}
+
+{#- The button that removes a row, and the one that adds a row to the list of the given name #}
+{%- macro remove_button() -%}
+<button type="button" class="remove small quiet danger material-symbols-outlined" title="{{ _('Remove') }}" aria-label="{{ _('Remove') }}" hidden>remove</button>
+{%- endmacro %}
+{%- macro add_button() %}
+              <button type="button" class="add_row button small outline confirm" hidden>+ {{ _('Add') }}</button>
+{%- endmacro %}
+
+{#- The errors of a list that are not of its rows, e.g. too many of them #}
+{%- macro list_errors(field) %}
+{%- for error in field.errors if error is string %}
+              <small class="field_error">{{ error }}</small>
+{%- endfor %}
+{%- endmacro %}
+
+{#- A list of fields (FieldList) with a row each, below its title #}
+{%- macro simple_list(field, title, limit, hint=none) %}
+            <div class="row_list {{ field.name }}" role="group" aria-labelledby="{{ field.name }}_title" data-name="{{ field.name }}" data-max-rows="{{ limit }}">
+              <p class="list_title" id="{{ field.name }}_title">{{ title }}</p>
+{%- if hint %}
+              <small class="hint">{{ hint }}</small>
+{%- endif %}
+              <ul class="rows">
+{%- for entry in field %}
+                <li>
+{{- row_field(entry) }}
+                  {{ remove_button() }}
+                </li>
+{%- endfor %}
+              </ul>
+{{- list_errors(field) }}
+{{- add_button() }}
+            </div>
+{%- endmacro %}
+
+{#- The month, optional, and the year of the start or the end of an entry. Narrow screens, without
+    the header of the table, show its title above them #}
+{%- macro date_cell(form, name, title) %}
+                  <td class="{{ name }}">
+                    <p class="date_title" aria-hidden="true">{{ title }}</p>
+                    <div class="month_year">
+{{- row_field(form[name ~ '_month']) }}
+{{- row_field(form[name ~ '_year'], min=1900, max=2100, placeholder=_('Year')) }}
+                    </div>
+                  </td>
+{%- endmacro %}
+
+{#- A table of entries with dates (EntryForm): their first two texts in a column each, and their
+    details. Narrow screens show each row as a grid of its fields with their labels #}
+{%- macro entry_table(field, title, names, limit) %}
+          <fieldset class="{{ field.name }}">
+            <legend>{{ title }}</legend>
+            <div class="row_list" data-name="{{ field.name }}" data-max-rows="{{ limit }}">
+              <table class="data_table entries">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ _('Start') }}</th>
+                    <th scope="col">{{ _('End') }}</th>
+{%- for name in names %}
+                    <th scope="col">{{ field[0].form[name].label.text }}</th>
+{%- endfor %}
+                    <th scope="col">{{ _('Details') }}</th>
+                    <th scope="col" class="actions">{{ _('Actions') }}</th>
+                  </tr>
+                </thead>
+                <tbody class="rows">
+{%- for entry in field %}
+                  <tr class="entry">
+{{- date_cell(entry.form, 'start', _('Start')) }}
+{{- date_cell(entry.form, 'end', _('End')) }}
+{%-   for name in names %}
+                    <td class="{{ name }}">
+{{- row_field(entry.form[name]) }}
+                    </td>
+{%-   endfor %}
+                    <td class="details">
+{{- row_field(entry.form.details) }}
+                    </td>
+                    <td class="actions">{{ remove_button() }}</td>
+                  </tr>
+{%- endfor %}
+                </tbody>
+              </table>
+{{- list_errors(field) }}
+{{- add_button() }}
+            </div>
+          </fieldset>
+{%- endmacro %}
+
+{#- The form of the résumé. The token has no id, since the form of the preferences has another one.
+    unsaved tells that the form has changes that are not saved, after errors #}
+{%- macro resume_form(form, unsaved) %}
+        <form method="post" id="resume_form" action="{{ url_for('save_resume', _anchor='resume') }}"{% if unsaved %} data-unsaved{% endif %}>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <p class="introduction"><span class="hint">{{ _('Fill only what you want to show. VygOJ adds the courses that you took here, with their credits and grades, and the ones that you taught.') }}</span> <a class="button small outline confirm" href="{{ url_for('get_resume') }}">{{ _('View and print') }}</a></p>
+          <fieldset class="personal_information">
+            <legend>{{ _('Personal information') }}</legend>
+            <div class="contacts">
+{{- simple_list(form.phones, _('Phones'), form.LIMITS.phones) }}
+{{- simple_list(form.emails, _('Emails'), form.LIMITS.emails) }}
+{{- simple_list(form.websites, _('Websites'), form.LIMITS.websites) }}
+            </div>
+{{ macros.form_field(form.address) }}
+{{ macros.form_field(form.summary, _('Who you are, and your areas of interest.')) }}
+          </fieldset>
+{{- entry_table(form.education, _('Formal education'), ['title', 'institution'], form.LIMITS.education) }}
+{{- entry_table(form.experience, _('Work experience'), ['role', 'organization'], form.LIMITS.experience) }}
+          <p class="hint">{{ _('The months are optional. An entry with a start and without an end goes on until the present.') }}</p>
+          <fieldset class="publications">
+            <legend>{{ _('Peer-reviewed publications') }}</legend>
+{{- simple_list(form.publications, _('One reference in each field'), form.LIMITS.publications) }}
+          </fieldset>
+          <fieldset class="others">
+            <legend>{{ form.others.label.text }}</legend>
+{{ macros.form_field(form.others, _('Languages, awards, volunteering, or anything else.')) }}
+          </fieldset>
+          <p class="actions">
+            <button type="submit" class="button confirm">{{ _('Save') }}</button>
+          </p>
+        </form>
+{%- endmacro %}

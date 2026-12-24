@@ -7,6 +7,111 @@
   font-family: var(--font-family);
 }
 
+/* The tabs of the preferences, on a line, as the ones of the page of a section */
+.preference_tabs > [role="tabpanel"] {
+  padding-top: 0.5rem;
+  border: none;
+  border-top: 1px solid var(--toolbar-border);
+  border-radius: 0;
+}
+
+/* The entries of the résumé with dates. On narrow screens each row is a grid of its fields with
+   their labels; on wide ones it is a row of a table, whose header has their names. The labels of
+   the months and years stay hidden: a title above them on narrow screens tells which date it is */
+.entries {
+  width: 100%;
+
+  & thead {
+    display: none;
+  }
+
+  /* The start and the end share a row when both fit */
+  & .entry {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  }
+
+  & .entry > td {
+    border-bottom: none;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  & .entry > td:not(.start, .end) {
+    grid-column: 1 / -1;
+  }
+
+  & .entry > td.actions {
+    text-align: end;
+  }
+
+  & :is(input, textarea) {
+    width: 100%;
+  }
+
+  & .date_title {
+    margin: 0;
+  }
+
+  & .month_year {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem;
+  }
+
+  & .month_year > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & .month_year > .field_error {
+    grid-column: 1 / -1;
+  }
+
+  @container page (width >= 960px) {
+    & .date_title {
+      display: none;
+    }
+
+    & thead {
+      display: table-header-group;
+    }
+
+    & .entry {
+      display: table-row;
+    }
+
+    & .entry > td {
+      border-bottom: 1px solid color-mix(in srgb, var(--toolbar-border) 70%, transparent);
+    }
+
+    & label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    & :is(.start, .end) {
+      width: 11rem;
+    }
+
+    & .month_year {
+      grid-template-columns: auto minmax(4.5rem, 1fr);
+    }
+
+    & .entry > :is(.title, .role, .institution, .organization) {
+      width: 20%;
+    }
+  }
+}
+
 /* The photo of the user, beside their name when the page has space: the current one, or the chosen
    one in a canvas, which the user drags, also with a finger, without scrolling the page
    (avatar-editor.js), and the fields at its right, which wrap below it in a phone */
@@ -73,6 +178,78 @@
 
   & label.remove {
     margin-top: 0.25rem;
+  }
+}
+
+/* The Résumé tab of the preferences (resume_macros.html): lists with a row per item, whose labels
+   are only for assistive technologies where the title of the list tells what they are, or the
+   header of the table, on wide screens */
+#resume_form {
+  & .introduction {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  & .introduction > .hint {
+    flex: 1 1 20rem;
+  }
+
+  & :is(input, select, textarea) {
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+
+  & textarea {
+    resize: vertical;
+  }
+
+  & fieldset label {
+    margin-top: 0;
+  }
+
+  & .personal_information > label {
+    margin-top: 1rem;
+  }
+
+  & .contacts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem 1.5rem;
+  }
+
+  & .list_title {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  & .rows > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 0.25rem;
+    margin: 0.5rem 0;
+  }
+
+  & .rows > li > .field_error {
+    grid-row: 2;
+  }
+
+  /* The legend of .others has the same text as its label */
+  & .others > label,
+  & .rows > li > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  & .add_row {
+    margin-top: 0.5rem;
   }
 }
 

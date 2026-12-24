@@ -26,6 +26,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   course, and only hides, for the concepts of a section. `js/column-resizer.js` has the separators
   of the headers that set the widths of the columns, dragged or moved with the arrow keys, shared
   with `js/section/progress-table.js`.
+- `js/form-rows.js`: `FormRows`, the rows of a list of a form (a `FieldList` of WTForms) that the
+  user adds and removes, numbered as the server names their fields: the breaks of the calendar of
+  an institution, and the lists of a résumé.
 - `js/material-dates.js`: the dates when the materials of a course open and close
   (`shown_time` of `macros.html`), in the time zone of the browser, in parts in the contents of
   a course (`data-compact`, the same ones as `compact_time()` of the server), with the time left
@@ -164,6 +167,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   is sent (`formdata` event), so the original photo never leaves the computer (see "Avatars" in
   `design/readme.adoc`). The avatars are shown with the `avatar` class of `site.css`, whose size
   is the `--avatar-size` of their place.
+- `js/user/preferences.js`: the page of the preferences (`user.html`): its tabs, Settings and
+  Résumé, by the fragment of the URL (`#resume`), and `unsaved-forms.js` (`UnsavedForms`), which
+  asks before losing the changes of the form of a tab. `resume-form.js` has the lists of the form of
+  the résumé, and `resume.js` the button that prints its page (`resume.html`), whose styles, also
+  the ones of the paper (`@media print`), are in `css/resume.css`.
 - `js/course/contents-table.js`: `ContentsTable`, the table of the contents of a course
   (`templates/contents_macros.html`), in the course page and in the Exercises tab of the page of a
   student (`section/student-exercises.js`). It shows the progress of the course in the total row and

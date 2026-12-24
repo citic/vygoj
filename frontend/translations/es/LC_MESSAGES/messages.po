@@ -450,6 +450,9 @@ msgstr ""
 "uso. No confíe en una computadora compartida, p. ej. en un laboratorio: "
 "ahí, la sesión se cierra después de %(minutes)d minutos sin actividad."
 
+msgid "Academic record"
+msgstr "Registro académico"
+
 msgid "Academic unit"
 msgstr "Unidad académica"
 
@@ -1034,6 +1037,9 @@ msgstr "Contenidos"
 msgid "Courses"
 msgstr "Cursos"
 
+msgid "Courses taught"
+msgstr "Cursos impartidos"
+
 msgid "Create a rubric"
 msgstr "Crear rúbrica"
 
@@ -1048,6 +1054,9 @@ msgstr "Crear una cuenta a los usuarios que no están registrados en VygOJ"
 
 msgid "Created"
 msgstr "Creado"
+
+msgid "Credits"
+msgstr "Créditos"
 
 msgid "Criteria"
 msgstr "Criterios"
@@ -1162,6 +1171,9 @@ msgstr "Descripción del esquema"
 
 msgid "Descriptor"
 msgstr "Descriptor"
+
+msgid "Details"
+msgstr "Detalles"
 
 msgid "Diagnostics"
 msgstr "Diagnósticos"
@@ -1310,8 +1322,17 @@ msgstr "Correo"
 msgid "Email claim"
 msgstr "Claim del correo"
 
+msgid "Emails"
+msgstr "Correos electrónicos"
+
+msgid "End"
+msgstr "Fin"
+
 msgid "End date"
 msgstr "Fecha de finalización"
+
+msgid "End month"
+msgstr "Mes de fin"
 
 msgid "End other sessions"
 msgstr "Cerrar las otras sesiones"
@@ -1326,6 +1347,9 @@ msgstr "Cerrar la sesión de %(browser)s"
 #, python-format
 msgid "End the session of %(browser)s? It will have to log in again."
 msgstr "¿Cerrar la sesión de %(browser)s? Tendrá que ingresar de nuevo."
+
+msgid "End year"
+msgstr "Año de fin"
 
 msgid "End your sessions in the other browsers? They will have to log in again."
 msgstr ""
@@ -1396,6 +1420,13 @@ msgstr "Archivos de esta ventana"
 msgid "Files of your solution"
 msgstr "Archivos de su solución"
 
+msgid ""
+"Fill only what you want to show. VygOJ adds the courses that you took "
+"here, with their credits and grades, and the ones that you taught."
+msgstr ""
+"Llene solo lo que quiera mostrar. VygOJ agrega los cursos que ha llevado "
+"aquí, con sus créditos y calificaciones, y los que ha impartido."
+
 msgid "Filter"
 msgstr "Filtrar"
 
@@ -1416,6 +1447,9 @@ msgstr "Primer día"
 
 msgid "Font"
 msgstr "Tipografía"
+
+msgid "Formal education"
+msgstr "Educación formal"
 
 msgid "Four months"
 msgstr "Cuatrimestral"
@@ -1641,6 +1675,9 @@ msgstr ""
 "después de una actualización, las respuestas de los estudiantes apuntarán"
 " a otras opciones"
 
+msgid "In progress"
+msgstr "En curso"
+
 msgid "Indefinite"
 msgstr "Indefinida"
 
@@ -1659,6 +1696,9 @@ msgstr "Entrada y salida"
 
 msgid "Inside"
 msgstr "Dentro de"
+
+msgid "Institution"
+msgstr "Institución"
 
 msgid "Institution and campus"
 msgstr "Institución y recinto"
@@ -1743,6 +1783,9 @@ msgstr "Idioma"
 
 msgid "Language server"
 msgstr "Servidor de lenguaje"
+
+msgid "Languages, awards, volunteering, or anything else."
+msgstr "Idiomas, premios, voluntariados o cualquier otra información."
 
 msgid "Last activity"
 msgstr "Última actividad"
@@ -2119,6 +2162,9 @@ msgstr "A la derecha"
 msgid "On the top"
 msgstr "Arriba"
 
+msgid "One reference in each field"
+msgstr "Una referencia en cada campo"
+
 msgid "Only drafts cover this concept, and students do not see them"
 msgstr "Solo borradores cubren este concepto, y los estudiantes no los ven"
 
@@ -2246,6 +2292,9 @@ msgstr ""
 msgid "Options"
 msgstr "Opciones"
 
+msgid "Organization"
+msgstr "Organización"
+
 msgid "Origin"
 msgstr "Origen"
 
@@ -2302,8 +2351,20 @@ msgstr "Las contraseñas deben coincidir"
 msgid "Paste"
 msgstr "Pegar"
 
+msgid "Peer-reviewed publications"
+msgstr "Publicaciones arbitradas"
+
 msgid "Period"
 msgstr "Periodo"
+
+msgid "Personal information"
+msgstr "Información personal"
+
+msgid "Phone"
+msgstr "Teléfono"
+
+msgid "Phones"
+msgstr "Teléfonos"
 
 msgid "Photo"
 msgstr "Fotografía"
@@ -2331,6 +2392,9 @@ msgstr "Puntos"
 msgid "Points earned of the points of the course"
 msgstr "Puntos obtenidos de los puntos del curso"
 
+msgid "Preferences"
+msgstr "Preferencias"
+
 #, python-format
 msgid "Preferences for %(role)s user %(email)s"
 msgstr "Preferencias del usuario %(role)s %(email)s"
@@ -2346,6 +2410,9 @@ msgstr "Presione Ejecutar para correr su solución con su entrada"
 
 msgid "Previous"
 msgstr "Anterior"
+
+msgid "Print"
+msgstr "Imprimir"
 
 msgid "Problem information"
 msgstr "Información del problema"
@@ -2476,6 +2543,9 @@ msgstr "Redirect URI (callback) que se registra en el proveedor"
 msgid "Redo"
 msgstr "Rehacer"
 
+msgid "Reference"
+msgstr "Referencia"
+
 msgid "Regular"
 msgstr "Regular"
 
@@ -2579,6 +2649,9 @@ msgstr "Correcta"
 msgid "Right answer"
 msgstr "Respuesta correcta"
 
+msgid "Role"
+msgstr "Rol"
+
 msgid "Roles"
 msgstr "Roles"
 
@@ -2604,6 +2677,12 @@ msgstr "Ejecutar mi solución con los casos de prueba"
 
 msgid "Running"
 msgstr "Ejecutando"
+
+msgid "Résumé"
+msgstr "Currículo"
+
+msgid "Résumé saved."
+msgstr "Currículo guardado."
 
 msgid "SSH key"
 msgstr "Clave SSH"
@@ -2914,8 +2993,17 @@ msgstr "Espacio de su repositorio de estudiante"
 msgid "Standard input"
 msgstr "Entrada estándar"
 
+msgid "Start"
+msgstr "Inicio"
+
 msgid "Start date"
 msgstr "Fecha de inicio"
+
+msgid "Start month"
+msgstr "Mes de inicio"
+
+msgid "Start year"
+msgstr "Año de inicio"
 
 msgid "Started"
 msgstr "Inicio"
@@ -2989,6 +3077,9 @@ msgstr "Envíos"
 
 msgid "Success"
 msgstr "Éxito"
+
+msgid "Summary"
+msgstr "Reseña"
 
 msgid "Suspend"
 msgstr "Suspender"
@@ -3645,6 +3736,9 @@ msgstr "El disco de la carpeta de datos tiene %(free)s libres."
 msgid "The end date must not be before the start date."
 msgstr "La fecha de finalización no puede ser anterior a la de inicio."
 
+msgid "The end must not be before the start."
+msgstr "El fin no debe ser anterior al inicio."
+
 #, python-format
 msgid "The enrollment in %(name)s opens on %(date)s."
 msgstr "La matrícula de %(name)s abre el %(date)s."
@@ -3716,6 +3810,13 @@ msgstr ""
 "%(last_guid)s. La bitácora del servidor puede indicar la causa: "
 "journalctl -u vygoj-frontend, o data/error.log en la carpeta del frontend"
 " si corrió con make server."
+
+msgid ""
+"The grades are the ones in VygOJ of the courses that ended. They are not "
+"official: the institution of each course certifies them."
+msgstr ""
+"Las calificaciones son las que tienen en VygOJ los cursos que ya "
+"terminaron. No son oficiales: las certifica la institución de cada curso."
 
 msgid ""
 "The heads of the academic units are directors: choose them in the page of"
@@ -3825,6 +3926,13 @@ msgstr ""
 "Se sugiere el máximo de la duración; cámbielo si su institución usa otro,"
 " p. ej. semestres de 16 semanas."
 
+msgid ""
+"The months are optional. An entry with a start and without an end goes on"
+" until the present."
+msgstr ""
+"Los meses son opcionales. Lo que tiene inicio y no tiene fin continúa "
+"hasta la actualidad."
+
 #, python-format
 msgid ""
 "The name %(name)s must have up to 64 letters without accents, digits, _, "
@@ -3869,6 +3977,13 @@ msgid "The other sessions ended. Their browsers will have to log in again."
 msgstr ""
 "Las otras sesiones se cerraron. Sus navegadores tendrán que ingresar de "
 "nuevo."
+
+msgid ""
+"The other tab has changes that are not saved, and they will be lost. "
+"Continue?"
+msgstr ""
+"La otra pestaña tiene cambios sin guardar, que se perderán. ¿Desea "
+"continuar?"
 
 msgid "The panel could not be loaded. Try again later."
 msgstr "No se pudo cargar el panel. Intente de nuevo más tarde."
@@ -4132,6 +4247,9 @@ msgstr "El recurso solicitado no se encontró en este sitio."
 
 msgid "The review of a student saves nothing"
 msgstr "La revisión de un estudiante no guarda nada"
+
+msgid "The résumé was not saved: correct its fields in red."
+msgstr "El currículo no se guardó: corrija los campos en rojo."
 
 #, python-format
 msgid ""
@@ -4472,6 +4590,9 @@ msgstr "Tiempo restante"
 msgid "Time of the deadline"
 msgstr "Hora de la fecha límite"
 
+msgid "Title"
+msgstr "Título"
+
 msgid "Too many failed attempts. Try again later."
 msgstr "Demasiados intentos fallidos. Intente más tarde."
 
@@ -4656,6 +4777,9 @@ msgstr "Versiones"
 msgid "View"
 msgstr "Vista"
 
+msgid "View and print"
+msgstr "Ver e imprimir"
+
 msgid "Vygotsky Online Judge"
 msgstr "Juez en línea Vygotsky"
 
@@ -4670,6 +4794,12 @@ msgstr "Advertencia"
 
 msgid "Warnings"
 msgstr "Advertencias"
+
+msgid "Website"
+msgstr "Sitio web"
+
+msgid "Websites"
+msgstr "Sitios web"
 
 #, python-format
 msgid "Week %(number)s"
@@ -4713,6 +4843,9 @@ msgstr ""
 msgid "What this test case of mine checks. The next run saves it"
 msgstr "Qué verifica este caso de prueba mío. La próxima ejecución lo guarda"
 
+msgid "Who you are, and your areas of interest."
+msgstr "Quién es usted y cuáles son sus áreas de interés."
+
 msgid "Width of the columns"
 msgstr "Ancho de las columnas"
 
@@ -4734,6 +4867,9 @@ msgstr "Con prórrogas"
 msgid "Word wrap"
 msgstr "Ajuste de línea"
 
+msgid "Work experience"
+msgstr "Experiencia laboral"
+
 msgid "Write a claim name, or names separated by dots"
 msgstr "Escriba el nombre de un claim, o nombres separados por puntos"
 
@@ -4749,9 +4885,15 @@ msgstr "Escriba un nombre."
 msgid "Write a number in each number field, e.g. 3.14 or 3,14."
 msgstr "Escriba un número en cada campo de número, p. ej. 3.14 o 3,14."
 
+msgid "Write a phone number, e.g. +506 2511-0000"
+msgstr "Escriba un número de teléfono, por ejemplo +506 2511-0000"
+
 #, python-format
 msgid "Write a text of up to %(count)s characters in each text field."
 msgstr "Escriba un texto de hasta %(count)s caracteres en cada campo de texto."
+
+msgid "Write a valid email"
+msgstr "Escriba un correo electrónico válido"
 
 msgid "Write a valid email, or leave it empty"
 msgstr "Escriba un correo válido, o déjelo vacío"
@@ -4759,6 +4901,9 @@ msgstr "Escriba un correo válido, o déjelo vacío"
 #, python-format
 msgid "Write a year from %(first)s to %(last)s."
 msgstr "Escriba un año de %(first)s a %(last)s."
+
+msgid "Write an address that starts with https://"
+msgstr "Escriba una dirección que empiece con https://"
 
 msgid "Write an https:// URL"
 msgstr "Escriba un URL https://"
@@ -4782,8 +4927,17 @@ msgstr[1] ""
 "cada caso de prueba tuyo que falle los resta."
 
 #, python-format
+msgid "Write at most %(num)d row."
+msgid_plural "Write at most %(num)d rows."
+msgstr[0] "Escriba a lo sumo %(num)d fila."
+msgstr[1] "Escriba a lo sumo %(num)d filas."
+
+#, python-format
 msgid "Write at most %(num)d section numbers."
 msgstr "Escriba a lo sumo %(num)d números de grupo."
+
+msgid "Write it in your preferences"
+msgstr "Escríbalo en sus preferencias"
 
 msgid "Write numbers of up to 3 digits separated by spaces, e.g. 003 005 006."
 msgstr ""
@@ -4819,8 +4973,17 @@ msgstr "Escriba el nombre del nivel."
 msgid "Write the number of assessment tasks."
 msgstr "Escriba el número de actividades evaluativas."
 
+msgid "Write the role."
+msgstr "Escriba el rol."
+
+msgid "Write the title."
+msgstr "Escriba el título."
+
 msgid "Write the weeks of the section."
 msgstr "Escriba las semanas del grupo."
+
+msgid "Write the year."
+msgstr "Escriba el año."
 
 msgid "Wrong"
 msgstr "Incorrecta"
@@ -4903,6 +5066,9 @@ msgstr "Su foto: arrástrela, o muévala con las flechas del teclado"
 
 msgid "Your previous run has not finished yet. Wait for its result."
 msgstr "Su ejecución anterior aún no ha terminado. Espere su resultado."
+
+msgid "Your résumé is empty."
+msgstr "Su currículo está vacío."
 
 #, python-format
 msgid "Your session ended after %(days)d days without use. Log in again."
@@ -5035,6 +5201,9 @@ msgstr "un número"
 
 msgid "a number from -1000000 to 1000000"
 msgstr "un número de -1000000 a 1000000"
+
+msgid "a number from 0 to 100"
+msgstr "un número de 0 a 100"
 
 msgid "a number from 0 to 1000"
 msgstr "un número de 0 a 1000"
@@ -5215,6 +5384,9 @@ msgstr "sin conexión"
 
 msgid "or with your VygOJ password"
 msgstr "o con su contraseña de VygOJ"
+
+msgid "present"
+msgstr "actualidad"
 
 msgid "records"
 msgstr "registros"

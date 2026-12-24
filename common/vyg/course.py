@@ -62,6 +62,9 @@ class Course(Resource):
         # (frontend/src/courses/section_calendar.py)
         self.time_unit = json_dict.get('time_unit', 'week')
         self.duration = json_dict.get('duration')
+        # Credits of the course in its institution, a number, or None. The frontend checks them
+        # before, and shows them in the academic record of the résumé of its students
+        self.credits = json_dict.get('credits')
         # Courses may have an allusive image for helping users to identify it. Courses without it
         # show the gavel of VygOJ. vygoj.json is written by hand, so values that are not texts are
         # ignored

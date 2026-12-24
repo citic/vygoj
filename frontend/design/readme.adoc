@@ -211,6 +211,37 @@ The new files are written before the commit, with the row of the user locked, an
 
 Pillow, whose packages bring the AVIF encoder, is the only dependency of this feature. It stays in version 12, because version 13 needs Python 3.11, and VygOJ supports 3.10.
 
+[[resumes]]
+=== Résumés
+
+Each user may write a résumé (#241), e.g. for a job interview, and VygOJ adds to it the courses that they took and taught. It is the package `src/resumes/`, and its pages are:
+
+* The _Résumé_ tab of the preferences (`/user#resume`), beside the _Settings_ tab, with the form of what the user writes (`ResumeForm` of `resume_form.py`, `templates/resume_macros.html`), sent to `POST /user/resume` (`ResumeController.save()`). A résumé with errors comes back in its tab, with the stored preferences in the other one (`UserForm.show_preferences()`).
+* The page of the résumé (`GET /user/resume`, `resume_view.py`, `templates/resume.html`), where the user reads it and prints it, or saves it as a PDF file with the dialog of the browser. It only has the sections with something. The rules for `print` of `static/css/resume.css` leave only the résumé on the paper, in the light color scheme, so the server needs no library to make PDF files.
+
+.Sections of a résumé, in their order
+[options="header", cols="2,3,5"]
+|===
+| Section | Source | Values
+| Personal information | The user | `phones`, `emails`, and `websites`, up to 5 each, `address`, and `summary`
+| Formal education | The user | `education`: up to 20 entries with their dates, `title`, `institution`, and `details`
+| Academic record | VygOJ (`courses_taken()`) | The sections where the user is enrolled: start, end, course, credits, and grade
+| Courses taught | VygOJ (`courses_taught()`) | The sections of the courses of the user with a student at least, since professors make sections without students to try their courses: start, end, course, and number
+| Work experience | The user | `experience`: up to 20 entries with their dates, `role`, `organization`, and `details`
+| Peer-reviewed publications | The user | `publications`: up to 50 references, in the order of the user
+| Others | The user | `others`: anything else
+|===
+
+*Content.* What the user writes is in the `content` column of `resumes`, a row per user, as a JSON object without the empty values (`FIELDS` of `resume.py`), because it is always read and stored whole, and nothing searches in it. The dates of an entry are `start_year`, `start_month`, `end_year`, and `end_month`, integers: people remember the year of their old jobs, but not always the month, so the month is optional. An entry with a start and without an end goes on until the present. The entries are stored from the newest to the oldest one (`entry_order()`), whatever their order in the form.
+
+*Form.* The lists have a row per item, whose fields WTForms numbers (`education-0-title`). `FormRows` (`static/js/form-rows.js`, shared with <<institution_calendar>>) adds and removes them, and the server ignores the empty ones. All is plain text without control characters, which the templates escape; a résumé has no HTML nor Markdown. The websites are `https` addresses of a host with a name, without user nor port (`is_website()`), so a link never runs a script (`javascript:`) nor hides where it goes. The content is at most about 200 KB of text.
+
+*Unsaved changes.* The two tabs are two forms that are saved apart, so `UnsavedForms` (`static/js/user/unsaved-forms.js`) asks before the user sends one while the other has changes, and before they leave the page. It compares the values of the fields with the ones of the loaded page, without the passwords, which browsers may fill by themselves.
+
+*Courses.* VygOJ reads the courses each time from the sections (`course_records.py`), so they are up to date, and the user cannot change them. The credits are the `credits` of the version of the course of the section, and the cell is empty without them. The grade is the one of the card of the course (`CourseController.grade_of()`), and only of the sections whose end date passed: it changes until then, so the others are _In progress_. A note tells that it is not official: VygOJ does not keep final grades yet (#242).
+
+*Log.* The `resume_edit` event has only the names of the fields that changed (<<activity_log>>): the résumé is personal data. Deleting the user deletes it.
+
 [[academic_units]]
 == Academic units
 
@@ -249,7 +280,7 @@ A yearly break has the same days of each year from its first ones on, also acros
 
 A week is skipped when 5 or more of its 7 days are in breaks, the working days of a week, counting once the days of several breaks (<<content_dates>>). Two rules were discarded: skipping a week with any holiday, which would lose the other days of lessons, and moving dates by days, which would close the contents of a course on different weekdays. Neither are the holidays of the countries loaded from the `holidays` package, as #91 proposed: the ones of Costa Rica are single days, which skip no week, and it would be another dependency in version 0.x to keep up to date.
 
-The page of the institution has the form (`CalendarForm`), with a row per break. The rows without values are ignored, and the stored calendar has an empty row at its end, so it works without scripts; `static/js/admin/institution-calendar.js` adds and removes rows. The form replaces the whole calendar (`CalendarController.save()`, `POST /admin/institutions/<id>/calendar`), under the lock of the units.
+The page of the institution has the form (`CalendarForm`), with a row per break. The rows without values are ignored, and the stored calendar has an empty row at its end, so it works without scripts; `static/js/admin/institution-calendar.js` adds and removes rows (`FormRows` of `static/js/form-rows.js`). The form replaces the whole calendar (`CalendarController.save()`, `POST /admin/institutions/<id>/calendar`), under the lock of the units.
 
 The dates of the contents are not stored: they come from the calendar in each request, so a change of the calendar moves them at once. The administrator sees first what changes (`calendar_changes()` in `src/courses/calendar_changes.py`), and confirms it (`confirm=1`):
 
@@ -894,11 +925,12 @@ An event is in the files of the month of its `time`. A run has the time when it 
 [cols="1,2,3",options="header"]
 |===
 | Event | Logged when | Data
-| `visit` | A user (or an anonymous visitor) opens a page: home, course, problem, page of a course, user, or help. Sending the form of the user page (the login or the preferences) is not a visit, it is logged as what it does, and neither are the searches of the users page while the user types (`log_visit()` in `src/main.py`) | `review_user_id`: the id of the student whose problem or page their professor reviews (<<student_review>>), or whose page they open (<<concept_assessment>>), with the code of their section
+| `visit` | A user (or an anonymous visitor) opens a page: home, course, problem, page of a course, user, résumé, or help. Sending the form of the user page (the login or the preferences) is not a visit, it is logged as what it does, and neither are the searches of the users page while the user types (`log_visit()` in `src/main.py`) | `review_user_id`: the id of the student whose problem or page their professor reviews (<<student_review>>), or whose page they open (<<concept_assessment>>), with the code of their section
 | `login`, `logout` | A user logs in or out, or their session ends because an administrator suspended or deleted them, because their password changed in another session, because they ended it from another session, or for lack of activity (<<sessions>>) | `provider`: alias of the single sign-on provider (<<sso>>), if the user logged in with one. For a session ended by an administrator, `reason`: `suspended` or `deleted`, for a session ended by a change of the password, `password changed`, for a session ended from another one, `ended`, and for a session ended for lack of activity, `idle`
 | `session_end` | A user ends other sessions of theirs in their preferences (<<sessions>>) | `sessions`: the ids of the ended sessions
 | `login_failed`, `login_blocked` | A login has a wrong user or password, or it is rejected by the limits (<<login_limits>>), or a login with a single sign-on provider fails | For single sign-on, `provider` and `reason`: `provider not available`, `invalid answer` (e.g. an invalid ID token), `cancelled`, `no email`, `email not verified`, `administrator`, `not registered`, `concurrent login`, or `suspended`. For a password login of a suspended user, `reason`: `suspended`. For a wrong current password in the preferences, or one rejected by the limits, `reason`: `preferences`
 | `preferences` | A user saves their preferences | `color_scheme`, `font`, `language`; `trusted`: true if the user trusts the computer of the session (<<sessions>>); `fullname`: the value before and after, if the user changed it; `password`: true if the user changed their password (never the password nor its hash); `avatar`: `changed` or `removed`, if the user chose or removed their photo (<<avatars>>)
+| `resume_edit` | A user saves changes of their résumé (<<resumes>>) | `fields`: the names of the fields that changed, e.g. `["phones", "education"]`, never their values, which are personal data
 | `user_create`, `user_admin` | The import of the users page, `manage.py`, or a single sign-on login adds a user, or `manage.py` makes an existing user administrator | `source`: `import`, `make admin`, or `sso` with its `provider`
 | `user_update` | An administrator changed the data or roles of a user (<<users_admin>>), or the head of an academic unit, which gives or takes the director role (<<academic_units>>) | `username`; `changes`: the value before and after of each changed field (`fullname`, `email`, `roles`, and `avatar`, whether the user had a photo, `[true, false]` when the administrator removed it), e.g. `{"roles": [["student"], ["student", "professor"]]}`
 | `user_suspend`, `user_activate`, `user_delete` | An administrator suspended, activated, or deleted a user | `username`
@@ -1493,6 +1525,7 @@ Every request of a logged user, except for static files, checks the user and the
 
 * Request bodies are limited to 3 MiB (`MAX_CONTENT_LENGTH`): twice `MAX_SOLUTION_SIZE`, because JSON may escape the code, and 1 MiB for the other fields. Larger bodies are answered with HTTP 413 before they are read (<<sizes>>).
 * The photos of the users are bounded before they are decoded, and encoded again (<<avatars>>).
+* The résumés of the users are plain text, bounded by the number of rows and the characters of each field, and their websites are only `https` addresses (<<resumes>>).
 * JSON bodies nest up to 64 levels of arrays and objects (`vyg.MAX_JSON_DEPTH`), far more than the site sends: `flask.request.get_json()` parses them with `vyg.from_json()` (`BoundedJSONProvider` in `src/main.py`), and a deeper body is answered as invalid JSON. Python 3.15 parses JSON of any depth, but copying, comparing, or walking such a value recursively would fail. The answers of the backends are parsed the same way.
 * Ids of users, sections, and professor repos in URLs are checked before a query (`is_id()` in `src/db.py`): an id out of the range of the integer columns is not found (404), as any missing row, because the query would fail.
 * Problem actions are validated: only `fetch_problem`, `lang_server`, `run`, and `save`, and only the languages enabled for the problem.

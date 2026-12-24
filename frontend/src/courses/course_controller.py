@@ -273,8 +273,9 @@ class CourseController:
             Progress.load(course.name, code))[2]
 
     @staticmethod
-    def grade_of(course, section, code: str, grades: dict) -> tuple:
-        ''' Return the concepts of the course with the assessments of the logged user in the
+    def grade_of(course, section, code: str, grades: dict, user_id: int = None) -> tuple:
+        ''' Return the concepts of the course with the assessments of the logged user, or of the
+        user of the given id (e.g. the one of a résumé), in the
         section of the given code (StudentConcepts), the components that the professor added to
         the assessment scheme of the section with their grades of the user (StudentTasks), and
         their grade in the
@@ -282,7 +283,7 @@ class CourseController:
         defaults without section (the professor and administrators see the course without one).
         The concepts are not queried without concepts in the map '''
         scheme = AssessmentScheme.of_section(section)
-        user_id = User.logged_id()
+        user_id = user_id or User.logged_id()
         concepts = StudentConcepts(course, user_id, code, concepts_rubric(scheme))
         tasks = StudentTasks(scheme, user_id, course.name, code)
         weights = weights_of(CourseController.material_values(course))

@@ -55,6 +55,12 @@
       "description": "How many time units the course is planned for, e.g. 16 weeks. The dates of a section with a start and an end fit them to its weeks, e.g. to a summer course of 8. Without it, each unit takes its real time.",
       "$ref": "#/$defs/unit"
     },
+    "credits": {
+      "description": "Credits of the course in its institution, e.g. 4, for the academic record of the résumé of its students.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100
+    },
     "tests": { "$ref": "#/$defs/default_tests" },
     "contents": { "$ref": "#/$defs/contents" },
     "concept_map": { "$ref": "#/$defs/concept_map" },

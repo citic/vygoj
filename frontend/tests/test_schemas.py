@@ -457,10 +457,11 @@ TIMES = (1, 1000, '1 mon', '10 tue', '4 wed', '16 thu', '999 fri', '1000 sat', '
     ('start', TIMES), ('finish', TIMES),
     ('duration', (1, 16, 1000, 0, 7.5, 1001, '16', '4 wed', 'semester', None, True)),
     ('time_unit', ('week', 'day', 'month', 'Week', '', None, 7, ['week'])),
+    ('credits', (0, 4, 4.5, 100, -1, 100.5, '4', None, True, [4])),
     ('overdue_policy', ('hidden', 'disabled', 'half', 'closed', '', None, False))])
 def test_dates(material_type, field, values):
-    """ The schema and the judge accept the same dates in the entries of the catalog, and the
-    schema has them in the same materials as the judge """
+    """ The schema and the judge accept the same dates and credits in the entries of the catalog,
+    and the schema has them in the same materials as the judge """
     properties = (COURSE_SCHEMA if material_type == 'course'
         else COURSE_SCHEMA['$defs'][material_type])['properties']
     assert (field in properties) == (field in ENTRY_FIELDS[material_type])

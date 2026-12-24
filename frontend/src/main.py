@@ -33,6 +33,7 @@ from problems.problem_controller import (ProblemController, lang_server_http_url
 from problems.problem_info import ProblemInfoController
 from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
+from resumes.resume_controller import ResumeController
 from runs import check_config as check_runs_config
 from settings import (SettingsError, config_file as settings_file, load_settings,
     show_settings_errors)
@@ -503,7 +504,18 @@ def user():
     logged as what it does (a login, a failed login, the preferences) """
     if flask.request.method == 'GET':
         log_event('visit')
-    return UserForm.show_form(SsoProvider.listed())
+    return UserForm.show_form(SsoProvider.listed(), ResumeController.tab)
+
+@app.route('/user/resume')
+def get_resume():
+    """ User reads their résumé, e.g. to print it """
+    log_event('visit')
+    return ResumeController.show()
+
+@app.route('/user/resume', methods=['POST'])
+def save_resume():
+    """ User sent the form of their résumé """
+    return ResumeController.save()
 
 @app.route('/user/avatar/<avatar_guid>/<size>.avif')
 def get_avatar(avatar_guid, size):

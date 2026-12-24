@@ -1,116 +1,130 @@
 {% extends 'base.html' %}
 {% import 'macros.html' as macros %}
+{% import 'resume_macros.html' as resume_macros with context %}
 {%- block main %}
   {%- if it.user %}
       <main class="user_preferences">
         <h2>{{ _('Preferences for %(role)s user %(email)s', role=it.user.roles|join(' '), email=it.user.email) }}</h2>
-        <form method="post" enctype="multipart/form-data" class="fieldset_columns">
-          {{ it.form.hidden_tag() }}
-          {#- The photo of the user, saved with the other preferences. avatar-editor.js shows the
-              chosen one in the canvas, where the user moves it and zooms it, and sends only that
-              square. Without scripts, the server takes the center of the file #}
-          <fieldset class="photo">
-            <legend>{{ _('Photo') }}</legend>
-            <div class="preview">
-              {{ macros.avatar(it.user.avatar_guid, 'large') }}
-              <canvas class="avatar" width="512" height="512" tabindex="0" role="application" aria-label="{{ _('Your photo: drag it, or move it with the arrow keys') }}" title="{{ _('Drag the photo to move it') }}" hidden></canvas>
-            </div>
-            <div class="photo_fields">
-              {{ macros.form_field(it.form.avatar, _('A photo of your face, so your professors recognize you: JPEG, PNG, WebP, or AVIF. Only users who logged in can see it.'), accept='image/jpeg,image/png,image/webp,image/avif') }}
-              <p class="zoom" hidden>
-                <label for="avatar_zoom">{{ _('Zoom') }}</label>
-                <input type="range" id="avatar_zoom" min="1" max="4" step="0.01" value="1">
+        {#- The preferences and the résumé, a tab each, the one of the fragment of the URL, or the
+            résumé when it was sent with errors (preferences.js) #}
+        <tab-control class="preference_tabs" data-unsaved="{{ _('The other tab has changes that are not saved, and they will be lost. Continue?') }}">
+          <div class="tabs" role="tablist" aria-label="{{ _('Preferences') }}">
+            <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'false' if it.resume.selected else 'true' }}">{{ _('Settings') }}</button>
+            <button type="button" id="resume_tab" role="tab" aria-controls="resume" aria-selected="{{ 'true' if it.resume.selected else 'false' }}">{{ _('Résumé') }}</button>
+          </div>
+          <section id="settings" role="tabpanel" aria-labelledby="settings_tab"{% if it.resume.selected %} hidden{% endif %}>
+            <form method="post" enctype="multipart/form-data" class="fieldset_columns" id="settings_form" action="{{ url_for('user') }}"{% if it.form.errors %} data-unsaved{% endif %}>
+              {{ it.form.hidden_tag() }}
+              {#- The photo of the user, saved with the other preferences. avatar-editor.js shows the
+                  chosen one in the canvas, where the user moves it and zooms it, and sends only that
+                  square. Without scripts, the server takes the center of the file #}
+              <fieldset class="photo">
+                <legend>{{ _('Photo') }}</legend>
+                <div class="preview">
+                  {{ macros.avatar(it.user.avatar_guid, 'large') }}
+                  <canvas class="avatar" width="512" height="512" tabindex="0" role="application" aria-label="{{ _('Your photo: drag it, or move it with the arrow keys') }}" title="{{ _('Drag the photo to move it') }}" hidden></canvas>
+                </div>
+                <div class="photo_fields">
+                  {{ macros.form_field(it.form.avatar, _('A photo of your face, so your professors recognize you: JPEG, PNG, WebP, or AVIF. Only users who logged in can see it.'), accept='image/jpeg,image/png,image/webp,image/avif') }}
+                  <p class="zoom" hidden>
+                    <label for="avatar_zoom">{{ _('Zoom') }}</label>
+                    <input type="range" id="avatar_zoom" min="1" max="4" step="0.01" value="1">
+                  </p>
+    {%- if it.user.avatar_guid %}
+                  <label class="remove">{{ it.form.remove_avatar() }} {{ it.form.remove_avatar.label.text }}</label>
+    {%- endif %}
+                </div>
+              </fieldset>
+              <fieldset class="user_information">
+                <legend>{{ _('User information') }}</legend>
+                {{ macros.form_field(it.form.fullname, required=true, maxlength=128, autocomplete='name') }}
+                {#- The username identifies the user, so it is shown but not changed #}
+                {{ it.form.email.label }} {{ it.form.email(readonly=true) }}
+              </fieldset>
+              {#- Users who logged in with single sign-on change their password in their provider #}
+              {%- if not it.user.sso %}
+              <fieldset class="password">
+                <legend>{{ _('Change password') }}</legend>
+                {{ macros.form_field(it.form.password, autocomplete='current-password') }}
+                {{ macros.form_field(it.form.new_password, _('At least %(length)d characters', length=it.min_password_length), minlength=it.min_password_length, autocomplete='new-password') }}
+                {{ macros.form_field(it.form.confirm_password, autocomplete='new-password') }}
+              </fieldset>
+              {%- endif %}
+              <fieldset class="color_scheme">
+                <legend>{{ it.form.color_scheme.label.text }}</legend>
+                {{ it.form.color_scheme() }}
+              </fieldset>
+              <fieldset class="language">
+                <legend>{{ it.form.language.label.text }}</legend>
+                {{ it.form.language() }}
+              </fieldset>
+              <fieldset class="font">
+                <legend>{{ it.form.font.label.text }}</legend>
+                {#- Each option is written in its font, so the user sees it before choosing #}
+                <ul id="{{ it.form.font.id }}">
+                {%- for option in it.form.font %}
+                  <li>{{ option() }} {{ option.label(**{'data-font': option.data}) }}</li>
+                {%- endfor %}
+                </ul>
+              </fieldset>
+              {#- The sessions of the user in their browsers, the most recently used first. The buttons
+                  end the other ones (user_sessions.py), after asking (data-confirm, preferences.js),
+                  with the form session_form below: forms cannot be nested. Times are in UTC, and
+                  preferences.js writes them in the time of the browser. A phone shows only the
+                  browser and the last activity (user.css) #}
+              <fieldset class="sessions">
+                <legend>{{ _('Sessions') }}</legend>
+                {#- The trust of this computer is saved with the other preferences #}
+                <p class="session_actions">
+                  <label class="trust">{{ it.form.trusted() }} {{ it.form.trusted.label.text }}</label>
+                  <button type="submit" form="session_form" class="button outline reject" id="end_other_sessions" data-confirm="{{ _('End your sessions in the other browsers? They will have to log in again.') }}"{% if it.sessions|length < 2 %} disabled{% endif %}>{{ _('End other sessions') }}</button>
+                </p>
+                <p class="hint">{{ _('A trusted computer stays logged in until you log out, also after closing the browser, or until %(days)d days without use. Do not trust a shared computer, e.g. in a lab: there, the session ends after %(minutes)d minutes without activity.', days=config.TRUSTED_SESSION_DAYS, minutes=config.SESSION_IDLE_MINUTES) }}</p>
+                <table class="data_table">
+                  <thead>
+                    <tr>
+                      <th scope="col">{{ _('Browser') }}</th>
+                      <th scope="col" class="address">{{ _('Address') }}</th>
+                      <th scope="col" class="created">{{ _('Started') }}</th>
+                      <th scope="col" class="last_active">{{ _('Last activity') }}</th>
+                      <th scope="col" class="actions">{{ _('Actions') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                {%- for session in it.sessions %}
+                  {%- set current = session.id == it.current_session.id %}
+                  {%- set notes = ([_('this device')] if current else []) + ([_('trusted')] if session.trusted else []) %}
+                    <tr{% if current %} aria-current="true"{% endif %}>
+                      <th scope="row">{{ session.device() }}{% if notes %} <small class="notes">({{ notes|join(', ') }})</small>{% endif %}</th>
+                      <td class="address">{{ session.address }}</td>
+                      <td class="created"><time datetime="{{ session.created.isoformat() }}">{{ session.utc(session.created).strftime('%Y-%m-%d %H:%M UTC') }}</time></td>
+                      <td class="last_active"><time datetime="{{ session.last_active.isoformat() }}">{{ session.utc(session.last_active).strftime('%Y-%m-%d %H:%M UTC') }}</time></td>
+                      <td class="actions">
+                      {%- if not current %}
+                        <button type="submit" form="session_form" formaction="{{ url_for('end_user_session', session_id=session.id) }}" class="small quiet reject material-symbols-outlined" title="{{ _('End session') }}" aria-label="{{ _('End the session of %(browser)s', browser=session.device()) }}" data-confirm="{{ _('End the session of %(browser)s? It will have to log in again.', browser=session.device()) }}">delete</button>
+                      {%- endif %}
+                      </td>
+                    </tr>
+                {%- endfor %}
+                  </tbody>
+                </table>
+              </fieldset>
+              <p class="actions">
+                {{ it.form.update(class="button confirm") }}
+                {#{ it.form.logout(class="button reject") }#}
+                {#- Logout changes the session, so it is a POST with the CSRF token of this form #}
+                <button type="submit" formaction="{{ url_for('logout') }}" formnovalidate class="button outline reject" id="reject_button">{{ _('Logout') }}</button>
+                {#{ it.form.delete_account(class="button danger") }#}
               </p>
-{%- if it.user.avatar_guid %}
-              <label class="remove">{{ it.form.remove_avatar() }} {{ it.form.remove_avatar.label.text }}</label>
-{%- endif %}
-            </div>
-          </fieldset>
-          <fieldset class="user_information">
-            <legend>{{ _('User information') }}</legend>
-            {{ macros.form_field(it.form.fullname, required=true, maxlength=128, autocomplete='name') }}
-            {#- The username identifies the user, so it is shown but not changed #}
-            {{ it.form.email.label }} {{ it.form.email(readonly=true) }}
-          </fieldset>
-          {#- Users who logged in with single sign-on change their password in their provider #}
-          {%- if not it.user.sso %}
-          <fieldset class="password">
-            <legend>{{ _('Change password') }}</legend>
-            {{ macros.form_field(it.form.password, autocomplete='current-password') }}
-            {{ macros.form_field(it.form.new_password, _('At least %(length)d characters', length=it.min_password_length), minlength=it.min_password_length, autocomplete='new-password') }}
-            {{ macros.form_field(it.form.confirm_password, autocomplete='new-password') }}
-          </fieldset>
-          {%- endif %}
-          <fieldset class="color_scheme">
-            <legend>{{ it.form.color_scheme.label.text }}</legend>
-            {{ it.form.color_scheme() }}
-          </fieldset>
-          <fieldset class="language">
-            <legend>{{ it.form.language.label.text }}</legend>
-            {{ it.form.language() }}
-          </fieldset>
-          <fieldset class="font">
-            <legend>{{ it.form.font.label.text }}</legend>
-            {#- Each option is written in its font, so the user sees it before choosing #}
-            <ul id="{{ it.form.font.id }}">
-            {%- for option in it.form.font %}
-              <li>{{ option() }} {{ option.label(**{'data-font': option.data}) }}</li>
-            {%- endfor %}
-            </ul>
-          </fieldset>
-          {#- The sessions of the user in their browsers, the most recently used first. The buttons
-              end the other ones (user_sessions.py), after asking (data-confirm, preferences.js),
-              with the form session_form below: forms cannot be nested. Times are in UTC, and
-              preferences.js writes them in the time of the browser. A phone shows only the
-              browser and the last activity (user.css) #}
-          <fieldset class="sessions">
-            <legend>{{ _('Sessions') }}</legend>
-            {#- The trust of this computer is saved with the other preferences #}
-            <p class="session_actions">
-              <label class="trust">{{ it.form.trusted() }} {{ it.form.trusted.label.text }}</label>
-              <button type="submit" form="session_form" class="button outline reject" id="end_other_sessions" data-confirm="{{ _('End your sessions in the other browsers? They will have to log in again.') }}"{% if it.sessions|length < 2 %} disabled{% endif %}>{{ _('End other sessions') }}</button>
-            </p>
-            <p class="hint">{{ _('A trusted computer stays logged in until you log out, also after closing the browser, or until %(days)d days without use. Do not trust a shared computer, e.g. in a lab: there, the session ends after %(minutes)d minutes without activity.', days=config.TRUSTED_SESSION_DAYS, minutes=config.SESSION_IDLE_MINUTES) }}</p>
-            <table class="data_table">
-              <thead>
-                <tr>
-                  <th scope="col">{{ _('Browser') }}</th>
-                  <th scope="col" class="address">{{ _('Address') }}</th>
-                  <th scope="col" class="created">{{ _('Started') }}</th>
-                  <th scope="col" class="last_active">{{ _('Last activity') }}</th>
-                  <th scope="col" class="actions">{{ _('Actions') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-            {%- for session in it.sessions %}
-              {%- set current = session.id == it.current_session.id %}
-              {%- set notes = ([_('this device')] if current else []) + ([_('trusted')] if session.trusted else []) %}
-                <tr{% if current %} aria-current="true"{% endif %}>
-                  <th scope="row">{{ session.device() }}{% if notes %} <small class="notes">({{ notes|join(', ') }})</small>{% endif %}</th>
-                  <td class="address">{{ session.address }}</td>
-                  <td class="created"><time datetime="{{ session.created.isoformat() }}">{{ session.utc(session.created).strftime('%Y-%m-%d %H:%M UTC') }}</time></td>
-                  <td class="last_active"><time datetime="{{ session.last_active.isoformat() }}">{{ session.utc(session.last_active).strftime('%Y-%m-%d %H:%M UTC') }}</time></td>
-                  <td class="actions">
-                  {%- if not current %}
-                    <button type="submit" form="session_form" formaction="{{ url_for('end_user_session', session_id=session.id) }}" class="small quiet reject material-symbols-outlined" title="{{ _('End session') }}" aria-label="{{ _('End the session of %(browser)s', browser=session.device()) }}" data-confirm="{{ _('End the session of %(browser)s? It will have to log in again.', browser=session.device()) }}">delete</button>
-                  {%- endif %}
-                  </td>
-                </tr>
-            {%- endfor %}
-              </tbody>
-            </table>
-          </fieldset>
-          <p class="actions">
-            {{ it.form.update(class="button confirm") }}
-            {#{ it.form.logout(class="button reject") }#}
-            {#- Logout changes the session, so it is a POST with the CSRF token of this form #}
-            <button type="submit" formaction="{{ url_for('logout') }}" formnovalidate class="button outline reject" id="reject_button">{{ _('Logout') }}</button>
-            {#{ it.form.delete_account(class="button danger") }#}
-          </p>
-        </form>
-        <form method="post" id="session_form" action="{{ url_for('end_other_user_sessions') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        </form>
+            </form>
+            <form method="post" id="session_form" action="{{ url_for('end_other_user_sessions') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            </form>
+          </section>
+          <section id="resume" role="tabpanel" aria-labelledby="resume_tab"{% if not it.resume.selected %} hidden{% endif %}>
+{{- resume_macros.resume_form(it.resume.form, it.resume.selected) }}
+          </section>
+        </tab-control>
       </main>
     {%- else %}
       <main class="login">

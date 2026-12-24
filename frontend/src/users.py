@@ -525,16 +525,18 @@ class UserForm(flask_wtf.FlaskForm):
         name='action')
 
     @staticmethod
-    def show_form(providers: list = ()):
+    def show_form(providers: list = (), resume_tab=dict):
         """ Show the login or preferences form to the user. The login form offers the given
-        single sign-on providers too """
+        single sign-on providers too, and the page of the preferences has a tab with the résumé of
+        the user, whose data the given function returns (ResumeController.tab(), whose module
+        imports this one) """
         user = flask.session.get('user')
         # Page to go after logging in, e.g. the problem where the student wanted to run code. The
         # login form has no action, so it posts to this URL and keeps the next parameter
         next_url = safe_next_url(flask.request.args.get('next'))
         current = UserSession.current() if user else None
         # Fill the form with the data of the logged in user, if any, and of their session
-        form = UserForm(data={ **user, 'trusted': current.trusted } if current else user)
+        form = UserForm(data=UserForm.stored_values(user, current))
         if not user:
             # User is not logged in, the password field is required to login. The list of
             # validators is shared by every form, so it is replaced instead of extended: otherwise
@@ -563,17 +565,40 @@ class UserForm(flask_wtf.FlaskForm):
                 form.avatar.errors = [gettext('Choose the photo again: it was not saved, because '
                     'the form has errors')]
         # Show the versatile form
+        return UserForm.show_page(form, providers=providers, next_url=next_url,
+            resume=resume_tab() if user else None)
+
+    @staticmethod
+    def stored_values(user: dict | None, current: UserSession | None) -> dict | None:
+        """ Return the stored values of the preferences of the logged user, if any, and of the
+        current session, for the fields of the form """
+        return { **user, 'trusted': current.trusted } if user and current else user
+
+    @staticmethod
+    def show_page(form: 'UserForm', **fields):
+        """ Show the page with the login form, or with the preferences of the logged user, with the
+        other fields of its template """
+        user = flask.session.get('user')
+        current = UserSession.current() if user else None
         return flask.render_template('user.html', it={
             'title': gettext('User preferences') if user else gettext('User login'),
             'form': form,
             'user': user,
-            'providers': providers,
-            'next_url': next_url,
             'min_password_length': UserForm.min_password_length(user),
             # The sessions of the user in their browsers, and the one of this request
             'sessions': UserSession.of_user(current.user_id) if current else [],
             'current_session': current,
+            **fields,
         })
+
+    @staticmethod
+    def show_preferences(resume: dict):
+        """ Show the page of the preferences with the stored ones, and the given data of the Résumé
+        tab, whose form was sent instead of theirs """
+        form = UserForm(formdata=None,
+            data=UserForm.stored_values(flask.session['user'], UserSession.current()))
+        form.password.label.text = gettext('Current password')
+        return UserForm.show_page(form, resume=resume)
 
     @staticmethod
     def update_preferences(form: 'UserForm', user: dict) -> bool:

@@ -437,10 +437,11 @@ def check_unreadable_files(client: flask.testing.FlaskClient, url: str, monkeypa
 # (1 and 2)
 PAGES = {
     'visitor': ['/', '/user', '/help', '/user?next=/problem/CI0112/sum'],
-    'student': ['/', '/user', '/help', '/course/CI0112', '/problem/CI0112/sum',
+    'student': ['/', '/user', '/user/resume', '/help', '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors'],
-    'professor': ['/', '/user', '/course/CI0112', '/problem/CI0112/sum', '/problem/CI0112/echo',
-        '/problem/CI0112/picture', '/page/CI0112/cursors', '/course/CI0112/section/new',
+    'professor': ['/', '/user', '/user/resume', '/course/CI0112', '/problem/CI0112/sum',
+        '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
+        '/course/CI0112/section/new',
         '/section/{section_id}', '/section/{section_id}/student/{student_id}',
         '/section/{section_id}/student/{student_id}/problem/sum',
         '/section/{section_id}/student/{student_id}/page/cursors'],
