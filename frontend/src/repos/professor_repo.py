@@ -37,8 +37,8 @@ from sqlalchemy.exc import IntegrityError
 from config_file import ConfigError
 from courses.course_config import CourseConfig
 from db import db, execute_apart, is_id
-from repos.git_repo import (CACHE_FOLDER, COMMIT_PATTERN, JOBS_FOLDER, MAX_URL_LENGTH, GitRepo,
-    check_ssh_url, is_bare_repo, user_folder)
+from repos.git_repo import (AVATAR_FOLDER, CACHE_FOLDER, COMMIT_PATTERN, JOBS_FOLDER,
+    MAX_URL_LENGTH, GitRepo, check_ssh_url, is_bare_repo, user_folder)
 from repos.git_tree import GitTree
 from repos.ssh_key import SSH_FOLDER
 from users import User
@@ -394,12 +394,13 @@ def check_url(url: str) -> str:
 def folder_of(url: str) -> str:
     """ Return the folder of the clone of a valid URL: the last part of its path, without .git.
     Raise ValueError if it is not a valid name, or it is the name of another folder of the user
-    (their student repo, SSH key, jobs, or converted pages), so the professor must rename the
-    repo """
+    (their student repo, SSH key, jobs, converted pages, or avatar), so the professor must rename
+    the repo """
     folder = url.rstrip('/').rpartition('/')[2].rpartition(':')[2].removesuffix('.git')
     if not FOLDER_PATTERN.fullmatch(folder):
         raise ValueError('invalid_name')
-    if folder in (app.config['STUDENT_REPO_NAME'], SSH_FOLDER, JOBS_FOLDER, CACHE_FOLDER):
+    if folder in (app.config['STUDENT_REPO_NAME'], SSH_FOLDER, JOBS_FOLDER, CACHE_FOLDER,
+            AVATAR_FOLDER):
         raise ValueError('reserved_name')
     return folder
 

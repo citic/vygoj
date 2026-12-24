@@ -430,6 +430,7 @@ def test_add_professor_repos(client, professor, fake_processes, log_events, monk
             ('git@github.com:prof/student_repo.git', 'reserved_name'),
             ('git@github.com:prof/jobs', 'reserved_name'),
             ('git@github.com:prof/cache.git', 'reserved_name'),
+            ('git@github.com:prof/avatar.git', 'reserved_name'),
             ('git@github.com:prof/.hidden', 'invalid_name'), (None, 'invalid_url')]:
         response = client.post_json('/user/repo/professor', { 'url': url })
         assert response.status_code == 400 and response.get_json() == { 'error': error }, url

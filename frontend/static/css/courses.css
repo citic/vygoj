@@ -619,6 +619,28 @@
     cursor: help;
   }
 
+  /* The avatars of the students, 2.25em wide with their margin (AVATAR_WIDTH of
+     progress-table.js), before their names in the headers of the rows, and above them in the ones
+     of the columns, which are narrow */
+  & .avatar {
+    --avatar-size: 1.75em;
+
+    margin-inline-end: 0.5em;
+  }
+
+  & .avatar.material-symbols-outlined {
+    /* Its font is as big as its side, so its sizes are relative to it */
+    --avatar-size: 1em;
+
+    margin-inline-end: calc(0.5em / 1.75);
+    font-size: 1.75em;
+  }
+
+  & thead .avatar {
+    display: block;
+    margin: 0 auto 0.125em;
+  }
+
   /* The problems and pages that cover each concept, separated by commas, in a column as wide as
      --materials-width, or in a row, as wide as the columns of the concepts, whose lines wrap */
   & .materials > ul {
@@ -2284,6 +2306,19 @@
     align-items: center;
   }
 
+  /* The photo of the student, if any, at the left of their name, or of the whole header when the
+     page has space */
+  & > .student_header:has(> .avatar) {
+    grid-template:
+      "photo title" "photo facts" "grade grade" "components components" / auto minmax(0, 1fr);
+  }
+
+  & > .student_header > .avatar {
+    --avatar-size: 6rem;
+
+    grid-area: photo;
+  }
+
   & > .student_header h2 {
     grid-area: title;
   }
@@ -2359,6 +2394,10 @@
   @container page (width >= 640px) {
     & > .student_header {
       grid-template: "title title" "facts grade" ". components" / 1fr auto;
+    }
+
+    & > .student_header:has(> .avatar) {
+      grid-template: "photo title title" "photo facts grade" "photo . components" / auto 1fr auto;
     }
 
     & .student_header > .grade_components {

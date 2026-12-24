@@ -1,3 +1,5 @@
+import AvatarEditor from './avatar-editor.js';
+
 // Preview the color scheme and the font as soon as the user chooses them (in preferences); Save
 // stores them
 const root = document.documentElement;
@@ -28,3 +30,9 @@ document.querySelectorAll('.user_preferences .sessions time').forEach((time) => 
     time.textContent = date.toLocaleString(root.lang, { dateStyle: 'medium', timeStyle: 'short' });
   }
 });
+
+// The photo of the user, only in the preferences: the login form loads this script too
+const photo = document.querySelector('.user_preferences .photo');
+if (photo) {
+  new AvatarEditor(photo).start();
+}

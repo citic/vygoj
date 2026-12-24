@@ -432,6 +432,29 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
+/* The avatar of a user, their photo in a circle, or the gray icon of a person in its place for the
+   ones without it (macros.html, progress-table.js). Its place sets its side (--avatar-size) */
+.avatar {
+  box-sizing: border-box;
+  display: inline-block;
+  width: var(--avatar-size, 1.75rem);
+  height: var(--avatar-size, 1.75rem);
+  border-radius: 50%;
+  object-fit: cover;
+  vertical-align: middle;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &.material-symbols-outlined {
+    overflow: hidden;
+    color: var(--muted-text);
+    font-size: var(--avatar-size, 1.75rem);
+    line-height: 1;
+  }
+}
+
 /* Link with an icon above its caption, e.g. the user of the site header. Its icon has the color
    of the highest role of the user (data-role): turquoise for students, blue for professors and
    assistants, green for directors, orange for administrators, and red for visitors who are not
@@ -470,6 +493,14 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
     font-size: 2.75rem;
     line-height: 1;
     color: var(--role-color);
+  }
+
+  /* The avatar of the user in the place of the icon, as high as it, in a ring of the color of
+     their role */
+  & .avatar {
+    --avatar-size: 2.75rem;
+
+    border: 2px solid var(--role-color);
   }
 
   /* A long name of the user ends with an ellipsis, so it does not push the title of the site;

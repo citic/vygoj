@@ -54,6 +54,7 @@ class TestUser:
         return {
             'email': self.username, 'fullname': self.fullname, 'roles': self.roles,
             'color_scheme': 'default', 'font': 'anaheim', 'language': 'default',
+            'avatar_guid': None,
             'password_stamp': password_stamp(self.password_hash),
         }
 

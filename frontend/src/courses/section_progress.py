@@ -16,6 +16,7 @@ of each component of tasks, and weighs the components of each scheme by their we
 
 from flask_babel import get_locale
 
+from avatars import avatar_url
 from courses.assessment_scheme import MAX_DEPTH, TASKS
 from courses.student_tasks import added_components
 from courses.concept_assessment import ConceptAssessment
@@ -59,9 +60,12 @@ def has_progress(section: CourseSection) -> bool:
 
 def student_rows(students: list, grades: dict) -> list:
     """ Return the students of a table of the page of a section, with their id, which the links to
-    their pages take, and their grades in the items of the table ({user id: {key: grade}}) """
+    their pages take, their grades in the items of the table ({user id: {key: grade}}), and the URL
+    of their small avatar, only the ones who have one """
     return [{ 'id': user.id, 'username': user.username, 'fullname': user.fullname,
-        'grades': grades.get(user.id, {}) } for user in students]
+        'grades': grades.get(user.id, {}),
+        **({ 'avatar': avatar_url(user.avatar_guid, 'small') } if user.avatar_guid else {}) }
+        for user in students]
 
 def exercise_progress(course, section: CourseSection, students: list) -> dict:
     """ Return the progress of the students of the section in the exercises of the course, for the

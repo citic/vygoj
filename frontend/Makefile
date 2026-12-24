@@ -15,10 +15,11 @@ GUNICORN_FLAGS+=--config gunicorn_conf.py
 # fix bugs and security issues; a new major version may break the code, so it is updated by hand.
 # Packages in version 0.x may break in any minor version, so their minor version is fixed too.
 # WTForms comes with flask-wtf, but the forms need 3.3 at least (SelectChoice, forms.py). urllib3
-# comes with requests, and backends.py imports its errors to tell the runs that reached no backend
+# comes with requests, and backends.py imports its errors to tell the runs that reached no backend.
+# Pillow writes the avatars in AVIF, and 12 is its last version for Python 3.10
 DEPS+=authlib~=1.0 flask-babel~=4.0 flask-migrate~=4.0 flask-squeeze~=5.0 flask-sqlalchemy~=3.0 \
-    flask-talisman~=1.0 flask-wtf~=1.0 markdown~=3.0 nh3~=0.3.0 psycopg~=3.0 psycopg-binary~=3.0 \
-    pyyaml~=6.0 requests~=2.0 urllib3~=2.0 wtforms~=3.3
+    flask-talisman~=1.0 flask-wtf~=1.0 markdown~=3.0 nh3~=0.3.0 pillow~=12.0 psycopg~=3.0 \
+    psycopg-binary~=3.0 pyyaml~=6.0 requests~=2.0 urllib3~=2.0 wtforms~=3.3
 
 # Create and update the tables of the database before running the web app or creating an
 # administrator. It runs once, before gunicorn starts its workers, which would otherwise change the

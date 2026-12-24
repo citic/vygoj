@@ -45,10 +45,15 @@
         {%- set icon = {'visitor': 'person_alert', 'student': 'person', 'assistant': 'group',
           'professor': 'contact_emergency', 'director': 'supervisor_account',
           'admin': 'engineering'}[role] %}
-        {#- The caption is the full name of the user, or their username if they have none; the
-            title tells their roles and their username, which identifies them #}
+        {#- The avatar of the user, if any, takes the place of the icon, with a border of the color
+            of the role. The caption is the full name of the user, or their username if they have
+            none; the title tells their roles and their username, which identifies them #}
         <a class="icon_control" href="/user" data-role="{{ role }}"{% if it.user %} title="{% for name in roles %}{{ ROLES[name] }}{{ ', ' if not loop.last }}{% endfor %} · {{ it.user.email }}"{% endif %}>
+{%- if it.user and it.user.avatar_guid %}
+          <img class="avatar" src="{{ avatar_url(it.user.avatar_guid, 'small') }}" alt="">
+{%- else %}
           <span class="icon material-symbols-outlined" aria-hidden="true">{{ icon }}</span>
+{%- endif %}
           <span class="caption">{{ (it.user and (it.user.fullname or it.user.email)) or _('Login') }}</span>
         </a>
       </div>

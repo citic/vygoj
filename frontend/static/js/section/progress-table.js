@@ -106,6 +106,8 @@ const TITLES_WIDTH = 12;
 // Width of the icon before the label of a concept without materials, or of a student with
 // extensions, in em (courses.css)
 const ICON_WIDTH = 1.5;
+// Width of the avatar of a student before their name in the header of a row, in em (courses.css)
+const AVATAR_WIDTH = 2.25;
 // Room beyond its short label, in em, from which a header shows its long label, cropped if it
 // does not fit: the title of a content after its number, or the full name of a student. The
 // narrowest columns, as wide as a total or an average with its decimals, show only the short ones
@@ -191,11 +193,12 @@ function readContents(contents, kind, materials) {
 }
 
 // The students of a section, with their username as short label and their full name as long one,
-// their id, which the links to their reviews take (null if it is not valid), and whether some
-// deadline was extended for them, which only the table of the exercises tells
+// their id, which the links to their reviews take (null if it is not valid), the URL of their
+// avatar (null without one), and whether some deadline was extended for them, which only the table
+// of the exercises tells
 function readStudents(students) {
   return students.map(({
-    id, username, fullname, grades, extended,
+    id, username, fullname, grades, avatar, extended,
   }, index) => ({
     index,
     id: Number.isSafeInteger(id) && id > 0 ? id : null,
@@ -206,6 +209,7 @@ function readStudents(students) {
     long: String(fullname || username),
     title: fullname ? `${fullname} (${username})` : String(username),
     search: fold(`${username} ${fullname}`),
+    avatar: typeof avatar === 'string' ? avatar : null,
     extended: extended === true,
     grades: grades && typeof grades === 'object' ? grades : {},
   }));
@@ -289,6 +293,9 @@ export default class ProgressTable {
 
   students;
 
+  // Whether some student has an avatar, so every header of a student has its place, boolean
+  hasAvatars;
+
   // Grade of each student in each content, null if they have none, as grades[content][student],
   // whether it does not count, since the best tasks of its component count, dropped[content]
   // [student], their total progress in the course, totals[student], whether they attempted some
@@ -356,6 +363,7 @@ export default class ProgressTable {
     const { contents, students, materials } = JSON.parse(table.dataset.progress);
     this.contents = readContents(contents, this.kind, materials ?? {});
     this.students = readStudents(students);
+    this.hasAvatars = this.students.some((student) => student.avatar);
     this.key = `section:${table.dataset.section}:${kind}`;
     this.computeGrades();
   }
@@ -755,8 +763,9 @@ export default class ProgressTable {
 
   // The header of the item in a row or in a column, with its label, which fitLabels() makes short
   // or long, and its whole text in its title. The label of a student is a link to the same tab of
-  // their page, which starts with an icon if some deadline was extended for them, and the one of a
-  // concept that the students find in no material starts with a warning
+  // their page, which starts with their avatar, if some student has one, and with an icon if some
+  // deadline was extended for them, and the one of a concept that the students find in no material
+  // starts with a warning
   header(item, axis) {
     const header = document.createElement('th');
     header.scope = axis === 'row' ? 'row' : 'col';
@@ -775,6 +784,9 @@ export default class ProgressTable {
       label.href = `${url}#${this.tab}`;
     }
     label.className = 'label';
+    if (item.type === 'student' && this.hasAvatars) {
+      label.append(ProgressTable.avatarOf(item));
+    }
     if (item.warning) {
       header.dataset.warning = '';
       ProgressTable.addIcon(header, label, 'coverage_warning', 'warning', item.warning);
@@ -788,6 +800,24 @@ export default class ProgressTable {
       span: label, text, item, axis,
     });
     return header;
+  }
+
+  // The avatar of the student, or the icon of a person if they have none, so the names line up. The
+  // name follows it, so it has no text of its own
+  static avatarOf(student) {
+    const avatar = document.createElement(student.avatar ? 'img' : 'span');
+    avatar.className = 'avatar';
+    if (student.avatar) {
+      avatar.alt = '';
+      // The table of a large section loads only the avatars that the window shows
+      avatar.loading = 'lazy';
+      avatar.src = student.avatar;
+    } else {
+      avatar.classList.add('material-symbols-outlined');
+      avatar.ariaHidden = 'true';
+      avatar.textContent = 'person';
+    }
+    return avatar;
   }
 
   // Adds an icon to the label of the header, of the given class and glyph, with what it tells also
@@ -822,7 +852,9 @@ export default class ProgressTable {
       const style = window.getComputedStyle(label.span);
       context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const padding = (parseFloat(style.paddingInlineStart) || 0)
-        + (label.item.warning || label.item.extended ? ICON_WIDTH * this.em : 0);
+        + (label.item.warning || label.item.extended ? ICON_WIDTH * this.em : 0)
+        + (label.axis === 'row' && this.hasAvatars && label.item.type === 'student'
+          ? AVATAR_WIDTH * this.em : 0);
       Object.assign(label, {
         short: padding + context.measureText(label.item.short).width,
         long: padding + context.measureText(label.item.long).width,

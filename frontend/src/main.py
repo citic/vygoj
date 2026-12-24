@@ -13,6 +13,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 import vyg
 from admin import UserAdminController
+from avatars import avatar_url
 from backends import Backends
 from browser_storage import storage_owner
 from content.media_urls import check_config as check_media_config, csp_sources
@@ -36,7 +37,7 @@ from runs import check_config as check_runs_config
 from settings import (SettingsError, config_file as settings_file, load_settings,
     show_settings_errors)
 from sso import SsoAdminController, SsoController, SsoProvider
-from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, UserForm,
+from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, User, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
 from units.calendar_controller import CalendarController
 from units.unit_controller import UnitController
@@ -69,6 +70,8 @@ app.jinja_env.globals.update(grade_level=grade_level)
 # (data-storage-owner of base.html, browser_storage.py), and how often they tell the activity of
 # the user (user_sessions.py)
 app.jinja_env.globals.update(storage_owner=storage_owner, activity_interval=activity_interval)
+# The header, and the pages with students or users, show their avatars (avatars.py)
+app.jinja_env.globals.update(avatar_url=avatar_url)
 
 # The footer of every page shows the version of the frontend (e.g. '0.2.0') and its commit (e.g.
 # 'ce271b1 2026-11-23'), which the make rules that run the server set (APP_VERSION and APP_COMMIT
@@ -501,6 +504,11 @@ def user():
     if flask.request.method == 'GET':
         log_event('visit')
     return UserForm.show_form(SsoProvider.listed())
+
+@app.route('/user/avatar/<avatar_guid>/<size>.avif')
+def get_avatar(avatar_guid, size):
+    """ Browser asked for the avatar of a user, large or small. Only logged users get it """
+    return User.get_avatar(avatar_guid, size)
 
 @app.route('/user/session/<int:session_id>/end', methods=['POST'])
 def end_user_session(session_id):

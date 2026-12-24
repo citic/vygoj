@@ -194,6 +194,17 @@
 {%- endfor %}
 {%- endmacro %}
 
+{#- The avatar of the user of the guid (avatar_guid of users) before their name, so its text is
+    empty, or the icon of a person without one. size names the file: small, or large for the sides
+    of more than 64 pixels. The CSS of its place gives its side (--avatar-size, site.css) #}
+{%- macro avatar(guid, size='small') -%}
+{%- if guid -%}
+<img class="avatar" src="{{ avatar_url(guid, size) }}" alt="" loading="lazy">
+{%- else -%}
+<span class="avatar material-symbols-outlined" aria-hidden="true">person</span>
+{%- endif -%}
+{%- endmacro %}
+
 {#- Field of a search above a list or a data table, with a magnifier inside it as its label: query
     is the text searched, hint an example of a search, and clear_url the page without the search,
     which the X at the end of the field opens while there is a search, and name its parameter of the

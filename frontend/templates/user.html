@@ -4,8 +4,28 @@
   {%- if it.user %}
       <main class="user_preferences">
         <h2>{{ _('Preferences for %(role)s user %(email)s', role=it.user.roles|join(' '), email=it.user.email) }}</h2>
-        <form method="post" class="fieldset_columns">
+        <form method="post" enctype="multipart/form-data" class="fieldset_columns">
           {{ it.form.hidden_tag() }}
+          {#- The photo of the user, saved with the other preferences. avatar-editor.js shows the
+              chosen one in the canvas, where the user moves it and zooms it, and sends only that
+              square. Without scripts, the server takes the center of the file #}
+          <fieldset class="photo">
+            <legend>{{ _('Photo') }}</legend>
+            <div class="preview">
+              {{ macros.avatar(it.user.avatar_guid, 'large') }}
+              <canvas class="avatar" width="512" height="512" tabindex="0" role="application" aria-label="{{ _('Your photo: drag it, or move it with the arrow keys') }}" title="{{ _('Drag the photo to move it') }}" hidden></canvas>
+            </div>
+            <div class="photo_fields">
+              {{ macros.form_field(it.form.avatar, _('A photo of your face, so your professors recognize you: JPEG, PNG, WebP, or AVIF. Only users who logged in can see it.'), accept='image/jpeg,image/png,image/webp,image/avif') }}
+              <p class="zoom" hidden>
+                <label for="avatar_zoom">{{ _('Zoom') }}</label>
+                <input type="range" id="avatar_zoom" min="1" max="4" step="0.01" value="1">
+              </p>
+{%- if it.user.avatar_guid %}
+              <label class="remove">{{ it.form.remove_avatar() }} {{ it.form.remove_avatar.label.text }}</label>
+{%- endif %}
+            </div>
+          </fieldset>
           <fieldset class="user_information">
             <legend>{{ _('User information') }}</legend>
             {{ macros.form_field(it.form.fullname, required=true, maxlength=128, autocomplete='name') }}

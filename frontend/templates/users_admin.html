@@ -109,11 +109,14 @@
               </tr>
             </thead>
             <tbody>
+{%- set has_avatars = it.users.rows|selectattr('avatar_guid')|list|length > 0 %}
 {%- for user in it.users.rows %}
               <tr class="user" data-status="{{ user.status }}">
                 <th scope="row" class="id">{{ user.id }}</th>
                 <td class="username">{{ user.username }}</td>
-                <td class="fullname">{{ user.fullname }}</td>
+                {#- The avatars of the users, and an icon in their place for the others, so the
+                    names line up, only if a user of the page has one #}
+                <td class="fullname">{% if has_avatars %}{{ macros.avatar(user.avatar_guid) }} {% endif %}{{ user.fullname }}</td>
                 <td class="email">{{ user.email or '' }}</td>
                 <td class="roles">{% for role in user.roles %}{{ it.roles.get(role, role) }}{{ ', ' if not loop.last }}{% endfor %}</td>
                 <td class="providers">{{ user.identities|map(attribute='provider')|unique|join(', ') }}</td>

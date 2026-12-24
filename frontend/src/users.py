@@ -9,12 +9,15 @@ import flask_wtf
 from babel.messages.mofile import read_mo
 from flask_babel import gettext, lazy_gettext
 from sqlalchemy.dialects import postgresql
+from flask_wtf.file import FileField
 import wtforms
 from wtforms import validators
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from db import db, execute_apart, is_id
 from activity_log import ROLE_LETTERS, log_event
+from avatars import (AVATAR_SIZES, GUID_PATTERN, MAX_PICTURE_BYTES, MAX_PICTURE_SIDE,
+    PictureError, delete_avatar, make_avatar, send_avatar, store_avatar)
 from forms import choices
 from repos.git_repo import GitError
 from repos.student_repo import StudentRepo
@@ -156,6 +159,9 @@ class User(db.Model):
     # see in the users page with the ones of the professor repos (ProfessorRepo.repo_size). None
     # until the first run of the user
     student_repo_size = db.Column(db.BigInteger)
+    # The avatar of the user, their photo, a new guid each time that they change it, which names its
+    # files and its URL (avatars.py), or None if they have none
+    avatar_guid = db.Column(db.String(32), unique=True)
     # Access all grades this user got in evaluations
     # backref adds a reference to this user in the Progress model. The database deletes the
     # progress of a deleted user (ON DELETE CASCADE), so SQLAlchemy does not load it to delete it
@@ -187,6 +193,34 @@ class User(db.Model):
         never commits the changes of the request """
         execute_apart(db.update(User).filter_by(username=username)
             .values(student_repo_size=size))
+
+    @staticmethod
+    def set_avatar(username: str, files: dict | None) -> tuple:
+        """ Replace the avatar of the user with the one of the given files (make_avatar()), or
+        remove it (None), in the transaction of the request. Return its guid (None if removed) and
+        the one of the avatar that they had, whose files the caller deletes after the commit
+        (delete_avatar()), so the database never names files that do not exist. The row stays
+        locked until then, so two requests at once do not leave the files of one of them behind.
+        Raise OSError if the files cannot be written """
+        old_guid = db.session.scalar(db.select(User.avatar_guid).filter_by(username=username)
+            .with_for_update())
+        avatar_guid = store_avatar(username, files) if files else None
+        db.session.execute(db.update(User).filter_by(username=username)
+            .values(avatar_guid=avatar_guid))
+        return avatar_guid, old_guid
+
+    @staticmethod
+    def get_avatar(avatar_guid: str, size: str):
+        """ Send the avatar of the guid in the given size (a key of AVATAR_SIZES) to a logged
+        user. Visitors get 404, as for an avatar that does not exist """
+        username = None
+        if (flask.session.get('user') and size in AVATAR_SIZES
+                and GUID_PATTERN.fullmatch(avatar_guid)):
+            username = db.session.scalar(
+                db.select(User.username).filter_by(avatar_guid=avatar_guid))
+        if not username:
+            flask.abort(404)
+        return send_avatar(username, avatar_guid, size)
 
 class Progress(db.Model):
     """ The progress is the grade that a user got in each evaluation (a problem or a page) of a
@@ -396,7 +430,7 @@ def refresh_session():
     """ Log out the logged user if an administrator suspended or deleted them after they logged in,
     if their password changed in another session, if another session of theirs ended this one, or
     if it ended for lack of activity (UserSession.expired()), and take the changes of their full
-    name and roles. Every request checks the user and the
+    name, roles, and avatar. Every request checks the user and the
     session in the database, and writes the activity of the session (UserSession.touch()) """
     user = flask.session.get('user')
     # Static files do not need the user, and they are most of the requests
@@ -430,8 +464,9 @@ def refresh_session():
         flask.flash(user_session.expiry_message(), 'warning')
         return
     user_session.touch()
-    if (user.get('fullname'), user.get('roles')) != (db_user.fullname, db_user.roles):
-        user.update(fullname=db_user.fullname, roles=db_user.roles)
+    current = { name: getattr(db_user, name) for name in ('fullname', 'roles', 'avatar_guid') }
+    if any(user.get(name) != value for name, value in current.items()):
+        user.update(current)
         flask.session['user'] = user
 
 class UserForm(flask_wtf.FlaskForm):
@@ -459,6 +494,10 @@ class UserForm(flask_wtf.FlaskForm):
     # is the size of its database column
     fullname = wtforms.StringField(lazy_gettext('Full name'),
         validators=[validators.Length(max=128)])
+    # The photo of the user, so professors recognize their students (avatars.py), and the box that
+    # removes the one that they have. A new photo wins over the box
+    avatar = FileField(lazy_gettext('Choose a photo'))
+    remove_avatar = wtforms.BooleanField(lazy_gettext('Remove my photo'))
     # Color scheme preference: default follows the operating system, light or dark force one
     color_scheme = wtforms.RadioField(lazy_gettext('Color scheme'), choices=choices([
         ('default', lazy_gettext('Default')),
@@ -519,6 +558,10 @@ class UserForm(flask_wtf.FlaskForm):
         if user:
             # User is logged in, and wants to change preferences, update some labels
             form.password.label.text = gettext('Current password')
+            # Browsers never fill a file field, so the photo of a form with errors is lost
+            if form.avatar.data and not form.avatar.errors:
+                form.avatar.errors = [gettext('Choose the photo again: it was not saved, because '
+                    'the form has errors')]
         # Show the versatile form
         return flask.render_template('user.html', it={
             'title': gettext('User preferences') if user else gettext('User login'),
@@ -534,10 +577,10 @@ class UserForm(flask_wtf.FlaskForm):
 
     @staticmethod
     def update_preferences(form: 'UserForm', user: dict) -> bool:
-        """ Save the preferences, the full name, and the new password chosen in the form for the
-        logged in user, and the trust of the computer of their session. Return False, with the
-        errors in the fields of the form, if they are not valid. The username identifies the user,
-        so it is not changed """
+        """ Save the preferences, the full name, the photo, and the new password chosen in the form
+        for the logged in user, and the trust of the computer of their session. Return False, with
+        the errors in the fields of the form, if they are not valid. The username identifies the
+        user, so it is not changed """
         fullname = (form.fullname.data or '').strip()
         if not fullname:
             form.fullname.errors.append(gettext('Type your full name'))
@@ -545,7 +588,9 @@ class UserForm(flask_wtf.FlaskForm):
         new_password = '' if user.get('sso') else form.new_password.data
         if new_password:
             UserForm.check_password_change(form, user)
-        if form.fullname.errors or form.password.errors or form.new_password.errors:
+        avatar_files = UserForm.read_avatar(form)
+        if any(field.errors for field in (form.fullname, form.password, form.new_password,
+                form.avatar)):
             return False
         # Save the chosen color scheme, font, and language in the database and in the session
         preferences = {
@@ -563,16 +608,47 @@ class UserForm(flask_wtf.FlaskForm):
         if new_password:
             values['password_hash'] = generate_password_hash(new_password)
             data['password'] = True
-            # This session stays open, the other sessions of the user end at their next request
-            user['password_stamp'] = password_stamp(values['password_hash'])
+        old_avatar = None
+        if avatar_files or form.remove_avatar.data:
+            try:
+                values['avatar_guid'], old_avatar = User.set_avatar(user['email'], avatar_files)
+            except OSError:
+                db.session.rollback()
+                flask.current_app.logger.exception('could not store the avatar of %s',
+                    user['email'])
+                form.avatar.errors.append(gettext('The photo could not be saved. Try again later.'))
+                return False
+            # The log tells that the photo changed, never the photo nor its guid
+            if avatar_files or old_avatar:
+                data['avatar'] = 'changed' if avatar_files else 'removed'
         db.session.execute(db.update(User).filter_by(username=user['email']).values(**values))
         UserSession.trust_current(trusted)
         db.session.commit()
-        user.update(preferences, fullname=fullname)
+        delete_avatar(user['email'], old_avatar)
+        if new_password:
+            # This session stays open, the other sessions of the user end at their next request
+            user['password_stamp'] = password_stamp(values['password_hash'])
+        user.update(preferences, fullname=fullname,
+            avatar_guid=values.get('avatar_guid', user.get('avatar_guid')))
         flask.session['user'] = user
         log_event('preferences', data)
         flask.flash(gettext('Preferences updated successfully.'), 'success')
         return True
+
+    @staticmethod
+    def read_avatar(form: 'UserForm') -> dict | None:
+        """ Return the files of the avatar made from the picture chosen in the form (make_avatar()),
+        or None without picture, or with an error in its field if it is not valid """
+        if not form.avatar.data:
+            return None
+        try:
+            # A larger picture is not read whole
+            return make_avatar(form.avatar.data.read(MAX_PICTURE_BYTES + 1))
+        except PictureError as error:
+            form.avatar.errors.append(gettext('The photo is too big: up to 1 MiB and %(side)d '
+                'pixels per side', side=MAX_PICTURE_SIDE) if str(error) == 'too_big'
+                else gettext('The photo is not a valid JPEG, PNG, WebP, or AVIF picture'))
+            return None
 
     @staticmethod
     def min_password_length(user: dict | None) -> int:
@@ -647,6 +723,7 @@ def start_session(db_user: User, next_url: str | None, provider: str = None):
         'color_scheme': db_user.color_scheme,
         'font': db_user.font,
         'language': db_user.language,
+        'avatar_guid': db_user.avatar_guid,
         'password_stamp': password_stamp(db_user.password_hash),
     }
     if provider:

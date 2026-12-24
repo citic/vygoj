@@ -411,6 +411,13 @@ msgstr ""
 msgid "A number, e.g. 3.14 or 3,14"
 msgstr "Un número, p. ej. 3.14 o 3,14"
 
+msgid ""
+"A photo of your face, so your professors recognize you: JPEG, PNG, WebP, "
+"or AVIF. Only users who logged in can see it."
+msgstr ""
+"Una foto de su rostro, para que sus docentes le reconozcan: JPEG, PNG, "
+"WebP o AVIF. Solo pueden verla los usuarios que ingresaron al sistema."
+
 msgid "A rubric has at least one criterion."
 msgstr "Una rúbrica tiene al menos un criterio."
 
@@ -832,6 +839,9 @@ msgstr ""
 msgid "Choose a breakdown of the list."
 msgstr "Elija un desglose de la lista."
 
+msgid "Choose a photo"
+msgstr "Elija una foto"
+
 msgid "Choose a scale"
 msgstr "Elija una escala"
 
@@ -846,6 +856,9 @@ msgstr "Elija una opción de cada pregunta."
 
 msgid "Choose at least one method of enrollment."
 msgstr "Elija al menos un método de inscripción."
+
+msgid "Choose the photo again: it was not saved, because the form has errors"
+msgstr "Elija la foto de nuevo: no se guardó porque el formulario tiene errores"
 
 msgid ""
 "Claim with the email of the user, which is their username in VygOJ, e.g. "
@@ -1225,6 +1238,9 @@ msgid "Drag it to see it in a window, or press %(keys)s to see it at the side"
 msgstr ""
 "Arrástrelo para verlo en una ventana, o presione %(keys)s para verlo al "
 "lado"
+
+msgid "Drag the photo to move it"
+msgstr "Arrastre la foto para moverla"
 
 msgid "Drag to resize the columns"
 msgstr "Arrastre para cambiar el ancho de las columnas"
@@ -2289,6 +2305,13 @@ msgstr "Pegar"
 msgid "Period"
 msgstr "Periodo"
 
+msgid "Photo"
+msgstr "Fotografía"
+
+#, python-format
+msgid "Photo of %(name)s"
+msgstr "Fotografía de %(name)s"
+
 #, python-format
 msgid "Pin %(column)s"
 msgstr "Fijar %(column)s"
@@ -2441,6 +2464,9 @@ msgstr "Solo lectura: el grupo de esta escala se eliminó. Cópiela para cambiar
 msgid "Read only: the section of this scheme was deleted. Copy it to change it."
 msgstr "Solo lectura: el grupo de este esquema se eliminó. Cópielo para cambiarlo."
 
+msgid "Reading the photo"
+msgstr "Leyendo la foto"
+
 msgid "Recommended time"
 msgstr "Tiempo recomendado"
 
@@ -2462,6 +2488,9 @@ msgstr "Rechazado"
 msgid "Remove"
 msgstr "Quitar"
 
+msgid "Remove my photo"
+msgstr "Quitar mi foto"
+
 msgid "Remove the component"
 msgstr "Quitar el rubro"
 
@@ -2470,6 +2499,9 @@ msgstr "Quitar el criterio"
 
 msgid "Remove the level"
 msgstr "Quitar el nivel"
+
+msgid "Remove the photo"
+msgstr "Quitar la foto"
 
 msgid "Remove the rubric"
 msgstr "Quitar la rúbrica"
@@ -3166,6 +3198,9 @@ msgstr "Cuentan las mejores %(counted)d de sus %(count)d actividades."
 msgid "The browser blocked the clipboard. Use Ctrl+X, Ctrl+C or Ctrl+V."
 msgstr "El navegador bloqueó el portapapeles. Use Ctrl+X, Ctrl+C o Ctrl+V."
 
+msgid "The browser cannot read this file as a picture"
+msgstr "El navegador no puede leer este archivo como imagen"
+
 msgid "The catalog of the course gives the exercises and what each one weighs."
 msgstr "El catálogo del curso define los ejercicios y cuánto pesa cada uno."
 
@@ -3838,6 +3873,16 @@ msgstr ""
 msgid "The panel could not be loaded. Try again later."
 msgstr "No se pudo cargar el panel. Intente de nuevo más tarde."
 
+msgid "The photo could not be saved. Try again later."
+msgstr "No se pudo guardar la foto. Intente más tarde."
+
+msgid "The photo is not a valid JPEG, PNG, WebP, or AVIF picture"
+msgstr "La foto no es una imagen JPEG, PNG, WebP o AVIF válida"
+
+#, python-format
+msgid "The photo is too big: up to 1 MiB and %(side)d pixels per side"
+msgstr "La foto es muy grande: hasta 1 MiB y %(side)d píxeles por lado"
+
 #, python-format
 msgid "The problem has more than %(count)s test cases, so nobody can run it"
 msgstr ""
@@ -4227,9 +4272,9 @@ msgid ""
 "settings may change the dates of its contents. Students of the section "
 "already have progress in it."
 msgstr ""
-"No se pudo leer la versión de %(name)s que muestra el grupo, así que esta "
-"configuración podría cambiar las fechas de su contenido. Los estudiantes "
-"del grupo ya tienen progreso en él."
+"No se pudo leer la versión de %(name)s que muestra el grupo, así que esta"
+" configuración podría cambiar las fechas de su contenido. Los estudiantes"
+" del grupo ya tienen progreso en él."
 
 msgid ""
 "The version of the course could not be prepared. Pull the repository and "
@@ -4853,6 +4898,9 @@ msgstr "Su salida"
 msgid "Your password changed. Log in with the new one."
 msgstr "Su contraseña cambió. Ingrese con la nueva."
 
+msgid "Your photo: drag it, or move it with the arrow keys"
+msgstr "Su foto: arrástrela, o muévala con las flechas del teclado"
+
 msgid "Your previous run has not finished yet. Wait for its result."
 msgstr "Su ejecución anterior aún no ha terminado. Espere su resultado."
 
@@ -4940,6 +4988,9 @@ msgstr ""
 #, python-format
 msgid "Yours: %(count)s"
 msgstr "Suyos: %(count)s"
+
+msgid "Zoom"
+msgstr "Acercar"
 
 msgid "a date that exists, written YYYY-MM-DD, e.g. \"2026-12-05\""
 msgstr "una fecha que exista, escrita AAAA-MM-DD, p. ej. \"2026-12-05\""

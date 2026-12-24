@@ -29,6 +29,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   material of each section of a course, by its code, replaced in one statement), the limits of
   login attempts (`LoginAttempt`), the language of the interface, and `require_login()`, which
   sends visitors without session who open a page of a course to the login.
+- `src/avatars.py`: the avatars of the users, the photo that each one chooses in their preferences
+  (`UserForm` of `users.py`, `static/js/user/avatar-editor.js`), in AVIF, in two sizes, in the
+  `avatar` folder of the user: `make_avatar()` bounds the picture before it decodes it, and
+  always encodes it again, so never store the bytes that a browser sent. The `avatar_guid` column
+  of `users`, a new one for each photo, names its files and its URL (`avatar_url()`, also a
+  global of the templates); `User.set_avatar()` replaces it, and its caller deletes the old files
+  after the commit. Only logged users get them (`User.get_avatar()`). Show them with the `avatar`
+  macro of `macros.html` (see "Avatars" in `design/readme.adoc`).
 - `src/user_sessions.py`: `UserSession` (`user_sessions` table), a row per login of a user in a
   browser, whose `session_guid` the cookie keeps: `refresh_session()` of `users.py` ends the
   sessions without a row and the expired ones (`expired()`: `SESSION_IDLE_MINUTES` without
@@ -249,7 +257,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the topics and concepts of its concept map (`concept_contents()`), with the problems and pages
     that cover each concept (`concept_materials()`), or the components of tasks of the tree of its
     assessment scheme and their tasks, inside the components that nested schemes break down
-    (`task_contents()`), and its students with their ids
+    (`task_contents()`), and its students with their ids, avatars,
     and grades (`exercise_progress()`), the achievement of their concepts (`concept_progress()`),
     or the scores of their tasks (`task_progress()`), which `static/js/section/progress-table.js`
     shows in a table each, the grades of the exercises as links to their reviews, and the names
@@ -540,11 +548,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/admin.py`: `UserAdminController`, the users page of administrators (`/admin/users`): the
   disk that each user takes (`DISK_SIZE`, the stored sizes of their student repo and professor
   repos, sortable, and `DiskUsage`, its percent and color step from the limit of their role), edit
-  the student ID, full name, email, roles, and status of users, and suspend, activate, or delete
-  them (never the logged administrator, who cannot remove their own administrator role nor change
-  their status either), and import users from a CSV or TSV file (`import_users()`). The director
-  role is never set there: it comes from the academic units that the user heads (`src/units/`).
-  Suspended
+  the student ID, full name, email, roles, and status of users, remove their photo
+  (`avatars.py`), and suspend, activate, or delete them (never the logged administrator, who
+  cannot remove their own administrator role nor change their status either), and import users
+  from a CSV or TSV file (`import_users()`). The director role is never set there: it comes from
+  the academic units that the user heads (`src/units/`). Suspended
   users (`status` column of `users`) cannot log in, and
   `refresh_session()` in `users.py` logs out suspended and deleted users at their next request.
   Tables with data of users declare their foreign key with `ondelete='CASCADE'`, so deleting a

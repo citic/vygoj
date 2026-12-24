@@ -21,6 +21,7 @@ from werkzeug.security import generate_password_hash
 
 from db import db
 from activity_log import log_event
+from avatars import delete_avatar
 from data_table import Column, DataTable, choice_match, request_params, text_match
 from forms import choices
 from repos.disk_space import DiskReport
@@ -103,6 +104,8 @@ class UserAdminForm(flask_wtf.FlaskForm):
     roles = wtforms.SelectMultipleField(lazy_gettext('Roles'), choices=choices(ROLES.items()),
         widget=wtforms.widgets.ListWidget(), option_widget=wtforms.widgets.CheckboxInput())
     status = wtforms.RadioField(lazy_gettext('Status'), choices=[])
+    # Administrators remove a photo that is not appropriate, but never choose one
+    remove_avatar = wtforms.BooleanField(lazy_gettext('Remove the photo'))
     save = wtforms.SubmitField(lazy_gettext('Save'))
 
 class DiskUsage:
@@ -308,7 +311,8 @@ class UserAdminController:
 
     @staticmethod
     def save_user(form: UserAdminForm, db_user: User):
-        """ Store the data of the valid form in the given user, and log the values that changed """
+        """ Store the data of the valid form in the given user, remove their photo if the form asks
+        for it, and log the values that changed """
         values = {
             'fullname': form.fullname.data.strip(),
             # In lowercase, as the import of users and single sign-on store them
@@ -320,7 +324,13 @@ class UserAdminController:
             if getattr(db_user, name) != value}
         for name, (_, value) in changes.items():
             setattr(db_user, name, value)
+        old_avatar = (User.set_avatar(db_user.username, None)[1] if form.remove_avatar.data
+            else None)
         db.session.commit()
+        if old_avatar:
+            delete_avatar(db_user.username, old_avatar)
+            # Whether the user had a photo, before and after, never its guid
+            changes['avatar'] = [True, False]
         if changes:
             log_event('user_update', { 'username': db_user.username, 'changes': changes })
         if form.status.data != db_user.status:

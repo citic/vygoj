@@ -129,6 +129,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_users.py`
 | Login and logout, limits of failed logins, suspended and deleted users, sessions that end when their user changes, the sessions of each user in their browsers (their devices, list, end, limit, activity, trust, end for lack of activity, which the status of the backends does not prevent, and the signal of activity of the pages), preferences with the change of the password, and the language of the interface.
 
+| `test_avatars.py`
+| The photos of the users: the avatars made from pictures of each format and mode, square, without metadata, and with their orientation; the pictures refused, broken, of other formats, or too big, also a small file with a huge picture; the photo chosen, replaced, and removed in the preferences, with its files, its event of the log, and its errors, which save nothing; who gets an avatar by its URL; the other sessions of the user; the photos in the pages of a section and of a student, and in the ones of the administrators, who remove them; and their deletion with the user.
+
 | `test_admin.py`
 | The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, the forms of single sign-on providers, and the Reports page with its tile.
 
@@ -327,6 +330,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_academic_units.py`
 | The pages of the academic units: adding and deleting them with its confirmation, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
+
+| `browser/test_avatars.py`
+| The photo of the user in the preferences: a photo larger than the requests that the server accepts, reduced before it is sent, dragged, moved with the arrow keys, and zoomed; the box that removes it; a file that is not a picture; the header; and the photos in the table of the page of a section, also with the students in the columns, and in the page of a student, in a phone and in a wide page.
 
 | `browser/test_page_behavior.py`
 | The login and logout, the end of another session of the user from the preferences, the trust of the computer of the session, the notice of a session that ended for lack of activity with the link to log in again, the search while typing of the users page, the filters of the contents of a course and of the lists of courses, the links between problems, pages, and their course, the videos, audio, images, and subtitles of a statement with files of a media server (the browser applies the CSP, and the test answers for the server), the answers to the questions of a page without leaving it, also in fields of numbers and texts, the matrices laid out as tables or lists by the width of the page, the confirmation before suspending a user, the progress of the course in the total row of its contents and after the title of their column, the form of a section (weeks, dates, numbers, methods of enrollment, the password, and the values remembered), the tabs of the page of a section in the URL (Settings and Assessment), the enrollment with a password, and the Repositories section.

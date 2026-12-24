@@ -90,7 +90,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   tasks to their rows there (`#task=<component id>.<number>`), the grade of a component averages
   the best tasks that count of each student, with the others crossed out (`data-dropped`), or
   weighs the grades of the components of the scheme that breaks it down (`gradeOf()`), and the
-  names of the students are links to the same tab of their pages, after an icon in the table of the
+  names of the students are links to the same tab of their pages, after their avatars, if some
+  student has one (`avatarOf()`, an icon for the others), and after an icon in the table of the
   exercises if they have extensions of the deadlines (`extended`) (see "Page of a section" and
   "Review of a student" in `design/readme.adoc`).
   `student-tabs.js` has the tabs of the page of a student (`section_student.html`): it selects the
@@ -157,6 +158,12 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of Exercises are the materials that Return to the course scrolls to), with `selectPanel()` of
   `<tab-control>`, as `section-page.js` does, and shows the dates of the tasks of Others in the time
   zone of the browser.
+- `js/user/avatar-editor.js`: `AvatarEditor`, the photo of the user in their preferences
+  (`user.html`): it shows the chosen file in a canvas, where the user drags it, moves it with the
+  arrow keys, and zooms it, and puts that square, reduced, in the place of the file when the form
+  is sent (`formdata` event), so the original photo never leaves the computer (see "Avatars" in
+  `design/readme.adoc`). The avatars are shown with the `avatar` class of `site.css`, whose size
+  is the `--avatar-size` of their place.
 - `js/course/contents-table.js`: `ContentsTable`, the table of the contents of a course
   (`templates/contents_macros.html`), in the course page and in the Exercises tab of the page of a
   student (`section/student-exercises.js`). It shows the progress of the course in the total row and
@@ -247,7 +254,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `base.html` loads in every page with one subset of the icons that the site uses: two subsets in
   a page would hide the icons of each other, so pages do not load their own. Add new icons to
   its `icon_names`, in alphabetical order. The user link of the header shows the full name of
-  the user (or their username), and their highest role (`data-role`) with its icon and color.
+  the user (or their username), and their photo or the icon of their highest role (`data-role`),
+  with its color.
 - `initial/`: default code of each language (`solution.c`, `Solution.java`...). The server reads
   it (`ProblemLoader.default_code()`) and sends it in the `initial_code_for` of problems without
   initial code for an enabled language. `initial_code_for` has the files of each language,

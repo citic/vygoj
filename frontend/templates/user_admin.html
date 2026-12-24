@@ -20,6 +20,14 @@
             {{ macros.form_field(it.form.fullname) }}
             {{ macros.form_field(it.form.email, _('Optional. Single sign-on links the accounts of providers with this email to this user.')) }}
           </fieldset>
+          {#- The photo of the user, which administrators remove if it is not appropriate #}
+{%- if it.edited_user.avatar_guid %}
+          <fieldset class="photo">
+            <legend>{{ _('Photo') }}</legend>
+            {{ macros.avatar(it.edited_user.avatar_guid, 'large') }}
+            <label class="remove">{{ it.form.remove_avatar() }} {{ it.form.remove_avatar.label.text }}</label>
+          </fieldset>
+{%- endif %}
           <fieldset class="roles">
             <legend>{{ it.form.roles.label.text }}</legend>
             <ul>

@@ -40,6 +40,8 @@ NICENESS = 19
 USERS_FOLDER = 'user'
 JOBS_FOLDER = 'jobs'
 CACHE_FOLDER = 'cache'
+# Folder of the avatar of each user, in their folder (avatars.py)
+AVATAR_FOLDER = 'avatar'
 # A commit given by the client, as the full hash of git
 COMMIT_PATTERN = re.compile(r'[0-9a-f]{40}')
 # Value of a ref that does not exist yet, for update-ref
