@@ -26,7 +26,7 @@ def test_confirm_the_dates_of_a_section(page: Page, professor, student, course_r
     page.goto(f'/section/{section_id}#settings')
     def save_start_date():
         page.fill('#start_date', '2090-03-20')
-        page.fill('#new_password', 'loops')
+        page.fill('#password', 'loops')
         page.click('#section_form input[type="submit"]')
         expect(page.locator('.section_dates .date_changes tbody tr')).to_have_count(2)
     save_start_date()
@@ -40,4 +40,4 @@ def test_confirm_the_dates_of_a_section(page: Page, professor, student, course_r
     with app.app_context():
         section = db.session.get(CourseSection, section_id)
         assert section.start_date == datetime.date(2090, 3, 20)
-        assert section.check_password('loops')
+        assert section.password == 'loops'

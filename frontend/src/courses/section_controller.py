@@ -53,6 +53,8 @@ MAX_NUMBERS = 20
 NUMBER_PATTERN = r'\s*[0-9]{1,3}\s*'
 # Code of the campus: up to 2 digits (MIN_CAMPUS_CODE to MAX_CAMPUS_CODE), or empty for 00
 CAMPUS_CODE_PATTERN = r'\s*[0-9]{0,2}\s*'
+# Headers of the pages with the password of a section: the browser does not keep them in its disk
+NO_STORE = { 'Cache-Control': 'no-store' }
 
 class SectionNumbersField(wtforms.StringField):
     """ The numbers of the sections in a text field, with 3 digits, e.g. 001: a number field would
@@ -110,8 +112,9 @@ def padded_numbers(numbers: list) -> str:
 class SectionForm(flask_wtf.FlaskForm):
     """ The data of a section that its professor fills when they offer a course or edit the
     section. Sizes and ranges are the ones of the columns. The year and the campus code are
-    optional (0 without them). The password is never shown: it is stored as a hash, and an empty
-    field keeps the stored one """
+    optional (0 without them). The form has the stored password, which its professor sees and
+    changes, and an empty field removes it, so the pages with the form are not stored (NO_STORE)
+    """
     duration = wtforms.SelectField(lazy_gettext('Duration'),
         validators=[validators.InputRequired()], default='semester',
         choices=choices(DURATIONS.items()))
@@ -148,9 +151,11 @@ class SectionForm(flask_wtf.FlaskForm):
         validators=[validators.InputRequired()], default='regular',
         choices=choices((value, names[1]) for value, names in MODALITIES.items()))
     self_enroll = wtforms.BooleanField(lazy_gettext('Self-enrollment'), default=True)
-    new_password = wtforms.PasswordField(lazy_gettext('Enrollment password'),
-        validators=[validators.Length(max=MAX_PASSWORD_LENGTH)])
-    remove_password = wtforms.BooleanField(lazy_gettext('Remove the password'))
+    # The database does not store null characters in texts
+    password = wtforms.PasswordField(lazy_gettext('Enrollment password'),
+        validators=[validators.Length(max=MAX_PASSWORD_LENGTH), validators.Regexp(r'[^\0]*\Z',
+            message=lazy_gettext('The enrollment password is not valid.'))],
+        widget=wtforms.widgets.PasswordInput(hide_value=False))
     manual_enroll = wtforms.BooleanField(lazy_gettext('Manual enrollment by the professor'))
     cost = wtforms.DecimalField(lazy_gettext('Cost'), places=2, default=0,
         validators=[validators.InputRequired(), validators.NumberRange(0, MAX_COST)])
@@ -260,8 +265,8 @@ class SectionForm(flask_wtf.FlaskForm):
             for value in flask.request.form.getlist(field.name)]
 
     def store_in(self, section: CourseSection, number: int):
-        """ Copy the valid fields to the section, with the given number, and its password if the
-        professor typed one or removed it. A locked form keeps the code of the section """
+        """ Copy the valid fields to the section, with the given number, and its password, none if
+        the field is empty. A locked form keeps the code of the section """
         values = { name: getattr(self, name).data for name in SECTION_FIELDS }
         values.update(year=self.year.data or NO_YEAR, campus_code=self.campus_code.code(),
             number=number)
@@ -272,10 +277,7 @@ class SectionForm(flask_wtf.FlaskForm):
             section.weeks = None
         # A request without this field (not sent by browsers) leaves it empty
         section.campus = (section.campus or '').strip()
-        if self.new_password.data:
-            section.set_password(self.new_password.data)
-        elif self.remove_password.data:
-            section.set_password(None)
+        section.password = self.password.data or None
 
 def update_changes(section: CourseSection) -> tuple:
     """ Return the changes of the last version of the course of the section that its professor
@@ -288,20 +290,21 @@ def update_changes(section: CourseSection) -> tuple:
         if old_course and new_course else None)
     return section_changes(section), dates
 
-def edit_changes(old_values: dict, section: CourseSection, form: SectionForm) -> dict:
+def edit_changes(old_values: dict, old_password: str | None, section: CourseSection) -> dict:
     """ Return what the form changed in the section, stored already, from its old values
-    (CourseSection.values()), for the activity log, as {field: [old, new]} """
+    (CourseSection.values()) and password, for the activity log, as {field: [old, new]}. The
+    password tells only whether it had one and has one, also when another one replaced it """
     new_values = section.values()
     changes = { name: [old, new_values[name]]
         for name, old in old_values.items() if old != new_values[name] }
-    if form.new_password.data:
-        changes['password'] = [old_values['password'], True]
+    if section.password != old_password:
+        changes['password'] = [old_values['password'], new_values['password']]
     return changes
 
 def confirm_dates(section: CourseSection, form: SectionForm, changes: PeriodChanges):
     """ Return the page that asks the professor to confirm the form of the section, with the dates
     of its contents that it changes for its students. It has the form in hidden fields, also the
-    password of the section if the professor typed one, so the browser does not store the page """
+    password of the section, so the browser does not store the page """
     return flask.render_template('section_dates.html', it={
         'title': gettext('Dates of section %(number)s', number=section.padded_number()),
         'user': flask.session.get('user'),
@@ -313,7 +316,7 @@ def confirm_dates(section: CourseSection, form: SectionForm, changes: PeriodChan
                 'text': section.course.name },
             { 'href': flask.url_for('get_section', section_id=section.id),
                 'text': section_code(section) }],
-    }), 200, { 'Cache-Control': 'no-store' }
+    }), 200, NO_STORE
 
 class SectionController:
     """ Routes of the sections: offer a course in a new section, show and edit a section and its
@@ -386,10 +389,10 @@ class SectionController:
                 form.unit_id.data) if flask.request.form.get('confirm') != '1' else None)
             if dates is not None:
                 return confirm_dates(section, form, dates)
-            old_values = section.values()
+            old_values, old_password = section.values(), section.password
             form.store_in(section, form.number.numbers()[0])
             if SectionController.save(form):
-                changes = edit_changes(old_values, section, form)
+                changes = edit_changes(old_values, old_password, section)
                 if changes:
                     log_event('section_edit', { 'section_id': section.id, 'changes': changes },
                         course=section.course.name, section_code=section_code(section))
@@ -714,7 +717,8 @@ class SectionController:
         progress of its students in its exercises, in its concepts, and in its other tasks, the
         form of the section (Settings), and the form of its assessment schemes (Assessment, the
         given one, or else a new one), each one in a tab. The given tab (settings or assessment)
-        is selected after the professor sent its form, e.g. with errors """
+        is selected after the professor sent its form, e.g. with errors. The form has the password
+        of the section, whatever the tab, so the browser does not store the page """
         if section is None:
             title = gettext('Offer %(name)s in a new section', name=repo_course.name)
         else:
@@ -757,4 +761,4 @@ class SectionController:
             # instead, e.g. #settings from the Edit icon of the home page
             'selected_tab': tab or 'exercises',
             'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
-        })
+        }), 200, NO_STORE

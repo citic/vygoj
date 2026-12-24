@@ -90,7 +90,7 @@ def changed_dates(page) -> dict:
 def test_dates_are_confirmed_first(client, section_id, start, log_events):
     """ The new dates of a section with progress are stored when its professor confirms them, with
     the other fields that they changed, also the password, in a page that no cache keeps """
-    page = save(client, section_id, start + WEEK, new_password='<secret> 1', manual_enroll='y')
+    page = save(client, section_id, start + WEEK, password='<secret> 1', manual_enroll='y')
     assert page.status_code == 200 and page.headers['Cache-Control'] == 'no-store'
     assert stored(section_id).start_date == start and not log_events('section_edit')
     # The unit closes on Saturday, and its problem echo on Wednesday
@@ -99,12 +99,12 @@ def test_dates_are_confirmed_first(client, section_id, start, log_events):
         '1.2 Echo': [wednesday, wednesday + WEEK] }
     assert not warnings(page)
     fields = hidden_fields(page)
-    assert fields['new_password'] == '<secret> 1' and fields['confirm'] == '1'
-    # Only the fields that the form sent, e.g. without remove_password
+    assert fields['password'] == '<secret> 1' and fields['confirm'] == '1'
+    # Only the fields that the form sent
     assert set(fields) == { *SECTION, 'confirm', 'manual_enroll' } - { 'save' }
     assert client.post(f'/section/{section_id}', data=fields).status_code == 302
     section = stored(section_id)
-    assert section.start_date == start + WEEK and section.check_password('<secret> 1')
+    assert section.start_date == start + WEEK and section.password == '<secret> 1'
     assert [event['data']['changes'] for event in log_events('section_edit')] == [{
         'start_date': [start.isoformat(), (start + WEEK).isoformat()],
         'campus': ['', 'Sede Rodrigo Facio'], 'manual_enroll': [False, True],

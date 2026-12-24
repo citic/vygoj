@@ -88,7 +88,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     courses would take gigabytes.
   - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
     duration, weeks, optional year, term, dates, the academic unit that offers it (`unit_id`),
-    campus and its code, number, modality, enrollment methods and password hash, cost, the commit
+    campus and its code, number, modality, enrollment methods and password, cost, the commit
     that it shows, and its assessment scheme, a new one with the defaults for each new section),
     `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
     solutions of its students, `with_section()`, the URL of a course, problem, or page that keeps
@@ -830,11 +830,13 @@ to the general rules in the root `CLAUDE.md`:
 - The "Security" section of `design/readme.adoc` explains these controls; update it when they
   change.
 - Keep `SESSION_COOKIE_SECURE` and `SESSION_COOKIE_HTTPONLY`. Store only minimal data in the
-  session. Hash passwords; never log or display them.
+  session. Hash the passwords of users; never log or display them. The only exception is the
+  enrollment password of a section, which a class shares: it is stored as it is, and only the pages
+  of the section for its professor show it (#240), but it is never logged either.
 - The data that the pages keep in the browser never reaches another user of it: end sessions with
   `end_session()` of `users.py` (`Clear-Site-Data`), keep the work of users only as encrypted
-  drafts, and send pages with secrets (`data-draft-key`) with `Cache-Control: no-store` (see "Data
-  in the browser" in `design/readme.adoc`).
+  drafts, and send pages with secrets (`data-draft-key`, the password of a section) with
+  `Cache-Control: no-store` (see "Data in the browser" in `design/readme.adoc`).
 - Limits per client (e.g. `LoginAttempt` in `users.py`) are stored in the database, because
   gunicorn workers do not share memory. Get the client address from `flask.request.remote_addr`,
   which `ProxyFix` corrects behind a reverse proxy (`TRUSTED_PROXIES` in `config.py`); never read

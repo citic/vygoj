@@ -64,20 +64,17 @@
             <legend>{{ _('Enrollment') }}</legend>
             <p class="check">{{ it.form.self_enroll() }} {{ it.form.self_enroll.label }}</p>
             {#- The password with two icon buttons of section.js: show or hide it, and copy it. The
-                stored password is never shown, only the one that the professor types #}
-            {{ it.form.new_password.label }}
+                field has the stored password, which the professor changes, or removes by emptying it #}
+            {{ it.form.password.label }}
             <p class="password_field">
-              {{ it.form.new_password(maxlength=256, autocomplete='new-password', **{'aria-describedby': 'new_password_hint', 'aria-invalid': 'true' if it.form.new_password.errors else false}) }}
+              {{ it.form.password(maxlength=256, autocomplete='new-password', **{'aria-describedby': 'password_hint', 'aria-invalid': 'true' if it.form.password.errors else false}) }}
               <button type="button" class="show_password button neutral small symbol material-symbols-outlined" title="{{ _('Show the password') }}" aria-label="{{ _('Show the password') }}" aria-pressed="false" data-show="{{ _('Show the password') }}" data-hide="{{ _('Hide the password') }}" hidden>visibility</button>
               <button type="button" class="copy_password button neutral small symbol material-symbols-outlined" title="{{ _('Copy the password') }}" aria-label="{{ _('Copy the password') }}" data-done="{{ _('Copied') }}" hidden>content_copy</button>
             </p>
-            <small class="hint" id="new_password_hint">{{ _('Optional. Students type it to enroll; without it, any user may enroll.') }}{% if it.section and it.section.password_hash %} {{ _('Leave it empty to keep the current one.') }}{% endif %}</small>
-{%- for error in it.form.new_password.errors %}
+            <small class="hint" id="password_hint">{{ _('Optional. Students type it to enroll; without it, any user may enroll. The server stores it as you write it, so do not use a personal password.') }}</small>
+{%- for error in it.form.password.errors %}
             <small class="field_error">{{ error }}</small>
 {%- endfor %}
-{%- if it.section and it.section.password_hash %}
-            <p class="check">{{ it.form.remove_password() }} {{ it.form.remove_password.label }}</p>
-{%- endif %}
             <p class="check">{{ it.form.manual_enroll() }} {{ it.form.manual_enroll.label }}</p>
             <small class="hint">{{ _('The professor will provide the emails of the students later, in a form or a CSV or TSV file.') }}</small>
 {%- for error in it.form.manual_enroll.errors %}

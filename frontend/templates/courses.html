@@ -98,7 +98,7 @@
 {%- set section = row.section %}
                               <form class="enroll" method="post" action="{{ url_for('enroll_section', section_id=section.id) }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-{%- if section.password_hash and section.has_started() %}
+{%- if section.password and section.has_started() %}
                                 {#- courses.js hides it until the user presses Enroll the first time #}
                                 <input type="password" class="password" name="password" maxlength="256" required autocomplete="off" placeholder="{{ _('Password') }}" aria-label="{{ _('Enrollment password') }}">
 {%- endif %}

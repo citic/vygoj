@@ -1737,9 +1737,6 @@ msgstr "Último día"
 msgid "Layout"
 msgstr "Distribución"
 
-msgid "Leave it empty to keep the current one."
-msgstr "Déjela vacía para conservar la actual."
-
 msgid "Leave the form? The changes will be lost."
 msgstr "¿Salir del formulario? Se perderán los cambios."
 
@@ -2185,10 +2182,13 @@ msgstr ""
 "Opcional. El inicio de sesión único vincula a este usuario las cuentas de"
 " proveedores con este correo."
 
-msgid "Optional. Students type it to enroll; without it, any user may enroll."
+msgid ""
+"Optional. Students type it to enroll; without it, any user may enroll. "
+"The server stores it as you write it, so do not use a personal password."
 msgstr ""
 "Opcional. Los estudiantes la escriben para inscribirse; sin ella, "
-"cualquier usuario se puede inscribir."
+"cualquier usuario se puede inscribir. El servidor la guarda tal como la "
+"escribe, así que no use una contraseña personal."
 
 msgid ""
 "Optional. The unit that offers the section, or its institution, whose "
@@ -2470,9 +2470,6 @@ msgstr "Quitar el criterio"
 
 msgid "Remove the level"
 msgstr "Quitar el nivel"
-
-msgid "Remove the password"
-msgstr "Quitar la contraseña"
 
 msgid "Remove the rubric"
 msgstr "Quitar la rúbrica"

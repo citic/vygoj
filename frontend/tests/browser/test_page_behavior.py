@@ -683,6 +683,34 @@ def test_section_page_from_the_home_page(page: Page, professor, student, make_us
     page.reload()
     expect(page.locator('#assessment_form')).to_be_visible()
 
+def test_password_of_a_section(page: Page, professor, course_repo):
+    """ The Settings of a section have its password as dots, which a button shows. Cancel asks
+    before it loses a new password, and an empty field removes the password when it is saved """
+    assert course_repo
+    section_id = support.add_section(app, password='loops')
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}#settings')
+    password = page.locator('#password')
+    expect(password).to_have_value('loops')
+    expect(password).to_have_attribute('type', 'password')
+    expect(page.locator('.copy_password')).to_be_enabled()
+    page.click('.show_password')
+    expect(password).to_have_attribute('type', 'text')
+    password.fill('')
+    expect(page.locator('.copy_password')).to_be_disabled()
+    questions = []
+    def dismiss(dialog):
+        questions.append(dialog.message)
+        dialog.dismiss()
+    page.once('dialog', dismiss)
+    page.click('#section_form .cancel')
+    assert len(questions) == 1
+    expect(password).to_have_value('')
+    page.click('#section_form input[type="submit"]')
+    page.wait_for_url('**/#taught_courses')
+    with app.app_context():
+        assert db.session.get(CourseSection, section_id).password is None
+
 def test_progress_of_the_students_of_a_section(page: Page, professor, student, make_user,
         course_repo):
     """ The table of the progress of a section has the contents in the rows, which are more than
@@ -886,10 +914,7 @@ def test_enroll_with_password(page: Page, student, course_repo):
     """ The password of a section shows when the student presses Enroll the first time, and the
     second time enrolls them """
     assert course_repo
-    with app.app_context():
-        section = db.session.get(CourseSection, support.add_section(app))
-        section.set_password('the password')
-        db.session.commit()
+    support.add_section(app, password='the password')
     log_in(page, student)
     page.goto('/')
     form = page.locator('#available_courses form.enroll')

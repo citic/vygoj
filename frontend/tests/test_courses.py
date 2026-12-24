@@ -438,7 +438,7 @@ SECTION = { 'duration': 'semester', 'weeks': '16', 'year': '2026', 'term': 'II',
     'start_date': '2026-08-10', 'end_date': '2026-11-28', 'archive_date': '2027-03-01',
     'unit_id': '', 'campus': ' Sede Rodrigo Facio ',
     'campus_code': '11', 'number': '1', 'modality': 'regular', 'self_enroll': 'y',
-    'new_password': '', 'cost': '0', 'currency': 'USD', 'save': 'Save' }
+    'password': '', 'cost': '0', 'currency': 'USD', 'save': 'Save' }
 
 def offer(client, **fields):
     """ Send the form of a new section of the sample course """
@@ -456,12 +456,13 @@ def test_offer_sections(teaching, course_repo, log_events):
     the last pull, which the clone keeps """
     assert teaching.get('/course/CI0112/section/new').status_code == 200
     unit_id = support.add_unit(app, 'Universidad de Costa Rica')
-    response = offer(teaching, number=' 1 3  005 ', new_password='secret', unit_id=unit_id)
+    response = offer(teaching, number=' 1 3  005 ', password='secret', unit_id=unit_id)
     assert response.status_code == 302
     rows = sections()
     assert [section.number for section in rows] == [1, 3, 5]
     assert all(section.commit == course_repo.head() and section.unit_id == unit_id
-        and section.campus == 'Sede Rodrigo Facio' and section.password_hash for section in rows)
+        and section.campus == 'Sede Rodrigo Facio' and section.password == 'secret'
+        for section in rows)
     events = log_events('section_create')
     assert [event['section_code'] for event in events] == ['2026b11001', '2026b11003',
         '2026b11005']
@@ -478,7 +479,7 @@ def test_offer_sections(teaching, course_repo, log_events):
     { 'campus_code': '100' }, { 'campus_code': 'ab' }, { 'campus_code': '-1' },
     { 'cost': '-1' }, { 'cost': '10000000000' }, { 'cost': 'free' }, { 'currency': 'BTC' },
     { 'modality': 'online' }, { 'unit_id': '1' }, { 'unit_id': 'x' }, { 'campus': 'x' * 65 },
-    { 'new_password': 'x' * 257 }])
+    { 'password': 'x' * 257 }, { 'password': 'a\0b' }])
 def test_invalid_sections(teaching, fields):
     """ Every field is checked in the server, and an invalid form offers no section """
     response = offer(teaching, **fields)
@@ -516,14 +517,36 @@ def test_edit_section(teaching, log_events):
     page = teaching.get(f'/section/{section_id}')
     assert page.status_code == 200 and '2026b11001' in page.text
     response = teaching.post(f'/section/{section_id}', data={ **SECTION, 'weeks': '18',
-        'number': '7', 'new_password': 'secret' })
+        'number': '7', 'password': 'secret' })
     assert response.status_code == 302
     section = sections()[0]
-    assert (section.weeks, section.number) == (18, 7) and section.password_hash
+    assert (section.weeks, section.number, section.password) == (18, 7, 'secret')
     assert log_events('section_edit')[0]['data']['changes'] == { 'weeks': [16, 18],
         'number': [1, 7], 'password': [False, True] }
-    teaching.post(f'/section/{section_id}', data={ **SECTION, 'remove_password': 'y' })
-    assert sections()[0].password_hash is None
+
+def test_password_of_a_section(teaching, log_events):
+    """ The professor sees the password of a section in its form, in a page that the browser does
+    not store, changes it, and removes it by emptying the field. A request without the field keeps
+    it. The log tells only whether the section has a password """
+    offer(teaching, password='<first> ñ')
+    section_id = sections()[0].id
+    def send(**fields) -> str | None:
+        """ Save the form of the section, and return its password """
+        assert teaching.post(f'/section/{section_id}', data=fields).status_code == 302
+        return sections()[0].password
+    for path in (f'/section/{section_id}', '/course/CI0112/section/new'):
+        assert teaching.get(path).headers['Cache-Control'] == 'no-store'
+    page = teaching.get(f'/section/{section_id}').text
+    assert '<first>' not in page and 'value="<first> ñ"' in html.unescape(page)
+    without = { name: value for name, value in SECTION.items() if name != 'password' }
+    assert send(**without) == '<first> ñ'
+    assert send(**{ **SECTION, 'password': '<first> ñ' }) == '<first> ñ'
+    assert not log_events('section_edit')
+    assert send(**{ **SECTION, 'password': 'second' }) == 'second'
+    assert send(**SECTION) is None
+    assert [event['data']['changes'] for event in log_events('section_edit')] == [
+        { 'password': [True, True] }, { 'password': [True, False] }]
+    assert 'first' not in str(log_events()) and 'second' not in str(log_events())
 
 def test_sections_with_students_keep_their_code(teaching, student):
     """ While a section has students, its year, term, campus code, and number never change,
@@ -901,35 +924,26 @@ def test_enroll(studying, student, log_events):
     assert studying.get('/course/CI0112').status_code == 200
 
 def test_enroll_with_password(studying, student, log_events):
-    """ Sections with a password need it, and wrong passwords are limited as logins """
-    with app.app_context():
-        section = CourseSection(course_id=repo_course().id, duration='semester', weeks=16,
-            year=2026, term='II', number=1, modality='regular', currency='USD',
-            commit=repo_course().commit)
-        section.set_password('the password')
-        db.session.add(section)
-        db.session.commit()
-        section_id = section.id
+    """ Sections with a password need it, and wrong passwords are limited as logins. The pages of
+    the students never have it """
+    section_id = support.add_section(app, password='la contraseña')
+    page = html.unescape(studying.get('/').text)
+    assert f'/section/{section_id}/enroll' in page and 'la contraseña' not in page
+    assert studying.get(f'/section/{section_id}').status_code == 403
     enroll(studying, section_id)
     # A failed enrollment goes back to the list of the available courses
-    assert enroll(studying, section_id, 'wrong').location.endswith('/#available_courses')
+    assert enroll(studying, section_id, 'dueño').location.endswith('/#available_courses')
     enroll(studying, section_id, 'x' * 100000)
     assert enrollments() == []
     assert len(log_events('course_enroll_failed')) == 3
-    enroll(studying, section_id, 'the password')
+    enroll(studying, section_id, 'la contraseña')
     assert enrollments() == [(student.id, section_id)]
     with app.app_context():
         assert db.session.scalar(db.select(db.func.count()).select_from(LoginAttempt)) == 0
 
 def test_enroll_limits(studying, student, log_events):
     """ After 5 wrong passwords, the right one is rejected too for a while """
-    with app.app_context():
-        section = CourseSection(course_id=repo_course().id, duration='semester', weeks=16,
-            year=2026, number=1, modality='regular', currency='USD', commit=repo_course().commit)
-        section.set_password('the password')
-        db.session.add(section)
-        db.session.commit()
-        section_id = section.id
+    section_id = support.add_section(app, password='the password')
     for _ in range(5):
         enroll(studying, section_id, 'wrong')
     enroll(studying, section_id, 'the password')

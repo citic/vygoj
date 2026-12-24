@@ -9,7 +9,7 @@ import { LessonCalendar, addDays } from './lesson-calendar.js';
 // Key of localStorage with the values of the last section saved in this browser
 const STORAGE_KEY = 'section:values';
 // Fields that are never remembered: the token of the form and the password of the section
-const NOT_REMEMBERED = ['csrf_token', 'new_password', 'remove_password'];
+const NOT_REMEMBERED = ['csrf_token', 'password'];
 // Largest number of a section
 const MAX_NUMBER = 999;
 // Milliseconds that the copy button of the password says that it was copied
@@ -118,7 +118,7 @@ class SectionFormManager {
   // The buttons of the password work only with scripts, so they are shown here. Copy is enabled
   // while the field has a password
   setupPassword() {
-    this.password = this.form.elements.new_password;
+    this.password = this.form.elements.password;
     this.showButton = this.form.querySelector('.show_password');
     this.copyButton = this.form.querySelector('.copy_password');
     this.showButton.hidden = false;
@@ -186,8 +186,11 @@ class SectionFormManager {
     this.form.addEventListener('submit', () => this.rememberValues());
     const cancel = this.form.querySelector('.cancel');
     cancel.addEventListener('click', (event) => {
+      // The password is not a remembered value, so it is compared with the one of the page
+      const changed = this.currentValues() !== this.initialValues
+        || this.password.value !== this.password.defaultValue;
       // eslint-disable-next-line no-alert -- a native dialog is enough to confirm leaving a form
-      if (this.currentValues() !== this.initialValues && !window.confirm(cancel.dataset.confirm)) {
+      if (changed && !window.confirm(cancel.dataset.confirm)) {
         event.preventDefault();
       }
     });

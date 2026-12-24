@@ -13,10 +13,10 @@ have not passed, and users enroll in them from their start date """
 
 import collections
 import datetime
+import hmac
 
 from flask_babel import lazy_gettext
 from sqlalchemy.exc import IntegrityError
-from werkzeug.security import check_password_hash, generate_password_hash
 
 from db import db, is_id
 from courses.assessment_scheme import AssessmentScheme
@@ -119,8 +119,10 @@ class CourseSection(db.Model):
     # Methods of enrollment, which do not exclude each other: students enroll themselves, with
     # the password if it has one, or the professor enrolls them
     self_enroll = db.Column(db.Boolean, nullable=False, default=True)
-    # Hash of the password of self-enrollment, or None for a section without password
-    password_hash = db.Column(db.String(256))
+    # Password of self-enrollment, or None for a section without password. It is not a hash, as the
+    # ones of the users, because a whole class shares it, and its professor sees it in the form of
+    # the section (#240)
+    password = db.Column(db.String(256))
     manual_enroll = db.Column(db.Boolean, nullable=False, default=False)
     # Cost in the currency, 0 if free. Payments are not implemented yet
     cost = db.Column(db.Numeric(12, 2), nullable=False, default=0)
@@ -251,14 +253,11 @@ class CourseSection(db.Model):
         Rodrigo Facio' """
         return ', '.join(part for part in (self.unit and self.unit.label(), self.campus) if part)
 
-    def set_password(self, password: str | None):
-        """ Store the hash of the password of self-enrollment, or remove it if None or empty """
-        self.password_hash = generate_password_hash(password) if password else None
-
     def check_password(self, password: str) -> bool:
-        """ True if the section has no password, or the given one is its password """
-        return (self.password_hash is None
-            or check_password_hash(self.password_hash, password or ''))
+        """ True if the section has no password, or the given one is its password. They are compared
+        in constant time, as bytes, since compare_digest() refuses texts that are not ASCII """
+        return (self.password is None
+            or hmac.compare_digest(self.password.encode(), (password or '').encode()))
 
     def enroll(self, user_id: int) -> bool:
         """ Enroll the user in the section. Return False if they were enrolled in a section of its
@@ -285,12 +284,12 @@ class CourseSection(db.Model):
 
     def values(self) -> dict:
         """ Return the fields of the section that the professor fills in its form, for the
-        activity log, with dates as text, and whether it has a password instead of its hash """
+        activity log, with dates as text, and whether it has a password, never the password """
         values = { name: getattr(self, name) for name in SECTION_FIELDS }
         values.update({ name: value.isoformat() for name, value in values.items()
             if isinstance(value, datetime.date) })
         values['cost'] = str(self.cost)
-        values['password'] = self.password_hash is not None
+        values['password'] = self.password is not None
         return values
 
 def hides_drafts(code: str) -> bool:
