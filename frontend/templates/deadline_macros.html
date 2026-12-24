@@ -7,7 +7,7 @@
     administrators who chose a section #}
 {%- macro finish(dates) %}
 {%- if dates and dates.finish %}<span class="finish">{{ macros.shown_time(dates.finish, compact=true) }}</span>{% endif %}
-{%- if it.plan and dates and dates.manual %}&nbsp;<span class="manual symbol material-symbols-outlined" role="img" title="{{ _('Deadline set by hand') }}" aria-label="{{ _('Deadline set by hand') }}">push_pin</span>{% endif -%}
+{%- if it.plan and dates and dates.manual %}&nbsp;<span class="manual symbol material-symbols-outlined" role="img" title="{{ _('Set by hand') }}" aria-label="{{ _('Set by hand') }}">push_pin</span>{% endif -%}
 {%- endmacro %}
 
 {#- When the material opens, until then, only in the material that sets it. Its time left has words of
@@ -17,10 +17,10 @@
 {%- endmacro %}
 
 {#- The deadline as the button that edits it, which adds one if the material has none. It has the
-    name of the material, and the automatic deadline of one set by hand, for
-    static/js/course/deadline-editor.js #}
+    name of the material, and the automatic deadline of one with dates by hand, and the one where it
+    goes back when the others shift back too, for static/js/course/deadline-editor.js #}
 {%- macro edit_button(item, dates) -%}
-<button type="button" class="edit_deadline" data-material="{{ item.name }}"{% if dates and dates.manual %} data-manual data-automatic="{{ dates.automatic or '' }}"{% endif %} title="{{ _('Change the deadline') if dates and dates.finish else _('Add a deadline') }}">
+<button type="button" class="edit_deadline" data-material="{{ item.name }}"{% if dates and dates.manual %} data-manual data-automatic="{{ dates.automatic or '' }}" data-restored="{{ dates.restored or '' }}"{% endif %} title="{{ _('Change the deadline') if dates and dates.finish else _('Add a deadline') }}">
 {%- if dates and dates.finish %}{{ finish(dates) }}{% else %}<span class="symbol material-symbols-outlined" aria-hidden="true">add</span>{% endif -%}
 </button>
 {%- endmacro %}

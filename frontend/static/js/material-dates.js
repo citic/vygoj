@@ -195,9 +195,9 @@ export function whenClosed(close) {
   }
 }
 
-// Writes the dates of an element of the page that the server has just sent
-export function setupMaterialDates(root = document) {
-  const times = [...root.querySelectorAll('time[data-seconds]')];
+// Writes the dates of the elements of the page that the server has just sent
+export function setupMaterialDates(roots = [document]) {
+  const times = roots.flatMap((root) => [...root.querySelectorAll('time[data-seconds]')]);
   if (times.length === 0) {
     return;
   }

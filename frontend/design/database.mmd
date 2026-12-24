@@ -148,7 +148,8 @@ erDiagram
         int id PK
         int section_id FK
         string material "section, problem, or page, unique in the section"
-        datetime deadline "last minute when it is open"
+        datetime start "when it opens, null if the professor did not shift it"
+        datetime deadline "last minute when it is open, null if only its start shifted"
     }
     enrollments {
         int id PK

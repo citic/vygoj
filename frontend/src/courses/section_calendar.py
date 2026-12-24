@@ -58,6 +58,17 @@ def time_zone() -> datetime.tzinfo | None:
     name = app.config['TIME_ZONE']
     return zoneinfo.ZoneInfo(name) if name else None
 
+def in_time_zone(moment: datetime.datetime) -> datetime.datetime:
+    """ Return the date and time without time zone as one in the time zone of the sections """
+    zone = time_zone()
+    return moment.replace(tzinfo=zone) if zone else moment.astimezone()
+
+def add_days(moment: datetime.datetime, days: int) -> datetime.datetime:
+    """ Return the same time of the day some days after the moment, or before it if they are
+    negative, in the time zone of the sections, also when its clocks change between both """
+    return in_time_zone(moment.astimezone(time_zone()).replace(tzinfo=None)
+        + datetime.timedelta(days=days))
+
 def today() -> datetime.date:
     """ Return the current date in the time zone of the sections """
     return datetime.datetime.now(time_zone()).date()
@@ -235,7 +246,5 @@ class SectionCalendar:
         day = self.teaching_day(number)
         if day is None:
             return None
-        moment = datetime.datetime.combine(day + datetime.timedelta(days=days_after),
-            datetime.time.min)
-        zone = time_zone()
-        return moment.replace(tzinfo=zone) if zone else moment.astimezone()
+        return in_time_zone(datetime.datetime.combine(
+            day + datetime.timedelta(days=days_after), datetime.time.min))

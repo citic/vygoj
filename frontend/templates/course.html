@@ -63,8 +63,10 @@
               <input type="date" name="date" min="2000-01-01" max="2100-12-31" aria-label="{{ _('Date of the deadline') }}">
               <input type="time" name="time" aria-label="{{ _('Time of the deadline') }}">
               <button type="button" class="button small outline neutral automatic" title="{{ _('Restore the automatic deadline') }}" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">restart_alt</span> <span class="text"></span></button>
-              {#- Enter in the fields sends the form, which needs a button to do it with several #}
-              <button type="submit" hidden></button>
+              <label class="shift_others" title="{{ _('The contents that close after this one shift the same days, and open those days later or earlier too. The ones that closed stay.') }}"><input type="checkbox" name="shift"> {{ _('Shift the next deadlines') }}</label>
+              {#- Enter in the fields sends the form, which needs a button to do it with several. It
+                  shows only to shift other deadlines, with how many and how much #}
+              <button type="submit" class="button small confirm" hidden></button>
             </form>
           </template>
 {%- endmacro %}

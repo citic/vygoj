@@ -147,8 +147,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`data-date-size`), sets up
   the deadlines that the professor of a section changes by hand (`course/deadline-editor.js`,
   `DeadlineEditor`: the fields over the cell of a deadline, which save themselves when the focus
-  leaves them, and the cells that the server answers, the ones of the material, of the ones inside
-  it, and of the sections that contain it),
+  leaves them, the box that shifts the next deadlines, which saves only with its button
+  (`shiftDays()`, `shiftedCount()`, by the rules of `src/courses/deadline_shift.py`), and the cells
+  that the server answers, the ones of the material, of the ones inside it, of the sections that
+  contain it, and of the others that shifted),
   filters the contents by their titles and concepts, also with the links of the concepts and with
   the search of the URL (`?q=`), and selects the tab of the course page, Exercises, Concepts, or
   Others, by the fragment of the URL (`#concepts`, `#others`; the fragments of Exercises are the

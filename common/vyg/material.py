@@ -176,6 +176,11 @@ class Material(abstract): # pylint: disable=too-many-instance-attributes
             return self._finish
         return self._parent.get_finish() if self._parent else None
 
+    def get_own_start(self) -> int | str | None:
+        """ Returns the time unit of the course when the material opens that its entry sets, or
+        None if it takes the one of the material that contains it (get_start()) """
+        return self._start
+
     def get_own_finish(self) -> int | str | None:
         """ Returns the time unit of the course when the material closes that its entry sets, or
         None if it takes the one of the material that contains it (get_finish()) """

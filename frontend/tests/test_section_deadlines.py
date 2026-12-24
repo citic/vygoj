@@ -33,10 +33,11 @@ def fixture_calendar_settings(monkeypatch):
     monkeypatch.setitem(app.config, 'TIME_ZONE', 'America/Costa_Rica')
     monkeypatch.setitem(app.config, 'FIRST_WEEKDAY', 'sunday')
 
-def set_deadline(client, section_id: int, material, deadline):
-    """ Send the deadline by hand of the material in the section, as the course page does """
+def set_deadline(client, section_id: int, material, deadline, shift_days=0):
+    """ Send the deadline by hand of the material in the section, as the course page does, which may
+    shift the ones that follow it some days """
     return client.post_json(f'/section/{section_id}/deadline', { 'material': material,
-        'deadline': deadline })
+        'deadline': deadline, 'shift_days': shift_days })
 
 def stored() -> dict:
     """ Return the deadlines by hand of the database, as {material: UTC time in ISO 8601} """
@@ -52,22 +53,28 @@ def pins(response) -> int:
 
 def test_values_of_a_deadline():
     """ A change has the name of a material and a date and time with its time zone, in whole
-    minutes, or None to take the automatic one """
-    assert check_deadline({ 'material': 'sum', 'deadline': None }) == ('sum', None)
-    name, deadline = check_deadline({ 'material': '1.1_io',
-        'deadline': '2027-03-30T10:00:59.5-06:00' })
-    assert (name, deadline) == ('1.1_io', MORNING) and deadline.second == 0
+    minutes, or None to take the automatic one, and the days that the next ones shift """
+    assert check_deadline({ 'material': 'sum', 'deadline': None, 'shift_days': -366 }) == (
+        'sum', None, -366)
+    change = check_deadline({ 'material': '1.1_io', 'deadline': '2027-03-30T10:00:59.5-06:00',
+        'shift_days': 0 })
+    assert change == ('1.1_io', MORNING, 0) and change.deadline.second == 0
 
 @pytest.mark.parametrize('body', [None, [], 'sum', {}, { 'material': 'sum' }, { 'deadline': None },
-    { 'material': 'sum', 'deadline': None, 'other': 1 }, { 'material': 5, 'deadline': None },
-    { 'material': None, 'deadline': '2027-03-30T10:00+00:00' }] + [
-    { 'material': 'sum', 'deadline': deadline } for deadline in ('', 'tomorrow', 5, True, [],
+    { 'material': 'sum', 'deadline': None }, { 'material': 'sum', 'shift_days': 1 },
+    { 'material': 'sum', 'deadline': None, 'shift_days': 0, 'other': 1 },
+    { 'material': 5, 'deadline': None, 'shift_days': 0 },
+    { 'material': None, 'deadline': '2027-03-30T10:00+00:00', 'shift_days': 0 }] + [
+    { 'material': 'sum', 'deadline': '2027-03-30T10:00+00:00', 'shift_days': days }
+        for days in (None, '7', 1.5, True, [], 367, -367, 10 ** 30)] + [
+    { 'material': 'sum', 'deadline': deadline, 'shift_days': 0 } for deadline in ('', 'tomorrow',
+        5, True, [],
         '2027-03-30T10:00', '2027-03-30', '2027-02-30T10:00+00:00', '1999-12-31T10:00+00:00',
         '2101-01-01T10:00+00:00', '0001-01-01T00:00+14:00', '9999-12-31T23:59-12:00',
         f'2027-03-30T10:00:00.{"0" * 40}+00:00')])
 def test_invalid_values_of_a_deadline(body):
     """ Other values are not valid, also a date without time zone or out of the years of the
-    sections """
+    sections, or too many days """
     with pytest.raises(ValueError):
         check_deadline(body)
 

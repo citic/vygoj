@@ -11,6 +11,7 @@ import pytest
 import conftest
 import support
 from test_material_dates import DATES, commit_dates
+from test_section_deadlines import set_deadline
 from courses import calendar_changes
 from courses.section_calendar import WEEK, today, week_start
 from db import db
@@ -231,3 +232,19 @@ def test_dates_of_the_students(manager, dated_section, professor):
             yearly=yearly))
         db.session.commit()
     assert last_date() - before == WEEK
+
+def test_lessons_in_a_break(manager, dated_section, professor):
+    """ A section that has lessons in a break of its institution, e.g. after an emergency, shifts
+    its dates to the days that it skipped: the calendar gives only the automatic dates """
+    def dates() -> list:
+        page = manager.get(f'/course/CI0112?section={dated_section["id"]}').text
+        return [datetime.datetime.fromisoformat(date)
+            for date in re.findall(r'<time datetime="?([^" >]*)', page)]
+    manager.post(CALENDAR, data={ **fields(dated_section['break']), 'confirm': '1' })
+    manager.login(professor)
+    skipped = dates()
+    # The unit has the latest date, and its problems close with it or before
+    finish = max(skipped) - WEEK
+    answer = set_deadline(manager, dated_section['id'], 'intro', finish.isoformat(), -7)
+    assert answer.status_code == 200
+    assert dates() == [date - WEEK for date in skipped]

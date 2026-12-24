@@ -1,7 +1,9 @@
 """ The deadlines that the professor of a section sets by hand in the contents of the course
 (static/js/course/deadline-editor.js, #214) in a browser: their fields over the cell, which save
-themselves, the errors of the saves, and their dates in the time zone of the browser """
+themselves, the errors of the saves, their dates in the time zone of the browser, and the shift of
+the next deadlines (#235) """
 import datetime
+import json
 import re
 
 import pytest
@@ -10,8 +12,9 @@ from playwright.sync_api import Page, expect
 import conftest
 import support
 from browser.helpers import log_in, wait_for
-from test_material_dates import DATES, PAST, commit_dates
+from test_material_dates import DATES, PAST, catalog, commit_dates
 from test_section_deadlines import stored
+from courses.section_deadline import SectionDeadline
 
 app = conftest.app
 
@@ -241,6 +244,8 @@ def test_deadlines_of_a_section_without_dates(page: Page, professor, course_repo
     expect(table).to_have_attribute('data-dates', 'section')
     tomorrow = datetime.date.today() + datetime.timedelta(days=1)
     edit(page, 'sum', tomorrow.isoformat())
+    # There are no days to shift others from no deadline
+    expect(page.locator('.deadline_editor .shift_others')).to_be_hidden()
     page.keyboard.press('Enter')
     expect(page.locator('td.deadline[data-state="soon"]')).to_have_count(1)
     expect(shown_date(page, 'sum')).to_have_attribute('title', re.compile('in .*hours'))
@@ -255,3 +260,107 @@ def test_deadlines_of_a_section_without_dates(page: Page, professor, course_repo
     page.keyboard.press('Enter')
     expect(left).to_have_text(re.compile(r'^1[01]d( \d+h)? left$'))
     expect(left).to_be_visible()
+
+# Shift of the next deadlines ----------------------------------------------------------------------
+
+@pytest.fixture(name='weeks')
+def fixture_weeks(page: Page, professor, course_repo) -> int:
+    """ The contents of a course whose units close in three weeks, open for its professor. Return
+    the id of the section """
+    entries = catalog()
+    unit = entries['progra1']['contents'][0]
+    first, second, third, page_entry = unit['contents']
+    unit.update(contents=[first, page_entry], finish=4)
+    entries['progra1']['contents'] += [
+        { 'type': 'section', 'folder': name, 'name': name, 'finish': week, 'contents': [entry] }
+        for name, week, entry in (('loops', 5, second), ('arrays', 6, third))]
+    course_repo.commit({ 'vygoj.json': json.dumps(entries) })
+    section_id = support.add_section(app, start_date=datetime.date(2090, 3, 13))
+    log_in(page, professor)
+    open_contents(page, section_id)
+    return section_id
+
+def test_shift_the_next_deadlines(page: Page, weeks):
+    """ The box, which is never checked at first, shows how many exercises shift and how much, and
+    only its button saves them. The automatic deadline takes them back in the same way """
+    assert weeks
+    shift = page.locator('.deadline_editor [name="shift"]')
+    save = page.locator('.deadline_editor [type="submit"]')
+    edit(page, 'loops')
+    expect(shift).not_to_be_checked()
+    shift.check()
+    # The same day shifts nothing
+    expect(save).to_be_hidden()
+    page.fill('.deadline_editor [name="date"]', '2090-04-22')
+    expect(save).to_have_text('Shift 2 deadlines +7d')
+    shift.uncheck()
+    expect(save).to_be_hidden()
+    page.locator('.shift_others').click()
+    expect(shift).to_be_checked()
+    expect(page.locator('.deadline_editor:focus-within')).to_have_count(1)
+    # The focus leaves the fields without saving them
+    page.click('.summary h2')
+    expect(save).to_be_visible()
+    assert stored() == {}
+    save.click()
+    dates = { 'sum': 'Sat Apr-08 23:59', 'echo': 'Sat Apr-22 23:59', 'picture': 'Sat Apr-29 23:59' }
+    for name, date in dates.items():
+        expect(shown_date(page, name)).to_have_text(date)
+    expect(page.locator('.deadline_editor')).to_have_count(0)
+    assert set(stored()) == { 'loops', 'arrays' }
+    edit(page, 'loops')
+    expect(shift).not_to_be_checked()
+    shift.check()
+    page.click('.deadline_editor .automatic')
+    expect(page.locator('.deadline_editor [name="date"]')).to_have_value('2090-04-15')
+    expect(save).to_have_text('Shift 2 deadlines −7d')
+    page.keyboard.press('Enter')
+    expect(shown_date(page, 'picture')).to_have_text('Sat Apr-22 23:59')
+    expect(shown_date(page, 'echo')).to_have_text('Sat Apr-15 23:59')
+    expect(page.locator('td.deadline .manual')).to_have_count(0)
+    assert stored() == {}
+
+def test_shift_with_the_keyboard(page: Page, weeks):
+    """ The box and its button are after the fields, and their change is one day """
+    assert weeks
+    edit(page, 'loops', '2090-04-16')
+    page.focus('.deadline_editor [name="shift"]')
+    page.keyboard.press('Space')
+    page.keyboard.press('Tab')
+    expect(page.locator('.deadline_editor [type="submit"]')).to_be_focused()
+    page.keyboard.press('Enter')
+    expect(shown_date(page, 'picture')).to_have_text('Sun Apr-23 23:59')
+
+@pytest.mark.browser_errors
+def test_errors_of_a_shift(page: Page, weeks):
+    """ A shift that could not be saved may be sent again with its button, and the server refuses
+    the one of a page with other dates """
+    edit(page, 'loops', '2090-04-22')
+    page.check('.deadline_editor [name="shift"]')
+    save, date = (page.locator(f'.deadline_editor {name}') for name in ('[type="submit"]',
+        '[name="date"]'))
+    def message() -> str:
+        return date.evaluate('(field) => field.validationMessage')
+    page.route('**/deadline', lambda route: route.abort())
+    save.click()
+    wait_for(page, '!document.querySelector(".deadline_editor [name=date]").validity.valid')
+    assert message().startswith('The deadline could not be saved.')
+    page.unroute('**/deadline')
+    with app.app_context():
+        SectionDeadline.store(weeks, { 'loops': (None, datetime.datetime(2090, 6, 1,
+            tzinfo=datetime.timezone.utc)) })
+    save.click()
+    wait_for(page, 'document.querySelector(".deadline_editor [name=date]").validationMessage'
+        '.includes("meanwhile")')
+    assert set(stored()) == { 'loops' }
+
+def test_shift_in_a_phone(page: Page, weeks):
+    """ The box and its button stay in the page of a phone, also over the total row """
+    assert weeks
+    page.set_viewport_size({ 'width': 375, 'height': 760 })
+    edit(page, 'picture', '2090-04-29')
+    page.check('.deadline_editor [name="shift"]')
+    expect(page.locator('.deadline_editor [type="submit"]')).to_have_text('Shift 1 deadline +7d')
+    box = page.locator('.deadline_editor').bounding_box()
+    assert box['x'] >= 0 and box['x'] + box['width'] <= 375
+    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')

@@ -4,8 +4,13 @@
 // the browser. A change saves itself when the focus leaves the fields, or with Enter, and Escape
 // drops it. Without a date, the material takes its automatic deadline again, from the catalog of
 // the course, which a button of the editor shows for the ones set by hand. The server answers the
-// cells of the material, of the ones inside it, which may take its deadline, and of the sections
-// that contain it, which follow their last activity
+// cells of the material, of the ones inside it, which may take its deadline, of the sections that
+// contain it, which follow their last activity, and of the others that shift.
+//
+// The professor may shift the deadlines that follow it the same days (#235), with a box that is
+// never checked when the editor opens. Then the change does not save itself: a button tells how
+// many deadlines shift, and how much, and saves them. The server decides which ones do
+// (src/courses/deadline_shift.py)
 import _ from '../i18n.js';
 import { compactParts, setupMaterialDates } from '../material-dates.js';
 
@@ -13,6 +18,8 @@ import { compactParts, setupMaterialDates } from '../material-dates.js';
 const SAVE_TIMEOUT = 20000;
 // Time of a deadline whose time the professor leaves empty, the end of the day
 const DAY_END = '23:59';
+// Milliseconds of a day
+const DAY = 86400000;
 // Least pixels between the fields and the left of the window
 const MARGIN = 8;
 
@@ -24,6 +31,12 @@ function fieldValues(date) {
     date: `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`,
     time: `${pad(date.getHours())}:${pad(date.getMinutes())}`,
   };
+}
+
+// The days from a date to another one, by the calendar of the browser, whatever their times
+function daysBetween(first, last) {
+  const day = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  return Math.round((day(last) - day(first)) / DAY);
 }
 
 export default class DeadlineEditor {
@@ -40,8 +53,23 @@ export default class DeadlineEditor {
 
   automatic;
 
+  // The box that shifts the next deadlines too, HTMLInputElement, its label, HTMLLabelElement, and
+  // the button that saves them, HTMLButtonElement
+  shift;
+
+  shiftLabel;
+
+  shiftButton;
+
   // The button of the deadline that the professor edits, HTMLButtonElement, or null
   button = null;
+
+  // The deadline that the professor edits, Date, or null if the material has none
+  current = null;
+
+  // Whether the fields have the automatic deadline because its button put it there, to take it
+  // again when the others shift, boolean
+  restoring = false;
 
   // The fields when the editor opened, or when their last save failed, which do not save again when
   // the focus leaves them, string
@@ -57,6 +85,9 @@ export default class DeadlineEditor {
     this.date = this.form.elements.date;
     this.time = this.form.elements.time;
     this.automatic = this.form.querySelector('.automatic');
+    this.shift = this.form.elements.shift;
+    this.shiftLabel = this.form.querySelector('.shift_others');
+    this.shiftButton = this.form.querySelector('[type="submit"]');
     table.addEventListener('click', ({ target }) => {
       const button = target.closest('.edit_deadline');
       if (button) {
@@ -73,11 +104,25 @@ export default class DeadlineEditor {
         this.close(true);
       }
     });
-    // The error of the last save is not the one of the new values
-    this.form.addEventListener('input', () => this.date.setCustomValidity(''));
-    // The button does not take the focus, which would save the fields before its click
-    this.automatic.addEventListener('pointerdown', (event) => event.preventDefault());
-    this.automatic.addEventListener('click', () => this.send(null));
+    this.form.addEventListener('input', ({ target }) => {
+      // The error of the last save is not the one of the new values
+      this.date.setCustomValidity('');
+      this.restoring &&= target === this.shift;
+      this.showShift();
+    });
+    // The buttons and the box do not take the focus, which would save the fields before their click
+    this.form.addEventListener('pointerdown', (event) => {
+      if (event.target.closest('button, label')) {
+        event.preventDefault();
+      }
+    });
+    this.automatic.addEventListener('click', () => this.restore());
+    // A shift that could not be saved may be sent again without changing the fields
+    this.shiftButton.addEventListener('click', () => {
+      if (this.shiftDays() !== 0) {
+        this.date.setCustomValidity('');
+      }
+    });
   }
 
   // The button of the deadline of the material of the given name. The saves replace the buttons
@@ -95,14 +140,15 @@ export default class DeadlineEditor {
     this.close();
     this.button = this.buttonOf(material);
     const time = this.button.querySelector('time');
-    const values = time ? fieldValues(new Date(time.dateTime)) : { date: '', time: DAY_END };
-    this.date.value = values.date;
-    this.time.value = values.time;
+    this.current = time && new Date(time.dateTime);
+    this.fill(this.current);
     this.date.setCustomValidity('');
-    const { manual, automatic } = this.button.dataset;
-    this.automatic.hidden = manual === undefined;
-    this.automatic.querySelector('.text').textContent = automatic
-      ? Object.values(compactParts(new Date(automatic))).join(' ') : _('No deadline');
+    this.automatic.hidden = this.button.dataset.manual === undefined;
+    // Without a deadline there are no days to shift the others
+    this.shiftLabel.hidden = !time;
+    this.shift.checked = false;
+    this.restoring = false;
+    this.showShift();
     this.settled = this.values();
     // The fields end at the right of the cell, so they may leave a narrow window by its left
     this.form.style.setProperty('--shift', 0);
@@ -110,6 +156,83 @@ export default class DeadlineEditor {
     const { left } = this.form.getBoundingClientRect();
     this.form.style.setProperty('--shift', `${Math.max(MARGIN - left, 0)}px`);
     this.date.focus();
+  }
+
+  // Writes the deadline in the fields, Date, or null for none
+  fill(deadline) {
+    const values = deadline ? fieldValues(deadline) : { date: '', time: DAY_END };
+    this.date.value = values.date;
+    this.time.value = values.time;
+  }
+
+  // The deadline of the fields, Date, or null without one, to take the automatic one
+  deadline() {
+    return this.date.value && !this.restoring
+      ? new Date(`${this.date.value}T${this.time.value || DAY_END}`) : null;
+  }
+
+  // The automatic deadline of a material with dates by hand, Date, or null if it would have none.
+  // If the others shift, the ones inside a section go back with it, so it may be another one
+  automaticDeadline() {
+    const { automatic, restored } = this.button.dataset;
+    const text = this.shift.checked ? restored : automatic;
+    return text ? new Date(text) : null;
+  }
+
+  // The days that the next deadlines shift with the one of the fields, or 0 if they stay
+  shiftDays() {
+    if (!this.shift.checked || this.date.validity.badInput) {
+      return 0;
+    }
+    const deadline = this.deadline() ?? this.automaticDeadline();
+    return deadline ? daysBetween(this.current, deadline) : 0;
+  }
+
+  // The exercises whose deadline changes in a shift, also the one that the professor edits, as
+  // DeadlineShift of deadline_shift.py finds them: the open ones that close later, or that are
+  // inside it, and the ones that take its deadline
+  shiftedCount() {
+    const { number } = this.button.closest('td').dataset;
+    return [...this.table.querySelectorAll('tr:has(.progress[data-points]) > td.deadline')]
+      .filter((cell) => {
+        const time = cell.querySelector('.dates .finish time');
+        if (!time) {
+          return false;
+        }
+        const date = new Date(time.dateTime);
+        const isInside = `${cell.dataset.number}.`.startsWith(`${number}.`);
+        return (isInside && date.getTime() === this.current.getTime())
+          || (cell.dataset.state !== 'closed' && (isInside || date > this.current));
+      }).length;
+  }
+
+  // Shows the automatic deadline, and the button of the shift while the others shift, with how many
+  // deadlines change, and the days, e.g. Shift 14 deadlines +7d
+  showShift() {
+    const automatic = this.automaticDeadline();
+    this.automatic.querySelector('.text').textContent = automatic
+      ? Object.values(compactParts(automatic)).join(' ') : _('No deadline');
+    const shift = this.shiftDays();
+    this.shiftButton.hidden = shift === 0;
+    if (shift !== 0) {
+      const count = this.shiftedCount();
+      const days = `${shift > 0 ? '+' : '−'}${Math.abs(shift)}d`;
+      this.shiftButton.textContent = count === 1 ? _('Shift 1 deadline %(days)s', { days })
+        : _('Shift %(count)s deadlines %(days)s', { count, days });
+    }
+  }
+
+  // Takes the automatic deadline again, at once, or after its button if the others shift too
+  restore() {
+    if (this.shift.checked && !this.pending) {
+      this.restoring = true;
+      this.fill(this.automaticDeadline());
+      this.date.setCustomValidity('');
+      this.showShift();
+    }
+    if (this.shiftDays() === 0) {
+      this.send(null);
+    }
   }
 
   // The text of the fields, to know whether they changed, also while a date is not whole
@@ -127,11 +250,12 @@ export default class DeadlineEditor {
     }
   }
 
-  // The focus went to another element (null if to none): saves the fields if they changed. The
-  // focus is still in them when the professor only goes to another window
+  // The focus went to another element (null if to none): saves the fields if they changed, but not
+  // if other deadlines shift, which wait for their button. The focus is still in them when the
+  // professor only goes to another window
   leave(target) {
     if (!this.button || this.pending || this.form.contains(target)
-      || this.form.contains(document.activeElement)) {
+      || this.form.contains(document.activeElement) || this.shiftDays() !== 0) {
       return;
     }
     if (this.values() === this.settled) {
@@ -148,19 +272,19 @@ export default class DeadlineEditor {
     if (this.pending) {
       return;
     }
-    if (this.values() === this.settled) {
+    if (this.values() === this.settled && this.shiftDays() === 0) {
       this.close(true);
       return;
     }
     this.settled = this.values();
     this.date.setCustomValidity('');
     if (this.form.reportValidity()) {
-      this.send(this.date.value
-        ? new Date(`${this.date.value}T${this.time.value || DAY_END}`) : null);
+      this.send(this.deadline());
     }
   }
 
-  // Sends the deadline of the material (Date, or null for the automatic one), once
+  // Sends the deadline of the material (Date, or null for the automatic one), and the days that the
+  // next ones shift, once
   send(deadline) {
     if (this.pending) {
       return;
@@ -190,7 +314,9 @@ export default class DeadlineEditor {
         },
         // In minutes, and in UTC as an offset that every version of Python reads
         body: JSON.stringify({
-          material, deadline: deadline && `${deadline.toISOString().slice(0, 16)}+00:00`,
+          material,
+          deadline: deadline && `${deadline.toISOString().slice(0, 16)}+00:00`,
+          shift_days: this.shiftDays(),
         }),
         keepalive: true,
         signal: AbortSignal.timeout(SAVE_TIMEOUT),
@@ -216,12 +342,10 @@ export default class DeadlineEditor {
     const cells = new Map([...this.table.querySelectorAll('td.deadline[data-number]')]
       .map((cell) => [cell.dataset.number, cell]));
     // The parser runs no scripts, and the server wrote the fragment with a template
-    new DOMParser().parseFromString(html, 'text/html').querySelectorAll('td.deadline')
-      .forEach((cell) => {
-        const added = document.adoptNode(cell);
-        cells.get(added.dataset.number)?.replaceWith(added);
-        setupMaterialDates(added);
-      });
+    const added = [...new DOMParser().parseFromString(html, 'text/html')
+      .querySelectorAll('td.deadline')].map((cell) => document.adoptNode(cell));
+    added.forEach((cell) => cells.get(cell.dataset.number)?.replaceWith(cell));
+    setupMaterialDates(added);
     if (focused) {
       this.buttonOf(material)?.focus();
     }

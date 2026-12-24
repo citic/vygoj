@@ -178,19 +178,20 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     in the calendar of the institution of the section (`is_skipped()`), the
     check of the settings of the calendars, `form_calendar()`, the calendars for the estimate of the
     end date in the form of a section (`static/js/section/lesson-calendar.js`, which skips the same
-    weeks: change both at once), and `today()`, the current date in `TIME_ZONE`: use it instead of
+    weeks: change both at once), `add_days()`, a moment some days later or earlier at the same time
+    of the day in `TIME_ZONE`, and `today()`, the current date in it: use it instead of
     `datetime.date.today()` with the dates of the sections (see "Dates of the contents" in
     `design/readme.adoc`).
   - `calendar_changes.py`: `calendar_changes()`, what a new calendar of an institution changes in its
     sections: the dates of their contents, and the closed ones that would open again.
   - `material_dates.py`: `CourseDates`, the dates of the materials of a version of a course as the
     pages show them (`ShownDates`, with their state): the ones of a section, by hand or from its
-    calendar, the nearest one to each problem or page first (`nearest_finish()`), and the one of
-    the last exercise for each section of the contents without a deadline by hand (`finish()`,
-    `activities()`), or the weeks of the plan of the course for its professor, who sees the course
-    without a section or as the one that they choose (`?section=<id>`,
-    `CourseController.page_version()`), how close their deadlines are (`URGENCY_LEVELS`, the same
-    as `static/js/material-dates.js`), what students may do now with a material (`access()`), and
+    calendar, the nearest one to each problem or page first (`nearest_start()`, `nearest_finish()`),
+    and the one of the last exercise for each section of the contents without a deadline by hand
+    (`finish()`, `activities()`), or the weeks of the plan of the course for its professor, who sees
+    the course without a section or as the one that they choose (`?section=<id>`,
+    `CourseController.page_version()`), how close their deadlines are (`URGENCY_LEVELS`, the same as
+    `static/js/material-dates.js`), what students may do now with a material (`access()`), and
     `date_changes()`, the ones that change with the update of a section.
   - `material_access.py`: `MaterialAccess`, what the logged user may do now with a problem or page
     by its dates (#214): only the students of a section are stopped. `check()`, which
@@ -199,16 +200,23 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     answer, with the moment when it arrived) is out of the dates, which it logs (`run_rejected`,
     `save_rejected`, `answer_rejected`): never load a problem or page for a user without it (see
     "Opening and closing" in `design/readme.adoc`).
-  - `section_deadline.py`: `SectionDeadline` (`section_deadlines` table), the deadlines that the
-    professor of a section sets by hand, by the names of the materials (#214), as the last minute
-    when they are open, and `check_deadline()`, the body of a change, checked.
+  - `section_deadline.py`: `SectionDeadline` (`section_deadlines` table), the dates that the
+    professor of a section sets by hand, by the names of the materials (#214): their deadlines, as
+    the last minute when they are open, and when they open, which only a shift sets, and
+    `check_deadline()`, the body of a change, checked (`DeadlineChange`).
+  - `deadline_shift.py`: `changed_dates()`, the dates of a section after a change of a deadline by
+    hand, and `DeadlineShift`, the ones that follow it, which shift the same days (#235), refused
+    with a `DeadlineError` (see "Shift of the deadlines" in `design/readme.adoc`; the count of the
+    page, `shiftedCount()` of `static/js/course/deadline-editor.js`, follows the same rules: change
+    both at once).
   - `deadline_controller.py`: `DeadlineController`, the changes of those deadlines in the Deadline
     column of the course page (`POST /section/<id>/deadline`, the `section_deadline` event), which
-    answers the cells of the material, of the ones inside it, and of the sections that contain it
-    (`templates/deadline_cells.html`).
-  - `course_contents.py`: `numbered_contents()`, the enabled contents of a course with the numbers
-    of the course page, and `list_materials()`, only its problems and pages, also without the
-    drafts. Use them instead of walking the contents again.
+    answers the cells of the material, of the ones inside it, of the sections that contain it, and
+    of the others that shifted (`templates/deadline_cells.html`).
+  - `course_contents.py`: `enabled_contents()`, the enabled contents of a course,
+    `numbered_contents()`, the same ones with the numbers of the course page, and
+    `list_materials()`, only its problems and pages, also without the drafts. Use them instead of
+    walking the contents again.
   - `section_progress.py`: `section_progress()`, the progress of the students of a section that
     the Exercises, Concepts, and Others tabs of its page show: the units and graded materials of
     the version of the course of the section, numbered as the course page (`graded_contents()`),

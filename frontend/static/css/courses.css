@@ -1832,8 +1832,9 @@
   }
 
   /* The fields of a deadline, over its cell, so the columns keep their widths, with the button of
-     the automatic one below them, also over the total row, which sticks to the bottom of the
-     window. deadline-editor.js sets --shift where they would leave the page */
+     the automatic one and the box that shifts the next ones below them, also over the total row,
+     which sticks to the bottom of the window. deadline-editor.js sets --shift where they would
+     leave the page */
   & td.deadline:has(> .deadline_editor) {
     position: relative;
   }
@@ -1860,12 +1861,20 @@
       opacity: 0.6;
     }
 
-    & > .automatic:not([hidden]) {
+    & > :is(.automatic, .shift_others):not([hidden]) {
       grid-column: 1 / -1;
       display: flex;
       align-items: center;
-      justify-content: center;
       gap: 0.375rem;
+    }
+
+    & > .automatic {
+      justify-content: center;
+    }
+
+    /* The button that shifts the next deadlines */
+    & > [type="submit"] {
+      grid-column: 1 / -1;
     }
   }
 

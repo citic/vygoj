@@ -1069,9 +1069,6 @@ msgstr "Día %(number)s"
 msgid "Deadline"
 msgstr "Fecha límite"
 
-msgid "Deadline set by hand"
-msgstr "Fecha límite puesta a mano"
-
 msgid "Default"
 msgstr "Predeterminado"
 
@@ -2698,6 +2695,9 @@ msgstr "Separados por espacios, p. ej. openid profile email"
 msgid "Sessions"
 msgstr "Sesiones"
 
+msgid "Set by hand"
+msgstr "Puesta a mano"
+
 msgid "Set origin"
 msgstr "Establecer origen"
 
@@ -2711,6 +2711,17 @@ msgstr ""
 
 msgid "Settings"
 msgstr "Configuración"
+
+#, python-format
+msgid "Shift %(count)s deadlines %(days)s"
+msgstr "Correr %(count)s evaluaciones %(days)s"
+
+#, python-format
+msgid "Shift 1 deadline %(days)s"
+msgstr "Correr 1 evaluación %(days)s"
+
+msgid "Shift the next deadlines"
+msgstr "Correr demás evaluaciones"
 
 msgid ""
 "Short name chosen in VygOJ for URLs and for SSO_CLIENT_SECRETS in "
@@ -3346,6 +3357,13 @@ msgstr ""
 "Se perdió la conexión con el juez. No se puede ejecutar código hasta que "
 "se restablezca."
 
+msgid ""
+"The contents that close after this one shift the same days, and open "
+"those days later or earlier too. The ones that closed stay."
+msgstr ""
+"Lo que cierra después de este contenido se corre los mismos días, y también"
+" su apertura si no ha abierto. Lo que ya cerró se queda igual."
+
 #, python-format
 msgid "The course %(name)s has too many sections."
 msgstr "El curso %(name)s tiene demasiados grupos."
@@ -3441,6 +3459,11 @@ msgstr "La fecha límite no es válida."
 
 msgid "The deadline must be after the date when it opens."
 msgstr "La fecha límite debe ser posterior a la fecha de apertura."
+
+msgid "The deadlines changed meanwhile. Reload the page and try again."
+msgstr ""
+"Las fechas límite cambiaron mientras tanto. Recargue la página e intente "
+"de nuevo."
 
 #, python-format
 msgid ""
@@ -3675,6 +3698,13 @@ msgstr ""
 #, python-format
 msgid "The origin was up to date on %(time)s."
 msgstr "El origen estaba actualizado el %(time)s."
+
+msgid ""
+"The other deadlines cannot shift, because some of them would have passed."
+" Change only this one."
+msgstr ""
+"No se pueden correr las demás evaluaciones, porque algunas ya habrían "
+"cerrado. Cambie solo esta."
 
 msgid "The other sessions ended. Their browsers will have to log in again."
 msgstr ""
@@ -5962,4 +5992,7 @@ msgstr ""
 
 #~ msgid "The last version of the course, with the dates of its plan"
 #~ msgstr "La última versión del curso, con las fechas de su plan"
+
+#~ msgid "Deadline set by hand"
+#~ msgstr "Fecha límite puesta a mano"
 
