@@ -90,8 +90,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   tasks to their rows there (`#task=<component id>.<number>`), the grade of a component averages
   the best tasks that count of each student, with the others crossed out (`data-dropped`), or
   weighs the grades of the components of the scheme that breaks it down (`gradeOf()`), and the
-  names of the students are links to their pages (see "Page of a section" and "Review of a
-  student" in `design/readme.adoc`).
+  names of the students are links to the same tab of their pages (see "Page of a section" and
+  "Review of a student" in `design/readme.adoc`).
+  `student-tabs.js` has the tabs of the page of a student (`section_student.html`): it selects the
+  one of the fragment of the URL (`#exercises`, `#concepts`, `#others`, a concept, or a task) and
+  keeps the one that the professor chooses there. The scripts of the tabs import it, so their tab
+  already shows when they look for the concept or task of the fragment. `student-exercises.js` is
+  the Exercises tab, the contents of the course as the student sees them (`ContentsTable`).
   `student-concepts.js` (`EditableConceptTable`, which extends `ConceptTable` of
   `js/concept-table.js`) is the table of the concepts of the page of a student
   (`section_student.html`): its values, checked with the ones of the scale of their criterion
@@ -121,11 +126,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   sent; a criterion sends its saved value meanwhile, the `defaultValue` of its field), and their
   notes for the student and for the professor as the ones of the concepts; the answer updates
   the date of the task, its score, the grade of its component and of the components of the
-  schemes above it, and the tasks that do not count, crossed out; it selects the tab of the
-  fragment of the URL (`#concepts`, `#others`, a concept, or a task,
-  `#task=<component id>.<number>`, whose first field it focuses) and keeps the one that the
-  professor chooses there. `section-grade.js` shows the grade of the student in the
-  section below their name, with its components, from the answers of both.
+  schemes above it, and the tasks that do not count, crossed out; it focuses the first field of
+  the task of the fragment of the URL (`#task=<component id>.<number>`). `section-grade.js` shows
+  the grade of the student in the section below their name, with its components, from the answers
+  of both.
 - `js/concept-table.js`: `ConceptTable`, the table of the concepts of a student with their
   assessments (`templates/concept_macros.html`), read only: the dates of the history of a concept
   show its earlier assessments and the last one again, the times in the time zone of the browser,
@@ -136,27 +140,28 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/admin/`: `admin.js`, the confirmations of the pages of administrators, and
   `institution-calendar.js`, the rows of the breaks of the calendar of an institution.
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
-  `page/` for the pages of courses, `user/`). `course/course.js` also shows the progress of the
-  course in the total row of the contents and after the title of their column (the summary shows
-  the grade of the section, from the server), opens the version of the course that the professor
-  chooses below its header, the last one or the one of a section (`section_choice`), at the same
-  position of the page, switches the deadlines between the dates of the section, the plan of the
-  course, only for the professor and administrators, and the time left (`DATE_VIEWS`, `data-dates`
-  of the table, kept in `localStorage`), leaves out the time and the weekday of the
-  deadlines, or the words and the smallest unit of the time left, while the contents need the room
-  (`data-date-size`), sets up
-  the deadlines that the professor of a section changes by hand (`course/deadline-editor.js`,
-  `DeadlineEditor`: the fields over the cell of a deadline, which save themselves when the focus
-  leaves them, the box that shifts the next deadlines, which saves only with its button
-  (`shiftDays()`, `shiftedCount()`, by the rules of `src/courses/deadline_shift.py`), and the cells
-  that the server answers, the ones of the material, of the ones inside it, of the sections that
-  contain it, and of the others that shifted),
-  filters the contents by their titles and concepts, also with the links of the concepts and with
-  the search of the URL (`?q=`), and selects the tab of the course page, Exercises, Concepts, or
-  Others, by the fragment of the URL (`#concepts`, `#others`; the fragments of Exercises are the
-  materials that Return to the course scrolls to), with `selectPanel()` of `<tab-control>`, as
-  `section-page.js` does, and shows the dates of the tasks of Others in the time zone of the
-  browser.
+  `page/` for the pages of courses, `user/`). `course/course.js` opens the version of the course
+  that the professor chooses below its header, the last one or the one of a section
+  (`section_choice`), at the same position of the page, and selects the tab of the course page,
+  Exercises, Concepts, or Others, by the fragment of the URL (`#concepts`, `#others`; the fragments
+  of Exercises are the materials that Return to the course scrolls to), with `selectPanel()` of
+  `<tab-control>`, as `section-page.js` does, and shows the dates of the tasks of Others in the time
+  zone of the browser.
+- `js/course/contents-table.js`: `ContentsTable`, the table of the contents of a course
+  (`templates/contents_macros.html`), in the course page and in the Exercises tab of the page of a
+  student (`section/student-exercises.js`). It shows the progress of the course in the total row and
+  after the title of their column (the header of the page shows the grade of the section, from the
+  server), switches the deadlines between the dates of the section, the plan of the course, only for
+  the professor and administrators, and the time left (`DATE_VIEWS`, `data-dates` of the table, kept
+  in `localStorage`), leaves out the time and the weekday of the deadlines, or the words and the
+  smallest unit of the time left, while the contents need the room (`data-date-size`), filters the
+  contents by their titles and concepts, also with the links of the concepts and with the search of
+  the URL (`?q=`), and sets up the deadlines that the professor of a section changes by hand
+  (`course/deadline-editor.js`, `DeadlineEditor`: the fields over the cell of a deadline, which save
+  themselves when the focus leaves them, the box that shifts the next deadlines, which saves only
+  with its button (`shiftDays()`, `shiftedCount()`, by the rules of
+  `src/courses/deadline_shift.py`), and the cells that the server answers, the ones of the material,
+  of the ones inside it, of the sections that contain it, and of the others that shifted).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
   `.page_content`, the area of the page between its header and footer, is the container of the
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not
@@ -175,8 +180,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the form), so scripts that set up those elements listen in the `document` (e.g. the
   confirmations of `admin.js`). A `list_search` without `action` filters the rows of the page
   instead, with `setupPageFilter()`, `searchWords()`, and `fold()` of `js/filter.js`, for lists
-  that the page has whole: the contents of a course (`course.js`), the lists of courses of the
-  home page (one search at the right of their tabs, `course_search` of `macros.html`), and the
+  that the page has whole: the contents of a course (`contents-table.js`), the lists of courses of
+  the home page (one search at the right of their tabs, `course_search` of `macros.html`), and the
   sections of a course with more than a page of them (`courses.js`). The ones of the home page
   split their items in pages too (`PagedList` of `js/paged-list.js`), in an empty `list_pages`
   navigation whose `data-size` is the size of the pages, which the server sets

@@ -1,6 +1,6 @@
 """ The concepts that the problems and pages of a course cite (#207), as its pages show them: the
 Concepts column of the contents of the course (templates/course.html), whose links filter the
-contents by a concept (static/js/course/course.js), and the information panel of a problem
+contents by a concept (static/js/course/contents-table.js), and the information panel of a problem
 (templates/problem_info.html), whose links open the course filtered by it. Both show them with
 cited_concepts() of templates/macros.html. Concepts are the codes that the entries and files of the
 materials cite, which material_points.py reads with their points; the concept map of the course

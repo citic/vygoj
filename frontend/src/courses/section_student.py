@@ -1,22 +1,27 @@
-""" The page of a student of a section for its professor (#228): the concepts of the concept map of
-the version of the course that the section shows, in the tree of their topics, with the
-assessments of the student, which the professor records there with dynamic assessment
-(courses/concept_assessment.py). Only the professor of the course opens it, for the students of the
-section (StudentReview.find()), and every change saves itself: a value or a note changes the open
-assessment of its concept, or opens the first one, and [+] opens a new one after the last one
-closed. Its table is the one of the Concepts tab of the course page (courses/student_concepts.py),
-with fields, and the notes for the professor. Its Others tab has the components of tasks of the
-assessment scheme of the section (#229), whose scores and notes for the student the professor types
-there, and which save themselves too (EditableTasks, courses/task_grade.py). The page also shows the
-grade of the student in the section (courses/section_grade.py). See "Assessment of concepts" and
-"Assessment schemes" in design/readme.adoc """
+""" The page of a student of a section for its professor (#228). Its Exercises tab has the contents
+of the course as the student sees them in the course page, with their dates and the grades of the
+student, read only, whose links open the reviews of the student (#234,
+templates/contents_macros.html). Its Concepts tab has the concepts of the concept map of the version
+of the course that the section shows, in the tree of their topics, with the assessments of the
+student, which the professor records there with dynamic assessment (courses/concept_assessment.py).
+Only the professor of the course opens the page, for the students of the section
+(StudentReview.find()), and every change saves itself: a value or a note changes the open assessment
+of its concept, or opens the first one, and [+] opens a new one after the last one closed. Its table
+is the one of the Concepts tab of the course page (courses/student_concepts.py), with fields, and
+the notes for the professor. Its Others tab has the components of tasks of the assessment scheme of
+the section (#229), whose scores and notes for the student the professor types there, and which save
+themselves too (EditableTasks, courses/task_grade.py). The page also shows the grade of the student
+in the section (courses/section_grade.py). See "Assessment of concepts" and "Assessment schemes" in
+design/readme.adoc """
 import flask
 from flask_babel import gettext
 
 from activity_log import log_event
 from courses.concept_assessment import NOTE_FIELDS, ConceptAssessment, check_fields
 from courses.concept_map import Concept
+from courses.contents_view import contents_view
 from courses.course_controller import CourseController
+from courses.material_dates import CourseDates
 from courses.material_points import weights_of
 from courses.rubric import concepts_rubric
 from courses.section_controller import SectionController
@@ -25,7 +30,7 @@ from courses.student_review import StudentReview
 from courses.student_tasks import StudentTasks, rubric_view
 from courses.task_grade import TaskGrade, check_task_fields, component_fields, now
 from db import db
-from users import Progress, User
+from users import User
 
 class EditableConcepts(StudentConcepts):
     """ The concepts of the course of a student of a section, with their assessments, which the
@@ -68,11 +73,10 @@ class EditableConcepts(StudentConcepts):
         weighed by the assessment scheme of the section, with the given grades of its components
         of tasks, or else the ones of the database """
         review = self.review
-        grades = Progress.of_users(review.course.name, review.section_code,
-            [review.student.id]).get(review.student.id, {})
         tasks = tasks or StudentTasks(self.scheme, review.student.id, review.course.name,
             review.section_code)
-        return self.grade(grades, weights_of(CourseController.material_values(review.course)),
+        return self.grade(review.grades,
+            weights_of(CourseController.material_values(review.course)),
             self.scheme.component_weights(), self.scheme.component_names(),
             tasks.component_grades())
 
@@ -179,13 +183,16 @@ class SectionStudentController:
             'breadcrumbs': [
                 { 'href': flask.url_for('get_index', _anchor='taught_courses'),
                     'text': review.course.name },
-                # The table of the concepts of the section, or of its exercises without them
-                { 'href': review.back_url('concepts' if concepts.has_concepts()
-                    else 'exercises'), 'text': review.section_code },
-                { 'href': flask.url_for('get_section_student', section_id=section_id,
-                    user_id=user_id), 'text': review.student.username },
+                # The script of the page makes it open the tab that the page shows
+                { 'href': review.back_url(), 'text': review.section_code },
+                { 'href': review.page_url(), 'text': review.student.username },
             ],
             'review': review,
+            # The table of the contents as the student sees it, for the Exercises tab, with the
+            # links of the professor of the section
+            **contents_view(CourseDates(review.course, review.section), review.section,
+                review.grades, hide_drafts=True),
+            'chosen_section': review.section,
             # The table of the concepts, which the Concepts tab of the course page shows too
             'concepts': concepts.table(),
             # The components of tasks of the scheme of the section with the grades of the student,

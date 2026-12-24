@@ -2,14 +2,14 @@
 Concepts tabs of the page of the section (section.html), each one in a table
 (static/js/section/progress-table.js). The Exercises tab has the contents of the version of the
 course that the section shows, numbered as the course page numbers them, with its units and the
-problems and pages that have points, and the grades of the students enrolled in the section
-in them; the page weighs the grades of the units and of the course by the weights of their
-materials, as course.js does. The Concepts tab has the topics and concepts of the concept map of
-that version, in the order of its tree, and the achievement of the students in each concept
+problems and pages that have points, and the grades of the students enrolled in the section in them;
+the page weighs the grades of the units and of the course by the weights of their materials, as
+contents-table.js does. The Concepts tab has the topics and concepts of the concept map of that
+version, in the order of its tree, and the achievement of the students in each concept
 (courses/concept_assessment.py); the page weighs the grades of the topics and of the concepts by the
-weights of the concepts, as concepts_grade() does. It also has the problems and pages that cite
-each concept, so the professor finds the concepts that no content of the course covers. The Others
-tab has the components that the professor added to the assessment scheme of the section (#229), the
+weights of the concepts, as concepts_grade() does. It also has the problems and pages that cite each
+concept, so the professor finds the concepts that no content of the course covers. The Others tab
+has the components that the professor added to the assessment scheme of the section (#229), the
 components of their nested schemes inside them, and the tasks of the components of tasks, and the
 scores of the students in them (courses/task_grade.py); the page averages the best tasks that count
 of each component of tasks, and weighs the components of each scheme by their weights """

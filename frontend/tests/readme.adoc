@@ -147,6 +147,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_review.py`
 | The review of a student by the professor of their section, from the links of the table of its progress: the problem page with the solution, grade, versions, and test cases of the student, runs that save neither commits nor grades and are logged with the id of the student, who may review (only the professor of the course, and only students enrolled in that section), the links between the materials of the student and back to the section, and the page with the answers of the student, read only, with the answer keys of its questions and fields. The test of the page needs Asciidoctor.
 
+| `test_student_exercises.py`
+| The Exercises tab of the page of a student for the professor of their section (#234): the same rows, points, dates, and grades as the course page of the student, never the ones of others, the links to the reviews, also of what has not opened, the drafts left out, and the search of the URL. It uses the helpers of `test_courses.py` and `test_material_dates.py`.
+
 | `test_course_pages.py`
 | The pages of courses (lessons): their files in AsciiDoc, Markdown, and HTML, their warnings for the professor, the images, videos, and audio of their folders, their place among the materials of the course, and the paths of their files.
 
@@ -261,6 +264,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_review.py`
 | The review of a student: the link of a grade in the table of the section opens the last version of the solution of the student, with the slider of their versions and their grade, which a run of the professor does not change; the change of the professor stays in its tab, and a new tab starts with the last version of the student again; the links to the next material and back to the section; and a page with the answers of the student, read only, whose _Answer keys_ button shows and hides the keys. The test of the page needs Asciidoctor.
+
+| `browser/test_student_exercises.py`
+| The tabs of the page of a student for the professor of their section: the contents of the course with the progress of the student (#234), which collapse, hide their columns, and filter, also with the links of the concepts, without leaving the page, and open the reviews; and the tab that the page of the section and the one of the student open in each other, kept in the URL.
 
 | `browser/test_concept_assessment.py`
 | The page of a student for the professor of their section: typed levels that move to the next field and save themselves, the state of the saves in the header of the concepts, the achievement, the total row, and the grade of the student, a note saved when its field is left, the definition of a concept shown when it is clicked, how to assess in the side panel from the headers of the criteria, the headers and the total row that stick to the window, the last assessment closed by the page when the server closes it, without a reload (with the clock of Playwright), a new assessment after the last one closed, with the earlier levels as placeholders, the earlier assessment shown read only, and the search of the concepts; and the table of the Concepts tab of the page of the section, with the grades of the topics and of the concepts of each student, its search, the links of the names of the students to their pages and of the achievements to the rows of the concepts there, focused, and the (+) of the empty cells, which opens a new assessment; and the Concepts tab of the course page of the student, read only: the levels of the last assessment with the earlier ones that count in gray, the notes for the student a paragraph per line, an earlier assessment shown by its date, the total achievement in the header of its column, the tab in the URL, the Activities tab for the fragment of a problem, and the search of the concepts.

@@ -164,7 +164,7 @@ def test_concepts_with_another_rubric(page: Page, assessment, student):
     form, section_id = assessment
     support.enroll(app, student, section_id)
     apply_points_and_bands(page, form)
-    page.goto(f'/section/{section_id}/student/{student.id}')
+    page.goto(f'/section/{section_id}/student/{student.id}#concepts')
     check_typed_values(page, page.locator('tr[data-concept="addition"]'))
     page.goto(f'/section/{section_id}#assessment')
     expect(page.locator('#components-1-breakdown')).to_be_disabled()

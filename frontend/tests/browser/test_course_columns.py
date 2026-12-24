@@ -1,4 +1,4 @@
-""" The columns of the contents of a course in a browser (static/js/course/course.js and
+""" The columns of the contents of a course in a browser (static/js/course/contents-table.js and
 static/js/table-columns.js, #207): the search by the concepts that the problems and pages cite, from
 the field, the links of the Concepts column, and the ones of the information of a problem, kept in
 the URL, and the columns that the user hides with their menu and resizes with their separators, kept

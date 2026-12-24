@@ -173,7 +173,7 @@ def some_attempted(grades: dict, weights: dict) -> bool:
 def weighted_progress(grades: dict, weights: dict) -> float | None:
     """ Return the progress in the materials of the given weights ({name: weight}) with the given
     grades ({name: percentage}): the average of the grades weighed by them, or None if nothing
-    weighs. Materials without a grade count as 0. course.js computes the same for the course
+    weighs. Materials without a grade count as 0. contents-table.js computes the same for the course
     page """
     total = sum(weights.values())
     if not total:

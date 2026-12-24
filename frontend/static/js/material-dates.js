@@ -4,8 +4,8 @@
 // scripts, and this module in the one of the browser, with the time left in the problems and pages
 // (the time_left elements), and in the titles of the others. The contents of a course have the
 // dates and the times left in parts (data-compact), show one of both, and leave out the parts that
-// do not fit (course/course.js). site.js sets them up in every page, and course/deadline-editor.js
-// the ones that the professor changes
+// do not fit (course/contents-table.js). site.js sets them up in every page, and
+// course/deadline-editor.js the ones that the professor changes
 import _ from './i18n.js';
 
 // Format of the dates, as moment_text() of material_dates.py, and the one of their titles

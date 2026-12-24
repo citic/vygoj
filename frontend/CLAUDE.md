@@ -213,6 +213,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     column of the course page (`POST /section/<id>/deadline`, the `section_deadline` event), which
     answers the cells of the material, of the ones inside it, of the sections that contain it, and
     of the others that shifted (`templates/deadline_cells.html`).
+  - `contents_view.py`: `contents_view()`, the data of the table of the contents of a course
+    (`templates/contents_macros.html`, `static/js/course/contents-table.js`), which the course page
+    and the Exercises tab of the page of a student share: a change of the table changes both.
   - `course_contents.py`: `enabled_contents()`, the enabled contents of a course,
     `numbered_contents()`, the same ones with the numbers of the course page, and
     `list_materials()`, only its problems and pages, also without the drafts. Use them instead of
@@ -284,10 +287,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     components of schemes above it) and `SectionStudentController`, the page of a student
     of a section for its professor (`/section/<id>/student/<user_id>`,
     `templates/section_student.html`, `static/js/section/student-concepts.js`), checked by
-    `StudentReview.find()`: the grade of the student in the section, and the concepts of the map
-    in the tree of their topics, with their definitions and the assessments of the student, which
-    save themselves (`POST .../concept/<code>`, and `.../concept/<code>/new` for a new one, 409
-    after the last one closed), and the `concept_assess` event, without the text of the notes
+    `StudentReview.find()`: the grade of the student in the section, the contents of the course as
+    the student sees them, whose links open their reviews (Exercises tab, `contents_view()`), and
+    the concepts of the map in the tree of their topics, with their definitions and the assessments
+    of the student, which save themselves (`POST .../concept/<code>`, and
+    `.../concept/<code>/new` for a new one, 409 after the last one closed), and the
+    `concept_assess` event, without the text of the notes
     (see "Assessment of concepts" in `design/readme.adoc`), and how to assess them for the side
     panel (`GET /section/<id>/scale`, `templates/assessment_scale.html`, only for the professor of
     the section), from the buttons of the headers of the criteria.
@@ -322,8 +327,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     course (`course_values()`, kept while the cache of courses keeps the version): the weight of the
     catalog or of the configuration file of the problem, or else its points (`material_value()`),
     none for drafts (`drafts_of()`), the concepts that each one cites (`concepts_of()`),
-    `weighted_progress()`, the progress weighed by the weights, as `course.js` computes it, and
-    `grade_level()`, the level of a grade (`GRADE_LEVELS`, the same as `static/js/progress.js`,
+    `weighted_progress()`, the progress weighed by the weights, as `contents-table.js` computes it,
+    and `grade_level()`, the level of a grade (`GRADE_LEVELS`, the same as `static/js/progress.js`,
     or `UNATTEMPTED` when `some_attempted()` is false: a gray 0, not a failure), whose color the
     pages show it in (see "Grades and progress" in `design/readme.adoc`). Problems are counted
     without loading them, pages are loaded (`PageLoader.load()`).
@@ -655,8 +660,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   of tasks of a student, the same) hold macros that pages import, as `course_header.html`, the
   header of a course that its page and the page of a section share, with the button that switches
   the professor between both views, and the buttons below it that choose the course or one of its
-  sections (`section_choice`), and `deadline_macros.html`, the cells of the Deadline column
-  of the contents of a course; a template with texts at its top level is imported `with context`,
+  sections (`section_choice`), `contents_macros.html`, the table of the contents of a course, which
+  its page and the page of a student share, and `deadline_macros.html`, the cells of its Deadline
+  column; a template with texts at its top level is imported `with context`,
   since Jinja keeps the module of a template imported without it, with the texts in the language
   of its first page.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and

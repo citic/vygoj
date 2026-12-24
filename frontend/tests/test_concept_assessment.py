@@ -583,8 +583,8 @@ def test_concepts_of_a_section(client, student_page, student, make_user):
     """ The Concepts tab of the page of a section has the topics and concepts of the map of the
     course in the order of its tree, with their levels and the weights of the concepts, and the
     students of the section with the achievement of the concepts that have values, also in an
-    earlier assessment, by their code; the page of a student links back to that tab. Only the
-    students of the section count, and only in their own section """
+    earlier assessment, by their code. Only the students of the section count, and only in their
+    own section """
     section_page = student_page.split('/student/')[0]
     zoe = make_user('zoe', fullname='Albert Zoe')
     support.enroll(app, zoe, int(section_page.rsplit('/', 1)[1]))
@@ -614,7 +614,6 @@ def test_concepts_of_a_section(client, student_page, student, make_user):
         { 'id': zoe.id, 'username': 'zoe', 'fullname': 'Albert Zoe', 'grades': {} },
         { 'id': student.id, 'username': student.username, 'fullname': student.fullname,
             'grades': { 'addition': 36.67 } }]
-    assert re.search(rf'href="?{section_page}#concepts"?', client.get(student_page).text)
 
 def test_section_without_concepts(client, professor, student, course_repo):
     """ The page of a section of a course without concepts has no Concepts tab, and the page of a

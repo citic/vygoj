@@ -17,6 +17,7 @@ import _ from '../i18n.js';
 import ConceptTable, { inheritedTitle, localTime, showGrade } from '../concept-table.js';
 import RowSaves, { SAVE_TIMEOUT } from './row-saves.js';
 import showSectionGrade from './section-grade.js';
+import './student-tabs.js';
 
 // The notes of an assessment, which follow its values in the row
 const NOTE_FIELDS = ['student_notes', 'professor_notes'];

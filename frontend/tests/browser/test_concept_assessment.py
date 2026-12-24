@@ -32,7 +32,7 @@ def fixture_row(page: Page, professor, student, course_repo) -> Locator:
     section_id = support.add_section(app)
     support.enroll(app, student, section_id)
     log_in(page, professor)
-    page.goto(f'/section/{section_id}/student/{student.id}')
+    page.goto(f'/section/{section_id}/student/{student.id}#concepts')
     wait_for_table(page)
     return page.locator('tr[data-concept="addition"]')
 
@@ -213,7 +213,7 @@ def test_new_assessments(page: Page, row: Locator):
         ('addition', [1, None, None], '')]
 
 def test_concepts_of_the_section(page: Page, row: Locator, student):
-    """ The page of a student links back to the Concepts tab of the page of the section: a table of
+    """ The page of a student links back to the same tab of the page of the section: a table of
     the topics and concepts of the course in the rows, and the students in the columns, with the
     achievement of each concept, the grade of each topic and of the concepts of each student
     weighed by the weights of the concepts ((56.67 × 1) / 4 = 14.17), and the averages of the
@@ -263,7 +263,7 @@ def test_assess_from_the_section(page: Page, row: Locator, student):
     fields_of(row)['explains'].click()
     page.keyboard.type('32')
     expect(page.locator('#save_status')).to_have_text('Saved')
-    student_path = re.sub(r'^https?://[^/]+', '', page.url)
+    student_path = re.sub(r'^https?://[^/]+', '', page.url).split('#')[0]
     section_url = page.url.split('/student/')[0]
     page.goto(f'{section_url}#concepts')
     cells = page.locator('#concepts_table tbody tr').locator('td:not(.average, .materials)')

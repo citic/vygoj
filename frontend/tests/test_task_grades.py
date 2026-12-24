@@ -103,7 +103,7 @@ def task_grades() -> list:
             for row in db.session.scalars(db.select(TaskGrade).order_by(TaskGrade.task_number))]
 
 def test_page_of_a_student_with_tasks(client, tasks_page):
-    """ The page of a student has the tabs Concepts and Others when the scheme of the section has
+    """ The page of a student has the tab Others too when the scheme of the section has
     components of tasks: the Others tab has a section per component, with its weight, the tasks
     that count, its description, and a row per task, with a field for its score and its notes for
     the student and for the professor """
@@ -122,15 +122,15 @@ def test_page_of_a_student_with_tasks(client, tasks_page):
     assert '/js/section/task-grades.js' in response.text
 
 def test_page_of_a_student_without_tasks(client, professor, student, course_repo):
-    """ Without components of tasks, the page of a student has only its concepts, without tabs """
+    """ Without components of tasks, the page of a student has no Others tab """
     assert course_repo
     section_id = support.add_section(app)
     support.enroll(app, student, section_id)
     add_component(section_id, task_count=0, counted=None, weight=0)
     client.login(professor)
     page = client.get(f'/section/{section_id}/student/{student.id}').text
-    assert 'student_tabs' not in page and 'task-grades.js' not in page
-    assert re.search(r'<h3>Concepts</h3>', page)
+    assert re.findall(r'<button [^>]*id="?(\w+)_tab', page) == ['exercises', 'concepts']
+    assert 'task-grades.js' not in page
 
 def test_saves_of_task_grades(client, tasks_page, student, log_events):
     """ Each change of the grade of a task is answered with the task, the grade of its component

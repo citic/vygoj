@@ -11,11 +11,10 @@
 // (RowSaves). The server
 // answers the grade of the task, the state of its component (its grade, and the tasks that do not
 // count, crossed out) and the grades of the components of nested schemes that have it inside
-// them, by their ids, and the grade of the student in the section, which the page shows. The tabs
-// of the page (Concepts and Others) follow the fragment of the URL, which keeps the one that the
-// professor chooses, and the task of the fragment (#task=<component id>.<number>, from the Others
-// tab of the page of the section) shows in the middle of the window with its first field focused
-import '../components/tab-control.js';
+// them, by their ids, and the grade of the student in the section, which the page shows. The task
+// of the fragment of the URL (#task=<component id>.<number>, from the Others tab of the page of the
+// section), whose tab student-tabs.js selects, shows in the middle of the window with its first
+// field focused
 import _ from '../i18n.js';
 import { localTime, showGrade } from '../concept-table.js';
 import RowSaves, { SAVE_TIMEOUT } from './row-saves.js';
@@ -23,6 +22,7 @@ import {
   checkValue, levelsOf, showRange, valueOf,
 } from './scale-ranges.js';
 import showSectionGrade from './section-grade.js';
+import './student-tabs.js';
 
 // The fragment of the URL that names a task to grade, e.g. #task=12.3 for the task 3 of the
 // component 12
@@ -48,18 +48,14 @@ class TaskGrades {
   // The Others tab of the page, with the components, HTMLElement
   panel;
 
-  // The tabs of the page, <tab-control>
-  tabs;
-
   // Token of the requests that change data, string
   csrfToken;
 
   // The saves of the rows of the tasks, RowSaves
   saves;
 
-  constructor(panel, tabs) {
+  constructor(panel) {
     this.panel = panel;
-    this.tabs = tabs;
     this.csrfToken = panel.dataset.csrfToken;
     const status = document.getElementById('task_save_status');
     this.saves = new RowSaves(status, document.getElementById('task_messages'));
@@ -72,11 +68,6 @@ class TaskGrades {
     });
     panel.addEventListener('input', ({ target }) => this.typed(target));
     panel.addEventListener('change', ({ target }) => this.changed(target));
-    tabs.addEventListener('change', ({ target }) => {
-      if (target === tabs) {
-        window.history.replaceState(null, '', `#${tabs.panelOf(tabs.selectedIndex).id}`);
-      }
-    });
     this.showTarget();
     window.addEventListener('hashchange', () => this.showTarget());
   }
@@ -215,18 +206,11 @@ class TaskGrades {
     }
   }
 
-  // Selects the tab of the fragment of the URL (#concepts, #others, or a task or a concept to
-  // assess), and marks the task of the fragment, if any (data-target), shows it in the middle of
-  // the window, and focuses its first field: its score, the level of its first criterion, or the
-  // level of its scale
+  // Marks the task of the fragment of the URL, if any (data-target), shows it in the middle of the
+  // window, and focuses its first field: its score, the level of its first criterion, or the level
+  // of its scale
   showTarget() {
-    const hash = window.location.hash.slice(1);
-    const [, componentId, number] = TARGET_PATTERN.exec(hash) ?? [];
-    if (componentId || hash === 'others') {
-      this.tabs.selectPanel('others');
-    } else if (hash === 'concepts' || hash.startsWith('concept=')) {
-      this.tabs.selectPanel('concepts');
-    }
+    const [, componentId, number] = TARGET_PATTERN.exec(window.location.hash.slice(1)) ?? [];
     const target = componentId && this.panel.querySelector(
       `[data-component-id="${componentId}"] tr.task[data-task="${number}"]`,
     );
@@ -242,8 +226,7 @@ class TaskGrades {
 }
 
 const panel = document.getElementById('others');
-const tabs = document.querySelector('.student_page .student_tabs');
-if (panel && tabs) {
+if (panel) {
   // eslint-disable-next-line no-new -- the grades listen to their fields
-  new TaskGrades(panel, tabs);
+  new TaskGrades(panel);
 }

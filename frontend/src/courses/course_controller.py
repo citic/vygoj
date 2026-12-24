@@ -3,21 +3,18 @@ import os
 import threading
 import flask
 from flask import current_app as app
-from flask_babel import get_locale
 import vyg
 from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, course_sections,
     hides_drafts, section_code, section_labels)
 from courses.assessment_scheme import AssessmentScheme
 from courses.course_contents import list_materials
-from courses.material_concepts import contents_concepts
+from courses.contents_view import contents_view
 from courses.material_dates import CourseDates
-from courses.material_points import (concepts_of, course_drafts, course_values, drafts_of,
-    earned_points, points_of, total_points, weights_of)
+from courses.material_points import course_drafts, course_values, weights_of
 from courses.repo_course import RepoCourse, parse_courses
 from courses.rubric import concepts_rubric
 from courses.student_concepts import StudentConcepts
 from courses.student_tasks import StudentTasks
-from data_table import MAX_QUERY_LENGTH
 from repos.disk_space import DiskReport
 from repos.git_repo import GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
@@ -348,63 +345,35 @@ class CourseController:
         course, section, code, sections = CourseController.page_version(course_name)
         if not course: # TODO(i): and user logged in
             flask.abort(404)
-        values = CourseController.material_values(course)
-        points, weights = points_of(values), weights_of(values)
         grades = Progress.load(course.name, code)
         concepts, tasks, grade = CourseController.grade_of(course, section, code, grades)
-        drafts, hide_drafts = drafts_of(values), hides_drafts(code)
         owner = CourseController.is_owner(course_name)
         return flask.render_template('course.html', it={
             'user': flask.session.get('user'),
             'breadcrumbs': [
                 { 'href': f"/course/{course.name}", 'text': course.name },
             ],
-            'course': course,
-            # The section whose version of the course and dates the page shows, or None, and the
-            # ones that the user may choose, none for a student, with their labels
-            'section': section,
+            # The table of the contents, with the dates of the section, or the plan of the course
+            # without one. Only the professor who owns the course sees which concepts its map lacks
+            **contents_view(CourseDates(course, section), section, grades, hides_drafts(code),
+                checked=owner),
+            # The code of the section, and the sections that the user may choose, none for a
+            # student, with their labels
             'section_code': section_code(section) if section else None,
             'sections': sections,
             'section_labels': section_labels(sections),
             # The section that the links to the problems and pages keep, none for a student
             'chosen_section': section if sections else None,
             'owner': owner,
-            # The dates of the materials for the Deadline column, which the contents leave out if
-            # no material has them: the ones of the section, or the plan of the course without one
-            'dates': CourseDates(course, section),
             # The plan of the version of the section, which the user who chose it may see instead
             'plan': CourseDates(course, None) if section and sections else None,
             # Whether the user sets the deadlines of the section by hand: only its professor, who
             # chose it
             'edits_deadlines': bool(section and sections and owner and has_role('professor')),
-            # The names of the problems that are drafts, and whether the contents leave them out,
-            # for a student, or mark them, for the professor and administrators
-            'drafts': drafts,
-            'hide_drafts': hide_drafts,
-            # The search of the contents that the URL asks for (?q=), e.g. concept:loop from the
-            # links of the concepts, which course.js applies
-            'query': flask.request.args.get('q', '')[:MAX_QUERY_LENGTH].strip(),
-            # The concepts of the problems and pages that the user sees, for the Concepts column,
-            # which the contents leave out if none has some. Only the professor who owns the
-            # course sees which ones its map lacks, as the other warnings of its materials
-            'material_concepts': contents_concepts(course,
-                concepts_of(values, drafts if hide_drafts else frozenset()), str(get_locale()),
-                checked=owner),
             'scripts': [
                 '<script src="/js/course/course.js" type="module" async="async"></script>',
                 '<script src="/js/site.js" type="module" async="async"></script>',
             ],
-            'progress': grades,
-            # The points of each problem and page, and what it weighs in the progress. The page
-            # shows the weights only in a course that gives some, not when they are the points
-            'points': points,
-            'weights': weights,
-            'show_weights': any(value.weight != value.points for value in values.values()
-                if value.points > 0),
-            # The points of the course, the ones of its materials that have some, and the
-            # ones that the grades of the logged user earned
-            'total_points': total_points(points),
-            'earned_points': earned_points(grades, points),
             # The problem where the user ran new code last, where the course page scrolls to
             'last_problem': CourseController.last_problem(course.name, code),
             # The grade of the logged user in the section, which the summary of the course shows

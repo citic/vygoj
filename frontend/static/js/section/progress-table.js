@@ -332,6 +332,9 @@ export default class ProgressTable {
   // Pixels of the widest grade of the cells of the columns, number
   gradeWidth = 0;
 
+  // Name of the kind, which is also the tab of the page of a student with its items, string
+  tab;
+
   // Key of localStorage with the orientation and the widths of the table of this section, string
   key;
 
@@ -344,6 +347,7 @@ export default class ProgressTable {
     this.form = document.querySelector(`form[aria-controls="${table.id}"]`);
     const kind = Object.hasOwn(KINDS, table.dataset.kind) ? table.dataset.kind : 'exercises';
     this.kind = KINDS[kind];
+    this.tab = kind;
     this.empty = document.getElementById(`${kind}_empty`);
     this.section = Number(table.dataset.section);
     const { contents, students, materials } = JSON.parse(table.dataset.progress);
@@ -747,8 +751,9 @@ export default class ProgressTable {
   }
 
   // The header of the item in a row or in a column, with its label, which fitLabels() makes short
-  // or long, and its whole text in its title. The label of a student is a link to their page, and
-  // the one of a concept that the students find in no material starts with a warning
+  // or long, and its whole text in its title. The label of a student is a link to the same tab of
+  // their page, and the one of a concept that the students find in no material starts with a
+  // warning
   header(item, axis) {
     const header = document.createElement('th');
     header.scope = axis === 'row' ? 'row' : 'col';
@@ -764,7 +769,7 @@ export default class ProgressTable {
     const url = item.type === 'student' ? this.studentUrl(item) : null;
     const label = document.createElement(url ? 'a' : 'span');
     if (url) {
-      label.href = url;
+      label.href = `${url}#${this.tab}`;
     }
     label.className = 'label';
     if (item.warning) {

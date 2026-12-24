@@ -705,7 +705,7 @@ def test_progress_of_the_students_of_a_section(page: Page, professor, student, m
     # names link to the pages of the students
     expect(table.locator('thead th[scope="col"] .label')).to_have_text(['Ann', 'bob'])
     expect(table.locator('thead th[scope="col"] a.label').first).to_have_attribute('href',
-        f'/section/{section_id}/student/{student.id}')
+        f'/section/{section_id}/student/{student.id}#exercises')
     rows = table.locator('tbody tr')
     expect(rows.locator('th')).to_have_text(['1 Introduction', '1.1 Sum of two numbers',
         '1.3 Picture'])

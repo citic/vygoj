@@ -1,0 +1,202 @@
+{#- The contents of a course with the progress of a student, the same table in the course page
+    (course.html) and in the page of a student of a section for its professor (section_student.html),
+    whose problems and pages link to their reviews (it.review). They take the data from the it of the
+    page (CourseController.contents_view()), so import it with context. The script of the table is
+    static/js/course/contents-table.js #}
+{% import 'macros.html' as macros %}
+{% import 'deadline_macros.html' as deadline_macros with context %}
+
+{#- The cell of the weight of a row, only in a course that gives weights #}
+{%- macro weight_cell(weight='') %}
+{%- if it.show_weights %}
+              <td class="weight">{{ weight }}</td>
+{%- endif %}
+{%- endmacro %}
+
+{#- The cell of the concepts of a row, only in a course whose materials cite some: the ones of its
+    problem or page, as links that filter the contents by them #}
+{%- macro concepts_cell(name=none) %}
+{%- if it.material_concepts %}
+{%- set cited = it.material_concepts.get(name) %}
+              <td class="concepts">
+{%- if cited %}
+{{- macros.cited_concepts(cited, it.course.name, it.chosen_section) }}
+{%- endif -%}
+              </td>
+{%- endif %}
+{%- endmacro %}
+
+{#- Whether a material has dates in the section, or in the plan of its version of the course, and
+    whether the contents have the Deadline column: in a course whose materials have dates, or for
+    the professor of a section, who may set them by hand #}
+{%- set has_dates = it.dates.has_dates(it.course.contents) %}
+{%- set has_plan = it.plan and it.plan.has_dates(it.course.contents) %}
+{%- set show_dates = has_dates or has_plan or it.edits_deadlines %}
+
+{#- The header of the deadlines. In a section, it switches between its dates, the plan of the course,
+    only for the professor and administrators, and the time left (contents-table.js, which tells in
+    its title what it shows), at first the ones that the section has. In the last version of the
+    course, it opens the newest section with dates, so the professor does not need to go back to the
+    sections above the contents #}
+{%- macro deadline_header() %}
+{%- set icon %}&nbsp;<span class="symbol material-symbols-outlined" aria-hidden="true">event_repeat</span>{% endset %}
+{%- set dated = it.sections|selectattr('start_date')|first %}
+                <th scope="col" class="deadline">
+{%- if it.section and (has_dates or has_plan and it.edits_deadlines) -%}
+                  <button type="button" id="toggle_dates">{{ _('Deadline') }}{{ icon }}</button>
+{%- elif dated and not it.section -%}
+                  <a href="{{ url_for('get_course', name=it.course.name, section=dated.id, q=it.query or none) }}" title="{{ _('Show the dates of section %(number)s', number=it.section_labels[dated.id]) }}">{{ _('Deadline') }}{{ icon }}</a>
+{%- else -%}
+                  {{ _('Deadline') }}
+{%- endif -%}
+                </th>
+{%- endmacro %}
+
+{#- The fields of a deadline, which deadline-editor.js puts over the cell that the professor edits.
+    Without a date, or with the button, which has the text of the automatic deadline, the material
+    takes that one again #}
+{%- macro deadline_editor() %}
+          <template id="deadline_editor">
+            <form class="deadline_editor">
+              <input type="date" name="date" min="2000-01-01" max="2100-12-31" aria-label="{{ _('Date of the deadline') }}">
+              <input type="time" name="time" aria-label="{{ _('Time of the deadline') }}">
+              <button type="button" class="button small outline neutral automatic" title="{{ _('Restore the automatic deadline') }}" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">restart_alt</span> <span class="text"></span></button>
+              <label class="shift_others" title="{{ _('The contents that close after this one shift the same days, and open those days later or earlier too. The ones that closed stay.') }}"><input type="checkbox" name="shift"> {{ _('Shift the next deadlines') }}</label>
+              {#- Enter in the fields sends the form, which needs a button to do it with several. It
+                  shows only to shift other deadlines, with how many and how much #}
+              <button type="submit" class="button small confirm" hidden></button>
+            </form>
+          </template>
+{%- endmacro %}
+
+{#- One table row per section, problem, or page; data-level indents it. Each problem has a button
+    after its link that shows and hides its information in the side panel (side-panel.js).
+    contents-table.js sums the points of the problems and pages of each section, and weighs their grades
+    by their weights in the progress: the ones that the course gives, which a column shows only in
+    a course with some (show_weights), or else their
+    points. The rows of drafts have no points nor progress, and a mark for the professor and
+    administrators; students do not get them, but the other rows keep their numbers. The materials
+    that students may not open now, by their dates, have no link for them, but their professor
+    opens their review. The
+    progress cell of each problem and page has its name, where Return to the course scrolls #}
+{%- macro course_rows(contents, level, prefix='') %}
+  {%- for item in contents if not item.type.startswith('_') %}
+    {%- set number = prefix ~ loop.index %}
+    {%- set draft = item.type == 'problem' and item.name in it.drafts %}
+    {%- if not (draft and it.hide_drafts) %}
+    {%- set label = number ~ ('.' if level == 3 else '') ~ ' ' ~ (item.title or item.folder or item.name) %}
+            <tr data-type="{{ item.type }}" data-level="{{ level }}">
+    {%- if item.type == 'section' %}
+              <th scope="row" class="name"><h{{ [level, 6]|min }}><button type="button" aria-expanded="true">{{ label }}</button></h{{ [level, 6]|min }}></th>
+{{- concepts_cell() }}
+{%- if show_dates %}
+{{- deadline_macros.deadline_cell(item, number) }}
+{%- endif %}
+              <td class="points"></td>
+{{- weight_cell() }}
+              <td class="progress"></td>
+            </tr>
+{{- course_rows(item.contents, level + 1, number ~ '.') }}
+    {%- else %}
+              <td class="name">
+      {%- if item.type in ['problem', 'page'] and it.hide_drafts and not it.review and it.dates.access(item) == 'none' -%}
+                <span class="unopened" title="{{ _('The deadline has passed.') if it.dates.shown(item).state == 'closed' else _('It has not opened yet.') }}">{{ label }}</span>
+      {%- elif item.type in ['problem', 'page'] -%}
+                <a href="{{ it.review.url(item) if it.review else with_section(item.build_url(), it.chosen_section) }}">{{ label }}</a>
+        {%- if item.type == 'problem' %}
+                <button type="button" class="small quiet neutral material-symbols-outlined material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.course.name, problem_name=item.name, section=it.chosen_section.id if it.chosen_section else none) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Information') }}" aria-label="{{ _('Information of %(problem)s', problem=label) }}" hidden>info</button>
+          {%- if draft %}
+                <small class="draft" title="{{ _('The students of the sections do not see this problem') }}">{{ _('Draft') }}</small>
+          {%- endif %}
+        {%- endif -%}
+      {%- else -%}
+                {{ label }}
+      {%- endif -%}
+              </td>
+{{- concepts_cell(item.name) }}
+{%- if show_dates %}
+{{- deadline_macros.deadline_cell(item, number) }}
+{%- endif %}
+      {#- Drafts and pages without questions have no points #}
+      {%- if item.type == 'problem' and not draft or item.type == 'page' and it.points[item.name] > 0 %}
+              <td class="points">{{ it.points[item.name] }}</td>
+{{- weight_cell(it.weights[item.name]) }}
+              <td class="progress" data-material="{{ item.name }}" data-points="{{ it.points[item.name] }}" data-weight="{{ it.weights[item.name] }}"
+                {%- if item.name in it.progress %} data-grade="{{ it.progress[item.name] }}"{% endif %}></td>
+      {%- elif item.type in ['problem', 'page'] %}
+              <td class="points"></td>
+{{- weight_cell() }}
+              <td class="progress" data-material="{{ item.name }}"></td>
+      {%- else %}
+              <td class="points"></td>
+{{- weight_cell() }}
+              <td class="progress"></td>
+      {%- endif %}
+            </tr>
+    {%- endif %}
+    {%- endif %}
+  {%- endfor %}
+{%- endmacro %}
+
+{#- The menu of the columns of the contents, the search of the contents, the notice of the page, if
+    any, and their table: the exercises of the course, with their concepts, the progress of the
+    course after the title of its column and in the total row (contents-table.js), and the points
+    earned of the points of the course. The user hides the columns but the contents, and resizes the
+    ones of the concepts and of the progress (table-columns.js) #}
+{%- macro contents(notice='') %}
+{%- set columns = ([('concepts', _('Concepts'))] if it.material_concepts else [])
+    + ([('deadline', _('Deadline'))] if show_dates else []) + [('points', _('Points'))]
+    + ([('weight', _('Weight'))] if it.show_weights else []) + [('progress', _('Progress'))] %}
+          <div class="contents_tools">
+{{- macros.column_menu(columns) }}
+            {#- Filter of the contents, which contents-table.js applies while the user types, and
+                shows: the server does not filter them, so without scripts it would do nothing #}
+            <form class="list_search" id="contents_search" role="search" aria-controls="contents_rows" hidden>
+{{- macros.search_field(it.query, _('Search the contents, e.g. 2.3 or concept:loop') if it.material_concepts else _('Search the contents, e.g. 2.3'), it.review.page_url() if it.review else url_for('get_course', name=it.course.name)) }}
+            </form>
+          </div>
+{{- notice }}
+          <table class="contents" data-course="{{ it.course.name }}"{% if show_dates %} data-dates="{{ 'plan' if has_plan and not has_dates else 'section' }}"{% endif %}{% if it.edits_deadlines %} data-deadline-url="{{ url_for('save_section_deadline', section_id=it.section.id) }}" data-csrf-token="{{ csrf_token() }}"{% endif %}{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
+            <thead>
+              <tr>
+                <th scope="col" class="name"><button type="button" id="toggle_all" aria-expanded="true">{{ _('Contents') }}</button></th>
+{%- if it.material_concepts %}
+                <th scope="col" class="concepts">{{ _('Concepts') }}</th>
+{%- endif %}
+{%- if show_dates %}
+{{- deadline_header() }}
+{%- endif %}
+                <th scope="col" class="points">{{ _('Points') }}</th>
+{%- if it.show_weights %}
+                <th scope="col" class="weight" title="{{ _('What each exercise weighs in the progress: the weight that the course gives it, or else its points') }}">{{ _('Weight') }}</th>
+{%- endif %}
+                <th scope="col" class="progress">{{ _('Progress') }} <data class="total" id="exercises_progress"></data></th>
+              </tr>
+            </thead>
+            <tbody id="contents_rows">
+{{- course_rows(it.course.contents, 3) }}
+            </tbody>
+            <tfoot>
+              <tr class="total">
+                <th scope="row" class="name">{{ _('Total') }}</th>
+{{- concepts_cell() }}
+{%- if show_dates %}
+                <td class="deadline"></td>
+{%- endif %}
+{%- if it.total_points > 0 %}
+                <td class="points" id="course_points" title="{{ _('Points earned of the points of the course') }}">{{ it.earned_points }}/{{ it.total_points }}</td>
+{%- else %}
+                <td class="points" id="course_points"></td>
+{%- endif %}
+{%- if it.show_weights %}
+                <td class="weight" id="course_weight"></td>
+{%- endif %}
+                <td class="progress" id="course_progress"></td>
+              </tr>
+            </tfoot>
+          </table>
+{%- if it.edits_deadlines %}
+{{- deadline_editor() }}
+{%- endif %}
+          <p class="empty" id="contents_empty" hidden>{{ _('Nothing in the contents matches the search.') }}</p>
+{%- endmacro %}

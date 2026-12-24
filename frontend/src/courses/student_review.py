@@ -5,6 +5,8 @@ read only, with the answer keys behind a button. The professor goes through the 
 course with the links at the end of each one, and back to the page of the section. Both show the
 version of the course of the section, as the student sees it. See "Review of a student" in
 design/readme.adoc """
+import functools
+
 import flask
 from flask import current_app as app
 from flask_babel import gettext
@@ -19,7 +21,7 @@ from pages.page_loader import PageLoader
 from problems.problem_controller import ProblemController, load_problem, user_tests
 from repos.git_repo import GitError
 from repos.student_repo import StudentRepo
-from users import User
+from users import Progress, User
 
 class StudentReview:
     """ A student of a section whose materials its professor reviews, in the version of the course
@@ -81,10 +83,21 @@ class StudentReview:
         return flask.url_for(f'get_review_{material.type}', section_id=self.section.id,
             user_id=self.student.id, name=material.name)
 
-    def back_url(self, tab: str = 'exercises') -> str:
-        """ Return the URL of the page of the section in the tab of its table where the review
-        started: exercises, or concepts for the page of the student """
-        return flask.url_for('get_section', section_id=self.section.id, _anchor=tab)
+    def page_url(self) -> str:
+        """ Return the URL of the page of the student (section_student.py) """
+        return flask.url_for('get_section_student', section_id=self.section.id,
+            user_id=self.student.id)
+
+    def back_url(self) -> str:
+        """ Return the URL of the page of the section in the tab of its exercises, where the review
+        started. The script of the page of the student changes the tab (student-tabs.js) """
+        return flask.url_for('get_section', section_id=self.section.id, _anchor='exercises')
+
+    @functools.cached_property
+    def grades(self) -> dict:
+        """ The grades of the student in the problems and pages of the course, as {name: grade} """
+        return Progress.of_users(self.course.name, self.section_code,
+            [self.student.id]).get(self.student.id, {})
 
     def breadcrumbs(self, material: vyg.Material) -> list:
         """ Return the breadcrumbs of the review of the material: the course, which the home page

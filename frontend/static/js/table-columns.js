@@ -1,10 +1,10 @@
 // The columns of a table that the user hides and shows with the menu of the form above it
 // (column_menu of macros.html), and resizes with the separators of their headers
-// (column-resizer.js): the contents of a course (course/course.js) and the concepts of a section
-// (section/progress-table.js). A column is the class of its cells. The table tells the ones that
-// the user chose in data-hidden-columns and data-shown-columns, separated by spaces, for the rules
-// of courses.css, which also hide some columns that the user has not chosen in narrow pages. The
-// choices and the widths are kept in localStorage
+// (column-resizer.js): the contents of a course (course/contents-table.js) and the concepts of a
+// section (section/progress-table.js). A column is the class of its cells. The table tells the ones
+// that the user chose in data-hidden-columns and data-shown-columns, separated by spaces, for the
+// rules of courses.css, which also hide some columns that the user has not chosen in narrow pages.
+// The choices and the widths are kept in localStorage
 import { columnResizer, setupResizers, tellWidth } from './column-resizer.js';
 
 export default class TableColumns {

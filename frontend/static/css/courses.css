@@ -1590,7 +1590,7 @@
 
 /* The controls above the contents of the course: the menu of the columns, and the search at the
    end */
-.course .contents_tools {
+:is(.course, .student_page) .contents_tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1622,10 +1622,11 @@
 }
 
 /* Contents of the course: a row for each section, problem, or page, with its deadline, points,
-   and progress, and the total row. course.js sets --depth and --progress, and data-graded on the
-   progress cells. The user sets the widths of the concepts and of the bar of the progress
+   and progress, and the total row, in the course page and in the page of a student for the
+   professor of their section. contents-table.js sets --depth and --progress, and data-graded on
+   the progress cells. The user sets the widths of the concepts and of the bar of the progress
    (--concepts-width and --bar-width), and hides columns (table-columns.js) */
-.course .contents {
+:is(.course, .student_page) .contents {
   --indent: 1.25rem;
 
   /* The table text is a little bigger than the body text to be as tall as the arrows of the
@@ -1895,10 +1896,10 @@
     }
   }
 
-  /* The parts of the dates that leave their room to the contents (course.js), but not the time of a
-     deadline that is not at the end of its day. The time left of a deadline loses its words, and then
-     its smallest unit: its color and the dots of its row tell whether it passed. The one of a
-     material that has not opened keeps its words, which tell it apart */
+  /* The parts of the dates that leave their room to the contents (contents-table.js), but not the
+     time of a deadline that is not at the end of its day. The time left of a deadline loses its
+     words, and then its smallest unit: its color and the dots of its row tell whether it passed. The
+     one of a material that has not opened keeps its words, which tell it apart */
   &:is([data-date-size="medium"], [data-date-size="short"]) td.deadline .time:not([data-timed]),
   &[data-date-size="short"] td.deadline .weekday,
   &:is([data-date-size="medium"], [data-date-size="short"]) td.deadline .finish .words,
@@ -2032,7 +2033,7 @@
     }
   }
 
-  .course .contents {
+  :is(.course, .student_page) .contents {
     --indent: 0.75rem;
     --font-size: calc(1rem * var(--font-scale, 1));
     --arrow-size: 1.6rem;
@@ -2067,7 +2068,7 @@
     }
 
     /* Only the shortest dates take another line, for the time that always shows: the longer ones
-       lose a part instead (course.js) */
+       lose a part instead (contents-table.js) */
     &[data-date-size="short"] td.deadline time {
       white-space: normal;
 
@@ -2218,10 +2219,10 @@
 /* Page of a student of a section for its professor (section_student.html): its header, with the
    name of the student, their username and section below it, and their grade in the section at
    the right, as the card of the course shows it to them (a bar and its percentage), with the
-   grades of its parts below it; one below the other in narrow pages. Then the assessments of
-   their concepts (.student_concepts), and, when the assessment scheme of the section has
-   components of tasks, the tabs of the concepts and of the grades of those tasks
-   (.student_tasks) */
+   grades of its parts below it; one below the other in narrow pages. Then the tabs of the contents
+   of the course as the student sees them (.student_exercises), of the assessments of their concepts
+   (.student_concepts), and, when the assessment scheme of the section has components of tasks, of
+   the grades of those tasks (.student_tasks) */
 .student_page {
   & > tab-control {
     margin-top: 1rem;
@@ -2318,7 +2319,7 @@
 }
 
 /* The columns of the contents of a course that the user chose to hide (table-columns.js) */
-.course .contents[data-hidden-columns] {
+:is(.course, .student_page) .contents[data-hidden-columns] {
   &[data-hidden-columns~="concepts"] .concepts,
   &[data-hidden-columns~="deadline"] .deadline,
   &[data-hidden-columns~="points"] .points,

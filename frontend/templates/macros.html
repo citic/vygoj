@@ -208,10 +208,10 @@
 {%- endmacro %}
 
 {#- A concept of a problem or page (concept_view() of courses/material_concepts.py), a link to the
-    contents of the course filtered by it, which course.js applies without loading the page again
-    in the course page. data-concept is its code, and data-synonyms its other names, which the
-    search of the contents finds too. data-lacking marks one that the concept map of the course
-    does not have, for its professor. The link keeps the section that the professor chose, if
+    contents of the course filtered by it, which contents-table.js applies without loading the page
+    again in the pages with that table. data-concept is its code, and data-synonyms its other names,
+    which the search of the contents finds too. data-lacking marks one that the concept map of the
+    course does not have, for its professor. The link keeps the section that the professor chose, if
     any #}
 {%- macro concept_link(concept, course_name, chosen_section=none) -%}
 <a class="concept" href="{{ url_for('get_course', name=course_name, section=chosen_section.id if chosen_section else none, q=concept.query) }}" data-concept="{{ concept.code }}"{% if concept.synonyms %} data-synonyms='{{ concept.synonyms|tojson }}'{% endif %}{% if concept.lacking %} data-lacking{% endif %} title="{{ _('Show the contents of the course about %(concept)s', concept=concept.name) }}">{{ concept.name }}</a>
@@ -358,9 +358,9 @@
 {#- When a material opens or closes (ShownTime of courses/material_dates.py): a date in the time zone
     of the judge, which material-dates.js writes in the one of the browser, with the seconds left
     (data-seconds), or a week or day of the plan of the course. A compact date has its parts
-    (CompactTime), and course.js leaves out the ones that do not fit, but not the time of a deadline
-    that is not the end of a day (data-timed). The time left, which the contents of a course show
-    instead of a compact date when the user asks for it, comes from the script #}
+    (CompactTime), and contents-table.js leaves out the ones that do not fit, but not the time of a
+    deadline that is not the end of a day (data-timed). The time left, which the contents of a course
+    show instead of a compact date when the user asks for it, comes from the script #}
 {%- macro shown_time(time, compact=false) -%}
 {%- if time.iso -%}
 <time datetime="{{ time.iso }}" data-seconds="{{ time.seconds }}"{% if compact %} data-compact{% endif %}>

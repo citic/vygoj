@@ -37,7 +37,7 @@ DAY_START, DAY_END = '00:00', '23:59'
 
 class CompactTime(typing.NamedTuple):
     """ A date and time in little room, in parts: the contents of a course leave out the time, and
-    then the weekday, while their titles need the room (static/js/course/course.js) """
+    then the weekday, while their titles need the room (static/js/course/contents-table.js) """
     # The short name of the weekday, e.g. Sat, the month and day, e.g. Apr-03, and the time from
     # 00:00 to 23:59
     weekday: str

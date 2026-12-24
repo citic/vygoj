@@ -127,7 +127,7 @@
             <button id="run_button" class="button action" disabled="disabled" title="{{ _('Run my solution against the test cases') }}"><span class="material-symbols-outlined" aria-hidden="true">play_arrow</span><span class="label">{{ _('Run') }}</span></button>
 {%- if it.problem.calculate_total_points() > 0 %}
             {#- The grade of the user in the problem, rounded half up as the course page shows it
-                (Math.round() of course.js), in the color of its level, which is complete only when
+                (gradeText() of progress.js), in the color of its level, which is complete only when
                 its two decimals are 100. problem.js updates it after each run, and shows it after
                 the first one, except in a review, which keeps the grade of the student #}
             {%- set grade = it.grade if it.grade is not none else 0 %}
