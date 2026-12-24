@@ -269,9 +269,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     last value of each criterion, also of an earlier assessment, `concepts_grade()`, the grade of
     the concepts of a student weighed by their weight, and `check_fields()`, the fields of a change,
     checked.
+  - `concept_prerequisites.py`: `prerequisites_to_review()`, the concepts that a student should
+    review before one that they do not achieve (#227): the ones that it depends on
+    (`ConceptMap.prerequisites()`) that fail too, by only the criteria with values
+    (`ConceptRecord.recorded_achievement()`), or that have no values, and the ones behind the
+    ones that fail, at most `MAX_SUGGESTED` (see "Assessment of concepts" in
+    `design/readme.adoc`).
   - `student_concepts.py`: `StudentConcepts`, the concepts of the map of a course with the
     assessments of a student in a section, read only: the rows of their table in the tree of
-    their topics, with the state of each concept, and the total row (`table()`), which the
+    their topics, with the state of each concept and the prerequisites to review before it
+    (`suggestion()`), and the total row (`table()`), which the
     Concepts tab of the course page shows (`templates/concept_macros.html`,
     `static/js/concept-table.js`), with only the notes for the student (`NOTES`), and the grade
     of the student in the section (`grade()`, with the grades of the components of tasks of
@@ -297,9 +304,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`templates/task_macros.html`), and their grades for the grade of the student in the section
     (`component_grades()`).
   - `section_student.py`: `EditableConcepts` (`StudentConcepts` with the notes for the professor
-    and the state of the lock), `EditableTasks` (`StudentTasks` that the professor changes:
-    `POST .../task/<component_id>/<number>`, the `task_grade` event, without the text of the
-    notes, in the Others tab of the page, `templates/task_macros.html`,
+    and the state of the lock, whose answers carry the prerequisites to review of every concept,
+    `templates/concept_suggestions.html`), `EditableTasks` (`StudentTasks` that the professor
+    changes: `POST .../task/<component_id>/<number>`, the `task_grade` event, without the text of
+    the notes, in the Others tab of the page, `templates/task_macros.html`,
     `static/js/section/task-grades.js`, answered with the states of the component and of the
     components of schemes above it) and `SectionStudentController`, the page of a student
     of a section for its professor (`/section/<id>/student/<user_id>`,
@@ -330,7 +338,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the `concept_map` of the `vyg.Course`; `ConceptMap.link()`, which completes it with the maps
     of the courses that it requires (#227): `concepts` has only the ones that the course assesses,
     the ones that it defines and the ones that its topics reassess, and `known` also the other
-    ones of those courses, which its materials may cite; and the concepts of problems and pages,
+    ones of those courses, which its materials may cite; `ConceptMap.prerequisites()`, the
+    concepts that one depends on, also through the ones more general than it; and the concepts of
+    problems and pages,
     the ones of their entry joined with the ones of their file (`join_concepts()`, warned when they are not known, with the most similar
     one, `similar()`) (see "Concept maps" in `design/readme.adoc`). A change of its fields
     changes `tools/schemas/concepts.schema.json` too (`tests/test_schemas.py`).
@@ -678,17 +688,17 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
   pages extend it and fill blocks. Views pass data to templates in a single `it` object.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`,
-  `assessment_scale.html`, `deadline_cells.html`) do not extend it. `macros.html`,
-  `concept_macros.html` (the table of the concepts of a student, editable for the professor and
-  read only in the course page), and `task_macros.html` (the tables of the tasks of the components
-  of tasks of a student, the same) hold macros that pages import, as `course_header.html`, the
-  header of a course that its page and the page of a section share, with the button that switches
-  the professor between both views, and the buttons below it that choose the course or one of its
-  sections (`section_choice`), `contents_macros.html`, the table of the contents of a course, which
-  its page and the page of a student share, and `deadline_macros.html`, the cells of its Deadline
-  column; a template with texts at its top level is imported `with context`,
-  since Jinja keeps the module of a template imported without it, with the texts in the language
-  of its first page.
+  `assessment_scale.html`, `deadline_cells.html`, `concept_suggestions.html`) do not extend it.
+  `macros.html`, `concept_macros.html` (the table of the concepts of a student, editable for the
+  professor and read only in the course page), and `task_macros.html` (the tables of the tasks of
+  the components of tasks of a student, the same) hold macros that pages import, as
+  `course_header.html`, the header of a course that its page and the page of a section share, with
+  the button that switches the professor between both views, and the buttons below it that choose
+  the course or one of its sections (`section_choice`), `contents_macros.html`, the table of the
+  contents of a course, which its page and the page of a student share, and `deadline_macros.html`,
+  the cells of its Deadline column; a template with texts at its top level is imported `with
+  context`, since Jinja keeps the module of a template imported without it, with the texts in the
+  language of its first page.
 - `config/defaults.py`: default value and explanation of every setting. `main.py` loads it, and
   then `config/config.py` (or the file of the `VYGOJ_CONFIG` environment variable, which the tests
   use): local, git-ignored settings that replace only the defaults that differ.

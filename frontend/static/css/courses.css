@@ -672,7 +672,8 @@
    the surface of the cards, indented by their level (--depth), their concepts one step more.
    The header of the concepts tells the state of the saves, and the ones of the criteria tell
    their levels in their title, with a dotted underline. A concept with a definition shows it in
-   its title, and below its name when it is clicked (details.definition). For the professor, the
+   its title, and below its name when it is clicked (details.definition). A concept that the
+   student does not achieve has the prerequisites to review below its name. For the professor, the
    values are narrow fields, whose placeholders, in gray, are the values of earlier
    assessments that count, and the notes grow with their text. An earlier assessment shows read
    only (data-past).
@@ -779,6 +780,16 @@
     font-size: 0.85rem;
   }
 
+  /* The grades of the prerequisites keep the colors of their levels. In a narrow page, where the
+     frame scrolls the table sideways, the note does not break after each word */
+  & .prerequisites {
+    min-width: 11rem;
+    max-width: 24rem;
+    margin: 0.25rem 0 0;
+    color: var(--muted-text);
+    font-size: 0.85rem;
+  }
+
   & :is(.weight, .save_status) {
     color: var(--muted-text);
   }
@@ -823,8 +834,8 @@
     background-color: var(--readonly-bg);
   }
 
-  /* The concept of the fragment of the URL, from the table of the concepts of the section, on a
-     tint of the accent */
+  /* The concept of the fragment of the URL, from the table of the concepts of the section or from
+     a prerequisite to review, on a tint of the accent */
   & tr.concept[data-target] > :is(th, td) {
     background-color: color-mix(in srgb, var(--accent) 12%, Canvas);
   }

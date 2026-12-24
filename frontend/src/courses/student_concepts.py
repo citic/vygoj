@@ -14,6 +14,7 @@ from flask_babel import get_locale
 from courses.concept_assessment import (ConceptAssessment, ConceptRecord, concepts_grade,
     grade_view)
 from courses.concept_map import Concept, ConceptMap
+from courses.concept_prerequisites import FAILED, prerequisites_to_review
 from courses.material_points import normal_points, some_attempted, weighted_progress
 from courses.rubric import DISCRETE, Rubric
 from courses.section_grade import COMPONENT_WEIGHTS, grade_summary
@@ -65,7 +66,8 @@ class StudentConcepts:
         """ Return the rows of the table of concepts, in the order of the tree of the map: each
         topic, its concepts, and then the topics inside it, with their level (1 for the topics of
         the map), as {'topic': True, 'code', 'name', 'level'} and {'topic': False, 'code', 'name',
-        'definition', 'level', 'weight', 'state'}, its texts in the language of the user """
+        'definition', 'level', 'weight', 'state', 'suggestion'}, its texts in the language of the
+        user """
         rows = []
         for topic in self.concept_map.walk():
             rows.append({ 'topic': True, 'code': topic.code, 'level': topic.level,
@@ -75,8 +77,26 @@ class StudentConcepts:
                 rows.append({ 'topic': False, 'code': code, 'level': topic.level,
                     'name': self.concept_map.text(concept.name, self.language),
                     'definition': self.concept_map.text(concept.definition, self.language),
-                    'weight': concept.weight, 'state': self.state(concept) })
+                    'weight': concept.weight, 'state': self.state(concept),
+                    'suggestion': self.suggestion(code) })
         return rows
+
+    def suggestion(self, code: str) -> dict | None:
+        """ Return the prerequisites that the student should review before the concept of the given
+        code, for the page (concept_prerequisites.py), as {'code', 'prerequisites': [{'code',
+        'name', 'state', 'achievement'}]}, with the achievement that the table shows only for the
+        ones that fail, or None if there is nothing to suggest. Without prerequisites, the student
+        achieved all of them """
+        found = prerequisites_to_review(code, self.concept_map, self.records, self.rubric)
+        return None if found is None else { 'code': code, 'prerequisites': [{ 'code': other,
+            'name': self.concept_map.name(other, self.language), 'state': state,
+            'achievement': grade_view(self.record(other).achievement(self.rubric))
+                if state == FAILED else None } for other, state in found] }
+
+    def suggestions(self) -> list:
+        """ Return the suggestions of the concepts that have one, in the order of the table """
+        found = (self.suggestion(code) for code in self.concept_map.concepts)
+        return [suggestion for suggestion in found if suggestion is not None]
 
     def record(self, code: str) -> ConceptRecord:
         """ Return the assessments of the concept of the given code, or an empty record """

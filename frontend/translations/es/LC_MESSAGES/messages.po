@@ -1693,6 +1693,9 @@ msgstr "Tardó %(seconds)s s"
 msgid "Its course could not be loaded, so its dates may change."
 msgstr "Su curso no se pudo cargar, así que sus fechas podrían cambiar."
 
+msgid "Its prerequisites are achieved: the difficulty is in the concept itself"
+msgstr "Sus requisitos están logrados: la dificultad está en el concepto mismo"
+
 #, python-format
 msgid "Its task counts."
 msgid_plural "Its %(num)d tasks count."
@@ -2519,6 +2522,9 @@ msgstr "Volver al progreso del grupo"
 
 msgid "Revert to initial code"
 msgstr "Volver al código inicial"
+
+msgid "Review first:"
+msgstr "Repasar antes:"
 
 msgid "Right"
 msgstr "Correcta"
@@ -5093,6 +5099,12 @@ msgstr "se interrumpió, intente de nuevo"
 
 msgid "language not enabled"
 msgstr "lenguaje no habilitado"
+
+msgid "not assessed in this course"
+msgstr "no se evalúa en este curso"
+
+msgid "not assessed yet"
+msgstr "sin evaluar"
 
 msgid "offline"
 msgstr "sin conexión"

@@ -9,10 +9,10 @@
 // concepts tells whether the changes were saved. The last assessment of a concept closes in the
 // page when the server closes it, [+] opens a new one after it closed, and the dates of its
 // history show its earlier assessments, read only. The server answers the state of the concept,
-// the last row of the table, and the grade of the student in the section, which the page shows
-// (section-grade.js). The concept of
-// the fragment of the URL (#concept=<code>, from the table of the concepts of the section) shows
-// in the middle of the window, ready to assess
+// the last row of the table, the grade of the student in the section, which the page shows
+// (section-grade.js), and the prerequisites to review before the concepts that the student does
+// not achieve. The concept of the fragment of the URL (#concept=<code>, from the table of the
+// concepts of the section, or from a prerequisite) shows ready to assess
 import _ from '../i18n.js';
 import ConceptTable, { inheritedTitle, localTime, showGrade } from '../concept-table.js';
 import RowSaves, { SAVE_TIMEOUT } from './row-saves.js';
@@ -21,10 +21,6 @@ import './student-tabs.js';
 
 // The notes of an assessment, which follow its values in the row
 const NOTE_FIELDS = ['student_notes', 'professor_notes'];
-// The fragment of the URL that names a concept to assess, e.g. #concept=loop. It names no element:
-// after it loads a page whose fragment names one that does not take the focus, e.g. a row,
-// Chromium removes the focus from the field that the page focused
-const TARGET_PATTERN = /^concept=(.+)$/;
 // Milliseconds after the time when the server closes an assessment to close it in the page, so the
 // server has closed it when [+] asks for a new one, and the longest delay of setTimeout()
 const CLOSE_MARGIN = 1000;
@@ -50,32 +46,15 @@ class EditableConceptTable extends ConceptTable {
     this.closers = new Map();
     this.states.forEach((state, row) => this.scheduleClose(row, state.closes_in));
     table.addEventListener('input', (event) => this.typed(event.target));
-    table.addEventListener('click', (event) => this.clicked(event.target));
-    this.showTarget();
-    window.addEventListener('hashchange', () => this.showTarget());
   }
 
-  // Marks the concept of the fragment of the URL, if any (data-target), shows it in the middle of
-  // the window, away from the headers and the last row that stick to it, and focuses its first
-  // value that the professor may type, or else its [+] after its last assessment closed, so they
-  // assess it at once
+  // Shows the concept of the fragment of the URL, if any, and focuses its first value that the
+  // professor may type, or else its [+] after its last assessment closed, so they assess it at once
   showTarget() {
-    let code = null;
-    try {
-      code = TARGET_PATTERN.exec(decodeURIComponent(window.location.hash.slice(1)))?.[1];
-    } catch {
-      code = null;
-    }
-    const row = [...this.states.keys()].find((concept) => concept.dataset.concept === code);
-    this.states.forEach((state, concept) => {
-      concept.toggleAttribute('data-target', concept === row);
-    });
-    if (!row) {
-      return;
-    }
-    row.scrollIntoView({ block: 'center' });
-    row.querySelector('input[type="number"]:not(:disabled), .new_assessment:not([hidden])')
+    const row = super.showTarget();
+    row?.querySelector('input[type="number"]:not(:disabled), .new_assessment:not([hidden])')
       ?.focus({ preventScroll: true });
+    return row;
   }
 
   // The fields of the assessment in a row, in their order
@@ -149,6 +128,7 @@ class EditableConceptTable extends ConceptTable {
 
   // [+] opens a new assessment of its concept, which starts empty
   clicked(target) {
+    super.clicked(target);
     const button = target.closest('.new_assessment');
     if (button) {
       button.disabled = true;
@@ -274,10 +254,36 @@ class EditableConceptTable extends ConceptTable {
     row.removeAttribute('data-past');
   }
 
-  // Shows the answer of the server for the row: the state of its concept, the last row, and the
-  // grade of the student in the section
-  apply(row, { state, total, grade }, reset) {
+  // Shows the prerequisites to review before the concepts that the student does not achieve, from
+  // the fragment of concept_suggestions.html that the server answers, below the names of the
+  // concepts of every row, since a change of a concept also changes the ones that depend on it.
+  // The ones that stay the same are not replaced, so their links keep the focus
+  showSuggestions(html) {
+    // The parser runs no scripts, and the server wrote the fragment with a template
+    const notes = new Map([...new DOMParser().parseFromString(html, 'text/html')
+      .querySelectorAll('.prerequisites')].map((note) => [note.dataset.concept, note]));
+    this.states.forEach((state, row) => {
+      const shown = row.querySelector('.prerequisites');
+      const note = notes.get(row.dataset.concept);
+      if (!note) {
+        shown?.remove();
+      } else if (!shown) {
+        row.querySelector('th.name').append(document.adoptNode(note));
+      } else if (shown.innerHTML !== note.innerHTML) {
+        shown.replaceWith(document.adoptNode(note));
+      }
+    });
+  }
+
+  // Shows the answer of the server for the row: the state of its concept, the last row, the grade
+  // of the student in the section, and the prerequisites to review
+  apply(row, {
+    state, total, grade, suggestions,
+  }, reset) {
     this.applyState(row, state, reset);
+    if (typeof suggestions === 'string') {
+      this.showSuggestions(suggestions);
+    }
     if (grade) {
       showSectionGrade(grade);
     }

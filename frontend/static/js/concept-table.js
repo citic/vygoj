@@ -5,14 +5,20 @@
 // assessments, and the last one again; the times are in the time zone of the browser (the server
 // writes them in UTC for the page without scripts), also the ones of the values of earlier
 // assessments that count, in the titles of their cells. The search above the table filters its
-// concepts by their name, code, or topics. The frame of the table scrolls it sideways only while it
-// is wider than the page, so its headers stick to the window
+// concepts by their name, code, or topics. The concept of the fragment of the URL
+// (#concept=<code>), e.g. of the link of a prerequisite to review below the name of another
+// concept, shows in the middle of the window. The frame of the table scrolls it sideways only while
+// it is wider than the page, so its headers stick to the window
 import _ from './i18n.js';
 import { fold, searchWords, setupPageFilter } from './filter.js';
 
 // Format of the times of the assessments, in the language of the page and the time zone of the
 // browser
 const TIME_FORMAT = { dateStyle: 'medium', timeStyle: 'short' };
+// The fragment of the URL that names a concept, e.g. #concept=loop. It names no element: after it
+// loads a page whose fragment names one that does not take the focus, e.g. a row, Chromium
+// removes the focus from the field that the page focused
+const TARGET_PATTERN = /^concept=(.+)$/;
 
 // The time of an ISO text in the time zone and the language of the browser
 export function localTime(iso) {
@@ -50,6 +56,8 @@ export default class ConceptTable {
     this.table = table;
     // Frame of the table, which scrolls it sideways while it is wider than the page, HTMLElement
     this.frame = table.closest('.table_frame');
+    // Search of the concepts, HTMLFormElement
+    this.form = document.querySelector(`form[aria-controls="${table.id}"]`);
     // State of the assessments of each concept, as the server answers it, Map of
     // HTMLTableRowElement to Object
     this.states = new Map();
@@ -61,8 +69,41 @@ export default class ConceptTable {
     observer.observe(table);
     observer.observe(this.frame);
     table.addEventListener('change', (event) => this.changed(event.target));
-    const form = document.querySelector(`form[aria-controls="${table.id}"]`);
-    setupPageFilter(form, () => this.filter(form));
+    table.addEventListener('click', (event) => this.clicked(event.target));
+    setupPageFilter(this.form, () => this.filter());
+    this.showTarget();
+    window.addEventListener('hashchange', () => this.showTarget());
+  }
+
+  // Marks the concept of the fragment of the URL, if any (data-target), and shows it in the middle
+  // of the window, away from the headers and the last row that stick to it. A search that hides it
+  // is cleared. Returns its row, or undefined without it
+  showTarget() {
+    let code = null;
+    try {
+      code = TARGET_PATTERN.exec(decodeURIComponent(window.location.hash.slice(1)))?.[1];
+    } catch {
+      code = null;
+    }
+    const row = [...this.states.keys()].find((concept) => concept.dataset.concept === code);
+    this.states.forEach((state, concept) => {
+      concept.toggleAttribute('data-target', concept === row);
+    });
+    if (row?.hidden) {
+      this.form.querySelector('input[type="search"]').value = '';
+      this.filter();
+    }
+    row?.scrollIntoView({ block: 'center' });
+    return row;
+  }
+
+  // The link of a prerequisite changes the fragment of the URL, which shows its row, but the link
+  // of the fragment that the URL already has changes nothing, so its row shows here
+  clicked(target) {
+    const link = target.closest('.prerequisites a');
+    if (link && link.hash === window.location.hash) {
+      this.showTarget();
+    }
   }
 
   // Lets the frame scroll the table sideways while the table is wider than the page (data-wide of
@@ -123,8 +164,8 @@ export default class ConceptTable {
 
   // Shows the concepts whose name, code, or topics have every word of the search, and the topics
   // of the ones that it shows; without a search, every row
-  filter(form) {
-    const words = searchWords(form);
+  filter() {
+    const words = searchWords(this.form);
     // The topics of the row and the topics that hold them, as { row, level, name }
     const topics = [];
     let shown = 0;

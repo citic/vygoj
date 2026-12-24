@@ -35,6 +35,29 @@
 {#- The name of a concept, with its weight when it is not 1 #}
 {%- macro concept_name(row) %}<span class="concept_name">{{ row.name }}</span>{% if row.weight != 1 %} <small class="weight" title="{{ _('Weight of the concept in the grade') }}">×{{ row.weight }}</small>{% endif %}{% endmacro %}
 
+{#- The prerequisites to review before a concept that the student does not achieve (#227,
+    concept_prerequisites.py), below its name: a link to the row of each one, with its achievement
+    if it fails too, or why it has none; or that all of them are achieved. The professor and the
+    student read the same text #}
+{%- macro prerequisites_note(suggestion) %}
+              <p class="prerequisites" data-concept="{{ suggestion.code }}">
+{%- if suggestion.prerequisites -%}
+                <span class="label">{{ _('Review first:') }}</span>
+{%-   for item in suggestion.prerequisites %}
+{%-     if item.state == 'outside' %} {{ item.name }} ({{ _('not assessed in this course') }})
+{%-     else %} <a href="#concept={{ item.code|urlencode }}">{{ item.name }}</a>
+{%-       if item.achievement %} <data value="{{ item.achievement.text }}" data-grade-level="{{ item.achievement.level }}">{{ item.achievement.text }}%</data>
+{%-       else %} ({{ _('not assessed yet') }})
+{%-       endif %}
+{%-     endif %}
+{%-     if not loop.last %} ·{% endif %}
+{%-   endfor %}
+{%- else -%}
+                {{ _('Its prerequisites are achieved: the difficulty is in the concept itself') }}
+{%- endif -%}
+              </p>
+{%- endmacro %}
+
 {#- The value of a criterion of a concept, read only: the one of the last assessment, or else the one
     of an earlier assessment that counts, in gray, whose time the script tells in its title #}
 {%- macro value_cell(value, inherited) %}
@@ -56,10 +79,11 @@
 {%- macro notes_text(notes) %}{% for line in notes.splitlines() if line.strip() %}<p>{{ line }}</p>{% endfor %}{% endmacro %}
 
 {#- The row of a concept: its name, whose definition, if any, shows as its title and below it when
-    it is clicked, the dates of its assessments, the values of the last one in each criterion, with
-    the ones of earlier assessments that count (placeholders of the fields of the professor), its
-    achievement, and the notes of the last one: for the professor, fields, disabled when it
-    closed, and the notes for the professor; otherwise, the notes for the student as text.
+    it is clicked, the prerequisites to review if the student does not achieve it, the dates of its
+    assessments, the values of the last one in each criterion, with the ones of earlier assessments
+    that count (placeholders of the fields of the professor), its achievement, and the notes of the
+    last one: for the professor, fields, disabled when it closed, and the notes for the professor;
+    otherwise, the notes for the student as text.
     data-state has the state of the concept (student_concepts.py), with every assessment, which
     the script shows when the user chooses its date, and for the professor, the seconds until the
     last one closes, when the page closes it #}
@@ -68,10 +92,14 @@
 {%- set latest = state.history[-1] if state.history else {} %}
             <tr class="concept" data-concept="{{ row.code }}" data-level="{{ row.level }}" data-state='{{ state|tojson }}'>
 {%- if row.definition %}
-              <th scope="row" class="name"><details class="definition"><summary title="{{ row.definition }}">{{ concept_name(row) }}</summary><p>{{ row.definition }}</p></details></th>
+              <th scope="row" class="name"><details class="definition"><summary title="{{ row.definition }}">{{ concept_name(row) }}</summary><p>{{ row.definition }}</p></details>
 {%- else %}
-              <th scope="row" class="name">{{ concept_name(row) }}</th>
+              <th scope="row" class="name">{{ concept_name(row) }}
 {%- endif %}
+{%- if row.suggestion %}
+{{- prerequisites_note(row.suggestion) }}
+{%- endif -%}
+              </th>
 {{- date_cell(row, editable) }}
 {%- for criterion in criteria %}
 {%-   set inherited = state.inherited[loop.index0] %}

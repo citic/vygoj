@@ -1,0 +1,7 @@
+{#- The prerequisites to review before each concept that a student does not achieve, which
+    static/js/section/student-concepts.js puts in the rows of the table of the concepts after a
+    change of an assessment (EditableConcepts.answer() of section_student.py) #}
+{% import 'concept_macros.html' as concept_macros with context %}
+{%- for suggestion in it.suggestions %}
+{{- concept_macros.prerequisites_note(suggestion) }}
+{%- endfor %}

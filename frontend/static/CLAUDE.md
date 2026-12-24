@@ -113,8 +113,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   show the earlier ones, read only, and the grade of the student in the section below their name
   follows the answers, with its components; its frame scrolls it sideways only while it
   is wider than the page, as the one of `ProgressTable`, so its headers stick to the
-  window; and the concept of the fragment of the URL (`#concept=<code>`) shows in the middle of
-  the window with its first value focused (see "Assessment of concepts" in `design/readme.adoc`).
+  window; the prerequisites to review before the concepts that the student does not achieve
+  follow the answers (`showSuggestions()`, from `templates/concept_suggestions.html`); and the
+  concept of the fragment of the URL (`#concept=<code>`), e.g. of the link of a prerequisite,
+  shows in the middle of the window with its first value focused (see "Assessment of concepts" in
+  `design/readme.adoc`).
   `task-grades.js` (`TaskGrades`) is the Others tab of that page, when the assessment scheme of
   the section has components of tasks (`templates/task_macros.html`): the scores of the tasks save
   themselves when their field is left, or the levels of the criteria of a component with a
@@ -135,7 +138,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   assessments (`templates/concept_macros.html`), read only: the dates of the history of a concept
   show its earlier assessments and the last one again, the times in the time zone of the browser,
   the values of earlier assessments that count in gray, the notes for the student a paragraph per
-  line, its search, and its frame, which scrolls it sideways only while it is wider than the page.
+  line, its search, its frame, which scrolls it sideways only while it is wider than the page, and
+  the concept of the fragment of the URL (`#concept=<code>`), marked and shown in the middle of the
+  window, also when the search hid it, which the links of the prerequisites to review change
+  (`showTarget()`).
   It is the Concepts tab of the course page, and the base of the table of the professor
   (`section/student-concepts.js`) (see "Assessment of concepts" in `design/readme.adoc`).
 - `js/admin/`: `admin.js`, the confirmations of the pages of administrators, and
@@ -144,7 +150,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `page/` for the pages of courses, `user/`). `course/course.js` opens the version of the course
   that the professor chooses below its header, the last one or the one of a section
   (`section_choice`), at the same position of the page, and selects the tab of the course page,
-  Exercises, Concepts, or Others, by the fragment of the URL (`#concepts`, `#others`; the fragments
+  Exercises, Concepts, or Others, by the fragment of the URL (`#concepts`, `#concept=<code>`,
+  `#others`; the fragments
   of Exercises are the materials that Return to the course scrolls to), with `selectPanel()` of
   `<tab-control>`, as `section-page.js` does, and shows the dates of the tasks of Others in the time
   zone of the browser.
@@ -386,8 +393,9 @@ behavior of a page, doing what the user does.
   sanitized or escaped, as the page itself: `question-form.js` parses the question that the server
   answers with `DOMParser` (which runs no scripts, and the CSP blocks inline ones) and moves its
   element into the page, `side-panel.js` the fragments of URLs of this site, such as
-  `problem_info.html`, and `deadline-editor.js` the cells of `deadline_cells.html`. Never build
-  such HTML in the client, and never parse other answers this way.
+  `problem_info.html`, `deadline-editor.js` the cells of `deadline_cells.html`, and
+  `student-concepts.js` the notes of `concept_suggestions.html`. Never build such HTML in the
+  client, and never parse other answers this way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.
   Keep the work of a user (code, input, answers) only through `Drafts`, which encrypts it, and

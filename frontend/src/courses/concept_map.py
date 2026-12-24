@@ -35,6 +35,7 @@ The catalog is written by hand, so the map is checked: what is not valid is skip
 for the professor (content/material_warnings.py), which the problems of the course show, and the
 map is bounded, so a mistake never breaks the course. See "Concept maps" in design/readme.adoc """
 
+import collections
 import dataclasses
 import difflib
 import itertools
@@ -50,6 +51,9 @@ MAX_CONCEPTS = 1000
 MAX_TOPICS = 200
 MAX_TOPIC_DEPTH = 8
 MAX_RELATIONS = 4000
+# Most prerequisites of a concept, and the most concepts more general than it whose prerequisites it
+# takes (ConceptMap.prerequisites()), so a page finds the ones of many concepts in a short time
+MAX_PREREQUISITES = 32
 # Most characters of a name and of a definition, the most languages of a text, and the most
 # synonyms of a concept in each language
 MAX_NAME_LENGTH = 200
@@ -187,8 +191,10 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
         # then the ones of the maps of the courses that it requires, {code: Concept}
         self.known = {}
         # Relations between the concepts of known, the ones of the maps of the courses that it
-        # requires first, Relation[]
+        # requires first, Relation[], and the targets of each concept in each type of them, in the
+        # same order, {(code, type): code[]}
         self.relations = []
+        self._targets = {}
         # Warnings for the professor, as (code, parameters), at most MAX_WARNINGS
         self.warnings = []
         # Warnings beyond MAX_WARNINGS, which the last one counts, and the codes of the warnings
@@ -247,6 +253,23 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
         if similar:
             return 'similar_concept', { 'concept': code, 'similar': similar }
         return 'unknown_concept', { 'concept': code }
+
+    def prerequisites(self, code: str) -> list:
+        """ Return the codes of the concepts that the one of the given code depends on (depends_on),
+        its own ones first, and then the ones of the concepts more general than it (is_a), the
+        nearest ones first: a counter_loop that is_a loop needs what a loop needs. They are up to
+        MAX_PREREQUISITES, once each, without the ones that they depend on """
+        found, general = {}, { code: None }
+        pending = collections.deque([code])
+        while pending and len(found) < MAX_PREREQUISITES:
+            current = pending.popleft()
+            found.update(dict.fromkeys(self._targets.get((current, 'depends_on'), ())))
+            for other in self._targets.get((current, 'is_a'), ()):
+                if other not in general and len(general) <= MAX_PREREQUISITES:
+                    general[other] = None
+                    pending.append(other)
+        found.pop(code, None)
+        return list(found)[:MAX_PREREQUISITES]
 
     def walk(self):
         """ Yield the topics of the map in the order of the tree: each topic before the topics
@@ -328,6 +351,8 @@ class ConceptMap: # pylint: disable=too-many-instance-attributes
         others = [relation for other in requisites for relation in other.declared
             if relation.source in self.known and relation.target in self.known]
         self.relations = list(dict.fromkeys(others + own))
+        for relation in self.relations:
+            self._targets.setdefault((relation.source, relation.type), []).append(relation.target)
         for kind in RELATION_TYPES:
             self.check_cycles(kind, own)
 

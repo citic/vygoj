@@ -65,18 +65,19 @@ class CourseManager {
     return Number.isFinite(position) ? position : null;
   }
 
-  // Selects the tab of the fragment of the URL (#concepts, #others), or else Exercises, the first
-  // one, whose fragments are the problems and pages to scroll to (scrollToMaterial()), also when
-  // the fragment changes. The URL keeps the tab that the user chooses, without a fragment for
-  // Exercises, so a reload shows it. Without concepts nor components of tasks, the page has no
-  // tabs
+  // Selects the tab of the fragment of the URL (#concepts, #others, or a concept,
+  // #concept=<code>), or else Exercises, the first one, whose fragments are the problems and pages
+  // to scroll to (scrollToMaterial()), also when the fragment changes. The URL keeps the tab that
+  // the user chooses, without a fragment for Exercises, so a reload shows it. Without concepts nor
+  // components of tasks, the page has no tabs
   static setupTabs() {
     const tabControl = document.querySelector('.course tab-control');
     if (!tabControl) {
       return;
     }
     const showTab = () => {
-      if (!tabControl.selectPanel(window.location.hash.slice(1))) {
+      const hash = window.location.hash.slice(1);
+      if (!tabControl.selectPanel(hash.startsWith('concept=') ? 'concepts' : hash)) {
         tabControl.selectedIndex = 0;
       }
     };

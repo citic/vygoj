@@ -179,6 +179,17 @@ class ConceptRecord:
         return sum(criterion.weight * (fraction or 0)
             for criterion, fraction in zip(rubric.criteria, fractions))
 
+    def recorded_achievement(self, rubric) -> float | None:
+        """ Return the achievement of the concept in only the criteria with values, a percentage, or
+        None if none of the ones that weigh has a value: the first criterion of an interview tells
+        how the student does before the others are recorded, which achievement() counts as 0 """
+        recorded = [(criterion.weight, fraction) for criterion, fraction
+            in zip(rubric.criteria, self.fractions(rubric)) if fraction is not None]
+        total = sum(weight for weight, _ in recorded)
+        if not total:
+            return None
+        return 100 * sum(weight * fraction for weight, fraction in recorded) / total
+
 def check_fields(body, rubric) -> dict:
     """ Return the fields of an assessment in the JSON body of a request (unchecked), an object
     with some of ASSESSMENT_FIELDS: the values of the criteria of the rubric (Rubric), a list with

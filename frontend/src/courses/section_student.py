@@ -81,9 +81,13 @@ class EditableConcepts(StudentConcepts):
 
     def answer(self, concept: Concept) -> dict:
         """ Return the answer of a change of the assessments of the concept: its state, the total
-        row of the table, and the grade of the student in the section """
+        row of the table, the grade of the student in the section, and the prerequisites to review
+        before every concept that fails, as HTML, since a change of a concept also changes the
+        suggestions of the ones that depend on it """
         return { 'state': self.state(concept), 'total': self.total(),
-            'grade': self.student_grade() }
+            'grade': self.student_grade(),
+            'suggestions': flask.render_template('concept_suggestions.html',
+                it={ 'suggestions': self.suggestions() }) }
 
     def log(self, assessment: ConceptAssessment, changed: list, new: bool):
         """ Log the change of the assessment, with the student, the concept, whether the
