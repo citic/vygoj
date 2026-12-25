@@ -277,6 +277,30 @@ def test_enrollments_of_repeated_courses(empty_database):
             f' section_id = ({second}) FROM enrollments')).all()
     assert [tuple(row) for row in rows] == [(course_id, True)]
 
+# Revision before the director role was the one of the administrative staff, and the one of its
+# migration
+BEFORE_STAFF = '2d7c6e90ab4f'
+STAFF = '7be1d40f93a8'
+
+def test_directors_become_staff(empty_database):
+    """ The migration renames the director role in the roles of each user, in the same place, and
+    its downgrade gives it its name back """
+    flask_db, engine = empty_database
+    roles = sqlalchemy.text('SELECT roles FROM users ORDER BY id')
+    process = flask_db('upgrade', BEFORE_STAFF)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text("INSERT INTO users (username, fullname, roles, status,"
+            " color_scheme, font, language) VALUES ('dora', 'Dora', '{professor,director,admin}',"
+            " 'active', 'default', 'anaheim', 'default'), ('dan', 'Dan', '{student}', 'active',"
+            " 'default', 'anaheim', 'default')"))
+    for command, revision, name in (('upgrade', STAFF, 'staff'),
+            ('downgrade', BEFORE_STAFF, 'director')):
+        process = flask_db(command, revision)
+        assert process.returncode == 0, process.stderr
+        with engine.connect() as connection:
+            assert connection.scalars(roles).all() == [['professor', name, 'admin'], ['student']]
+
 def test_upgrade_of_an_updated_database(empty_database):
     """ A database that is up to date does not change """
     flask_db, _ = empty_database

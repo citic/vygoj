@@ -42,7 +42,7 @@ def fixture_users(client, admin, make_user):
     make_user('ana.mora', fullname='José Ana Mora', email='ana@example.com')
     make_user('bob', roles=('professor',), fullname='Bob Li', email='bob@example.com')
     make_user('carl', roles=('student', 'assistant'), status='suspended')
-    make_user('dora_x', roles=('director',), fullname='Dora 100%')
+    make_user('dora_x', roles=('staff',), fullname='Dora 100%')
     client.login(admin)
     return client
 
@@ -55,6 +55,7 @@ def test_users_page_lists_the_newest_first(users):
 @pytest.mark.parametrize('query, usernames', [
     ('ana', ['ana.mora']), ('JOSE', ['ana.mora']), ('jose mora', ['ana.mora']),
     ('role:professor', ['bob']), ('rol:prof', ['bob']), ('roles:admin', ['root']),
+    ('role:staff', ['dora_x']), ('roles:administrative', ['dora_x']),
     ('status:suspended', ['carl']), ('status:susp', ['carl']), ('#:3', ['bob']),
     ('#:x', []), ('#:99999999999', []), ('email:example.com', ['bob', 'ana.mora']),
     ('100%', ['dora_x']), ('_x', ['dora_x']), ('%', ['dora_x']), ("' OR 1=1 --", []),
@@ -313,7 +314,7 @@ def test_reports_of_the_disk(measured, backend):
 
 def test_reports_are_for_administrators(client, make_user):
     """ Other users get neither the Reports page nor its tile """
-    for role in ('student', 'professor', 'director'):
+    for role in ('student', 'professor', 'staff'):
         client.login(make_user(f'user_{role}', roles=(role,)))
         assert client.get('/admin/reports').status_code == 403
         assert 'data-severity' not in client.get('/').text
@@ -359,11 +360,11 @@ def test_users_without_roles_are_students(users):
     edit(users, bob.id, fullname='Bob Li')
     assert get_user('bob').roles == ['student']
 
-def test_directors_head_units(users, make_user):
-    """ The form of a user shows the units that they head, and neither gives nor takes the director
+def test_staff_head_units(users, make_user):
+    """ The form of a user shows the units that they head, and neither gives nor takes the staff
     role, which comes from them, whatever a request sends """
     bob = get_user('bob')
-    edit(users, bob.id, fullname='Bob Li', roles=['professor', 'director'])
+    edit(users, bob.id, fullname='Bob Li', roles=['professor', 'staff'])
     assert get_user('bob').roles == ['professor']
     head = make_user('eva', roles=('professor',))
     institution_id = support.add_unit(app, 'Universidad Nacional', acronym='UNA')
@@ -371,7 +372,7 @@ def test_directors_head_units(users, make_user):
     page = users.get(f'/admin/users/{head.id}').text
     assert f'/admin/units/{unit_id}' in page and 'Universidad Nacional › Informática' in page
     edit(users, head.id, fullname='Eva', roles=['student'])
-    assert get_user('eva').roles == ['student', 'director']
+    assert get_user('eva').roles == ['student', 'staff']
 
 @pytest.mark.parametrize('status, event', [('suspended', 'user_suspend'),
     ('deleted', 'user_delete')])

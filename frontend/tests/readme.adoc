@@ -148,7 +148,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, the forms of single sign-on providers, and the Reports page with its tile.
 
 | `test_academic_units.py`
-| The institutions and their academic units: the lists and the tree, the forms that add, change, move, and delete units, with their errors and limits, the heads and the director role that they get and lose, the events of the log, and the unit that offers a section.
+| The institutions and their academic units: the lists and the tree, the forms that add, change, move, and delete units, with their errors and limits, the heads and the staff role that they get and lose, the events of the log, and the unit that offers a section.
 
 | `test_institution_calendar.py`
 | The calendar of an institution (#91): its form with the errors of its breaks, the confirmation with the dates that change in the sections, the closed contents that would open again, the sections that are compared, and a section that has lessons in a break.

@@ -104,8 +104,8 @@ def test_client_translations_of_spanish():
 def test_role_letters():
     """ The log writes the roles of a user as letters, from the lowest to the highest """
     assert activity_log.role_letters(['admin', 'professor']) == 'PR'
-    assert activity_log.role_letters(['student', 'assistant', 'professor', 'director', 'admin']) \
-        == 'SAPDR'
+    assert activity_log.role_letters(['student', 'assistant', 'professor', 'staff', 'admin']) \
+        == 'SAPFR'
     assert activity_log.role_letters([]) == '-'
     assert activity_log.role_letters(['hacker']) == '-'
 
@@ -519,7 +519,7 @@ def test_column_names():
 @pytest.mark.parametrize('size, roles, percent, level', [
     (0, ['student'], 0, 0), (99, ['student'], 10, 0), (100, ['student'], 10, 1),
     (999, ['student', 'admin'], 100, 9), (1000, ['student'], 100, 10),
-    (5000, ['director'], 500, 10), (5000, ['student', 'professor'], 50, 5),
+    (5000, ['staff'], 500, 10), (5000, ['student', 'professor'], 50, 5),
     (25000, ['professor'], 250, 10),
 ])
 def test_disk_usage(monkeypatch, size, roles, percent, level):

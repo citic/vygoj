@@ -3,7 +3,7 @@ e.g. a faculty, a school, or a department, is inside another one, its parent, an
 parent is an institution, e.g. a university. So the units of an institution are a tree, of at most
 MAX_LEVELS levels and MAX_UNITS units. Each unit may have a head, the user who directs or
 coordinates it, whatever the institution calls that position. The heads of the units have the
-director role, which nobody else has (update_directors()). Sections of courses are offered by a
+staff role, which nobody else has (update_staff()). Sections of courses are offered by a
 unit, which tells their institution. See "Academic units" in design/readme.adoc """
 
 import collections
@@ -23,7 +23,7 @@ MAX_ACRONYM_LENGTH = 16
 MAX_LEVELS = 8
 MAX_UNITS = 1000
 # Role of the users who head a unit (users.ROLES)
-HEAD_ROLE = 'director'
+HEAD_ROLE = 'staff'
 # Spaces before the name of a unit for each level, in the lists of options
 LEVEL_INDENT = '\N{NO-BREAK SPACE}' * 4
 
@@ -150,10 +150,10 @@ def is_head(user_id: int) -> bool:
     return db.session.scalar(db.select(AcademicUnit.id).where(AcademicUnit.head_id == user_id)
         .limit(1)) is not None
 
-def update_directors(users: list) -> list:
-    """ Give the director role to the given users who head a unit, and take it from the ones who do
+def update_staff(users: list) -> list:
+    """ Give the staff role to the given users who head a unit, and take it from the ones who do
     not, after a change of the heads. Return the changes as [(username, old roles, new roles)], for
-    log_directors() after the commit """
+    log_staff() after the commit """
     changes = []
     for user in users:
         roles = set(user.roles) - { HEAD_ROLE }
@@ -166,8 +166,8 @@ def update_directors(users: list) -> list:
             user.roles = new_roles
     return changes
 
-def log_directors(changes: list):
-    """ Log the changes of update_directors(), as the ones of the form of a user """
+def log_staff(changes: list):
+    """ Log the changes of update_staff(), as the ones of the form of a user """
     for username, old_roles, new_roles in changes:
         log_event('user_update', { 'username': username,
             'changes': { 'roles': [old_roles, new_roles] } })

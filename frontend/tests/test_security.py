@@ -182,7 +182,7 @@ ADMIN_ACTIONS = ['/admin/users/import', '/admin/users/1', '/admin/users/1/suspen
     '/admin/sso/ucr/delete', '/admin/institutions/new', '/admin/units/1', '/admin/units/1/new',
     '/admin/units/1/delete', '/admin/institutions/1/calendar']
 
-@pytest.mark.parametrize('role', [None, 'student', 'professor', 'director', 'assistant'])
+@pytest.mark.parametrize('role', [None, 'student', 'professor', 'staff', 'assistant'])
 def test_admin_routes_need_an_administrator(client, make_user, role, log_events):
     """ Pages and actions of administrators answer 403 to everybody else, and change nothing """
     if role:

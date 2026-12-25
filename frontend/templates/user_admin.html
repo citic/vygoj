@@ -49,13 +49,13 @@
 {%- if it.is_self %}
             <small class="hint">{{ _('You cannot remove your own administrator role.') }}</small>
 {%- endif %}
-            {#- The units that the user heads, which give them the director role #}
+            {#- The units that the user heads, which give them the staff role #}
 {%- if it.headed_units %}
-            <small class="hint">{{ _('Director as the head of:') }}
+            <small class="hint">{{ _('Administrative staff as the head of:') }}
 {%-   for unit in it.headed_units %} <a href="{{ url_for('edit_unit', unit_id=unit.id) }}" title="{{ unit.path_name() }}">{{ unit.short_name() }}</a>{{ ',' if not loop.last }}
 {%-   endfor %}</small>
 {%- else %}
-            <small class="hint">{{ _('The heads of the academic units are directors: choose them in the page of their institution.') }}</small>
+            <small class="hint">{{ _('The heads of the academic units are the administrative staff: choose them in the page of their institution.') }}</small>
 {%- endif %}
 {%- for error in it.form.roles.errors %}
             <small class="field_error">{{ error }}</small>

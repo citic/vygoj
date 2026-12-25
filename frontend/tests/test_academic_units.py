@@ -1,5 +1,5 @@
 """ Academic units: the institutions and the tree of the units inside them, which administrators
-manage, with the head of each one, who gets the director role, and the limits of the trees. See
+manage, with the head of each one, who gets the staff role, and the limits of the trees. See
 "Academic units" in design/readme.adoc """
 import html
 import re
@@ -258,32 +258,32 @@ def test_unit_deleted_meanwhile(client, professor, course_repo, monkeypatch):
 
 # Heads --------------------------------------------------------------------------------------------
 
-def test_heads_are_directors(manager, units, make_user, log_events):
-    """ The head of a unit gets the director role, which they lose when they head no unit """
+def test_heads_are_staff(manager, units, make_user, log_events):
+    """ The head of a unit gets the staff role, which they lose when they head no unit """
     ana = make_user('ana', roles=('professor',), email='ana@ucr.ac.cr')
     bob = make_user('bob')
     fields = { 'name': 'Escuela de Computación', 'acronym': 'ECCI', 'parent_id': units['FI'] }
     url = f'/admin/units/{units["ECCI"]}'
     # By their email, whatever its case, or by their username
     assert send(manager, url, **fields, head='ANA@ucr.ac.cr').status_code == 302
-    assert roles(ana) == ['professor', 'director']
+    assert roles(ana) == ['professor', 'staff']
     send(manager, f'/admin/units/{units["UCR"]}', name='UCR', head='ana')
     send(manager, url, **fields, head='bob')
-    assert roles(ana) == ['professor', 'director'] and roles(bob) == ['student', 'director']
+    assert roles(ana) == ['professor', 'staff'] and roles(bob) == ['student', 'staff']
     send(manager, f'/admin/units/{units["UCR"]}', name='UCR')
     assert roles(ana) == ['professor']
     manager.post(f'{url}/delete')
     assert roles(bob) == ['student']
     assert [event['data'] for event in log_events('user_update')] == [
         { 'username': username, 'changes': { 'roles': [old, new] } } for username, old, new in (
-        ('ana', ['professor'], ['professor', 'director']),
-        ('bob', ['student'], ['student', 'director']),
-        ('ana', ['professor', 'director'], ['professor']),
-        ('bob', ['student', 'director'], ['student']))]
+        ('ana', ['professor'], ['professor', 'staff']),
+        ('bob', ['student'], ['student', 'staff']),
+        ('ana', ['professor', 'staff'], ['professor']),
+        ('bob', ['student', 'staff'], ['student']))]
     assert log_events('academic_unit')[0]['data']['changes'] == { 'head': [None, 'ana'] }
 
 def test_heads_keep_their_unit_in_other_changes(manager, units, make_user):
-    """ The form shows the username of the head, and suggests the professors and directors """
+    """ The form shows the username of the head, and suggests the professors and the staff """
     ana = make_user('ana', roles=('professor',))
     make_user('bob')
     make_user('carl', roles=('professor',), status='suspended')

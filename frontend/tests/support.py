@@ -27,7 +27,7 @@ from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
 from reports import BACKEND_LIMITS
-from units.academic_unit import AcademicUnit, update_directors
+from units.academic_unit import AcademicUnit, update_staff
 from user_sessions import UserSession, now
 from users import User, password_stamp
 
@@ -403,14 +403,14 @@ OPEN_CODE, TERM_CODE = '0000x00900', '2026a00001'
 def add_unit(app: flask.Flask, name: str, parent_id: int = None, head: TestUser = None,
         **fields) -> int:
     """ Add an academic unit inside the one of the given id, or an institution without it, with the
-    given head, who gets the director role, as the form of the administrators does, and return its
+    given head, who gets the staff role, as the form of the administrators does, and return its
     id """
     with app.app_context():
         unit = AcademicUnit(name=name, parent_id=parent_id, head_id=head and head.id, **fields)
         db.session.add(unit)
         db.session.flush()
         if head:
-            update_directors([db.session.get(User, head.id)])
+            update_staff([db.session.get(User, head.id)])
         db.session.commit()
         return unit.id
 

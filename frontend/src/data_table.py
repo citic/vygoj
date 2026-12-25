@@ -54,9 +54,10 @@ def text_match(expression):
 def choice_match(choices: dict, condition):
     """ Return the match function of a column with a fixed set of values, as {value: name}: the
     values whose stored value or name contains the text are given to condition(), which returns
-    the SQL condition of the rows that have any of them """
+    the SQL condition of the rows that have any of them. A text that is a stored value finds only
+    that one, e.g. 'admin' does not find the administrative staff """
     def match(text: str):
-        values = [value for value, name in choices.items()
+        values = [text] if text in choices else [value for value, name in choices.items()
             if text in fold(value) or text in fold(str(name))]
         return condition(values) if values else db.false()
     return match

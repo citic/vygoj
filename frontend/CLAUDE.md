@@ -644,7 +644,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   the student ID, full name, email, roles, and status of users, remove their photo
   (`avatars.py`), hide their public résumé (`src/resumes/`), and suspend, activate, or delete them (never the logged administrator, who
   cannot remove their own administrator role nor change their status either), and import users
-  from a CSV or TSV file (`import_users()`). The director role is never set there: it comes from
+  from a CSV or TSV file (`import_users()`). The staff role is never set there: it comes from
   the academic units that the user heads (`src/units/`). Suspended
   users (`status` column of `users`) cannot log in, and
   `refresh_session()` in `users.py` logs out suspended and deleted users at their next request.
@@ -660,7 +660,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     contains it, `parent_id`, none for an institution, and the user who heads it, `head_id`), the
     trees of the institutions in order (`unit_trees()`), at most `MAX_LEVELS` levels and
     `MAX_UNITS` units each, `lock_units()`, which every request that changes the units or the
-    director role calls first, and `update_directors()`, which gives the director role to the
+    staff role calls first, and `update_staff()`, which gives the staff role to the
     users who head a unit and takes it from the others: never set that role anywhere else.
   - `unit_controller.py`: `UnitForm` and `UnitController`, the pages of administrators with the
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of

@@ -40,7 +40,7 @@ MAX_IMPORT_ROWS = 200
 # Columns that a file of users may have, with the values that each one accepts, or the size of its
 # column for texts. username and email are required. A file cannot make administrators, whose
 # passwords must not be easy to guess (manage.py admin): they are named in the form of a user, nor
-# directors, who head an academic unit (units/academic_unit.py)
+# administrative staff, who head an academic unit (units/academic_unit.py)
 IMPORT_COLUMNS = {
     'username': MAX_USERNAME_LENGTH, 'email': 128, 'fullname': MAX_FULLNAME_LENGTH,
     'password': MAX_PASSWORD_LENGTH,
@@ -268,7 +268,7 @@ class UserAdminController:
             form.status.choices = choices([(db_user.status, FORM_STATUSES[db_user.status])])
         else:
             form.status.choices = choices(FORM_STATUSES.items())
-        # The director role comes from the academic units that the user heads, whatever the form
+        # The staff role comes from the academic units that the user heads, whatever the form
         # sends. Its checkbox is disabled too
         form.roles.data = [role for role in form.roles.data if role != HEAD_ROLE]
         if is_head(db_user.id):
@@ -287,7 +287,7 @@ class UserAdminController:
             # The public page of the résumé of the user, if any
             'resume': resume,
             'head_role': HEAD_ROLE,
-            # The academic units that the user heads, which give them the director role
+            # The academic units that the user heads, which give them the staff role
             'headed_units': db.session.scalars(db.select(AcademicUnit)
                 .where(AcademicUnit.head_id == db_user.id)
                 .order_by(db.func.lower(AcademicUnit.name))).all(),

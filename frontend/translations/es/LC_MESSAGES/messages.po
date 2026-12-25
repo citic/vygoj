@@ -606,6 +606,12 @@ msgstr "Dirección"
 msgid "Administration"
 msgstr "Administración"
 
+msgid "Administrative staff"
+msgstr "Administrativo"
+
+msgid "Administrative staff as the head of:"
+msgstr "Es administrativo por encabezar:"
+
 msgid "Administrator"
 msgstr "Administrador"
 
@@ -1283,12 +1289,6 @@ msgstr "Dificultad"
 
 msgid "Direct grade"
 msgstr "Calificación directa"
-
-msgid "Director"
-msgstr "Director"
-
-msgid "Director as the head of:"
-msgstr "Dirige o coordina:"
 
 msgid "Disable the link"
 msgstr "Desactivar el enlace"
@@ -2421,10 +2421,10 @@ msgstr ""
 
 msgid ""
 "Optional. Username or email of the person who directs or coordinates the "
-"unit, who gets the director role."
+"unit, who joins the administrative staff."
 msgstr ""
 "Opcional. Nombre de usuario o correo de la persona que dirige o coordina "
-"la unidad, quien obtiene el rol de director."
+"la unidad, quien obtiene el rol de administrativo."
 
 msgid ""
 "Optional. With a name, the other sections of your courses may use the "
@@ -4039,11 +4039,11 @@ msgstr ""
 "terminaron. No son oficiales: las certifica la institución de cada curso."
 
 msgid ""
-"The heads of the academic units are directors: choose them in the page of"
-" their institution."
+"The heads of the academic units are the administrative staff: choose them"
+" in the page of their institution."
 msgstr ""
-"Las personas encargadas de las unidades académicas son directores: "
-"elíjalas en la página de su institución."
+"Las personas encargadas de las unidades académicas son los "
+"administrativos: elíjalas en la página de su institución."
 
 msgid "The help that the student needed"
 msgstr "La ayuda que necesitó el estudiante"
@@ -6996,4 +6996,29 @@ msgstr ""
 
 #~ msgid "Shift the opening date too"
 #~ msgstr "Correr también la apertura"
+
+#~ msgid "Director"
+#~ msgstr "Director"
+
+#~ msgid "Director as the head of:"
+#~ msgstr "Dirige o coordina:"
+
+#~ msgid ""
+#~ "Optional. Username or email of the "
+#~ "person who directs or coordinates the"
+#~ " unit, who gets the director role."
+#~ msgstr ""
+#~ "Opcional. Nombre de usuario o correo "
+#~ "de la persona que dirige o "
+#~ "coordina la unidad, quien obtiene el "
+#~ "rol de director."
+
+#~ msgid ""
+#~ "The heads of the academic units "
+#~ "are directors: choose them in the "
+#~ "page of their institution."
+#~ msgstr ""
+#~ "Las personas encargadas de las unidades"
+#~ " académicas son directores: elíjalas en "
+#~ "la página de su institución."
 

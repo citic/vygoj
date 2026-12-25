@@ -43,7 +43,7 @@
         {%- set roles = (ROLES|select('in', it.user.roles)|list or ['student']) if it.user else [] %}
         {%- set role = roles|last if it.user else 'visitor' %}
         {%- set icon = {'visitor': 'person_alert', 'student': 'person', 'assistant': 'group',
-          'professor': 'contact_emergency', 'director': 'supervisor_account',
+          'professor': 'contact_emergency', 'staff': 'supervisor_account',
           'admin': 'engineering'}[role] %}
         {#- The avatar of the user, if any, takes the place of the icon, with a border of the color
             of the role. The caption is the full name of the user, or their username if they have

@@ -26,7 +26,7 @@ VygOJ is made of the layers shown in the UML component diagram of <<fig_architec
 .Software architecture and project folders
 image::docs/img/architecture.svg[]
 
-VygOJ users are professors, students, teaching assistants, directors, and administrators. They use a _web browser_ to access these programs:
+VygOJ users are professors, students, teaching assistants, administrative staff, and administrators. They use a _web browser_ to access these programs:
 
 Frontend (`frontend/`)::
 The web application, the only program that users reach. It shows courses and problems, receives the solutions of students, and keeps the users, their progress, and their activity. It stores its data in a PostgreSQL database and in a data folder. Professors write their courses in git repositories, which the frontend copies from Git hosts such as GitHub or GitLab. Users may log in with the account of their institution (single sign-on).

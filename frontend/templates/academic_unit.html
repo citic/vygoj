@@ -15,8 +15,8 @@
 {%- if 'parent_id' in it.form %}
             {{ macros.form_field(it.form.parent_id, _('The unit that contains it. The units inside it move with it.')) }}
 {%- endif %}
-            {#- The username or email of a user. The browser suggests the professors and directors #}
-            {{ macros.form_field(it.form.head, _('Optional. Username or email of the person who directs or coordinates the unit, who gets the director role.'), list='suggested_heads', autocomplete='off') }}
+            {#- The username or email of a user. The browser suggests the professors and the staff #}
+            {{ macros.form_field(it.form.head, _('Optional. Username or email of the person who directs or coordinates the unit, who joins the administrative staff.'), list='suggested_heads', autocomplete='off') }}
             <datalist id="suggested_heads">
 {%- for user in it.suggested_heads %}
               <option value="{{ user.username }}">{{ user.fullname }}</option>

@@ -84,7 +84,7 @@ EVENTS = ('visit', 'login', 'login_failed', 'login_blocked', 'logout', 'session_
 # Letters of the roles of users in the role column, from the lowest to the highest as users.ROLES,
 # which checks that both have the same roles. users.py imports this module, so it cannot be the
 # other way. A user without roles is written as NO_ROLES
-ROLE_LETTERS = { 'student': 'S', 'assistant': 'A', 'professor': 'P', 'director': 'D',
+ROLE_LETTERS = { 'student': 'S', 'assistant': 'A', 'professor': 'P', 'staff': 'F',
     'admin': 'R' }
 NO_ROLES = '-'
 # Fields of each test case of a run that the log keeps

@@ -1,7 +1,7 @@
 """ Pages where administrators manage the academic units (units/academic_unit.py): the list of the
 institutions, the page of an institution, with the tree of its units and the form of its calendar
 (units/calendar_controller.py stores it), and the form of a unit, with the user who heads it. A
-change of the heads changes who has the director role. A unit is deleted only when it has no units
+change of the heads changes who has the staff role. A unit is deleted only when it has no units
 inside it nor offers sections. See "Academic units" in design/readme.adoc """
 
 import flask
@@ -18,13 +18,13 @@ from courses.section_calendar import next_holy_week
 from db import db
 from forms import choices, none_if_empty, strip
 from units.academic_unit import (HEAD_ROLE, MAX_ACRONYM_LENGTH, MAX_LEVELS, MAX_NAME_LENGTH,
-    MAX_UNITS, AcademicUnit, branch, lock_units, log_directors, unit_choices, unit_tree,
-    unit_trees, update_directors)
+    MAX_UNITS, AcademicUnit, branch, lock_units, log_staff, unit_choices, unit_tree,
+    unit_trees, update_staff)
 from units.calendar_form import CalendarForm
 from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
 from users import MAX_USERNAME_LENGTH, User, require_admin
 
-# Most users that the form of a unit suggests as its head, the professors and the directors by
+# Most users that the form of a unit suggests as its head, the professors and the staff by
 # their full names. Any other user may be written
 MAX_SUGGESTED_HEADS = 500
 
@@ -167,7 +167,7 @@ class UnitController:
         try:
             db.session.delete(unit)
             db.session.flush()
-            changes = update_directors([head] if head else [])
+            changes = update_staff([head] if head else [])
             db.session.commit()
         except IntegrityError:
             # The foreign keys of its units and sections, also of one offered meanwhile
@@ -176,7 +176,7 @@ class UnitController:
                 ' deleted.', unit=name), 'error')
             return flask.redirect(page)
         log_event('academic_unit', { 'action': 'delete', 'unit_id': unit_id, **values })
-        log_directors(changes)
+        log_staff(changes)
         flask.flash(gettext('%(unit)s deleted.', unit=name), 'warning')
         return flask.redirect(page)
 
@@ -244,7 +244,7 @@ class UnitController:
 
     @staticmethod
     def store(form: UnitForm, unit: AcademicUnit, head: User | None, heads: list) -> bool:
-        """ Store the unit with the data of the valid form, and give or take the director role to
+        """ Store the unit with the data of the valid form, and give or take the staff role to
         the given users, its heads before and after the change. Return False, with an error in the
         form, if the head was deleted meanwhile """
         unit.name, unit.acronym = form.name.data, form.acronym.data
@@ -253,13 +253,13 @@ class UnitController:
         unit.head = head
         try:
             db.session.flush()
-            changes = update_directors(heads)
+            changes = update_staff(heads)
             db.session.commit()
         except IntegrityError:
             db.session.rollback()
             form.head.errors.append(gettext('No user has this username nor email.'))
             return False
-        log_directors(changes)
+        log_staff(changes)
         return True
 
     @staticmethod
