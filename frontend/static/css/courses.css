@@ -742,16 +742,35 @@
     color: var(--error-text);
   }
 
-  /* The icons before the labels of the concepts that no content covers, and of the students with
-     extensions of the deadlines, 1.5em wide (ICON_WIDTH of progress-table.js), which their headers
-     never crop */
-  & :is(.coverage_warning, .extended) {
+  /* The icons before the labels of the concepts that no content covers, 1.5em wide (ICON_WIDTH of
+     progress-table.js), which their headers never crop */
+  & .coverage_warning {
     display: inline-block;
     width: 1.2em;
     font-size: 1.25em;
     line-height: 1;
     vertical-align: -0.2em;
     cursor: help;
+  }
+
+  /* The icons of the exercises whose deadline was extended for a student (progress-table.js),
+     turquoise until it passes, and then gray. The ones before a grade take no room, so the grades
+     stay in the center of their columns, as wide as without them */
+  & .extended {
+    display: inline-block;
+    width: 1em;
+    color: var(--accent);
+    font-size: 1.15em;
+    line-height: 1;
+    vertical-align: -0.2em;
+
+    &[data-state="expired"] {
+      color: var(--muted-text);
+    }
+  }
+
+  & td[data-grade-level] .extended {
+    margin-inline-start: -1em;
   }
 
   /* The avatars of the students, 2.25em wide with their margin (AVATAR_WIDTH of

@@ -1,7 +1,8 @@
 """ The extensions of the deadlines that the professor of a section gives to a student in the
 Exercises tab of their page (static/js/course/deadline-editor.js, #234) in a browser: the pin of
 the extended ones, the dates before the ones of the section, the shift of the next deadlines, the
-one of the opening of an exam, and the icon of the student in the page of the section """
+one of the opening of an exam, and the icons of the exercises in the page of the section """
+import datetime
 import re
 
 import pytest
@@ -11,7 +12,10 @@ import conftest
 import support
 from browser.helpers import log_in, wait_for
 from browser.test_section_deadlines import EXAM, add_weeks, button, edit, shown_date, start_date
+from test_courses import store_grade
+from test_material_dates import DATES, PAST, commit_dates
 from test_student_deadlines import stored
+from courses.student_deadline import StudentDeadline
 
 app = conftest.app
 
@@ -135,22 +139,64 @@ def test_exam_of_a_student(page: Page, student, professor, course_repo):
     page.goto(f'/course/CI0112?section={section_id}')
     expect(shown_date(page, 'echo')).to_have_text('Wed Apr-12 23:59')
 
-def test_icon_of_the_student_in_the_section(page: Page, section_id, student):
-    """ The names of the students with extensions have an icon in the table of the exercises, in
-    its columns and in its rows, and not in the one of the concepts """
+def test_icon_of_the_exercise_in_the_section(page: Page, section_id, student):
+    """ The extension of a unit has an icon in the cells of its exercises for the student, also
+    without a grade, in the rows and in the columns, and not in the unit nor in the names """
     open_student(page, section_id, student)
-    edit(page, 'echo', '2090-04-20')
+    edit(page, 'intro', '2090-04-13')
     page.keyboard.press('Enter')
     expect(page.locator('td.deadline .manual')).to_have_count(1)
     page.goto(f'/section/{section_id}')
     icons = page.locator('.progress_table .extended')
-    for _ in range(2):
+    table = page.locator('#exercises_table')
+    for rows in ('contents', 'students'):
+        expect(table).to_have_attribute('data-rows', rows)
         expect(icons).to_have_count(1)
-        header = page.locator('#exercises_table th', has=page.locator('.extended'))
-        expect(header.locator('a')).to_have_attribute('href',
-            f'/section/{section_id}/student/{student.id}#exercises')
-        expect(header).to_have_attribute('title', 'Ann (ann)\nWith extended deadlines')
-        page.locator('#exercises_table .transpose').click()
+        expect(table.locator('th .extended')).to_have_count(0)
+        cell = table.locator('td', has=page.locator('.extended'))
+        expect(cell).to_have_attribute('title',
+            re.compile(r'^Extended until Thu, Apr 13, 11:59\sPM$'))
+        table.locator('.transpose').click()
+
+def store_extensions(section_id: int, student, **deadlines):
+    """ Store the deadlines of the student in the section, as {name: moment} in UTC """
+    with app.app_context():
+        StudentDeadline.store(section_id, student.id, {
+            name: (None, datetime.datetime.fromisoformat(f'{moment}+00:00'))
+            for name, moment in deadlines.items() })
+
+def test_expired_extension(page: Page, professor, student, course_repo):
+    """ The icon is before the grade, which stays in the center of its cell and links to its review,
+    and has another color when the extension expired """
+    commit_dates(course_repo, DATES)
+    section_id = support.add_section(app, **PAST)
+    support.enroll(app, student, section_id)
+    store_extensions(section_id, student, sum='2020-04-10T16:00', picture='2090-04-10T16:00')
+    store_grade(student, 'sum', 100)
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}')
+    expired = page.locator('#exercises_table .extended[data-state="expired"]')
+    current = page.locator('#exercises_table .extended[data-state="current"]')
+    expect(expired).to_have_attribute('aria-label',
+        re.compile(r'^Extension expired on Fri, Apr 10, 10:00\sAM$'))
+    expect(current).to_have_count(1)
+    colors = [icon.evaluate('(icon) => getComputedStyle(icon).color')
+        for icon in (expired, current)]
+    assert colors[0] != colors[1]
+    link = page.locator('#exercises_table td a', has=page.locator('.extended'))
+    expect(link).to_have_attribute('href',
+        f'/section/{section_id}/student/{student.id}/problem/sum')
+    # The text of the grade, without the icon, as wide as the one of a cell without it
+    cell, icon, grade = link.evaluate('''(link) => {
+        const range = document.createRange();
+        range.selectNode(link.lastChild);
+        return [link.closest('td'), link.firstChild, range].map((item) => {
+            const { left, right } = item.getBoundingClientRect();
+            return { left, right };
+        });
+    }''')
+    assert cell['left'] <= icon['left'] and icon['right'] <= grade['left'] + 0.5
+    assert abs(cell['left'] + cell['right'] - grade['left'] - grade['right']) < 3
 
 def test_student_sees_no_mark(page: Page, section_id, student):
     """ The student sees the extended deadline as any other, without a pin nor fields """

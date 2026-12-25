@@ -26,7 +26,7 @@ from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment, section_code, with_section
 from courses.material_points import concepts_of, drafts_of
 from courses.rubric import concepts_rubric
-from courses.student_dates import extended_students
+from courses.student_dates import student_extensions
 from courses.task_grade import TaskGrade
 from db import db
 from users import Progress, User
@@ -70,14 +70,14 @@ def student_rows(students: list, grades: dict) -> list:
 def exercise_progress(course, section: CourseSection, students: list) -> dict:
     """ Return the progress of the students of the section in the exercises of the course, for the
     Exercises tab of its page: {contents: [...], students: [...]} (graded_contents(), and
-    student_rows() with their grades by the names of the materials, and extended for the ones with
-    extensions of the deadlines) """
+    student_rows() with their grades by the names of the materials, and, for the ones with
+    extensions of the deadlines, their extensions by those names, student_extensions()) """
     values = CourseController.material_values(course)
     grades = Progress.of_users(course.name, section_code(section), [user.id for user in students])
-    extended = extended_students(course, section)
+    extensions = student_extensions(course, section)
     return { 'contents': graded_contents(course.contents, values),
-        'students': [{ **row, 'extended': True } if row['id'] in extended else row
-            for row in student_rows(students, grades)] }
+        'students': [{ **row, 'extensions': extensions[row['id']] } if row['id'] in extensions
+            else row for row in student_rows(students, grades)] }
 
 def content_title(item) -> str:
     """ Return the title of a section, problem, or page of a course, as the course page shows it """

@@ -17,6 +17,7 @@ from test_material_dates import (DATES, FUTURE, PAST, commit_dates, deadlines, f
     states)
 from test_problems import age_runs, run, runs
 from test_section_deadlines import change_body, pins, set_deadline
+from courses.course_contents import list_materials
 from courses.course_section import CourseSection
 from courses.deadline_shift import DeadlineError
 from courses.student_dates import StudentDates
@@ -42,6 +43,12 @@ def student_of(section_dates=None, **by_hand) -> StudentDates:
 def manual(dates: StudentDates) -> list:
     """ Return the names of the materials with the mark of an extension """
     return [name for name in shown(dates) if dates.is_manual(dates.course.find_symbol(name))]
+
+def extensions(dates: StudentDates) -> dict:
+    """ Return the states of the extensions of the problems and pages of a student, by name """
+    materials = [material for _, material in list_materials(dates.course.contents)]
+    return { material.name: extension['state'] for material in materials
+        if (extension := dates.extension(material)) }
 
 def extend(client, enrolled: tuple, material, deadline, **shift):
     """ Send the deadline of the material for a student, (section id, user), as their page does
@@ -117,6 +124,20 @@ def test_what_never_closes_has_no_extension():
         for name in ('free', 'for', 'loops') }
     assert accepted == { 'free': False, 'for': True, 'loops': True }
 
+@pytest.mark.usefixtures('context')
+def test_extensions_of_the_exercises():
+    """ The extension of a unit is the one of its problems without their own dates, until it
+    expires, also of an exam that has not opened. A later date of the section leaves none """
+    assert not extensions(student_of())
+    own = { 'today': '05-18', 'while': '05-14' }
+    dates = student_of(dates_of(**own), loops='05-20', exam2='05-26')
+    assert extensions(dates) == { 'for': 'current', 'exam2': 'current' }
+    assert dates.extension(dates.course.find_symbol('for')) == { 'state': 'current',
+        'deadline': '2027-05-20T23:59:00-06:00' }
+    dates = student_of(dates_of(**own), loops='05-17', **{ 'while': '05-18' })
+    assert extensions(dates) == { 'for': 'expired', 'while': 'current' }
+    assert not extensions(student_of(dates_of(loops='05-21'), **{ 'for': '05-18' }))
+
 # Changes and shifts -------------------------------------------------------------------------------
 
 @pytest.mark.usefixtures('context')
@@ -189,7 +210,7 @@ def test_opening_of_an_exam_for_a_student():
 
 def test_professor_extends_a_deadline(client, section_id, student, zoe, log_events):
     """ The professor sees the extension with its mark only in the page of that student, and the
-    icon of the student in the page of the section. The button of the section takes it back """
+    one of the exercise in the page of the section. The button of the section takes it back """
     response = extend(client, (section_id, student), 'sum', '2090-04-05T16:00+00:00')
     assert response.status_code == 200 and stored() == { (student.id, 'sum'): '2090-04-05T16:00' }
     assert re.findall(r'data-number="?([\d.]+)', response.text) == ['1', '1.1']
@@ -208,7 +229,8 @@ def test_professor_extends_a_deadline(client, section_id, student, zoe, log_even
         page = client.get(path)
         assert pins(page) == 0 and set(states(page)) == { 'closed' }, path
     rows = section_progress(client.get(f'/section/{section_id}'))['students']
-    assert { row['id']: row.get('extended') for row in rows } == { student.id: True, zoe.id: None }
+    assert { row['id']: row.get('extensions') for row in rows } == { zoe.id: None, student.id: {
+        'sum': { 'deadline': '2090-04-05T10:00:00-06:00', 'state': 'current' } } }
     # The same request again changes nothing
     again = extend(client, (section_id, student), 'sum', '2090-04-05T10:00-06:00')
     assert again.status_code == 200 and pins(again) == 1
@@ -255,7 +277,7 @@ def test_later_date_of_the_section(client, section_id, student):
         page = client.get(f'/section/{section_id}/student/{student.id}')
         assert pins(page) == bool(extended)
         rows = section_progress(client.get(f'/section/{section_id}'))['students']
-        assert next(row for row in rows if row['id'] == student.id).get('extended') is extended
+        assert any('extensions' in row for row in rows) == bool(extended)
 
 def test_shift_is_stored_for_the_student(client, professor, student, course_repo, log_events):
     """ The openings and deadlines that shift are stored at once, only for the student, and the

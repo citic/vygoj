@@ -104,9 +104,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the best tasks that count of each student, with the others crossed out (`data-dropped`), or
   weighs the grades of the components of the scheme that breaks it down (`gradeOf()`), and the
   names of the students are links to the same tab of their pages, after their avatars, if some
-  student has one (`avatarOf()`, an icon for the others), and after an icon in the table of the
-  exercises if they have extensions of the deadlines (`extended`) (see "Page of a section" and
-  "Review of a student" in `design/readme.adoc`).
+  student has one (`avatarOf()`, an icon for the others), and the exercises whose deadline was
+  extended for a student have an icon before their grade (`markExtension()`, colored by its
+  `data-state`) (see "Page of a section" and "Review of a student" in `design/readme.adoc`).
   `student-tabs.js` has the tabs of the page of a student (`section_student.html`): it selects the
   one of the fragment of the URL (`#exercises`, `#concepts`, `#others`, a concept, or a task) and
   keeps the one that the professor chooses there. The scripts of the tabs import it, so their tab

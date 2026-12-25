@@ -282,8 +282,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     problems and pages that other dates open again or close now.
   - `student_dates.py`: `StudentDates(CourseDates)`, the dates of a student with extensions (#234),
     over the ones of their section and never before them, `dates_for()`, the dates that a user sees,
-    and `extended_students()`, the ones with extensions. Take the dates of a student from them,
-    never from `CourseDates`, which has the ones of the section (see "Extensions for a student" in
+    and `student_extensions()`, the problems and pages that close later for each student of a
+    section, with their state (`extension()`). Take the dates of a student from them, never from
+    `CourseDates`, which has the ones of the section (see "Extensions for a student" in
     `design/readme.adoc`).
   - `student_deadline.py`: `StudentDeadline` (`student_deadlines` table), the dates that the
     professor of a section sets for a student, with the columns and statements of `DatesByHand` of

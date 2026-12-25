@@ -8,9 +8,9 @@ import datetime
 
 import vyg
 
-from courses.course_contents import numbered_contents
+from courses.course_contents import list_materials
 from courses.course_section import CourseSection
-from courses.material_dates import CourseDates
+from courses.material_dates import CourseDates, last_minute_text
 from courses.student_deadline import StudentDeadline
 
 class StudentDates(CourseDates):
@@ -83,6 +83,17 @@ class StudentDates(CourseDates):
         return super().is_manual(material) and (self.changes_start(material)
             or self.changes_finish(material))
 
+    def extension(self, material: vyg.Material) -> dict | None:
+        """ Return the extension of the problem or page, also the one of a section of the contents
+        that contains it, if it closes later for the student than for the section: its deadline, the
+        last minute in ISO 8601, and its state, 'current' or 'expired', as {deadline, state}, or
+        None """
+        dates = self.moments(material)
+        if dates.finish == self.least_finish(material):
+            return None
+        return { 'deadline': last_minute_text(dates.finish),
+            'state': 'expired' if self.state(dates) == 'closed' else 'current' }
+
 def latest(finish: datetime.datetime | None, other: datetime.datetime | None) \
         -> datetime.datetime | None:
     """ Return the latest finish of both, or None if one of them never closes """
@@ -97,13 +108,20 @@ def dates_for(course: vyg.Course, section: CourseSection | None, student_id: int
         return CourseDates(course, section, now)
     return StudentDates.of_student(course, section, student_id, now)
 
-def extended_students(course: vyg.Course, section: CourseSection) -> set:
-    """ Return the ids of the students of the section who have an extension in the version of the
-    course that it shows """
+def student_extensions(course: vyg.Course, section: CourseSection) -> dict:
+    """ Return the problems and pages that close later for some students of the section than for the
+    others, in the version of the course that it shows, as {user id: {name: extension}}
+    (StudentDates.extension()), only the students who have some """
     own_dates = StudentDeadline.of_section(section.id)
     if not own_dates:
-        return set()
-    materials = [material for _, material in numbered_contents(course.contents)]
+        return {}
+    materials = [material for _, material in list_materials(course.contents)]
     section_dates = CourseDates(course, section)
-    return { user_id for user_id, by_hand in own_dates.items()
-        if any(map(StudentDates(section_dates, by_hand).is_manual, materials)) }
+    students = {}
+    for user_id, by_hand in own_dates.items():
+        dates = StudentDates(section_dates, by_hand)
+        extensions = { material.name: extension for material in materials
+            if (extension := dates.extension(material)) }
+        if extensions:
+            students[user_id] = extensions
+    return students

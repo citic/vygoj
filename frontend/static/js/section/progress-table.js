@@ -1,6 +1,7 @@
 import _ from '../i18n.js';
 import { columnResizer, setupResizers, tellWidth } from '../column-resizer.js';
 import { fold, searchTerms, setupPageFilter } from '../filter.js';
+import { dateText } from '../material-dates.js';
 import TableColumns from '../table-columns.js';
 import {
   gradeText, showGrade, someAttempted, weightedProgress,
@@ -103,8 +104,13 @@ const DEFAULT_CELL_WIDTH = 6;
 const MIN_MATERIALS_WIDTH = 4;
 const DEFAULT_MATERIALS_WIDTH = 18;
 const TITLES_WIDTH = 12;
-// Width of the icon before the label of a concept without materials, or of a student with
-// extensions, in em (courses.css)
+// What the icon of an extension of a deadline tells, by its state (StudentDates.extension() of
+// student_dates.py), which colors it (courses.css)
+const EXTENSION_TEXTS = {
+  current: _('Extended until %(date)s'),
+  expired: _('Extension expired on %(date)s'),
+};
+// Width of the icon before the label of a concept without materials, in em (courses.css)
 const ICON_WIDTH = 1.5;
 // Width of the avatar of a student before their name in the header of a row, in em (courses.css)
 const AVATAR_WIDTH = 2.25;
@@ -194,11 +200,11 @@ function readContents(contents, kind, materials) {
 
 // The students of a section, with their username as short label and their full name as long one,
 // their id, which the links to their reviews take (null if it is not valid), the URL of their
-// avatar (null without one), and whether some deadline was extended for them, which only the table
-// of the exercises tells
+// avatar (null without one), and the extensions of their deadlines by the names of the exercises,
+// which only the table of the exercises has
 function readStudents(students) {
   return students.map(({
-    id, username, fullname, grades, avatar, extended,
+    id, username, fullname, grades, avatar, extensions,
   }, index) => ({
     index,
     id: Number.isSafeInteger(id) && id > 0 ? id : null,
@@ -210,7 +216,7 @@ function readStudents(students) {
     title: fullname ? `${fullname} (${username})` : String(username),
     search: fold(`${username} ${fullname}`),
     avatar: typeof avatar === 'string' ? avatar : null,
-    extended: extended === true,
+    extensions: extensions && typeof extensions === 'object' ? extensions : {},
     grades: grades && typeof grades === 'object' ? grades : {},
   }));
 }
@@ -257,7 +263,8 @@ function headerResizer(axis, focusable) {
 // (progress.js), and the names of the students link to their pages in the section
 // (section_student.py), as the grades of the exercises to their reviews, and the achievements of
 // the concepts to their rows in those pages, where the empty cells of the concepts open a new
-// assessment (assess()).
+// assessment (assess()). The exercises whose deadline was extended for a student have an icon
+// before their grade, also without one (markExtension()).
 // The concepts have a column more after their headers (or a row, when the students are in the rows)
 // with the problems and pages of the course that cover each one, as links to them, which the menu
 // above the table hides (table-columns.js). The headers of the concepts that none covers for the
@@ -486,13 +493,18 @@ export default class ProgressTable {
       ? `/section/${this.section}/student/${student.id}` : null;
   }
 
+  // The content and the student of a cell, from the items of its row and of its column
+  pair(row, column) {
+    return this.rows === 'contents' ? [row, column] : [column, row];
+  }
+
   // Makes the grade of a student in an item, in the cell of the row and column, a link: to the
   // review of an exercise for the student, where the professor sees their solution or answers, or
   // to the row of a concept in the page of the student. The empty cell of a concept gets the
   // button that assesses it (assessButton()). Units, and exercises that the student has not
   // attempted (empty cells), have no link
   linkCell(cell, row, column) {
-    const [content, student] = this.rows === 'contents' ? [row, column] : [column, row];
+    const [content, student] = this.pair(row, column);
     const studentUrl = this.studentUrl(student);
     const url = studentUrl && !content.unit ? this.kind.gradeUrl(studentUrl, content) : null;
     if (!url) {
@@ -506,6 +518,25 @@ export default class ProgressTable {
     } else if (this.kind.assess) {
       cell.append(ProgressTable.assessButton(studentUrl, content, student));
     }
+  }
+
+  // Adds an icon to the cell of the row and column if the deadline of its exercise was extended
+  // for its student, also by the extension of its unit: before the grade, inside its link, or
+  // alone if the student has not attempted the exercise, in the color of its state (courses.css),
+  // with the deadline in its title. The units have no icon
+  markExtension(cell, row, column) {
+    const [content, student] = this.pair(row, column);
+    if (content.unit || !Object.hasOwn(student.extensions, content.name)) {
+      return;
+    }
+    const { deadline, state } = student.extensions[content.name];
+    if (!Object.hasOwn(EXTENSION_TEXTS, state)) {
+      return;
+    }
+    cell.title = EXTENSION_TEXTS[state].replace('%(date)s', dateText(new Date(deadline)));
+    const icon = ProgressTable.icon('extended', 'more_time', cell.title);
+    icon.dataset.state = state;
+    (cell.querySelector('a') ?? cell).prepend(icon);
   }
 
   // The button of the empty cell of a student in a concept, which shows under the pointer or the
@@ -637,6 +668,7 @@ export default class ProgressTable {
           cell.title = _('It does not count: the best tasks of the component count');
         }
         this.linkCell(cell, row, column);
+        this.markExtension(cell, row, column);
         element.append(cell);
         this.columnCells[index].push(cell);
       });
@@ -763,9 +795,8 @@ export default class ProgressTable {
 
   // The header of the item in a row or in a column, with its label, which fitLabels() makes short
   // or long, and its whole text in its title. The label of a student is a link to the same tab of
-  // their page, which starts with their avatar, if some student has one, and with an icon if some
-  // deadline was extended for them, and the one of a concept that the students find in no material
-  // starts with a warning
+  // their page, which starts with their avatar, if some student has one, and the one of a concept
+  // that the students find in no material starts with a warning, also in the title of the header
   header(item, axis) {
     const header = document.createElement('th');
     header.scope = axis === 'row' ? 'row' : 'col';
@@ -789,9 +820,8 @@ export default class ProgressTable {
     }
     if (item.warning) {
       header.dataset.warning = '';
-      ProgressTable.addIcon(header, label, 'coverage_warning', 'warning', item.warning);
-    } else if (item.extended) {
-      ProgressTable.addIcon(header, label, 'extended', 'more_time', _('With extended deadlines'));
+      header.title += `\n${item.warning}`;
+      label.append(ProgressTable.icon('coverage_warning', 'warning', item.warning));
     }
     const text = document.createTextNode(item.long);
     label.append(text);
@@ -820,16 +850,14 @@ export default class ProgressTable {
     return avatar;
   }
 
-  // Adds an icon to the label of the header, of the given class and glyph, with what it tells also
-  // in the title of the header
-  static addIcon(header, label, className, glyph, text) {
-    header.title += `\n${text}`;
+  // An icon of the given class and glyph, with what it tells for assistive technologies
+  static icon(className, glyph, text) {
     const icon = document.createElement('span');
     icon.className = `${className} material-symbols-outlined`;
     icon.role = 'img';
     icon.ariaLabel = text;
     icon.textContent = glyph;
-    label.append(icon);
+    return icon;
   }
 
   // Measures the short and long label of each header in its font, with the indentation of the
@@ -852,7 +880,7 @@ export default class ProgressTable {
       const style = window.getComputedStyle(label.span);
       context.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       const padding = (parseFloat(style.paddingInlineStart) || 0)
-        + (label.item.warning || label.item.extended ? ICON_WIDTH * this.em : 0)
+        + (label.item.warning ? ICON_WIDTH * this.em : 0)
         + (label.axis === 'row' && this.hasAvatars && label.item.type === 'student'
           ? AVATAR_WIDTH * this.em : 0);
       Object.assign(label, {

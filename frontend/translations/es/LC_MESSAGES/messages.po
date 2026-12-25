@@ -1506,6 +1506,14 @@ msgstr "Prorrogar la fecha límite para este estudiante"
 msgid "Extended for this student"
 msgstr "Prórroga para este estudiante"
 
+#, python-format
+msgid "Extended until %(date)s"
+msgstr "Prórroga hasta el %(date)s"
+
+#, python-format
+msgid "Extension expired on %(date)s"
+msgstr "Prórroga vencida el %(date)s"
+
 msgid "Fields marked with * are required."
 msgstr "Los campos marcados con * son obligatorios."
 
@@ -5204,9 +5212,6 @@ msgstr "Ancho de los encabezados de las filas"
 msgid "Width of the progress"
 msgstr "Ancho del progreso"
 
-msgid "With extended deadlines"
-msgstr "Con prórrogas"
-
 msgid "Withdraw"
 msgstr "Retirar"
 
@@ -6953,4 +6958,7 @@ msgstr ""
 #~ " número no pueden cambiar: forman su"
 #~ " código, que nombra las carpetas de"
 #~ " sus soluciones."
+
+#~ msgid "With extended deadlines"
+#~ msgstr "Con prórrogas"
 

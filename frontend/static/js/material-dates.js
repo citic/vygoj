@@ -44,6 +44,12 @@ const loaded = new WeakMap();
 // Timer that updates the time left, number
 let updateTimer;
 
+// The date and time in the language of the page and in the time zone of the browser, as
+// moment_text() of material_dates.py, e.g. Sat, Apr 3, 11:59 PM
+export function dateText(date) {
+  return date.toLocaleString(document.documentElement.lang, DATE_FORMAT);
+}
+
 // The parts of a compact date, as compact_time() of material_dates.py, e.g. Sat, Apr-03, and 23:59,
 // or Sáb, 03-Abr, and 23:59 in Spanish
 export function compactParts(date) {
@@ -207,7 +213,7 @@ export function setupMaterialDates(roots = [document]) {
     if ('compact' in time.dataset) {
       showCompact(time, date);
     } else {
-      time.textContent = date.toLocaleString(lang, DATE_FORMAT);
+      time.textContent = dateText(date);
     }
     time.dataset.full = date.toLocaleString(lang, FULL_FORMAT);
     loaded.set(time, Date.now());
