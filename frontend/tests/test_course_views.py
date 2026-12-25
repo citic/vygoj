@@ -221,7 +221,8 @@ def test_links_keep_the_chosen_section(client, professor, admin, course_repo):
             end = query.replace('?', '&')
             response = check_page(client, f'{course}{query}')
             assert { f'/problem/{COURSE}/{name}{query}' for name in ('sum', 'echo', 'picture') } \
-                | { f'/page/{COURSE}/cursors{query}', f'/problem/{COURSE}/echo/info{query}' } \
+                | { f'/page/{COURSE}/cursors{query}', f'/problem/{COURSE}/echo/info{query}',
+                    f'/page/{COURSE}/cursors/info{query}' } \
                 <= hrefs(response, materials)
             response = check_page(client, f'/problem/{COURSE}/echo{query}')
             assert hrefs(response, f'{course}') == { f'{course}{query}', f'{course}{query}#echo' }

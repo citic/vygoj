@@ -189,6 +189,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_problems.py`
 | The problem page, the problem that the browser gets, the files of problem folders, and runs: the submission that the backend receives, repeated runs, limits, failures of the backend, the test cases of users, versions, and the keys of the language server.
 
+| `test_page_info.py`
+| The information of a page for the side panel: its concepts, points, and the questions that each student gets, with the ones of surveys apart, without their texts, a page without any, the title of the panel by what the page plays, also in Spanish, who gets it, also before the page opens, and the `info` event. It uses the helpers of `test_material_dates.py`, `test_page_questions.py`, and `test_page_surveys.py`.
+
 | `test_problem_info.py`
 | The information of a problem for the side panel (#206): its facts and test cases escaped in the fragment, the shares of the bars, the column of descriptions only when a test case has one, invalid values skipped, who gets it, the `info` event, and the backend, which never gets it. The descriptions of test cases (#212): the ones of hidden test cases in the problem page, and the ones of the students, saved by a run that changes only them, which the backend never gets. It uses the helpers of runs of `test_problems.py`.
 
@@ -256,7 +259,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The two views of a course that its professor switches in its header (#214): the button of each one, which keeps the section, also in Spanish, and who has it; the buttons below the header that choose the course or a section in the same view, and who has them; the links of the problems and pages, which come back to the chosen section, and the sections that they ignore; the code of the section, its version of the course, and the button that updates it in the header, or in the page without header; the number of students in the title of the average; and the average of the grades of the students of a section in its page, compared with the grades that they see, whose queries do not grow with the students. It uses the helpers of `test_material_dates.py`, `test_pages.py`, and `test_task_grades.py`.
 
 | `test_material_icons.py`
-| The icons before the names of the problems and pages in the contents of a course: the one of each kind, also in Spanish, the pages that play a video or audio, and the problems that a student cannot open yet, whose icon is not a button. It uses the helpers of `test_material_dates.py`.
+| The icons before the names of the problems and pages in the contents of a course: the one of each kind, also in Spanish, the pages that play a video or audio, and the problems and pages that a student cannot open yet, whose icons are not buttons. It uses the helpers of `test_material_dates.py`.
 
 | `test_grades.py`
 | The grade of each run: the points of the passed test cases of the problem and of the test cases that it requires of the user, and the grade that the problem page shows next to the Run button. It uses the helpers of runs of `test_problems.py`.

@@ -1962,8 +1962,8 @@
   }
 
   /* The icon of the kind of a problem or page, before its name, in a box as wide as the triangles
-     of the sections, out of the lines of the name, which wrap after it. The one of a problem is
-     the button of its information, whose place stays empty until its script shows it, so the name
+     of the sections, out of the lines of the name, which wrap after it. It is the button of the
+     information of the material, whose place stays empty until its script shows it, so the name
      does not move */
   & td.name .material_icon {
     --effect: var(--material-color);

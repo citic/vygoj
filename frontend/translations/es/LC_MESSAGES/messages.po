@@ -788,6 +788,9 @@ msgstr "Al menos %(length)d caracteres"
 msgid "Audio"
 msgstr "Audio"
 
+msgid "Audio information"
+msgstr "Información del audio"
+
 msgid "Author"
 msgid_plural "Authors"
 msgstr[0] "Autor"
@@ -2468,6 +2471,9 @@ msgstr "Página %(page)d de %(pages)d"
 msgid "Page %(page)s of %(pages)s"
 msgstr "Página %(page)s de %(pages)s"
 
+msgid "Page information"
+msgstr "Información de la página"
+
 msgid "Page of the section"
 msgstr "Página del grupo"
 
@@ -2652,6 +2658,9 @@ msgstr "Enviando..."
 
 msgid "Quarter"
 msgstr "Trimestral"
+
+msgid "Questions"
+msgstr "Preguntas"
 
 msgid ""
 "REPO_LOCAL_ORIGINS of config.py has folders, but the frontend runs "
@@ -3248,6 +3257,9 @@ msgstr "Éxito"
 
 msgid "Summary"
 msgstr "Reseña"
+
+msgid "Survey questions"
+msgstr "Preguntas de encuesta"
 
 msgid "Suspend"
 msgstr "Suspender"
@@ -4726,6 +4738,9 @@ msgstr ""
 msgid "This field is required."
 msgstr "Este campo es obligatorio."
 
+msgid "This page has no information yet."
+msgstr "Esta página aún no tiene información."
+
 msgid ""
 "This problem cannot be run because its files exceed the limits of the "
 "judge"
@@ -4991,6 +5006,9 @@ msgstr "Versiones"
 
 msgid "Video"
 msgstr "Video"
+
+msgid "Video information"
+msgstr "Información del video"
 
 msgid "View"
 msgstr "Vista"

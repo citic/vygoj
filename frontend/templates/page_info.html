@@ -1,0 +1,31 @@
+{#- The information of a page for the side panel of the course contents (PageInfoController of
+    pages/page_info.py, side-panel.js): an HTML fragment, without the layout of the site, whose
+    data-panel-title is the title of the panel, with the same facts and styles as the one of a
+    problem (problem_info.html). Its texts come from the course repo, autoescaped here: never mark
+    them safe #}
+{%- import 'macros.html' as macros %}
+<article class="page_info" data-panel-title="{{ macros.page_info_title(it.media) }}">
+  <h3>{{ it.title }}</h3>
+{%- if it.concepts or it.questions or it.survey_questions %}
+  <dl class="facts">
+{%-   if it.concepts %}
+    <dt>{{ _('Concepts') }}</dt>
+    <dd class="concepts">
+{{- macros.cited_concepts(it.concepts, it.course_name, it.chosen_section) }}
+    </dd>
+{%-   endif %}
+{%-   if it.questions %}
+    <dt>{{ _('Points') }}</dt>
+    <dd class="points">{{ it.points }}</dd>
+    <dt>{{ _('Questions') }}</dt>
+    <dd class="questions">{{ it.questions }}</dd>
+{%-   endif %}
+{%-   if it.survey_questions %}
+    <dt>{{ _('Survey questions') }}</dt>
+    <dd class="survey_questions">{{ it.survey_questions }}</dd>
+{%-   endif %}
+  </dl>
+{%- else %}
+  <p class="empty">{{ _('This page has no information yet.') }}</p>
+{%- endif %}
+</article>

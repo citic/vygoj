@@ -31,6 +31,7 @@ from courses.student_review import ReviewController
 from courses.student_sections import SectionChoiceController
 from limits import Limits
 from pages.page_controller import PageController
+from pages.page_info import PageInfoController
 from reports import ReportController
 from problems.problem_controller import (ProblemController, lang_server_http_url,
     lang_server_status_url, user_tests)
@@ -517,6 +518,11 @@ def get_page(course, page):
     require_login()
     log_course_visit(course, page, 'page')
     return PageController.get_page(course, page)
+
+@app.route('/page/<course_name>/<page_name>/info')
+def get_page_info(course_name, page_name):
+    """ The side panel asked for the information of a page: its concepts, points... """
+    return PageInfoController.get_info(course_name, page_name)
 
 @app.route('/page/<course_name>/<page_name>/files/<path:filename>')
 @talisman(content_security_policy=FILE_CSP)

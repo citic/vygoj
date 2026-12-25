@@ -346,6 +346,12 @@
           </nav>
 {%- endmacro %}
 
+{#- The title of the information of a page in the side panel, and of its button, by what it plays
+    (page_media() of courses/material_points.py) #}
+{%- macro page_info_title(media) -%}
+{{ {'video': _('Video information'), 'audio': _('Audio information')}.get(media, _('Page information')) }}
+{%- endmacro %}
+
 {#- Link to the material before or after a problem or a page, with its number and title as on the
     course page, or to its review for the same student. neighbor is (number, material), or none at
     the ends of the course #}

@@ -82,20 +82,19 @@ def test_information_of_the_problem_page(problem_page: Page):
     assert width(page, '.problem') == pytest.approx(full, abs=1)
 
 def test_information_of_the_course_contents(page: Page, professor, course_repo):
-    """ The icon of each problem of the course contents, before its link, is the button of its
-    information; pressing another one shows its problem instead, and the close button hides the
-    panel. The search of the contents does not read the icons, and the one of a page only tells its
-    kind """
+    """ The icon of each problem and page of the course contents, before its link, is the button of
+    its information; pressing another one shows its material instead, and the close button hides the
+    panel. The search of the contents does not read the icons """
     course_repo.commit({ 'intro/sum/vygoj.json': json.dumps(INFO) })
     log_in(page, professor)
     page.goto('/course/CI0112')
     buttons = page.locator('.course .contents td.name .material_info')
-    expect(buttons).to_have_count(3)
+    expect(buttons).to_have_count(4)
     panel = page.locator('#side_panel')
     sum_button = page.get_by_role('button', name='Information of 1.1 Sum of two numbers')
     sum_button.click()
     expect(panel.locator('.problem_info h3')).to_have_text('Sum of two numbers')
-    other = buttons.filter(has_not=page.locator('[aria-expanded="true"]')).last
+    other = page.get_by_role('button', name='Information of 1.3 Picture')
     other.click()
     expect(panel).to_be_visible()
     expect(sum_button).to_have_attribute('aria-expanded', 'false')
@@ -106,9 +105,12 @@ def test_information_of_the_course_contents(page: Page, professor, course_repo):
     expect(other).to_have_attribute('aria-expanded', 'false')
     link = page.locator('.contents a', has_text='Sum of two numbers')
     assert sum_button.bounding_box()['x'] < link.bounding_box()['x']
-    icon = page.locator('.contents tr[data-type="page"] .material_icon')
-    expect(icon).to_have_attribute('aria-label', 'Video')
-    icon.click()
+    page_button = page.get_by_role('button', name='Information of 1.4 cursors')
+    page_button.click()
+    expect(panel.locator('header')).to_contain_text('Video information')
+    expect(panel.locator('.page_info h3')).to_have_text('Files and cursors')
+    expect(panel.locator('.page_info .empty')).to_be_visible()
+    page_button.click()
     expect(panel).to_be_hidden()
     # The search does not find the materials by the names of their icons
     page.fill('.course .list_search input[type="search"]', 'videocam')

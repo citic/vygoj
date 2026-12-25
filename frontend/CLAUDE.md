@@ -589,6 +589,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     it takes it (`share_answer()`). Its professor also sees the results of its surveys and the
     changes of its questions from the versions of the sections. `show()` also draws the page of a
     student for the review of their professor.
+  - `page_info.py`: `PageInfoController`, the information of a page for the side panel
+    (`GET /page/<course>/<page>/info`, an HTML fragment of `templates/page_info.html`): its
+    concepts, its points, and how many questions each student gets, never their texts nor keys,
+    with the `info` event of the activity log.
 - `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
   `strip()` and `none_if_empty()` are filters of their fields.
@@ -786,7 +790,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
   pages extend it and fill blocks. Views pass data to templates in a single `it` object.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`,
-  `assessment_scale.html`, `deadline_cells.html`, `concept_suggestions.html`,
+  `page_info.html`, `assessment_scale.html`, `deadline_cells.html`, `concept_suggestions.html`,
   `concept_requisites.html`) do not extend it.
   `macros.html`, `concept_macros.html` (the table of the concepts of a student, editable for the
   professor and read only in the course page), and `task_macros.html` (the tables of the tasks of

@@ -1,6 +1,6 @@
 """ The icons before the names of the problems and pages in the contents of a course, which tell
-their kinds: a problem, whose icon is the button of its information, a page, or a page that plays a
-video or audio (page_media() of src/courses/material_points.py, material_icon() of
+their kinds, a problem, a page, or a page that plays a video or audio (page_media() of
+src/courses/material_points.py), and are the buttons of their information (material_icon() of
 templates/contents_macros.html) """
 import json
 import re
@@ -45,8 +45,7 @@ def test_media_of_a_page(parts: list, media: str):
     assert page_media(page) == media
 
 def test_icons_of_the_contents(client, professor, course_repo):
-    """ Each kind of material has its icon, the one of a problem a button, and the names of the
-    kinds are in the language of the user """
+    """ Each kind of material has its icon, a button whose title is in the language of the user """
     catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
     catalog['progra1']['contents'][0]['contents'][1:] = [
         { 'type': 'page', 'file': f'_lessons/{name}.md' } for name in PAGES]
@@ -55,19 +54,23 @@ def test_icons_of_the_contents(client, professor, course_repo):
         **{ f'intro/_lessons/{name}.md': text for name, text in PAGES.items() } })
     client.login(professor)
     assert icons(client.get('/course/CI0112')) == [('button', 'Problem information', '', None),
-        ('span', 'Video', 'videocam', 'video'), ('span', 'Audio', 'volume_up', 'audio'),
-        ('span', 'Video', 'videocam', 'video'), ('span', 'Page', 'description', None)]
+        ('button', 'Video information', 'videocam', 'video'),
+        ('button', 'Audio information', 'volume_up', 'audio'),
+        ('button', 'Video information', 'videocam', 'video'),
+        ('button', 'Page information', 'description', None)]
     response = client.get('/course/CI0112', headers={ 'Accept-Language': 'es' })
-    assert [title for _, title, _, _ in icons(response)] == ['Información del problema', 'Video',
-        'Audio', 'Video', 'Página']
+    assert [title for _, title, _, _ in icons(response)] == ['Información del problema',
+        'Información del video', 'Información del audio', 'Información del video',
+        'Información de la página']
 
 def test_icons_before_the_contents_open(client, student, professor, course_repo):
-    """ The icon of a problem that a student cannot open yet only tells its kind, since its
-    information is not available either """
+    """ The icons of the problems and pages that a student cannot open yet only tell their kinds,
+    since their information is not available either """
     assert professor
     commit_dates(course_repo, { 'intro': { 'start': 2 } })
     support.enroll(app, student, support.add_section(app, **FUTURE))
     client.login(student)
     response = client.get('/course/CI0112')
-    assert [icon[:2] for icon in icons(response)][:3] == [('span', 'Problem')] * 3
+    assert [icon[:2] for icon in icons(response)] == [*[('span', 'Problem')] * 3,
+        ('span', 'Video')]
     assert 'material_info' not in response.text

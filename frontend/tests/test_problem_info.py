@@ -4,7 +4,7 @@ gets it, its values checked and escaped, and the backend, which never gets it; a
 descriptions of the test cases of the problem page (#212), also of the hidden ones and of the
 ones of the student, which their student repo keeps. The panel in a browser is in
 browser/test_side_panel.py, and the descriptions in browser/test_problem_page.py. See
-"Information of problems" and "Test cases" in design/readme.adoc """
+"Information of problems and pages" and "Test cases" in design/readme.adoc """
 import json
 import re
 

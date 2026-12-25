@@ -75,17 +75,24 @@
 
 {#- The icon before the name of a problem or page, which tells its kind: a building block, drawn by
     courses.css since the font of the icons has none, a sheet, or a video camera or a speaker for a
-    page that plays some media. The one of a problem that the user may open is a button that shows
-    and hides its information in the side panel (side-panel.js) #}
+    page that plays some media. It is a button that shows and hides the information of the material
+    in the side panel (side-panel.js), unless the user may not open the material yet #}
 {%- macro material_icon(item, label, unopened) %}
 {%- set media = it.media.get(item.name) %}
-{%- if item.type == 'problem' and not unopened %}
-                <button type="button" class="small quiet neutral material_icon material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.course.name, problem_name=item.name, section=it.chosen_section.id if it.chosen_section else none) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Problem information') }}" aria-label="{{ _('Information of %(problem)s', problem=label) }}" hidden></button>
-{%- elif item.type == 'problem' %}
-                <span class="material_icon" role="img" title="{{ _('Problem') }}" aria-label="{{ _('Problem') }}"></span>
+{%- set section_id = it.chosen_section.id if it.chosen_section else none %}
+{%- if item.type == 'problem' %}
+{%- set glyph, kind, title = '', _('Problem'), _('Problem information') %}
+{%- set url = url_for('get_problem_info', course_name=it.course.name, problem_name=item.name, section=section_id) %}
 {%- else %}
+{%- set glyph = {'video': 'videocam', 'audio': 'volume_up'}.get(media, 'description') %}
 {%- set kind = {'video': _('Video'), 'audio': _('Audio')}.get(media, _('Page')) %}
-                <span class="material_icon material-symbols-outlined" role="img" title="{{ kind }}" aria-label="{{ kind }}">{{ {'video': 'videocam', 'audio': 'volume_up'}.get(media, 'description') }}</span>
+{%- set title = macros.page_info_title(media) %}
+{%- set url = url_for('get_page_info', course_name=it.course.name, page_name=item.name, section=section_id) %}
+{%- endif %}
+{%- if unopened %}
+                <span class="material_icon material-symbols-outlined" role="img" title="{{ kind }}" aria-label="{{ kind }}">{{ glyph }}</span>
+{%- else %}
+                <button type="button" class="small quiet neutral material-symbols-outlined material_icon material_info" data-panel-url="{{ url }}" aria-controls="side_panel" aria-expanded="false" title="{{ title }}" aria-label="{{ _('Information of %(problem)s', problem=label) }}" hidden>{{ glyph }}</button>
 {%- endif %}
 {%- endmacro %}
 

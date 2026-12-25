@@ -300,8 +300,8 @@
 /* Information of a problem in the side panel (templates/problem_info.html): its title, its facts
    as names and values, and its test cases in a table with a bar of the points of each one, in the
    color of its difficulty (green, blue, or orange, gray without one), and a legend of the colors
-   below it */
-.problem_info {
+   below it. The one of a page (templates/page_info.html) has only its title and facts */
+:is(.problem_info, .page_info) {
   --easy: light-dark(var(--action-bg), color-mix(in srgb, var(--action-bg) 65%, white));
   --medium: light-dark(var(--confirm-bg), color-mix(in srgb, var(--confirm-bg) 55%, white));
   --hard: light-dark(var(--reject-bg), color-mix(in srgb, var(--reject-bg) 65%, white));
