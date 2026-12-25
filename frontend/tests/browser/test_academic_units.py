@@ -2,6 +2,7 @@
 units, with the head of one of them, and deletes a unit after confirming it; writes the calendar of
 the institution; and the form of a section remembers the unit of the last one """
 import datetime
+import re
 
 from playwright.sync_api import Page, expect
 
@@ -36,9 +37,8 @@ def test_institution_and_its_units(page: Page, admin, make_user):
         'cells => cells.map((cell) => parseFloat(getComputedStyle(cell).paddingInlineStart))')
     assert starts[0] < starts[1] < starts[2]
     rows.nth(2).locator('a[href*="/admin/units/"]:not([href$="/new"])').click()
-    expect(page.locator('#suggested_heads option')).to_have_count(1)
-    expect(page.locator('#suggested_heads option')).to_have_attribute('value', 'ana')
-    page.fill('#head', 'ana')
+    page.locator('#head').press_sequentially('mora')
+    page.locator('[role="option"]').click()
     page.click('#save')
     expect(rows.nth(2).locator('.head')).to_have_text('Ana Mora')
     # A unit is deleted with the ones inside it, after a confirmation that tells how many they are
@@ -58,6 +58,52 @@ def test_institution_and_its_units(page: Page, admin, make_user):
     expect(rows).to_have_count(1)
     assert questions == ['Delete Facultad de Ingeniería and the unit inside it?',
         'Delete Escuela de Computación?', 'Delete Facultad de Ingeniería?']
+
+def test_search_the_head(page: Page, admin, make_user):
+    """ The field of the head lists the users that have what the administrator writes, chosen with
+    the mouse or the keyboard, and does not send a text that is not a user """
+    make_user('ana', fullname='Ana Mora', roles=('professor',), email='ana@ucr.ac.cr')
+    make_user('eva', fullname='Eva Mora')
+    make_user('bob', fullname='Bob <b>Rojas</b>')
+    support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    log_in(page, admin)
+    page.goto('/admin/units/1')
+    head, options = page.locator('#head'), page.locator('.head_search [role="option"]')
+    chosen = page.locator('.chosen_head')
+    expect(head).to_have_attribute('role', 'combobox')
+    head.press_sequentially('mor')
+    expect(options).to_have_text(['Ana Mora ana@ucr.ac.cr', re.compile('Eva Mora')])
+    # A text that is not a user stays in the page
+    page.click('#save')
+    assert page.evaluate('!document.querySelector("#head").validity.valid')
+    assert page.url.endswith('/admin/units/1')
+    expect(page.locator('.head_search [role="listbox"]')).to_be_visible()
+    head.press('ArrowDown')
+    head.press('ArrowDown')
+    expect(options.nth(1)).to_have_attribute('aria-selected', 'true')
+    head.press('Enter')
+    expect(head).to_have_value('eva')
+    expect(chosen).to_have_text('Eva Mora')
+    expect(options.first).to_be_hidden()
+    # The names of the users are texts, never HTML
+    head.fill('rojas')
+    expect(options).to_have_count(1)
+    expect(options.locator('b')).to_have_count(0)
+    # Somebody without an account
+    head.fill('zoe@ucr.ac.cr')
+    expect(chosen).to_contain_text('must log in to VygOJ first')
+    # A whole email needs no choice
+    head.fill('ANA@ucr.ac.cr')
+    expect(chosen).to_have_text('Ana Mora')
+    page.click('#save')
+    expect(page.locator('#units .head')).to_have_text('Ana Mora')
+    # The field shows the current head, and an empty one leaves the unit without head
+    page.goto('/admin/units/1')
+    expect(head).to_have_value('ana')
+    expect(chosen).to_have_text('Ana Mora')
+    head.fill('')
+    page.click('#save')
+    expect(page.locator('#units .head')).to_have_text('')
 
 def test_import_units(page: Page, admin):
     """ The administrator imports the units of an outline in the page of an institution, after

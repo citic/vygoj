@@ -673,6 +673,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     represents another one, both globals of the templates: show them with the macros of
     `templates/unit_macros.html` (see "Logos of the units" in `design/readme.adoc`).
   - `unit_form.py`: `UnitForm`, the form of a unit, with the checks of its fields.
+  - `head_search.py`: `find_head()`, the active user of a username or email, and `HeadController`,
+    the users that the head field of that form finds while the user writes
+    (`static/js/admin/head-search.js`, see "Search of the heads" in `design/readme.adoc`).
   - `unit_controller.py`: `UnitController`, the pages of administrators with the
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
     one and the form of its calendar (`templates/institution.html`), and the form of a unit

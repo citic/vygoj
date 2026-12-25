@@ -164,6 +164,76 @@
   }
 }
 
+/* The list of the users that the head of a unit is chosen from (head-search.js), over the fields
+   below, and the full name of the chosen one. The field looks as the others of its fieldset
+   (form.css) */
+.academic_unit .head_search {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-top: 1rem;
+
+  & > label {
+    order: -2;
+    font-weight: 600;
+  }
+
+  & > input {
+    order: -1;
+  }
+
+  /* The full name is between the field and its hint */
+  & > .chosen_head {
+    order: -1;
+    font-weight: 600;
+
+    &:empty {
+      display: none;
+    }
+  }
+
+  & > [role="listbox"] {
+    position: absolute;
+    z-index: 10;
+    max-height: 18rem;
+    top: calc(2lh + 20px);
+    margin: 0;
+    padding: 0.25rem;
+    overflow-y: auto;
+    border: 1px solid var(--card-border);
+    border-radius: 0.5rem;
+    background-color: Canvas;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 25%);
+    list-style: none;
+    inset-inline: 0;
+  }
+
+  & [role="option"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.5rem;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+
+    &:is(:hover, [aria-selected="true"]) {
+      background-color: var(--card-bg);
+    }
+
+    &[aria-selected="true"] {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+
+  & .email {
+    color: var(--muted-text);
+  }
+}
+
 /* The logo of a unit in its form, larger than in the other pages, the current one or the chosen one
    in a canvas (logo-field.js) */
 .academic_unit .logo {

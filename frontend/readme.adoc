@@ -469,7 +469,7 @@ Each unit has these actions:
 | Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections, it cannot be deleted: its button is disabled, and tells why
 |===
 
-The _Head_ of a unit is the person in charge of it, whatever the institution calls the position: director, dean, chair, or coordinator. It is optional, and it is chosen by username or email: the form suggests the professors and the current administrative staff, but any user may head a unit, and the same person may head several ones. Heads get the administrative staff role at once, and lose it when they no longer head any unit. For now, the role gives no other permissions.
+The _Head_ of a unit is the person in charge of it, whatever the institution calls the position: director, dean, chair, or coordinator. It is optional. Write a part of their name or email, and choose them in the list of registered users that the form shows, the professors and the administrative staff first. Any active user may head a unit, and the same person may head several ones. If the list does not have the person, they have no account in VygOJ: ask them to log in first, and then choose them. Heads get the administrative staff role at once, and lose it when they no longer head any unit. For now, the role gives no other permissions.
 
 A unit may have a website, an address that starts with `https://`, which its icon opens in another tab, and a logo, which the pages show whole in a rectangle, over a white background. There are two ways to give it:
 

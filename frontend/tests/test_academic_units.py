@@ -289,15 +289,57 @@ def test_heads_are_staff(manager, units, make_user, log_events):
     assert log_events('academic_unit')[0]['data']['changes'] == { 'head': [None, 'ana'] }
 
 def test_heads_keep_their_unit_in_other_changes(manager, units, make_user):
-    """ The form shows the username of the head, and suggests the professors and the staff """
-    ana = make_user('ana', roles=('professor',))
-    make_user('bob')
-    make_user('carl', roles=('professor',), status='suspended')
+    """ The form shows the username and the full name of the head, who stays in other changes, also
+    while they are suspended, but a suspended user is not chosen again """
+    ana = make_user('ana', fullname='Ana Mora')
     unit_id = support.add_unit(app, 'Matemática', units['UCR'], head=ana)
+    manager.post(f'/admin/users/{ana.id}/suspend')
     page = manager.get(f'/admin/units/{unit_id}').text
-    assert 'value="ana"' in page.replace('value=ana', 'value="ana"')
-    suggested = page.partition('<datalist')[2].partition('</datalist>')[0]
-    assert 'ana' in suggested and 'bob' not in suggested and 'carl' not in suggested
+    assert 'value="ana"' in page.replace('value=ana', 'value="ana"') and 'Ana Mora' in page
+    fields = { 'name': 'Matemática', 'parent_id': units['UCR'], 'head': 'ana' }
+    assert send(manager, f'/admin/units/{unit_id}', **fields).status_code == 302
+    fields['parent_id'] = units['FC']
+    response = send(manager, f'/admin/units/{units["EF"]}', **{ **fields, 'name': 'Física' })
+    assert response.status_code == 200 and 'must log in to VygOJ first' in response.text
+
+def found(client, text: str) -> list:
+    """ Return the usernames of the users that the head field finds with the text """
+    response = client.get('/admin/units/heads', query_string={ 'q': text })
+    assert response.headers['Cache-Control'] == 'no-store'
+    return [user['username'] for user in response.json['users']]
+
+def test_search_heads(manager, make_user):
+    """ The words of a search are in the names, usernames, or emails of the active users, without
+    regard to case nor accents, the professors and the staff first """
+    make_user('ana', fullname='Ana María Núñez', email='ana.nunez@ucr.ac.cr')
+    make_user('bob', fullname='Bob Núñez', roles=('professor',))
+    make_user('carl', fullname='Carl Núñez', roles=('professor',), status='suspended')
+    assert found(manager, 'NUNEZ') == ['bob', 'ana']
+    assert found(manager, ' núñez  mar') == ['ana'] and found(manager, 'nez@ucr') == ['ana']
+    # A whole username or email is first
+    assert found(manager, 'Ana.Nunez@ucr.ac.cr') == ['ana']
+    # Too short, unknown, and special characters of the patterns of SQL, and of its texts
+    for text in ('', 'n', ' n ', 'zoe', '%%', '__', "n'", 'n\0', 'x' * 5000):
+        assert not found(manager, text)
+    user, = manager.get('/admin/units/heads?q=ana').json['users']
+    assert user == { 'username': 'ana', 'fullname': 'Ana María Núñez',
+        'email': 'ana.nunez@ucr.ac.cr' }
+
+def test_searches_are_bounded(manager, make_user):
+    """ A search answers a few users, and tells that there are more """
+    for number in range(12):
+        make_user(f'user{number:02}', fullname=f'User {number:02}')
+    answer = manager.get('/admin/units/heads?q=user').json
+    assert [user['username'] for user in answer['users']] == [f'user{number:02}'
+        for number in range(10)] and answer['more']
+    assert manager.get('/admin/units/heads?q=user+01').json['more'] is False
+
+@pytest.mark.parametrize('role', ['student', 'professor'])
+def test_only_administrators_search_heads(client, make_user, role):
+    """ Nobody else reads the names nor the emails of the users """
+    make_user('ana')
+    client.login(make_user('bob', roles=(role,)))
+    assert client.get('/admin/units/heads?q=ana').status_code == 403
 
 def test_heads_of_deleted_units(manager, units, make_user):
     """ The heads of the units that are deleted with the one that contains them leave the staff,

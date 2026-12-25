@@ -46,6 +46,7 @@ from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, User, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
 from units.calendar_controller import CalendarController
+from units.head_search import HeadController
 from units.import_controller import ImportController
 from units.unit_controller import UnitController
 from units.unit_logo import logo_src, logo_unit, send_logo
@@ -712,6 +713,11 @@ def get_institution(unit_id):
 def save_calendar(unit_id):
     """ Administrator sent the form of the calendar of an institution, or confirmed it """
     return CalendarController.save(unit_id)
+
+@app.route('/admin/units/heads')
+def find_heads():
+    """ The form of an academic unit asked for the users that may head it """
+    return HeadController.find_heads()
 
 @app.route('/admin/units/<int:unit_id>', methods=['GET', 'POST'])
 def edit_unit(unit_id):

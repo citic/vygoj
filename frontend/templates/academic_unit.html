@@ -16,13 +16,13 @@
 {%- if 'parent_id' in it.form %}
             {{ macros.form_field(it.form.parent_id, _('The unit that contains it. The units inside it move with it.')) }}
 {%- endif %}
-            {#- The username or email of a user. The browser suggests the professors and the staff #}
-            {{ macros.form_field(it.form.head, _('Optional. Username or email of the person who directs or coordinates the unit, who joins the administrative staff.'), list='suggested_heads', autocomplete='off') }}
-            <datalist id="suggested_heads">
-{%- for user in it.suggested_heads %}
-              <option value="{{ user.username }}">{{ user.fullname }}</option>
-{%- endfor %}
-            </datalist>
+            {#- The username or email of a registered user, with their full name below. head-search.js
+                lists the users that have what the user writes; without scripts, the server checks
+                the whole username or email #}
+            <div class="head_search" data-url="{{ url_for('find_heads') }}">
+              {{ macros.form_field(it.form.head, _('Optional. The person who directs or coordinates the unit, who joins the administrative staff. Write their name or email, and choose them. A person without an account must log in to VygOJ first.'), autocomplete='off') }}
+              <output class="chosen_head" for="head">{{ it.head.fullname if it.head }}</output>
+            </div>
             {{ macros.form_field(it.form.website, _('Optional. The address of its website, which starts with https://'), type='url') }}
           </fieldset>
           {#- The logo of the unit: a picture sent with the form, or the address of an image in one of

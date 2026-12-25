@@ -11,28 +11,17 @@ from flask_babel import format_date, gettext, ngettext
 from sqlalchemy.exc import IntegrityError
 
 from activity_log import log_event
-from admin import with_role
 from courses.course_section import unit_section_counts
 from courses.section_calendar import next_holy_week
 from db import db
 from forms import choices
-from units.academic_unit import (HEAD_ROLE, MAX_LEVELS, AcademicUnit, branch, lock_units,
-    log_staff, unit_choices, unit_tree, unit_trees, update_staff)
+from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, lock_units, log_staff,
+    unit_choices, unit_tree, unit_trees, update_staff)
 from units.calendar_form import CalendarForm
 from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
 from units.unit_form import UnitForm
 from units.unit_logo import LOGO_SIDE, delete_logo, delete_unit_folders, store_logo
 from users import User, require_admin
-
-# Most users that the form of a unit suggests as its head, the professors and the staff by
-# their full names. Any other user may be written
-MAX_SUGGESTED_HEADS = 500
-
-def suggested_heads() -> list:
-    """ Return the users that the form of a unit suggests as its head """
-    return db.session.scalars(db.select(User).where(User.status == 'active',
-        db.or_(with_role('professor'), with_role(HEAD_ROLE))).order_by(
-        db.func.lower(User.fullname), User.id).limit(MAX_SUGGESTED_HEADS)).all()
 
 class UnitController:
     """ Lets administrators see the institutions and their units, and add, change, and delete
@@ -203,7 +192,7 @@ class UnitController:
         the logo, adding their errors to the form. Return the head and the new logo (make_logo()),
         None without them """
         form.check_name(unit)
-        return form.read_head(), form.read_logo(unit)
+        return form.read_head(unit), form.read_logo(unit)
 
     @staticmethod
     def store(form: UnitForm, unit: AcademicUnit, head: User | None, logo: bytes | None) -> bool:
@@ -226,7 +215,8 @@ class UnitController:
                 unit.logo_url, unit.logo_guid = form.logo_url.data, None
         except IntegrityError:
             db.session.rollback()
-            form.head.errors.append(gettext('No user has this username nor email.'))
+            form.head.errors.append(gettext('No registered user has this username nor email. A'
+                ' person without an account must log in to VygOJ first.'))
             return False
         except OSError:
             db.session.rollback()
@@ -264,7 +254,8 @@ class UnitController:
             'unit': unit,
             'media_hosts': flask.current_app.config['MEDIA_HOSTS'],
             'logo_side': LOGO_SIDE,
-            'suggested_heads': suggested_heads(),
+            # The user of the head field, whose name the page shows
+            'head': form.chosen_head(unit),
             'breadcrumbs': breadcrumbs,
             'back_url': breadcrumbs[-1]['href'],
         })

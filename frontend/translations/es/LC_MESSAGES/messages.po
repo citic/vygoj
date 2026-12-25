@@ -973,6 +973,9 @@ msgstr ""
 msgid "Choose a breakdown of the list."
 msgstr "Elija un desglose de la lista."
 
+msgid "Choose a person in the list"
+msgstr "Escoja una persona de la lista"
+
 msgid "Choose a photo"
 msgstr "Elija una foto"
 
@@ -2283,6 +2286,20 @@ msgstr "Sin conexión a la red"
 msgid "No prepared courses yet: clone a professor repository with courses."
 msgstr "Aún no hay cursos preparados: clone un repositorio de docente con cursos."
 
+msgid ""
+"No registered user has this name or email. A person without an account "
+"must log in to VygOJ first."
+msgstr ""
+"Ningún usuario registrado tiene este nombre o correo. Una persona sin "
+"cuenta debe iniciar sesión en VygOJ primero."
+
+msgid ""
+"No registered user has this username nor email. A person without an "
+"account must log in to VygOJ first."
+msgstr ""
+"Ningún usuario registrado tiene este nombre de usuario ni correo. Una "
+"persona sin cuenta debe iniciar sesión en VygOJ primero."
+
 msgid "No reports"
 msgstr "Sin reportes"
 
@@ -2305,9 +2322,6 @@ msgstr ""
 
 msgid "No term"
 msgstr "Sin ciclo"
-
-msgid "No user has this username nor email."
-msgstr "Ningún usuario tiene este nombre de usuario ni correo."
 
 msgid "No user matches the search."
 msgstr "Ningún usuario coincide con la búsqueda."
@@ -2526,6 +2540,15 @@ msgid "Optional. The address of its website, which starts with https://"
 msgstr "Opcional. La dirección de su sitio web, que comienza con https://"
 
 msgid ""
+"Optional. The person who directs or coordinates the unit, who joins the "
+"administrative staff. Write their name or email, and choose them. A "
+"person without an account must log in to VygOJ first."
+msgstr ""
+"Opcional. La persona que dirige o coordina la unidad, quien pasa a ser "
+"parte del personal administrativo. Escriba su nombre o correo, y "
+"escójala. Una persona sin cuenta debe iniciar sesión en VygOJ primero."
+
+msgid ""
 "Optional. The unit that offers the section, or its institution, whose "
 "calendar tells the weeks without lessons. Administrators add the ones "
 "that are missing."
@@ -2533,13 +2556,6 @@ msgstr ""
 "Opcional. La unidad que ofrece el grupo, o su institución, cuyo "
 "calendario indica las semanas sin lecciones. Los administradores agregan "
 "las que falten."
-
-msgid ""
-"Optional. Username or email of the person who directs or coordinates the "
-"unit, who joins the administrative staff."
-msgstr ""
-"Opcional. Nombre de usuario o correo de la persona que dirige o coordina "
-"la unidad, quien obtiene el rol de administrativo."
 
 msgid ""
 "Optional. With a name, the other sections of your courses may use the "
@@ -5229,6 +5245,9 @@ msgstr "Usuarios por disco"
 msgid "Users file"
 msgstr "Archivo de usuarios"
 
+msgid "Users found"
+msgstr "Usuarios encontrados"
+
 msgid "Vacations and holidays"
 msgstr "Vacaciones y feriados"
 
@@ -5516,6 +5535,9 @@ msgstr "Escriba a lo sumo %(num)d números de grupo."
 
 msgid "Write it in your preferences"
 msgstr "Escríbalo en sus preferencias"
+
+msgid "Write more letters to find other people."
+msgstr "Escriba más letras para encontrar a otras personas."
 
 msgid "Write numbers of up to 3 digits separated by spaces, e.g. 003 005 006."
 msgstr ""
@@ -7283,4 +7305,18 @@ msgstr ""
 
 #~ msgid "It has units inside it"
 #~ msgstr "Tiene unidades dentro"
+
+#~ msgid "No user has this username nor email."
+#~ msgstr "Ningún usuario tiene este nombre de usuario ni correo."
+
+#~ msgid ""
+#~ "Optional. Username or email of the "
+#~ "person who directs or coordinates the"
+#~ " unit, who joins the administrative "
+#~ "staff."
+#~ msgstr ""
+#~ "Opcional. Nombre de usuario o correo "
+#~ "de la persona que dirige o "
+#~ "coordina la unidad, quien obtiene el "
+#~ "rol de administrativo."
 

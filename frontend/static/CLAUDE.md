@@ -176,7 +176,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/picture-file.js`: `PictureFile`, the picture that the user chooses in a file field, read and
   checked, and `canvasFile()`, the one that a canvas shows as a file, for the photo of an avatar and
   the logo of a unit.
-- `js/admin/unit-form.js`: the form of an academic unit, with `LogoField` (`logo-field.js`), its
+- `js/admin/unit-form.js`: the form of an academic unit, with `HeadSearch` (`head-search.js`), the
+  combobox that finds its head among the registered users, and `LogoField` (`logo-field.js`), its
   logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address
   that the user writes, shown before the form is sent.
 - `js/user/avatar-editor.js`: `AvatarEditor`, the photo of the user in their preferences

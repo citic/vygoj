@@ -13,14 +13,9 @@ from forms import check_website, clean_line, none_if_empty
 from pictures import MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, PictureError
 from units.academic_unit import (MAX_ACRONYM_LENGTH, MAX_LEVELS, MAX_LOGO_URL_LENGTH,
     MAX_NAME_LENGTH, MAX_UNITS, MAX_WEBSITE_LENGTH, AcademicUnit, unit_tree)
+from units.head_search import find_head
 from units.unit_logo import is_logo_url, make_logo
 from users import MAX_USERNAME_LENGTH, User
-
-def find_head(text: str) -> User | None:
-    """ Return the user of the given username, or else of the given email, or None """
-    user = db.session.scalar(db.select(User).filter_by(username=text))
-    return user or db.session.scalar(db.select(User).where(db.func.lower(User.email) ==
-        text.lower()))
 
 def logo_url_error() -> str:
     """ Return why an address is not the one of a logo, with the servers that the administrator
@@ -81,12 +76,21 @@ class UnitForm(flask_wtf.FlaskForm):
             self.name.errors.append(gettext('Another institution has this name.')
                 if parent_id is None else gettext('Another unit has this name in the same place.'))
 
-    def read_head(self) -> User | None:
-        """ Return the user of the head field, or None if it is empty, or with an error in it if
-        there is no such user """
-        head = find_head(self.head.data) if self.head.data else None
+    def chosen_head(self, unit: AcademicUnit) -> User | None:
+        """ Return the user of the head field, or None if it is empty or there is no such user. The
+        head that the unit has stays, also while their account is suspended """
+        text = self.head.data
+        if unit.head and text == unit.head.username:
+            return unit.head
+        return find_head(text) if text else None
+
+    def read_head(self, unit: AcademicUnit) -> User | None:
+        """ Return the user of the head field (chosen_head()), with an error in it if there is no
+        such user """
+        head = self.chosen_head(unit)
         if self.head.data and head is None:
-            self.head.errors.append(gettext('No user has this username nor email.'))
+            self.head.errors.append(gettext('No registered user has this username nor email. A'
+                ' person without an account must log in to VygOJ first.'))
         return head
 
     def read_logo(self, unit: AcademicUnit) -> bytes | None:
