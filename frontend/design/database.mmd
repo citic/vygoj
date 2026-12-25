@@ -11,7 +11,9 @@ erDiagram
     users ||--o{ enrollments : "enrolls in"
     professor_repos ||--o{ repo_courses : "has courses"
     repo_courses ||--o{ course_sections : "is offered in"
-    academic_units ||--o{ course_sections : "offers"
+    academic_units |o--o{ course_sections : "is the institution of"
+    academic_units ||--o{ section_units : "offers"
+    course_sections ||--o{ section_units : "is offered by"
     academic_units ||--o{ academic_units : "contains"
     users ||--o{ academic_units : "heads"
     academic_units ||--o{ lesson_breaks : "has no lessons in"
@@ -150,7 +152,7 @@ erDiagram
         date start_date
         date end_date
         date archive_date
-        int unit_id FK "empty if none"
+        int institution_id FK "an academic unit without parent, empty if none"
         string campus
         int campus_code "0 to 99, 0 if none"
         int number "001 to 999, unique with year, term, and campus_code"
@@ -162,6 +164,11 @@ erDiagram
         string currency
         string commit "shown to its students"
         datetime created_at
+    }
+    section_units {
+        int section_id PK, FK
+        int unit_id PK, FK "inside the institution of the section"
+        int position "from 0, the main unit"
     }
     section_deadlines {
         int id PK
@@ -185,7 +192,7 @@ erDiagram
         int section_id FK "unique with the user, null after the section is deleted"
         string course_title "from here to professor_name, a copy of the section"
         int number
-        string place "unit, institution, and campus"
+        string place "units, institution, and campus"
         int year "null if none"
         date start_date
         date end_date

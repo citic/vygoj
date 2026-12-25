@@ -1,16 +1,18 @@
 // Form of a section of a course (section.html): enables its button when the required fields are
 // filled, suggests the weeks of each duration, pads the section numbers (003 005 006) and the
 // campus code (05) with zeros, estimates the end and archive dates, skipping the weeks without
-// lessons of the institution of the chosen unit, tells its other days without lessons, remembers
-// its values for the next new section, and asks before Cancel leaves it changed. The server checks
-// every field again
+// lessons of the chosen institution, tells its other days without lessons, finds its academic
+// units (section-units.js), remembers its values for the next new section, and asks before Cancel
+// leaves it changed. The server checks every field again
 import copyField from '../copy-field.js';
 import { LessonCalendar, addDays } from './lesson-calendar.js';
+import SectionUnits from './section-units.js';
 
 // Key of localStorage with the values of the last section saved in this browser
 const STORAGE_KEY = 'section:values';
-// Fields that are never remembered: the token of the form and the password of the section
-const NOT_REMEMBERED = ['csrf_token', 'password'];
+// Fields that are not remembered by their names: the token of the form and the password of the
+// section, never, and the ids of the units, which are remembered with their names
+const NOT_REMEMBERED = ['csrf_token', 'password', 'unit_ids'];
 // Largest number of a section
 const MAX_NUMBER = 999;
 
@@ -40,9 +42,11 @@ class SectionFormManager {
 
   holidaysHint;
 
-  // Academic unit that offers the section, whose options have the id of their institution
-  // (data-institution), HTMLSelectElement
-  unit;
+  // Institution of the section, HTMLSelectElement, and its academic units that offer the section,
+  // SectionUnits
+  institution;
+
+  units;
 
   // Fields of the dates, the duration, its weeks, and the section numbers, HTMLInputElement and
   // HTMLSelectElement
@@ -91,7 +95,9 @@ class SectionFormManager {
     this.calendar = new LessonCalendar(JSON.parse(form.dataset.calendar));
     this.skippedHint = form.querySelector('.skipped_weeks');
     this.holidaysHint = form.querySelector('.holidays');
-    this.unit = form.elements.unit_id;
+    this.institution = form.elements.institution_id;
+    this.units = new SectionUnits(form.querySelector('.section_units'), this.institution);
+    this.units.start();
     this.start = form.elements.start_date;
     this.end = form.elements.end_date;
     this.archive = form.elements.archive_date;
@@ -146,7 +152,7 @@ class SectionFormManager {
     this.form.addEventListener('input', () => this.updateSaveButton());
     this.form.addEventListener('change', () => this.updateSaveButton());
     this.duration.addEventListener('change', () => this.durationChanged());
-    [this.start, this.weeksField, this.unit].forEach((field) => {
+    [this.start, this.weeksField, this.institution].forEach((field) => {
       field.addEventListener('change', () => this.periodChanged());
     });
     this.number.addEventListener('change', () => this.padNumbers());
@@ -230,8 +236,8 @@ class SectionFormManager {
     }
   }
 
-  // The start date, the weeks, or the unit changed: the dates are estimated again, unless the
-  // professor wrote them, who gets the button to estimate them
+  // The start date, the weeks, or the institution changed: the dates are estimated again, unless
+  // the professor wrote them, who gets the button to estimate them
   periodChanged() {
     if (this.customDates) {
       this.estimateButton.hidden = this.estimate() === null;
@@ -239,14 +245,6 @@ class SectionFormManager {
       this.applyEstimate();
     }
     this.showFreeDays();
-  }
-
-  /**
-   * Return the id of the institution of the chosen unit, or an empty text without unit
-   * @returns {string}
-   */
-  institution() {
-    return this.unit.selectedOptions[0]?.dataset.institution ?? '';
   }
 
   /**
@@ -261,7 +259,7 @@ class SectionFormManager {
     if (!this.start.value || this.weeksField.disabled || !(weeks > 0)) {
       return null;
     }
-    const taught = this.calendar.teach(this.start.value, weeks, this.institution());
+    const taught = this.calendar.teach(this.start.value, weeks, this.institution.value);
     return taught && { ...taught, archive: addDays(this.start.value, weeks * 14) };
   }
 
@@ -282,7 +280,7 @@ class SectionFormManager {
     SectionFormManager.showDays(this.skippedHint, skipped.map(({ names, first, last }) => (
       `${names} (${daysText(first, last)})`)));
     const holidays = this.start.value && this.end.value
-      ? this.calendar.holidays(this.start.value, this.end.value, this.institution()) : [];
+      ? this.calendar.holidays(this.start.value, this.end.value, this.institution.value) : [];
     SectionFormManager.showDays(this.holidaysHint, holidays.map(({ name, first, last }) => (
       `${name} (${daysText(first, last)})`)));
   }
@@ -317,12 +315,13 @@ class SectionFormManager {
   }
 
   /**
-   * Return the values of the remembered fields, as JSON, to compare them
+   * Return the values of the remembered fields, and the units, as JSON, to compare them
    * @returns {string}
    */
   currentValues() {
-    return JSON.stringify(Object.fromEntries(this.rememberedFields().map((field) => [field.name,
-      field.type === 'checkbox' ? field.checked : field.value])));
+    const values = Object.fromEntries(this.rememberedFields().map((field) => [field.name,
+      field.type === 'checkbox' ? field.checked : field.value]));
+    return JSON.stringify({ ...values, units: this.units.units });
   }
 
   // Keep the values of the section saved, for the next new section of any course
@@ -356,6 +355,8 @@ class SectionFormManager {
         field.value = value;
       }
     });
+    // Only of the remembered institution, which may not exist anymore
+    this.units.restore(this.institution.value === values.institution_id ? values.units : []);
     const numbers = this.number.value.trim().split(/\s+/).map((part) => Number.parseInt(part, 10));
     const last = Math.max(...numbers);
     if (Number.isInteger(last) && last < MAX_NUMBER) {

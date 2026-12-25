@@ -10,10 +10,11 @@
     the card of the course in the home page, with the grade and weight of each component below it.
     A call block adds the view where the user is (course_view()). It is a card as the ones of the
     home page (course_entry() of macros.html), with the buttons of the sections (choice,
-    section_choice()) in the place of their table. unit is the academic unit that offers the
-    section, if any, shown with its logo, or else the one of the nearest unit that contains it
-    (logo_unit()); each one is a link to the website of its unit #}
-{%- macro course_header(course, grade, title, hint='', choice='', unit=none) %}
+    section_choice()) in the place of their table. The academic units that offer the section, if
+    any, and its institution (offering_units()) are links to their websites, after the logo of the
+    first one, or else the one of the nearest unit that contains it (logo_unit()) #}
+{%- macro course_header(course, grade, title, hint='', choice='', section=none) %}
+{%- set units = section.offering_units() if section else [] %}
           <section class="course_details">
             <header class="summary">
 {%- if course.banner %}
@@ -30,14 +31,14 @@
                   <a href="/prof/{{ instructor }}">{{ instructor }}</a>
 {%- endfor %}
                 </dd>
-{%- if unit %}
-{%- set represented = logo_unit(unit) %}
-                <dt>{{ _('Academic unit') }}</dt>
-                <dd class="academic_unit" title="{{ unit.path_name() }}">
+{%- if units %}
+{%- set represented = logo_unit(units[0]) %}
+                <dt>{% if units|length > 2 %}{{ _('Academic units') }}{% elif units|length == 2 %}{{ _('Academic unit') }}{% else %}{{ _('Institution') }}{% endif %}</dt>
+                <dd class="academic_unit">
 {%- if represented %}
                   {% call unit_macros.website_link(represented) %}{{ unit_macros.unit_logo(represented, represented.full_name()) }}{% endcall %}
 {%- endif %}
-                  {% call unit_macros.website_link(unit) %}{{ unit.label() }}{% endcall %}
+                  {% for unit in units %}<span class="unit" title="{{ unit.path_name() }}">{% call unit_macros.website_link(unit) %}{{ unit.short_name() }}{% endcall %}</span>{% if not loop.last %}, {% endif %}{% endfor %}
                 </dd>
 {%- endif %}
               </dl>

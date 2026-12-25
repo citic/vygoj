@@ -40,7 +40,7 @@ class UnitController:
             'user': flask.session.get('user'),
             'access': access,
             'institutions': [{ 'unit': rows[0].unit, 'units': len(rows) - 1,
-                'sections': sum(sections.get(row.unit.id, 0) for row in rows) }
+                'sections': sections.get(rows[0].unit.id, 0) }
                 for rows in unit_trees() if access.sees(rows)],
         })
 

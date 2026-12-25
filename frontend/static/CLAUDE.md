@@ -62,8 +62,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   materials, for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
   new section), with `lesson-calendar.js` (`LessonCalendar`), the weeks that the estimate of its end
-  date skips and the holidays of its institution, `assessment.js`, the form of its assessment
-  schemes (`section_assessment.html`), a
+  date skips and the holidays of its institution, and `section-units.js` (`SectionUnits`), the
+  `SearchField` that finds the academic units that offer it and lists the chosen ones,
+  `assessment.js`, the form of its assessment schemes (`section_assessment.html`), a
   fieldset for the scheme of the section and one for each nested scheme of its tree: the (+) and (−)
   buttons of the rows of their components, and the one that duplicates a row, which it numbers and
   whose fields it names by the positions of their schemes and rows, the breakdown of each component,
@@ -176,8 +177,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/picture-file.js`: `PictureFile`, the picture that the user chooses in a file field, read and
   checked, and `canvasFile()`, the one that a canvas shows as a file, for the photo of an avatar and
   the logo of a unit.
+- `js/search-field.js`: `SearchField`, the combobox of a text field that lists what the server finds
+  while the user writes, with the `search_field` class of `form.css` in its container. `HeadSearch`
+  and `SectionUnits` (below) extend it: extend it too for another field of this kind.
 - `js/admin/unit-form.js`: the form of an academic unit, with `HeadSearch` (`head-search.js`), the
-  combobox that finds its head among the registered users, and `LogoField` (`logo-field.js`), its
+  `SearchField` that finds its head among the registered users, and `LogoField` (`logo-field.js`), its
   logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address
   that the user writes, shown before the form is sent.
 - `js/user/avatar-editor.js`: `AvatarEditor`, the photo of the user in their preferences

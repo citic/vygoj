@@ -146,7 +146,7 @@ def fixture_dated_section(manager, course_repo) -> dict:
     commit_dates(course_repo, DATES)
     with app.app_context():
         start = week_start(today())
-    section_id = support.add_section(app, unit_id=2, start_date=start)
+    section_id = support.add_section(app, unit_ids=[2], start_date=start)
     return { 'id': section_id, 'start': start,
         'break': ('Strike', start + WEEK, start + WEEK + datetime.timedelta(days=6), False) }
 
@@ -199,9 +199,9 @@ def test_sections_that_are_listed(manager, dated_section, monkeypatch):
     at most MAX_COMPARED_SECTIONS of them; the others are counted """
     start = dated_section['start']
     other = support.add_unit(app, 'Universidad Nacional')
-    for number, data in enumerate(({ 'unit_id': other, 'start_date': start },
-            { 'unit_id': 1, 'start_date': start - 80 * WEEK, 'end_date': start - 60 * WEEK },
-            { 'unit_id': 1 }, { 'unit_id': None, 'start_date': start }), 2):
+    for number, data in enumerate(({ 'institution_id': other, 'start_date': start },
+            { 'institution_id': 1, 'start_date': start - 80 * WEEK, 'end_date': start - 60 * WEEK },
+            { 'institution_id': 1 }, { 'start_date': start }), 2):
         support.add_section(app, number=number, **data)
     always = fields(('Yearly', '2000-01-02', '2000-04-29', True), ('Yearly', '2000-04-30',
         '2000-08-26', True), ('Yearly', '2000-08-27', '2000-12-23', True))

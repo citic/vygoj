@@ -574,12 +574,11 @@ def test_section_form(page: Page, professor, course_repo):
     expect(page.locator('#duration')).to_have_value('quarter')
 
 def test_section_form_skips_weeks_without_lessons(page: Page, professor, course_repo):
-    """ The end date that the form estimates skips the weeks without lessons of the institution of
-    the chosen unit, and the form names them and the holidays, until the professor writes another
+    """ The end date that the form estimates skips the weeks without lessons of the chosen
+    institution, and the form names them and the holidays, until the professor writes another
     end date. The calendar of a section counts the same weeks """
     assert course_repo
     ucr = support.add_unit(app, 'Universidad de Costa Rica', skips_holy_week=True)
-    school = support.add_unit(app, 'Escuela de Computación', ucr)
     una = support.add_unit(app, 'Universidad Nacional')
     def day(text: str) -> datetime.date:
         return datetime.date.fromisoformat(text)
@@ -603,23 +602,25 @@ def test_section_form_skips_weeks_without_lessons(page: Page, professor, course_
         page.locator('#start_date').dispatch_event('change')
         text = end.input_value()
         with app.app_context():
-            unit = db.session.get(AcademicUnit, int(page.locator('#unit_id').input_value() or 0))
-            calendar = SectionCalendar(day(start), None, course, InstitutionCalendar.of_unit(unit))
+            institution = db.session.get(AcademicUnit,
+                int(page.locator('#institution_id').input_value() or 0))
+            calendar = SectionCalendar(day(start), None, course,
+                InstitutionCalendar.of_unit(institution))
             assert calendar.teaching_weeks(day(text)) == int(weeks)
             assert calendar.teaching_week(int(weeks) - 1) == day(text) - datetime.timedelta(days=6)
         return text
-    # Without a unit, no week is skipped
+    # Without an institution, no week is skipped
     assert estimate('2027-03-08', '16') == '2027-06-26'
     expect(skipped).to_be_hidden()
-    page.select_option('#unit_id', str(school))
+    page.select_option('#institution_id', str(ucr))
     expect(end).to_have_value('2027-07-17')
     expect(skipped).to_have_text(re.compile(r'institution: Holy Week \(2027-03-21 – 2027-03-27\), '
         r'Vacations \(2027-06-27 – 2027-07-10\)$'))
     expect(holidays).to_have_text(re.compile(r'contents: Labor day \(2027-05-01\)$'))
-    page.select_option('#unit_id', str(una))
+    page.select_option('#institution_id', str(una))
     expect(end).to_have_value('2027-06-26')
     expect(holidays).to_be_hidden()
-    page.select_option('#unit_id', str(ucr))
+    page.select_option('#institution_id', str(ucr))
     # The weeks of the end of a year, and a strike that leaves four days of its week
     assert estimate('2027-08-09', '20') == '2028-01-15'
     expect(skipped).to_have_text(re.compile(r'institution: New year \(2027-12-19 – 2028-01-08\)$'))

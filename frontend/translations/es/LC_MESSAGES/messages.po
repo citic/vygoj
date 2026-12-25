@@ -396,6 +396,9 @@ msgstr ""
 "%(unit)s, o una unidad dentro de ella, ofrece grupos, por lo que no se "
 "eliminó."
 
+msgid "(No institution)"
+msgstr "(Sin institución)"
+
 msgid "(hidden test case)"
 msgstr "(caso de prueba oculto)"
 
@@ -485,6 +488,10 @@ msgstr "Un esquema no puede desglosar uno de sus propios rubros."
 #, python-format
 msgid "A section has at most %(count)d assistants."
 msgstr "Un grupo tiene como máximo %(count)d asistentes."
+
+#, python-format
+msgid "A section has at most %(max)s academic units."
+msgstr "Un grupo tiene a lo sumo %(max)s unidades académicas."
 
 msgid "A section number is repeated."
 msgstr "Un número de grupo está repetido."
@@ -666,6 +673,19 @@ msgstr "Ya existe"
 
 msgid "Already in the section"
 msgstr "Ya está en el grupo"
+
+msgid "An academic unit is repeated."
+msgstr "Una unidad académica está repetida."
+
+msgid ""
+"An academic unit was deleted, or it is not of the institution. Choose the"
+" units again."
+msgstr ""
+"Una unidad académica fue eliminada, o no es de la institución. Escoja las"
+" unidades de nuevo."
+
+msgid "An academic unit was deleted. Choose the units again."
+msgstr "Una unidad académica fue eliminada. Escoja las unidades de nuevo."
 
 msgid ""
 "An administrator hid your public résumé, so the link does not work. Write"
@@ -991,6 +1011,9 @@ msgstr "Elija una escala"
 msgid "Choose a scale of the list."
 msgstr "Elija una escala de la lista."
 
+msgid "Choose a unit in the list, or empty the text"
+msgstr "Escoja una unidad de la lista, o borre el texto"
+
 msgid "Choose an answer for each item."
 msgstr "Elija una respuesta para cada ítem."
 
@@ -999,6 +1022,10 @@ msgstr "Elija una opción de cada pregunta."
 
 msgid "Choose at least one method of enrollment."
 msgstr "Elija al menos un método de inscripción."
+
+#, python-format
+msgid "Choose at most %(max)d academic units."
+msgstr "Escoja a lo sumo %(max)d unidades académicas."
 
 msgid "Choose the photo again: it was not saved, because the form has errors"
 msgstr "Elija la foto de nuevo: no se guardó porque el formulario tiene errores"
@@ -2252,9 +2279,6 @@ msgstr "No"
 msgid "No abnormal stop was found before this start."
 msgstr "No se encontró una detención anormal antes de este arranque."
 
-msgid "No academic unit"
-msgstr "Sin unidad académica"
-
 msgid "No active user has this username or email."
 msgstr "Ningún usuario activo tiene este nombre de usuario o correo."
 
@@ -2322,6 +2346,13 @@ msgstr ""
 
 msgid "No term"
 msgstr "Sin ciclo"
+
+msgid ""
+"No unit of the institution has this name or acronym. Ask its "
+"administrators to add it."
+msgstr ""
+"Ninguna unidad de la institución tiene este nombre o estas siglas. Pida a"
+" los administradores que la agreguen."
 
 msgid "No user matches the search."
 msgstr "Ningún usuario coincide con la búsqueda."
@@ -2510,6 +2541,9 @@ msgstr ""
 "Opcional. A partir de esta fecha el curso pasará a sólo consulta y no se "
 "podrán realizar actividades o asignaciones."
 
+msgid "Optional. Its calendar tells the weeks without lessons."
+msgstr "Opcional. Su calendario indica las semanas sin lecciones."
+
 msgid ""
 "Optional. JPEG, PNG, WebP, or AVIF, shown whole in a rectangle. Without a"
 " logo, the pages show the one of the nearest unit that contains it."
@@ -2549,13 +2583,13 @@ msgstr ""
 "escójala. Una persona sin cuenta debe iniciar sesión en VygOJ primero."
 
 msgid ""
-"Optional. The unit that offers the section, or its institution, whose "
-"calendar tells the weeks without lessons. Administrators add the ones "
-"that are missing."
+"Optional. The units of the institution that offer the section, e.g. a "
+"school or its programs. Write the name or acronym of each one, and choose"
+" it. The logo of the first one represents the section."
 msgstr ""
-"Opcional. La unidad que ofrece el grupo, o su institución, cuyo "
-"calendario indica las semanas sin lecciones. Los administradores agregan "
-"las que falten."
+"Opcional. Las unidades de la institución que imparten el grupo, por "
+"ejemplo una escuela o sus carreras. Escriba el nombre o las siglas de "
+"cada una, y escójala. El logotipo de la primera representa al grupo."
 
 msgid ""
 "Optional. With a name, the other sections of your courses may use the "
@@ -2893,6 +2927,10 @@ msgid ""
 msgstr ""
 "¿Desea quitar a %(name)s de los asistentes? Su currículo no mostrará este"
 " grupo."
+
+#, python-format
+msgid "Remove %(unit)s"
+msgstr "Quitar %(unit)s"
 
 msgid "Remove my photo"
 msgstr "Quitar mi foto"
@@ -4821,10 +4859,16 @@ msgstr ""
 "Los totales de una encuesta anónima se muestran a partir de %(count)s "
 "respuestas, así nunca revelan lo que respondió un estudiante."
 
+msgid "The unit is already in the list."
+msgstr "La unidad ya está en la lista."
+
 msgid "The unit that contains it. The units inside it move with it."
 msgstr ""
 "La unidad que la contiene. Las unidades que tiene dentro se mueven con "
 "ella."
+
+msgid "The units could not be searched. Try again later."
+msgstr "No se pudieron buscar las unidades. Intente de nuevo más tarde."
 
 #, python-format
 msgid "The units of an institution have at most %(levels)d levels."
@@ -4979,9 +5023,6 @@ msgstr ""
 "grupo, también las del contenido que está dentro de cada uno y no define "
 "las suyas:"
 
-msgid "This academic unit was deleted. Choose another one."
-msgstr "Esta unidad académica se eliminó. Elija otra."
-
 msgid "This attempt was already answered: reload the page."
 msgstr "Este intento ya se respondió: recargue la página."
 
@@ -4997,6 +5038,9 @@ msgstr ""
 
 msgid "This field is required."
 msgstr "Este campo es obligatorio."
+
+msgid "This institution was deleted. Choose another one."
+msgstr "Esta institución fue eliminada. Escoja otra."
 
 msgid "This page has no information yet."
 msgstr "Esta página aún no tiene información."
@@ -5148,6 +5192,9 @@ msgstr "Deshacer"
 
 msgid "Units"
 msgstr "Unidades"
+
+msgid "Units found"
+msgstr "Unidades encontradas"
 
 msgid "Unknown browser"
 msgstr "Navegador desconocido"
@@ -5546,6 +5593,9 @@ msgstr "Escríbalo en sus preferencias"
 msgid "Write more letters to find other people."
 msgstr "Escriba más letras para encontrar a otras personas."
 
+msgid "Write more letters to find other units."
+msgstr "Escriba más letras para encontrar otras unidades."
+
 msgid "Write numbers of up to 3 digits separated by spaces, e.g. 003 005 006."
 msgstr ""
 "Escriba números de hasta 3 dígitos separados por espacios, p. ej. 003 005"
@@ -5666,8 +5716,8 @@ msgid ""
 "You head %(units)s: you may add units inside, change the ones that are "
 "there, and choose their heads."
 msgstr ""
-"Usted está a cargo de %(units)s: puede agregar unidades dentro, cambiar las "
-"que ya están ahí y escoger quién está a cargo de ellas."
+"Usted está a cargo de %(units)s: puede agregar unidades dentro, cambiar "
+"las que ya están ahí y escoger quién está a cargo de ellas."
 
 #, python-format
 msgid "You reached %(runs)d runs in an hour. Try again in %(num)d minute."
@@ -7340,4 +7390,23 @@ msgstr ""
 #~ " change the ones that are already "
 #~ "there, and choose their heads."
 #~ msgstr ""
+
+#~ msgid "No academic unit"
+#~ msgstr "Sin unidad académica"
+
+#~ msgid ""
+#~ "Optional. The unit that offers the "
+#~ "section, or its institution, whose "
+#~ "calendar tells the weeks without "
+#~ "lessons. Administrators add the ones "
+#~ "that are missing."
+#~ msgstr ""
+#~ "Opcional. La unidad que ofrece el "
+#~ "grupo, o su institución, cuyo calendario"
+#~ " indica las semanas sin lecciones. "
+#~ "Los administradores agregan las que "
+#~ "falten."
+
+#~ msgid "This academic unit was deleted. Choose another one."
+#~ msgstr "Esta unidad académica se eliminó. Elija otra."
 

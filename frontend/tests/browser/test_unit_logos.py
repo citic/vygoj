@@ -71,7 +71,7 @@ def test_address_of_a_logo(page: Page, admin, professor, course_repo):
         content_type='image/png'))
     unit_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR',
         website='https://www.ucr.ac.cr')
-    section_id = support.add_section(app, unit_id=unit_id)
+    section_id = support.add_section(app, unit_ids=[unit_id])
     log_in(page, admin)
     page.goto(f'/admin/units/{unit_id}')
     page.set_input_files('#logo', { 'name': 'logo.png', 'mimeType': 'image/png',

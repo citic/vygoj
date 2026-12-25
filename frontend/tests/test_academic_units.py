@@ -2,14 +2,12 @@
 manage, with the head of each one, who gets the staff role, and the limits of the trees. See
 "Academic units" in design/readme.adoc """
 import html
-import re
 import threading
 
 import pytest
 
 import conftest
 import support
-from courses.course_section import CourseSection
 from db import db
 from units import unit_form
 from units.academic_unit import MAX_LEVELS, AcademicUnit, lock_units, unit_trees
@@ -22,18 +20,6 @@ def fixture_manager(client, admin):
     """ The administrator logged in """
     client.login(admin)
     return client
-
-@pytest.fixture(name='units')
-def fixture_units() -> dict:
-    """ The ids of two institutions and the units of one of them, by their acronyms: UCR, with FI
-    (with ECCI and EIE inside) and FC (with EF inside), and UNA """
-    ids = { 'UCR': support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR') }
-    for name, acronym, parent in (('Facultad de Ingeniería', 'FI', 'UCR'),
-            ('Escuela de Computación', 'ECCI', 'FI'), ('Escuela de Eléctrica', 'EIE', 'FI'),
-            ('Facultad de Ciencias', 'FC', 'UCR'), ('Escuela de Física', 'EF', 'FC')):
-        ids[acronym] = support.add_unit(app, name, ids[parent], acronym=acronym)
-    ids['UNA'] = support.add_unit(app, 'Universidad Nacional', acronym='UNA')
-    return ids
 
 def tree() -> list:
     """ Return the acronyms (or names) of the units of every institution, indented by level """
@@ -59,18 +45,19 @@ def test_trees(units):
     assert tree() == ['UCR', ' FC', '  EF', ' FI', '  ECCI', '  EIE', 'UNA']
     with app.app_context():
         school = AcademicUnit.find(units['ECCI'])
-        assert school.label() == 'ECCI, UCR' and school.institution().id == units['UCR']
+        assert school.institution().id == units['UCR']
+        assert school.place_name() == 'Facultad de Ingeniería'
         assert school.path_name() == ('Universidad de Costa Rica › Facultad de Ingeniería ›'
             ' Escuela de Computación')
         assert school.full_name() == 'Escuela de Computación (ECCI)'
-        assert AcademicUnit.find(units['UNA']).label() == 'UNA'
+        assert AcademicUnit.find(units['UNA']).place_name() == ''
 
 def test_pages(manager, units, course_repo):
     """ The list of institutions counts their units and sections, and the page of an institution
-    shows its tree, with the sections of each unit """
+    shows its tree, with the sections of each unit, and all of them in the institution """
     assert course_repo
-    support.add_section(app, unit_id=units['ECCI'])
-    support.add_section(app, unit_id=units['UCR'], number=2)
+    support.add_section(app, unit_ids=[units['ECCI']])
+    support.add_section(app, institution_id=units['UCR'], number=2)
     page = manager.get('/admin/institutions')
     assert support.cells(page, 'name', 'th') == ['Universidad de Costa Rica (UCR)',
         'Universidad Nacional (UNA)']
@@ -79,7 +66,7 @@ def test_pages(manager, units, course_repo):
     page = manager.get(f'/admin/institutions/{units["UCR"]}')
     assert [name.partition('(')[2] for name in support.cells(page, 'name', 'th')] == ['UCR)',
         'FC)', 'EF)', 'FI)', 'ECCI)', 'EIE)']
-    assert support.cells(page, 'section_count') == ['1', '0', '0', '0', '1', '0']
+    assert support.cells(page, 'section_count') == ['2', '0', '0', '0', '1', '0']
     # Only institutions have a page
     assert manager.get(f'/admin/institutions/{units["ECCI"]}').status_code == 404
 
@@ -169,7 +156,7 @@ def test_delete_units(manager, units, course_repo, log_events):
     """ A unit is deleted with the ones inside it, and an institution too, but not if one of them
     offers sections """
     assert course_repo
-    support.add_section(app, unit_id=units['EF'])
+    support.add_section(app, unit_ids=[units['EF']])
     for unit in ('FC', 'EF', 'UCR'):
         manager.post(f'/admin/units/{units[unit]}/delete')
         assert 'was not deleted' in manager.flashes()[-1][1]
@@ -210,57 +197,6 @@ def test_changes_wait_for_each_other(units):
         db.session.commit()
     thread.join(10)
     assert order == ['first', 'second']
-
-# Sections -----------------------------------------------------------------------------------------
-
-# The fields of the form of a section that has only its start date
-SECTION = { 'duration': 'semester', 'weeks': '16', 'year': '2026', 'term': 'II',
-    'start_date': '2026-08-10', 'campus': 'Sede Rodrigo Facio', 'campus_code': '11',
-    'number': '1', 'modality': 'regular', 'self_enroll': 'y', 'cost': '0',
-    'currency': 'USD', 'save': 'Save' }
-
-def unit_of_section(section_id: int) -> int | None:
-    """ Return the id of the unit that offers the section """
-    with app.app_context():
-        return db.session.get(CourseSection, section_id).unit_id
-
-def test_unit_of_a_section(site, log_events):
-    """ The professor chooses the unit that offers the section from the trees of the institutions,
-    and the lists of sections show its short name and the one of its institution """
-    client = site['client']
-    # The unit of the site is inside UCR, its first institution
-    faculty = support.add_unit(app, 'Ingeniería', 1)
-    school = support.add_unit(app, 'Eléctrica', faculty, acronym='EIE')
-    client.login(site['professor'])
-    page = client.get('/course/CI0112/section/new').text
-    options = [html.unescape(option) for option in re.findall(r'<option[^>]*>([^<]*)',
-        page.partition('unit_id')[2].partition('</select>')[0])]
-    assert options == ['No academic unit', 'Universidad de Costa Rica (UCR)',
-        '\xa0' * 4 + 'Escuela de Computación', '\xa0' * 8 + 'Bachillerato en Computación',
-        '\xa0' * 4 + 'Ingeniería', '\xa0' * 8 + 'Eléctrica (EIE)']
-    fields = { **SECTION, 'unit_id': school }
-    assert client.post('/course/CI0112/section/new', data=fields).status_code == 302
-    event = log_events('section_create')[0]['data']
-    assert event['unit_id'] == unit_of_section(event['section_id']) == school
-    client.login(site['admin'])
-    home = client.get('/').text
-    assert 'EIE, UCR' in home and 'Sede Rodrigo Facio' in home
-    assert 'Universidad de Costa Rica › Ingeniería › Eléctrica' in home
-    client.login(site['professor'])
-    response = client.post(f'/section/{event["section_id"]}', data={ **SECTION, 'unit_id': '' })
-    assert response.status_code == 302 and unit_of_section(event['section_id']) is None
-
-def test_unit_deleted_meanwhile(client, professor, course_repo, monkeypatch):
-    """ The field tells that an administrator deleted the unit after the form read the units """
-    assert course_repo
-    unit_id = support.add_unit(app, 'Universidad Nacional')
-    section_id = support.add_section(app, unit_id=unit_id)
-    monkeypatch.setattr('courses.section_controller.unit_choices',
-        lambda rows: [('999', 'Deleted')])
-    client.login(professor)
-    response = client.post(f'/section/{section_id}', data={ **SECTION, 'unit_id': '999' })
-    assert response.status_code == 200 and 'This academic unit was deleted' in response.text
-    assert unit_of_section(section_id) == unit_id
 
 # Heads --------------------------------------------------------------------------------------------
 

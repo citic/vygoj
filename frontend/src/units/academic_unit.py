@@ -90,16 +90,15 @@ class AcademicUnit(db.Model):
         """ Return the name of the unit with its acronym, if any, e.g. 'School of Physics (EF)' """
         return f'{self.name} ({self.acronym})' if self.acronym else self.name
 
-    def label(self) -> str:
-        """ Return the short names of the unit and of its institution, e.g. 'ECCI, UCR' """
-        institution = self.institution()
-        units = [self] if self is institution else [self, institution]
-        return ', '.join(unit.short_name() for unit in units)
-
     def path_name(self) -> str:
         """ Return the names of the units from the institution to this one, e.g. 'Universidad de
         Costa Rica › Facultad de Ingeniería' """
         return ' › '.join(unit.name for unit in self.path())
+
+    def place_name(self) -> str:
+        """ Return the names of the units between the institution and this one, which tell it from
+        others with its name, e.g. 'Facultad de Ingeniería', or an empty text without them """
+        return ' › '.join(unit.name for unit in self.path()[1:-1])
 
     def values(self) -> dict:
         """ Return the fields of the unit for the activity log, with its head by their username """
@@ -115,6 +114,11 @@ class UnitRow(typing.NamedTuple):
     unit: AcademicUnit
     # Its level in the tree, 0 for the institution
     level: int
+
+def institutions() -> list:
+    """ Return the institutions, the units without parent, by their names """
+    return db.session.scalars(db.select(AcademicUnit).where(AcademicUnit.parent_id.is_(None))
+        .order_by(db.func.lower(AcademicUnit.name), AcademicUnit.id)).all()
 
 def unit_trees() -> list:
     """ Return the units of each institution, as a list of UnitRow where each unit is followed by

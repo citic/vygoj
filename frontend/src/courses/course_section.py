@@ -1,18 +1,18 @@
 """ Sections (groups) of courses: the offers of the courses of professor repos, with their students.
 When a professor offers a prepared course (courses/repo_course.py), they fill the form of a new
-section: its duration, weeks, year, term, dates, academic unit, campus and its code, number,
-modality of study, methods of enrollment, and cost; each section gets an assessment scheme
-(courses/assessment_scheme.py), which its professor changes later. The year, term, campus code,
-and number make the code of the section (section_code(), e.g. 2026b11002), which names the folders
-of the solutions of its students in their student repos. The section shows
-the commit of the course when it was offered, while the professor goes on changing the main branch
-of the repo, until they update it. Students enroll in a section, not in a course, and may take a
-course again in another section, but never in two sections of it at once, whose periods, from the
-start date to the end date, share a day, unless one of them is of indefinite duration and the other
-one is not (#244). /course/<name> shows them the commit of the section that they see, one of the
-ones that they take at once (courses/student_sections.py). Offered sections with self-enrollment
-are in the Available courses of every user while their end and archive dates have not passed, and
-users enroll in them from their start date """
+section: its duration, weeks, year, term, dates, institution and academic units
+(courses/section_unit.py), campus and its code, number, modality of study, methods of enrollment,
+and cost; each section gets an assessment scheme (courses/assessment_scheme.py), which its professor
+changes later. The year, term, campus code, and number make the code of the section (section_code(),
+e.g. 2026b11002), which names the folders of the solutions of its students in their student repos.
+The section shows the commit of the course when it was offered, while the professor goes on changing
+the main branch of the repo, until they update it. Students enroll in a section, not in a course,
+and may take a course again in another section, but never in two sections of it at once, whose
+periods, from the start date to the end date, share a day, unless one of them is of indefinite
+duration and the other one is not (#244). /course/<name> shows them the commit of the section that
+they see, one of the ones that they take at once (courses/student_sections.py). Offered sections
+with self-enrollment are in the Available courses of every user while their end and archive dates
+have not passed, and users enroll in them from their start date """
 
 import collections
 import datetime
@@ -26,6 +26,7 @@ from courses.assessment_scheme import AssessmentScheme
 from courses.class_list import MAX_TYPE_LENGTH
 from courses.repo_course import RepoCourse, now
 from courses.section_calendar import today
+from courses.section_unit import OfferedByUnits, SectionUnit
 from repos.professor_repo import ProfessorRepo
 from units.academic_unit import AcademicUnit
 from users import User
@@ -89,7 +90,7 @@ MAX_COST = 10 ** 10 - 1
 # of commits (repos/professor_repo.py)
 MAX_SECTIONS_PER_COURSE = 100
 
-class CourseSection(db.Model):
+class CourseSection(OfferedByUnits, db.Model):
     """ A section (group) of a course, where students enroll """
     __tablename__ = 'course_sections'
     # Two sections of a course never share their code: the same number in the same year, term,
@@ -112,10 +113,7 @@ class CourseSection(db.Model):
     start_date = db.Column(db.Date)
     end_date = db.Column(db.Date)
     archive_date = db.Column(db.Date)
-    # Academic unit that offers the section, e.g. a school, or an institution, or None. A unit with
-    # sections is not deleted
-    unit_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), index=True)
-    # Campus (recinto) of the section, a place, not the unit that offers it, or empty
+    # Campus (recinto) of the section, a place, not a unit that offers it (OfferedByUnits), or empty
     campus = db.Column(db.String(MAX_CAMPUS_LENGTH), nullable=False, default='')
     # Code of the campus in the institution, part of the code of the section, 0 without code. Not
     # null, because unique constraints take nulls as different values
@@ -143,7 +141,6 @@ class CourseSection(db.Model):
     assessment_scheme_id = db.Column(db.Integer, db.ForeignKey('assessment_schemes.id'),
         nullable=False)
     course = db.relationship('RepoCourse', back_populates='sections')
-    unit = db.relationship(AcademicUnit)
     assessment_scheme = db.relationship(AssessmentScheme, foreign_keys=[assessment_scheme_id])
 
     def __init__(self, **kwargs):
@@ -166,11 +163,14 @@ class CourseSection(db.Model):
     @staticmethod
     def order() -> tuple:
         """ Return the order of the sections in the lists: by course, and the newest terms first,
-        with the ones of each unit together """
-        unit_name = (db.select(AcademicUnit.name).where(AcademicUnit.id == CourseSection.unit_id)
+        with the ones of each institution, and of each main unit, together """
+        institution_name = (db.select(AcademicUnit.name)
+            .where(AcademicUnit.id == CourseSection.institution_id).scalar_subquery())
+        unit_name = (db.select(AcademicUnit.name).join(SectionUnit)
+            .where(SectionUnit.section_id == CourseSection.id, SectionUnit.position == 0)
             .scalar_subquery())
         return (RepoCourse.name, CourseSection.year.desc(), CourseSection.term.desc(),
-            unit_name, CourseSection.unit_id, CourseSection.campus, CourseSection.campus_code,
+            institution_name, unit_name, CourseSection.campus, CourseSection.campus_code,
             CourseSection.number)
 
     @staticmethod
@@ -271,9 +271,10 @@ class CourseSection(db.Model):
         return self.is_indefinite() == other.is_indefinite() and self.overlaps(other)
 
     def place(self) -> str:
-        """ Return the unit of the section, its institution, and its campus, e.g. 'ECCI, UCR, Sede
-        Rodrigo Facio' """
-        return ', '.join(part for part in (self.unit and self.unit.label(), self.campus) if part)
+        """ Return the units of the section, its institution, and its campus, e.g. 'ECCI, EIE, UCR,
+        Sede Rodrigo Facio' """
+        names = [unit.short_name() for unit in self.offering_units()]
+        return ', '.join([*names, self.campus] if self.campus else names)
 
     def check_password(self, password: str) -> bool:
         """ True if the section has no password, or the given one is its password. They are compared
@@ -337,11 +338,14 @@ def commit_section(course_id: int, commit: str) -> CourseSection | None:
         commit=commit).order_by(CourseSection.id).limit(1))
 
 def unit_section_counts() -> dict:
-    """ Return the number of sections that each academic unit offers, not the units inside it, as
-    {unit id: number}, without the units that offer none """
-    rows = db.session.execute(db.select(CourseSection.unit_id, db.func.count())
-        .where(CourseSection.unit_id.is_not(None)).group_by(CourseSection.unit_id))
-    return dict(rows.all())
+    """ Return the number of sections of each institution, and the one of the sections that each
+    academic unit offers, not the units inside it, as {unit id: number}, without the ones that have
+    none. A section that several units offer counts in each of them, but once in its institution """
+    institutions = (db.select(CourseSection.institution_id, db.func.count())
+        .where(CourseSection.institution_id.is_not(None)).group_by(CourseSection.institution_id))
+    units = db.select(SectionUnit.unit_id, db.func.count()).group_by(SectionUnit.unit_id)
+    return { unit_id: count for query in (institutions, units)
+        for unit_id, count in db.session.execute(query) }
 
 def section_labels(sections: list) -> dict:
     """ Return the shortest label that tells each of the given sections of a course from the others,
@@ -368,8 +372,8 @@ def taken_numbers(section: CourseSection, numbers: list) -> list:
 
 # Fields of a section that its form fills, in the order of the form
 SECTION_FIELDS = ('duration', 'weeks', 'year', 'term', 'start_date', 'end_date', 'archive_date',
-    'unit_id', 'campus', 'campus_code', 'number', 'modality', 'self_enroll', 'manual_enroll',
-    'cost', 'currency')
+    'institution_id', 'unit_ids', 'campus', 'campus_code', 'number', 'modality', 'self_enroll',
+    'manual_enroll', 'cost', 'currency')
 
 def repo_commits(repo_id: int) -> list:
     """ Return the commits that the sections of the courses of the repo show, sorted """

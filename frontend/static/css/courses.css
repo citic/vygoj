@@ -490,6 +490,71 @@
     }
   }
 
+  /* The academic units of the section (section-units.js): a box as a field, with the chosen units,
+     each one with the button that removes it, and the text that finds others after them */
+  & .section_units .box {
+    position: relative;
+    display: flex;
+    box-sizing: border-box;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    align-items: center;
+    min-height: calc(1lh + 16px);
+    padding: 3px;
+    border: 1px solid var(--card-border);
+    border-radius: 0.375rem;
+    background-color: Field;
+
+    [data-disabled] > & {
+      background-color: var(--readonly-bg);
+    }
+
+    &:has(> input:focus-visible) {
+      outline: 2px solid color-mix(in srgb, var(--label-color) 60%, transparent);
+    }
+
+    & > .chosen {
+      display: contents;
+    }
+
+    & .unit {
+      display: flex;
+      gap: 0.25rem;
+      align-items: center;
+      padding-inline: 0.5rem;
+      border: 1px solid var(--card-border);
+      border-radius: 0.375rem;
+      background-color: var(--card-bg);
+      overflow-wrap: anywhere;
+    }
+
+    & .remove {
+      min-width: 0;
+      margin-inline-end: -0.375rem;
+      padding: 2px;
+      font-size: 1.125rem;
+      line-height: 1;
+    }
+
+    & > input {
+      flex: 1 1 10rem;
+      min-width: 0;
+      height: auto;
+      padding: 0 4px;
+      border: none;
+      outline: none;
+      background-color: transparent;
+    }
+
+    & > [role="listbox"] {
+      top: calc(100% + 2px);
+    }
+  }
+
+  & .section_units .state:empty {
+    display: none;
+  }
+
   & .actions {
     display: flex;
     gap: 0.5rem;

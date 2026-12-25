@@ -436,7 +436,7 @@ def test_repos_named_as_old_snapshots(professor, course_repo, make_repo, monkeyp
 
 SECTION = { 'duration': 'semester', 'weeks': '16', 'year': '2026', 'term': 'II',
     'start_date': '2026-08-10', 'end_date': '2026-11-28', 'archive_date': '2027-03-01',
-    'unit_id': '', 'campus': ' Sede Rodrigo Facio ',
+    'institution_id': '', 'campus': ' Sede Rodrigo Facio ',
     'campus_code': '11', 'number': '1', 'modality': 'regular', 'self_enroll': 'y',
     'password': '', 'cost': '0', 'currency': 'USD', 'save': 'Save' }
 
@@ -456,11 +456,12 @@ def test_offer_sections(teaching, course_repo, log_events):
     the last pull, which the clone keeps """
     assert teaching.get('/course/CI0112/section/new').status_code == 200
     unit_id = support.add_unit(app, 'Universidad de Costa Rica')
-    response = offer(teaching, number=' 1 3  005 ', password='secret', unit_id=unit_id)
+    response = offer(teaching, number=' 1 3  005 ', password='secret',
+        institution_id=unit_id)
     assert response.status_code == 302
     rows = sections()
     assert [section.number for section in rows] == [1, 3, 5]
-    assert all(section.commit == course_repo.head() and section.unit_id == unit_id
+    assert all(section.commit == course_repo.head() and section.institution_id == unit_id
         and section.campus == 'Sede Rodrigo Facio' and section.password == 'secret'
         for section in rows)
     events = log_events('section_create')
@@ -479,7 +480,8 @@ def test_offer_sections(teaching, course_repo, log_events):
     { 'number': 'abc' }, { 'number': '' }, { 'number': ' '.join(map(str, range(1, 22))) },
     { 'campus_code': '100' }, { 'campus_code': 'ab' }, { 'campus_code': '-1' },
     { 'cost': '-1' }, { 'cost': '10000000000' }, { 'cost': 'free' }, { 'currency': 'BTC' },
-    { 'modality': 'online' }, { 'unit_id': '1' }, { 'unit_id': 'x' }, { 'campus': 'x' * 65 },
+    { 'modality': 'online' }, { 'institution_id': '1' },
+    { 'institution_id': 'x' }, { 'campus': 'x' * 65 },
     { 'password': 'x' * 257 }, { 'password': 'a\0b' }])
 def test_invalid_sections(teaching, fields):
     """ Every field is checked in the server, and an invalid form offers no section """

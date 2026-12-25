@@ -50,6 +50,7 @@ from units.head_search import HeadController
 from units.import_controller import ImportController
 from units.unit_controller import UnitController
 from units.unit_logo import logo_src, logo_unit, send_logo
+from units.unit_search import UnitSearchController
 from user_sessions import SessionController, activity_interval
 from user_sessions import check_config as check_session_config
 from db import db
@@ -331,6 +332,11 @@ def get_section(section_id):
     """ The professor of a section sees the progress of its students, and edits it """
     require_login()
     return SectionController.show(section_id)
+
+@app.route('/section/units')
+def find_units():
+    """ The form of a section asks for the academic units of an institution """
+    return UnitSearchController.find_units()
 
 @app.route('/section/<int:section_id>/assessment', methods=['POST'])
 def apply_assessment(section_id):

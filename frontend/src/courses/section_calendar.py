@@ -185,7 +185,7 @@ class SectionCalendar:
         if section.start_date is None:
             return None
         return SectionCalendar(section.start_date, section.end_date, course,
-            institution or InstitutionCalendar.of_unit(section.unit))
+            institution or InstitutionCalendar.of_unit(section.institution))
 
     def teaching_weeks(self, end_date: datetime.date) -> int:
         """ Return the weeks with lessons from the start to the given end of the section, at least

@@ -205,8 +205,8 @@ def test_units_have_the_nearest_logo(unit_id):
         assert logo_unit(AcademicUnit.find(unit_id)) is None and logo_unit(None) is None
 
 def test_header_of_a_course(site):
-    """ The header of a course shows the unit that offers the section with the nearest logo, each
-    one with the website of its unit, for its students and its professor """
+    """ The header of a course shows the unit that offers the section and its institution, with the
+    nearest logo, each one with the website of its unit, for its students and its professor """
     client = site['client']
     client.login(site['admin'])
     save(client, 1, logo_url=LOGO_URL, website='https://www.ucr.ac.cr')
@@ -215,4 +215,4 @@ def test_header_of_a_course(site):
         client.login(site[user])
         unit = client.get(url).text.partition('academic_unit')[2].partition('</dd>')[0]
         assert LOGO_URL in unit and 'https://www.ucr.ac.cr' in unit
-        assert 'Escuela de Computación, UCR' in unit
+        assert 'Escuela de Computación</span>, <span' in unit and '>UCR</a>' in unit

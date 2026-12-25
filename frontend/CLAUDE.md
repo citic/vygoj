@@ -118,7 +118,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `link_concept_map()`); a pull links none, since the linked maps of a catalog with thousands of
     courses would take gigabytes.
   - `course_section.py`: the offers of the courses: `CourseSection` (`course_sections` table:
-    duration, weeks, optional year, term, dates, the academic unit that offers it (`unit_id`),
+    duration, weeks, optional year, term, dates, who offers it (`section_unit.py`),
     campus and its code, number, modality, enrollment methods and password, cost, the commit
     that it shows, and its assessment scheme, a new one with the defaults for each new section),
     `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
@@ -132,6 +132,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`Enrollment.find_overlap()`, checked by `Enrollment.add()`), and `current_section()`, the last
     one that started. Ask `Enrollment.exists()` whether a user is a student of a section, never
     `StudentSections`, which leaves out the ones that they took before.
+  - `section_unit.py`: `OfferedByUnits`, the part of `CourseSection` about who offers it: its
+    institution (`institution_id`), whose calendar gives the weeks without lessons, and the
+    academic units of it that offer the section, in order, the main one first (`unit_ids`, rows of
+    `SectionUnit`, the `section_units` table). Show them with `offering_units()` or `place()`.
   - `student_sections.py`: `StudentSections`, the sections of a course where a user is enrolled: the
     ones that they take at once (`at_once`: an indefinite one and the one of a term, #244), the one
     that they see (`shown`), which they choose with `enter()` (`POST /section/<id>/enter`,
@@ -266,7 +270,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `design/readme.adoc`).
   - `calendar_changes.py`: `calendar_changes()`, what a new calendar of an institution changes in its
     sections: the dates of their contents, and the closed ones that would open again.
-  - `period_changes.py`: `period_changes()`, what the start date, end date, and academic unit of the
+  - `period_changes.py`: `period_changes()`, what the start date, end date, and institution of the
     form of a section change in the dates of its contents, and the ones that would open again or
     close, only when a student has progress in it (`has_progress()` of `section_progress.py`, #238),
     and never for only the start date of an indefinite section.
@@ -683,6 +687,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`static/js/admin/head-search.js`, see "Search of the heads" in `design/readme.adoc`). Who is
     not an administrator finds only professors and staff by their names, and the others by their
     whole email: keep it so.
+  - `unit_search.py`: `UnitSearchController`, the units of an institution that the form of a section
+    finds while its professor writes (`static/js/section/section-units.js`), only for professors
+    (see "Search of the units of a section" in `design/readme.adoc`).
   - `unit_controller.py`: `UnitController`, the pages of administrators and heads with the
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
     one and the form of its calendar (`templates/institution.html`), and the form of a unit

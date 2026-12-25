@@ -10,7 +10,7 @@ from courses.material_dates import CourseDates, access_changes, date_changes
 from courses.repo_course import RepoCourse
 from courses.section_calendar import WEEK, is_skipped, today, week_start
 from db import db
-from units.academic_unit import AcademicUnit, unit_tree
+from units.academic_unit import AcademicUnit
 from units.institution_calendar import InstitutionCalendar
 
 # Most sections whose dates are compared, because each one loads its version of the course. The
@@ -50,13 +50,12 @@ def calendar_changes(institution: AcademicUnit, new_calendar: InstitutionCalenda
         len(sections[MAX_COMPARED_SECTIONS:]))
 
 def current_sections(institution: AcademicUnit) -> list:
-    """ Return the sections with a start date that the units of the institution offer, and that did
-    not end long ago (ENDED_WEEKS) """
-    unit_ids = [row.unit.id for row in unit_tree(institution)]
+    """ Return the sections of the institution with a start date that did not end long ago
+    (ENDED_WEEKS) """
     # A null last date, of a section without end, is never before
     last_date = db.func.greatest(CourseSection.end_date, CourseSection.archive_date)
     return db.session.scalars(db.select(CourseSection).join(RepoCourse)
-        .where(CourseSection.unit_id.in_(unit_ids),
+        .where(CourseSection.institution_id == institution.id,
             CourseSection.start_date.is_not(None),
             db.or_(last_date.is_(None), last_date >= today() - ENDED_WEEKS))
         .order_by(*CourseSection.order())).all()

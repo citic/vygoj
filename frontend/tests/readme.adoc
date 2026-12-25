@@ -103,7 +103,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | The `DATA_FOLDER` of the test, used by every test.
 |===
 
-`support.add_section()`, `support.enroll()`, and `support.add_unit()` add sections, enrollments, and academic units without the forms, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
+`support.add_section()`, `support.enroll()`, and `support.add_unit()` add sections, enrollments, and academic units without the forms, the `units` fixture is the tree of an institution, and another one without units, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
 
 A test fails if a request raised an exception that Flask answered with HTTP 500, unless the test is marked `server_errors`, because a page that fails must not go unnoticed when the test only checks a part of it.
 
@@ -148,7 +148,10 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, the forms of single sign-on providers, and the Reports page with its tile.
 
 | `test_academic_units.py`
-| The institutions and their academic units: the lists and the tree, the forms that add, change, move, and delete units, with their errors and limits, the heads, the search that finds them, and the staff role that they get and lose, the events of the log, and the unit that offers a section.
+| The institutions and their academic units: the lists and the tree, the forms that add, change, move, and delete units, with their errors and limits, the heads, the search that finds them, and the staff role that they get and lose, and the events of the log.
+
+| `test_section_units.py`
+| The institution and the academic units that offer a section: the form that adds, removes, and sorts them, with its errors, the ones deleted meanwhile, the lists of sections and the header of a course, how they are counted, and the search that finds them, only for professors.
 
 | `test_unit_access.py`
 | What the heads of the units may do (#236): the actions that their pages show, the units inside theirs that they add, change, move, and delete, and the ones that they do not, the access that they lose with the unit, visitors, and the users that they find to head a unit.
@@ -250,7 +253,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The dates of the materials of a course in its pages (#214): the plan of the course for its professor, the section that they or an administrator choose, also one of another course, and the labels of the sections, the dates in Spanish, the dates and states of the section of a student, in the contents, problems, and pages, and in their review, and the confirmation of the update of a section that changes them.
 
 | `test_period_changes.py`
-| The confirmation of the form of a section that changes the dates of its contents for students with progress (#238): when it asks, by the progress of its students, the start and end dates, the start date of an indefinite section, which does not ask, the duration of the course, and the unit of another institution, the dates and the contents that would open again or close, the deadlines by hand, a course that cannot be read, its _Cancel_, and what it stores, with its event in the log. It uses the helpers of `test_courses.py`, `test_material_dates.py`, and `test_section_deadlines.py`.
+| The confirmation of the form of a section that changes the dates of its contents for students with progress (#238): when it asks, by the progress of its students, the start and end dates, the start date of an indefinite section, which does not ask, the duration of the course, and another institution, the dates and the contents that would open again or close, the deadlines by hand, a course that cannot be read, its _Cancel_, and what it stores, with its event in the log. It uses the helpers of `test_courses.py`, `test_material_dates.py`, and `test_section_deadlines.py`.
 
 | `test_section_deadlines.py`
 | The deadlines that the professor of a section sets by hand (#214): their values, the materials that take each one, the sections of the contents that follow their last exercise, the minute when they close, their changes in the contents of the course, the cells that the server answers, the log, and the automatic ones that come back, the sections without start date, the changes that are not valid, who makes them, and the update of the section, which keeps them. It uses the helpers of `test_material_dates.py`.
@@ -378,6 +381,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_academic_units.py`
 | The pages of the academic units: adding and deleting them with its confirmation, the search of a head with the mouse and the keyboard, the units that a head manages, the import of a file, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
+
+| `browser/test_section_units.py`
+| The field of the academic units of a section: the ones found while the professor writes, chosen with the keyboard and the mouse, and removed, the ones of each institution, a text that is not a unit, a search that fails, the most units, and the values that the browser remembers, which are not trusted.
 
 | `browser/test_avatars.py`
 | The photo of the user in the preferences: a photo larger than the requests that the server accepts, reduced before it is sent, dragged, moved with the arrow keys, and zoomed; the box that removes it; a file that is not a picture; the header; and the photos in the table of the page of a section, also with the students in the columns, and in the page of a student, in a phone and in a wide page.

@@ -167,7 +167,7 @@ def test_access_lost_meanwhile(client, units, monkeypatch):
 def test_units_with_sections(client, units, course_repo):
     """ A unit that offers sections is not deleted by a head either """
     assert course_repo
-    support.add_section(app, unit_id=units['PE'])
+    support.add_section(app, unit_ids=[units['PE']])
     client.post(f'/admin/units/{units["EIE"]}/delete')
     assert 'offers sections' in client.flashes()[-1][1] and tree() == TREE
 

@@ -1,6 +1,6 @@
 """ The pages of the academic units in a browser: the administrator adds an institution and its
-units, with the head of one of them, and deletes a unit after confirming it; writes the calendar of
-the institution; and the form of a section remembers the unit of the last one """
+units, with the head of one of them, deletes a unit after confirming it, and writes the calendar of
+the institution """
 import datetime
 import re
 
@@ -192,29 +192,13 @@ def test_import_at_phone_width(page: Page, admin):
             page.wait_for_url('**/import')
     expect(page.locator('.unit_import [data-result="rejected"]')).to_have_count(2)
 
-def test_section_form_remembers_the_unit(page: Page, professor, course_repo):
-    """ A new section starts with the unit of the last one offered in the browser """
-    assert course_repo
-    institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
-    unit_id = support.add_unit(app, 'Escuela de Computación', institution_id, acronym='ECCI')
-    log_in(page, professor)
-    page.goto('/course/CI0112/section/new')
-    expect(page.locator('#unit_id')).to_have_value('')
-    page.select_option('#unit_id', str(unit_id))
-    page.fill('#start_date', '2026-08-10')
-    page.click('#section_form input[type="submit"]')
-    page.wait_for_url('**/#taught_courses')
-    expect(page.locator('#taught_courses .sections .unit')).to_have_text('ECCI, UCR')
-    page.goto('/course/CI0112/section/new')
-    expect(page.locator('#unit_id')).to_have_value(str(unit_id))
-
 def test_calendar_of_an_institution(page: Page, admin, professor, make_repo):
     """ The administrator adds and removes rows of breaks, and saves the calendar after the page
     shows the dates of a section that it changes, going back to the form once """
     course_repo = make_repo(professor)
     commit_dates(course_repo, DATES)
     support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
-    support.add_section(app, unit_id=1, start_date=datetime.date(2090, 3, 13))
+    support.add_section(app, institution_id=1, start_date=datetime.date(2090, 3, 13))
     log_in(page, admin)
     page.goto('/admin/institutions/1')
     rows = page.locator('.breaks .break')

@@ -380,8 +380,10 @@ class CourseRepoBuilder:
 def add_section(app: flask.Flask, course: str = SAMPLE_COURSE, **fields) -> int:
     """ Add a section of the prepared course, in the commit of its last pull, with the given
     fields, as the form of the professor does, which keeps that commit in the clone, and return
-    its id """
+    its id. unit_ids are the units that offer it, whose institution is the one of the section """
     with app.app_context():
+        if fields.get('unit_ids'):
+            fields['institution_id'] = AcademicUnit.find(fields['unit_ids'][0]).institution().id
         repo_course = RepoCourse.find(course)
         section = CourseSection(course_id=repo_course.id, **{ 'duration': 'semester', 'weeks': 16,
             'year': 2026, 'term': 'II', 'campus_code': 0, 'number': 1, 'modality': 'regular',

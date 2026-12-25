@@ -18,6 +18,30 @@
 {%- endif %}
 {%- endmacro %}
 
+{#- The academic units that offer the section, the main one first, each one in a hidden field with
+    its name and a button that removes it. section-units.js finds the others in the server while
+    the professor writes their names in the text field, which is not sent, and disables it without
+    institution. Without scripts, the section keeps its units #}
+{%- macro section_units() %}
+{%- set field = it.form.unit_ids %}
+            <div class="section_units search_field" data-url="{{ url_for('find_units') }}" data-max="{{ it.max_units }}">
+              {{ field.label }}
+              <div class="box">
+                <ul class="chosen">
+{%- for unit in field.units() %}
+                  <li class="unit" title="{{ unit.place_name() }}" data-place="{{ unit.place_name() }}"><input type="hidden" name="{{ field.name }}" value="{{ unit.id }}"><span class="name">{{ unit.full_name() }}</span></li>
+{%- endfor %}
+                </ul>
+                <input type="text" id="{{ field.id }}" maxlength="200" autocomplete="off" aria-describedby="{{ field.id }}_hint"{% if field.errors %} aria-invalid="true"{% endif %} hidden>
+              </div>
+              <output class="state" for="{{ field.id }}"></output>
+              <small class="hint" id="{{ field.id }}_hint">{{ _('Optional. The units of the institution that offer the section, e.g. a school or its programs. Write the name or acronym of each one, and choose it. The logo of the first one represents the section.') }}</small>
+{%- for error in field.errors %}
+              <small class="field_error">{{ error }}</small>
+{%- endfor %}
+            </div>
+{%- endmacro %}
+
 {#- The form of a new section, or of the one of the page, in its Settings tab #}
 {%- macro section_form() %}
 {%- if it.form.locked %}
@@ -53,7 +77,8 @@
           </fieldset>
           <fieldset class="group">
             {{ macros.fieldset_legend(_('Section')) }}
-            {{ macros.form_field(it.form.unit_id, _('Optional. The unit that offers the section, or its institution, whose calendar tells the weeks without lessons. Administrators add the ones that are missing.')) }}
+            {{ macros.form_field(it.form.institution_id, _('Optional. Its calendar tells the weeks without lessons.')) }}
+{{- section_units() }}
             {{ macros.form_field(it.form.campus, _('Optional.')) }}
             {{ macros.form_field(it.form.campus_code, _('Optional. From 00 to 99, e.g. 11 for Sede Rodrigo Facio. With the year, term, and number, it makes the code of the section, which names the folders of the solutions of its students.')) }}
             {{ macros.form_field(it.form.number, _('From 001 to 999.') if it.section else _('From 001 to 999. Write several numbers separated by spaces to offer several sections at once, e.g. 003 005 006.')) }}
@@ -182,7 +207,7 @@
 {%- if it.header_course %}
 {%- set students = it.progress.students if it.progress else 0 %}
 {%- set choice = headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, professor_view=true) %}
-{%- call headers.course_header(it.header_course, it.average, ngettext('Average of %(num)d student', 'Average of %(num)d students', students), _('Average of the grades of the students of the section, without the ones who have attempted nothing'), choice, it.section.unit) %}
+{%- call headers.course_header(it.header_course, it.average, ngettext('Average of %(num)d student', 'Average of %(num)d students', students), _('Average of the grades of the students of the section, without the ones who have attempted nothing'), choice, it.section) %}
 {%- call headers.course_view(_('Professor view'), it.section.commit, it.section, it.section_code, section_update()) %}
 {{- headers.view_button(url_for('get_course', name=it.course.name, section=it.section.id), _('Switch to the student view'), 'person') }}
 {%- endcall %}

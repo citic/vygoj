@@ -40,11 +40,12 @@ from courses.section_calendar import form_calendar
 from courses.section_grade import default_weights
 from courses.section_progress import section_progress
 from courses.section_roster import SectionRoster, has_student_work
+from courses.section_unit import MAX_SECTION_UNITS
 from db import db
 from forms import choices
 from pages.page_changes import section_changes
 from repos.git_repo import GitError
-from units.academic_unit import unit_choices, unit_trees
+from units.academic_unit import AcademicUnit, institutions
 from users import MAX_PASSWORD_LENGTH, LoginAttempt, User, has_role
 
 # Numbers of the sections that the form of a new section offers at once, with up to 3 digits and
@@ -93,6 +94,23 @@ class CampusCodeField(wtforms.StringField):
             return self.data
         return int((self.data or '').strip() or 0)
 
+class UnitsField(wtforms.Field):
+    """ The ids of the academic units that offer a section, in the order that the professor chose
+    them: a hidden field for each one, which section-units.js adds and removes """
+    data = ()
+
+    def process_formdata(self, valuelist: list):
+        """ Read the ids of the request, none if it has no field. A text that is not a number is
+        the id 0, which no unit has """
+        self.data = [int(value) if value.isdecimal() and len(value) <= 10 else 0
+            for value in valuelist]
+
+    def units(self) -> list:
+        """ Return the units of the ids, for the page, without the ones that do not exist, e.g.
+        because an administrator deleted them """
+        units = [AcademicUnit.find(unit_id) for unit_id in (self.data or ())[:MAX_SECTION_UNITS]]
+        return [unit for unit in units if unit is not None]
+
 def taken_name_error(name: str, ref: str) -> str | None:
     """ Return the error of a name that another scheme, rubric, or scale has, by the kind of the
     given ref of the form of the schemes of a section (but the one of the ref), or None """
@@ -131,9 +149,11 @@ class SectionForm(flask_wtf.FlaskForm):
     end_date = wtforms.DateField(lazy_gettext('End date'), validators=[validators.Optional()])
     archive_date = wtforms.DateField(lazy_gettext('Archive date'),
         validators=[validators.Optional()])
-    # The unit that offers the section, or its institution, from the ones of the administrators
-    unit_id = wtforms.SelectField(lazy_gettext('Academic unit'), choices=[],
+    # The institution of the section, whose calendar section.js uses, and its units that offer it,
+    # from the ones of the administrators and the heads of the units
+    institution_id = wtforms.SelectField(lazy_gettext('Institution'), choices=[],
         coerce=lambda value: int(value) if value else None)
+    unit_ids = UnitsField(lazy_gettext('Academic units'))
     # The example of the campus is a name, not translated
     campus = wtforms.StringField(lazy_gettext('Campus'),
         validators=[validators.Length(max=MAX_CAMPUS_LENGTH)],
@@ -173,10 +193,8 @@ class SectionForm(flask_wtf.FlaskForm):
         super().__init__(*args, **kwargs)
         # The currencies are a setting of the server, read in the request
         self.currency.choices = choices((code, code) for code in app.config['SECTION_CURRENCIES'])
-        self.unit_id.choices = choices([('', gettext('No academic unit')),
-            # The institution of each unit, whose calendar section.js uses
-            *((value, name, { 'data-institution': rows[0].unit.id }) for rows in unit_trees()
-                for value, name in unit_choices(rows))])
+        self.institution_id.choices = choices([('', gettext('(No institution)')),
+            *((str(unit.id), unit.full_name()) for unit in institutions())])
         # True in the form of a section that exists, which has one number, and if that section has
         # students, so the fields of its code cannot change
         self.single = False
@@ -243,7 +261,27 @@ class SectionForm(flask_wtf.FlaskForm):
         if not self.self_enroll.data and not self.manual_enroll.data:
             self.manual_enroll.errors.append(gettext('Choose at least one method of enrollment.'))
             valid = False
-        return valid
+        return self.check_units() and valid
+
+    def check_units(self) -> bool:
+        """ Check the units that offer the section: not repeated, at most MAX_SECTION_UNITS, and
+        inside its institution, but not the institution itself. A section without institution has no
+        units: the page disables their field. Errors go to the field """
+        if self.institution_id.data is None:
+            self.unit_ids.data = []
+        unit_ids, errors = self.unit_ids.data or [], []
+        if len(unit_ids) > MAX_SECTION_UNITS:
+            errors.append(gettext('Choose at most %(max)d academic units.', max=MAX_SECTION_UNITS))
+        elif len(set(unit_ids)) != len(unit_ids):
+            errors.append(gettext('An academic unit is repeated.'))
+        elif not self.institution_id.errors:
+            units = self.unit_ids.units()
+            if len(units) != len(unit_ids) or any(unit.parent_id is None
+                    or unit.institution().id != self.institution_id.data for unit in units):
+                errors.append(gettext('An academic unit was deleted, or it is not of the'
+                    ' institution. Choose the units again.'))
+        self.unit_ids.errors = errors
+        return not errors
 
     def check_numbers(self) -> bool:
         """ Check the numbers of the sections: from 1 to 999, not repeated, at most MAX_NUMBERS,
@@ -389,7 +427,7 @@ class SectionController:
         form = SectionController.section_form(section)
         if form.validate_on_submit():
             dates = (period_changes(section, form.start_date.data, form.end_date.data,
-                form.unit_id.data, form.duration.data)
+                form.institution_id.data, form.duration.data)
                 if flask.request.form.get('confirm') != '1' else None)
             if dates is not None:
                 return confirm_dates(section, form, dates)
@@ -705,17 +743,22 @@ class SectionController:
     def save(form: SectionForm, new_sections: list = ()) -> bool:
         """ Store the new sections, or the changes of a section, all or none. Return False, with
         the error in the form, if the course has another section with the same code: the same
-        year, term, campus code, and number (e.g. a professor saved it meanwhile), or if an
-        administrator deleted the academic unit meanwhile """
+        year, term, campus code, and number (e.g. a professor saved it meanwhile), or if somebody
+        deleted its institution or a unit of it meanwhile """
         db.session.add_all(new_sections)
         try:
             db.session.commit()
             return True
         except IntegrityError as error:
             db.session.rollback()
-            if error.orig.diag.constraint_name == 'course_sections_unit_id_fkey':
-                form.unit_id.errors.append(gettext('This academic unit was deleted. Choose'
+            constraint = error.orig.diag.constraint_name
+            if constraint == 'course_sections_institution_id_fkey':
+                form.institution_id.errors.append(gettext('This institution was deleted. Choose'
                     ' another one.'))
+                return False
+            if constraint == 'section_units_unit_id_fkey':
+                form.unit_ids.errors.append(gettext('An academic unit was deleted. Choose the'
+                    ' units again.'))
                 return False
             form.number.errors.append(gettext(
                 'The course has another section with this number in the same year, term, and'
@@ -788,6 +831,7 @@ def form_values(form: SectionForm, repo_course: RepoCourse) -> dict:
         # Weeks of each duration, and the days without lessons of each institution, so section.js
         # estimates the end and archive dates
         'weeks': DURATION_WEEKS,
+        'max_units': MAX_SECTION_UNITS,
         'calendar': form_calendar(MIN_YEAR, MAX_YEAR),
         'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
     }

@@ -19,7 +19,7 @@
             {#- The username or email of a registered user, with their full name below. head-search.js
                 lists the users that have what the user writes; without scripts, the server checks
                 the whole username or email #}
-            <div class="head_search" data-url="{{ url_for('find_heads') }}">
+            <div class="head_search search_field" data-url="{{ url_for('find_heads') }}">
 {%- set hint = _('Optional. The person who directs or coordinates the unit, who joins the administrative staff. Write their name or email, and choose them. A person without an account must log in to VygOJ first.') %}
 {%- if not it.access.is_admin %}
 {%-   set hint = hint ~ ' ' ~ _('Who is not a professor nor of the staff is found only by their whole email.') %}

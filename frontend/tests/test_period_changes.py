@@ -225,23 +225,23 @@ def test_deadlines_by_hand_stay(client, section_id, start):
         '1.1 Sum of two numbers': [last, last + WEEK], '1.2 Echo': [by_hand, by_hand],
         '1.3 Picture': [last, last + WEEK], '1.4 cursors': [last, last + WEEK] }
 
-def test_unit_of_another_institution(client, section_id, start):
-    """ A unit whose institution has another calendar moves the dates too, but not another unit of
-    the same institution """
+def test_another_institution(client, section_id, start):
+    """ An institution with another calendar moves the dates too, but not the units of it that
+    offer the section """
     support.add_unit(app, 'Universidad de Costa Rica')
     support.add_unit(app, 'Escuela de Computación', 1)
     with app.app_context():
         db.session.add(LessonBreak(institution_id=1, name='Strike', first_day=start + WEEK,
             last_day=start + 2 * WEEK - DAY, yearly=False))
         db.session.commit()
-    page = save(client, section_id, start, unit_id='2')
+    page = save(client, section_id, start, institution_id='1')
     last = start + 4 * WEEK - DAY
     assert changed_dates(page)['1 Introduction'] == [last, last + WEEK]
-    assert stored(section_id).unit_id is None
+    assert stored(section_id).institution_id is None
     assert client.post(f'/section/{section_id}', data=hidden_fields(page)).status_code == 302
-    assert stored(section_id).unit_id == 2
-    assert save(client, section_id, start, unit_id='1').status_code == 302
-    assert stored(section_id).unit_id == 1
+    assert stored(section_id).institution_id == 1
+    assert save(client, section_id, start, institution_id='1', unit_ids='2').status_code == 302
+    assert stored(section_id).unit_ids == [2]
 
 def test_course_that_cannot_be_read(client, section_id, start, monkeypatch):
     """ The professor confirms the dates that cannot be compared too """

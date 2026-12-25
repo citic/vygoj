@@ -139,7 +139,7 @@
                             <th scope="row" class="number">{{ section.padded_number() }}</th>
 {%- endif %}
                             <td class="period">{{ section.period() }}</td>
-                            <td class="campus">{% if section.unit %}<span class="unit" title="{{ section.unit.path_name() }}">{{ section.unit.label() }}</span>{% if section.campus %}, {% endif %}{% endif %}{{ section.campus }}</td>
+                            <td class="campus">{% for unit in section.offering_units() %}<span class="unit" title="{{ unit.path_name() }}">{{ unit.short_name() }}</span>{% if section.campus or not loop.last %}, {% endif %}{% endfor %}{{ section.campus }}</td>
                             <td class="modality">{{ SECTION_MODALITIES[section.modality][0] }}</td>
                             <td class="duration">{{ SECTION_DURATIONS[section.duration] }}{% if section.weeks %} <span class="weeks">({{ ngettext('%(num)d week', '%(num)d weeks', section.weeks) }})</span>{% endif %}</td>
                             <td class="dates">

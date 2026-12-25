@@ -222,7 +222,7 @@ def test_professor_chooses_a_section(client, professor, admin, course_repo):
     told if it is an earlier one, or if it has no dates """
     commit_dates(course_repo, DATES)
     unit_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
-    past = support.add_section(app, unit_id=unit_id, **PAST)
+    past = support.add_section(app, institution_id=unit_id, **PAST)
     support.add_section(app, **FUTURE)
     without_dates = support.add_section(app, number=3)
     commit_dates(course_repo, { 'intro': { 'finish': 6 } })

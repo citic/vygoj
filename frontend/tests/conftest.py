@@ -296,6 +296,19 @@ def fixture_both_sections(student, course_repo) -> tuple:
         support.enroll(app, student, section_id)
     return sections
 
+@pytest.fixture(name='units')
+def fixture_units(database) -> dict:
+    """ The ids of two institutions and the units of one of them, by their acronyms: UCR, with FI
+    (with ECCI and EIE inside) and FC (with EF inside), and UNA """
+    assert database
+    ids = { 'UCR': support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR') }
+    for name, acronym, parent in (('Facultad de Ingeniería', 'FI', 'UCR'),
+            ('Escuela de Computación', 'ECCI', 'FI'), ('Escuela de Eléctrica', 'EIE', 'FI'),
+            ('Facultad de Ciencias', 'FC', 'UCR'), ('Escuela de Física', 'EF', 'FC')):
+        ids[acronym] = support.add_unit(app, name, ids[parent], acronym=acronym)
+    ids['UNA'] = support.add_unit(app, 'Universidad Nacional', acronym='UNA')
+    return ids
+
 @pytest.fixture(name='site')
 def fixture_site(client, professor, student, admin, course_repo):
     """ The pages of support.PAGES: the sample course with a section where the student is
@@ -306,7 +319,7 @@ def fixture_site(client, professor, student, admin, course_repo):
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     unit_id = support.add_unit(app, 'Escuela de Computación', institution_id, head=professor)
     support.add_unit(app, 'Bachillerato en Computación', unit_id)
-    section_id = support.add_section(app, unit_id=unit_id)
+    section_id = support.add_section(app, unit_ids=[unit_id])
     support.enroll(app, student, section_id)
     with app.app_context():
         db.session.add(sso.SsoProvider(alias='ucr', name='UCR', status='active',

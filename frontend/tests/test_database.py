@@ -245,6 +245,47 @@ def test_institutions_become_academic_units(empty_database):
         (3, 'universidad de costa rica'), (4, 'universidad de costa rica'), (5, 'una')]
     assert 'academic_units' not in tables(engine)
 
+# Revision before the sections could have several units, when each one had one, or its institution
+BEFORE_SECTION_UNITS = 'c5a9e2b7084d'
+SECTION_UNITS = 'e83b5d0c6f17'
+
+def test_sections_in_several_units(empty_database):
+    """ The migration takes the institution of each section from the tree of its unit, which stays
+    as its only one, unless it was the institution. Its downgrade keeps the first unit """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    process = flask_db('upgrade', BEFORE_SECTION_UNITS)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text('INSERT INTO academic_units (id, parent_id, name,'
+            " skips_holy_week) VALUES (1, NULL, 'UNA', false), (2, NULL, 'UCR', false),"
+            " (3, 2, 'Engineering', false), (4, 3, 'Computing', false)"))
+        connection.execute(sqlalchemy.text('INSERT INTO course_sections (course_id, duration, year,'
+            ' term, campus, number, modality, self_enroll, manual_enroll, cost, currency, commit,'
+            ' created_at, assessment_scheme_id) SELECT course_id, duration, year, term, campus, 3,'
+            ' modality, self_enroll, manual_enroll, cost, currency, commit, created_at,'
+            ' assessment_scheme_id FROM course_sections WHERE number = 1'))
+        connection.execute(sqlalchemy.text('UPDATE course_sections SET unit_id ='
+            ' CASE number WHEN 1 THEN 4 WHEN 2 THEN 1 END'))
+    process = flask_db('upgrade', SECTION_UNITS)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        rows = connection.execute(sqlalchemy.text('SELECT number, institution_id, unit_id, position'
+            ' FROM course_sections LEFT JOIN section_units ON section_id = id ORDER BY number'))
+        assert [tuple(row) for row in rows] == [(1, 2, 4, 0), (2, 1, None, None),
+            (3, None, None, None)]
+        connection.execute(sqlalchemy.text('INSERT INTO section_units (section_id, unit_id,'
+            ' position) SELECT id, 3, 1 FROM course_sections WHERE number = 1'))
+    process = flask_db('downgrade', BEFORE_SECTION_UNITS)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        rows = connection.execute(sqlalchemy.text('SELECT number, unit_id FROM course_sections'
+            ' ORDER BY number')).all()
+    assert [tuple(row) for row in rows] == [(1, 4), (2, 1), (3, None)]
+    assert 'section_units' not in tables(engine)
+
 # Revision before the students could repeat a course, and the one of that migration
 BEFORE_REPEATED_COURSES = '59d2b7f41ce3'
 REPEATED_COURSES = '6c0b9e4d71fa'

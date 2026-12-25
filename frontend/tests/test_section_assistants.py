@@ -116,7 +116,7 @@ def test_changes_of_the_section(client, professor, student, course_repo, section
     add(client, section_id, student.username)
     unit_id = support.add_unit(app, 'Universidad de Costa Rica')
     response = client.post(f'/section/{section_id}', data={ **SECTION, 'number': '7',
-        'campus': 'Sede del Sur', 'unit_id': unit_id })
+        'campus': 'Sede del Sur', 'institution_id': unit_id })
     assert response.status_code == 302
     [row] = assistants()
     assert (row['number'], row['end_date']) == (7, datetime.date(2026, 11, 28))
