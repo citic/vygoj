@@ -192,10 +192,12 @@ class SectionFormManager {
       || this.password.value !== this.password.defaultValue;
   }
 
-  // The button is enabled when the required fields are valid and a method of enrollment is chosen
+  // The button is enabled when the required fields are valid and a method of enrollment is chosen.
+  // checkValidity() would expand the collapsed fieldsets with fields that are not valid
+  // (fieldset-toggles.js)
   updateSaveButton() {
     const method = this.methods.some((checkbox) => checkbox.checked);
-    this.saveButton.disabled = !method || !this.form.checkValidity();
+    this.saveButton.disabled = !method || this.form.matches(':invalid');
   }
 
   // The duration changed: its weeks are suggested, the longest of its range, and an indefinite

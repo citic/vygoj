@@ -12,6 +12,7 @@ import _ from './i18n.js';
 import SidePanel from './components/side-panel.js';
 import { setupMaterialDates } from './material-dates.js';
 import './session-activity.js';
+import './fieldset-toggles.js';
 
 // Milliseconds between status checks while connected, and while disconnected. Disconnected pages
 // check more often, so they notice soon that the connection is back

@@ -65,7 +65,7 @@
     only marks the ones that their résumé shows #}
 {%- macro entry_table(field, title, names, limit, assistantships=none, shown=()) %}
           <fieldset class="{{ field.name }}">
-            <legend>{{ title }}</legend>
+            {{ macros.fieldset_legend(title) }}
             <div class="row_list" data-name="{{ field.name }}" data-max-rows="{{ limit }}">
               <table class="data_table entries">
                 <thead>
@@ -119,7 +119,7 @@
         <form method="post" id="link_form" action="{{ url_for('set_resume_link') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <fieldset class="public_link" id="public_link">
-            <legend>{{ _('Public link') }}</legend>
+            {{ macros.fieldset_legend(_('Public link')) }}
             <p class="hint">{{ _('Anyone with the link sees your résumé without a VygOJ account, e.g. an employer: your name, emails, websites, and all the rest, but for what you leave out below. Search engines are told not to list it. You may change or disable the link at any time.') }}</p>
 {%- if hidden %}
             <p class="field_error">{{ _('An administrator hid your public résumé, so the link does not work. Write to them to show it again.') }}</p>
@@ -156,7 +156,7 @@
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <p class="introduction"><span class="hint">{{ _('Fill only what you want to show. VygOJ adds the courses that you took here, with their credits and grades, and the ones where you were a professor or an assistant.') }}</span> <a class="button small outline confirm" href="{{ url_for('get_resume') }}">{{ _('View and print') }}</a></p>
           <fieldset class="personal_information">
-            <legend>{{ _('Personal information') }}</legend>
+            {{ macros.fieldset_legend(_('Personal information')) }}
             <div class="contacts">
 {{- simple_list(form.phones, _('Phones'), form.LIMITS.phones) }}
 {{- simple_list(form.emails, _('Emails'), form.LIMITS.emails) }}
@@ -169,11 +169,11 @@
 {{- entry_table(form.experience, _('Work experience'), ['role', 'organization'], form.LIMITS.experience, assistantships, form.assistantships.data or ()) }}
           <p class="hint">{{ _('The months are optional. An entry with a start and without an end goes on until the present.') }}</p>
           <fieldset class="publications">
-            <legend>{{ _('Peer-reviewed publications') }}</legend>
+            {{ macros.fieldset_legend(_('Peer-reviewed publications')) }}
 {{- simple_list(form.publications, _('One reference in each field'), form.LIMITS.publications) }}
           </fieldset>
           <fieldset class="others">
-            <legend>{{ form.others.label.text }}</legend>
+            {{ macros.fieldset_legend(form.others.label.text) }}
 {{ macros.form_field(form.others, _('Languages, awards, volunteering, or anything else.')) }}
           </fieldset>
           <p class="actions">

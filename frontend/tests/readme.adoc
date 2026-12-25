@@ -346,6 +346,9 @@ The tests of the client are in `browser/` (<<browser>>):
 | `browser/test_section_assistants.py`
 | The assistants in the Settings tab of the page of a section: added and removed after a question, the question before losing the changes of the form of the section, and the box of a section in the Résumé tab of the assistant. It uses the helpers of `browser/test_resumes.py`.
 
+| `browser/test_fieldsets.py`
+| The fieldsets of every page of each kind of user, collapsed and expanded by their titles, whatever the `display` of their fields; their states, kept for every section but not in the login; a field that is not valid, which expands its fieldset when the form is sent and not while the user types elsewhere; and the fieldsets expanded by the errors of the server, the fragment of the URL, and a dropped file.
+
 | `browser/test_page_behavior.py`
 | The login and logout, the end of another session of the user from the preferences, the trust of the computer of the session, the notice of a session that ended for lack of activity with the link to log in again, the search while typing of the users page, the filters of the contents of a course and of the lists of courses, the links between problems, pages, and their course, the videos, audio, images, and subtitles of a statement with files of a media server (the browser applies the CSP, and the test answers for the server), the answers to the questions of a page without leaving it, also in fields of numbers and texts, the matrices laid out as tables or lists by the width of the page, the confirmation before suspending a user, the progress of the course in the total row of its contents and after the title of their column, the form of a section (weeks, dates, numbers, methods of enrollment, the password, and the values remembered), the tabs of the page of a section in the URL (Settings and Assessment), the enrollment with a password, and the Repositories section.
 |===

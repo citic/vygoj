@@ -29,6 +29,14 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/form-rows.js`: `FormRows`, the rows of a list of a form (a `FieldList` of WTForms) that the
   user adds and removes, numbered as the server names their fields: the breaks of the calendar of
   an institution, and the lists of a résumé.
+- `js/fieldset-toggles.js`: imported by `site.js`, the titles of the fieldsets of every page, which
+  collapse them (`data-collapsed`, `form.css`), with their states in `localStorage`, by the classes
+  of the page and of the fieldset, or by section and ref in the assessment schemes, but the ones
+  with `data-unkept`; it expands the ones with errors of the server, a field that is not valid when
+  the form is sent, or the target of the fragment of the URL. Scripts expand one with
+  `setExpanded()`, and ask whether a form is valid with `form.matches(':invalid')`, not with
+  `checkValidity()`, whose `invalid` events would expand its fieldsets while the user types (see
+  "Fieldsets" in `design/readme.adoc`).
 - `js/copy-field.js`: `copyField()`, the button that copies the text of a field (the password of a
   section, the public link of a résumé).
 - `js/material-dates.js`: the dates when the materials of a course open and close
@@ -77,8 +85,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`data-kind`, continuous while its _Continuous scale_ box is checked), the sums of the weights of
   the criteria, the least value of each level (`min`), and _Copy_ of the ones of other sections and
   of the ones that graded tasks or concepts (`data-locked`), and of the ones of VygOJ, which adds an
-  editable copy after them; `fieldset-toggles.js` (`FieldsetToggles`), the titles of the fieldsets
-  of that form, which collapse them (`data-collapsed`), with their states in `localStorage`;
+  editable copy after them;
   `form-tables.js`, the helpers of the tables of both (renaming the fields, the options of the
   selects, and the sums of the weights, `showSum()`, whose last field is invalid while they are not
   100, after the own error of each field); `section-page.js`, its tabs (Exercises, Concepts,
@@ -224,7 +231,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   to the form of the assessment schemes take surfaces of their own (`--nested-card-bg`,
   `--rubric-card-bg`, `--scale-card-bg`, a square palette around the turquoise of the site).
   Each fieldset of a form is a card as the ones of the courses, with its `legend` as its title on
-  its top border, and fields with thin borders (`form.css`); hints below the fields take the `hint`
+  its top border, which collapses it, and fields with thin borders (`form.css`). Write the legend
+  with the `fieldset_legend` macro of `macros.html`, and name each fieldset with a class of its own
+  in the page, which keeps its state; hints below the fields take the `hint`
   class, and only the main action of a form (Save, Log in) is a filled button: the others
   (Cancel, Logout) are `outline` buttons. Forms take
   the `fieldset_columns` class of `form.css` to place their fieldsets of radio buttons or checkboxes

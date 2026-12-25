@@ -180,6 +180,16 @@
 {%- endif %}
 {%- endmacro %}
 
+{#- The title of a fieldset, a button that collapses the fieldset to its title and expands it again
+    (fieldset-toggles.js, form.css). Every fieldset with a title uses it. The fieldset comes
+    expanded, or collapsed if it has data-collapsed (expanded=false). hint is the title of the
+    button, and untitled the text of a title without a name, for the script of the page. The icon
+    buttons of a call block go at the end of the title. The browser keeps the states that the user
+    chooses, by the classes of the page and of the fieldset, but the ones with data-unkept #}
+{%- macro fieldset_legend(title, expanded=true, hint=none, untitled=none) -%}
+<legend><button type="button" class="toggle" aria-expanded="{{ 'true' if expanded else 'false' }}"{% if hint %} title="{{ hint }}"{% endif %}><span class="title"{% if untitled %} data-untitled="{{ untitled }}"{% endif %}>{{ title }}</span></button>{% if caller %}{{ caller() }}{% endif %}</legend>
+{%- endmacro %}
+
 {#- A field of a form with its label, an optional hint below it, and its validation errors. The
     hint and errors are linked to the control with aria-describedby, so screen readers read them #}
 {%- macro form_field(field, hint=none) %}

@@ -593,8 +593,9 @@ editor-toolbar {
 }
 
 /* Parts of the selected test case, in the panel of the tabs, in three groups: its input, its
-   outputs, and its errors. In each group, the parts side by side, or one below the other when
-   narrow. A diff takes the place of the expected and the user parts */
+   outputs, and its errors, which collapse as the fieldsets of the forms, but are not cards. In
+   each group, the parts side by side, or one below the other when narrow. A diff takes the place
+   of the expected and the user parts */
 .test_editors {
   padding: 0.5rem 0.75rem 0.25rem; /* The groups have a space below */
 
@@ -622,8 +623,13 @@ editor-toolbar {
     }
   }
 
+  /* Without the border that its line continues in the cards (form.css) */
   & legend {
-    font-weight: 600;
+    grid-column: 1 / -1;
+
+    &::before {
+      border: none;
+    }
   }
 
   /* The description of the test case before its parts, after its number, labeled as the editors:

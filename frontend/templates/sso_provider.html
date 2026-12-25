@@ -9,7 +9,7 @@
         <form method="post">
           {{ it.form.hidden_tag() }}
           <fieldset class="identification">
-            <legend>{{ _('Provider') }}</legend>
+            {{ macros.fieldset_legend(_('Provider')) }}
             {#- The alias is in the callback URL registered in the provider, so it is fixed once saved #}
             {{ macros.form_field(it.form.alias, _('Short name chosen in VygOJ for URLs and for SSO_CLIENT_SECRETS in config.py, e.g. ucr. It is not the client ID. It cannot be changed later.'), readonly=it.alias is not none) }}
             {{ macros.form_field(it.form.name, _('Shown in the login button, e.g. Universidad de Costa Rica')) }}
@@ -18,7 +18,7 @@
             <small class="hint" id="status_hint">{{ _('Testing providers are not shown in the login page, but anyone who knows their login URL can use them.') }}</small>
           </fieldset>
           <fieldset class="connection">
-            <legend>{{ _('Connection') }}</legend>
+            {{ macros.fieldset_legend(_('Connection')) }}
 {%- if it.alias %}
             <dl class="registration">
               <dt>{{ _('Redirect URI (callback) to register in the provider') }}</dt>
@@ -36,7 +36,7 @@
             {{ macros.form_field(it.form.scopes, _('Separated by spaces, e.g. openid profile email')) }}
           </fieldset>
           <fieldset class="accounts">
-            <legend>{{ _('Accounts') }}</legend>
+            {{ macros.fieldset_legend(_('Accounts')) }}
             {{ macros.form_field(it.form.email_claim, _('Claim with the email of the user, which is their username in VygOJ, e.g. email or mail')) }}
             <p class="checkbox">{{ it.form.trust_emails() }} {{ it.form.trust_emails.label }}</p>
             <p class="checkbox">{{ it.form.allow_new_users() }} {{ it.form.allow_new_users.label }}</p>

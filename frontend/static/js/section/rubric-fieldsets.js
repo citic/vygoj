@@ -19,7 +19,7 @@
 // the components and of the criteria that choose them, as their options, while they have no name.
 // The server checks every field again
 import _ from '../i18n.js';
-import { setExpanded } from './fieldset-toggles.js';
+import setExpanded from '../fieldset-toggles.js';
 import {
   NAMED, addOptions, copyOf, editable, labelOptions, rename, showSum, showTitle, titleName,
 } from './form-tables.js';

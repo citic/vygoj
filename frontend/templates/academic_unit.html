@@ -9,7 +9,7 @@
         <form method="post">
           {{ it.form.hidden_tag() }}
           <fieldset class="unit">
-            <legend>{{ _('Academic unit') }}</legend>
+            {{ macros.fieldset_legend(_('Academic unit')) }}
             {{ macros.form_field(it.form.name, _('e.g. the name of a university, faculty, school, or department')) }}
             {{ macros.form_field(it.form.acronym, _('Optional. Short name that the lists of sections show, e.g. UCR')) }}
 {%- if 'parent_id' in it.form %}

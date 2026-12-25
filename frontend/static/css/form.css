@@ -76,11 +76,91 @@ fieldset {
 }
 
 /* Titles of the fieldsets, on their top border, with the color of the headings of the site
-   (--label-color is lighter in the dark scheme, so they stand out from the background) */
+   (--label-color is lighter in the dark scheme, so they stand out from the background). Each title
+   is a button that collapses its fieldset (fieldset_legend of macros.html, fieldset-toggles.js).
+   The legend is as wide as the fieldset, with its title at the start and its icon buttons, if any,
+   at the end, and a line between them that continues the border of the fieldset, which the legend
+   hides */
 legend {
-  padding: 0 0.25em;
+  display: flex;
+  box-sizing: border-box;
+  gap: 0.5rem;
+  align-items: center;
+  width: 100%;
+  padding: 0;
+  padding-inline-start: 0.25em;
   color: var(--label-color);
   font-weight: 600;
+
+  &::before {
+    content: '';
+    flex: 1;
+    order: 1;
+    border-top: 1px solid var(--card-border);
+  }
+
+  & > :not(.toggle) {
+    order: 2;
+  }
+
+  & > .toggle,
+  & > .toggle:hover {
+    all: unset;
+    min-width: 0;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+
+  & > .toggle:focus-visible {
+    outline: 2px solid var(--bg-color);
+  }
+
+  /* Triangle of the site (site.css) in a box of fixed size, as the sections of a course */
+  & > .toggle::before {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: middle;
+    background-color: gray;
+    mask: var(--arrow-expanded) center / contain no-repeat;
+  }
+
+  & > .toggle[aria-expanded="false"]::before {
+    mask-image: var(--arrow-collapsed);
+  }
+}
+
+/* A collapsed fieldset is a bar with only its legend, inside its border (browsers draw a legend
+   that floats as any other child). #none, which no element has, gives the rule that hides the
+   fields the specificity of an id, so the display that a page sets for them does not show them */
+fieldset[data-collapsed] {
+  margin-block: 0.75rem;
+  padding-block: 0.25rem;
+
+  & > legend {
+    float: inline-start;
+    min-height: 1.75rem;
+
+    &::before {
+      border-top-color: transparent;
+    }
+  }
+
+  & > :not(legend, #none) {
+    display: none;
+  }
+}
+
+/* A collapsed fieldset warns while a field that it hides is not valid, since its form cannot be
+   sent then. Not a fieldset around a form of its own, e.g. the one that adds an assistant of a
+   section, whose empty field is not a mistake */
+form fieldset[data-collapsed]:invalid > legend .title {
+  color: var(--error-text);
+
+  &::after {
+    content: ' \26A0';
+  }
 }
 
 /* Hints of the forms, e.g. below a field (form_field of macros.html): smaller and gray */
@@ -108,6 +188,13 @@ legend {
 
   & > fieldset:has(input[type="radio"], input[type="checkbox"]) {
     flex: 1 1 15rem;
+  }
+
+  /* A collapsed fieldset stays a bar beside a higher one, whose border it lines up with: the
+     border of an expanded fieldset starts at the middle of its title */
+  & > fieldset[data-collapsed] {
+    align-self: start;
+    margin-top: calc(1rem + 0.5lh);
   }
 }
 

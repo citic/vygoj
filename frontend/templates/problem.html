@@ -236,7 +236,7 @@
                 </p>
 {%- endif %}
                 <fieldset class="input">
-                  <legend>{{ _('Input') }}</legend>
+                  {{ macros.fieldset_legend(_('Input')) }}
                   <div id="active_test_args_wrapper">
                     <label for="args">{{ _('Command line arguments') if tests else _('Arguments, one per line') }}</label>
                     <monaco-editor id="args"{% if tests %} readonly{% endif %}></monaco-editor>
@@ -247,7 +247,7 @@
                   </div>
                 </fieldset>
                 <fieldset class="output">
-                  <legend>{{ _('Output') }}</legend>
+                  {{ macros.fieldset_legend(_('Output')) }}
                   <div id="active_test_expected_output_wrapper">
                     <label for="active_test_expected_output">{{ _('Expected output') }}</label>
                     <monaco-editor id="active_test_expected_output" readonly></monaco-editor>
@@ -262,7 +262,7 @@
                   </div>
                 </fieldset>
                 <fieldset class="error">
-                  <legend>{{ _('Error') }}</legend>
+                  {{ macros.fieldset_legend(_('Error')) }}
                   <div id="active_test_expected_error_wrapper">
                     <label for="active_test_expected_error">{{ _('Expected error') }}</label>
                     <monaco-editor id="active_test_expected_error" readonly></monaco-editor>

@@ -323,9 +323,7 @@
   flex-direction: column;
   align-items: stretch;
 
-  & .credentials {
-    display: flex;
-    flex-direction: column;
+  & .credentials:not([data-collapsed]) {
     padding-bottom: 2em;
   }
 }

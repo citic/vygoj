@@ -47,7 +47,7 @@
           <form method="post" action="{{ url_for('import_users') }}" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <fieldset class="users_file">
-              <legend>{{ _('Users file') }}</legend>
+              {{ macros.fieldset_legend(_('Users file')) }}
               <p class="file">
                 <label for="users_file">{{ _('File') }}</label>
                 <input type="file" id="users_file" name="users" accept=".csv,.tsv" required aria-describedby="users_file_hint">
@@ -62,8 +62,9 @@
           </form>
 {%- if it.report %}
           {%- set results = { 'imported': _('Imported'), 'skipped': _('Already exists'), 'rejected': _('Rejected') } %}
-          <fieldset class="report">
-            <legend>{{ _('Import result') }}</legend>
+          {#- Always expanded at first, so the result of an import is never missed #}
+          <fieldset class="report" data-unkept>
+            {{ macros.fieldset_legend(_('Import result')) }}
             <table class="data_table">
               <thead>
                 <tr>

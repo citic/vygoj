@@ -17,10 +17,10 @@
 // of each scheme sums its tasks and its weights, which are invalid while they do not sum 100, a
 // component counts at most its tasks, and one without tasks weighs nothing. The breakdown of the
 // concepts is a rubric, the one of VygOJ by default (data-default). Apply is enabled while the form
-// is valid and changed. The fieldsets are titled by their type and name, and collapse
-// (fieldset-toggles.js). The server checks every field again, and the tree
+// is valid and changed. The fieldsets are titled by their type and name, and collapse as the ones
+// of every page (fieldset-toggles.js). The server checks every field again, and the tree
 import _ from '../i18n.js';
-import FieldsetToggles, { setExpanded } from './fieldset-toggles.js';
+import setExpanded from '../fieldset-toggles.js';
 import {
   NAMED, addOptions, copyOf, editable, integerOf, labelOptions, rename, showSum, showTitle,
   titleName,
@@ -95,8 +95,6 @@ class AssessmentFormManager {
     this.form.addEventListener('input', ({ target }) => this.typed(target));
     this.form.addEventListener('change', ({ target }) => this.changed(target));
     this.rubrics = new RubricFieldsets(form, this);
-    // eslint-disable-next-line no-new -- it lives in the listener of the form
-    new FieldsetToggles(form);
     this.renumber();
     this.update();
     this.initialValues = this.values();
@@ -488,11 +486,12 @@ class AssessmentFormManager {
     });
   }
 
-  // Apply is enabled while the form is valid and its values changed
+  // Apply is enabled while the form is valid and its values changed. checkValidity() would expand
+  // the collapsed fieldsets with fields that are not valid (fieldset-toggles.js)
   updateApplyButton() {
     if (this.initialValues !== undefined) {
       this.applyButton.disabled = this.values() === this.initialValues
-        || !this.form.checkValidity();
+        || this.form.matches(':invalid');
     }
   }
 }

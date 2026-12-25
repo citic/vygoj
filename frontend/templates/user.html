@@ -19,7 +19,7 @@
                   chosen one in the canvas, where the user moves it and zooms it, and sends only that
                   square. Without scripts, the server takes the center of the file #}
               <fieldset class="photo">
-                <legend>{{ _('Photo') }}</legend>
+                {{ macros.fieldset_legend(_('Photo')) }}
                 <div class="preview">
                   {{ macros.avatar(it.user.avatar_guid, 'large') }}
                   <canvas class="avatar" width="512" height="512" tabindex="0" role="application" aria-label="{{ _('Your photo: drag it, or move it with the arrow keys') }}" title="{{ _('Drag the photo to move it') }}" hidden></canvas>
@@ -36,7 +36,7 @@
                 </div>
               </fieldset>
               <fieldset class="user_information">
-                <legend>{{ _('User information') }}</legend>
+                {{ macros.fieldset_legend(_('User information')) }}
                 {{ macros.form_field(it.form.fullname, required=true, maxlength=128, autocomplete='name') }}
                 {#- The username identifies the user, so it is shown but not changed #}
                 {{ it.form.email.label }} {{ it.form.email(readonly=true) }}
@@ -44,22 +44,22 @@
               {#- Users who logged in with single sign-on change their password in their provider #}
               {%- if not it.user.sso %}
               <fieldset class="password">
-                <legend>{{ _('Change password') }}</legend>
+                {{ macros.fieldset_legend(_('Change password')) }}
                 {{ macros.form_field(it.form.password, autocomplete='current-password') }}
                 {{ macros.form_field(it.form.new_password, _('At least %(length)d characters', length=it.min_password_length), minlength=it.min_password_length, autocomplete='new-password') }}
                 {{ macros.form_field(it.form.confirm_password, autocomplete='new-password') }}
               </fieldset>
               {%- endif %}
               <fieldset class="color_scheme">
-                <legend>{{ it.form.color_scheme.label.text }}</legend>
+                {{ macros.fieldset_legend(it.form.color_scheme.label.text) }}
                 {{ it.form.color_scheme() }}
               </fieldset>
               <fieldset class="language">
-                <legend>{{ it.form.language.label.text }}</legend>
+                {{ macros.fieldset_legend(it.form.language.label.text) }}
                 {{ it.form.language() }}
               </fieldset>
               <fieldset class="font">
-                <legend>{{ it.form.font.label.text }}</legend>
+                {{ macros.fieldset_legend(it.form.font.label.text) }}
                 {#- Each option is written in its font, so the user sees it before choosing #}
                 <ul id="{{ it.form.font.id }}">
                 {%- for option in it.form.font %}
@@ -73,7 +73,7 @@
                   preferences.js writes them in the time of the browser. A phone shows only the
                   browser and the last activity (user.css) #}
               <fieldset class="sessions">
-                <legend>{{ _('Sessions') }}</legend>
+                {{ macros.fieldset_legend(_('Sessions')) }}
                 {#- The trust of this computer is saved with the other preferences #}
                 <p class="session_actions">
                   <label class="trust">{{ it.form.trusted() }} {{ it.form.trusted.label.text }}</label>
@@ -144,8 +144,8 @@
       {%- endif %}
         <form method="post">
           {{ it.form.hidden_tag() }}
-          <fieldset class="credentials">
-            <legend>{{ _('User credentials') }}</legend>
+          <fieldset class="credentials" data-unkept>
+            {{ macros.fieldset_legend(_('User credentials')) }}
             {{ it.form.email.label }} {{ it.form.email() }}
             {{ it.form.password.label }} {{ it.form.password() }}
           </fieldset>

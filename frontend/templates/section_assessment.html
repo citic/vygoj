@@ -13,8 +13,8 @@
     whose number of tasks is the one of its tree; Create a scheme adds a new nested scheme at the
     end. The schemes that the section does not own are read only, with Copy, which makes an
     editable copy of the section. The title of each fieldset, the type and the name of its scheme,
-    rubric, or scale, collapses it (fieldset-toggles.js); the ones of the rubric and the scale of
-    VygOJ come collapsed. In a course with concepts, their breakdown is the rubric that
+    rubric, or scale, collapses it (fieldset_legend of macros.html); the ones of the rubric and
+    the scale of VygOJ come collapsed. In a course with concepts, their breakdown is the rubric that
     assesses them, the one of VygOJ or another one, and the scheme of the section has the minutes
     that close an assessment. static/js/section/assessment.js adds and
     removes the rows and the new schemes (copies of the templates, with __index__ in place of the
@@ -25,6 +25,7 @@
     criteria, and one for each scale of levels that the components and the criteria use, with its
     levels, read only the ones of other sections, and the criteria and levels of the ones that
     graded tasks already, with Copy (static/js/section/rubric-fieldsets.js) #}
+{%- import 'macros.html' as macros %}
 {%- import 'concept_macros.html' as concept_macros with context %}
 {%- set form = it.assessment %}
 {%- set fieldsets = it.scheme_fieldsets.items %}
@@ -133,9 +134,10 @@
     scheme of the section, for the script #}
 {%- macro item_legend(fieldset, kind, copy_title=none, remove_title=none, untitled=none) %}
 {%- set uses = fieldset.parents|select|join(', ') %}
-            <legend><button type="button" class="toggle" aria-expanded="{{ 'false' if fieldset.builtin else 'true' }}"{% if uses %} title="{{ _('Used by: %(names)s', names=uses) }}"{% endif %}><span class="title"{% if untitled %} data-untitled="{{ untitled }}"{% endif %}>{{ fieldset.title }}</span></button>
+            {% call macros.fieldset_legend(fieldset.title, not fieldset.builtin, _('Used by: %(names)s', names=uses) if uses else none, untitled) %}
 {%- if copy_title %} <button type="button" class="copy small quiet neutral material-symbols-outlined" title="{{ copy_title }}" aria-label="{{ copy_title }}" hidden>content_copy</button>{% endif %}
-{%- if remove_title %} <button type="button" class="{{ 'remove_scheme' if kind == 'scheme' else 'remove_item' }} small quiet danger material-symbols-outlined" title="{{ remove_title }}" aria-label="{{ remove_title }}" hidden>delete</button>{% endif %}</legend>
+{%- if remove_title %} <button type="button" class="{{ 'remove_scheme' if kind == 'scheme' else 'remove_item' }} small quiet danger material-symbols-outlined" title="{{ remove_title }}" aria-label="{{ remove_title }}" hidden>delete</button>{% endif %}
+{%- endcall %}
 {%- endmacro %}
 
 {#- A fieldset of a scheme (SchemeFieldsets.find()): its name and description, the notes of a scheme of
@@ -376,7 +378,7 @@
 {%- if it.scheme_choices or previewing %}
         <form method="get" id="scheme_choice" class="scheme_choice" action="{{ url_for('get_section', section_id=it.section.id, _anchor='assessment') }}">
           <fieldset class="scheme_choice">
-            <legend>{{ _('Assessment scheme') }}</legend>
+            {{ macros.fieldset_legend(_('Assessment scheme')) }}
             <p class="hint">{{ _('Show a scheme with a name of your courses to use it in this section, or to copy it.') }}</p>
             <p class="choice">
               <label for="scheme_select">{{ _('Scheme') }}</label>
@@ -396,7 +398,7 @@
           {{ it.scheme_choice.csrf_token(id='scheme_use_csrf_token') }}
           <input type="hidden" name="scheme_id" value="{{ root.scheme.id }}">
           <fieldset class="scheme_use">
-            <legend>{{ _('Use the scheme %(name)s', name=root.scheme.name) }}</legend>
+            {{ macros.fieldset_legend(_('Use the scheme %(name)s', name=root.scheme.name)) }}
             <p class="hint">{{ _('The scheme %(name)s shows below, read only. Apply makes this section use it instead of its own; Copy makes a copy that you may change.', name=root.scheme.name) }}</p>
             <p class="actions">
               <button type="submit" class="button confirm" data-confirm="{{ _('Make this section use the scheme %(name)s? Its students must agree to the change.', name=root.scheme.name) }}">{{ _('Apply') }}</button>

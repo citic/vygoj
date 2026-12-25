@@ -34,7 +34,7 @@
           {{ it.form.hidden_tag() }}
           <p class="required_note">{{ _('Fields marked with * are required.') }}</p>
           <fieldset class="period">
-            <legend>{{ _('Period') }}</legend>
+            {{ macros.fieldset_legend(_('Period')) }}
             {{ macros.form_field(it.form.duration) }}
             {#- section.js writes the weeks of the chosen duration, and disables them if indefinite #}
             {{ macros.form_field(it.form.weeks, _('The longest of the duration is suggested; change it if your institution has others, e.g. semesters of 16 weeks.'), min=1, max=60) }}
@@ -52,7 +52,7 @@
             {{ macros.form_field(it.form.archive_date, _('Optional. From this date, the course becomes read-only: students cannot do activities or assignments anymore.')) }}
           </fieldset>
           <fieldset class="group">
-            <legend>{{ _('Section') }}</legend>
+            {{ macros.fieldset_legend(_('Section')) }}
             {{ macros.form_field(it.form.unit_id, _('Optional. The unit that offers the section, or its institution, whose calendar tells the weeks without lessons. Administrators add the ones that are missing.')) }}
             {{ macros.form_field(it.form.campus, _('Optional.')) }}
             {{ macros.form_field(it.form.campus_code, _('Optional. From 00 to 99, e.g. 11 for Sede Rodrigo Facio. With the year, term, and number, it makes the code of the section, which names the folders of the solutions of its students.')) }}
@@ -61,7 +61,7 @@
           </fieldset>
           {#- At least one method of enrollment is required (data-required) #}
           <fieldset class="enrollment" data-required>
-            <legend>{{ _('Enrollment') }}</legend>
+            {{ macros.fieldset_legend(_('Enrollment')) }}
             <p class="check">{{ it.form.self_enroll() }} {{ it.form.self_enroll.label }}</p>
             {#- The password with two icon buttons of section.js: show or hide it, and copy it. The
                 field has the stored password, which the professor changes, or removes by emptying it #}
@@ -82,7 +82,7 @@
 {%- endfor %}
           </fieldset>
           <fieldset class="cost">
-            <legend>{{ _('Cost') }}</legend>
+            {{ macros.fieldset_legend(_('Cost')) }}
             {{ macros.form_field(it.form.cost, _('0 for a free section. Payments are not available yet.'), min=0, step='0.01') }}
             {{ macros.form_field(it.form.currency) }}
           </fieldset>
@@ -98,7 +98,7 @@
     the form of the section #}
 {%- macro assistant_list() %}
         <fieldset class="assistants" id="assistants">
-          <legend>{{ _('Assistants') }}</legend>
+          {{ macros.fieldset_legend(_('Assistants')) }}
           <p class="hint">{{ _('The users who help you in the section. Their résumé shows it, if they want. It gives them no permissions: they do not see the progress nor the data of the students.') }}</p>
 {%- if it.assistants %}
           <ul>
