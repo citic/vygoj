@@ -30,9 +30,10 @@
             </ul>
 {%- endmacro %}
 
-{#- The title of a course, and the unit, institution, and campus that offered it #}
+{#- The title of a course, a link to its page if who reads the résumé may enter it, and the unit,
+    institution, and campus that offered it #}
 {%- macro course_cell(record) %}
-                  <th scope="row" class="course"{{ macros.content_lang(record.course) }}>{{ record.title }}{% if record.place %} <small class="place">{{ record.place }}</small>{% endif %}</th>
+                  <th scope="row" class="course"{{ macros.content_lang(record.course) }}>{% if record.url %}<a href="{{ record.url }}">{{ record.title }}</a>{% else %}{{ record.title }}{% endif %}{% if record.place %} <small class="place">{{ record.place }}</small>{% endif %}</th>
 {%- endmacro %}
 
 {%- block main %}

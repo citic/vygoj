@@ -319,6 +319,30 @@ def test_public_academic_record(client, student, course_repo):
         assert (support.cells(page, 'credits') == ['4']) == shown
         assert ('Academic record' in page.text) == shown
 
+def test_links_to_the_courses_taught(client, professor, student, admin, make_user, course_repo): # pylint: disable=unused-argument,too-many-arguments,too-many-positional-arguments
+    """ The courses taught are links for the users who may enter them, also in the public page: the
+    professor and the administrators in the section of the row, and the students in their own """
+    sections = [support.add_section(app, number=number) for number in (1, 2)]
+    support.enroll(app, make_user('old'), sections[0])
+    support.enroll(app, student, sections[1])
+    def links(url: str) -> list:
+        """ Return the URLs of the courses of the résumé, in the order of its rows """
+        page = client.get(url)
+        assert support.cells(page, 'course', 'th')[1:] == ['Programming I'] * 2
+        return re.findall(r'href="?(/course/[^" >]*)', page.text.partition('<main')[2])
+    client.login(professor)
+    chosen = [f'/course/CI0112?section={section_id}' for section_id in reversed(sections)]
+    assert links('/user/resume') == chosen
+    assert client.get(chosen[0]).status_code == 200
+    link = set_link(client, 'change')
+    assert links(link) == chosen
+    client.logout()
+    assert not links(link)
+    for user, urls in ((admin, chosen), (student, ['/course/CI0112'] * 2),
+            (make_user('other'), [])):
+        client.login(user)
+        assert links(link) == urls, user.username
+
 def test_public_photo(client, student):
     """ The photo is public only through the link, while its user shows it """
     client.login(student)

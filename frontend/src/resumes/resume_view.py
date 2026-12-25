@@ -1,11 +1,14 @@
 """ The résumé of a user as its page shows it (templates/resume.html): what they wrote
 (resumes/resume.py), with its dates as texts, and the courses that VygOJ knows that they took and
-taught (resumes/course_records.py) """
+taught (resumes/course_records.py), with links to the ones that who reads it may enter """
 import datetime
 
+import flask
 from babel.dates import format_skeleton
 from flask_babel import get_locale, gettext
 
+from courses.course_controller import CourseController
+from courses.course_section import NO_SECTION_CODE, with_section
 from resumes.course_records import (CourseRecord, assistantships, courses_taken,
     courses_taught)
 from resumes.resume import entry_order
@@ -51,10 +54,28 @@ def record_view(record: CourseRecord) -> dict:
         'grade': record.grade,
     }
 
-def taught_view(record: CourseRecord) -> dict:
-    """ Return a course that the user taught as its table shows it. One that started and has no end
-    date, e.g. an indefinite one, goes on, which no other column of the table tells """
-    view = record_view(record)
+def course_urls(records: list) -> dict:
+    """ Return the URLs of the pages of the courses of the records (CourseRecord) that the logged
+    user, who may not be the one of the résumé, may enter, as {section id: url}, none for visitors.
+    The professor of the course and administrators see it as the students of the section of the
+    record, and the students see their own section """
+    if not flask.session.get('user'):
+        return {}
+    names = { record.section.course.name for record in records }
+    views = { name: CourseController.course_view(name) for name in names }
+    urls = {}
+    for section, course, _ in records:
+        repo_course, _, code = views[section.course.name]
+        if repo_course and course:
+            urls[section.id] = with_section(course.build_url(),
+                section if code == NO_SECTION_CODE else None)
+    return urls
+
+def taught_view(record: CourseRecord, url: str | None) -> dict:
+    """ Return a course that the user taught as its table shows it, with the URL of its page, if
+    any. One that started and has no end date, e.g. an indefinite one, goes on, which no other
+    column of the table tells """
+    view = { **record_view(record), 'url': url }
     if not record.section.end_date and record.section.has_started():
         view['end'] = gettext('(in progress)')
     return view
@@ -65,9 +86,12 @@ def resume_view(user_id: int, content: dict, shows_record: bool = True) -> dict:
     # The sections where the user was an assistant are work experience too, if they show them
     shown = [entry for assistant, entry in assistantships(user_id) if assistant.shown]
     experience = sorted([*content.get('experience', []), *shown], key=entry_order)
+    taught = courses_taught(user_id)
+    urls = course_urls(taught)
     return { **content,
         'education': with_periods(content.get('education', [])),
         'experience': with_periods(experience),
         'courses_taken': [record_view(record) for record in courses_taken(user_id)]
             if shows_record else [],
-        'courses_taught': [taught_view(record) for record in courses_taught(user_id)] }
+        'courses_taught': [taught_view(record, urls.get(record.section.id))
+            for record in taught] }

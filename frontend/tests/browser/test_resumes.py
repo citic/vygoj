@@ -96,6 +96,27 @@ def test_courses_without_dates(page: Page, student, professor, course_repo): # p
         expect(cells.first).to_be_hidden()
         page.context.clear_cookies()
 
+def test_links_to_the_courses_taught(page: Page, student, professor, course_repo): # pylint: disable=unused-argument
+    """ The link of a course taught opens its contents as the students of its section see them, and
+    on paper it is a text as the others """
+    support.add_section(app, number=1)
+    section_id = support.add_section(app, number=2)
+    support.enroll(app, student, section_id)
+    log_in(page, professor)
+    page.goto('/user/resume')
+    link = page.locator('.courses_taught tbody a')
+    def color(selector: str) -> str:
+        return page.locator(selector).evaluate('element => getComputedStyle(element).color')
+    title, cell = '.courses_taught tbody a', '.courses_taught tbody .course'
+    assert color(title) != color(cell)
+    page.emulate_media(media='print')
+    assert color(title) == color(cell)
+    page.emulate_media(media='screen')
+    link.click()
+    page.wait_for_url(f'**/course/CI0112?section={section_id}')
+    expect(page.locator('.section_choice [aria-current="true"]')).to_have_text('002')
+    expect(page.locator('.contents')).to_be_visible()
+
 def test_rows_of_the_resume_are_bounded(page: Page, student):
     """ The page adds no more rows than the server takes, and the only row of a list empties """
     log_in(page, student)

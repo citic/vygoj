@@ -211,6 +211,11 @@
     padding: 0;
   }
 
+  /* Only who reads the résumé in VygOJ follows the links to the courses */
+  .resume .course > a {
+    color: inherit;
+  }
+
   .resume h3 {
     break-after: avoid;
   }

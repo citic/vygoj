@@ -48,7 +48,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     that the user took (`courses_taken()`, with the grade only of the sections that ended), the
     ones that they taught (`courses_taught()`, only the sections with students), and the sections
     where they were assistants (`assistantships()`, entries of their work experience).
-  - `resume_view.py`: `resume_view()`, the résumé as `templates/resume.html` shows it.
+  - `resume_view.py`: `resume_view()`, the résumé as `templates/resume.html` shows it, with links
+    to the courses taught only for the logged users who may enter them (`course_urls()`).
   - `resume_controller.py`: `ResumeController`, the Résumé tab of the preferences
     (`templates/resume_macros.html` in `user.html`; `main.py` gives its `tab()` to
     `UserForm.show_form()`, since `users.py` cannot import it), the page of the résumé, and its
