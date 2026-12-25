@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% import 'unit_macros.html' as unit_macros with context %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/admin.css">
 {%- endblock %}
@@ -43,7 +44,7 @@
 {%-   set unit = row.unit %}
 {%-   set sections = it.sections.get(unit.id, 0) %}
               <tr class="unit" id="unit_{{ unit.id }}" data-level="{{ row.level }}">
-                <th scope="row" class="name" title="{{ unit.path_name() }}">{{ unit.full_name() }}</th>
+                <th scope="row" class="name" title="{{ unit.path_name() }}">{{ unit_macros.unit_name(unit) }}</th>
                 <td class="head">{% if unit.head %}<a href="{{ url_for('edit_user', user_id=unit.head.id) }}" title="{{ unit.head.username }}">{{ unit.head.fullname }}</a>{% endif %}</td>
                 <td class="section_count">{{ sections }}</td>
                 <td class="actions">

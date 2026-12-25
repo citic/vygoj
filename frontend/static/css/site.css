@@ -464,6 +464,27 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
+/* The logo of an academic unit (unit_macros.html), whole in a rectangle, at most as high and as wide
+   as its place says. Most logos are drawn for white paper, so they have a light background in the
+   dark scheme too, where the ones with dark letters and no background would not be read */
+.unit_logo {
+  box-sizing: border-box;
+  display: inline-block;
+  width: auto;
+  max-width: var(--logo-width, 6rem);
+  height: auto;
+  max-height: var(--logo-height, 1.75rem);
+  padding: 0.125rem;
+  border-radius: 0.125rem;
+  background-color: white;
+  object-fit: contain;
+  vertical-align: middle;
+
+  &[hidden] {
+    display: none;
+  }
+}
+
 /* Link with an icon above its caption, e.g. the user of the site header. Its icon has the color
    of the highest role of the user (data-role): turquoise for students, blue for professors and
    assistants, green for the staff, orange for administrators, and red for visitors who are not

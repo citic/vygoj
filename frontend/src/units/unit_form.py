@@ -1,0 +1,111 @@
+""" The form of an academic unit (units/unit_controller.py): its name, the unit that contains it,
+the user who heads it, its website, and its logo, a picture sent with the form or the address of an
+image in a server of MEDIA_HOSTS (units/unit_logo.py) """
+import flask
+import flask_wtf
+import wtforms
+from flask_babel import gettext, lazy_gettext
+from flask_wtf.file import FileField
+from wtforms import validators
+
+from db import db
+from forms import check_website, clean_line, none_if_empty
+from pictures import MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, PictureError
+from units.academic_unit import (MAX_ACRONYM_LENGTH, MAX_LEVELS, MAX_LOGO_URL_LENGTH,
+    MAX_NAME_LENGTH, MAX_UNITS, MAX_WEBSITE_LENGTH, AcademicUnit, unit_tree)
+from units.unit_logo import is_logo_url, make_logo
+from users import MAX_USERNAME_LENGTH, User
+
+def find_head(text: str) -> User | None:
+    """ Return the user of the given username, or else of the given email, or None """
+    user = db.session.scalar(db.select(User).filter_by(username=text))
+    return user or db.session.scalar(db.select(User).where(db.func.lower(User.email) ==
+        text.lower()))
+
+def logo_url_error() -> str:
+    """ Return why an address is not the one of a logo, with the servers that the administrator
+    allows (is_logo_url()) """
+    hosts = flask.current_app.config['MEDIA_HOSTS']
+    if not hosts:
+        return gettext('No server of images is allowed: send the picture, or name the server in'
+            ' MEDIA_HOSTS of config.py.')
+    return gettext('Write the address of an image that starts with https:// and is in one of these'
+        ' servers: %(hosts)s', hosts=', '.join(hosts))
+
+class UnitForm(flask_wtf.FlaskForm):
+    """ The data of a unit. Sizes are the ones of the columns """
+    name = wtforms.StringField(lazy_gettext('Name'), filters=[clean_line],
+        validators=[validators.DataRequired(), validators.Length(max=MAX_NAME_LENGTH)])
+    acronym = wtforms.StringField(lazy_gettext('Acronym'), filters=[clean_line, none_if_empty],
+        validators=[validators.Optional(), validators.Length(max=MAX_ACRONYM_LENGTH)])
+    # Where the unit is. Only in the form of a unit that exists and is not an institution
+    parent_id = wtforms.SelectField(lazy_gettext('Inside'), coerce=int, choices=[])
+    # The username or the email of a user, not a list: there may be thousands of them
+    head = wtforms.StringField(lazy_gettext('Head'), filters=[clean_line],
+        validators=[validators.Length(max=MAX_USERNAME_LENGTH)])
+    website = wtforms.StringField(lazy_gettext('Website'), filters=[clean_line, none_if_empty],
+        validators=[validators.Optional(), validators.Length(max=MAX_WEBSITE_LENGTH),
+            check_website])
+    # The logo: a new picture, the address of an image, or the box that removes the picture sent
+    logo = FileField(lazy_gettext('Choose a picture'))
+    logo_url = wtforms.StringField(lazy_gettext('Address of the logo'),
+        filters=[clean_line, none_if_empty], validators=[validators.Optional(),
+            validators.Length(max=MAX_LOGO_URL_LENGTH)])
+    remove_logo = wtforms.BooleanField(lazy_gettext('Remove the logo'))
+    save = wtforms.SubmitField(lazy_gettext('Save'))
+
+    def check_room(self, parent: AcademicUnit | None) -> bool:
+        """ Return whether the institution of the parent may have a new unit there, or else add
+        the error to the form. A new institution always may """
+        if parent is None:
+            return True
+        if len(parent.path()) >= MAX_LEVELS:
+            self.name.errors.append(gettext('The units of an institution have at most %(levels)d'
+                ' levels.', levels=MAX_LEVELS))
+            return False
+        if len(unit_tree(parent.institution())) >= MAX_UNITS:
+            self.name.errors.append(gettext('An institution has at most %(count)d units.',
+                count=MAX_UNITS))
+            return False
+        return True
+
+    def check_name(self, unit: AcademicUnit):
+        """ Add an error to the form if another unit in the place of the given one has the name """
+        parent_id = self.parent_id.data if 'parent_id' in self else unit.parent_id
+        same_name = db.select(AcademicUnit.id).where(AcademicUnit.parent_id.is_(None)
+            if parent_id is None else AcademicUnit.parent_id == parent_id,
+            db.func.lower(AcademicUnit.name) == db.func.lower(self.name.data))
+        if unit.id is not None:
+            same_name = same_name.where(AcademicUnit.id != unit.id)
+        if db.session.scalar(same_name.limit(1)) is not None:
+            self.name.errors.append(gettext('Another institution has this name.')
+                if parent_id is None else gettext('Another unit has this name in the same place.'))
+
+    def read_head(self) -> User | None:
+        """ Return the user of the head field, or None if it is empty, or with an error in it if
+        there is no such user """
+        head = find_head(self.head.data) if self.head.data else None
+        if self.head.data and head is None:
+            self.head.errors.append(gettext('No user has this username nor email.'))
+        return head
+
+    def read_logo(self, unit: AcademicUnit) -> bytes | None:
+        """ Return the logo made from the picture of the form (make_logo()), or None without
+        picture, or with an error in its field if it is not valid. The address of the logo is
+        checked too: the one that the unit has gives way to a new picture, but not a new one """
+        is_new = self.logo_url.data is not None and self.logo_url.data != unit.logo_url
+        if is_new and not is_logo_url(self.logo_url.data):
+            self.logo_url.errors.append(logo_url_error())
+        if not self.logo.data:
+            return None
+        if is_new:
+            self.logo_url.errors.append(gettext('Choose a picture or write an address, not both.'))
+            return None
+        try:
+            # A larger picture is not read whole
+            return make_logo(self.logo.data.read(MAX_PICTURE_BYTES + 1))
+        except PictureError as error:
+            self.logo.errors.append(gettext('The picture is too big: up to 1 MiB and %(side)d '
+                'pixels per side', side=MAX_PICTURE_SIDE) if str(error) == 'too_big'
+                else gettext('The file is not a valid JPEG, PNG, WebP, or AVIF picture'))
+            return None

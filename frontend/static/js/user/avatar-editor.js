@@ -1,4 +1,4 @@
-import _ from '../i18n.js';
+import PictureFile, { canvasFile } from '../picture-file.js';
 
 // Quality of the JPEG photo that the form sends, from 0 to 1. The server encodes it again
 const PHOTO_QUALITY = 0.92;
@@ -15,11 +15,8 @@ const KEY_MOVES = {
 // the form. The photos of phones are larger than the requests that the server accepts, and the
 // place where they were taken, which their files have, never leaves the computer
 export default class AvatarEditor {
-  // The field of the file, HTMLInputElement, and the error of a file that is not a picture,
-  // HTMLElement
+  // The field of the file, HTMLInputElement
   input;
-
-  error;
 
   // The box that removes the current photo, HTMLInputElement, or null if the user has none
   remove;
@@ -52,16 +49,11 @@ export default class AvatarEditor {
     this.canvas = fieldset.querySelector('canvas');
     this.zoomField = fieldset.querySelector('.zoom');
     this.zoom = this.zoomField.querySelector('input');
-    this.error = document.createElement('small');
-    this.error.className = 'field_error';
-    this.error.role = 'alert';
-    this.error.hidden = true;
-    this.input.after(this.error);
   }
 
   // Shows the file that the user chooses, moves and zooms it, and sends it with the form
   start() {
-    this.input.addEventListener('change', () => this.open());
+    new PictureFile(this.input).start((photo) => this.show(photo));
     this.zoom.addEventListener('input', () => this.draw());
     this.canvas.addEventListener('pointerdown', (event) => {
       this.canvas.setPointerCapture(event.pointerId);
@@ -86,37 +78,13 @@ export default class AvatarEditor {
     });
     this.input.form.addEventListener('formdata', ({ formData }) => {
       if (this.photo) {
-        formData.set(this.input.name, this.square(), 'photo.jpg');
+        const square = canvasFile(this.canvas, 'image/jpeg', PHOTO_QUALITY);
+        formData.set(this.input.name, square, 'photo.jpg');
       }
     });
   }
 
-  // Reads the chosen file, if any, and shows its center. The form is not sent meanwhile. A file
-  // that the browser cannot read is dropped, with an error
-  async open() {
-    const [file] = this.input.files;
-    let photo = null;
-    this.error.hidden = true;
-    if (file) {
-      this.input.setCustomValidity(_('Reading the photo'));
-      // Its orientation comes from its metadata, as browsers show pictures
-      photo = await createImageBitmap(file).catch(() => null);
-      if (this.input.files[0] !== file) {
-        // The user chose another file meanwhile, whose own call goes on
-        photo?.close();
-        return;
-      }
-      if (!photo) {
-        this.input.value = '';
-        this.error.textContent = _('The browser cannot read this file as a picture');
-        this.error.hidden = false;
-      }
-    }
-    this.input.setCustomValidity('');
-    this.show(photo);
-  }
-
-  // Shows the photo in the canvas, or the current avatar again without one (null)
+  // Shows the center of the photo in the canvas, or the current avatar again without one (null)
   show(photo) {
     this.photo?.close();
     this.photo = photo;
@@ -162,13 +130,5 @@ export default class AvatarEditor {
     context.fillRect(0, 0, canvas.width, canvas.height);
     const corner = [this.x - side / 2, this.y - side / 2];
     context.drawImage(photo, ...corner, side, side, 0, 0, canvas.width, canvas.height);
-  }
-
-  // The square that the canvas shows, as a JPEG file. The data of a form is gathered at once, and
-  // toBlob() answers later, so the file is read from the data URL
-  square() {
-    const [, data] = this.canvas.toDataURL('image/jpeg', PHOTO_QUALITY).split(',');
-    const bytes = Uint8Array.from(window.atob(data), (char) => char.charCodeAt(0));
-    return new Blob([bytes], { type: 'image/jpeg' });
   }
 }

@@ -3,8 +3,9 @@ e.g. a faculty, a school, or a department, is inside another one, its parent, an
 parent is an institution, e.g. a university. So the units of an institution are a tree, of at most
 MAX_LEVELS levels and MAX_UNITS units. Each unit may have a head, the user who directs or
 coordinates it, whatever the institution calls that position. The heads of the units have the
-staff role, which nobody else has (update_staff()). Sections of courses are offered by a
-unit, which tells their institution. See "Academic units" in design/readme.adoc """
+staff role, which nobody else has (update_staff()). A unit may have a website and a logo
+(units/unit_logo.py). Sections of courses are offered by a unit, which tells their institution. See
+"Academic units" in design/readme.adoc """
 
 import collections
 import typing
@@ -18,6 +19,9 @@ from users import User, sorted_roles
 # Longest name and acronym of a unit, the sizes of their columns
 MAX_NAME_LENGTH = 128
 MAX_ACRONYM_LENGTH = 16
+# Longest addresses of its website and of its logo in another server, the sizes of their columns
+MAX_WEBSITE_LENGTH = 200
+MAX_LOGO_URL_LENGTH = 255
 # Most levels of the units of an institution, counting the institution, which bound the walks from
 # a unit to its institution, and most units of an institution
 MAX_LEVELS = 8
@@ -35,6 +39,8 @@ class AcademicUnit(db.Model):
         db.CheckConstraint('parent_id <> id', name='academic_units_parent_id_check'),
         db.CheckConstraint('parent_id IS NULL OR NOT skips_holy_week',
             name='academic_units_skips_holy_week_check'),
+        db.CheckConstraint('logo_url IS NULL OR logo_guid IS NULL',
+            name='academic_units_logo_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
     # The unit that contains this one, or None for an institution. A unit with units inside it is
@@ -47,6 +53,12 @@ class AcademicUnit(db.Model):
     # The user who directs or coordinates it, if any. The unit stays without head when its user is
     # deleted
     head_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), index=True)
+    # The address of its website (https), or None
+    website = db.Column(db.String(MAX_WEBSITE_LENGTH))
+    # Its logo (units/unit_logo.py): the address of an image in a server of MEDIA_HOSTS, or the guid
+    # of the one that somebody sent, which names its file and its URL. None of both without logo
+    logo_url = db.Column(db.String(MAX_LOGO_URL_LENGTH))
+    logo_guid = db.Column(db.String(32), unique=True)
     # Whether an institution has no lessons in Holy Week, part of the calendar that its units share
     # (units/institution_calendar.py). Always false in a unit inside another one
     skips_holy_week = db.Column(db.Boolean, nullable=False, default=False)
@@ -92,7 +104,8 @@ class AcademicUnit(db.Model):
     def values(self) -> dict:
         """ Return the fields of the unit for the activity log, with its head by their username """
         return { 'name': self.name, 'acronym': self.acronym, 'parent_id': self.parent_id,
-            'head': self.head and self.head.username }
+            'head': self.head and self.head.username, 'website': self.website,
+            'logo_url': self.logo_url, 'logo_guid': self.logo_guid }
 
 db.Index('academic_units_name_key', db.func.coalesce(AcademicUnit.parent_id, 0),
     db.func.lower(AcademicUnit.name), unique=True)

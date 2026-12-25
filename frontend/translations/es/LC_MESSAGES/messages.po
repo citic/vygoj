@@ -603,6 +603,9 @@ msgstr "Agregado por VygOJ: cursos en los que fue asistente"
 msgid "Address"
 msgstr "Dirección"
 
+msgid "Address of the logo"
+msgstr "Dirección del logotipo"
+
 msgid "Administration"
 msgstr "Administración"
 
@@ -936,6 +939,12 @@ msgstr "Elija un desglose de la lista."
 msgid "Choose a photo"
 msgstr "Elija una foto"
 
+msgid "Choose a picture"
+msgstr "Elija una imagen"
+
+msgid "Choose a picture or write an address, not both."
+msgstr "Elija una imagen o escriba una dirección, no ambas."
+
 msgid "Choose a scale"
 msgstr "Elija una escala"
 
@@ -953,6 +962,9 @@ msgstr "Elija al menos un método de inscripción."
 
 msgid "Choose the photo again: it was not saved, because the form has errors"
 msgstr "Elija la foto de nuevo: no se guardó porque el formulario tiene errores"
+
+msgid "Chosen logo"
+msgstr "Logotipo elegido"
 
 msgid ""
 "Claim with the email of the user, which is their username in VygOJ, e.g. "
@@ -1169,6 +1181,9 @@ msgstr "Código actual"
 
 msgid "Current dates"
 msgstr "Fechas actuales"
+
+msgid "Current logo"
+msgstr "Logotipo actual"
 
 msgid "Current password"
 msgstr "Contraseña actual"
@@ -1837,6 +1852,14 @@ msgstr "Entrada y salida"
 msgid "Inside"
 msgstr "Dentro de"
 
+#, python-format
+msgid ""
+"Instead of a picture: the address of an image, which starts with "
+"https://, in one of these servers: %(hosts)s"
+msgstr ""
+"En lugar de una imagen: la dirección de una que ya esté publicada, que "
+"comience con https://, en uno de estos servidores: %(hosts)s"
+
 msgid "Institution"
 msgstr "Institución"
 
@@ -2013,6 +2036,9 @@ msgstr "URL de ingreso"
 
 msgid "Login cancelled."
 msgstr "Ingreso cancelado."
+
+msgid "Logo"
+msgstr "Logotipo"
 
 msgid "Logout"
 msgstr "Cerrar sesión"
@@ -2198,6 +2224,13 @@ msgstr "Sin reportes"
 
 msgid "No section matches the search."
 msgstr "Ningún grupo coincide con la búsqueda."
+
+msgid ""
+"No server of images is allowed: send the picture, or name the server in "
+"MEDIA_HOSTS of config.py."
+msgstr ""
+"No hay servidores de imágenes permitidos: envíe la imagen, o agregue el "
+"servidor a MEDIA_HOSTS en config.py."
 
 msgid ""
 "No solutions yet: each run of a problem saves a version in this "
@@ -2392,6 +2425,14 @@ msgstr ""
 "Opcional. A partir de esta fecha el curso pasará a sólo consulta y no se "
 "podrán realizar actividades o asignaciones."
 
+msgid ""
+"Optional. JPEG, PNG, WebP, or AVIF, shown whole in a rectangle. Without a"
+" logo, the pages show the one of the nearest unit that contains it."
+msgstr ""
+"Opcional. JPEG, PNG, WebP o AVIF, que se muestra completa en un "
+"rectángulo. Sin logotipo, las páginas muestran el de la unidad más "
+"cercana que la contiene."
+
 msgid "Optional. Short name that the lists of sections show, e.g. UCR"
 msgstr "Opcional. Nombre corto que muestran las listas de grupos, p. ej. UCR"
 
@@ -2409,6 +2450,9 @@ msgstr ""
 "Opcional. Los estudiantes la escriben para inscribirse; sin ella, "
 "cualquier usuario se puede inscribir. El servidor la guarda tal como la "
 "escribe, así que no use una contraseña personal."
+
+msgid "Optional. The address of its website, which starts with https://"
+msgstr "Opcional. La dirección de su sitio web, que comienza con https://"
 
 msgid ""
 "Optional. The unit that offers the section, or its institution, whose "
@@ -2724,8 +2768,8 @@ msgstr "Solo lectura: el grupo de esta escala se eliminó. Cópiela para cambiar
 msgid "Read only: the section of this scheme was deleted. Copy it to change it."
 msgstr "Solo lectura: el grupo de este esquema se eliminó. Cópielo para cambiarlo."
 
-msgid "Reading the photo"
-msgstr "Leyendo la foto"
+msgid "Reading the picture"
+msgstr "Leyendo la imagen"
 
 msgid "Recommended time"
 msgstr "Tiempo recomendado"
@@ -2774,6 +2818,9 @@ msgstr "Quitar el criterio"
 
 msgid "Remove the level"
 msgstr "Quitar el nivel"
+
+msgid "Remove the logo"
+msgstr "Quitar el logotipo"
 
 msgid "Remove the photo"
 msgstr "Quitar la foto"
@@ -3990,6 +4037,9 @@ msgstr ""
 msgid "The file %(name)s is too long: at most %(size)s"
 msgstr "El archivo %(name)s es muy largo: a lo sumo %(size)s"
 
+msgid "The file is not a valid JPEG, PNG, WebP, or AVIF picture"
+msgstr "El archivo no es una imagen JPEG, PNG, WebP o AVIF válida"
+
 #, python-format
 msgid ""
 "The file must be a CSV or TSV file in UTF-8 of up to 1 MiB and %(rows)d "
@@ -4198,6 +4248,9 @@ msgstr ""
 " máximo de %(count)d estudiantes. Guarde como CSV los libros de una hoja "
 "de cálculo."
 
+msgid "The logo could not be saved. Try again later."
+msgstr "No se pudo guardar el logotipo. Inténtelo de nuevo más tarde."
+
 msgid ""
 "The longest of the duration is suggested; change it if your institution "
 "has others, e.g. semesters of 16 weeks."
@@ -4269,6 +4322,10 @@ msgstr "La foto no es una imagen JPEG, PNG, WebP o AVIF válida"
 #, python-format
 msgid "The photo is too big: up to 1 MiB and %(side)d pixels per side"
 msgstr "La foto es muy grande: hasta 1 MiB y %(side)d píxeles por lado"
+
+#, python-format
+msgid "The picture is too big: up to 1 MiB and %(side)d pixels per side"
+msgstr "La imagen es demasiado grande: hasta 1 MiB y %(side)d píxeles por lado"
 
 #, python-format
 msgid "The problem has more than %(count)s test cases, so nobody can run it"
@@ -5103,6 +5160,10 @@ msgstr "Advertencias"
 msgid "Website"
 msgstr "Sitio web"
 
+#, python-format
+msgid "Website of %(unit)s"
+msgstr "Sitio web de %(unit)s"
+
 msgid "Websites"
 msgstr "Sitios web"
 
@@ -5349,6 +5410,14 @@ msgstr ""
 "juez lee los cursos listados en el archivo vygoj.json o vygoj.yaml de su "
 "rama main, que aparecen en Mis cursos preparados. Después de cambiar el "
 "repositorio, presione Actualizar."
+
+#, python-format
+msgid ""
+"Write the address of an image that starts with https:// and is in one of "
+"these servers: %(hosts)s"
+msgstr ""
+"Escriba la dirección de una imagen que comience con https:// y esté en "
+"uno de estos servidores: %(hosts)s"
 
 msgid "Write the name of the component."
 msgstr "Escriba el nombre del rubro."
@@ -7021,4 +7090,7 @@ msgstr ""
 #~ "Las personas encargadas de las unidades"
 #~ " académicas son directores: elíjalas en "
 #~ "la página de su institución."
+
+#~ msgid "Reading the photo"
+#~ msgstr "Leyendo la foto"
 

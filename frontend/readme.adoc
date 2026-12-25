@@ -62,7 +62,7 @@ The frontend loads its default settings from `config/defaults.py`, which explain
 |===
 | Setting | Meaning
 
-| `DATA_FOLDER` | Folder where the frontend keeps the repositories of the users and the activity log, e.g. `/home/vygoj-frontend/vygdata`. It must exist
+| `DATA_FOLDER` | Folder where the frontend keeps the repositories of the users and the activity log, e.g. `/home/vygoj-frontend/vygdata`. It also has the logos of the academic units. It must exist
 | `DATA_FOLDER_MIN_FREE` | Free space that the frontend keeps in the disk of `DATA_FOLDER`, 1 GiB by default. Below it, runs are judged but not saved, the zips of the solutions and the clones of the repositories of professors do not start, and the home page warns the administrators
 | `STUDENT_REPO_MAX_SIZE` | Space of the student repository of each user, 100 MiB by default (<<student_solutions>>). From 90% of it (`STUDENT_REPO_WARNING_PERCENT`), the student and the administrators are warned
 | `SQLALCHEMY_DATABASE_URI` | Address of the database. `postgresql+psycopg:///vygoj` is the database `vygoj` of the same computer, with the user of the frontend; `postgresql+psycopg://user:password@10.0.0.2/vygoj` is one in another computer
@@ -71,7 +71,7 @@ The frontend loads its default settings from `config/defaults.py`, which explain
 | `SITE_URL` | Address of the site as users type it, e.g. `https://vygoj.citic.ucr.ac.cr`. Needed for single sign-on behind a reverse proxy
 | `TRUSTED_PROXIES` | `1` behind a reverse proxy (<<reverse_proxy>>), `0` otherwise
 | `REPO_ORIGIN_HOSTS` | Git hosts where users may keep their repositories, e.g. GitHub and GitLab. Add the Git host of the institution if it has one
-| `MEDIA_HOSTS` | Media servers whose videos, audio, and images courses may show, e.g. `['media.example.edu']`, or `['*.example.edu']` for all the servers of a domain (<<media_servers>>). Empty by default: courses only show the files of their repositories
+| `MEDIA_HOSTS` | Media servers whose videos, audio, and images courses may show, and the logos of the academic units may be in (<<academic_units>>), e.g. `['media.example.edu']`, or `['*.example.edu']` for all the servers of a domain (<<media_servers>>). Empty by default: courses only show the files of their repositories
 | `REPO_LOCAL_ORIGINS` | Only for development, never in production: folders of the computer where professors keep their repositories, e.g. `['/home/ann/dev']`, to test their changes before committing them (<<local_repositories>>). Empty by default
 | `SSO_CLIENT_SECRETS` | Secrets of the single sign-on providers (<<sso>>)
 | `SECTION_CURRENCIES` | Currencies that professors choose for the cost of their sections (<<professor_repos>>), e.g. `['CRC', 'USD']`, the first one by default
@@ -465,11 +465,18 @@ Each unit has these actions:
 | Action | Effect
 
 | Add (+) | Adds a unit inside it
-| Edit (pencil) | Changes its name, its acronym, the unit that contains it (_Inside_), and its head. A unit moves with the ones inside it, always in its institution
+| Edit (pencil) | Changes its name, its acronym, the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
 | Delete (trash can) | Deletes the unit. A unit with units inside it, or that offers sections, cannot be deleted: its button is disabled, and tells why
 |===
 
 The _Head_ of a unit is the person in charge of it, whatever the institution calls the position: director, dean, chair, or coordinator. It is optional, and it is chosen by username or email: the form suggests the professors and the current administrative staff, but any user may head a unit, and the same person may head several ones. Heads get the administrative staff role at once, and lose it when they no longer head any unit. For now, the role gives no other permissions.
+
+A unit may have a website, an address that starts with `https://`, which its icon opens in another tab, and a logo, which the pages show whole in a rectangle, over a white background. There are two ways to give it:
+
+* _Choose a picture_: a JPEG, PNG, WebP, or AVIF file, of any size, since the page reduces it before sending it. VygOJ keeps it in `DATA_FOLDER`.
+* _Address of the logo_: the address of an image that is already published, e.g. in the website of the institution. It must be in a server that you name in `MEDIA_HOSTS`, e.g. `'*.ucr.ac.cr'` (<<media_servers>>), and it may be an SVG file too. If its server removes the image, the logo disappears.
+
+The header of a course shows its students and professor the unit that offers their section, with its logo and its website. A unit without logo has the one of the nearest unit that contains it, so the logo of the institution is enough to start.
 
 The form of a section lists the units that the administrators added, so add the institutions and the units of your professors before they offer their courses.
 

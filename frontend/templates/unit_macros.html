@@ -1,0 +1,28 @@
+{#- The logo and the name of an academic unit (AcademicUnit), in the pages of the institutions and in
+    the header of a course #}
+
+{#- The logo of the unit, whole in a rectangle (.unit_logo of site.css), or nothing without one.
+    text is empty when the name of the unit is beside it. An image that does not load hides
+    (site.js) #}
+{%- macro unit_logo(unit, text='') %}
+{%- set src = logo_src(unit) %}
+{%- if src -%}
+<img class="unit_logo" src="{{ src }}" alt="{{ text }}" loading="lazy">
+{%- endif %}
+{%- endmacro %}
+
+{#- A link to the website of the unit, around the contents that the caller gives, or only them
+    without a website. It opens in another tab, which does not know where it was opened #}
+{%- macro website_link(unit) -%}
+{%- if unit.website -%}
+<a class="website" href="{{ unit.website }}" target="_blank" rel="noopener noreferrer" title="{{ _('Website of %(unit)s', unit=unit.full_name()) }}">{{ caller() }}</a>
+{%- else -%}
+{{ caller() }}
+{%- endif -%}
+{%- endmacro %}
+
+{#- The name of a unit in a row of a table, after its logo, with an icon that opens its website #}
+{%- macro unit_name(unit, url=none) %}
+{{- unit_logo(unit) }}{% if url %}<a href="{{ url }}">{{ unit.full_name() }}</a>{% else %}<span class="full_name">{{ unit.full_name() }}</span>{% endif %}
+{%- if unit.website %} <a class="website material-symbols-outlined" href="{{ unit.website }}" target="_blank" rel="noopener noreferrer" title="{{ _('Website') }}" aria-label="{{ _('Website of %(unit)s', unit=unit.full_name()) }}">language</a>{% endif %}
+{%- endmacro %}

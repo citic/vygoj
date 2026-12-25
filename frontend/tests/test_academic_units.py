@@ -11,7 +11,7 @@ import conftest
 import support
 from courses.course_section import CourseSection
 from db import db
-from units import unit_controller
+from units import unit_form
 from units.academic_unit import MAX_LEVELS, AcademicUnit, lock_units, unit_trees
 from users import User
 
@@ -48,8 +48,8 @@ def roles(user: support.TestUser) -> list:
 
 def send(client, url: str, **fields):
     """ Send the form of a unit with the given fields """
-    return client.post(url, data={ 'name': 'Unit', 'acronym': '', 'head': '', 'save': 'Save',
-        **fields })
+    return client.post(url, data={ 'name': 'Unit', 'acronym': '', 'head': '', 'website': '',
+        'logo_url': '', 'save': 'Save', **fields })
 
 # Trees --------------------------------------------------------------------------------------------
 
@@ -93,11 +93,12 @@ def test_add_units(manager, log_events):
     response = send(manager, '/admin/units/1/new', name='Informática')
     assert response.headers['Location'] == '/admin/institutions/1#unit_2'
     assert tree() == ['UNA', ' Informática']
+    empty = { 'head': None, 'website': None, 'logo_url': None, 'logo_guid': None }
     assert [event['data'] for event in log_events('academic_unit')] == [
         { 'action': 'add', 'unit_id': 1, 'name': 'Universidad Nacional', 'acronym': 'UNA',
-            'parent_id': None, 'head': None },
+            'parent_id': None, **empty },
         { 'action': 'add', 'unit_id': 2, 'name': 'Informática', 'acronym': None, 'parent_id': 1,
-            'head': None }]
+            **empty }]
 
 def test_edit_unit(manager, units, log_events):
     """ The administrator renames a unit and moves it with the ones inside it, and only what
@@ -158,7 +159,7 @@ def test_levels_of_a_tree(manager):
 
 def test_units_of_an_institution_are_bounded(manager, units, monkeypatch):
     """ An institution has at most MAX_UNITS units, itself included """
-    monkeypatch.setattr(unit_controller, 'MAX_UNITS', 7)
+    monkeypatch.setattr(unit_form, 'MAX_UNITS', 7)
     url = f'/admin/units/{units["EF"]}/new'
     assert send(manager, url, name='Last').status_code == 302
     response = send(manager, url, name='One more')

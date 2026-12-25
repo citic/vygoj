@@ -5,53 +5,32 @@ change of the heads changes who has the staff role. A unit is deleted only when 
 inside it nor offers sections. See "Academic units" in design/readme.adoc """
 
 import flask
-import flask_wtf
-import wtforms
-from flask_babel import format_date, gettext, lazy_gettext
+from flask_babel import format_date, gettext
 from sqlalchemy.exc import IntegrityError
-from wtforms import validators
 
 from activity_log import log_event
 from admin import with_role
 from courses.course_section import unit_section_counts
 from courses.section_calendar import next_holy_week
 from db import db
-from forms import choices, none_if_empty, strip
-from units.academic_unit import (HEAD_ROLE, MAX_ACRONYM_LENGTH, MAX_LEVELS, MAX_NAME_LENGTH,
-    MAX_UNITS, AcademicUnit, branch, lock_units, log_staff, unit_choices, unit_tree,
-    unit_trees, update_staff)
+from forms import choices
+from units.academic_unit import (HEAD_ROLE, MAX_LEVELS, AcademicUnit, branch, lock_units,
+    log_staff, unit_choices, unit_tree, unit_trees, update_staff)
 from units.calendar_form import CalendarForm
 from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
-from users import MAX_USERNAME_LENGTH, User, require_admin
+from units.unit_form import UnitForm
+from units.unit_logo import LOGO_SIDE, delete_logo, delete_unit_folders, store_logo
+from users import User, require_admin
 
 # Most users that the form of a unit suggests as its head, the professors and the staff by
 # their full names. Any other user may be written
 MAX_SUGGESTED_HEADS = 500
-
-def find_head(text: str) -> User | None:
-    """ Return the user of the given username, or else of the given email, or None """
-    user = db.session.scalar(db.select(User).filter_by(username=text))
-    return user or db.session.scalar(db.select(User).where(db.func.lower(User.email) ==
-        text.lower()))
 
 def suggested_heads() -> list:
     """ Return the users that the form of a unit suggests as its head """
     return db.session.scalars(db.select(User).where(User.status == 'active',
         db.or_(with_role('professor'), with_role(HEAD_ROLE))).order_by(
         db.func.lower(User.fullname), User.id).limit(MAX_SUGGESTED_HEADS)).all()
-
-class UnitForm(flask_wtf.FlaskForm):
-    """ The data of a unit that administrators fill. Sizes are the ones of the columns """
-    name = wtforms.StringField(lazy_gettext('Name'), filters=[strip],
-        validators=[validators.DataRequired(), validators.Length(max=MAX_NAME_LENGTH)])
-    acronym = wtforms.StringField(lazy_gettext('Acronym'), filters=[strip, none_if_empty],
-        validators=[validators.Optional(), validators.Length(max=MAX_ACRONYM_LENGTH)])
-    # Where the unit is. Only in the form of a unit that exists and is not an institution
-    parent_id = wtforms.SelectField(lazy_gettext('Inside'), coerce=int, choices=[])
-    # The username or the email of a user, not a list: there may be thousands of them
-    head = wtforms.StringField(lazy_gettext('Head'), filters=[strip],
-        validators=[validators.Length(max=MAX_USERNAME_LENGTH)])
-    save = wtforms.SubmitField(lazy_gettext('Save'))
 
 class UnitController:
     """ Lets administrators see the institutions and their units, and add, change, and delete
@@ -113,17 +92,17 @@ class UnitController:
         # The parent of a new unit is the one of the URL
         del form.parent_id
         unit = AcademicUnit(parent_id=parent and parent.id)
-        if form.validate_on_submit() and UnitController.check_room(form, parent):
-            head = UnitController.check_form(form, unit)
+        if form.validate_on_submit() and form.check_room(parent):
+            head, logo = UnitController.check_form(form, unit)
             if not form.errors:
                 db.session.add(unit)
-                if UnitController.store(form, unit, head, [head] if head else []):
+                if UnitController.store(form, unit, head, logo):
                     log_event('academic_unit', { 'action': 'add', 'unit_id': unit.id,
                         **unit.values() })
                     return UnitController.saved(unit)
         title = (gettext('New institution') if parent is None
             else gettext('New unit of %(unit)s', unit=parent.full_name()))
-        return UnitController.render(form, title, parent)
+        return UnitController.render(form, title, parent, unit)
 
     @staticmethod
     def edit_unit(unit_id: int):
@@ -139,19 +118,17 @@ class UnitController:
         else:
             form.parent_id.choices = choices(unit_choices(UnitController.possible_parents(unit)))
         if form.validate_on_submit():
-            head = UnitController.check_form(form, unit)
+            head, logo = UnitController.check_form(form, unit)
             if not form.errors:
-                old_values, old_head = unit.values(), unit.head
-                heads = sorted({ user for user in (old_head, head) if user is not None },
-                    key=lambda user: user.id)
-                if UnitController.store(form, unit, head, heads):
+                old_values = unit.values()
+                if UnitController.store(form, unit, head, logo):
                     changes = { name: [old, unit.values()[name]]
                         for name, old in old_values.items() if unit.values()[name] != old }
                     if changes:
                         log_event('academic_unit', { 'action': 'update', 'unit_id': unit.id,
                             'changes': changes })
                     return UnitController.saved(unit)
-        return UnitController.render(form, unit.full_name(), unit.parent or unit)
+        return UnitController.render(form, unit.full_name(), unit.parent or unit, unit)
 
     @staticmethod
     def delete_unit(unit_id: int):
@@ -175,6 +152,7 @@ class UnitController:
             flask.flash(gettext('%(unit)s has units inside it or offers sections, so it was not'
                 ' deleted.', unit=name), 'error')
             return flask.redirect(page)
+        delete_unit_folders([unit_id])
         log_event('academic_unit', { 'action': 'delete', 'unit_id': unit_id, **values })
         log_staff(changes)
         flask.flash(gettext('%(unit)s deleted.', unit=name), 'warning')
@@ -209,56 +187,46 @@ class UnitController:
             and row.level + 1 + height < MAX_LEVELS]
 
     @staticmethod
-    def check_room(form: UnitForm, parent: AcademicUnit | None) -> bool:
-        """ Return whether the institution of the parent may have a new unit there, or else add the
-        error to the form. A new institution always may """
-        if parent is None:
-            return True
-        if len(parent.path()) >= MAX_LEVELS:
-            form.name.errors.append(gettext('The units of an institution have at most %(levels)d'
-                ' levels.', levels=MAX_LEVELS))
-            return False
-        if len(unit_tree(parent.institution())) >= MAX_UNITS:
-            form.name.errors.append(gettext('An institution has at most %(count)d units.',
-                count=MAX_UNITS))
-            return False
-        return True
+    def check_form(form: UnitForm, unit: AcademicUnit) -> tuple:
+        """ Check the rules of the fields that need the database, the settings, or the picture of
+        the logo, adding their errors to the form. Return the head and the new logo (make_logo()),
+        None without them """
+        form.check_name(unit)
+        return form.read_head(), form.read_logo(unit)
 
     @staticmethod
-    def check_form(form: UnitForm, unit: AcademicUnit) -> User | None:
-        """ Check the rules that need the database, adding their errors to the form: no other unit
-        of the parent has the name, and the head exists. Return the head, or None """
-        parent_id = form.parent_id.data if 'parent_id' in form else unit.parent_id
-        same_name = db.select(AcademicUnit.id).where(AcademicUnit.parent_id.is_(None)
-            if parent_id is None else AcademicUnit.parent_id == parent_id,
-            db.func.lower(AcademicUnit.name) == db.func.lower(form.name.data))
-        if unit.id is not None:
-            same_name = same_name.where(AcademicUnit.id != unit.id)
-        if db.session.scalar(same_name.limit(1)) is not None:
-            form.name.errors.append(gettext('Another institution has this name.')
-                if parent_id is None else gettext('Another unit has this name in the same place.'))
-        head = find_head(form.head.data) if form.head.data else None
-        if form.head.data and head is None:
-            form.head.errors.append(gettext('No user has this username nor email.'))
-        return head
-
-    @staticmethod
-    def store(form: UnitForm, unit: AcademicUnit, head: User | None, heads: list) -> bool:
-        """ Store the unit with the data of the valid form, and give or take the staff role to
-        the given users, its heads before and after the change. Return False, with an error in the
-        form, if the head was deleted meanwhile """
+    def store(form: UnitForm, unit: AcademicUnit, head: User | None, logo: bytes | None) -> bool:
+        """ Store the unit with the data of the valid form, and give or take the staff role to its
+        heads before and after the change. Return False, with an error in the form, if the head
+        was deleted meanwhile, or if the logo cannot be written """
+        heads = sorted({ user for user in (unit.head, head) if user is not None },
+            key=lambda user: user.id)
         unit.name, unit.acronym = form.name.data, form.acronym.data
         if 'parent_id' in form:
             unit.parent_id = form.parent_id.data
-        unit.head = head
+        unit.head, unit.website = head, form.website.data
+        old_guid = unit.logo_guid
         try:
+            # A new unit gets its id, which names the folder of its logo
             db.session.flush()
-            changes = update_staff(heads)
-            db.session.commit()
+            if logo:
+                unit.logo_url, unit.logo_guid = None, store_logo(unit.id, logo)
+            elif form.logo_url.data or form.remove_logo.data or not old_guid:
+                unit.logo_url, unit.logo_guid = form.logo_url.data, None
         except IntegrityError:
             db.session.rollback()
             form.head.errors.append(gettext('No user has this username nor email.'))
             return False
+        except OSError:
+            db.session.rollback()
+            flask.current_app.logger.exception('could not store the logo of a unit')
+            form.logo.errors.append(gettext('The logo could not be saved. Try again later.'))
+            return False
+        changes = update_staff(heads)
+        db.session.commit()
+        # The file that the database no longer names
+        if old_guid != unit.logo_guid:
+            delete_logo(unit.id, old_guid)
         log_staff(changes)
         return True
 
@@ -270,8 +238,8 @@ class UnitController:
             _anchor=f'unit_{unit.id}'))
 
     @staticmethod
-    def render(form: UnitForm, title: str, place: AcademicUnit | None):
-        """ Show the form of a unit with the given title. place is a unit of its institution, or
+    def render(form: UnitForm, title: str, place: AcademicUnit | None, unit: AcademicUnit):
+        """ Show the form of the unit with the given title. place is a unit of its institution, or
         None for a new institution """
         institution = place and place.institution()
         breadcrumbs = [UnitController.institutions_link()]
@@ -281,6 +249,10 @@ class UnitController:
             'title': title,
             'user': flask.session.get('user'),
             'form': form,
+            # The current logo, none for a new unit
+            'unit': unit,
+            'media_hosts': flask.current_app.config['MEDIA_HOSTS'],
+            'logo_side': LOGO_SIDE,
             'suggested_heads': suggested_heads(),
             'breadcrumbs': breadcrumbs,
             'back_url': breadcrumbs[-1]['href'],

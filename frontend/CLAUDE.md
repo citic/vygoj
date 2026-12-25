@@ -29,11 +29,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   material of each section of a course, by its code, replaced in one statement), the limits of
   login attempts (`LoginAttempt`), the language of the interface, and `require_login()`, which
   sends visitors without session who open a page of a course to the login.
+- `src/pictures.py`: the pictures that browsers send, for the avatars and the logos of the academic
+  units: `open_picture()` bounds each one before it decodes it, and `encode_picture()` writes it
+  again in AVIF, so never store the bytes that a browser sent.
 - `src/avatars.py`: the avatars of the users, the photo that each one chooses in their preferences
   (`UserForm` of `users.py`, `static/js/user/avatar-editor.js`), in AVIF, in two sizes, in the
-  `avatar` folder of the user: `make_avatar()` bounds the picture before it decodes it, and
-  always encodes it again, so never store the bytes that a browser sent. The `avatar_guid` column
-  of `users`, a new one for each photo, names its files and its URL (`avatar_url()`, also a
+  `avatar` folder of the user (`make_avatar()`). The `avatar_guid` column of `users`, a new one
+  for each photo, names its files and its URL (`avatar_url()`, also a
   global of the templates); `User.set_avatar()` replaces it, and its caller deletes the old files
   after the commit. Only logged users get them (`User.get_avatar()`). Show them with the `avatar`
   macro of `macros.html` (see "Avatars" in `design/readme.adoc`).
@@ -43,7 +45,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     without empty values, the order of its entries with dates (`entry_order()`), and its public
     link (`public_guid`), with what its page shows (`SHOWN_COLUMNS`, `public_content()`).
   - `resume_form.py`: `ResumeForm`, its form, with a row per item of its lists, their limits and
-    checks (plain text, `is_website()` for the links), and `LinkForm`, the one of the link.
+    checks (plain text, `check_website()` of `forms.py` for the links), and `LinkForm`, the one of
+    the link.
   - `course_records.py`: the courses that VygOJ adds to a résumé, never stored in it: the ones
     that the user took (`courses_taken()`, with the grade only of the sections that ended), the
     ones that they taught (`courses_taught()`, only the sections with students), and the sections
@@ -609,7 +612,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     with the `info` event of the activity log.
 - `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
-  `strip()` and `none_if_empty()` are filters of their fields.
+  `strip()`, `none_if_empty()`, `clean_line()`, and `clean_text()` are filters of their fields, and
+  `check_website()` the validator of the addresses of websites (`is_website()`, only https).
 - `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements and pages) with
   `nh3` (allow lists of tags, attributes, CSS properties, and URL schemes; only images, videos, and
   audio of the content folder and of `MEDIA_HOSTS`). It rewrites relative URLs to the files route of
@@ -657,12 +661,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/units/`: package with the academic units (imported as `units.academic_unit`...), see
   "Academic units" in `design/readme.adoc`.
   - `academic_unit.py`: `AcademicUnit` (`academic_units` table: name, acronym, the unit that
-    contains it, `parent_id`, none for an institution, and the user who heads it, `head_id`), the
+    contains it, `parent_id`, none for an institution, the user who heads it, `head_id`, its
+    website, and its logo), the
     trees of the institutions in order (`unit_trees()`), at most `MAX_LEVELS` levels and
     `MAX_UNITS` units each, `lock_units()`, which every request that changes the units or the
     staff role calls first, and `update_staff()`, which gives the staff role to the
     users who head a unit and takes it from the others: never set that role anywhere else.
-  - `unit_controller.py`: `UnitForm` and `UnitController`, the pages of administrators with the
+  - `unit_logo.py`: the logo of a unit, the address of an image in a server of `MEDIA_HOSTS`
+    (`logo_url`) or a picture sent with its form (`logo_guid`, in `DATA_FOLDER/unit/<id>/`):
+    `logo_src()` gives the URL of any of them, checked again, and `logo_unit()` the unit whose logo
+    represents another one, both globals of the templates: show them with the macros of
+    `templates/unit_macros.html` (see "Logos of the units" in `design/readme.adoc`).
+  - `unit_form.py`: `UnitForm`, the form of a unit, with the checks of its fields.
+  - `unit_controller.py`: `UnitController`, the pages of administrators with the
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
     one and the form of its calendar (`templates/institution.html`), and the form of a unit
     (`templates/academic_unit.html`), logged as `academic_unit`.

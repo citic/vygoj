@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% import 'unit_macros.html' as unit_macros with context %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/admin.css">
 {%- endblock %}
@@ -19,7 +20,7 @@
           <tbody>
 {%-   for row in it.institutions %}
             <tr class="institution">
-              <th scope="row" class="name"><a href="{{ url_for('get_institution', unit_id=row.unit.id) }}">{{ row.unit.full_name() }}</a></th>
+              <th scope="row" class="name">{{ unit_macros.unit_name(row.unit, url_for('get_institution', unit_id=row.unit.id)) }}</th>
               <td class="head">{{ row.unit.head.fullname if row.unit.head else '' }}</td>
               <td class="units">{{ row.units }}</td>
               <td class="section_count">{{ row.sections }}</td>

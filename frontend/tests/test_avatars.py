@@ -13,9 +13,8 @@ import conftest
 import support
 from test_courses import section_progress
 from test_users import db_user, preferences
-import avatars
-from avatars import (AVATAR_SIZES, MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, PictureError, avatar_path,
-    make_avatar)
+from avatars import AVATAR_SIZES, avatar_path, make_avatar
+from pictures import MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, PICTURE_MAX_AGE, PictureError
 
 def picture(file_format: str = 'JPEG', size: tuple = (300, 200), color='red', mode: str = 'RGB',
         **options) -> bytes:
@@ -194,7 +193,7 @@ def test_photo_that_cannot_be_written(client, student, data_folder, monkeypatch)
     def fail(*_args):
         raise OSError('No space left on device')
     with monkeypatch.context() as patch:
-        patch.setattr(avatars, 'open', fail, raising=False)
+        patch.setattr('avatars.open', fail, raising=False)
         response = choose(client, student, fullname='Ann Li', password=student.password,
             new_password='a new password', confirm_password='a new password')
     assert response.status_code == 200 and 'could not be saved' in response.text
@@ -216,7 +215,7 @@ def test_who_gets_an_avatar(client, student, make_user):
     response = client.get(url)
     assert response.status_code == 200 and response.mimetype == 'image/avif'
     assert response.cache_control.private and not response.cache_control.public
-    assert response.cache_control.max_age == avatars.AVATAR_MAX_AGE
+    assert response.cache_control.max_age == PICTURE_MAX_AGE
     client.logout()
     assert client.get(url).status_code == 404
 

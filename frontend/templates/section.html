@@ -182,7 +182,7 @@
 {%- if it.header_course %}
 {%- set students = it.progress.students if it.progress else 0 %}
 {%- set choice = headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, professor_view=true) %}
-{%- call headers.course_header(it.header_course, it.average, ngettext('Average of %(num)d student', 'Average of %(num)d students', students), _('Average of the grades of the students of the section, without the ones who have attempted nothing'), choice) %}
+{%- call headers.course_header(it.header_course, it.average, ngettext('Average of %(num)d student', 'Average of %(num)d students', students), _('Average of the grades of the students of the section, without the ones who have attempted nothing'), choice, it.section.unit) %}
 {%- call headers.course_view(_('Professor view'), it.section.commit, it.section, it.section_code, section_update()) %}
 {{- headers.view_button(url_for('get_course', name=it.course.name, section=it.section.id), _('Switch to the student view'), 'person') }}
 {%- endcall %}

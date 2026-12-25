@@ -1649,6 +1649,15 @@
     content: ":";
   }
 
+  /* The logo of the unit that offers the section, over its name */
+  & .academic_unit .unit_logo {
+    --logo-width: 12rem;
+    --logo-height: 3rem;
+
+    display: block;
+    margin-bottom: 0.25rem;
+  }
+
   /* Grade of the course: its title above a big percentage, and the grades of its components
      with their weights below it */
   & .total {

@@ -12,9 +12,9 @@ import support
 from test_avatars import choose
 from courses.course_section import CourseSection
 from db import db
+from forms import clean_line, clean_text, is_website
 from resumes.resume import Resume, changed_fields, entry_order
-from resumes.resume_form import (MAX_CONTACTS, MAX_ENTRIES, MAX_LINE_LENGTH, MAX_TEXT_LENGTH,
-    clean_line, clean_text, is_website)
+from resumes.resume_form import MAX_CONTACTS, MAX_ENTRIES, MAX_LINE_LENGTH, MAX_TEXT_LENGTH
 from users import Progress, User
 
 app = conftest.app

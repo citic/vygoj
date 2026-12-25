@@ -3,8 +3,6 @@ Its lists have a row per item, which static/js/user/resume-form.js adds and remo
 without any value are ignored. Everything is plain text, which the pages escape, and the websites
 are https:// addresses """
 import re
-import unicodedata
-import urllib.parse
 
 import flask_wtf
 import wtforms
@@ -12,7 +10,7 @@ from babel.dates import get_month_names
 from flask_babel import get_locale, gettext, lazy_gettext, ngettext
 from wtforms import validators
 
-from forms import choices
+from forms import check_website, choices, clean_line, clean_text
 from resumes.resume import FIELDS, SHOWN_COLUMNS, entry_order
 
 # Most rows of each list, so a résumé does not take the disk nor the time of the server
@@ -29,38 +27,6 @@ MIN_YEAR, MAX_YEAR = 1900, 2100
 # A phone number as people write it, with its extension, e.g. +506 2511-0000 ext. 8000
 PHONE_PATTERN = r'[+(]?[0-9][0-9 ().\-/]{2,}( *(ext\.?|x|#) *[0-9]{1,6})?\Z'
 EMAIL_PATTERN = r'[^@\s]+@[^@\s]+\.[^@\s]+\Z'
-# The name of the host of a website, with a dot at least, also in other alphabets. Its last part
-# starts with a letter, so it is not an address of the network
-HOST_PATTERN = re.compile(r'([^\W_]([\w-]*\w)?\.)+[^\W\d_]([\w-]*\w)?')
-
-def clean_line(text: str | None) -> str:
-    """ Return the text in a line, without the spaces at its ends nor control characters (e.g. the
-    null one, which the database does not store), a filter of the fields """
-    return ' '.join(clean_text(text).split())
-
-def clean_text(text: str | None) -> str:
-    """ Return the text of several lines without the spaces at its ends nor other control
-    characters, and with the ends of line of the server, a filter of the fields """
-    text = (text or '').replace('\r\n', '\n').replace('\r', '\n').replace('\t', ' ')
-    return ''.join(char for char in text
-        if char == '\n' or unicodedata.category(char) != 'Cc').strip()
-
-def is_website(url: str) -> bool:
-    """ True if the text is an https:// address that other people may open: of a host with a name,
-    without a user, a port, spaces, nor backslashes, which browsers read as other addresses """
-    if not url.startswith('https://') or re.search(r'[\s\\<>"]', url):
-        return False
-    try:
-        parts = urllib.parse.urlsplit(url)
-        host = parts.hostname or ''
-    except ValueError:
-        return False
-    return parts.netloc.lower() == host and bool(HOST_PATTERN.fullmatch(host))
-
-def check_website(_form, field):
-    """ Validator of a field that only takes the address of a website (is_website()) """
-    if field.data and not is_website(field.data):
-        raise validators.ValidationError(gettext('Write an address that starts with https://'))
 
 def month_choices() -> list:
     """ Return the options of a month, in the language of the user, without one at first """

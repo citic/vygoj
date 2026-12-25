@@ -95,6 +95,18 @@
     display: none;
   }
 
+  /* The logo of a unit does not make its line higher, and the icon of its website is as high as
+     its name */
+  & .unit_logo {
+    margin-block: -0.25rem;
+    margin-inline-end: 0.5rem;
+  }
+
+  & .website {
+    font-size: 1.125em;
+    vertical-align: middle;
+  }
+
   & .unit {
     --level: 0;
 
@@ -132,6 +144,25 @@
     & .actions {
       white-space: nowrap;
     }
+  }
+}
+
+/* The logo of a unit in its form, larger than in the other pages, the current one or the chosen one
+   in a canvas (logo-field.js) */
+.academic_unit .logo {
+  & .unit_logo {
+    --logo-width: 16rem;
+    --logo-height: 8rem;
+
+    border: 1px solid var(--card-border);
+  }
+
+  & .preview:not(:has(> :not([hidden]))) {
+    display: none;
+  }
+
+  & label.remove {
+    margin-top: 0.25rem;
   }
 }
 

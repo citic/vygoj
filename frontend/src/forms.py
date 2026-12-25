@@ -1,5 +1,15 @@
 """ Helpers of the forms of the frontend (WTForms) """
+import re
+import unicodedata
+import urllib.parse
+
 import wtforms
+from flask_babel import gettext
+from wtforms import validators
+
+# The name of the host of a website, with a dot at least, also in other alphabets. Its last part
+# starts with a letter, so it is not an address of the network
+HOST_PATTERN = re.compile(r'([^\W_]([\w-]*\w)?\.)+[^\W\d_]([\w-]*\w)?')
 
 def choices(options) -> list:
     """ Return the options of a SelectField, RadioField, or SelectMultipleField from tuples of
@@ -15,3 +25,32 @@ def strip(text: str | None) -> str | None:
 def none_if_empty(text: str | None) -> str | None:
     """ Return the text, or None for an empty one, a filter of optional names """
     return text or None
+
+def clean_line(text: str | None) -> str:
+    """ Return the text in a line, without the spaces at its ends nor control characters (e.g. the
+    null one, which the database does not store), a filter of the fields """
+    return ' '.join(clean_text(text).split())
+
+def clean_text(text: str | None) -> str:
+    """ Return the text of several lines without the spaces at its ends nor other control
+    characters, and with the ends of line of the server, a filter of the fields """
+    text = (text or '').replace('\r\n', '\n').replace('\r', '\n').replace('\t', ' ')
+    return ''.join(char for char in text
+        if char == '\n' or unicodedata.category(char) != 'Cc').strip()
+
+def is_website(url: str) -> bool:
+    """ True if the text is an https:// address that other people may open: of a host with a name,
+    without a user, a port, spaces, nor backslashes, which browsers read as other addresses """
+    if not url.startswith('https://') or re.search(r'[\s\\<>"]', url):
+        return False
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname or ''
+    except ValueError:
+        return False
+    return parts.netloc.lower() == host and bool(HOST_PATTERN.fullmatch(host))
+
+def check_website(_form, field):
+    """ Validator of a field that only takes the address of a website (is_website()) """
+    if field.data and not is_website(field.data):
+        raise validators.ValidationError(gettext('Write an address that starts with https://'))

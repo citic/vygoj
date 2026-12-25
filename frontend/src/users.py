@@ -17,9 +17,9 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from db import db, execute_apart, is_id
 from activity_log import ROLE_LETTERS, log_event
-from avatars import (AVATAR_SIZES, GUID_PATTERN, MAX_PICTURE_BYTES, MAX_PICTURE_SIDE,
-    PictureError, delete_avatar, make_avatar, send_avatar, store_avatar)
+from avatars import AVATAR_SIZES, delete_avatar, make_avatar, send_avatar, store_avatar
 from forms import choices
+from pictures import GUID_PATTERN, MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, PictureError
 from repos.git_repo import GitError
 from repos.student_repo import StudentRepo
 from user_sessions import UserSession

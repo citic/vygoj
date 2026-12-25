@@ -1,4 +1,5 @@
 {% import 'macros.html' as macros %}
+{% import 'unit_macros.html' as unit_macros with context %}
 {% extends 'base.html' %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/admin.css">
@@ -6,7 +7,7 @@
 {%- block main %}
       <main class="academic_unit">
         <h2>{{ it.title }}</h2>
-        <form method="post">
+        <form method="post" enctype="multipart/form-data">
           {{ it.form.hidden_tag() }}
           <fieldset class="unit">
             {{ macros.fieldset_legend(_('Academic unit')) }}
@@ -22,6 +23,24 @@
               <option value="{{ user.username }}">{{ user.fullname }}</option>
 {%- endfor %}
             </datalist>
+            {{ macros.form_field(it.form.website, _('Optional. The address of its website, which starts with https://'), type='url') }}
+          </fieldset>
+          {#- The logo of the unit: a picture sent with the form, or the address of an image in one of
+              the servers of MEDIA_HOSTS. logo-field.js shows the chosen one in the place of the
+              current one, and reduces the pictures that are larger than the server needs #}
+          <fieldset class="logo" data-side="{{ it.logo_side }}">
+            {{ macros.fieldset_legend(_('Logo')) }}
+            <div class="preview">
+              {{ unit_macros.unit_logo(it.unit, _('Current logo')) }}
+              <canvas class="unit_logo" role="img" aria-label="{{ _('Chosen logo') }}" hidden></canvas>
+            </div>
+            {{ macros.form_field(it.form.logo, _('Optional. JPEG, PNG, WebP, or AVIF, shown whole in a rectangle. Without a logo, the pages show the one of the nearest unit that contains it.'), accept='image/jpeg,image/png,image/webp,image/avif') }}
+{%- if it.media_hosts or it.form.logo_url.data %}
+            {{ macros.form_field(it.form.logo_url, _('Instead of a picture: the address of an image, which starts with https://, in one of these servers: %(hosts)s', hosts=it.media_hosts|join(', ')), type='url') }}
+{%- endif %}
+{%- if it.unit.logo_guid %}
+            <label class="remove">{{ it.form.remove_logo() }} {{ it.form.remove_logo.label.text }}</label>
+{%- endif %}
           </fieldset>
           <p class="actions">
             {{ it.form.save(class="button confirm") }}
@@ -29,4 +48,8 @@
           </p>
         </form>
       </main>
+{%- endblock %}
+{%- block scripts %}
+  {{ super() }}
+    <script src="/js/admin/unit-form.js" type="module" async></script>
 {%- endblock %}

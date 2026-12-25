@@ -175,13 +175,13 @@ MAX_LOADED_MATERIALS_SIZE = 256 * 1024 * 1024
 # is not served, and the memory of a worker grows up to this value for each of those requests that
 # it answers at once (THREADS in the Makefile). It must be an integer greater than 0
 MAX_MEDIA_FILE_SIZE = 16 * 1024 * 1024
-# Media servers whose images, videos, and audio the statements and pages of courses may show, e.g.
-# the ones of the institution: names of hosts, without https:// nor port, such as
-# 'media.example.edu', or '*.example.edu' for all the hosts under a domain (not example.edu
-# itself). Only https in its default port is allowed. The browsers of students get the files from
-# those servers, which know the addresses of the students, so name only servers that you trust, and
-# never a domain where anybody may publish, e.g. '*.github.io'. Empty, courses may only show the
-# files of their repos
+# Media servers whose images, videos, and audio the statements and pages of courses may show, and
+# where the logos of the academic units may be, e.g. the ones of the institution: names of hosts,
+# without https:// nor port, such as 'media.example.edu', or '*.example.edu' for all the hosts under
+# a domain (not example.edu itself). Only https in its default port is allowed. The browsers of
+# students get the files from those servers, which know the addresses of the students, so name only
+# servers that you trust, and never a domain where anybody may publish, e.g. '*.github.io'. Empty,
+# courses may only show the files of their repos, and logos are only pictures that somebody sent
 MEDIA_HOSTS = []
 # Secret key that signs the session cookies and the CSRF tokens. Anyone who knows it can log in as
 # any user, so it must be set in config.py: the frontend refuses to start without it or with fewer

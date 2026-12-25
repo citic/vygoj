@@ -173,6 +173,12 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of Exercises are the materials that Return to the course scrolls to), with `selectPanel()` of
   `<tab-control>`, as `section-page.js` does, and shows the dates of the tasks of Others in the time
   zone of the browser.
+- `js/picture-file.js`: `PictureFile`, the picture that the user chooses in a file field, read and
+  checked, and `canvasFile()`, the one that a canvas shows as a file, for the photo of an avatar and
+  the logo of a unit.
+- `js/admin/unit-form.js`: the form of an academic unit, with `LogoField` (`logo-field.js`), its
+  logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address
+  that the user writes, shown before the form is sent.
 - `js/user/avatar-editor.js`: `AvatarEditor`, the photo of the user in their preferences
   (`user.html`): it shows the chosen file in a canvas, where the user drags it, moves it with the
   arrow keys, and zooms it, and puts that square, reduced, in the place of the file when the form

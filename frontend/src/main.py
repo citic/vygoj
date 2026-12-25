@@ -47,6 +47,7 @@ from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, User, UserFo
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
 from units.calendar_controller import CalendarController
 from units.unit_controller import UnitController
+from units.unit_logo import logo_src, logo_unit, send_logo
 from user_sessions import SessionController, activity_interval
 from user_sessions import check_config as check_session_config
 from db import db
@@ -78,6 +79,8 @@ app.jinja_env.globals.update(grade_level=grade_level)
 app.jinja_env.globals.update(storage_owner=storage_owner, activity_interval=activity_interval)
 # The header, and the pages with students or users, show their avatars (avatars.py)
 app.jinja_env.globals.update(avatar_url=avatar_url)
+# The pages with academic units show their logos (units/unit_logo.py)
+app.jinja_env.globals.update(logo_src=logo_src, logo_unit=logo_unit)
 
 # The footer of every page shows the version of the frontend (e.g. '0.2.0') and its commit (e.g.
 # 'ce271b1 2026-11-23'), which the make rules that run the server set (APP_VERSION and APP_COMMIT
@@ -576,6 +579,12 @@ def get_public_photo(public_guid):
 def get_avatar(avatar_guid, size):
     """ Browser asked for the avatar of a user, large or small. Only logged users get it """
     return User.get_avatar(avatar_guid, size)
+
+@app.route('/unit/logo/<logo_guid>.avif')
+def get_unit_logo(logo_guid):
+    """ Browser asked for the logo of an academic unit that somebody sent. Only logged users get
+    it """
+    return send_logo(logo_guid)
 
 @app.route('/user/session/<int:session_id>/end', methods=['POST'])
 def end_user_session(session_id):

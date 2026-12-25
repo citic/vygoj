@@ -150,6 +150,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_academic_units.py`
 | The institutions and their academic units: the lists and the tree, the forms that add, change, move, and delete units, with their errors and limits, the heads and the staff role that they get and lose, the events of the log, and the unit that offers a section.
 
+| `test_unit_logos.py`
+| The websites and the logos of the academic units: the pictures that the server encodes again, whole and transparent, and the ones that it refuses, the addresses of images in the servers of `MEDIA_HOSTS`, the form that sets, replaces, and removes them without files left behind, who gets them, and the header of a course, with the nearest logo.
+
 | `test_institution_calendar.py`
 | The calendar of an institution (#91): its form with the errors of its breaks, the confirmation with the dates that change in the sections, the closed contents that would open again, the sections that are compared, and a section that has lessons in a break.
 
