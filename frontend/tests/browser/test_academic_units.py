@@ -41,16 +41,44 @@ def test_institution_and_its_units(page: Page, admin, make_user):
     page.fill('#head', 'ana')
     page.click('#save')
     expect(rows.nth(2).locator('.head')).to_have_text('Ana Mora')
-    # A unit with units inside it is not deleted, and its button tells why
-    expect(rows.nth(1).locator('button.danger')).to_be_disabled()
-    expect(rows.nth(1).locator('button.danger')).to_have_attribute('title',
-        'It has units inside it')
-    page.once('dialog', lambda dialog: dialog.dismiss())
-    rows.nth(2).locator('button.danger').click()
+    # A unit is deleted with the ones inside it, after a confirmation that tells how many they are
+    questions = []
+    def answer(dialog):
+        questions.append(dialog.message)
+        if len(questions) == 1:
+            dialog.dismiss()
+        else:
+            dialog.accept()
+    page.on('dialog', answer)
+    rows.nth(1).locator('button.danger').click()
     expect(rows).to_have_count(3)
-    page.once('dialog', lambda dialog: dialog.accept())
     rows.nth(2).locator('button.danger').click()
     expect(rows).to_have_count(2)
+    rows.nth(1).locator('button.danger').click()
+    expect(rows).to_have_count(1)
+    assert questions == ['Delete Facultad de Ingeniería and the unit inside it?',
+        'Delete Escuela de Computación?', 'Delete Facultad de Ingeniería?']
+
+def test_import_units(page: Page, admin):
+    """ The administrator imports the units of an outline in the page of an institution, after
+    seeing the tree that it leaves, whose indentation the form keeps """
+    support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    log_in(page, admin)
+    page.goto('/admin/institutions/1')
+    page.click('.import_units summary')
+    button = page.locator('.import_units button[type="submit"]')
+    expect(button).to_be_disabled()
+    page.set_input_files('#units_file', { 'name': 'units.txt', 'mimeType': 'text/plain',
+        'buffer': 'Docencia (VD)\n  Ingeniería (FI)\n    Eléctrica: EIE\n'.encode() })
+    button.click()
+    rows = page.locator('#units tbody tr')
+    expect(rows).to_have_count(4)
+    expect(page.locator('#units [data-state="new"]')).to_have_count(3)
+    page.click('.unit_import button.confirm')
+    page.wait_for_url('**/admin/institutions/1')
+    expect(rows).to_have_count(4)
+    assert rows.evaluate_all('rows => rows.map((row) => row.dataset.level)') == [
+        '0', '1', '2', '3']
 
 def test_tree_at_phone_width(page: Page, admin, professor, course_repo):
     """ The deepest tree fits the width of a phone, without a horizontal scroll bar, and so does
@@ -71,6 +99,25 @@ def test_tree_at_phone_width(page: Page, admin, professor, course_repo):
         page.wait_for_load_state('networkidle')
         width = page.evaluate('document.documentElement.scrollWidth')
         assert width <= 375, f'{url} is {width} pixels wide'
+
+def test_import_at_phone_width(page: Page, admin):
+    """ The units of a file and its errors fit the width of a phone too """
+    support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    page.set_viewport_size({ 'width': 375, 'height': 800 })
+    log_in(page, admin)
+    page.goto('/admin/institutions/1')
+    page.click('.import_units summary')
+    outline = '\n'.join(f'{" " * level}Unidad académica del nivel {level}'
+        for level in range(1, 10))
+    page.set_input_files('#units_file', { 'name': 'units.txt', 'mimeType': 'text/plain',
+        'buffer': outline.encode() })
+    for _ in range(2):
+        page.wait_for_load_state('networkidle')
+        assert page.evaluate('document.documentElement.scrollWidth') <= 375
+        if page.url.endswith('/1'):
+            page.click('.import_units button[type="submit"]')
+            page.wait_for_url('**/import')
+    expect(page.locator('.unit_import [data-result="rejected"]')).to_have_count(2)
 
 def test_section_form_remembers_the_unit(page: Page, professor, course_repo):
     """ A new section starts with the unit of the last one offered in the browser """

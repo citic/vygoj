@@ -46,6 +46,7 @@ from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, User, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
 from units.calendar_controller import CalendarController
+from units.import_controller import ImportController
 from units.unit_controller import UnitController
 from units.unit_logo import logo_src, logo_unit, send_logo
 from user_sessions import SessionController, activity_interval
@@ -690,6 +691,16 @@ def get_institutions():
 def add_institution():
     """ Administrator asked for the form of a new institution, or sent it """
     return UnitController.add_unit()
+
+@app.route('/admin/institutions/import', methods=['POST'])
+def import_institutions():
+    """ Administrator sent a file with institutions and their units, or confirmed it """
+    return ImportController.import_units()
+
+@app.route('/admin/institutions/<int:unit_id>/import', methods=['POST'])
+def import_units(unit_id):
+    """ Administrator sent a file with the units of an institution, or confirmed it """
+    return ImportController.import_units(unit_id)
 
 @app.route('/admin/institutions/<int:unit_id>')
 def get_institution(unit_id):

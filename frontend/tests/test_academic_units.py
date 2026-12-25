@@ -166,10 +166,11 @@ def test_units_of_an_institution_are_bounded(manager, units, monkeypatch):
     assert response.status_code == 200 and 'at most 7 units' in response.text
 
 def test_delete_units(manager, units, course_repo, log_events):
-    """ A unit is deleted only without units inside it nor sections, and an institution too """
+    """ A unit is deleted with the ones inside it, and an institution too, but not if one of them
+    offers sections """
     assert course_repo
     support.add_section(app, unit_id=units['EF'])
-    for unit in ('FI', 'EF', 'UCR'):
+    for unit in ('FC', 'EF', 'UCR'):
         manager.post(f'/admin/units/{units[unit]}/delete')
         assert 'was not deleted' in manager.flashes()[-1][1]
     assert len(tree()) == 7
@@ -178,8 +179,12 @@ def test_delete_units(manager, units, course_repo, log_events):
     response = manager.post(f'/admin/units/{units["UNA"]}/delete')
     assert response.headers['Location'] == '/admin/institutions'
     assert tree() == ['UCR', ' FC', '  EF', ' FI', '  ECCI']
+    manager.post(f'/admin/units/{units["FI"]}/delete')
+    assert manager.flashes()[-1][1] == 'Facultad de Ingeniería (FI) and the unit inside it deleted.'
+    assert tree() == ['UCR', ' FC', '  EF']
     assert [(event['data']['action'], event['data']['acronym'])
-        for event in log_events('academic_unit')] == [('delete', 'EIE'), ('delete', 'UNA')]
+        for event in log_events('academic_unit')] == [('delete', 'EIE'), ('delete', 'UNA'),
+        ('delete', 'FI'), ('delete', 'ECCI')]
 
 @pytest.mark.usefixtures('database')
 def test_changes_wait_for_each_other(units):
@@ -293,6 +298,18 @@ def test_heads_keep_their_unit_in_other_changes(manager, units, make_user):
     assert 'value="ana"' in page.replace('value=ana', 'value="ana"')
     suggested = page.partition('<datalist')[2].partition('</datalist>')[0]
     assert 'ana' in suggested and 'bob' not in suggested and 'carl' not in suggested
+
+def test_heads_of_deleted_units(manager, units, make_user):
+    """ The heads of the units that are deleted with the one that contains them leave the staff,
+    but the ones who head another unit """
+    ana, bob = make_user('ana', roles=('professor',)), make_user('bob')
+    faculty = support.add_unit(app, 'Letras', units['UCR'], head=ana)
+    support.add_unit(app, 'Filología', faculty, head=bob)
+    support.add_unit(app, 'Filosofía', units['UNA'], head=ana)
+    page = html.unescape(manager.get(f'/admin/institutions/{units["UCR"]}').text)
+    assert 'Delete Letras and the unit inside it?' in page
+    manager.post(f'/admin/units/{faculty}/delete')
+    assert roles(ana) == ['professor', 'staff'] and roles(bob) == ['student']
 
 def test_deleted_heads(manager, units, make_user):
     """ A unit stays without head when an administrator deletes its user """

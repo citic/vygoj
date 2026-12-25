@@ -639,9 +639,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   finds, links, or creates the user, also the ones invited to a section if the provider does not
   create users, and accepts their invitations), and `SsoAdminController` (provider forms).
 - `src/table_file.py`: `read_table_file()`, the text of a CSV or TSV file that a user sends,
-  bounded, shared by the import of users (`admin.py`) and the lists of students. Show the field of
-  such a file and what happened with each row with the `table_file` and `table_report` macros of
-  `macros.html`.
+  bounded, shared by the import of users (`admin.py`), the one of academic units, and the lists of
+  students. Show the field of such a file and what happened with each row with the `table_file` and
+  `table_report` macros of `macros.html`.
 - `src/admin.py`: `UserAdminController`, the users page of administrators (`/admin/users`): the
   disk that each user takes (`DISK_SIZE`, the stored sizes of their student repo and professor
   repos, sortable, and `DiskUsage`, its percent and color step from the limit of their role), edit
@@ -677,6 +677,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
     one and the form of its calendar (`templates/institution.html`), and the form of a unit
     (`templates/academic_unit.html`), logged as `academic_unit`.
+  - `unit_file.py`: `read_units()`, the units of the file that an administrator imports, an outline
+    by indentation or a table with the parent of each unit, as `UnitEntry`; `unit_import.py`:
+    `UnitImport`, those units compared with the ones of the database, which an import never
+    changes, with their errors; `import_controller.py`: `ImportController`, which shows them first
+    (`templates/unit_import.html`) and stores them when the administrator confirms (see "Import of
+    units" in `design/readme.adoc`).
   - `institution_calendar.py`: `InstitutionCalendar`, the days without lessons of an institution,
     which its units share: Holy Week (`skips_holy_week` of `academic_units`) and its breaks,
     `LessonBreak` (`lesson_breaks` table: name, first and last days, and whether it repeats every

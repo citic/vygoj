@@ -28,7 +28,7 @@ document.addEventListener('submit', (event) => {
   }
 });
 
-const usersFile = document.getElementById('users_file');
-if (usersFile) {
-  setupTableFile(usersFile);
-}
+// The files with the users or the academic units to import
+document.querySelectorAll('.table_file input[type="file"]').forEach((input) => {
+  setupTableFile(input);
+});

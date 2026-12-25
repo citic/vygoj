@@ -43,8 +43,8 @@ class AcademicUnit(db.Model):
             name='academic_units_logo_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
-    # The unit that contains this one, or None for an institution. A unit with units inside it is
-    # not deleted
+    # The unit that contains this one, or None for an institution. A unit is deleted with the ones
+    # inside it
     parent_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), index=True)
     # Its name, unique in its parent (or among the institutions) without regard to case
     name = db.Column(db.String(MAX_NAME_LENGTH), nullable=False)

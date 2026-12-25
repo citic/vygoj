@@ -291,6 +291,18 @@ msgstr[0] "%(num)d estudiante"
 msgstr[1] "%(num)d estudiantes"
 
 #, python-format
+msgid "%(num)d unit imported."
+msgid_plural "%(num)d units imported."
+msgstr[0] "%(num)d unidad importada."
+msgstr[1] "%(num)d unidades importadas."
+
+#, python-format
+msgid "%(num)d unit is new. The ones that exist do not change."
+msgid_plural "%(num)d units are new. The ones that exist do not change."
+msgstr[0] "%(num)d unidad es nueva. Las que ya existen no cambian."
+msgstr[1] "%(num)d unidades son nuevas. Las que ya existen no cambian."
+
+#, python-format
 msgid "%(num)d week"
 msgid_plural "%(num)d weeks"
 msgstr[0] "%(num)d semana"
@@ -365,16 +377,24 @@ msgid "%(time)s left"
 msgstr "Quedan %(time)s"
 
 #, python-format
+msgid "%(unit)s and the unit inside it deleted."
+msgid_plural "%(unit)s and the %(num)d units inside it deleted."
+msgstr[0] "%(unit)s y la unidad dentro de ella eliminadas."
+msgstr[1] "%(unit)s y las %(num)d unidades dentro de ella eliminadas."
+
+#, python-format
 msgid "%(unit)s deleted."
 msgstr "%(unit)s se eliminó."
 
 #, python-format
-msgid "%(unit)s has units inside it or offers sections, so it was not deleted."
-msgstr "%(unit)s tiene unidades dentro u ofrece grupos, por lo que no se eliminó."
-
-#, python-format
 msgid "%(unit)s saved."
 msgstr "%(unit)s se guardó."
+
+#, python-format
+msgid "%(unit)s, or a unit inside it, offers sections, so it was not deleted."
+msgstr ""
+"%(unit)s, o una unidad dentro de ella, ofrece grupos, por lo que no se "
+"eliminó."
 
 msgid "(hidden test case)"
 msgstr "(caso de prueba oculto)"
@@ -469,6 +489,20 @@ msgstr "Un grupo tiene como máximo %(count)d asistentes."
 msgid "A section number is repeated."
 msgstr "Un número de grupo está repetido."
 
+msgid ""
+"A text with a unit per line, whose indentation tells the unit that "
+"contains it, and its acronym at the end, in parentheses or after a colon."
+" Or a CSV or TSV file with a row per unit and the columns name and "
+"parent, the acronym or name of the unit that contains it, and optionally "
+"acronym, website, and logo, the address of an image."
+msgstr ""
+"Un texto con una unidad por línea, cuya indentación indica la unidad que "
+"la contiene, y sus siglas al final, entre paréntesis o después de dos "
+"puntos. O un archivo CSV o TSV con una fila por unidad y las columnas "
+"name (nombre) y parent (las siglas o el nombre de la unidad que la "
+"contiene), y opcionalmente acronym (siglas), website (sitio web) y logo "
+"(la dirección de una imagen)."
+
 #, python-format
 msgid ""
 "A trusted computer stays logged in until you log out, also after closing "
@@ -480,6 +514,9 @@ msgstr ""
 "salga, también después de cerrar el navegador, o hasta %(days)d días sin "
 "uso. No confíe en una computadora compartida, p. ej. en un laboratorio: "
 "ahí, la sesión se cierra después de %(minutes)d minutos sin actividad."
+
+msgid "A unit inside it offers sections"
+msgstr "Una unidad dentro de ella ofrece grupos"
 
 msgid "Academic record"
 msgstr "Registro académico"
@@ -1235,6 +1272,12 @@ msgid "Delete %(unit)s"
 msgstr "Eliminar %(unit)s"
 
 #, python-format
+msgid "Delete %(unit)s and the unit inside it?"
+msgid_plural "Delete %(unit)s and the %(num)d units inside it?"
+msgstr[0] "¿Eliminar %(unit)s y la unidad dentro de ella?"
+msgstr[1] "¿Eliminar %(unit)s y las %(num)d unidades dentro de ella?"
+
+#, python-format
 msgid "Delete %(unit)s?"
 msgstr "¿Eliminar %(unit)s?"
 
@@ -1503,8 +1546,16 @@ msgstr "Error"
 msgid "Errors"
 msgstr "Errores"
 
+msgid "Errors of the file"
+msgstr "Errores del archivo"
+
 msgid "Estimate the end and archive dates"
 msgstr "Estimar las fechas de finalización y archivado"
+
+msgid "Every unit of the file already exists, so there is nothing to import."
+msgstr ""
+"Todas las unidades del archivo ya existen, por lo que no hay nada que "
+"importar."
 
 msgid "Every year"
 msgstr "Cada año"
@@ -1540,6 +1591,9 @@ msgstr "Los campos marcados con * son obligatorios."
 
 msgid "File"
 msgstr "Archivo"
+
+msgid "File of units"
+msgstr "Archivo de unidades"
 
 msgid "Files of this window"
 msgstr "Archivos de esta ventana"
@@ -1719,8 +1773,18 @@ msgstr "Confío en esta computadora (es mi dispositivo personal)"
 msgid "Import"
 msgstr "Importar"
 
+msgid "Import institutions"
+msgstr "Importar instituciones"
+
 msgid "Import result"
 msgstr "Resultado de la importación"
+
+msgid "Import units"
+msgstr "Importar unidades"
+
+#, python-format
+msgid "Import units of %(unit)s"
+msgstr "Importar unidades de %(unit)s"
 
 msgid "Import users"
 msgstr "Importar usuarios"
@@ -1908,9 +1972,6 @@ msgstr ""
 
 msgid "It has not opened yet."
 msgstr "Todavía no ha abierto."
-
-msgid "It has units inside it"
-msgstr "Tiene unidades dentro"
 
 msgid "It offers sections"
 msgstr "Ofrece grupos"
@@ -2133,6 +2194,9 @@ msgstr "Nombre de la escala"
 msgid "Name of the scheme"
 msgstr "Nombre del esquema"
 
+msgid "New"
+msgstr "Nueva"
+
 msgid "New SSO provider"
 msgstr "Nuevo proveedor de SSO"
 
@@ -2315,6 +2379,13 @@ msgstr "Nada del contenido coincide con la búsqueda."
 
 msgid "Nothing matches the filter."
 msgstr "Nada coincide con el filtro."
+
+msgid ""
+"Nothing was imported, because the file has errors. Correct them and "
+"import it again."
+msgstr ""
+"No se importó nada, porque el archivo tiene errores. Corríjalos e "
+"impórtelo de nuevo."
 
 msgid "Number of assessment tasks"
 msgstr "Número de actividades evaluativas"
@@ -2889,6 +2960,9 @@ msgstr "Resultados de la encuesta anónima"
 msgid "Results of the survey"
 msgstr "Resultados de la encuesta"
 
+msgid "Return"
+msgstr "Volver"
+
 msgid "Return to the course"
 msgstr "Volver al curso"
 
@@ -2897,6 +2971,9 @@ msgstr "Volver al progreso del grupo"
 
 msgid "Revert to initial code"
 msgstr "Volver al código inicial"
+
+msgid "Review"
+msgstr "Revisar"
 
 msgid "Review first:"
 msgstr "Repasar antes:"
@@ -3263,6 +3340,9 @@ msgstr "Año de inicio"
 msgid "Started"
 msgstr "Inicio"
 
+msgid "State"
+msgstr "Estado"
+
 msgid "Statement on the left"
 msgstr "Enunciado a la izquierda"
 
@@ -3445,6 +3525,9 @@ msgid ""
 msgstr ""
 "Los proveedores en prueba no aparecen en la página de ingreso, pero "
 "cualquiera que conozca su URL de ingreso puede usarlos."
+
+msgid "Text example"
+msgstr "Ejemplo de texto"
 
 msgid "Thank you for your answer."
 msgstr "Gracias por su respuesta."
@@ -4037,6 +4120,13 @@ msgstr ""
 msgid "The file %(name)s is too long: at most %(size)s"
 msgstr "El archivo %(name)s es muy largo: a lo sumo %(size)s"
 
+#, python-format
+msgid "The file has more than %(count)d units."
+msgstr "El archivo tiene más de %(count)d unidades."
+
+msgid "The file has no units."
+msgstr "El archivo no tiene unidades."
+
 msgid "The file is not a valid JPEG, PNG, WebP, or AVIF picture"
 msgstr "El archivo no es una imagen JPEG, PNG, WebP o AVIF válida"
 
@@ -4048,8 +4138,24 @@ msgstr ""
 "El archivo debe ser CSV o TSV en UTF-8 de hasta 1 MiB y %(rows)d "
 "usuarios, con las columnas username y email, y opcionalmente %(columns)s."
 
+#, python-format
+msgid ""
+"The file must be a text, CSV, or TSV file of up to %(size)d kB. Save the "
+"workbooks of a spreadsheet as CSV."
+msgstr ""
+"El archivo debe ser de texto, CSV o TSV, de hasta %(size)d kB. Guarde los"
+" libros de una hoja de cálculo como CSV."
+
 msgid "The first level of a continuous scale starts at 0."
 msgstr "El primer nivel de una escala continua empieza en 0."
+
+#, python-format
+msgid ""
+"The first line of the table must have the names of its columns: name and "
+"parent, and optionally %(columns)s."
+msgstr ""
+"La primera línea de la tabla debe tener los nombres de sus columnas: name"
+" y parent, y opcionalmente %(columns)s."
 
 msgid "The form has a rubric or a scale twice."
 msgstr "El formulario tiene una rúbrica o una escala dos veces."
@@ -4661,6 +4767,11 @@ msgstr "El estudiante no tiene evaluaciones de este concepto en otros cursos."
 msgid "The students of the sections do not see this problem"
 msgstr "Los estudiantes de los grupos no ven este problema"
 
+msgid "The table cannot be read, e.g. because its quotes are not closed."
+msgstr ""
+"La tabla no se puede leer, por ejemplo porque sus comillas no están "
+"cerradas."
+
 #, python-format
 msgid ""
 "The tasks of the component have grades: at least %(counted)d of them must"
@@ -4702,6 +4813,16 @@ msgstr ""
 #, python-format
 msgid "The units of an institution have at most %(levels)d levels."
 msgstr "Las unidades de una institución tienen a lo sumo %(levels)d niveles."
+
+msgid "The units of the first level are institutions."
+msgstr "Las unidades del primer nivel son instituciones."
+
+msgid ""
+"The units of the first level go inside this institution, which may also "
+"be the first unit of the file."
+msgstr ""
+"Las unidades del primer nivel van dentro de esta institución, que también"
+" puede ser la primera unidad del archivo."
 
 msgid ""
 "The users who help you in the section. Their résumé shows it, if they "
@@ -4977,6 +5098,13 @@ msgstr "Tutoría (seguimiento individual)"
 
 msgid "Two months"
 msgstr "Bimestral"
+
+msgid ""
+"Two units of the file have the same name in the same place, so nothing "
+"was imported."
+msgstr ""
+"Dos unidades del archivo tienen el mismo nombre en el mismo lugar, por lo"
+" que no se importó nada."
 
 #, python-format
 msgid "Type a value in %(range)s, or choose its level."
@@ -5758,6 +5886,10 @@ msgstr ""
 "un include tiene solo la ruta de un archivo .json o .yaml del "
 "repositorio, relativa a su raíz"
 
+#, python-format
+msgid "an institution has at most %(count)d units"
+msgstr "una institución tiene a lo sumo %(count)d unidades"
+
 msgid "an integer"
 msgstr "un entero"
 
@@ -5872,8 +6004,17 @@ msgstr "es del grupo %(number)s"
 msgid "is repeated in the list"
 msgstr "está repetido en la lista"
 
+msgid "it has more cells than columns"
+msgstr "tiene más celdas que columnas"
+
 msgid "it has no email"
 msgstr "no tiene correo"
+
+msgid "it has no name"
+msgstr "no tiene nombre"
+
+msgid "it is inside itself"
+msgstr "está dentro de sí misma"
 
 msgid "it is not a file, e.g. it is a symbolic link"
 msgstr "no es un archivo, p. ej. es un enlace simbólico"
@@ -5896,8 +6037,33 @@ msgstr "tardó demasiado"
 msgid "it was interrupted, try again"
 msgstr "se interrumpió, intente de nuevo"
 
+#, python-format
+msgid "its acronym has more than %(count)d characters"
+msgstr "sus siglas tienen más de %(count)d caracteres"
+
+msgid "its indentation is not the one of any unit before it"
+msgstr "su indentación no es la de ninguna unidad anterior"
+
+msgid ""
+"its logo is not the address of an image, which starts with https://, in a"
+" server of MEDIA_HOSTS of config.py"
+msgstr ""
+"su logotipo no es la dirección de una imagen, que inicia con https://, en"
+" un servidor de MEDIA_HOSTS de config.py"
+
+#, python-format
+msgid "its name has more than %(count)d characters"
+msgstr "su nombre tiene más de %(count)d caracteres"
+
+msgid "its website is not an address that starts with https://"
+msgstr "su sitio web no es una dirección que inicia con https://"
+
 msgid "language not enabled"
 msgstr "lenguaje no habilitado"
+
+#, python-format
+msgid "no unit has the name or acronym %(parent)s"
+msgstr "ninguna unidad tiene el nombre o las siglas %(parent)s"
 
 msgid "not assessed in this course"
 msgstr "no se evalúa en este curso"
@@ -5926,6 +6092,14 @@ msgstr[1] "las secciones %(numbers)s"
 msgid "set the origin first"
 msgstr "establezca primero el origen"
 
+#, python-format
+msgid ""
+"several units have the name or acronym %(parent)s: write one that only "
+"its parent has"
+msgstr ""
+"varias unidades tienen el nombre o las siglas %(parent)s: escriba uno que"
+" solo tenga la unidad que la contiene"
+
 msgid "that job is running already"
 msgstr "esa tarea ya se está ejecutando"
 
@@ -5951,6 +6125,9 @@ msgstr "el correo pertenece al usuario %(username)s"
 
 msgid "the email is not valid"
 msgstr "el correo no es válido"
+
+msgid "the file has another unit with this name in the same place"
+msgstr "el archivo tiene otra unidad con este nombre en el mismo lugar"
 
 msgid "the identity of the host of the origin changed"
 msgstr "cambió la identidad del servidor del origen"
@@ -6050,6 +6227,10 @@ msgstr "el servidor está ejecutando otras tareas, intente de nuevo en unos minu
 
 msgid "the server is short of disk space, try again later"
 msgstr "al servidor le falta espacio en disco, intente más tarde"
+
+#, python-format
+msgid "the units of an institution have at most %(levels)d levels"
+msgstr "las unidades de una institución tienen a lo sumo %(levels)d niveles"
 
 msgid "the username or the email is repeated in the file"
 msgstr "el nombre de usuario o el correo se repite en el archivo"
@@ -7093,4 +7274,13 @@ msgstr ""
 
 #~ msgid "Reading the photo"
 #~ msgstr "Leyendo la foto"
+
+#~ msgid "%(unit)s has units inside it or offers sections, so it was not deleted."
+#~ msgstr ""
+#~ "%(unit)s tiene unidades dentro u ofrece"
+#~ " grupos, por lo que no se "
+#~ "eliminó."
+
+#~ msgid "It has units inside it"
+#~ msgstr "Tiene unidades dentro"
 

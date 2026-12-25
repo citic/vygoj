@@ -160,7 +160,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`showTarget()`).
   It is the Concepts tab of the course page, and the base of the table of the professor
   (`section/student-concepts.js`) (see "Assessment of concepts" in `design/readme.adoc`).
-- `js/table-file.js`: `setupTableFile()`, the field of a CSV or TSV file (`table_file` of
+- `js/table-file.js`: `setupTableFile()`, the field of a CSV, TSV, or text file (`table_file` of
   `macros.html`): its fieldset takes a dropped file, and its button is enabled when there is one.
 - `js/admin/`: `admin.js`, the confirmations of the pages of administrators, and
   `institution-calendar.js`, the rows of the breaks of the calendar of an institution.
@@ -278,8 +278,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   links or buttons inside it); `site.css` draws the triangle of the site before the title. The
   course contents use the same triangle (`--arrow-expanded`, `--arrow-collapsed`).
 - `img/`, `icon/`: images and SVG icons. `json/`: static data. `examples/`: files that users
-  download as examples (the users to import in `/admin/users`, and the students of a section). Icons
-  of the interface are glyphs of the Material Symbols font (`<span
+  download as examples (the users to import in `/admin/users`, the academic units, and the students
+  of a section). Icons of the interface are glyphs of the Material Symbols font (`<span
   class="material-symbols-outlined">person</span>`), which `base.html` loads in every page with one
   subset of the icons that the site uses: two subsets in a page would hide the icons of each other,
   so pages do not load their own. Add new icons to its `icon_names`, in alphabetical order. The user

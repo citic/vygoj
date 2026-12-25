@@ -31,5 +31,10 @@
 {%- else %}
         <p class="empty">{{ _('There are no institutions. Add the ones whose professors offer courses.') }}</p>
 {%- endif %}
+{{- unit_macros.import_form(url_for('import_institutions'), _('Import institutions'), _('The units of the first level are institutions.'), 'institutions') }}
       </main>
+{%- endblock %}
+{%- block scripts %}
+  {{ super() }}
+    <script src="/js/admin/admin.js" type="module" async></script>
 {%- endblock %}

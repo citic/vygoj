@@ -466,7 +466,7 @@ Each unit has these actions:
 
 | Add (+) | Adds a unit inside it
 | Edit (pencil) | Changes its name, its acronym, the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
-| Delete (trash can) | Deletes the unit. A unit with units inside it, or that offers sections, cannot be deleted: its button is disabled, and tells why
+| Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections, it cannot be deleted: its button is disabled, and tells why
 |===
 
 The _Head_ of a unit is the person in charge of it, whatever the institution calls the position: director, dean, chair, or coordinator. It is optional, and it is chosen by username or email: the form suggests the professors and the current administrative staff, but any user may head a unit, and the same person may head several ones. Heads get the administrative staff role at once, and lose it when they no longer head any unit. For now, the role gives no other permissions.
@@ -477,6 +477,39 @@ A unit may have a website, an address that starts with `https://`, which its ico
 * _Address of the logo_: the address of an image that is already published, e.g. in the website of the institution. It must be in a server that you name in `MEDIA_HOSTS`, e.g. `'*.ucr.ac.cr'` (<<media_servers>>), and it may be an SVG file too. If its server removes the image, the logo disappears.
 
 The header of a course shows its students and professor the unit that offers their section, with its logo and its website. A unit without logo has the one of the nearest unit that contains it, so the logo of the institution is enough to start.
+
+[[units_import]]
+==== Import the units of a file
+
+Instead of adding the units one by one, write them in a file, and choose it or drop it in _Import units_, below the units of the page of an institution. _Import institutions_, in the _Institutions_ page, does the same with several institutions at once: the units of the first level of the file are institutions. The file is one of these, and the form has an example of each one:
+
+* A text with a unit per line. The indentation, with spaces or tabs, tells the unit that contains each one. The acronym is optional, a word of up to 16 characters at the end of the line, in parentheses or after a colon:
++
+[source,text]
+----
+Vicerrectoría de Docencia (VD)
+    Facultad de Ingeniería (FI)
+        Escuela de Ingeniería Eléctrica (EIE)
+        Escuela de Ingeniería Química: EIQ
+    Facultad de Ciencias (FC)
+----
+
+* A CSV or TSV file, such as the one that a spreadsheet saves, with a row per unit, in any order. Its first line names the columns:
++
+[cols="1,4",options="header"]
+|===
+| Column | Value
+
+| `name` | The name of the unit
+| `parent` | The acronym or the name of the unit that contains it, another one of the file or one that VygOJ already has. Empty for the units of the first level. If several units have that acronym or name, write one that only the right unit has
+| `acronym` | Optional. The acronym of the unit
+| `website` | Optional. The address of its website, which starts with `https://`
+| `logo` | Optional. The address of the image of its logo, in a server of `MEDIA_HOSTS`, which saves you from sending the pictures one by one
+|===
+
+_Review_ shows the units as they will be, with the ones that are _New_ and the ones that _Already exist_, and nothing is stored until you press _Import_. If a unit has an error, the page tells its line and the reason, and nothing is imported: correct the file and choose it again.
+
+The import only adds units. The ones that exist, with the same name in the same place, do not change, so you may import a file again after adding units to it. To replace the units of a wrong import, delete them first: deleting a unit deletes the ones inside it. The heads are not in the file: choose them later, in the form of each unit.
 
 The form of a section lists the units that the administrators added, so add the institutions and the units of your professors before they offer their courses.
 

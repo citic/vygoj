@@ -1,0 +1,8 @@
+Vicerrectoría de Investigación (VI)
+    Instituto de Investigaciones en Salud (INISA)
+Vicerrectoría de Docencia (VD)
+    Facultad de Ingeniería (FI)
+        Escuela de Ingeniería Eléctrica (EIE)
+        Escuela de Ingeniería Química: EIQ
+    Facultad de Ciencias (FC)
+        Escuela de Física

@@ -1,0 +1,12 @@
+name	acronym	parent	website	logo
+Universidad de Ejemplo	UE		https://www.example.edu	
+Vicerrectoría de Investigación	VI	UE		
+Instituto de Investigaciones en Salud	INISA	VI	https://inisa.example.edu	
+Vicerrectoría de Docencia	VD	UE		
+Facultad de Ingeniería	FI	VD	https://fi.example.edu	
+Escuela de Ingeniería Eléctrica	EIE	FI		
+Escuela de Ingeniería Química	EIQ	FI		
+Facultad de Ciencias	FC	VD		
+Escuela de Física		Facultad de Ciencias		
+Instituto Técnico de Ejemplo	ITE			
+Departamento de Computación		ITE		

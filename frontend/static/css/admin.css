@@ -147,6 +147,23 @@
   }
 }
 
+/* The units of a file before they are imported (unit_import.html): the new ones stand out from the
+   ones that exist */
+.unit_import .unit {
+  & .import_state {
+    color: var(--muted-text);
+  }
+
+  &[data-state="new"] .import_state {
+    color: var(--success);
+  }
+
+  &[data-state="exists"] .name {
+    color: var(--muted-text);
+    font-weight: normal;
+  }
+}
+
 /* The logo of a unit in its form, larger than in the other pages, the current one or the chosen one
    in a canvas (logo-field.js) */
 .academic_unit .logo {

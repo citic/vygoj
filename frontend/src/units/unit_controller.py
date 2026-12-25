@@ -1,11 +1,13 @@
 """ Pages where administrators manage the academic units (units/academic_unit.py): the list of the
 institutions, the page of an institution, with the tree of its units and the form of its calendar
 (units/calendar_controller.py stores it), and the form of a unit, with the user who heads it. A
-change of the heads changes who has the staff role. A unit is deleted only when it has no units
-inside it nor offers sections. See "Academic units" in design/readme.adoc """
+change of the heads changes who has the staff role. A unit is deleted with the ones
+inside it, unless one of them offers sections. See "Academic units" in design/readme.adoc """
+
+import collections
 
 import flask
-from flask_babel import format_date, gettext
+from flask_babel import format_date, gettext, ngettext
 from sqlalchemy.exc import IntegrityError
 
 from activity_log import log_event
@@ -62,15 +64,18 @@ class UnitController:
     def show_institution(institution: AcademicUnit, calendar_form: CalendarForm):
         """ Show the page of the institution, with the tree of its units, their heads, and how many
         sections each one offers, and the given form of its calendar """
-        rows = unit_tree(institution)
+        rows, sections = unit_tree(institution), unit_section_counts()
         return flask.render_template('institution.html', it={
             'title': institution.full_name(),
             'user': flask.session.get('user'),
             'institution': institution,
             'rows': rows,
-            'sections': unit_section_counts(),
-            # The units with units inside them, which cannot be deleted
-            'parents': { row.unit.parent_id for row in rows },
+            'sections': sections,
+            # How many units each one has inside it, which are deleted with it, and the units that
+            # offer sections or contain one that does, which are not deleted
+            'inside': collections.Counter(unit.id for row in rows for unit in row.unit.path()[:-1]),
+            'offering': { unit.id for row in rows if sections.get(row.unit.id)
+                for unit in row.unit.path() },
             # The last level takes no units inside it
             'max_level': MAX_LEVELS - 1,
             'calendar_form': calendar_form,
@@ -132,30 +137,36 @@ class UnitController:
 
     @staticmethod
     def delete_unit(unit_id: int):
-        """ Delete the unit of the given id, unless it has units inside it or offers sections,
-        and go back to its institution, or to the list of institutions if it was one """
+        """ Delete the unit of the given id with the ones inside it, unless one of them offers
+        sections, and go back to its institution, or to the list of institutions if it was one """
         require_admin()
         lock_units()
         unit = UnitController.find_unit(unit_id)
-        institution, head = unit.institution(), unit.head
+        institution, name = unit.institution(), unit.full_name()
         page = (flask.url_for('get_institutions') if unit is institution
             else flask.url_for('get_institution', unit_id=institution.id))
-        values, name = unit.values(), unit.full_name()
+        units = [row.unit for row in branch(unit_tree(institution), unit)]
+        values = { unit.id: unit.values() for unit in units }
+        heads = sorted({ unit.head for unit in units if unit.head }, key=lambda user: user.id)
         try:
-            db.session.delete(unit)
-            db.session.flush()
-            changes = update_staff([head] if head else [])
+            # In one statement, so no unit is left without the one that contains it
+            db.session.execute(db.delete(AcademicUnit).where(AcademicUnit.id.in_(values)))
+            changes = update_staff(heads)
             db.session.commit()
         except IntegrityError:
-            # The foreign keys of its units and sections, also of one offered meanwhile
+            # The foreign key of its sections, also of one offered meanwhile
             db.session.rollback()
-            flask.flash(gettext('%(unit)s has units inside it or offers sections, so it was not'
+            flask.flash(gettext('%(unit)s, or a unit inside it, offers sections, so it was not'
                 ' deleted.', unit=name), 'error')
             return flask.redirect(page)
-        delete_unit_folders([unit_id])
-        log_event('academic_unit', { 'action': 'delete', 'unit_id': unit_id, **values })
+        delete_unit_folders(values)
+        for deleted_id, fields in values.items():
+            log_event('academic_unit', { 'action': 'delete', 'unit_id': deleted_id, **fields })
         log_staff(changes)
-        flask.flash(gettext('%(unit)s deleted.', unit=name), 'warning')
+        inside = len(units) - 1
+        flask.flash(ngettext('%(unit)s and the unit inside it deleted.',
+            '%(unit)s and the %(num)d units inside it deleted.', inside, unit=name) if inside
+            else gettext('%(unit)s deleted.', unit=name), 'warning')
         return flask.redirect(page)
 
     @staticmethod

@@ -75,7 +75,7 @@ def delete_logo(unit_id: int, logo_guid: str | None):
     except OSError:
         flask.current_app.logger.exception('could not delete a logo of the unit %d', unit_id)
 
-def delete_unit_folders(unit_ids: list):
+def delete_unit_folders(unit_ids):
     """ Delete the folders of the units, which the database no longer has. One that cannot be
     deleted is logged """
     for unit_id in unit_ids:

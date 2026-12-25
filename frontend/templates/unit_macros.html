@@ -1,6 +1,8 @@
 {#- The logo and the name of an academic unit (AcademicUnit), in the pages of the institutions and in
     the header of a course #}
 
+{% import 'macros.html' as macros %}
+
 {#- The logo of the unit, whole in a rectangle (.unit_logo of site.css), or nothing without one.
     text is empty when the name of the unit is beside it. An image that does not load hides
     (site.js) #}
@@ -19,6 +21,24 @@
 {%- else -%}
 {{ caller() }}
 {%- endif -%}
+{%- endmacro %}
+
+{#- The form that imports units from a file (ImportController), in the page of the institutions and
+    in the one of an institution, whose URL is the one of the action. hint tells where the units of
+    its first level go, and example names the files of static/examples/ #}
+{%- macro import_form(url, title, hint, example) %}
+        <details class="import_units">
+          <summary><h3>{{ title }}</h3></summary>
+          <form method="post" action="{{ url }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <fieldset class="units_file table_file">
+              {{ macros.fieldset_legend(_('File of units')) }}
+{%- call macros.table_file('units_file', 'units', _('A text with a unit per line, whose indentation tells the unit that contains it, and its acronym at the end, in parentheses or after a colon. Or a CSV or TSV file with a row per unit and the columns name and parent, the acronym or name of the unit that contains it, and optionally acronym, website, and logo, the address of an image.') ~ ' ' ~ hint, example, required=true, text=true) -%}
+                <button type="submit" class="button confirm small">{{ _('Review') }}</button>
+{%- endcall %}
+            </fieldset>
+          </form>
+        </details>
 {%- endmacro %}
 
 {#- The name of a unit in a row of a table, after its logo, with an icon that opens its website #}

@@ -150,6 +150,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_academic_units.py`
 | The institutions and their academic units: the lists and the tree, the forms that add, change, move, and delete units, with their errors and limits, the heads and the staff role that they get and lose, the events of the log, and the unit that offers a section.
 
+| `test_unit_import.py`
+| The import of academic units: the outlines and tables that are read, with their acronyms and indentations, and the files that are not, the errors of their units, which import nothing, the ones that exist, which do not change, the confirmation, and the example files.
+
 | `test_unit_logos.py`
 | The websites and the logos of the academic units: the pictures that the server encodes again, whole and transparent, and the ones that it refuses, the addresses of images in the servers of `MEDIA_HOSTS`, the form that sets, replaces, and removes them without files left behind, who gets them, and the header of a course, with the nearest logo.
 
@@ -371,7 +374,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | A run and an answer that count in both sections (#244), the notice that tells it, and the tab of the section that the student left, whose saves and answers are rejected until it is reloaded.
 
 | `browser/test_academic_units.py`
-| The pages of the academic units: adding and deleting them with its confirmation, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
+| The pages of the academic units: adding and deleting them with its confirmation, the import of a file, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
 
 | `browser/test_avatars.py`
 | The photo of the user in the preferences: a photo larger than the requests that the server accepts, reduced before it is sent, dragged, moved with the arrow keys, and zoomed; the box that removes it; a file that is not a picture; the header; and the photos in the table of the page of a section, also with the students in the columns, and in the page of a student, in a phone and in a wide page.

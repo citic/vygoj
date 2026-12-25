@@ -4,10 +4,11 @@
     <link rel="stylesheet" href="/css/admin.css">
 {%- endblock %}
 
-{#- The button that deletes the unit, a POST with the CSRF token, confirmed by admin.js. A unit with
-    units inside it, or that offers sections, is not deleted, and its button tells why #}
-{%- macro delete_button(unit, reason) %}
-                  <form method="post" action="{{ url_for('delete_unit', unit_id=unit.id) }}" data-confirm="{{ _('Delete %(unit)s?', unit=unit.full_name()) }}">
+{#- The button that deletes the unit and the ones inside it, a POST with the CSRF token, confirmed by
+    admin.js, which tells how many they are. A unit that offers sections, or that contains one that
+    does, is not deleted, and its button tells why #}
+{%- macro delete_button(unit, inside, reason) %}
+                  <form method="post" action="{{ url_for('delete_unit', unit_id=unit.id) }}" data-confirm="{{ ngettext('Delete %(unit)s and the unit inside it?', 'Delete %(unit)s and the %(num)d units inside it?', inside, unit=unit.full_name()) if inside else _('Delete %(unit)s?', unit=unit.full_name()) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ reason or _('Delete') }}" aria-label="{{ _('Delete %(unit)s', unit=unit.full_name()) }}"{% if reason %} disabled{% endif %}>delete</button>
                   </form>
@@ -52,13 +53,14 @@
                   <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('add_unit', unit_id=unit.id) }}" title="{{ _('Add a unit inside') }}" aria-label="{{ _('Add a unit inside %(unit)s', unit=unit.full_name()) }}">add_circle</a>
 {%-   endif %}
                   <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('edit_unit', unit_id=unit.id) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit %(unit)s', unit=unit.full_name()) }}">edit</a>
-{{- delete_button(unit, _('It has units inside it') if unit.id in it.parents else _('It offers sections') if sections else none) }}
+{{- delete_button(unit, it.inside[unit.id], _('It offers sections') if sections else _('A unit inside it offers sections') if unit.id in it.offering else none) }}
                 </td>
               </tr>
 {%- endfor %}
             </tbody>
           </table>
         </details>
+{{- unit_macros.import_form(url_for('import_units', unit_id=it.institution.id), _('Import units'), _('The units of the first level go inside this institution, which may also be the first unit of the file.'), 'units') }}
         {#- The days without lessons of the institution. institution-calendar.js shows the buttons that
             add and remove breaks; without scripts, the last row is empty to add one, and a row
             left empty is removed. Saving asks first if dates of the sections change

@@ -411,20 +411,23 @@
         </ul>
 {%- endmacro %}
 
-{#- The field of a file with a table, CSV or TSV, in a fieldset of the table_file class, which also
-    takes a file dropped on it (table-file.js), with its hint and the links to its examples, the
-    files of the given name in static/examples/. The caller gives the button that sends the form, if
-    it is beside the field #}
-{%- macro table_file(id, name, hint, example, required=false) %}
+{#- The field of a file with a table, CSV or TSV, or also a text (text), in a fieldset of the
+    table_file class, which also takes a file dropped on it (table-file.js), with its hint and the
+    links to its examples, the files of the given name in static/examples/. The caller gives the
+    button that sends the form, if it is beside the field #}
+{%- macro table_file(id, name, hint, example, required=false, text=false) %}
               <p class="file">
                 <label for="{{ id }}">{{ _('File') }}</label>
-                <input type="file" id="{{ id }}" name="{{ name }}" accept=".csv,.tsv"{% if required %} required{% endif %} aria-describedby="{{ id }}_hint">
+                <input type="file" id="{{ id }}" name="{{ name }}" accept="{{ '.txt,' if text }}.csv,.tsv"{% if required %} required{% endif %} aria-describedby="{{ id }}_hint">
 {%- if caller %}
                 {{ caller() }}
 {%- endif %}
               </p>
               <p class="hint" id="{{ id }}_hint">{{ hint }}</p>
               <p class="examples">
+{%- if text %}
+                <a class="button outline action small" href="/examples/{{ example }}.txt" download>{{ _('Text example') }}</a>
+{%- endif %}
                 <a class="button outline action small" href="/examples/{{ example }}.csv" download>{{ _('CSV example') }}</a>
                 <a class="button outline action small" href="/examples/{{ example }}.tsv" download>{{ _('TSV example') }}</a>
               </p>
