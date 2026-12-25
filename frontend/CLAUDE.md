@@ -93,7 +93,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     tabs Exercises, its contents, Concepts, the concepts of its map with the assessments of the
     user, read only, only when the map has concepts, and Others, the components of tasks of the
     scheme of the section with the grades of the user (`StudentTasks`), read only, only when it
-    has some with tasks.
+    has some with tasks. `shown_version()` gives the version of the problems and pages, with the
+    section that the professor or an administrator chose (`?section=<id>`, #237): never find it in
+    another way, but for their media files, whose URLs have the commit (`file_version()`).
   - `repo_course.py`: courses are in version control, and the database has the courses found in the
     repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
     hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
@@ -118,8 +120,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     that it shows, and its assessment scheme, a new one with the defaults for each new section),
     `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
     solutions of its students, `with_section()`, the URL of a course, problem, or page that keeps
-    the section that its professor chose (`CourseController.chosen_section()`): use it, also in
-    the templates, for the links between a course and its materials, `Enrollment`
+    the section that its professor chose (`CourseController.chosen_section()`), and so its
+    version: use it, also in the templates, for the links between a course and its materials and
+    for the URLs below the one of a material, `Enrollment`
     (`enrollments`: a row per user and section, several of a course if the user repeats it), and
     the rules of the students who repeat a course (#93): `overlaps()`, the sections whose periods
     share a day, `excludes()`, the ones that nobody takes at once, both indefinite or none
@@ -137,7 +140,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     not (its dates there, a missing material or draft, which read the same...).
     `other_problem()` and `other_page()` of the controllers compare how both versions are graded
     (`share()`) and store the work in both sections (see "Work in both sections" in
-    `design/readme.adoc`).
+    `design/readme.adoc`). Its base class, `ComparedVersion`, is also the one of `ChosenVersion`.
+  - `chosen_version.py`: `ChosenVersion`, a problem or page in the version of the section that its
+    professor or an administrator chose, compared with the last one, whose solution, grade, and
+    answers they keep for every version: what they solve changes them only if both are graded the
+    same (`chosen_problem()` and `chosen_page()` of the controllers), and `chosen_notice` of
+    `macros.html` tells it (see "Version of a section" in `design/readme.adoc`).
   - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: an optional name,
     unique without regard to case, a description, whether it is `nested`, the section that owns
     it, the only one that changes it, and the lock minutes of the assessments of concepts), which
@@ -286,9 +294,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `templates/not_open.html`) when the material is not open, or when an `Attempt` (a run, save, or
     answer, with the moment when it arrived) is out of the dates, which it logs (`run_rejected`,
     `save_rejected`, `answer_rejected`): never load a problem or page for a user without it (see
-    "Opening and closing" in `design/readme.adoc`). `enter_course()` finds the course and the
-    section of the user for them, and stops with 409 an `Attempt` from the page of a section that
-    the student left in another tab (`check_section()`, `X-Section-Code`).
+    "Opening and closing" in `design/readme.adoc`). `enter_course()` finds the course
+    (`shown_version()`) and the section of the user for them, and stops with 409 an `Attempt` from
+    the page of a section that the student left in another tab (`check_section()`,
+    `X-Section-Code`).
   - `section_deadline.py`: `SectionDeadline` (`section_deadlines` table), the dates that the
     professor of a section sets by hand, by the names of the materials (#214): their deadlines, as
     the last minute when they are open, and when they open, which only a shift or the box of the
@@ -455,7 +464,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     Save button, with no row in `runs`), and the files of problem folders, also for the review of a student
     (`courses/student_review.py`), whose runs save nothing. A run or save goes to the versions of
     the problem that it solves (`solved_versions()`), the one of the section that the user sees and
-    maybe the one of their other section, none in a review. Every route loads its problem with
+    maybe the one of their other section, none in a review, and its grade only to the ones of
+    `graded_versions()`. Every route loads its problem with
     `load_problem()`, which answers 404 for a draft to the students of a section (`hides_drafts()` of
     `courses/course_section.py`, see "Drafts" in `design/readme.adoc`): never load a problem for a
     user without it.
@@ -579,7 +589,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     section (`section_changes()`).
   - `shared_questions.py`: `shared_question()`, the question of the page of the other section of a
     student that takes their answers too: with the same items, options, and answer keys, never
-    from an anonymous survey to one that is not.
+    from an anonymous survey to one that is not; and `same_questions()`, whether the version of a
+    section that the professor chose has the questions of the last one, so it takes their answers.
   - `page_controller.py`: `PageController`, the page of a page (`templates/page.html`), the files
     of its folder (`/page/<course>/<page>/files/`), and the answers to its questions
     (`POST /page/<course>/<page>/answer`), which store a new attempt and the grade of the page in
@@ -599,7 +610,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/sanitize.py`: `sanitize_html()` cleans HTML of course authors (statements and pages) with
   `nh3` (allow lists of tags, attributes, CSS properties, and URL schemes; only images, videos, and
   audio of the content folder and of `MEDIA_HOSTS`). It rewrites relative URLs to the files route of
-  the content.
+  the content, with the commit of its version (`?commit=<commit>`).
 - `src/limits.py`: limits of the runs (time, output size). `config.py` sets an absolute range and
   a default per limit (per language if a dictionary), professors choose values in the problem,
   and `Limits` computes the effective values sent to the backend and the timeouts that follow. It

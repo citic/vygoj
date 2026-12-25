@@ -258,6 +258,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_course_views.py`
 | The two views of a course that its professor switches in its header (#214): the button of each one, which keeps the section, also in Spanish, and who has it; the buttons below the header that choose the course or a section in the same view, and who has them; the links of the problems and pages, which come back to the chosen section, and the sections that they ignore; the code of the section, its version of the course, and the button that updates it in the header, or in the page without header; the number of students in the title of the average; and the average of the grades of the students of a section in its page, compared with the grades that they see, whose queries do not grow with the students. It uses the helpers of `test_material_dates.py`, `test_pages.py`, and `test_task_grades.py`.
 
+| `test_chosen_version.py`
+| The problems and pages in the version of the section that the professor or an administrator chose (#237): the statement, test cases, information, questions, images, and dates of its commit, and the last ones without it; the notice and its link; the students, and the sections and commits that the server ignores; the runs that change the grade of the professor, in all the languages, some, or none, and their only solution; the questions that take answers or are read only; and the versions that git cannot read, or that the repo does not have anymore. It uses the helpers of `test_material_dates.py`, `test_page_questions.py`, and `test_problems.py`.
+
 | `test_material_icons.py`
 | The icons before the names of the problems and pages in the contents of a course: the one of each kind, also in Spanish, the pages that play a video or audio, and the problems and pages that a student cannot open yet, whose icons are not buttons. It uses the helpers of `test_material_dates.py`.
 
@@ -354,6 +357,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_course_views.py`
 | The switch between the view of the students and the one of the professor in the header of a course (#214), which keeps the section, the buttons below it, which open the other sections in the same view and tab, the problems opened from a section, which return to it, that header as the cards of the home page, and its layout in wide, medium, and phone pages.
+
+| `browser/test_chosen_version.py`
+| A problem opened from a section by its professor (#237), whose runs are judged with the test cases of its version and do not change the grade, the link of the notice to the last version, with the same solution, a problem that the last version does not have, whose script asks for everything with the section, the questions of a page, answered until the last version changes them, and the notice, also the one of the review of a student, above the statement and the editor in every layout. It uses the helpers of `test_chosen_version.py`, `test_page_questions.py`, `test_problems.py`, and `test_review.py`.
 
 | `browser/test_sections_at_once.py`
 | The student who takes two sections at once (#244): the buttons that enter each one, in the card of the course and in its page, in a wide page and in a phone.

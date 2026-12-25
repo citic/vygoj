@@ -16,6 +16,18 @@
 {%- if it.review %}
 {{- macros.review_notice(_('Solution of %(name)s in %(section)s, from their last run. You may edit and run it, but your changes and runs are not saved.', name=it.review.student_name(), section=it.review.section_name())) }}
 {%- endif %}
+{#- The version of a section that the professor chose, and whether their runs change their grade,
+    which is the one of the last version (graded_versions() of problem_controller.py) #}
+{%- set version = it.chosen_version %}
+{%- call macros.chosen_notice(version, _('The last version does not have this problem.')) %}
+{%-   if it.problem.calculate_total_points() > 0 and it.problem.languages %}
+{%-     if version.obstacle == 'changed' %} {{ _('The last version judges this problem in another way, so your runs here do not change your grade.') }}
+{%-     elif version.obstacle == 'failed' %} {{ _('The judge could not compare it with the last version, so your runs here do not change your grade. Reload the page later.') }}
+{%-     elif version.obstacle %} {{ _('Your runs here do not change your grade.') }}
+{%-     elif version.partial %} {{ _('Your runs here change your grade only in these languages, which the last version judges in the same way: %(languages)s.', languages=version.shared|join(', ')) }}
+{%-     endif %}
+{%-   endif %}
+{%- endcall %}
 {%- set title = it.problem.title or it.problem.statement_title or _('Problem statement') %}
         {#- Shows and hides the information of the problem in the side panel (side-panel.js, which
             shows it), at the end of the line of the title of the statement (problems.css): outside
@@ -131,9 +143,11 @@
             {#- The grade of the user in the problem, rounded half up as the course page shows it
                 (gradeText() of progress.js), in the color of its level, which is complete only when
                 its two decimals are 100. problem.js updates it after each run, and shows it after
-                the first one, except in a review, which keeps the grade of the student #}
+                the first one, except in a review, which keeps the grade of the student, and in the
+                version of a section, only in the languages whose runs change the grade of the
+                professor (data-graded-languages) #}
             {%- set grade = it.grade if it.grade is not none else 0 %}
-            <output id="grade" for="run_button" title="{{ _('Grade of the student in this problem') if it.review else _('My grade in this problem') }}"{% if it.grade is none %} hidden{% endif %} data-grade-level="{{ grade_level(grade) }}">{{ (grade + 0.5)|round(0, 'floor')|int }}%</output>
+            <output id="grade" for="run_button"{% if version %} data-graded-languages='{{ version.shared|tojson }}'{% endif %} title="{{ _('Grade of the student in this problem') if it.review else _('My grade in this problem') }}"{% if it.grade is none %} hidden{% endif %} data-grade-level="{{ grade_level(grade) }}">{{ (grade + 0.5)|round(0, 'floor')|int }}%</output>
 {%- endif %}
 {%- if it.problem.tests %}
             {#- problem.js shows the score instead after the first run #}

@@ -295,9 +295,12 @@ def test_pages_with_a_media_url(client, professor, admin, course_repo):
     client.login(professor)
     files = '/page/CI0112/cursors/files'
     def sources() -> list:
+        """ The sources of the page, without the commit that the ones of its folder have """
         text = client.get('/page/CI0112/cursors').text
-        return [url for url in re.findall(r'<(?:video|audio|img) src="?([^" >]+)', text)
-            if 'media.invalid' in url or files in url]
+        urls = re.findall(r'<(?:video|audio|img) src="?([^" >]+)', text)
+        commit = f'?commit={course_repo.head()}'
+        assert all((commit in url) == (files in url) for url in urls)
+        return [url.replace(commit, '') for url in urls if 'media.invalid' in url or files in url]
     assert sources() == [f'{files}/cursor.mp4', f'{files}/img/cursor.svg', f'{files}/a.mp4#t=5',
         'https://b.media.invalid/b.mp4', f'{files}/c.mp3']
     course_repo.commit({ 'vygoj.json': catalog_with_media_url(media_url='0329-io') })
@@ -317,5 +320,6 @@ def test_statements_with_a_media_url(client, professor, course_repo):
         'intro/picture/problem.html': '<img src="img/a.png"><video src="a.mp4"></video>' })
     client.login(professor)
     statement = fetch(client, 'picture')['statement']
-    assert 'src="/problem/CI0112/picture/files/img/a.png"' in statement
+    assert (f'src="/problem/CI0112/picture/files/img/a.png?commit={course_repo.head()}"'
+        in statement)
     assert f'src="{BASE}0329-io/a.mp4"' in statement

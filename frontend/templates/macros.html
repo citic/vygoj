@@ -385,6 +385,23 @@
         </nav>
 {%- endmacro %}
 
+{#- The notice at the top of a problem or a page that the professor of the course or an administrator
+    sees in the version of a section (ChosenVersion of courses/chosen_version.py), or none: which
+    section it is, whether its version is an earlier one, a link to the last version, and what
+    their work here changes, the text of the call block, which the page writes. A material that
+    the last version does not have has no link #}
+{%- macro chosen_notice(version, missing) %}
+{%- if version %}
+        <ul class="message_log chosen_notice">
+          <li data-category="info"><span class="icon" role="img" aria-label="{{ _('Information') }}" title="{{ _('Information') }}">info</span><p>{{ _('You see section %(number)s: its version of the course and its dates.', number=version.section.padded_number()) }}
+{%-   if version.earlier %} {{ _('The section shows an earlier version of the course.') }}{% endif %}
+{%-   if version.obstacle == 'missing' %} {{ missing }}{% endif %}
+{{-   caller() }}
+{%-   if version.last_url() %} <a href="{{ version.last_url() }}">{{ _('Open the last version') }}</a>{% endif %}</p></li>
+        </ul>
+{%- endif %}
+{%- endmacro %}
+
 {#- The notice at the top of a problem or a page that the professor of a section reviews for a
     student (StudentReview of courses/student_review.py): whose solution or answers it shows, and
     what the professor may do with them, in the given text #}

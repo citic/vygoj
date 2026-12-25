@@ -298,7 +298,7 @@ def test_pages_of_a_course_among_its_materials(page: Page, student, course_repo)
     page.wait_for_url('**/page/CI0112/cursors')
     expect(page.locator('.course_page h2')).to_have_text('Files and cursors')
     expect(page.locator('.course_page video')).to_have_attribute('src',
-        '/page/CI0112/cursors/files/cursor.mp4')
+        f'/page/CI0112/cursors/files/cursor.mp4?commit={course_repo.head()}')
     expect(page.locator('.materials a[rel="next"]')).to_have_count(0)
     page.click('.materials a:not([rel])')
     page.wait_for_url('**/course/CI0112#cursors')

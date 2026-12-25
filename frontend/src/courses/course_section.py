@@ -330,6 +330,12 @@ def course_sections(course_id: int) -> list:
         .order_by(CourseSection.year.desc(), CourseSection.term.desc(), CourseSection.number,
             CourseSection.campus_code)).all()
 
+def commit_section(course_id: int, commit: str) -> CourseSection | None:
+    """ Return a section of the course of the given id that shows the given commit, any of them
+    since all show the same version, or None """
+    return db.session.scalar(db.select(CourseSection).filter_by(course_id=course_id,
+        commit=commit).order_by(CourseSection.id).limit(1))
+
 def unit_section_counts() -> dict:
     """ Return the number of sections that each academic unit offers, not the units inside it, as
     {unit id: number}, without the units that offer none """
@@ -348,7 +354,8 @@ def section_labels(sections: list) -> dict:
 def with_section(url: str, section: CourseSection | None) -> str:
     """ Return the URL of a course, or of a problem or page of it, with the section that its
     professor or an administrator chose in the course page (CourseController.chosen_section()), so
-    the links of the problem or page come back to it, or the same URL without section """
+    it shows the version of that section, and its links come back to it, or the same URL without
+    section """
     return f'{url}?section={section.id}' if section else url
 
 def taken_numbers(section: CourseSection, numbers: list) -> list:

@@ -57,28 +57,29 @@ STYLE_PROPERTIES = {'background-color', 'border', 'color', 'font-family', 'font-
 # Absolute URLs may only use these schemes, so javascript: and data: URLs are removed
 URL_SCHEMES = {'http', 'https', 'mailto'}
 
-def sanitize_html(html: str, files_url: str, media: MediaUrls) -> str:
+def sanitize_html(html: str, files_url: str, media: MediaUrls, commit: str = '') -> str:
     """ Return the given HTML sanitized. files_url is the URL where the files of the content are
-    served, e.g. '/problem/CI0112/hello/files/', to rewrite the relative URLs of the content.
-    media checks the URLs of its images, videos, and audio, and keeps the ones that it removes.
-    nh3 checks them before rewriting the relative ones. Raise GitError if git fails to find a file
-    of the content """
+    served, e.g. '/problem/CI0112/hello/files/', to rewrite the relative URLs of the content, and
+    commit is the version of its course, which the URLs of its files carry. media checks the URLs
+    of its images, videos, and audio, and keeps the ones that it removes. nh3 checks them before
+    rewriting the relative ones. Raise GitError if git fails to find a file of the content """
     if not html:
         return ''
     clean = nh3.clean(html, tags=TAGS, clean_content_tags=CLEAN_CONTENT_TAGS,
         attributes=ATTRIBUTES, set_tag_attribute_values=SET_ATTRIBUTES,
         attribute_filter=media.check, filter_style_properties=STYLE_PROPERTIES,
-        url_schemes=URL_SCHEMES, url_relative=lambda url: rewrite_relative_url(url, files_url),
-        id_prefix=ID_PREFIX)
+        url_schemes=URL_SCHEMES, id_prefix=ID_PREFIX,
+        url_relative=lambda url: rewrite_relative_url(url, files_url, commit))
     if media.error:
         raise media.error
     return clean
 
-def rewrite_relative_url(url: str, files_url: str):
+def rewrite_relative_url(url: str, files_url: str, commit: str = '') -> str | None:
     """ Return the URL that browsers must use for the given relative URL of the content, or None
     to remove it. Contents refer to files of their folder, e.g. 'img/diagram.svg', but problem
     pages are /problem/<course>/<problem>, where browsers would resolve that URL to
-    /problem/<course>/img/diagram.svg. They are served from files_url instead """
+    /problem/<course>/img/diagram.svg. They are served from files_url instead, in the version of
+    the commit of the content, if any (file_version() of courses/course_controller.py) """
     # Links to sections of the content point to the prefixed ids
     if url.startswith('#'):
         return f'#{ID_PREFIX}{url[1:]}'
@@ -92,4 +93,12 @@ def rewrite_relative_url(url: str, files_url: str):
     # Paths relative to the content folder. urljoin resolves ./ and ../ as browsers do. A path
     # that goes out of files_url is just another URL of this site, and the files route only
     # serves images, videos, and audio inside the content folder anyway
-    return urllib.parse.urljoin(files_url, url)
+    joined = urllib.parse.urljoin(files_url, url)
+    return with_commit(joined, commit) if commit and joined.startswith(files_url) else joined
+
+def with_commit(url: str, commit: str) -> str:
+    """ Return the URL of a file of the content with the commit of its version in its query, before
+    its fragment, if any, e.g. '/problem/CI0112/hello/files/img/a.svg?commit=<commit>#layer' """
+    parts = urllib.parse.urlsplit(url)
+    query = '&'.join(filter(None, (parts.query, f'commit={commit}')))
+    return parts._replace(query=query).geturl()

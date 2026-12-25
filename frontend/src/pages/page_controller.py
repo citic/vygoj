@@ -13,7 +13,8 @@ from activity_log import log_event
 from content.document import CONTENT_SCRIPTS
 from content.material_warnings import warning_text, warning_texts
 from content.repo_files import send_repo_file
-from courses.course_controller import CourseController
+from courses.chosen_version import ChosenVersion
+from courses.course_controller import CourseController, file_version, shown_version
 from courses.course_section import with_section
 from courses.material_access import Attempt, MaterialAccess, enter_course
 from courses.other_version import OtherVersion
@@ -23,7 +24,7 @@ from pages.fields import MAX_TEXT_LENGTH
 from pages.page_changes import version_changes
 from pages.page_loader import PageLoader, file_path
 from pages.questions import PageQuestions
-from pages.shared_questions import open_questions, shared_question
+from pages.shared_questions import open_questions, same_questions, shared_question
 from pages.survey_results import survey_results
 from repos.git_repo import GitError
 from repos.student_repo import NAME_PATTERN
@@ -37,16 +38,18 @@ class PageController:
 
     @staticmethod
     def get_page(course_name: str, page_name: str, review=None):
-        """ Answer the page of a course with the questions of the logged user in their section, or
-        with the ones of the student of the review (StudentReview of courses/student_review.py),
+        """ Answer the page of a course with the questions of the logged user in their section, in
+        the version of the section that the professor chose in the course page, if any, or with the
+        ones of the student of the review (StudentReview of courses/student_review.py),
         whose professor sees their answers read only, and their answer keys behind a button """
         page, section_code = (review.load_page(page_name) if review
             else fetch_page(course_name, page_name))
         student = review.student if review else None
         access = MaterialAccess.of_user(page, review)
-        questions = page_questions(page, section_code, student, access.read_only())
         previous, following = CourseController.neighbors(page, section_code, access.unopened())
-        chosen = None if review else CourseController.chosen_section(course_name, section_code)
+        version = None if review else chosen_page(page, section_code)
+        chosen = version and version.section
+        questions = page_questions(page, section_code, student, access.read_only(), version)
         owner = bool(review) or CourseController.is_owner(course_name)
         return flask.render_template('page.html', it={
             'title': page.title or page.content_title or page.name,
@@ -56,8 +59,10 @@ class PageController:
                     'text': course_name },
                 { 'href': with_section(PageLoader.page_url(page), chosen), 'text': page.name },
             ],
-            # The section that the professor chose in the course page, where the links go back
+            # The section that the professor chose in the course page, where the links go back, and
+            # its version of the page compared with the last one, or None
             'chosen_section': chosen,
+            'chosen_version': version,
             'page': page,
             'review': review,
             # When the page opens and closes for the students of the section, or None
@@ -74,7 +79,7 @@ class PageController:
             'earned_points': questions.earned_points(),
             'points': page.calculate_total_points(),
             # A review takes no answers: its page only answers GET, so a form sent there fails
-            'answer_url': review.url(page) if review else answer_url(page),
+            'answer_url': review.url(page) if review else answer_url(page, section_code),
             # The code of the section of the answers of the user, which their forms send, and the
             # other section that they take at once, where their answers may count too, or None if
             # they take one, or if no question takes answers
@@ -83,9 +88,10 @@ class PageController:
                 else other_page(questions, section_code)[0]),
             # Only for the professor of the course: the problems of the file of the page, and
             # the changes of its questions that affect the answers of the sections that show
-            # another version of it, except in a review, which shows the version of a section
-            'warnings': warning_texts(page) + ([] if review else [warning_text(code, params)
-                for code, params in version_changes(page)]) if owner else [],
+            # another version of it, only in the last version, not in the one of a section
+            'warnings': warning_texts(page) + ([] if review or chosen else [
+                warning_text(code, params) for code, params in version_changes(page)])
+                if owner else [],
             # The results of the surveys of the page for its professor, one per bank (None if it
             # is not a survey), except in a review, which shows the answers of one student
             'survey_results': (survey_results(page) if owner and not review
@@ -101,8 +107,9 @@ class PageController:
     @staticmethod
     def get_file(course_name: str, page_name: str, filename: str):
         """ Send an image, video, audio, or subtitles of the folder of the file of the page, e.g.
-        the video file_concept.mp4 of the page _lessons/file_concept.adoc, which is in _lessons/ """
-        page, _ = fetch_page(course_name, page_name)
+        the video file_concept.mp4 of the page _lessons/file_concept.adoc, which is in _lessons/, in
+        the version of the page (file_version()) """
+        page, _ = fetch_page(course_name, page_name, find_version=file_version)
         path = file_path(page)
         return send_repo_file(page.get_course(), posixpath.dirname(path) if path else None,
             filename)
@@ -114,26 +121,29 @@ class PageController:
         that they take at once, if it counts there (share_answer()), and answer the question
         in its new state, as HTML in JSON for the script of the page ({html, page_points}, the
         text of the points of the page), or else with a redirect to the question. An answer that
-        arrives before the page opens or after its deadline is rejected """
+        arrives before the page opens or after its deadline is rejected, and so is the one of a
+        professor in the version of a section whose questions are not the last ones """
         name = flask.request.form.get('question', '')
         # The name is not checked yet, and the log keeps only the ones that a question may have
         attempt = Attempt('answer', vyg.TsvLog.now(), { 'question': name }
             if NAME_PATTERN.fullmatch(name) else {}, flask.request.form.get('section_code'))
         page, section_code = fetch_page(course_name, page_name, attempt)
-        questions = page_questions(page, section_code)
+        questions = page_questions(page, section_code, version=chosen_page(page, section_code))
         bank, question = page.find_question(name)
         if not question or not questions.is_drawn(question):
-            return answer_error(page, gettext('This question is not in the page.'), 404)
-        if questions.state(question).closed():
-            return answer_error(page, gettext('This question takes no more answers.'), 409)
+            return answer_error(page, section_code,
+                gettext('This question is not in the page.'), 404)
+        if questions.read_only or questions.state(question).closed():
+            return answer_error(page, section_code,
+                gettext('This question takes no more answers.'), 409)
         values, invalid = form_values(questions, question)
         if invalid:
-            return answer_error(page, invalid_value_message(invalid), 400)
+            return answer_error(page, section_code, invalid_value_message(invalid), 400)
         # Found before the answer is stored: an error of the other version loses no attempt
         others = other_page(questions, section_code, attempt.arrived)
         answers = store_attempt(questions, section_code, question, values)
         if answers is None:
-            return answer_error(page,
+            return answer_error(page, section_code,
                 gettext('This attempt was already answered: reload the page.'), 409)
         data = {
             'course_commit': page.get_course().commit,
@@ -151,11 +161,12 @@ class PageController:
         log_event('answer', data, course=course_name, section_code=section_code,
             material=page.name, type='page')
         if not wants_json():
-            return flask.redirect(f'{PageLoader.page_url(page)}#question_{question.name}', 303)
+            return flask.redirect(
+                f'{shown_url(page, section_code)}#question_{question.name}', 303)
         return flask.jsonify({
             'html': flask.render_template('question.html',
-                question=questions.question_view(question), answer_url=answer_url(page),
-                section_code=section_code),
+                question=questions.question_view(question),
+                answer_url=answer_url(page, section_code), section_code=section_code),
             'page_points': gettext('%(earned)s/%(total)s points',
                 earned=questions.earned_points(), total=page.calculate_total_points()),
         })
@@ -167,15 +178,15 @@ def form_values(questions: PageQuestions, question: vyg.Question) -> tuple:
     return questions.state(question).next_values({ name: questions.parse_value(question, name,
         flask.request.form.get(f'answer:{name}')) for name in question.items })
 
-def fetch_page(course_name: str, page_name: str, attempt: Attempt = None) -> tuple:
+def fetch_page(course_name: str, page_name: str, attempt: Attempt = None,
+        find_version=shown_version) -> tuple:
     """ Return the page in the version of its course that the logged user sees, with its file
-    loaded, and the code of the section of their answers (see
-    CourseController.find_course_version()), or abort with 404, or with 503 if git fails (e.g. it
-    takes too long), which is not kept: the next request loads the page again. A page that its dates
-    do not let the students of a section open now, or answer with the given attempt, is 403
-    (MaterialAccess.check()). An attempt from the page of another section is 409
-    (enter_course()) """
-    course, section, section_code = enter_course(course_name, attempt)
+    loaded, and the code of the section of their answers (see shown_version(), or find_version for
+    its media files), or abort with 404, or with 503 if git fails (e.g. it takes too long), which is
+    not kept: the next request loads the page again. A page that its dates do not let the students
+    of a section open now, or answer with the given attempt, is 403 (MaterialAccess.check()). An
+    attempt from the page of another section is 409 (enter_course()) """
+    course, section, section_code = enter_course(course_name, attempt, find_version)
     page = course.find_symbol(page_name)
     if not page or not isinstance(page, vyg.Page):
         flask.abort(404)
@@ -187,15 +198,30 @@ def fetch_page(course_name: str, page_name: str, attempt: Attempt = None) -> tup
         flask.abort(503)
 
 def page_questions(page: vyg.Page, section_code: str, student: User = None,
-        overdue: bool = False) -> PageQuestions:
+        overdue: bool = False, version: ChosenVersion = None) -> PageQuestions:
     """ Return the questions of the page drawn for the logged user (or for the given student, whom
     their professor reviews, with the answer keys), with their answers in the section of the
-    given code, read only if the deadline of the page passed (overdue) """
+    given code, read only if the deadline of the page passed (overdue). The ones of a version of the
+    page that the professor chose, whose answers do not count in the last version, are read only
+    too, and without the answers of the professor, which are the ones of the last version """
+    if version and not version.counts():
+        return PageQuestions(page, flask.session['user']['email'], {}, overdue=True)
     user_id, username = ((student.id, student.username) if student
         else (User.logged_id(), flask.session['user']['email']))
     answers = Answer.load(user_id, page.get_course().name, section_code,
         page.name) if page.banks else {}
     return PageQuestions(page, username, answers, review=student is not None, overdue=overdue)
+
+def chosen_page(page: vyg.Page, section_code: str) -> ChosenVersion | None:
+    """ Return the version of the loaded page of the section that its professor chose, compared with
+    the last one, whose questions take answers only if both have the same ones (same_questions()),
+    or None if they chose none (ChosenVersion.find()). Their answers and their grade are the ones
+    of the last version: in another one, a stored answer could point to another option """
+    chosen = ChosenVersion.find(page, section_code, PageLoader.load)
+    if chosen and chosen.last:
+        names = [question.name for bank in page.banks for question in bank.questions]
+        chosen.share(names if same_questions(page, chosen.last) else [], len(names))
+    return chosen
 
 def other_page(questions: PageQuestions, section_code: str,
         now: datetime.datetime = None) -> tuple:
@@ -276,17 +302,26 @@ def store_answers(page: vyg.Page, section_code: str, question: vyg.Question, val
         return None
     return answers
 
-def answer_url(page: vyg.Page) -> str:
-    """ URL where the forms of the questions of the page send their answers """
-    return f'{PageLoader.page_url(page)}/answer'
+def shown_url(page: vyg.Page, section_code: str, path: str = '') -> str:
+    """ URL of the page, or of a path below it, in the version that the logged user sees, whose
+    answers are in the section of the given code: with the section that the professor chose, if
+    any """
+    return with_section(f'{PageLoader.page_url(page)}{path}',
+        CourseController.chosen_section(page.get_course().name, section_code))
 
-def answer_error(page: vyg.Page, message: str, status: int):
-    """ Answer an error of an answer to a question of the page: as JSON for the script of the
-    page ({error: message}), or else with the message and a redirect to the page """
+def answer_url(page: vyg.Page, section_code: str) -> str:
+    """ URL where the forms of the questions of the page send the answers of the logged user, which
+    are in the section of the given code """
+    return shown_url(page, section_code, '/answer')
+
+def answer_error(page: vyg.Page, section_code: str, message: str, status: int):
+    """ Answer an error of an answer to a question of the page of the logged user, whose answers
+    are in the section of the given code: as JSON for the script of the page ({error: message}), or
+    else with the message and a redirect to the page """
     if wants_json():
         return flask.jsonify({ 'error': message }), status
     flask.flash(message, 'warning')
-    return flask.redirect(PageLoader.page_url(page), 303)
+    return flask.redirect(shown_url(page, section_code), 303)
 
 def invalid_value_message(kind: str) -> str:
     """ Return the message of an answer without a valid value of an item of the given kind """

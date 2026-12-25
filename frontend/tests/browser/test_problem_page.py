@@ -940,6 +940,7 @@ def test_statements_cannot_run_scripts(page: Page, professor, course_repo):
     page.click('.statement p:has-text("Click")')
     assert not dialogs
     image = page.locator('.statement img')
-    expect(image).to_have_attribute('src', '/problem/CI0112/picture/files/img/a.png')
+    expect(image).to_have_attribute('src',
+        f'/problem/CI0112/picture/files/img/a.png?commit={course_repo.head()}')
     expect(page.locator('.statement a[href="#content_intro"]')).not_to_have_attribute('target',
         '_blank')

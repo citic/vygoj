@@ -98,6 +98,19 @@ function storage() {
   return isReview() ? window.sessionStorage : window.localStorage;
 }
 
+// Returns the URL of a path below the one of this page, e.g. /versions, with the parameters
+// ({ name: value }) and the section that the professor chose in the course page, if any
+// (?section=<id>), so the server answers it with the version of the problem that the page shows
+function pageUrl(path, parameters = {}) {
+  const query = new URLSearchParams(parameters);
+  const section = new URLSearchParams(window.location.search).get('section');
+  if (section) {
+    query.set('section', section);
+  }
+  const text = query.toString();
+  return `${window.location.pathname}${path}${text && `?${text}`}`;
+}
+
 function loadConfig(key) {
   return storage().getItem(`${key}:${window.location.pathname}`);
 }
@@ -1281,7 +1294,7 @@ class ProblemManager {
   // could not be fetched
   async loadSavedTests() {
     try {
-      const url = `${window.location.pathname}/tests`;
+      const url = pageUrl('/tests');
       const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
       const tests = response.ok ? await response.json() : null;
       if (!Array.isArray(tests)) {
@@ -1672,7 +1685,7 @@ class ProblemManager {
     const language = ProblemManager.language();
     let versions = null;
     try {
-      const url = `${window.location.pathname}/versions?language=${encodeURIComponent(language)}`;
+      const url = pageUrl('/versions', { language });
       const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
       versions = response.ok ? await response.json() : null;
     } catch (error) {
@@ -1768,8 +1781,7 @@ class ProblemManager {
     const key = `${language}:${commit}`;
     if (!this.versionFiles.has(key)) {
       try {
-        const query = `language=${encodeURIComponent(language)}`;
-        const url = `${window.location.pathname}/versions/${commit}?${query}`;
+        const url = pageUrl(`/versions/${commit}`, { language });
         const response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT) });
         const files = response.ok ? parseFiles(await response.text(), language) : null;
         if (!files) {
@@ -2095,6 +2107,7 @@ class ProblemManager {
         tests: this.userTests ?? undefined,
       }, ProblemManager.getRunTimeout()));
       this.unjudged = unjudged;
+      this.runLanguage = language;
       // The slider may have moved to a version during the run, and it goes to its end, so the
       // current files come back. They come back first, so the diagnostics of the run are placed
       // on their lines: replacing the code would remove them
@@ -2183,11 +2196,16 @@ class ProblemManager {
   // decimals as the server stores it (ProblemController.grade()), rounded half up, in the color of
   // its level, which is complete only without decimals below 100. Problems whose points are not
   // more than 0 have no grade. A review keeps the grade of the student: the runs of the professor
-  // are not graded
+  // are not graded. In the version of a section that the professor chose, only the runs in the
+  // languages that the last version judges the same change their grade (data-graded-languages)
   updateGrade(points) {
     const element = document.getElementById('grade');
     const total = this.problem.calculateTotalPoints();
     if (!element || total <= 0 || isReview()) {
+      return;
+    }
+    const { gradedLanguages } = element.dataset;
+    if (gradedLanguages && !JSON.parse(gradedLanguages).includes(this.runLanguage)) {
       return;
     }
     const grade = Math.round(Math.min(Math.max((100 * points) / total, 0), 100) * 100) / 100;

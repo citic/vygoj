@@ -1895,6 +1895,9 @@ msgstr "Su curso no se pudo cargar, así que sus fechas podrían cambiar."
 msgid "Its prerequisites are achieved: the difficulty is in the concept itself"
 msgstr "Sus requisitos están logrados: la dificultad está en el concepto mismo"
 
+msgid "Its questions take no answers."
+msgstr "Sus preguntas no reciben respuestas."
+
 #, python-format
 msgid "Its task counts."
 msgid_plural "Its %(num)d tasks count."
@@ -2308,6 +2311,9 @@ msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
 
 msgid "Open"
 msgstr "Abrir"
+
+msgid "Open the last version"
+msgstr "Abrir la última versión"
 
 #, python-format
 msgid "Open the page of %(name)s in that section"
@@ -4061,6 +4067,21 @@ msgstr "La entrada y los argumentos son muy largos: a lo sumo %(size)s cada uno"
 msgid "The invitation of %(email)s was withdrawn."
 msgstr "Se retiró la invitación de %(email)s."
 
+msgid ""
+"The judge could not compare it with the last version, so its questions "
+"take no answers. Reload the page later."
+msgstr ""
+"El juez no la pudo comparar con la última versión, por lo que sus "
+"preguntas no reciben respuestas. Recargue la página más tarde."
+
+msgid ""
+"The judge could not compare it with the last version, so your runs here "
+"do not change your grade. Reload the page later."
+msgstr ""
+"El juez no lo pudo comparar con la última versión, por lo que sus "
+"ejecuciones aquí no cambian su calificación. Recargue la página más "
+"tarde."
+
 #, python-format
 msgid ""
 "The judge could not find out whether what you solve here counts in "
@@ -4104,6 +4125,26 @@ msgstr ""
 
 msgid "The last day must not be before the first one."
 msgstr "El último día no debe ser anterior al primero."
+
+msgid "The last version does not have this page."
+msgstr "La última versión no tiene esta página."
+
+msgid "The last version does not have this problem."
+msgstr "La última versión no tiene este problema."
+
+msgid ""
+"The last version has other questions, so the ones here take no answers, "
+"and do not show the ones that you gave."
+msgstr ""
+"La última versión tiene otras preguntas, por lo que las de aquí no "
+"reciben respuestas ni muestran las que usted dio."
+
+msgid ""
+"The last version judges this problem in another way, so your runs here do"
+" not change your grade."
+msgstr ""
+"La última versión juzga este problema de otra manera, por lo que sus "
+"ejecuciones aquí no cambian su calificación."
 
 msgid ""
 "The levels from the lowest one, each with its value, which goes up from a"
@@ -5379,6 +5420,10 @@ msgstr[1] ""
 "Alcanzó %(runs)d ejecuciones en una hora. Intente de nuevo en %(num)d "
 "minutos."
 
+#, python-format
+msgid "You see section %(number)s: its version of the course and its dates."
+msgstr "Usted ve el grupo %(number)s: su versión del curso y sus fechas."
+
 msgid "Your account is suspended. Ask the administrator."
 msgstr "Su cuenta está suspendida. Consulte al administrador."
 
@@ -5418,6 +5463,17 @@ msgstr "Su ejecución anterior aún no ha terminado. Espere su resultado."
 #, python-format
 msgid "Your professor enrolled you in %(name)s, section %(number)s."
 msgstr "Su docente le matriculó en %(name)s, grupo %(number)s."
+
+#, python-format
+msgid ""
+"Your runs here change your grade only in these languages, which the last "
+"version judges in the same way: %(languages)s."
+msgstr ""
+"Sus ejecuciones aquí cambian su calificación solo en estos lenguajes, que"
+" la última versión juzga de la misma manera: %(languages)s."
+
+msgid "Your runs here do not change your grade."
+msgstr "Sus ejecuciones aquí no cambian su calificación."
 
 msgid "Your résumé is empty."
 msgstr "Su currículo está vacío."

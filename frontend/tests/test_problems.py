@@ -6,6 +6,7 @@ the helpers of runs of this module. See "Code runs", "Problem configuration", "P
 statements", and "Student repos" in design/readme.adoc """
 import datetime
 import json
+import re
 import shutil
 import subprocess
 
@@ -171,7 +172,9 @@ def test_statements_are_sanitized(teaching):
     problem = fetch(teaching, 'picture')
     statement = problem['statement']
     assert '<script' not in statement and 'onclick' not in statement and 'iframe' not in statement
-    assert 'src="/problem/CI0112/picture/files/img/a.png"' in statement
+    # With the version of the course, which its files take
+    assert re.search(r'src="/problem/CI0112/picture/files/img/a\.png\?commit=[0-9a-f]{40}"',
+        statement)
     assert 'id="content_intro"' in statement and 'href="#content_intro"' in statement
     page = teaching.get('/problem/CI0112/picture').text
     assert 'alert(' not in page

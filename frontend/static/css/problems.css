@@ -700,11 +700,12 @@ editor-toolbar {
   container-type: inline-size;
 
   /* The information button at the end of the line of the title of the statement, in the area of
-     the statement in every layout, left of its scroll bar. The title leaves room for it */
+     the statement in every layout, left of its scroll bar. The title leaves room for it. Without
+     top, it is below the notice of a section or of a review, if any, as the statement */
   & > .material_info {
     position: absolute;
-    top: 2.1rem;
     right: 1.25rem;
+    margin-block-start: 2.1rem;
     z-index: 1;
     grid-area: description;
   }
@@ -933,6 +934,11 @@ editor-toolbar {
       grid-area: materials;
     }
 
+    /* The version of a section that the professor chose, or the review of a student */
+    & > :is(.chosen_notice, .review_notice) {
+      grid-area: notice;
+    }
+
     /* With the editor hidden, everything goes one below the other, as in the top layout.
        min-width wins over the width given by the corner handle, which is kept for later */
     &:has(> .solution:not([open])) > .description {
@@ -954,15 +960,20 @@ editor-toolbar {
     &:has(> .solution[open]):has([value="left"]:checked) {
       display: grid;
       grid-template:
-        "description solution" auto "evaluation solution" 1fr "materials materials" auto
-        / auto minmax(0, 1fr);
+        "notice notice" auto "description solution" auto "evaluation solution" 1fr
+        "materials materials" auto / auto minmax(0, 1fr);
     }
 
     &:has(> .solution[open]):has([value="right"]:checked) {
       display: grid;
       grid-template:
-        "solution description" auto "solution evaluation" 1fr "materials materials" auto
-        / minmax(0, 1fr) auto;
+        "notice notice" auto "solution description" auto "solution evaluation" 1fr
+        "materials materials" auto / minmax(0, 1fr) auto;
+    }
+
+    /* In a grid, the button is placed in the area of the statement */
+    &:has(> .solution[open]):has([value="left"]:checked, [value="right"]:checked) > .material_info {
+      top: 0;
     }
 
     /* Side by side, the corner handle changes the width of the statement and the editor takes

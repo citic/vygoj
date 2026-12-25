@@ -19,7 +19,8 @@ from content.document import CONTENT_SCRIPTS
 from content.material_folder import material_path
 from content.material_warnings import warning_texts
 from content.repo_files import send_repo_file
-from courses.course_controller import CourseController
+from courses.chosen_version import ChosenVersion
+from courses.course_controller import CourseController, file_version, shown_version
 from courses.course_section import hides_drafts, with_section
 from courses.material_access import Attempt, MaterialAccess, enter_course
 from courses.other_version import OtherVersion
@@ -84,7 +85,8 @@ class ProblemController:
     @staticmethod
     def get_problem(course_name: str, problem_name: str, review=None):
         """ Answer the page of the problem with the solution of the logged user in their section,
-        or with the one of the student of the review (StudentReview of courses/student_review.py),
+        in the version of the section that the professor chose in the course page, if any, or with
+        the one of the student of the review (StudentReview of courses/student_review.py),
         whose professor sees it as the student does, and edits and runs it without saving it. The
         page has the key of the drafts of the logged user, so the browser never keeps it in its
         cache, where the next user of the browser could find it """
@@ -92,7 +94,8 @@ class ProblemController:
             else fetch_problem_version(course_name, problem_name))
         access = MaterialAccess.of_user(problem, review)
         previous, following = CourseController.neighbors(problem, section_code, access.unopened())
-        chosen = None if review else CourseController.chosen_section(course_name, section_code)
+        version = None if review else chosen_problem(problem, section_code)
+        chosen = version and version.section
         user = flask.session.get('user')
         return flask.render_template('problem.html', it={
             'stylesheet': 'problems',
@@ -104,8 +107,10 @@ class ProblemController:
                     'text': course_name },
                 { 'href': with_section(problem.build_url(), chosen), 'text': problem.name },
             ],
-            # The section that the professor chose in the course page, where the links go back
+            # The section that the professor chose in the course page, where the links go back, and
+            # its version of the problem compared with the last one, or None
             'chosen_section': chosen,
+            'chosen_version': version,
             'problem': problem,
             'review': review,
             # When the problem opens and closes for the students of the section, or None
@@ -153,8 +158,9 @@ class ProblemController:
     @staticmethod
     def get_file(course_name: str, problem_name: str, filename: str):
         """ Send an image, video, audio, or subtitles of the problem folder, e.g. img/diagram.svg of
-        the statement """
-        problem = ProblemController.fetch_problem(course_name, problem_name)
+        the statement, in the version of the statement (file_version()) """
+        problem, _ = fetch_problem_version(course_name, problem_name,
+            find_version=file_version)
         return send_repo_file(problem.get_course(), material_path(problem), filename)
 
     @staticmethod
@@ -291,22 +297,17 @@ class ProblemController:
         return ProblemController.json_response(utf8_json(client_dict))
 
     @staticmethod
-    def fetch_problem(course_name: str, problem_name: str) -> vyg.Problem:
-        """ Return the problem in the version of its course that the logged user sees, with its
-        files loaded, or abort with 404 """
-        return fetch_problem_version(course_name, problem_name)[0]
-
-    @staticmethod
     def judge_solution(problem: vyg.Problem, message: vyg.Message, arrived: datetime.datetime,
             section_code: str, review=None):
         """ Called when user input a source code solution and press Run button, which arrived at
         the given moment, the time of its events in the log. Its solution goes to the branch of
         the section of the given code in the student repo of the user, and it and its grade also
-        to the other section that they take at once, if it counts there (solved_versions()). Runs
-        are limited per user (see runs.py), so a user or a robot cannot overload the backends. The
-        run of a professor who reviews a student (review) is limited as theirs, and logged with
-        the id of the student, but it is not saved nor graded: the professor experiments with the
-        solution """
+        to the other section that they take at once, if it counts there (solved_versions()). The
+        grade of a professor who runs it in the version of a section changes only if the last one
+        judges it the same (graded_versions()). Runs are limited per user (see runs.py), so a user
+        or a robot cannot overload the backends. The run of a professor who reviews a student
+        (review) is limited as theirs, and logged with the id of the student, but it is not saved
+        nor graded: the professor experiments with the solution """
         user_id = Run.find_user_id(flask.session['user'].get('email'))
         if user_id is None:
             return ProblemController.error_response(gettext('Log in to run code'), 401)
@@ -352,9 +353,9 @@ class ProblemController:
             # Run the test cases and wait for the array of results. The JSON of the backend is
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
-            result_json = store_grade(problem, versions, ProblemController.run_solution(
-                submission, ProblemController.run_context(run_guid, log_cells, run_data)),
-                message.tests)
+            result_json = store_grade(problem, graded_versions(versions, message.language),
+                ProblemController.run_solution(submission,
+                    ProblemController.run_context(run_guid, log_cells, run_data)), message.tests)
             return ProblemController.json_response(result_json)
         except JudgeBusy as rejection:
             # Every backend had all its slots taken. The log tells these runs from the ones that
@@ -612,15 +613,17 @@ def excerpt_sizes(sizes: list, each: int, total: int) -> list:
         total -= shown[index]
     return shown
 
-def fetch_problem_version(course_name: str, problem_name: str, attempt: Attempt = None) -> tuple:
+def fetch_problem_version(course_name: str, problem_name: str, attempt: Attempt = None,
+        find_version=shown_version) -> tuple:
     """ Return the problem in the version of its course that the logged user sees, with its files
     loaded, and the code of the section of the solutions of the user in their student repo (see
-    CourseController.find_course_version()), or abort with 404, or with 503 if git fails (e.g. it
-    takes too long), which is not kept: the next request loads the problem again. A draft is 404
-    too for the students of a section (load_problem()), and a problem that its dates do not let them
-    open now, or solve with the given attempt (a run or save), 403 (MaterialAccess.check()). An
-    attempt from the page of another section is 409 (enter_course()) """
-    course, section, section_code = enter_course(course_name, attempt)
+    shown_version(), or find_version for its media files), or abort with 404, or with 503 if git
+    fails (e.g. it takes too long), which is not kept: the next request loads the problem again. A
+    draft is 404 too for the students of a section (load_problem()), and a problem that its dates do
+    not let them open now, or solve with the given attempt (a run or save), 403
+    (MaterialAccess.check()). An attempt from the page of another section is 409
+    (enter_course()) """
+    course, section, section_code = enter_course(course_name, attempt, find_version)
     problem = course.find_symbol(problem_name)
     if not problem or not isinstance(problem, vyg.Problem):
         flask.abort(404)
@@ -654,6 +657,23 @@ def other_problem(problem: vyg.Problem, section_code: str,
         other.share(shared_languages(problem, other.material), len(problem.languages))
     return other
 
+def chosen_problem(problem: vyg.Problem, section_code: str) -> ChosenVersion | None:
+    """ Return the version of the loaded problem of the section that its professor chose, compared
+    with the last one, with the languages that both judge the same, whose runs change their grade,
+    or None if they chose none (ChosenVersion.find()) """
+    chosen = ChosenVersion.find(problem, section_code, ProblemLoader.load)
+    if chosen and chosen.last:
+        chosen.share(shared_languages(problem, chosen.last), len(problem.languages))
+    return chosen
+
+def graded_versions(versions: list, language: str) -> list:
+    """ Return the versions of the problem that a run solves (solved_versions()) whose grade it
+    changes: all of them, but for a run in the version of the section that its professor chose,
+    whose language the last version, the one of their grade, judges in another way
+    (chosen_problem()) """
+    chosen = chosen_problem(*versions[0]) if versions else None
+    return versions if chosen is None or language in chosen.shared else []
+
 def solved_versions(problem: vyg.Problem, section_code: str, message: vyg.Message,
         arrived: datetime.datetime) -> list:
     """ Return the versions of the problem that a run or save of the logged user solves, the ones
@@ -675,8 +695,8 @@ def store_grade(problem: vyg.Problem, versions: list, backend_json: str,
         tests: list = None) -> str:
     """ Return the ExecutionResult in JSON that the backend answered for a run of the problem
     with the test cases that the user wrote (tests), after storing the grade of the logged user in
-    the sections of the versions of the problem that it solves (Progress, solved_versions(), none in
-    a review). Problems whose points do not sum more than 0, such as the ones without test cases,
+    the sections of the given versions of the problem (Progress, graded_versions(), none in a
+    review). Problems whose points do not sum more than 0, such as the ones without test cases,
     whose runs take the input of the user, are not graded, but grade() also checks that the backend
     answered a result. Raise ValueError if it is not a JSON object """
     grade = ProblemController.grade(backend_json, problem, tests)
@@ -899,7 +919,7 @@ def user_tests(course_name: str, problem_name: str, review=None):
 def lang_server_key(language: str):
     """ Answer the address of a language server and a key to connect to it with the code editor
     of a problem in the language. Only the users who may open the problem get it (do_action()
-    calls fetch_problem() before), and the language server accepts it for a minute (KEY_MAX_AGE),
+    loads the problem before), and the language server accepts it for a minute (KEY_MAX_AGE),
     so a suspended user cannot connect again. The key is signed with the secret shared with the
     language servers, which check it with the same salt. Without language servers it answers an
     empty object, and the editor only suggests the words of the code """

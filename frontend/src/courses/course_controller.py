@@ -4,8 +4,8 @@ import threading
 import flask
 from flask import current_app as app
 import vyg
-from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, course_sections,
-    hides_drafts, section_code, section_labels)
+from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, commit_section,
+    course_sections, hides_drafts, section_code, section_labels)
 from courses.assessment_scheme import AssessmentScheme
 from courses.course_contents import list_materials
 from courses.contents_view import contents_view
@@ -18,7 +18,7 @@ from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
 from courses.student_tasks import StudentTasks
 from repos.disk_space import DiskReport
-from repos.git_repo import GitError, user_folder
+from repos.git_repo import COMMIT_PATTERN, GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
 from repos.student_repo import StudentRepo
 from reports import Reports
@@ -125,9 +125,7 @@ class CourseController:
         find_course_version(), the section whose commit they see (None for the last pull of the
         main branch), and the code of the section of their solutions. Return (None, None, None) if
         they may not see it """
-        repo_course, section, code = CourseController.course_view(name, to_enter)
-        course = repo_course and CourseController.load_course(repo_course, section)
-        return (course, section, code) if course else (None, None, None)
+        return load_view(*CourseController.course_view(name, to_enter))
 
     @staticmethod
     def course_view(name: str, to_enter: bool = True) -> tuple:
@@ -333,18 +331,17 @@ class CourseController:
     @staticmethod
     def page_version(name: str) -> tuple:
         ''' Return the course of the given name in the version that its page shows, its section, and
-        the code of the section of the solutions of the logged user, as find_section_version(), and
-        the sections that the user may choose. The professor of the course and administrators, who
-        see it without being enrolled, choose one (?section=<id>) to see the version of the course
-        and the dates of its students, with their own grades. The students see their section,
-        whatever the URL says '''
-        course, section, code = CourseController.find_section_version(name)
+        the code of the section of the solutions of the logged user, as shown_version(), and the
+        sections that the user may choose. The professor of the course and administrators, who see
+        it without being enrolled, choose one (?section=<id>) to see the version of the course and
+        the dates of its students, with their own grades. If it cannot be loaded, they see the
+        course without choosing. The students see their section, whatever the URL says '''
+        course, section, code = shown_version(name)
+        if not course:
+            course, section, code = CourseController.find_section_version(name)
         if not course or code != NO_SECTION_CODE:
             return course, section, code, []
-        sections = course_sections(RepoCourse.find(name).id)
-        chosen = CourseController.chosen_section(name, code)
-        shown = chosen and CourseController.load_course(chosen.course, chosen)
-        return (shown, chosen, code, sections) if shown else (course, section, code, sections)
+        return course, section, code, course_sections(RepoCourse.find(name).id)
 
     @staticmethod
     def get_course(course_name: str):
@@ -413,6 +410,44 @@ class CourseController:
         except (GitError, OSError, ValueError):
             app.logger.exception('could not find the last problem of %s', course_name)
             return None
+
+def shown_view(name: str) -> tuple:
+    """ Return which version of the course of the given name its pages show to the logged user,
+    without loading it, as CourseController.course_view(): the one of the section that the URL
+    chooses (CourseController.chosen_section()), or else the one that they see without choosing """
+    repo_course, section, code = CourseController.course_view(name)
+    return repo_course, CourseController.chosen_section(name, code) or section, code
+
+def shown_version(name: str) -> tuple:
+    """ Return the course of the given name in the version that its pages show to the logged user
+    (shown_view()), its section, and the code of the section of their solutions, as
+    CourseController.find_section_version(). Its problems and pages, and everything that their
+    scripts and forms ask for, take their version from here, so all of them are the same one.
+    Return (None, None, None) if the user may not see it, or if the version of the chosen section
+    cannot be loaded: another one in its place would judge their solutions """
+    return load_view(*shown_view(name))
+
+def file_version(name: str) -> tuple:
+    """ Return the course of the given name in the version whose media files the logged user gets,
+    as CourseController.find_section_version(). The HTML of a statement or page is the same one for
+    every section that shows its commit, so the URLs of its files have the commit
+    (?commit=<commit>, sanitize_html()) instead of a section. Only the professor of the course and
+    administrators choose with it, and only the commit of a section: any other one gives the
+    version that they see without choosing, the last pull. The students get the files of the
+    version of their section, whatever the URL says """
+    repo_course, section, code = CourseController.course_view(name)
+    commit = flask.request.args.get('commit', '')
+    if code == NO_SECTION_CODE and COMMIT_PATTERN.fullmatch(commit):
+        section = commit_section(repo_course.id, commit) or section
+    return load_view(repo_course, section, code)
+
+def load_view(repo_course: RepoCourse | None, section: CourseSection | None, code: str) -> tuple:
+    """ Return the course of the given row in the commit of the section (None for the last pull),
+    the section, and the code of the section of the solutions of the logged user, as
+    CourseController.course_view() returns them, or (None, None, None) without course, or if it
+    cannot be loaded """
+    course = repo_course and CourseController.load_course(repo_course, section)
+    return (course, section, code) if course else (None, None, None)
 
 def choosable_sections(section: CourseSection | None, code: str) -> list:
     """ Return the two sections that the logged user takes at once, if the given one, whose

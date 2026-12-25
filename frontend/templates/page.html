@@ -9,6 +9,17 @@
 {%- if it.review %}
 {{- macros.review_notice(_('Answers of %(name)s in %(section)s, read only.', name=it.review.student_name(), section=it.review.section_name())) }}
 {%- endif %}
+{#- The version of a section that the professor chose, whose questions take answers only if they
+    are the ones of the last version (chosen_page() of page_controller.py) #}
+{%- set version = it.chosen_version %}
+{%- call macros.chosen_notice(version, _('The last version does not have this page.')) %}
+{%-   if it.banks %}
+{%-     if version.obstacle == 'changed' %} {{ _('The last version has other questions, so the ones here take no answers, and do not show the ones that you gave.') }}
+{%-     elif version.obstacle == 'failed' %} {{ _('The judge could not compare it with the last version, so its questions take no answers. Reload the page later.') }}
+{%-     elif version.obstacle %} {{ _('Its questions take no answers.') }}
+{%-     endif %}
+{%-   endif %}
+{%- endcall %}
         {#- The title of the page in the configuration file of the course, or else the one at the
             start of its content #}
         <h2{{ macros.content_lang(it.page.get_course()) }}>{{ it.page.title or it.page.content_title or it.page.name }}</h2>
@@ -17,8 +28,9 @@
 {%- if it.closes and it.banks %}
 {{- macros.closed_notice(_('The deadline has passed: the questions of this page take no more answers.'), it.read_only) }}
 {%- endif %}
-{%- if it.points > 0 %}
-        {#- The points that the answers of the user earned, which question-form.js updates #}
+{%- if it.points > 0 and (not version or version.counts()) %}
+        {#- The points that the answers of the user earned, which question-form.js updates, except
+            where the questions do not show them #}
         <p class="points" id="page_points" aria-live="polite">{{ _('%(earned)s/%(total)s points', earned=it.earned_points, total=it.points) }}</p>
 {%- endif %}
 {%- if it.answer_keys %}

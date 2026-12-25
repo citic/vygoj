@@ -17,7 +17,33 @@ from courses.student_sections import StudentSections
 from repos.git_repo import GitError
 from users import User
 
-class OtherVersion:
+class ComparedVersion:
+    """ Another version of a problem or page that the logged user solves, in which their work may
+    count too, or why it does not """
+
+    def __init__(self, section: CourseSection, obstacle: str = ''):
+        """ The section that the subclass compares, and the obstacle that stops the work of the
+        user in the other version, or empty if the work counts """
+        self.section = section
+        self.obstacle = obstacle
+        # What of the material counts there, the languages of a problem or the names of the
+        # questions of a page, and whether it is only a part of them (share())
+        self.shared = []
+        self.partial = False
+
+    def share(self, names: list, total: int):
+        """ Set what of the material counts in the other version: the given languages or questions
+        of the total ones, which are graded the same in both, or none """
+        self.shared = names
+        self.partial = len(names) < total
+        if not names:
+            self.obstacle = 'changed'
+
+    def counts(self) -> bool:
+        """ True if the work of the user in the material counts in the other version too """
+        return not self.obstacle
+
+class OtherVersion(ComparedVersion):
     """ A problem or page in the other section of the logged user, or why their work does not count
     there """
 
@@ -26,18 +52,13 @@ class OtherVersion:
         """ The loaded material of the version of the course of the section, if it has it, and the
         obstacle that stops the work of the user there, if any, with the moment when the material
         opens or closed """
-        self.section = section
-        self.code = section_code(section)
-        self.material = material
         # 'ended' (the lessons of the section), 'missing' (the section does not have the material),
         # 'waiting' or 'closed' (by its dates), 'failed' (git could not read it), or 'changed' (it
         # is graded in another way, which the controllers find out), or empty if the work counts
-        self.obstacle = obstacle
+        super().__init__(section, obstacle)
+        self.code = section_code(section)
+        self.material = material
         self.moment = moment
-        # What of the material counts there, the languages of a problem or the names of the open
-        # questions of a page, and whether it is only a part of them (share())
-        self.shared = []
-        self.partial = False
 
     @staticmethod
     def find(material: vyg.Material, code: str, load,
@@ -59,18 +80,6 @@ class OtherVersion:
         if not found:
             return OtherVersion(section, obstacle='missing')
         return OtherVersion(section, found, *closing(found, section, now))
-
-    def share(self, names: list, total: int):
-        """ Set what of the material counts in the other section: the given languages or questions
-        of the total ones, which are graded the same in both, or none """
-        self.shared = names
-        self.partial = len(names) < total
-        if not names:
-            self.obstacle = 'changed'
-
-    def counts(self) -> bool:
-        """ True if the work of the user in the material counts in the other section too """
-        return not self.obstacle
 
 def other_section(course_name: str, code: str) -> CourseSection | None:
     """ Return the section of the course that the logged user takes at once with the one of the

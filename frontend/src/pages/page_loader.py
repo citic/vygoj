@@ -104,11 +104,13 @@ class PageLoader:
                 content = ''
         files_url = f'{PageLoader.page_url(page)}/files/'
         media = MediaUrls(app.config['MEDIA_HOSTS'], page.get_media_url(), folder)
-        page.content_title, content = take_title(sanitize_html(content, files_url, media))
+        def clean(html: str) -> str:
+            return sanitize_html(html, files_url, media, page.get_course().commit)
+        page.content_title, content = take_title(clean(content))
         # The headings of the questions are renumbered with the ones of the page, as one text
         levels = heading_levels(content) | heading_levels(json_text)
         banks, attribute = PageLoader.read_output(page, json_text, token,
-            lambda html: renumber_headings(sanitize_html(html, files_url, media), levels))
+            lambda html: renumber_headings(clean(html), levels))
         page.content_parts, page.banks = place_banks(renumber_headings(content, levels), token,
             banks)
         for code, params in media.warnings():

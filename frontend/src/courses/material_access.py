@@ -14,7 +14,7 @@ from flask_babel import force_locale, gettext
 import vyg
 from activity_log import log_event
 from courses.course_contents import list_materials
-from courses.course_controller import CourseController
+from courses.course_controller import shown_version, shown_view
 from courses.course_section import NO_SECTION_CODE, CourseSection
 from courses.material_dates import ShownDates
 from courses.student_dates import dates_for
@@ -40,7 +40,7 @@ class MaterialAccess:
             now: datetime.datetime = None, student_id: int = None):
         """ The access to the material at the moment now (this one by default) of the logged user,
         who sees the version of its course of the section (None for the last pull), and whose
-        solutions are in the section of the given code (CourseController.find_section_version()).
+        solutions are in the section of the given code (shown_version()).
         The professor who reviews a student sees the dates of the one of the given id """
         self.material = material
         self.section_code = section_code
@@ -57,7 +57,7 @@ class MaterialAccess:
         if review:
             return MaterialAccess(material, review.section, NO_SECTION_CODE,
                 student_id=review.student.id)
-        _, section, code = CourseController.course_view(material.get_course().name)
+        _, section, code = shown_view(material.get_course().name)
         return MaterialAccess(material, section, code)
 
     def shown_dates(self) -> ShownDates | None:
@@ -121,12 +121,13 @@ class MaterialAccess:
             course=self.material.get_course().name, section_code=self.section_code,
             material=self.material.name, type=self.material.type)
 
-def enter_course(name: str, attempt: Attempt = None) -> tuple:
+def enter_course(name: str, attempt: Attempt = None, find_version=shown_version) -> tuple:
     """ Return the course of the given name in the version that the logged user sees, its section,
-    and the code of the section of their solutions, as CourseController.find_section_version(), for
-    one of its materials, or abort with 404 if they may not see it. An attempt from the page of
-    another section is stopped (check_section()) """
-    course, section, section_code = CourseController.find_section_version(name)
+    and the code of the section of their solutions, as shown_version(), for one of its materials,
+    or abort with 404 if they may not see it. The media files of the materials find their version
+    in another way (find_version, file_version()). An attempt from the page of another section is
+    stopped (check_section()) """
+    course, section, section_code = find_version(name)
     if not course:
         flask.abort(404)
     if attempt:

@@ -32,7 +32,8 @@ class PageQuestions:
         sees them read only, with their answer keys (key_of()), which the page hides behind a
         button. After the deadline of the page (overdue), the student sees them read only too, and
         the ones that they did not close keep their answers hidden: other sections may still be
-        answering them """
+        answering them. So does its professor in the version of a section whose questions changed
+        later (page_questions() of page_controller.py) """
         self.page = page
         self.username = username
         self.review = review
@@ -166,7 +167,8 @@ class PageQuestions:
             'status': ('answered' if state.bank.survey and closed else 'solved' if state.solved()
                 else 'closed' if closed else 'open'),
             'survey': state.bank.survey,
-            # None after the deadline, when the attempts left are lost
+            # None after the deadline, when the attempts left are lost, or where the questions
+            # take no answers
             'attempts_left': None if self.overdue else state.bank.attempts - state.used(),
             'earned': normal_points(state.grade()),
             'points': state.bank.points,

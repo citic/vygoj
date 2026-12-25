@@ -148,7 +148,7 @@ class ProblemLoader:
         # from configuration files too
         media = MediaUrls(app.config['MEDIA_HOSTS'], problem.get_media_url(), folder)
         problem.statement = sanitize_html(problem.statement,
-            f'{ProblemLoader.page_url(problem)}/files/', media)
+            f'{ProblemLoader.page_url(problem)}/files/', media, problem.get_course().commit)
         for code, params in media.warnings():
             problem.add_warning(code, params)
         problem.statement_title, statement = take_title(problem.statement)
