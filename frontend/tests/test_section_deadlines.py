@@ -33,11 +33,14 @@ def fixture_calendar_settings(monkeypatch):
     monkeypatch.setitem(app.config, 'TIME_ZONE', 'America/Costa_Rica')
     monkeypatch.setitem(app.config, 'FIRST_WEEKDAY', 'sunday')
 
-def change_body(material, deadline, shift_days=0, shift_start=False) -> dict:
+def change_body(material, deadline, shift_days=0, **start) -> dict:
     """ Return the body of the change of the deadline of the material, which may shift the ones that
-    follow it some days, or only when it opens """
-    return { 'material': material, 'deadline': deadline, 'shift_days': shift_days,
-        'shift_start': shift_start }
+    follow it some days, and maybe of when it opens (start) """
+    return { 'material': material, 'deadline': deadline, 'shift_days': shift_days, **start }
+
+def start_body(material, start) -> dict:
+    """ Return the body of the change of only when the material opens """
+    return { 'material': material, 'start': start, 'shift_days': 0 }
 
 def set_deadline(client, section_id: int, material, deadline, **shift):
     """ Send the deadline by hand of the material in the section, as the course page does
@@ -58,27 +61,26 @@ def pins(response) -> int:
 # Values and dates ---------------------------------------------------------------------------------
 
 def test_values_of_a_deadline():
-    """ A change has the name of a material and a date and time with its time zone, in whole
-    minutes, or None to take the automatic one, the days that the next ones shift, and whether the
-    material opens later or earlier too """
-    assert check_deadline(change_body('sum', None, -366)) == ('sum', None, -366, False)
-    change = check_deadline(change_body('1.1_io', '2027-03-30T10:00:59.5-06:00', shift_start=True))
-    assert change == ('1.1_io', MORNING, 0, True) and change.deadline.second == 0
+    """ A change has the name of a material, its deadline, when it opens, or both, with their time
+    zone, in whole minutes, or None to take the automatic one, and the days that the next ones
+    shift """
+    assert check_deadline(change_body('sum', None, -366)) == ('sum', { 'deadline': None }, -366)
+    late = '2027-03-30T10:00:59.5-06:00'
+    change = check_deadline(change_body('1.1_io', late, start=None))
+    assert change == ('1.1_io', { 'deadline': MORNING, 'start': None }, 0)
+    assert change.dates['deadline'].second == 0
+    assert check_deadline(start_body('sum', late)) == ('sum', { 'start': MORNING }, 0)
 
 @pytest.mark.parametrize('body', [None, [], 'sum', {}, { 'material': 'sum' }, { 'deadline': None },
-    { 'material': 'sum', 'deadline': None, 'shift_days': 0 },
-    { 'material': 'sum', 'deadline': None, 'shift_start': False },
+    { 'material': 'sum', 'shift_days': 0 }, { 'material': 'sum', 'deadline': None },
+    # The others shift with the deadline, not with the opening
+    { **start_body('sum', '2027-03-30T10:00+00:00'), 'shift_days': 7 },
     { **change_body('sum', None), 'other': 1 }, change_body(5, None),
     change_body(None, '2027-03-30T10:00+00:00')] + [
     change_body('sum', '2027-03-30T10:00+00:00', days)
         for days in (None, '7', 1.5, True, [], 367, -367, 10 ** 30)] + [
-    change_body('sum', '2027-03-30T10:00+00:00', shift_start=shift) for shift in (None, 1, 'yes')
-    ] + [
-    # The opening goes back with the automatic deadline, and shifts with the ones of the others
-    change_body('sum', None, shift_start=True),
-    change_body('sum', '2027-03-30T10:00+00:00', 7, True)] + [
-    change_body('sum', deadline) for deadline in ('', 'tomorrow', 5, True, [],
-        '2027-03-30T10:00', '2027-03-30', '2027-02-30T10:00+00:00', '1999-12-31T10:00+00:00',
+    body('sum', date) for body in (change_body, start_body) for date in ('', 'tomorrow', 5, True,
+        [], '2027-03-30T10:00', '2027-03-30', '2027-02-30T10:00+00:00', '1999-12-31T10:00+00:00',
         '2101-01-01T10:00+00:00', '0001-01-01T00:00+14:00', '9999-12-31T23:59-12:00',
         f'2027-03-30T10:00:00.{"0" * 40}+00:00')])
 def test_invalid_values_of_a_deadline(body):

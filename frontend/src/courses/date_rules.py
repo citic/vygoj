@@ -10,7 +10,7 @@ import typing
 
 import vyg
 
-from courses.course_contents import list_materials, numbered_contents
+from courses.course_contents import list_materials
 from courses.course_section import CourseSection
 from courses.material_points import course_values
 from courses.section_calendar import MaterialDates, SectionCalendar, time_zone
@@ -37,6 +37,9 @@ class DateRules:
         # materials open, and their deadlines
         self.starts, self.deadlines = (SectionDeadline.of_section(section.id) if section
             else ({}, {}))
+        # The names of the materials that open by hand before the section, only for a student
+        # (courses/student_dates.py)
+        self.early = frozenset()
         # The same moment for every material
         self.now = now or datetime.datetime.now(datetime.timezone.utc)
 
@@ -70,6 +73,18 @@ class DateRules:
         if material.type == 'section' and self.deadline_by_hand(material, deadlines) is None:
             return self.last_finish(material, lambda item: self.nearest_finish(item, deadlines))
         return self.nearest_finish(material, deadlines)
+
+    def by_hand(self, name: str) -> dict:
+        """ Return the dates by hand of the material of the given name, as the columns of its row
+        (DatesByHand of courses/section_deadline.py), None the automatic ones """
+        return { 'start': self.starts.get(name), 'deadline': self.deadlines.get(name) }
+
+    def set_start(self, material: vyg.Material, start: datetime.datetime | None):
+        """ Open the material by hand at the start, or at its automatic one if it is the same, or
+        None """
+        self.starts.pop(material.name, None)
+        if start is not None and start != self.nearest_start(material, self.starts):
+            self.starts[material.name] = start
 
     def start_by_hand(self, material: vyg.Material, starts: dict) -> datetime.datetime | None:
         """ Return when the material opens by hand, of the given ones ({name: start}), or None """
@@ -124,12 +139,6 @@ class DateRules:
         finishes = [finish_of(item) for item in self.activities(section)] or [finish_of(section)]
         return None if None in finishes else max(finishes, key=order)
 
-    def restored_finish(self, material: vyg.Material) -> datetime.datetime | None:
-        """ Return when the material would close without its deadline by hand nor the ones of what
-        is inside it (ShownDates.restored) """
-        return self.finish(material, without(self.deadlines, material.name,
-            *(item.name for _, item in numbered_contents(material.contents))))
-
     def activities(self, section: vyg.Material) -> list:
         """ Return the exercises of the section of the contents, its problems and its pages with
         questions, or its other pages if it has none, without the drafts, which students do not
@@ -153,11 +162,6 @@ class DateRules:
         return (self.deadline_by_hand(material, self.deadlines) is not None
             or self.calendar is not None and material.get_own_finish() is not None)
 
-    def original_moments(self, material: vyg.Material) -> MaterialDates:
-        """ Return when the material would open and close without any date by hand, or, for a
-        student, without the extensions """
-        return MaterialDates(self.nearest_start(material, {}), self.finish(material, {}))
-
     def changes_start(self, material: vyg.Material) -> bool:
         """ True if the material would open at another moment without its start by hand """
         return (self.nearest_start(material, without(self.starts, material.name))
@@ -169,6 +173,12 @@ class DateRules:
         others = without(self.deadlines, material.name)
         return any(finish(material, others) != finish(material, self.deadlines)
             for finish in (self.nearest_finish, self.finish))
+
+def changed_by_hand(old: DateRules, new: DateRules) -> dict:
+    """ Return the dates by hand of the new dates that are not the ones of the old ones, as {name:
+    DateRules.by_hand()} """
+    names = { **old.starts, **old.deadlines, **new.starts, **new.deadlines }
+    return { name: new.by_hand(name) for name in names if new.by_hand(name) != old.by_hand(name) }
 
 def without(dates: dict, *names) -> dict:
     """ Return the dates by hand ({name: moment}) without the ones of the materials of the given

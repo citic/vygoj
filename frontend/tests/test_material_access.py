@@ -39,7 +39,7 @@ def close(section_id: int, material: str = 'intro', minutes: int = -10) -> str:
     deadline = (vyg.TsvLog.now() + datetime.timedelta(minutes=minutes)).replace(second=0,
         microsecond=0)
     with app.app_context():
-        SectionDeadline.store(section_id, { material: (None, deadline) })
+        SectionDeadline.store(section_id, { material: { 'start': None, 'deadline': deadline } })
     return deadline.astimezone(datetime.timezone(datetime.timedelta(hours=-6))).isoformat()
 
 @pytest.fixture(name='section_id')

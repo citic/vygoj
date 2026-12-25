@@ -102,11 +102,15 @@ function durationParts(seconds) {
 }
 
 // The message of the time left in the contents of a course, with the place of its duration. The
-// materials that closed only tell when. TODO(jhc): the ones that still take late work, 13h 18min
-// overdue (#233)
-function timeLeftMessage(seconds, isStart) {
+// materials that closed only tell when, and so does the start of the ones that are not waiting
+// anymore (isOpen), e.g. the earlier one of a student, which their professor sees.
+// TODO(jhc): the ones that still take late work, 13h 18min overdue (#233)
+function timeLeftMessage(seconds, isStart, isOpen) {
   if (isStart) {
-    return seconds > 0 ? _('Opens in %(time)s') : _('Opens now');
+    if (seconds > 0) {
+      return _('Opens in %(time)s');
+    }
+    return isOpen ? _('Opened %(time)s ago') : _('Opens now');
   }
   return seconds > 0 ? _('%(time)s left') : _('Closed %(time)s ago');
 }
@@ -115,7 +119,8 @@ function timeLeftMessage(seconds, isStart) {
 // the words around the duration, and its largest and smallest units. The contents leave out the
 // words of the deadlines, and then the smallest unit, as the parts of the dates (data-date-size)
 function showCompactLeft(element, seconds) {
-  const [before, after] = timeLeftMessage(seconds, element.closest('.start') !== null)
+  const isOpen = element.closest('[data-state="waiting"]') === null;
+  const [before, after] = timeLeftMessage(seconds, element.closest('.start') !== null, isOpen)
     .split('%(time)s');
   if (after === undefined) {
     element.textContent = before;

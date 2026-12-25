@@ -281,14 +281,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     section, the calendar of its institution, or its own dates, and `access_changes()`, the
     problems and pages that other dates open again or close now.
   - `student_dates.py`: `StudentDates(CourseDates)`, the dates of a student with extensions (#234),
-    over the ones of their section and never before them, `dates_for()`, the dates that a user sees,
-    and `student_extensions()`, the problems and pages that close later for each student of a
-    section, with their state (`extension()`). Take the dates of a student from them, never from
-    `CourseDates`, which has the ones of the section (see "Extensions for a student" in
+    over the ones of their section: nothing closes before it, and only what the professor opens
+    earlier for the student (`early`) opens before it. `dates_for()`, the dates that a user sees,
+    and `student_extensions()`, the problems and pages that close later or open earlier for each
+    student of a section, with their state (`extension()`). Take the dates of a student from them,
+    never from `CourseDates`, which has the ones of the section (see "Extensions for a student" in
     `design/readme.adoc`).
   - `student_deadline.py`: `StudentDeadline` (`student_deadlines` table), the dates that the
     professor of a section sets for a student, with the columns and statements of `DatesByHand` of
-    `section_deadline.py`. Do not store the reason of an extension: it may be health data.
+    `section_deadline.py`, and `early`, a start before the one of the section. Do not store the
+    reason of an extension: it may be health data.
   - `material_access.py`: `MaterialAccess`, what the logged user may do now with a problem or page
     by its dates (#214): only the students of a section are stopped. `check()`, which
     `fetch_problem_version()` and `fetch_page()` call, aborts with 403 (JSON, or
@@ -301,12 +303,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `X-Section-Code`).
   - `section_deadline.py`: `SectionDeadline` (`section_deadlines` table), the dates that the
     professor of a section sets by hand, by the names of the materials (#214): their deadlines, as
-    the last minute when they are open, and when they open, which only a shift or the box of the
-    opening sets, and `check_deadline()`, the body of a change, checked (`DeadlineChange`).
+    the last minute when they are open, and when they open, and `check_deadline()`, the body of a
+    change of any of both, checked (`DeadlineChange`).
   - `deadline_shift.py`: `changed_dates()`, the dates of a section, or of a student, after a change
-    of a deadline by hand, `shift_opening()`, when its material opens, only if the professor asks
-    for it, and `DeadlineShift`, the ones that follow it, which shift the same days (#235), refused
-    with a `DeadlineError` (see "Shift of the deadlines" in `design/readme.adoc`;
+    of the deadline of a material by hand (`change_deadline()`), of when it opens
+    (`change_start()`), or of both, and `DeadlineShift`, the ones that follow it, which shift the
+    same days (#235), refused with a `DeadlineError` (see "Shift of the deadlines" in `design/readme.adoc`;
     the count of the page, `shiftedCount()` of `static/js/course/deadline-editor.js`, follows the
     same rules: change both at once).
   - `deadline_controller.py`: `DeadlineController`, the changes of those deadlines in the Deadline

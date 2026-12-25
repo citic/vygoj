@@ -754,8 +754,9 @@
   }
 
   /* The icons of the exercises whose deadline was extended for a student (progress-table.js),
-     turquoise until it passes, and then gray. The ones before a grade take no room, so the grades
-     stay in the center of their columns, as wide as without them */
+     turquoise until it passes, and then gray, and of the ones that open earlier for them, orange
+     until they open for the section. The ones before a grade take no room, so the grades stay in the
+     center of their columns, as wide as without them */
   & .extended {
     display: inline-block;
     width: 1em;
@@ -766,6 +767,10 @@
 
     &[data-state="expired"] {
       color: var(--muted-text);
+    }
+
+    &[data-state="early"] {
+      color: light-dark(var(--reject-bg), var(--warning));
     }
   }
 
@@ -2075,7 +2080,7 @@
   }
 
   /* The deadlines that the professor of a section changes are buttons that look as the ones of the
-     students, underlined under the pointer, with a pin if they were set by hand, or extended for the
+     students, underlined under the pointer, with a pin if they were set by hand, or changed for the
      student of the page. The ones to add
      show under the pointer, or always in a screen without one, as the ones of the concepts */
   & .edit_deadline {
@@ -2123,10 +2128,12 @@
     }
   }
 
-  /* The fields of a deadline, over its cell, so the columns keep their widths, with the button of
-     the automatic one and the boxes that shift its opening and the next ones below them, also over
-     the total row, which sticks to the bottom of the window. deadline-editor.js sets --shift where
-     they would leave the page */
+  /* The fields of the dates of a material, over its cell, so the columns keep their widths, also
+     over the total row, which sticks to the bottom of the window, and the footer of the site: the
+     ones of its deadline, with the box that shifts the next ones and the button of the automatic one
+     below them, and the ones of its opening, in a fieldset that collapses, without the frame of the
+     ones of the forms (form.css) nor a box, so its fields take the columns of the others.
+     deadline-editor.js sets --shift where they would leave the page */
   & td.deadline:has(> .deadline_editor) {
     position: relative;
   }
@@ -2135,10 +2142,11 @@
     position: absolute;
     inset-block-start: 0;
     inset-inline-end: 0;
-    z-index: 3;
+    z-index: 31;
     display: grid;
-    grid-template-columns: auto auto;
+    grid-template-columns: 1fr auto;
     gap: 0.375rem;
+    width: max-content;
     padding: 0.375rem;
     translate: var(--shift, 0);
     border: 1px solid var(--card-border);
@@ -2153,15 +2161,36 @@
       opacity: 0.6;
     }
 
-    & > :is(.automatic, .shift_start, .shift_others):not([hidden]) {
+    /* The fields of both dates are as high, in the fieldset and out of it */
+    & :is([type="date"], [type="time"]) {
+      box-sizing: border-box;
+      width: 100%;
+      min-width: 0;
+      height: calc(1lh + 16px);
+    }
+
+    & :is(.automatic, .automatic_start, .shift_others):not([hidden]) {
       grid-column: 1 / -1;
       display: flex;
       align-items: center;
       gap: 0.375rem;
     }
 
-    & > .automatic {
+    & :is(.automatic, .automatic_start) {
       justify-content: center;
+    }
+
+    & > .opening {
+      display: contents;
+
+      &[hidden] {
+        display: none;
+      }
+
+      & > legend {
+        grid-column: 1 / -1;
+        font-weight: normal;
+      }
     }
 
     /* The button that shifts the next deadlines */

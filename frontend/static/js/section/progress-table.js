@@ -104,9 +104,10 @@ const DEFAULT_CELL_WIDTH = 6;
 const MIN_MATERIALS_WIDTH = 4;
 const DEFAULT_MATERIALS_WIDTH = 18;
 const TITLES_WIDTH = 12;
-// What the icon of an extension of a deadline tells, by its state (StudentDates.extension() of
-// student_dates.py), which colors it (courses.css)
+// What the icon of the dates of a student in an exercise tells, by its state
+// (StudentDates.extension() of student_dates.py), which colors it (courses.css)
 const EXTENSION_TEXTS = {
+  early: _('Moved up to %(date)s'),
   current: _('Extended until %(date)s'),
   expired: _('Extension expired on %(date)s'),
 };
@@ -200,8 +201,8 @@ function readContents(contents, kind, materials) {
 
 // The students of a section, with their username as short label and their full name as long one,
 // their id, which the links to their reviews take (null if it is not valid), the URL of their
-// avatar (null without one), and the extensions of their deadlines by the names of the exercises,
-// which only the table of the exercises has
+// avatar (null without one), and their later deadlines and earlier openings by the names of the
+// exercises, which only the table of the exercises has
 function readStudents(students) {
   return students.map(({
     id, username, fullname, grades, avatar, extensions,
@@ -263,8 +264,8 @@ function headerResizer(axis, focusable) {
 // (progress.js), and the names of the students link to their pages in the section
 // (section_student.py), as the grades of the exercises to their reviews, and the achievements of
 // the concepts to their rows in those pages, where the empty cells of the concepts open a new
-// assessment (assess()). The exercises whose deadline was extended for a student have an icon
-// before their grade, also without one (markExtension()).
+// assessment (assess()). The exercises whose deadline was extended for a student, or that open
+// earlier for them, have an icon before their grade, also without one (markExtension()).
 // The concepts have a column more after their headers (or a row, when the students are in the rows)
 // with the problems and pages of the course that cover each one, as links to them, which the menu
 // above the table hides (table-columns.js). The headers of the concepts that none covers for the
@@ -521,19 +522,19 @@ export default class ProgressTable {
   }
 
   // Adds an icon to the cell of the row and column if the deadline of its exercise was extended
-  // for its student, also by the extension of its unit: before the grade, inside its link, or
-  // alone if the student has not attempted the exercise, in the color of its state (courses.css),
-  // with the deadline in its title. The units have no icon
+  // for its student, or if it opens earlier for them, also by the dates of its unit: before the
+  // grade, inside its link, or alone if the student has not attempted the exercise, in the color of
+  // its state (courses.css), with the date in its title. The units have no icon
   markExtension(cell, row, column) {
     const [content, student] = this.pair(row, column);
     if (content.unit || !Object.hasOwn(student.extensions, content.name)) {
       return;
     }
-    const { deadline, state } = student.extensions[content.name];
+    const { date, state } = student.extensions[content.name];
     if (!Object.hasOwn(EXTENSION_TEXTS, state)) {
       return;
     }
-    cell.title = EXTENSION_TEXTS[state].replace('%(date)s', dateText(new Date(deadline)));
+    cell.title = EXTENSION_TEXTS[state].replace('%(date)s', dateText(new Date(date)));
     const icon = ProgressTable.icon('extended', 'more_time', cell.title);
     icon.dataset.state = state;
     (cell.querySelector('a') ?? cell).prepend(icon);

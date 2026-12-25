@@ -4,29 +4,31 @@
 {% import 'macros.html' as macros %}
 
 {#- A deadline of the column, with the mark of the ones set by hand, only for the professor and
-    administrators who chose a section, or, in the page of a student, of the ones extended for them,
-    not of the ones of the section #}
+    administrators who chose a section, or, in the page of a student, of the ones changed for them,
+    not of the ones of the section. A date by hand when the material opens has the mark too #}
 {%- macro finish(dates) %}
-{%- set by_hand = _('Extended for this student') if it.review else _('Set by hand') %}
+{%- set by_hand = _('Changed for this student') if it.review else _('Set by hand') %}
 {%- if dates and dates.finish %}<span class="finish">{{ macros.shown_time(dates.finish, compact=true) }}</span>{% endif %}
 {%- if (it.plan or it.review) and dates and dates.manual %}&nbsp;<span class="manual symbol material-symbols-outlined" role="img" title="{{ by_hand }}" aria-label="{{ by_hand }}">push_pin</span>{% endif -%}
 {%- endmacro %}
 
 {#- When the material opens, until then, only in the material that sets it. Its time left has words of
-    its own, e.g. Opens in 3d 4h, so the label shows only with the dates #}
+    its own, e.g. Opens in 3d 4h, so the label shows only with the dates. Who edits the dates also
+    sees an earlier date by hand after it opened, until the automatic one, to take it back #}
 {%- macro start(dates) %}
-{%- if dates and dates.shows_start %} <small class="start"><span class="label">{{ _('Opens') }}:</span> {{ macros.shown_time(dates.start, compact=true) }}</small>{% endif -%}
+{%- if dates and (dates.shows_start or it.edits_deadlines and dates.manual_start and dates.may_change_start) %} <small class="start"><span class="label">{{ _('Opens') if dates.shows_start else _('Opened') }}:</span> {{ macros.shown_time(dates.start, compact=true) }}</small>{% endif -%}
 {%- endmacro %}
 
 {#- The deadline as the button that edits it, which adds one if the material has none. It has the
     name of the material, and the automatic deadline of one with dates by hand, and the one where it
     goes back when the others shift back too, the one of the section for a student, whose deadline is
-    never before it, and whether the date when it opens may shift too, for
+    never before it, and, while the professor may change it, when the material opens, whether it is
+    earlier only for the student, and its automatic date if it is by hand, for
     static/js/course/deadline-editor.js. A warning before the dates tells that the deadline changed
     without the date when it opens, until then #}
 {%- macro edit_button(item, dates) -%}
 {%- set review_dates = _('The deadline changed, but not the opening date. Review both.') -%}
-<button type="button" class="edit_deadline" data-material="{{ item.name }}"{% if dates and dates.manual %} data-manual data-automatic="{{ dates.automatic or '' }}" data-restored="{{ dates.restored or '' }}"{% endif %}{% if dates and dates.least %} data-least="{{ dates.least }}"{% endif %}{% if dates and dates.may_shift_start %} data-may-shift-start{% endif %} title="{{ _('Extend the deadline for this student') if it.review else _('Change the deadline') if dates and dates.finish else _('Add a deadline') }}">
+<button type="button" class="edit_deadline" data-material="{{ item.name }}"{% if dates and dates.manual_deadline %} data-manual data-automatic="{{ dates.automatic or '' }}" data-restored="{{ dates.restored or '' }}"{% endif %}{% if dates and dates.least %} data-least="{{ dates.least }}"{% endif %}{% if dates and dates.may_change_start %} data-start="{{ dates.start.iso }}"{% if item.name in it.dates.early %} data-early{% endif %}{% if dates.manual_start %} data-automatic-start="{{ dates.automatic_start or '' }}"{% endif %}{% endif %} title="{{ _('Change the dates for this student') if it.review else _('Change the dates') if dates and (dates.finish or dates.may_change_start) else _('Add a deadline') }}">
 {%- if dates and dates.keeps_start %}<span class="keeps_start symbol material-symbols-outlined" role="img" title="{{ review_dates }}" aria-label="{{ review_dates }}">warning</span>&nbsp;{% endif -%}
 {%- if dates and dates.finish %}{{ finish(dates) }}{% else %}<span class="symbol material-symbols-outlined" aria-hidden="true">add</span>{% endif -%}
 </button>

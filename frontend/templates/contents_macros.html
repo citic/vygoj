@@ -54,18 +54,25 @@
                 </th>
 {%- endmacro %}
 
-{#- The fields of a deadline, which deadline-editor.js puts over the cell that the professor edits.
-    Without a date, or with the button, which has the text of the automatic deadline, the material
-    takes that one again: the one of the catalog, or, for a student, the one of the section #}
+{#- The fields of the dates of a material, which deadline-editor.js puts over the cell that the
+    professor edits: its deadline, and, in a fieldset that comes collapsed, when it opens, only
+    while they may change it. Without a date, or with its button, which has the text of the
+    automatic one, the material takes that one again: the one of the catalog, or, for a student, the
+    one of the section #}
 {%- macro deadline_editor() %}
 {%- set shift_title = _('The contents that close after this one shift the same days, and open those days later or earlier too. The ones that closed stay.') %}
           <template id="deadline_editor">
             <form class="deadline_editor">
               <input type="date" name="date" min="2000-01-01" max="2100-12-31" aria-label="{{ _('Date of the deadline') }}">
               <input type="time" name="time" aria-label="{{ _('Time of the deadline') }}">
-              <button type="button" class="button small outline neutral automatic" title="{{ _('Restore the deadline of the section') if it.review else _('Restore the automatic deadline') }}" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">restart_alt</span> <span class="text"></span></button>
-              <label class="shift_start" title="{{ _('It opens as many days later or earlier as you move its deadline.') }}" hidden><input type="checkbox" name="shift_start"> {{ _('Shift the opening date too') }}</label>
               <label class="shift_others" title="{{ shift_title }}{% if it.review %} {{ _('Only for this student, and never before the dates of the section.') }}{% endif %}"><input type="checkbox" name="shift"> {{ _('Shift the next deadlines') }}</label>
+              <button type="button" class="button small outline neutral automatic" title="{{ _('Restore the deadline of the section') if it.review else _('Restore the automatic deadline') }}" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">restart_alt</span> <span class="text"></span></button>
+              <fieldset class="opening" data-collapsed data-unkept hidden>
+                {{ macros.fieldset_legend(_('Change the opening date'), expanded=false) }}
+                <input type="date" name="start_date" min="2000-01-01" max="2100-12-31" aria-label="{{ _('Date when it opens') }}">
+                <input type="time" name="start_time" aria-label="{{ _('Time when it opens') }}">
+                <button type="button" class="button small outline neutral automatic_start" title="{{ _('Restore the opening date of the section') if it.review else _('Restore the automatic opening date') }}" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">restart_alt</span> <span class="text"></span></button>
+              </fieldset>
               {#- Enter in the fields sends the form, which needs a button to do it with several. It
                   shows only to shift other deadlines, with how many and how much #}
               <button type="submit" class="button small confirm" hidden></button>

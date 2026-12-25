@@ -215,8 +215,9 @@ def test_student_switches_to_the_time_left(page: Page):
             page.clock.fast_forward((seconds - remaining) * 1000)
         seconds = remaining
         expect(left).to_have_text(text)
+        expect(opens).to_have_text('Opens now' if remaining > 0
+            else re.compile(r'^Opened \d+d( \d+h)? ago$'))
     expect(deadline(page, 'sum')).to_have_attribute('data-state', 'closed')
-    expect(opens).to_have_text('Opens now')
     button.click()
     expect(time).to_be_visible()
     expect(left).to_be_hidden()

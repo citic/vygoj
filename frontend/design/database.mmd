@@ -164,16 +164,17 @@ erDiagram
         int id PK
         int section_id FK
         string material "section, problem, or page, unique in the section"
-        datetime start "when it opens, null if the professor did not shift it"
-        datetime deadline "last minute when it is open, null if only its start shifted"
+        datetime start "when it opens, null for the automatic date"
+        datetime deadline "last minute when it is open, null for the automatic one"
     }
     student_deadlines {
         int id PK
         int section_id FK
         int user_id FK
         string material "as in section_deadlines, unique in the section and student"
-        datetime start "when it opens for the student, null if the professor did not shift it"
-        datetime deadline "last minute for the student, null if only its start shifted"
+        datetime start "when it opens for the student, null for the date of the section"
+        datetime deadline "last minute for the student, null for the one of the section"
+        boolean early "the start is before the one of the section on purpose"
     }
     section_assistants {
         int id PK

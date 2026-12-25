@@ -17,8 +17,9 @@ class StudentDates(CourseDates):
     """ The dates of the materials of a version of a course for a student of a section. Its dates by
     hand (starts and deadlines) are only the ones of the student: the automatic ones, where the
     student goes back without them, are the ones of the section, also by hand. As in the section,
-    the nearest date to a material wins, and in the same material the one of the student. The
-    student never closes nor opens before the section, also if its dates change later """
+    the nearest date to a material wins, and in the same material the one of the student. Nothing
+    closes for the student before the section, also if its dates change later, and only what the
+    professor opens earlier for them opens before it, and never after it """
 
     def __init__(self, section_dates: CourseDates, by_hand: tuple):
         """ The dates of a student with the given ones by hand (StudentDeadline.of_student()) over
@@ -27,7 +28,7 @@ class StudentDates(CourseDates):
         self.planned = False
         self.section_dates = section_dates
         self.calendar = section_dates.calendar
-        self.starts, self.deadlines = by_hand
+        self.starts, self.deadlines, self.early = by_hand
 
     @staticmethod
     def of_student(course: vyg.Course, section: CourseSection, user_id: int,
@@ -46,12 +47,38 @@ class StudentDates(CourseDates):
         """ Return the deadline by hand of the material, for the student or else for the section """
         return deadlines.get(material.name) or self.section_dates.deadlines.get(material.name)
 
+    def by_hand(self, name: str) -> dict:
+        """ Return the dates of the student in the material, as the columns of its row """
+        return { **super().by_hand(name), 'early': name in self.early and name in self.starts }
+
+    def set_start(self, material: vyg.Material, start: datetime.datetime | None):
+        """ Open the material at the start for the student, later or earlier than the section """
+        super().set_start(material, start)
+        self.early = self.early - { material.name }
+        usual = self.section_start(material)
+        if material.name in self.starts and usual and start < usual:
+            self.early = self.early | { material.name }
+
+    def section_start(self, material: vyg.Material) -> datetime.datetime | None:
+        """ Return when the material opens for the section """
+        return self.section_dates.nearest_start(material, self.section_dates.starts)
+
     def nearest_start(self, material: vyg.Material, starts: dict) -> datetime.datetime | None:
-        """ Return when the material opens for the student, but never before the section, e.g. an
-        exam that the section moved later than the student """
-        start = super().nearest_start(material, starts)
-        least = self.section_dates.nearest_start(material, self.section_dates.starts)
-        return max(start, least) if start and least else start or least
+        """ Return when the material opens for the student: never before the section, e.g. an exam
+        that the section moved later than the student, unless its nearest date is an earlier one,
+        which is never after the section """
+        start, usual = super().nearest_start(material, starts), self.section_start(material)
+        if start is None or usual is None:
+            return start or usual
+        return min(start, usual) if self.takes_early(material, starts) else max(start, usual)
+
+    def takes_early(self, material: vyg.Material, starts: dict) -> bool:
+        """ True if the nearest date to the material when something opens, with the given ones by
+        hand, is one that is earlier for the student """
+        while (material is not None and self.start_by_hand(material, starts) is None
+                and (self.calendar is None or material.get_own_start() is None)):
+            material = material.get_parent()
+        return material is not None and material.name in starts and material.name in self.early
 
     def nearest_finish(self, material: vyg.Material, deadlines: dict) -> datetime.datetime | None:
         """ Return the nearest date to the material when something closes for the student """
@@ -77,21 +104,28 @@ class StudentDates(CourseDates):
         one in the section """
         return super().accepts_deadline(material) and self.least_finish(material) is not None
 
-    def is_manual(self, material: vyg.Material) -> bool:
-        """ True if the student has an extension in the material: dates of their own that change
-        something, not the ones that the section passed later """
-        return super().is_manual(material) and (self.changes_start(material)
-            or self.changes_finish(material))
+    def has_manual_start(self, material: vyg.Material) -> bool:
+        """ True if the start of the student in the material changes something, unlike one that the
+        section passed later """
+        return super().has_manual_start(material) and self.changes_start(material)
+
+    def has_manual_deadline(self, material: vyg.Material) -> bool:
+        """ True if the deadline of the student in the material changes something, unlike one that
+        the section passed later """
+        return super().has_manual_deadline(material) and self.changes_finish(material)
 
     def extension(self, material: vyg.Material) -> dict | None:
-        """ Return the extension of the problem or page, also the one of a section of the contents
-        that contains it, if it closes later for the student than for the section: its deadline, the
-        last minute in ISO 8601, and its state, 'current' or 'expired', as {deadline, state}, or
-        None """
-        dates = self.moments(material)
+        """ Return what the student has in the problem or page that the section does not, also by
+        the dates of a section of the contents that contains it, as {date, state}, or None: when it
+        opens, 'early', if it opens before the section, which has not opened it, or else its
+        deadline, the last minute, 'current' or 'expired', if it closes later. The date is in ISO
+        8601 """
+        dates, usual = self.moments(material), self.section_start(material)
+        if usual and usual > self.now and dates.start < usual:
+            return { 'date': dates.start.isoformat(), 'state': 'early' }
         if dates.finish == self.least_finish(material):
             return None
-        return { 'deadline': last_minute_text(dates.finish),
+        return { 'date': last_minute_text(dates.finish),
             'state': 'expired' if self.state(dates) == 'closed' else 'current' }
 
 def latest(finish: datetime.datetime | None, other: datetime.datetime | None) \
@@ -109,9 +143,9 @@ def dates_for(course: vyg.Course, section: CourseSection | None, student_id: int
     return StudentDates.of_student(course, section, student_id, now)
 
 def student_extensions(course: vyg.Course, section: CourseSection) -> dict:
-    """ Return the problems and pages that close later for some students of the section than for the
-    others, in the version of the course that it shows, as {user id: {name: extension}}
-    (StudentDates.extension()), only the students who have some """
+    """ Return the problems and pages that close later or open earlier for some students of the
+    section than for the others, in the version of the course that it shows, as {user id: {name:
+    extension}} (StudentDates.extension()), only the students who have some """
     own_dates = StudentDeadline.of_section(section.id)
     if not own_dates:
         return {}

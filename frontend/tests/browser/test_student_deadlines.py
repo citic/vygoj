@@ -1,7 +1,8 @@
 """ The extensions of the deadlines that the professor of a section gives to a student in the
 Exercises tab of their page (static/js/course/deadline-editor.js, #234) in a browser: the pin of
 the extended ones, the dates before the ones of the section, the shift of the next deadlines, the
-one of the opening of an exam, and the icons of the exercises in the page of the section """
+opening of an exam, later or earlier than the section, and the icons of the exercises in the page of
+the section """
 import datetime
 import re
 
@@ -11,7 +12,8 @@ from playwright.sync_api import Page, expect
 import conftest
 import support
 from browser.helpers import log_in, wait_for
-from browser.test_section_deadlines import EXAM, add_weeks, button, edit, shown_date, start_date
+from browser.test_section_deadlines import (EXAM, add_weeks, button, edit, edit_start, opening,
+    shown_date, start_date)
 from test_courses import store_grade
 from test_material_dates import DATES, PAST, commit_dates
 from test_student_deadlines import stored
@@ -57,7 +59,7 @@ def test_extension_of_a_deadline(page: Page, section_id, student):
     expect(shown_date(page, 'loops')).to_have_text('Thu Apr-20 23:59')
     expect(pins).to_have_count(1)
     expect(button(page, 'echo').locator('.manual')).to_have_attribute('title',
-        'Extended for this student')
+        'Changed for this student')
     date, pin = shown_date(page, 'echo').bounding_box(), pins.bounding_box()
     assert pin['x'] >= date['x'] + date['width'] and abs(pin['y'] - date['y']) < date['height']
     assert stored() == { (student.id, 'echo'): '2090-04-21T05:59' }
@@ -129,15 +131,59 @@ def test_exam_of_a_student(page: Page, student, professor, course_repo):
     edit(page, 'echo', '2090-04-19')
     page.keyboard.press('Enter')
     expect(warning).to_be_visible()
-    edit(page, 'echo')
-    page.check('.deadline_editor [name="shift_start"]')
-    page.click('.deadline_editor [name="date"]')
+    edit_start(page, 'echo', '2090-04-19')
     page.keyboard.press('Enter')
     expect(warning).to_have_count(0)
     expect(start_date(page, 'echo')).to_have_text(re.compile('Wed Apr-19'))
     expect(shown_date(page, 'echo')).to_have_text('Wed Apr-19 23:59')
     page.goto(f'/course/CI0112?section={section_id}')
     expect(shown_date(page, 'echo')).to_have_text('Wed Apr-12 23:59')
+
+def test_earlier_opening_for_a_student(page: Page, student, professor, course_repo):
+    """ The professor opens a unit now for a student who leaves, who sees it open, with orange icons
+    in its exercises in the page of the section, and takes it back with the button of the date of
+    the section """
+    commit_dates(course_repo, DATES)
+    section_id = support.add_section(app, start_date=datetime.date(2090, 3, 13))
+    support.enroll(app, student, section_id)
+    log_in(page, professor)
+    open_student(page, section_id, student)
+    edit_start(page, 'intro', '2026-01-15', '08:00')
+    page.keyboard.press('Enter')
+    # It opened already, and the professor still sees it, to take it back
+    cell = page.locator('td.deadline', has=button(page, 'intro'))
+    expect(cell).to_have_attribute('data-state', 'open')
+    expect(cell.locator('.start .label')).to_have_text('Opened:')
+    expect(cell.locator('.start .time_left')).to_have_text(re.compile(r'^Opened .* ago$'))
+    expect(cell.locator('.manual')).to_have_count(1)
+    expect(shown_date(page, 'intro')).to_have_text('Sat Apr-08 23:59')
+    page.goto(f'/section/{section_id}')
+    icons = page.locator('#exercises_table .extended[data-state="early"]')
+    expect(icons).to_have_count(2)
+    cells = page.locator('#exercises_table td', has=page.locator('.extended'))
+    expect(cells.first).to_have_attribute('title',
+        re.compile(r'^Moved up to Thu, Jan 15, 8:00\sAM$'))
+    colors = icons.first.evaluate("""(icon) => ['early', 'current', 'expired'].map((state) => {
+        icon.dataset.state = state;
+        return getComputedStyle(icon).color;
+    })""")
+    assert len(set(colors)) == 3
+    open_student(page, section_id, student)
+    edit(page, 'intro')
+    restore = opening(page, '.automatic_start')
+    expect(restore).to_have_text('restart_alt Sun Mar-26 00:00')
+    expect(restore).to_have_attribute('title', 'Restore the opening date of the section')
+    # The shift of the others leaves an earlier opening
+    page.fill('.deadline_editor [name="date"]', '2090-04-15')
+    page.check('.deadline_editor [name="shift"]')
+    expect(opening(page, '[name="start_date"]')).to_have_value('2026-01-15')
+    page.keyboard.press('Escape')
+    edit(page, 'intro')
+    restore.click()
+    expect(start_date(page, 'intro')).to_have_text(re.compile('Sun Mar-26'))
+    expect(cell).to_have_attribute('data-state', 'waiting')
+    expect(page.locator('td.deadline .manual')).to_have_count(0)
+    assert stored() == {}
 
 def test_icon_of_the_exercise_in_the_section(page: Page, section_id, student):
     """ The extension of a unit has an icon in the cells of its exercises for the student, also
@@ -162,7 +208,8 @@ def store_extensions(section_id: int, student, **deadlines):
     """ Store the deadlines of the student in the section, as {name: moment} in UTC """
     with app.app_context():
         StudentDeadline.store(section_id, student.id, {
-            name: (None, datetime.datetime.fromisoformat(f'{moment}+00:00'))
+            name: { 'start': None, 'early': False,
+                'deadline': datetime.datetime.fromisoformat(f'{moment}+00:00') }
             for name, moment in deadlines.items() })
 
 def test_expired_extension(page: Page, professor, student, course_repo):

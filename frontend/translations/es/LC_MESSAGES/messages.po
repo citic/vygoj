@@ -878,14 +878,23 @@ msgstr "Suficiencia (ya domina las nociones y hace examen)"
 msgid "Change password"
 msgstr "Cambiar contraseña"
 
-msgid "Change the deadline"
-msgstr "Cambiar la fecha límite"
+msgid "Change the dates"
+msgstr "Cambiar las fechas"
+
+msgid "Change the dates for this student"
+msgstr "Cambiar las fechas para este estudiante"
 
 msgid "Change the link"
 msgstr "Cambiar el enlace"
 
 msgid "Change the link? The current one will stop working."
 msgstr "¿Desea cambiar el enlace? El actual dejará de funcionar."
+
+msgid "Change the opening date"
+msgstr "Cambiar fecha de inicio"
+
+msgid "Changed for this student"
+msgstr "Fecha cambiada para este estudiante"
 
 #, python-format
 msgid ""
@@ -1172,6 +1181,9 @@ msgstr "Fecha de matrícula, o de la invitación si está pendiente"
 
 msgid "Date of the deadline"
 msgstr "Día de la fecha límite"
+
+msgid "Date when it opens"
+msgstr "Fecha de inicio"
 
 msgid "Dates"
 msgstr "Fechas"
@@ -1499,12 +1511,6 @@ msgstr "Explica"
 
 msgid "Explains the concept in their own words"
 msgstr "Explica el concepto con sus propias palabras"
-
-msgid "Extend the deadline for this student"
-msgstr "Prorrogar la fecha límite para este estudiante"
-
-msgid "Extended for this student"
-msgstr "Prórroga para este estudiante"
 
 #, python-format
 msgid "Extended until %(date)s"
@@ -1886,9 +1892,6 @@ msgstr "Tiene unidades dentro"
 msgid "It offers sections"
 msgstr "Ofrece grupos"
 
-msgid "It opens as many days later or earlier as you move its deadline."
-msgstr "Abre tantos días después o antes como usted mueva su fecha límite."
-
 #, python-format
 msgid "It takes %(size)s of its %(limit)s."
 msgstr "Ocupa %(size)s de sus %(limit)s."
@@ -2057,6 +2060,10 @@ msgstr "Modalidad de estudio"
 
 msgid "Monthly"
 msgstr "Mensual"
+
+#, python-format
+msgid "Moved up to %(date)s"
+msgstr "Adelantado al %(date)s"
 
 msgid "My enrolled courses"
 msgstr "Mis cursos matriculados"
@@ -2329,6 +2336,13 @@ msgstr "Abrir la página de %(name)s en ese grupo"
 
 msgid "Open the public résumé"
 msgstr "Abrir el currículo público"
+
+msgid "Opened"
+msgstr "Abrió"
+
+#, python-format
+msgid "Opened %(time)s ago"
+msgstr "Abrió hace %(time)s"
 
 msgid "Opens"
 msgstr "Abre"
@@ -2810,8 +2824,14 @@ msgstr "Casos de prueba tuyos requeridos que faltan: %(missing)s de %(required)s
 msgid "Restore the automatic deadline"
 msgstr "Restaurar la fecha límite automática"
 
+msgid "Restore the automatic opening date"
+msgstr "Restaurar la fecha de inicio automática"
+
 msgid "Restore the deadline of the section"
 msgstr "Restaurar la fecha límite del grupo"
+
+msgid "Restore the opening date of the section"
+msgstr "Restaurar la fecha de inicio del grupo"
 
 msgid "Result"
 msgstr "Resultado"
@@ -3060,9 +3080,6 @@ msgstr "Correr 1 evaluación %(days)s"
 
 msgid "Shift the next deadlines"
 msgstr "Correr demás evaluaciones"
-
-msgid "Shift the opening date too"
-msgstr "Correr también la apertura"
 
 msgid ""
 "Short name chosen in VygOJ for URLs and for SSO_CLIENT_SECRETS in "
@@ -4858,6 +4875,9 @@ msgstr "Tiempo restante"
 
 msgid "Time of the deadline"
 msgstr "Hora de la fecha límite"
+
+msgid "Time when it opens"
+msgstr "Hora de inicio"
 
 msgid "Title"
 msgstr "Título"
@@ -6961,4 +6981,19 @@ msgstr ""
 
 #~ msgid "With extended deadlines"
 #~ msgstr "Con prórrogas"
+
+#~ msgid "Change the deadline"
+#~ msgstr "Cambiar la fecha límite"
+
+#~ msgid "Extend the deadline for this student"
+#~ msgstr "Prorrogar la fecha límite para este estudiante"
+
+#~ msgid "Extended for this student"
+#~ msgstr "Prórroga para este estudiante"
+
+#~ msgid "It opens as many days later or earlier as you move its deadline."
+#~ msgstr "Abre tantos días después o antes como usted mueva su fecha límite."
+
+#~ msgid "Shift the opening date too"
+#~ msgstr "Correr también la apertura"
 

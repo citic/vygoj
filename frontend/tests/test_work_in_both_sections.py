@@ -47,7 +47,8 @@ def moment(minutes: int) -> datetime.datetime:
 def set_dates(section_id: int, start: int = None, finish: int = None, material: str = 'intro'):
     """ Set when the material opens and closes in the section, in minutes from now, or always open
     without them """
-    dates = tuple(None if minutes is None else moment(minutes) for minutes in (start, finish))
+    dates = { field: None if minutes is None else moment(minutes)
+        for field, minutes in (('start', start), ('deadline', finish)) }
     with app.app_context():
         SectionDeadline.store(section_id, { material: dates })
 
@@ -227,7 +228,8 @@ def test_dates_of_the_other_section(client, student, both_sections, dates, text)
     assert grades(student) == { TERM_CODE: 100 }
     if dates[1]:
         with app.app_context():
-            StudentDeadline.store(opened, student.id, { 'intro': (None, moment(60)) })
+            StudentDeadline.store(opened, student.id, {
+                'intro': { 'start': None, 'deadline': moment(60) } })
         assert notice(client) == 'What you solve here also counts in section 900.'
         age_runs()
         assert run(client, files={ 'solution.c': 'int main() {}' }).status_code == 200

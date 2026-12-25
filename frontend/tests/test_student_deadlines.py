@@ -16,7 +16,7 @@ from test_deadline_shift import (change, dates_of, fixture_context, moment, move
 from test_material_dates import (DATES, FUTURE, PAST, commit_dates, deadlines, fixture_points,
     states)
 from test_problems import age_runs, run, runs
-from test_section_deadlines import change_body, pins, set_deadline
+from test_section_deadlines import change_body, pins, set_deadline, start_body
 from courses.course_contents import list_materials
 from courses.course_section import CourseSection
 from courses.deadline_shift import DeadlineError
@@ -38,11 +38,13 @@ def student_of(section_dates=None, **by_hand) -> StudentDates:
     """ Return the dates of a student with the given deadlines ({name: day}) in the section of the
     dates, the one of dates_of() by default """
     return StudentDates(section_dates or dates_of(),
-        ({}, { name: moment(day) for name, day in by_hand.items() }))
+        ({}, { name: moment(day) for name, day in by_hand.items() }, frozenset()))
 
 def manual(dates: StudentDates) -> list:
-    """ Return the names of the materials with the mark of an extension """
-    return [name for name in shown(dates) if dates.is_manual(dates.course.find_symbol(name))]
+    """ Return the names of the materials with the mark of the dates of the student """
+    materials = { name: dates.course.find_symbol(name) for name in shown(dates) }
+    return [name for name, material in materials.items()
+        if dates.has_manual_start(material) or dates.has_manual_deadline(material)]
 
 def extensions(dates: StudentDates) -> dict:
     """ Return the states of the extensions of the problems and pages of a student, by name """
@@ -56,6 +58,12 @@ def extend(client, enrolled: tuple, material, deadline, **shift):
     section_id, student = enrolled
     return client.post_json(f'/section/{section_id}/student/{student.id}/deadline',
         change_body(material, deadline, **shift))
+
+def open_at(client, enrolled: tuple, material, start):
+    """ Send only when the material opens for a student, (section id, user) (start_body()) """
+    section_id, student = enrolled
+    return client.post_json(f'/section/{section_id}/student/{student.id}/deadline',
+        start_body(material, start))
 
 def stored() -> dict:
     """ Return the deadlines of the students in the database, {(user id, material): UTC time} """
@@ -72,9 +80,19 @@ def fixture_zoe(make_user):
 @pytest.fixture(name='section_id')
 def fixture_section(client, professor, student, zoe, course_repo) -> int:
     """ The id of a section that finished, with two students, and its professor logged in """
+    return enter_section(client, course_repo, professor, (student, zoe), PAST)
+
+@pytest.fixture(name='future_id')
+def fixture_future_section(client, professor, student, zoe, course_repo) -> int:
+    """ The id of a section that has not started, with two students, and its professor logged in """
+    return enter_section(client, course_repo, professor, (student, zoe), FUTURE)
+
+def enter_section(client, course_repo, professor, students: tuple, period: dict) -> int:
+    """ Add a section of the course with dates in the period, with the students, and log its
+    professor in. Return its id """
     commit_dates(course_repo, DATES)
-    section_id = support.add_section(app, **PAST)
-    for user in (student, zoe):
+    section_id = support.add_section(app, **period)
+    for user in students:
         support.enroll(app, user, section_id)
     client.login(professor)
     return section_id
@@ -108,7 +126,7 @@ def test_never_before_the_section():
     assert shown(dates, 'loops', 'for', 'while') == { 'loops': '05-02 05-20',
         'for': '05-02 05-17', 'while': '05-02 05-20' }
     section_dates = dates_of()
-    own = { 'exam2': moment('05-26', '00:00') }, { 'exam2': moment('05-26') }
+    own = { 'exam2': moment('05-26', '00:00') }, { 'exam2': moment('05-26') }, frozenset()
     assert shown(StudentDates(section_dates, own), 'exam2') == { 'exam2': '05-26 05-26' }
     section_dates.starts = { 'exam2': moment('06-02', '00:00') }
     section_dates.deadlines = { 'exam2': moment('06-02') }
@@ -133,7 +151,7 @@ def test_extensions_of_the_exercises():
     dates = student_of(dates_of(**own), loops='05-20', exam2='05-26')
     assert extensions(dates) == { 'for': 'current', 'exam2': 'current' }
     assert dates.extension(dates.course.find_symbol('for')) == { 'state': 'current',
-        'deadline': '2027-05-20T23:59:00-06:00' }
+        'date': '2027-05-20T23:59:00-06:00' }
     dates = student_of(dates_of(**own), loops='05-17', **{ 'while': '05-18' })
     assert extensions(dates) == { 'for': 'expired', 'while': 'current' }
     assert not extensions(student_of(dates_of(loops='05-21'), **{ 'for': '05-18' }))
@@ -197,7 +215,7 @@ def test_shift_from_a_closed_problem():
 def test_opening_of_an_exam_for_a_student():
     """ The exam of a student moves whole, from the dates of the section, which stay, and has a
     warning while only its deadline moved """
-    section_dates = move(dates_of(), 'exam2', '05-20')
+    section_dates = move(dates_of(), 'exam2', '05-20', deadline='05-20')
     late = change(student_of(section_dates), 'exam2', '05-26', 0)
     assert shown(late, 'exam2') == { 'exam2': '05-20 05-26' } and reviewed(late) == ['exam2']
     new = move(late, 'exam2', '05-26')
@@ -205,6 +223,71 @@ def test_opening_of_an_exam_for_a_student():
     assert manual(new) == ['exam2'] and not reviewed(section_dates)
     assert shown(section_dates, 'exam2') == { 'exam2': '05-20 05-20' }
     assert set_by_hand(change(new, 'exam2', None, 0)) == (set(), set())
+
+# Earlier openings ---------------------------------------------------------------------------------
+
+@pytest.mark.usefixtures('context')
+def test_exam_before_a_trip():
+    """ An exam opens earlier for a student, and closes as the one of the section, which stays,
+    until the professor takes it back, also after it opened """
+    section_dates = dates_of()
+    dates = student_of(section_dates)
+    early = move(dates, 'exam2', '05-12')
+    exam = early.course.find_symbol('exam2')
+    assert shown(early) == { **shown(section_dates), 'exam2': '05-12 05-19' }
+    assert shown(section_dates, 'exam2') == { 'exam2': '05-19 05-19' }
+    assert manual(early) == ['exam2'] and not reviewed(early) and not manual(dates)
+    assert early.by_hand('exam2') == { 'start': moment('05-12', '00:00'), 'deadline': None,
+        'early': True }
+    assert move(early, 'exam2', '05-12') is early
+    assert early.extension(exam) == { 'state': 'early', 'date': '2027-05-12T00:00:00-06:00' }
+    early.now = moment('05-12', '12:00')
+    assert early.state(early.moments(exam)) == 'open'
+    assert section_dates.state(section_dates.moments(exam)) == 'waiting'
+    assert early.shown(exam).may_change_start and extensions(early) == { 'exam2': 'early' }
+    for start in (None, '05-19'):
+        assert set_by_hand(move(early, 'exam2', start)) == (set(), set())
+    # Once it opened for the section, there is nothing to take back
+    early.now = section_dates.now = moment('05-19', '12:00')
+    assert not early.shown(exam).may_change_start and not extensions(early)
+    with pytest.raises(DeadlineError, match='before the one of the section'):
+        change(dates, 'exam2', '05-12', 0)
+
+@pytest.mark.usefixtures('context')
+def test_earlier_unit_for_a_student():
+    """ The problems of a unit open with it, unless one has a nearer date for the student """
+    early = move(student_of(), 'arrays', '05-11')
+    assert shown(early, 'arrays', 'sort', 'search') == { 'arrays': '05-11 05-22',
+        'sort': '05-11 05-22', 'search': '05-11 05-19' } and manual(early) == ['arrays']
+    assert extensions(early) == { 'sort': 'early', 'search': 'early' }
+    both = move(early, 'sort', '05-18')
+    assert shown(both, 'sort', 'search') == { 'sort': '05-18 05-22', 'search': '05-11 05-19' }
+    assert extensions(both) == { 'search': 'early' } and 'sort' not in both.early
+
+@pytest.mark.usefixtures('context')
+def test_earlier_opening_when_the_section_moves():
+    """ What opens earlier for the student never opens after the section, and only what the
+    professor opened earlier for them opens before it """
+    early = move(student_of(), 'exam2', '05-14')
+    late = move(student_of(), 'exam2', '05-22', deadline='05-22')
+    for day, expected in (('05-12', ('05-12 05-19', '05-22 05-22')),
+            ('05-25', ('05-14 05-25', '05-25 05-25'))):
+        section_dates = move(dates_of(), 'exam2', day, deadline=max(day, '05-19'))
+        moved = [StudentDates(section_dates, (dates.starts, dates.deadlines, dates.early))
+            for dates in (early, late)]
+        assert tuple(shown(dates, 'exam2')['exam2'] for dates in moved) == expected, day
+    assert manual(moved[0]) == ['exam2'] and not manual(moved[1])
+
+@pytest.mark.usefixtures('context')
+def test_shift_leaves_the_earlier_openings():
+    """ A shift for the student moves the deadline of an exam that opens earlier for them, but not
+    its opening, which the professor chose apart from the others """
+    early = move(student_of(), 'exam2', '05-14')
+    for name, day in (('loops', '05-22'), ('exam2', '05-26')):
+        shifted = change(early, name, day, 7)
+        assert shown(shifted, 'exam2', 'sort') == { 'exam2': '05-14 05-26', 'sort': '05-23 05-29' }
+        assert shifted.early == { 'exam2' }
+        assert shown(change(shifted, name, None, -7)) == shown(early)
 
 # Requests -----------------------------------------------------------------------------------------
 
@@ -215,7 +298,7 @@ def test_professor_extends_a_deadline(client, section_id, student, zoe, log_even
     assert response.status_code == 200 and stored() == { (student.id, 'sum'): '2090-04-05T16:00' }
     assert re.findall(r'data-number="?([\d.]+)', response.text) == ['1', '1.1']
     assert states(response) == ['open', 'open'] and pins(response) == 1
-    assert 'Extended for this student' in response.text and 'class="plan"' not in response.text
+    assert 'Changed for this student' in response.text and 'class="plan"' not in response.text
     assert re.search(r'data-least="?2020-04-04T23:59:00-06:00', response.text)
     page = client.get(f'/section/{section_id}/student/{student.id}')
     unit, extended, *_ = deadlines(page)
@@ -230,7 +313,7 @@ def test_professor_extends_a_deadline(client, section_id, student, zoe, log_even
         assert pins(page) == 0 and set(states(page)) == { 'closed' }, path
     rows = section_progress(client.get(f'/section/{section_id}'))['students']
     assert { row['id']: row.get('extensions') for row in rows } == { zoe.id: None, student.id: {
-        'sum': { 'deadline': '2090-04-05T10:00:00-06:00', 'state': 'current' } } }
+        'sum': { 'date': '2090-04-05T10:00:00-06:00', 'state': 'current' } } }
     # The same request again changes nothing
     again = extend(client, (section_id, student), 'sum', '2090-04-05T10:00-06:00')
     assert again.status_code == 200 and pins(again) == 1
@@ -257,14 +340,14 @@ def test_student_solves_until_their_deadline(client, section_id, student, zoe, l
     client.login(student)
     page = client.get('/course/CI0112')
     assert deadlines(page)[:3] == ['Wed Apr-05 10:00', 'Wed Apr-05 10:00', 'Wed Apr-01 23:59']
-    assert pins(page) == 0 and 'edit_deadline' not in page.text and 'Extended' not in page.text
+    assert pins(page) == 0 and 'edit_deadline' not in page.text and 'Changed' not in page.text
     assert 'data-least' not in page.text
     assert run(client).status_code == 200 and len(runs()) == 1
     age_runs()
     assert run(client, 'echo').status_code == 403
     with app.app_context():
-        StudentDeadline.store(section_id, student.id, { 'sum': (None,
-            datetime.datetime(2020, 4, 10, 16, tzinfo=datetime.timezone.utc)) })
+        StudentDeadline.store(section_id, student.id, { 'sum': { 'start': None, 'early': False,
+            'deadline': datetime.datetime(2020, 4, 10, 16, tzinfo=datetime.timezone.utc) } })
     assert run(client).status_code == 403
     assert log_events('run_rejected')[-1]['data']['deadline'] == '2020-04-10T10:00:00-06:00'
 
@@ -289,36 +372,70 @@ def test_shift_is_stored_for_the_student(client, professor, student, course_repo
     response = extend(client, (section_id, student), 'echo', '2090-04-12T23:59-06:00', shift_days=7)
     assert response.status_code == 200, response.text
     with app.app_context():
-        starts, own_deadlines = StudentDeadline.of_student(section_id, student.id)
-        assert StudentDeadline.of_section(section_id) == { student.id: (starts, own_deadlines) }
+        starts, own_deadlines, early = StudentDeadline.of_student(section_id, student.id)
+        assert StudentDeadline.of_section(section_id) == {
+            student.id: (starts, own_deadlines, early) } and not early
     # The unit has the start in the catalog, and gives it and its deadline to the other materials
     assert set(own_deadlines) == { 'echo', 'intro' } and set(starts) == { 'intro' }
     data = log_events('student_deadline')[0]['data']
     assert data['shift_days'] == 7 and set(data['shifted']) == { 'sum', 'picture', 'cursors' }
 
-def test_opening_with_the_deadline(client, professor, student, course_repo, log_events):
+def test_opening_with_the_deadline(client, professor, student, future_id, log_events):
     """ The professor extends a unit that has not opened, with a warning until it opens later too.
-    The student sees both dates without it, and the log keeps them """
-    commit_dates(course_repo, DATES)
-    section_id = support.add_section(app, **FUTURE)
-    support.enroll(app, student, section_id)
-    client.login(professor)
+    The student sees both dates without it, and the log keeps the ones that change """
     warning = 'The deadline changed, but not the opening date'
-    path = f'/section/{section_id}/student/{student.id}'
-    assert 'data-may-shift-start' in client.get(path).text
-    for shift_start in (False, True):
-        response = extend(client, (section_id, student), 'intro', '2090-04-15T23:59-06:00',
-            shift_start=shift_start)
+    path = f'/section/{future_id}/student/{student.id}'
+    assert 'data-start=' in client.get(path).text
+    for send, date, warned in ((extend, '2090-04-15T23:59-06:00', True),
+            (open_at, '2090-04-02T06:00+00:00', False)):
+        response = send(client, (future_id, student), 'intro', date)
         assert response.status_code == 200, response.text
-        assert (warning in response.text) == (warning in client.get(path).text) != shift_start
-        if not shift_start:
-            client.login(student)
-            page = client.get('/course/CI0112').text
-            assert warning not in page and 'data-may-shift-start' not in page
-            client.login(professor)
+        assert (warning in response.text) == (warning in client.get(path).text) == warned
+        client.login(student)
+        page = client.get('/course/CI0112').text
+        assert warning not in page and 'data-start=' not in page
+        client.login(professor)
     assert 'Opens' in response.text and 'Apr-02' in response.text
     first, second = (row['data'] for row in log_events('student_deadline'))
-    assert 'start' not in first and second['start'] == [None, '2090-04-02T00:00:00-06:00']
+    assert 'start' not in first and 'deadline' not in second
+    assert second['start'] == [None, '2090-04-02T06:00:00+00:00']
+
+@pytest.mark.usefixtures('backend')
+def test_student_starts_earlier(client, student, zoe, future_id):
+    """ The student for whom a unit opens earlier solves it at once, without the marks of the
+    professor, and the others wait """
+    assert open_at(client, (future_id, student), 'intro',
+        '2020-01-15T14:00+00:00').status_code == 200
+    client.login(zoe)
+    assert set(states(client.get('/course/CI0112'))) == { 'waiting' }
+    assert run(client).status_code == 403 and not runs()
+    client.login(student)
+    page = client.get('/course/CI0112')
+    assert set(states(page)) == { 'open' } and 'Jan-15' not in page.text and pins(page) == 0
+    assert run(client).status_code == 200 and len(runs()) == 1
+
+def test_professor_takes_an_earlier_opening_back(client, student, zoe, future_id, log_events):
+    """ The professor sees the earlier opening in the page of the student, also after it opened,
+    and in the one of the section, and takes it back """
+    enrolled, path = (future_id, student), f'/section/{future_id}/student/{student.id}'
+    response = open_at(client, enrolled, 'intro', '2020-01-15T14:00+00:00')
+    assert set(states(response)) == { 'open' }
+    for page in (response, client.get(path)):
+        # Its opening shows until the one of the section, with the button that takes it back
+        assert 'Jan-15' in page.text and 'data-early' in page.text and pins(page) == 1
+        assert 'data-automatic-start' in page.text
+    rows = section_progress(client.get(f'/section/{future_id}'))['students']
+    assert { row['id']: row.get('extensions', {}).get('sum') for row in rows } == { zoe.id: None,
+        student.id: { 'date': '2020-01-15T08:00:00-06:00', 'state': 'early' } }
+    with app.app_context():
+        assert StudentDeadline.of_student(future_id, student.id)[2] == { 'intro' }
+    response = open_at(client, enrolled, 'intro', None)
+    assert set(states(response)) == { 'waiting' } and pins(response) == 0
+    with app.app_context():
+        assert StudentDeadline.of_student(future_id, student.id) == ({}, {}, frozenset())
+    first, second = (row['data']['start'] for row in log_events('student_deadline'))
+    assert first == [None, '2020-01-15T14:00:00+00:00'] and second[1] is None
+    assert datetime.datetime.fromisoformat(second[0]) == datetime.datetime.fromisoformat(first[1])
 
 def test_refused_extensions(client, section_id, student, course_repo, log_events):
     """ A deadline that is not valid, or that is before the one of the section, gets 400 with its

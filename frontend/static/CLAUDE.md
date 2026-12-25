@@ -197,11 +197,12 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`course/deadline-editor.js`, `DeadlineEditor`: the fields over the cell of a deadline, which save
   themselves when the focus leaves them, the box that shifts the next deadlines, which saves only
   with its button (`shiftDays()`, `shiftedCount()`, by the rules of
-  `src/courses/deadline_shift.py`), the one that shifts the date when the material opens
-  (`shiftsStart()`), and the cells that the server answers, the ones of the material,
-  of the ones inside it, of the sections that contain it, and of the others that shifted). In the
-  page of a student, the same editor extends the deadlines only for them (#234), never before the
-  ones of the section (`data-least` of their buttons).
+  `src/courses/deadline_shift.py`), the fieldset with the date when the material opens, collapsed
+  at first (both dates are `DateFields`, and only the ones that change are sent), and the cells
+  that the server answers, the ones of the material, of the ones inside it, of the sections that
+  contain it, and of the others that shifted). In the page of a student, the same editor changes
+  the dates only for them (#234), with deadlines never before the ones of the section (`data-least`
+  of their buttons).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles.
   `.page_content`, the area of the page between its header and footer, is the container of the
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not

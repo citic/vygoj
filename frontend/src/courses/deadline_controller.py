@@ -10,10 +10,11 @@ from activity_log import log_event
 from courses.course_contents import numbered_contents
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, section_code
+from courses.date_rules import changed_by_hand
 from courses.deadline_shift import DeadlineError, changed_dates
 from courses.material_dates import CourseDates
 from courses.section_controller import SectionController
-from courses.section_deadline import SectionDeadline, check_deadline
+from courses.section_deadline import CHANGED_DATES, SectionDeadline, check_deadline
 from courses.student_deadline import StudentDeadline
 from courses.student_review import StudentReview
 from db import db
@@ -40,11 +41,12 @@ class DeadlineController:
 
     @staticmethod
     def change(course: vyg.Course, section: CourseSection, review: StudentReview = None):
-        """ Set the deadline by hand of the material of the JSON body (check_deadline()) in the
-        section, or only for the student of the review, or remove its dates by hand if null, and
-        shift the ones that follow it if asked to. Answer the cells of the Deadline column of the
-        material, of the ones inside it, which may take its deadline, of the sections that contain
-        it, which follow their last activity, and of the others that changed, as an HTML fragment.
+        """ Set the deadline by hand of the material of the JSON body, when it opens, or both
+        (check_deadline()) in the section, or only for the student of the review, or remove the ones
+        that are null, and shift the ones that follow it if asked to. Answer the cells of the
+        Deadline column of the material, of the ones inside it, which may take its dates, of the
+        sections that contain it, which follow their last activity, and of the others that changed,
+        as an HTML fragment.
         Answer 400 if the change is not valid, and 404 if the version of the course of the section
         does not have the material, or if it never closes for a student. A change that changes
         nothing is not logged """
@@ -70,7 +72,7 @@ class DeadlineController:
         code = section_code(section)
         if new_dates is not dates:
             data = { 'section_id': section.id }
-            changes = DeadlineController.changes(dates, new_dates)
+            changes = changed_by_hand(dates, new_dates)
             if review:
                 data['review_user_id'] = review.student.id
                 StudentDeadline.store(section.id, review.student.id, changes)
@@ -91,26 +93,15 @@ class DeadlineController:
         })
 
     @staticmethod
-    def changes(dates: CourseDates, new_dates: CourseDates) -> dict:
-        """ Return the new dates by hand of the materials whose dates by hand change, as {name:
-        (start, deadline)}, None the automatic ones """
-        def by_hand(source: CourseDates, name: str) -> tuple:
-            return source.starts.get(name), source.deadlines.get(name)
-        names = { **dates.starts, **dates.deadlines, **new_dates.starts, **new_dates.deadlines }
-        return { name: by_hand(new_dates, name) for name in names
-            if by_hand(new_dates, name) != by_hand(dates, name) }
-
-    @staticmethod
     def log_data(dates: CourseDates, new_dates: CourseDates, material, shift_days: int) -> dict:
-        """ Return the fields of the event of the change of the material: its dates by hand before
-        and after, null the automatic ones, and the ones of each problem and page that shifted, by
-        hand or not, so a professor may check the claim of a student """
+        """ Return the fields of the event of the change of the material: its dates by hand that
+        change, before and after, null the automatic ones, and the ones of each problem and page
+        that shifted, by hand or not, so a professor may check the claim of a student """
         def texts(*moments) -> list:
             return [moment and moment.isoformat() for moment in moments]
-        name = material.name
-        data = { 'deadline': texts(dates.deadlines.get(name), new_dates.deadlines.get(name)) }
-        if dates.starts.get(name) != new_dates.starts.get(name):
-            data['start'] = texts(dates.starts.get(name), new_dates.starts.get(name))
+        old, new = (source.by_hand(material.name) for source in (dates, new_dates))
+        data = { field: texts(old[field], new[field]) for field in CHANGED_DATES
+            if old[field] != new[field] }
         if not shift_days:
             return data
         shifted = {}

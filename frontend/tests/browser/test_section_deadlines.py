@@ -1,7 +1,7 @@
 """ The deadlines that the professor of a section sets by hand in the contents of the course
 (static/js/course/deadline-editor.js, #214) in a browser: their fields over the cell, which save
 themselves, the errors of the saves, their dates in the time zone of the browser, the shift of the
-next deadlines (#235), and the one of the date when a material opens """
+next deadlines (#235), and the date when a material opens """
 import datetime
 import json
 import re
@@ -357,8 +357,8 @@ def test_errors_of_a_shift(page: Page, weeks):
     assert message().startswith('The deadline could not be saved.')
     page.unroute('**/deadline')
     with app.app_context():
-        SectionDeadline.store(weeks, { 'loops': (None, datetime.datetime(2090, 6, 1,
-            tzinfo=datetime.timezone.utc)) })
+        SectionDeadline.store(weeks, { 'loops': { 'start': None,
+            'deadline': datetime.datetime(2090, 6, 1, tzinfo=datetime.timezone.utc) } })
     save.click()
     wait_for(page, 'document.querySelector(".deadline_editor [name=date]").validationMessage'
         '.includes("meanwhile")')
@@ -381,6 +381,21 @@ def start_date(page: Page, material: str):
     """ Return the date when the material opens in its cell, without its time left """
     return page.locator(f'td.deadline:has([data-material="{material}"]) .start time')
 
+def opening(page: Page, selector: str = ''):
+    """ Return the fieldset of the date when the material opens in the fields of the dates, or what
+    the selector finds inside it """
+    return page.locator(f'.deadline_editor .opening {selector}'.strip())
+
+def edit_start(page: Page, material: str, date: str, time: str = None):
+    """ Open the fields of the dates of the material, expand the ones of its opening if they are
+    collapsed, and write the date, and the time if it is given """
+    edit(page, material)
+    if opening(page).get_attribute('data-collapsed') is not None:
+        opening(page, 'legend button').click()
+    page.fill('.deadline_editor [name="start_date"]', date)
+    if time:
+        page.fill('.deadline_editor [name="start_time"]', time)
+
 @pytest.fixture(name='exam')
 def fixture_exam(page: Page, professor, course_repo) -> int:
     """ The contents of a course with an exam that has not opened, echo (EXAM), open for its
@@ -392,13 +407,13 @@ def fixture_exam(page: Page, professor, course_repo) -> int:
 
 def test_warning_of_the_opening(page: Page, exam):
     """ An exam whose deadline changes alone has a warning before its dates, also after a reload,
-    until it opens. The box of its fields, never checked at first, moves its opening later """
+    until it opens, and its fields show at once the ones of its opening, which come collapsed
+    otherwise. The warning goes away when the professor chooses its opening """
     warning = page.locator('td.deadline .keeps_start')
-    opening = page.locator('.deadline_editor [name="shift_start"]')
     expect(start_date(page, 'echo')).to_have_text(re.compile('Wed Apr-12'))
     edit(page, 'echo', '2090-04-19')
-    expect(opening).to_be_visible()
-    expect(opening).not_to_be_checked()
+    expect(opening(page)).to_be_visible()
+    expect(opening(page, '[name="start_date"]')).to_be_hidden()
     page.keyboard.press('Enter')
     expect(shown_date(page, 'echo')).to_have_text('Wed Apr-19 23:59')
     expect(start_date(page, 'echo')).to_have_text(re.compile('Wed Apr-12'))
@@ -407,73 +422,124 @@ def test_warning_of_the_opening(page: Page, exam):
     expect(warning).to_have_attribute('title', re.compile('not the opening date'))
     icon, date = warning.bounding_box(), shown_date(page, 'echo').bounding_box()
     assert icon['x'] + icon['width'] <= date['x'] and abs(icon['y'] - date['y']) < date['height']
-    # Nothing changes without the box
+    # Nothing changes if the professor only looks at the fields
     edit(page, 'echo')
-    expect(opening).not_to_be_checked()
+    expect(opening(page, '[name="start_date"]')).to_have_value('2090-04-12')
+    expect(opening(page, '[name="start_time"]')).to_have_value('00:00')
+    expect(opening(page, '.automatic_start')).to_be_hidden()
     page.click('.summary h2')
     expect(page.locator('.deadline_editor')).to_have_count(0)
     expect(warning).to_have_count(1)
-    edit(page, 'echo')
-    page.locator('.deadline_editor label.shift_start').click()
-    expect(opening).to_be_checked()
+    edit_start(page, 'echo', '2090-04-19')
     page.click('.summary h2')
     expect(start_date(page, 'echo')).to_have_text(re.compile('Wed Apr-19'))
     expect(shown_date(page, 'echo')).to_have_text('Wed Apr-19 23:59')
     expect(warning).to_have_count(0)
+
+def test_warning_until_the_exam_opens(page: Page, exam):
+    """ The warning hides when the exam opens, while the professor sees the page """
+    assert exam
     edit(page, 'echo', '2090-04-20')
     page.keyboard.press('Enter')
+    warning = page.locator('td.deadline .keeps_start')
     expect(warning).to_be_visible()
     # material-dates.js changes the state when the exam opens
     warning.evaluate('(icon) => { icon.closest("td").dataset.state = "open"; }')
     expect(warning).to_be_hidden()
 
-def test_opening_with_its_deadline(page: Page, exam):
-    """ The box moves the opening of the exam in the same save as its deadline, also back to its
-    day, and the automatic deadline takes back both. The others stay """
+def test_exam_moves_to_an_earlier_date(page: Page, exam):
+    """ The professor moves both dates of the exam in one save, without the others, and each one
+    has its button that takes the automatic one again """
     assert exam
-    warning = page.locator('td.deadline .keeps_start')
-    for date, day in (('2090-04-19', 'Wed Apr-19'), ('2090-04-12', 'Wed Apr-12'),
-            ('2090-04-14', 'Fri Apr-14')):
-        edit(page, 'echo', date)
-        page.check('.deadline_editor [name="shift_start"]')
-        page.focus('.deadline_editor [name="date"]')
-        page.keyboard.press('Enter')
-        expect(shown_date(page, 'echo')).to_have_text(f'{day} 23:59')
-        expect(start_date(page, 'echo')).to_have_text(re.compile(day))
-        expect(warning).to_have_count(0)
+    requests = []
+    page.on('request', lambda request: request.method == 'POST'
+        and requests.append(request.post_data_json))
+    edit_start(page, 'echo', '2090-04-05', '13:00')
+    page.fill('.deadline_editor [name="date"]', '2090-04-05')
+    page.keyboard.press('Enter')
+    expect(shown_date(page, 'echo')).to_have_text('Wed Apr-05 23:59')
+    expect(start_date(page, 'echo')).to_have_text(re.compile('Wed Apr-05 13:00'))
+    expect(page.locator('td.deadline .manual')).to_have_count(1)
     expect(shown_date(page, 'picture')).to_have_text('Sat Apr-22 23:59')
+    assert requests == [{ 'material': 'echo', 'shift_days': 0,
+        'deadline': '2090-04-06T05:59+00:00', 'start': '2090-04-05T19:00+00:00' }]
     edit(page, 'echo')
+    # The date by hand shows at once
+    restore = opening(page, '.automatic_start')
+    expect(restore).to_have_text('restart_alt Wed Apr-12 00:00')
     page.click('.deadline_editor .automatic')
+    expect(shown_date(page, 'echo')).to_have_text('Wed Apr-12 23:59')
+    expect(start_date(page, 'echo')).to_have_text(re.compile('Wed Apr-05 13:00'))
+    edit(page, 'echo')
+    expect(page.locator('.deadline_editor .automatic')).to_be_hidden()
+    restore.click()
     expect(start_date(page, 'echo')).to_have_text(re.compile('Wed Apr-12'))
     expect(page.locator('td.deadline .manual')).to_have_count(0)
+    assert stored() == {} and [set(body) for body in requests[1:]] == [
+        { 'material', 'shift_days', 'deadline' }, { 'material', 'shift_days', 'start' }]
+
+@pytest.mark.browser_errors
+def test_errors_of_an_opening(page: Page, exam):
+    """ The reason of the server shows in the date that changed: the opening, or the deadline if
+    both did """
+    assert exam
+    def wait_for_error(field: str):
+        wait_for(page, f'document.querySelector(".deadline_editor [name={field}]")'
+            '.validationMessage.includes("after the date when it opens")')
+    edit_start(page, 'echo', '2090-04-13')
+    page.keyboard.press('Enter')
+    wait_for_error('start_date')
+    page.fill('.deadline_editor [name="date"]', '2090-04-11')
+    page.keyboard.press('Enter')
+    wait_for_error('date')
+    assert page.evaluate('document.querySelector("[name=start_date]").validity.valid')
+    page.keyboard.press('Escape')
     assert stored() == {}
 
-def test_materials_without_the_box_of_the_opening(page: Page, exam):
-    """ The fields have the box only in what has a date of its own when it opens, and not while the
-    next deadlines shift, which move it already, without a warning """
+def test_fields_of_the_opening(page: Page, exam):
+    """ What is always open has no fields of its opening. The ones of an exam move with the deadline
+    while the next ones shift, unless the professor writes another date """
     assert exam
-    label = page.locator('.deadline_editor label.shift_start')
     edit(page, 'sum')
-    expect(label).to_be_hidden()
+    expect(opening(page)).to_be_hidden()
     page.keyboard.press('Escape')
     edit(page, 'echo', '2090-04-19')
-    expect(label).to_be_visible()
+    opening(page, 'legend button').click()
+    start = opening(page, '[name="start_date"]')
+    expect(start).to_have_value('2090-04-12')
     page.check('.deadline_editor [name="shift"]')
-    expect(label).to_be_hidden()
+    expect(start).to_have_value('2090-04-19')
+    page.uncheck('.deadline_editor [name="shift"]')
+    expect(start).to_have_value('2090-04-12')
+    page.check('.deadline_editor [name="shift"]')
     page.click('.deadline_editor [type="submit"]')
     expect(start_date(page, 'echo')).to_have_text(re.compile('Wed Apr-19'))
     expect(shown_date(page, 'picture')).to_have_text('Sat Apr-29 23:59')
     expect(page.locator('td.deadline .keeps_start')).to_have_count(0)
+    edit_start(page, 'echo', '2090-04-18')
+    page.fill('.deadline_editor [name="date"]', '2090-04-20')
+    page.check('.deadline_editor [name="shift"]')
+    expect(start).to_have_value('2090-04-18')
+    page.click('.deadline_editor [type="submit"]')
+    expect(shown_date(page, 'picture')).to_have_text('Sun Apr-30 23:59')
+    expect(start_date(page, 'echo')).to_have_text(re.compile('Tue Apr-18'))
+    # Also if it is the date that it had
+    edit_start(page, 'echo', '2090-04-18')
+    page.fill('.deadline_editor [name="date"]', '2090-04-21')
+    page.check('.deadline_editor [name="shift"]')
+    page.click('.deadline_editor [type="submit"]')
+    expect(shown_date(page, 'picture')).to_have_text('Mon May-01 23:59')
+    expect(start_date(page, 'echo')).to_have_text(re.compile('Tue Apr-18'))
 
-def test_box_of_the_opening_in_a_phone(page: Page, exam):
-    """ The warning and the box stay in the page of a phone """
+def test_fields_of_the_opening_in_a_phone(page: Page, exam):
+    """ The warning and the fields stay in the page of a phone """
     assert exam
     page.set_viewport_size({ 'width': 375, 'height': 760 })
     edit(page, 'echo', '2090-04-19')
     page.keyboard.press('Enter')
     expect(page.locator('td.deadline .keeps_start')).to_be_visible()
     edit(page, 'echo')
-    expect(page.locator('.deadline_editor label.shift_start')).to_be_visible()
+    expect(opening(page, '[name="start_date"]')).to_be_visible()
     box = page.locator('.deadline_editor').bounding_box()
     assert box['x'] >= 0 and box['x'] + box['width'] <= 375
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
