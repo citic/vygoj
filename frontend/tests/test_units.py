@@ -32,9 +32,10 @@ from data_table import Column, fold, join_keys
 from db import is_id
 from problems.problem_config import ProblemConfig
 from problems.problem_controller import (ProblemController, choose_lang_server, counted_tests,
-    described_solution, excerpt_sizes, lang_server_http_url, solution_test_credit)
+    excerpt_sizes, lang_server_http_url, solution_test_credit)
 from problems.problem_loader import ProblemLoader, memory_size
 from problems.problem_version import problem_location
+from problems.submission import described_solution
 from repos.git_repo import check_ssh_url, folder_size, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import folder_of

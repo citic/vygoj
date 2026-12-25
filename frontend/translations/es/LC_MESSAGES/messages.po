@@ -4042,6 +4042,14 @@ msgstr "Se retiró la invitación de %(email)s."
 
 #, python-format
 msgid ""
+"The judge could not find out whether what you solve here counts in "
+"section %(number)s. Reload the page later."
+msgstr ""
+"El juez no pudo averiguar si lo que resuelva aquí cuenta en el grupo "
+"%(number)s. Recargue la página más tarde."
+
+#, python-format
+msgid ""
 "The judge is busy running the solutions of other users. Try again in "
 "%(num)d second."
 msgid_plural ""
@@ -5041,6 +5049,72 @@ msgstr ""
 msgid "What this test case of mine checks. The next run saves it"
 msgstr "Qué verifica este caso de prueba mío. La próxima ejecución lo guarda"
 
+#, python-format
+msgid ""
+"What you answer here also counts in section %(number)s, except the "
+"questions that are different there or that you already finished there."
+msgstr ""
+"Lo que responda aquí también cuenta en el grupo %(number)s, excepto las "
+"preguntas que son distintas o que ya terminó en ese grupo."
+
+#, python-format
+msgid ""
+"What you answer here does not count in section %(number)s: its questions "
+"are different, or you already finished them there."
+msgstr ""
+"Lo que responda aquí no cuenta en el grupo %(number)s: sus preguntas son "
+"distintas, o ya las terminó en ese grupo."
+
+#, python-format
+msgid ""
+"What you solve here also counts in section %(number)s, but only in these "
+"languages: %(languages)s."
+msgstr ""
+"Lo que resuelva aquí también cuenta en el grupo %(number)s, pero solo en "
+"estos lenguajes: %(languages)s."
+
+#, python-format
+msgid "What you solve here also counts in section %(number)s."
+msgstr "Lo que resuelva aquí también cuenta en el grupo %(number)s."
+
+#, python-format
+msgid ""
+"What you solve here does not count in section %(number)s yet. It opens "
+"there:"
+msgstr ""
+"Lo que resuelva aquí todavía no cuenta en el grupo %(number)s. En ese "
+"grupo abre:"
+
+#, python-format
+msgid ""
+"What you solve here does not count in section %(number)s, where this "
+"problem is judged in another way."
+msgstr ""
+"Lo que resuelva aquí no cuenta en el grupo %(number)s, donde este "
+"problema se evalúa de otra manera."
+
+#, python-format
+msgid ""
+"What you solve here does not count in section %(number)s, whose contents "
+"do not include it."
+msgstr ""
+"Lo que resuelva aquí no cuenta en el grupo %(number)s, cuyos contenidos "
+"no lo incluyen."
+
+#, python-format
+msgid ""
+"What you solve here does not count in section %(number)s, whose lessons "
+"ended."
+msgstr ""
+"Lo que resuelva aquí no cuenta en el grupo %(number)s, cuyas lecciones "
+"terminaron."
+
+#, python-format
+msgid ""
+"What you solve here does not count in section %(number)s. Its deadline "
+"there was:"
+msgstr "Lo que resuelva aquí no cuenta en el grupo %(number)s. En ese grupo cerró:"
+
 msgid "Who you are, and your areas of interest."
 msgstr "Quién es usted y cuáles son sus áreas de interés."
 
@@ -5257,6 +5331,13 @@ msgstr "No puede suspenderse ni eliminarse a sí mismo."
 
 msgid "You do not teach any section yet: offer one of your prepared courses."
 msgstr "Aún no imparte ningún grupo: ofrezca uno de sus cursos preparados."
+
+msgid ""
+"You entered another section of this course in another tab. Reload the "
+"page to continue in that section."
+msgstr ""
+"Entró a otro grupo de este curso en otra pestaña. Recargue la página para"
+" continuar en ese grupo."
 
 #, python-format
 msgid "You reached %(runs)d runs in an hour. Try again in %(num)d minute."

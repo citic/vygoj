@@ -6,7 +6,7 @@ import posixpath
 import flask
 from flask import current_app as app
 from flask_babel import gettext
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 import vyg
 from activity_log import log_event
@@ -15,13 +15,15 @@ from content.material_warnings import warning_text, warning_texts
 from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
 from courses.course_section import with_section
-from courses.material_access import Attempt, MaterialAccess
+from courses.material_access import Attempt, MaterialAccess, enter_course
+from courses.other_version import OtherVersion
 from db import db
 from pages.answer import Answer
 from pages.fields import MAX_TEXT_LENGTH
 from pages.page_changes import version_changes
 from pages.page_loader import PageLoader, file_path
 from pages.questions import PageQuestions
+from pages.shared_questions import open_questions, shared_question
 from pages.survey_results import survey_results
 from repos.git_repo import GitError
 from repos.student_repo import NAME_PATTERN
@@ -73,6 +75,12 @@ class PageController:
             'points': page.calculate_total_points(),
             # A review takes no answers: its page only answers GET, so a form sent there fails
             'answer_url': review.url(page) if review else answer_url(page),
+            # The code of the section of the answers of the user, which their forms send, and the
+            # other section that they take at once, where their answers may count too, or None if
+            # they take one, or if no question takes answers
+            'section_code': None if review else section_code,
+            'other': (None if questions.read_only or not open_questions(questions)
+                else other_page(questions, section_code)[0]),
             # Only for the professor of the course: the problems of the file of the page, and
             # the changes of its questions that affect the answers of the sections that show
             # another version of it, except in a review, which shows the version of a section
@@ -102,42 +110,39 @@ class PageController:
     @staticmethod
     def post_answer(course_name: str, page_name: str):
         """ User answered a question of a page (its form: question, and answer:<item> for each
-        item): store and grade a new attempt, and the grade of the page, and answer the question
+        item): store and grade a new attempt, and the grade of the page, also in the other section
+        that they take at once, if it counts there (share_answer()), and answer the question
         in its new state, as HTML in JSON for the script of the page ({html, page_points}, the
         text of the points of the page), or else with a redirect to the question. An answer that
         arrives before the page opens or after its deadline is rejected """
         name = flask.request.form.get('question', '')
         # The name is not checked yet, and the log keeps only the ones that a question may have
-        page, section_code = fetch_page(course_name, page_name, Attempt('answer', vyg.TsvLog.now(),
-            { 'question': name } if NAME_PATTERN.fullmatch(name) else {}))
+        attempt = Attempt('answer', vyg.TsvLog.now(), { 'question': name }
+            if NAME_PATTERN.fullmatch(name) else {}, flask.request.form.get('section_code'))
+        page, section_code = fetch_page(course_name, page_name, attempt)
         questions = page_questions(page, section_code)
         bank, question = page.find_question(name)
         if not question or not questions.is_drawn(question):
             return answer_error(page, gettext('This question is not in the page.'), 404)
-        state = questions.state(question)
-        if state.closed():
+        if questions.state(question).closed():
             return answer_error(page, gettext('This question takes no more answers.'), 409)
         values, invalid = form_values(questions, question)
         if invalid:
             return answer_error(page, invalid_value_message(invalid), 400)
-        number = state.next_attempt()
-        answers = store_answers(page, section_code, question, values, number)
+        # Found before the answer is stored: an error of the other version loses no attempt
+        others = other_page(questions, section_code, attempt.arrived)
+        answers = store_attempt(questions, section_code, question, values)
         if answers is None:
             return answer_error(page,
                 gettext('This attempt was already answered: reload the page.'), 409)
-        questions.update(question, { **state.answers, number: answers })
-        grade = questions.grade()
-        # A page of surveys only has no points to grade, and the answers are committed without it
-        if page.calculate_total_points():
-            Progress.store(page.get_course().name, section_code, page.name, grade)
-        db.session.commit()
         data = {
             'course_commit': page.get_course().commit,
             'question': question.name,
-            'attempt': number,
+            'attempt': questions.state(question).used(),
             'values': values,
             'scores': { name: score for name, (_, score) in answers.items() },
-            'grade': round(grade, 2),
+            'grade': round(questions.grade(), 2),
+            **share_answer(*others, questions, question, values),
         }
         # Nobody can tell the answers of an anonymous survey from the log: only the database has
         # them, and the professor sees only their totals
@@ -149,7 +154,8 @@ class PageController:
             return flask.redirect(f'{PageLoader.page_url(page)}#question_{question.name}', 303)
         return flask.jsonify({
             'html': flask.render_template('question.html',
-                question=questions.question_view(question), answer_url=answer_url(page)),
+                question=questions.question_view(question), answer_url=answer_url(page),
+                section_code=section_code),
             'page_points': gettext('%(earned)s/%(total)s points',
                 earned=questions.earned_points(), total=page.calculate_total_points()),
         })
@@ -158,19 +164,8 @@ def form_values(questions: PageQuestions, question: vyg.Question) -> tuple:
     """ Return the values of the items of the question drawn for the user in the form of the
     request ({name: value}), and None, or else None and the kind of an item without a valid
     value """
-    state = questions.state(question)
-    values = {}
-    for name, item in question.items.items():
-        # A single choice or a field answered right is locked, so it keeps its right value, but
-        # the items of a matrix are answered again: the page does not tell which ones are right
-        locked = state.right.get(name) if item['kind'] != 'matrix' else None
-        value = locked or questions.parse_value(question, name,
-            flask.request.form.get(f'answer:{name}'))
-        # The options that failed are disabled in the page, but a field may keep its value
-        if value is None or (item['kind'] == 'choice' and value in state.wrong[name]):
-            return None, item['kind']
-        values[name] = value
-    return values, None
+    return questions.state(question).next_values({ name: questions.parse_value(question, name,
+        flask.request.form.get(f'answer:{name}')) for name in question.items })
 
 def fetch_page(course_name: str, page_name: str, attempt: Attempt = None) -> tuple:
     """ Return the page in the version of its course that the logged user sees, with its file
@@ -178,10 +173,9 @@ def fetch_page(course_name: str, page_name: str, attempt: Attempt = None) -> tup
     CourseController.find_course_version()), or abort with 404, or with 503 if git fails (e.g. it
     takes too long), which is not kept: the next request loads the page again. A page that its dates
     do not let the students of a section open now, or answer with the given attempt, is 403
-    (MaterialAccess.check()) """
-    course, section, section_code = CourseController.find_section_version(course_name)
-    if not course:
-        flask.abort(404)
+    (MaterialAccess.check()). An attempt from the page of another section is 409
+    (enter_course()) """
+    course, section, section_code = enter_course(course_name, attempt)
     page = course.find_symbol(page_name)
     if not page or not isinstance(page, vyg.Page):
         flask.abort(404)
@@ -202,6 +196,64 @@ def page_questions(page: vyg.Page, section_code: str, student: User = None,
     answers = Answer.load(user_id, page.get_course().name, section_code,
         page.name) if page.banks else {}
     return PageQuestions(page, username, answers, review=student is not None, overdue=overdue)
+
+def other_page(questions: PageQuestions, section_code: str,
+        now: datetime.datetime = None) -> tuple:
+    """ Return the version of the page of the questions in the other section that the logged user
+    takes at once with the one of the given code, at the moment now (this one by default), or why
+    their answers do not count there, and its questions drawn for them, or None instead of each one
+    that there is not. A page counts there while it has an open question that both pages share
+    (shared_question()) """
+    other = OtherVersion.find(questions.page, section_code, PageLoader.load, now)
+    if not other or not other.counts():
+        return other, None
+    other_questions = page_questions(other.material, other.code)
+    opened = open_questions(questions)
+    other.share([question.name for question in opened
+        if shared_question(question, questions, other_questions)], len(opened))
+    return other, other_questions
+
+def share_answer(other: OtherVersion | None, other_questions: PageQuestions | None,
+        questions: PageQuestions, question: vyg.Question, values: dict) -> dict:
+    """ Store the values that the user gave to the question ({name: value}) as their next attempt in
+    the other section too (other_page()), if it takes them, scored and graded by its own version of
+    the page. Return the data of the log with the code of that section, or none if it does not
+    keep the answer. The answer is already stored in the section that the user sees, so an error
+    here is only logged: failing the request would make the student answer again """
+    if not other or question.name not in other.shared:
+        return {}
+    shared = shared_question(question, questions, other_questions)
+    # E.g. an option that failed there: repeating it would lose an attempt
+    values, invalid = other_questions.state(shared).next_values(values)
+    if invalid:
+        return {}
+    try:
+        stored = store_attempt(other_questions, other.code, shared, values)
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception('could not store an answer of %s in the section %s',
+            other.material.name, other.code)
+        return {}
+    return { 'shared_section_code': other.code } if stored else {}
+
+def store_attempt(questions: PageQuestions, section_code: str, question: vyg.Question,
+        values: dict) -> dict | None:
+    """ Store the given values of the items of the question ({name: value}) as the next attempt of
+    the logged user in the section of the given code, with the new grade of the page, commit them,
+    and update the state of the question. Return the answers of the attempt, as store_answers(), or
+    None if another request stored it first """
+    page = questions.page
+    state = questions.state(question)
+    number = state.next_attempt()
+    answers = store_answers(page, section_code, question, values, number)
+    if answers is None:
+        return None
+    questions.update(question, { **state.answers, number: answers })
+    # A page of surveys only has no points to grade, and the answers are committed without it
+    if page.calculate_total_points():
+        Progress.store(page.get_course().name, section_code, page.name, questions.grade())
+    db.session.commit()
+    return answers
 
 def store_answers(page: vyg.Page, section_code: str, question: vyg.Question, values: dict,
         number: int) -> dict | None:

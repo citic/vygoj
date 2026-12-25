@@ -10,8 +10,9 @@
           In the review of a student by their professor (data-review), the page starts with the
           language of the last version of the student (data-language), and keeps the changes of
           the professor only in this tab. data-draft-key encrypts the drafts of the logged user in
-          the browser (drafts.js) #}
-      <main id="problem" class="problem" data-name="{{ it.problem.name }}" data-csrf-token="{{ csrf_token() }}" data-run-timeout="{{ it.run_timeout }}" data-max-solution-files="{{ it.limits.MAX_SOLUTION_FILES }}" data-max-solution-file-size="{{ it.limits.MAX_SOLUTION_FILE_SIZE }}" data-max-solution-size="{{ it.limits.MAX_SOLUTION_SIZE }}" data-max-solution-tests="{{ it.limits.MAX_SOLUTION_TESTS }}" data-draft-key="{{ it.draft_key }}"{% if it.review %} data-review data-language="{{ it.language or '' }}"{% endif %}>
+          the browser (drafts.js). data-section-code is the section that the page shows, which its
+          runs and saves send: the user may have entered another one in another tab #}
+      <main id="problem" class="problem" data-name="{{ it.problem.name }}" data-csrf-token="{{ csrf_token() }}" data-run-timeout="{{ it.run_timeout }}" data-max-solution-files="{{ it.limits.MAX_SOLUTION_FILES }}" data-max-solution-file-size="{{ it.limits.MAX_SOLUTION_FILE_SIZE }}" data-max-solution-size="{{ it.limits.MAX_SOLUTION_SIZE }}" data-max-solution-tests="{{ it.limits.MAX_SOLUTION_TESTS }}" data-draft-key="{{ it.draft_key }}"{% if it.section_code %} data-section-code="{{ it.section_code }}"{% endif %}{% if it.review %} data-review data-language="{{ it.language or '' }}"{% endif %}>
 {%- if it.review %}
 {{- macros.review_notice(_('Solution of %(name)s in %(section)s, from their last run. You may edit and run it, but your changes and runs are not saved.', name=it.review.student_name(), section=it.review.section_name())) }}
 {%- endif %}
@@ -25,6 +26,7 @@
         <details class="description" open>
           <summary><h2{{ macros.content_lang(it.problem.get_course()) }}>{{ title }}</h2></summary>
 {{- macros.material_dates(it.dates) }}
+{{- macros.other_section(it.other) }}
 {%- if it.problem.is_draft() %}
           {#- Only the professor of the course and administrators see the page of a draft #}
           <ul class="message_log draft_notice">

@@ -105,6 +105,22 @@ class QuestionState:
             if name in question.items and score > 0 }
         self.right_scores = { name: last[name][1] for name in self.right }
 
+    def next_values(self, values: dict) -> tuple:
+        """ Return the values of the items of the question in its next attempt, from the ones that
+        the student gave ({name: value}, None for the items without a valid one), and None, or
+        else None and the kind of an item without a valid value """
+        checked = {}
+        for name, item in self.question.items.items():
+            # A single choice or a field answered right is locked, so it keeps its right value, but
+            # the items of a matrix are answered again: the page does not tell which ones are right
+            locked = self.right.get(name) if item['kind'] != 'matrix' else None
+            value = locked or values.get(name)
+            # The options that failed are disabled in the page, but a field may keep its value
+            if value is None or (item['kind'] == 'choice' and value in self.wrong[name]):
+                return None, item['kind']
+            checked[name] = value
+        return checked, None
+
     def used(self) -> int:
         """ Return the number of attempts used """
         return len(self.attempts)

@@ -132,6 +132,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `entered_at` of `enrollments`), and the next one. `CourseController.course_view()` takes the
     section of a student from it: never find it in another way (see "Two sections at once" in
     `design/readme.adoc`).
+  - `other_version.py`: `OtherVersion`, the version of a problem or page in the other section of a
+    student who takes two at once, where what they solve also counts, or the `obstacle` why it does
+    not (its dates there, a missing material or draft, which read the same...).
+    `other_problem()` and `other_page()` of the controllers compare how both versions are graded
+    (`share()`) and store the work in both sections (see "Work in both sections" in
+    `design/readme.adoc`).
   - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: an optional name,
     unique without regard to case, a description, whether it is `nested`, the section that owns
     it, the only one that changes it, and the lock minutes of the assessments of concepts), which
@@ -280,7 +286,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `templates/not_open.html`) when the material is not open, or when an `Attempt` (a run, save, or
     answer, with the moment when it arrived) is out of the dates, which it logs (`run_rejected`,
     `save_rejected`, `answer_rejected`): never load a problem or page for a user without it (see
-    "Opening and closing" in `design/readme.adoc`).
+    "Opening and closing" in `design/readme.adoc`). `enter_course()` finds the course and the
+    section of the user for them, and stops with 409 an `Attempt` from the page of a section that
+    the student left in another tab (`check_section()`, `X-Section-Code`).
   - `section_deadline.py`: `SectionDeadline` (`section_deadlines` table), the dates that the
     professor of a section sets by hand, by the names of the materials (#214): their deadlines, as
     the last minute when they are open, and when they open, which only a shift or the box of the
@@ -444,11 +452,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `problem_controller.py`: `ProblemController`, the problem page: statement, runs of solutions
     in a backend, saves of solutions to the student repo without running them (`save_work()`, the
     Save button, with no row in `runs`), and the files of problem folders, also for the review of a student
-    (`courses/student_review.py`), whose runs save nothing (`keep_run()` without a section
-    code, `store_grade(store=False)`). Every route loads its problem with `load_problem()`, which
-    answers 404 for a draft to the students of a section (`hides_drafts()` of
+    (`courses/student_review.py`), whose runs save nothing. A run or save goes to the versions of
+    the problem that it solves (`solved_versions()`), the one of the section that the user sees and
+    maybe the one of their other section, none in a review. Every route loads its problem with
+    `load_problem()`, which answers 404 for a draft to the students of a section (`hides_drafts()` of
     `courses/course_section.py`, see "Drafts" in `design/readme.adoc`): never load a problem for a
     user without it.
+  - `submission.py`: what judges a run: the fields of the problem and of the solution that the
+    backend gets (`backend_problem()`, `backend_solution()`), and the ones that the frontend grades
+    (`graded_problem()`), and `shared_languages()`, the languages that two versions of a problem
+    judge the same. A new field that changes a grade goes in one of them.
   - `problem_version.py`: the version of a problem that judged a run, for the activity log
     (`problem_version()`): its folder in its professor repo (`problem_folder`), the commit of the
     course (`course_commit`), and the last commit that changed the problem (`problem_commit`, git
@@ -563,12 +576,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     sections show and the last pull that affect the answers of their students: the warnings of
     the page for its professor (`version_changes()`) and the confirmation of the update of a
     section (`section_changes()`).
+  - `shared_questions.py`: `shared_question()`, the question of the page of the other section of a
+    student that takes their answers too: with the same items, options, and answer keys, never
+    from an anonymous survey to one that is not.
   - `page_controller.py`: `PageController`, the page of a page (`templates/page.html`), the files
     of its folder (`/page/<course>/<page>/files/`), and the answers to its questions
     (`POST /page/<course>/<page>/answer`), which store a new attempt and the grade of the page in
     `Progress` (if it has points), log an `answer` event (without the values of an anonymous
     survey), and answer the question in its new state as HTML in JSON for `question-form.js`, or
-    with a redirect without scripts. Its professor also sees the results of its surveys and the
+    with a redirect without scripts. An answer also goes to the other section of the student, if
+    it takes it (`share_answer()`). Its professor also sees the results of its surveys and the
     changes of its questions from the versions of the sections. `show()` also draws the page of a
     student for the review of their professor.
 - `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields

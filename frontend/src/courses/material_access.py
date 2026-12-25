@@ -29,6 +29,9 @@ class Attempt(typing.NamedTuple):
     arrived: datetime.datetime
     # Fields for the data of its event, already checked and bounded
     data: dict
+    # The code of the section that the page of the request shows, as the browser sent it, or None if
+    # it sent none (check_section())
+    section_code: str | None = None
 
 class MaterialAccess:
     """ What the logged user may do with a problem or page of a course """
@@ -117,6 +120,32 @@ class MaterialAccess:
             'deadline' if closed else 'start': moment.isoformat() }, attempt.arrived,
             course=self.material.get_course().name, section_code=self.section_code,
             material=self.material.name, type=self.material.type)
+
+def enter_course(name: str, attempt: Attempt = None) -> tuple:
+    """ Return the course of the given name in the version that the logged user sees, its section,
+    and the code of the section of their solutions, as CourseController.find_section_version(), for
+    one of its materials, or abort with 404 if they may not see it. An attempt from the page of
+    another section is stopped (check_section()) """
+    course, section, section_code = CourseController.find_section_version(name)
+    if not course:
+        flask.abort(404)
+    if attempt:
+        check_section(attempt, section_code, name)
+    return course, section, section_code
+
+def check_section(attempt: Attempt, section_code: str, course_name: str):
+    """ Stop the request with 409 if the page that sent the attempt shows a section other than the
+    one of the given code, which the logged user sees now: they entered it in another tab (#244), so
+    their work would go to a section that they are not looking at. A form without scripts goes to
+    the page of the course, which tells it """
+    if attempt.section_code in (None, section_code):
+        return
+    error = gettext('You entered another section of this course in another tab. Reload the page '
+        'to continue in that section.')
+    if flask.request.is_json or flask.request.accept_mimetypes.best == 'application/json':
+        flask.abort(flask.make_response({ 'error': error }, 409))
+    flask.flash(error, 'warning')
+    flask.abort(flask.redirect(flask.url_for('get_course', name=course_name), 303))
 
 def rejection_reason(closed: bool) -> str:
     """ Return why the dates of a material stop a user: it closed, or it has not opened yet """

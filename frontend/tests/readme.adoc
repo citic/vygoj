@@ -270,6 +270,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_sections_at_once.py`
 | The students who take an indefinite section and the one of a term at once (#244): the sections that exclude each other, the ones that a student takes at once, their enrollment in both, by themselves or by the professor, and the one that they see, which they choose in the course page and in the card of the course, until a new term, with its version and its grades. It uses the helpers of `test_repeated_courses.py`.
 
+| `test_work_in_both_sections.py`
+| What the student of two sections at once solves in one of them and counts in the other one (#244): the runs, saves, and repeated runs of a problem, only while the judge gets the same from both versions, in the languages of both, and with the dates of each section; the answers to the questions of a page, compared one by one, with the attempts of each section, never from an anonymous survey to one that is not; the notice of the pages, the errors of the other section, which do not lose the work, and the requests of the page of a section that the student left in another tab. It uses the helpers of `test_problems.py`, `test_saves.py`, and `test_page_questions.py`.
+
 | `test_database.py`
 | The migrations both ways on another empty database, the enrollments of the students who repeat a course, the data step of the grading schemes (the sections stored before get a scheme each), their renaming to assessment schemes, with their constraints, and back, the rubrics of the schemes that assessed concepts with other weights or points, with the values of their assessments, and back, the component of the activities renamed to exercises, and back, that the models need no new migration (`flask db check`), the names of the constraints, and the deletion of the data of users, but for the keys of the users who changed rows of other users (the professor who graded a task), which forget them.
 
@@ -348,6 +351,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_sections_at_once.py`
 | The student who takes two sections at once (#244): the buttons that enter each one, in the card of the course and in its page, in a wide page and in a phone.
+
+| `browser/test_work_in_both_sections.py`
+| A run and an answer that count in both sections (#244), the notice that tells it, and the tab of the section that the student left, whose saves and answers are rejected until it is reloaded.
 
 | `browser/test_academic_units.py`
 | The pages of the academic units: adding and deleting them with its confirmation, the calendar of an institution, and the deepest tree and its forms in the width of a phone.

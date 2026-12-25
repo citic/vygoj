@@ -8,11 +8,15 @@
     answer keys while it is open, except in the review of a student by their professor, which has
     the keys of every item (span class="key"), which pages.css shows only when the professor
     presses the Answer keys button. A review takes no answers, nor a page after its deadline
-    (readonly) #}
+    (readonly). The form sends the code of the section that the page shows (section_code, none in a
+    review): the user may have entered another one in another tab #}
           <question-form id="question_{{ question.name }}" data-status="{{ question.status }}">
             <form method="post" action="{{ answer_url }}">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
               <input type="hidden" name="question" value="{{ question.name }}">
+{%- if section_code %}
+              <input type="hidden" name="section_code" value="{{ section_code }}">
+{%- endif %}
 {%- set marks = {'right': _('Right'), 'similar': _('Similar to a right answer'), 'wrong': _('Wrong'), 'answer': _('Right answer')} %}
 {%- for part in question.parts %}
 {%-   if part.kind == 'choice' %}

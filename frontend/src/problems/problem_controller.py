@@ -21,24 +21,21 @@ from content.material_warnings import warning_texts
 from content.repo_files import send_repo_file
 from courses.course_controller import CourseController
 from courses.course_section import hides_drafts, with_section
-from courses.material_access import Attempt, MaterialAccess
+from courses.material_access import Attempt, MaterialAccess, enter_course
+from courses.other_version import OtherVersion
 from db import db
 from repos.disk_space import RepoQuota, disk_low, pack_student_repo
 from repos.git_repo import GitError
 from repos.student_repo import (NAME_PATTERN, RUN_ACTION, SAVE_ACTION, StudentRepo, check_tests,
     solution_folder)
-from limits import CONSTRAINED_FIELDS, Limits
-from problems.problem_config import INFO_TEST_FIELDS, MAX_DESCRIPTION_LENGTH
+from limits import Limits
+from problems.problem_config import MAX_DESCRIPTION_LENGTH
 from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
 from problems.problem_version import problem_version
+from problems.submission import (backend_problem, backend_solution, described_solution,
+    graded_problem, shared_languages)
 from runs import JudgeBusy, Run, RunRejected
 from users import Progress
-
-# Fields of a problem that the backend needs to judge a solution, besides its test cases. Others,
-# such as the statement or the initial code, are not sent, so submissions are smaller. The
-# constrained fields are sent with their effective values
-BACKEND_FIELDS = ('allow_indeterminism', 'languages', 'max_threads', 'min_threads', 'must_contain',
-    'name', 'tools') + tuple(CONSTRAINED_FIELDS)
 
 # Actions that the client JavaScript may ask with a POST to a problem
 VALID_ACTIONS = ('fetch_problem', 'lang_server', 'run', 'save')
@@ -117,6 +114,12 @@ class ProblemController:
             # the problem and their solution, but do not change, save, nor run it
             'closes': access.closes(),
             'read_only': access.read_only(),
+            # The code of the section of the solutions of the user, which the runs and saves of the
+            # page send, and the other section that they take at once, where their solutions may
+            # count too, or None
+            'section_code': None if review else section_code,
+            'other': (None if review or access.read_only() or not problem.languages
+                else other_problem(problem, section_code)),
             # The language of the last version of the solution of the student of the review, which
             # the page starts with
             'language': review.last_language(problem) if review else None,
@@ -217,7 +220,8 @@ class ProblemController:
         if message.action in USER_ACTIONS:
             # The language of the message is not checked yet, and the log keeps only known ones
             attempt = Attempt(message.action, arrived, { 'language': message.language }
-                if message.language in vyg.LANGUAGE_NAMES.values() else {})
+                if message.language in vyg.LANGUAGE_NAMES.values() else {},
+                flask.request.headers.get('X-Section-Code'))
         problem, section_code = (review.load_problem(problem_name) if review
             else fetch_problem_version(course_name, problem_name, attempt))
         if message.action == 'fetch_problem':
@@ -297,18 +301,20 @@ class ProblemController:
             section_code: str, review=None):
         """ Called when user input a source code solution and press Run button, which arrived at
         the given moment, the time of its events in the log. Its solution goes to the branch of
-        the section of the given code in the student repo of the user. Runs are limited per user
-        (see runs.py), so a user or a robot cannot overload the backends. The run of a professor
-        who reviews a student (review) is limited as theirs, and logged with the id of the
-        student, but it is not saved nor graded: the professor experiments with the solution """
+        the section of the given code in the student repo of the user, and it and its grade also
+        to the other section that they take at once, if it counts there (solved_versions()). Runs
+        are limited per user (see runs.py), so a user or a robot cannot overload the backends. The
+        run of a professor who reviews a student (review) is limited as theirs, and logged with
+        the id of the student, but it is not saved nor graded: the professor experiments with the
+        solution """
         user_id = Run.find_user_id(flask.session['user'].get('email'))
         if user_id is None:
             return ProblemController.error_response(gettext('Log in to run code'), 401)
-        course_name = problem.get_course().name
-        submission = { 'problem': ProblemController.backend_problem(problem, message),
+        versions = [] if review else solved_versions(problem, section_code, message, arrived)
+        submission = { 'problem': backend_problem(problem, message),
             'solution': backend_solution(problem, message) }
         # Cells and data of the activity log of this run
-        log_cells = { 'course': course_name, 'section_code': section_code,
+        log_cells = { 'course': problem.get_course().name, 'section_code': section_code,
             'material': problem.name, 'type': problem.type }
         run_data = { 'language': message.language }
         if review:
@@ -319,11 +325,13 @@ class ProblemController:
         # if the professor changed its test cases or the administrator changed the limits, and the
         # test cases (also their descriptions, which the next run saves) or the input of the
         # student
-        run = Run(user_id=user_id, course=course_name, section_code=section_code,
+        run = Run(user_id=user_id, course=log_cells['course'], section_code=section_code,
             problem=problem.name, code_hash=Run.submission_hash(graded_problem(problem,
             submission['problem']), described_solution(submission['solution'], message.tests)))
         repeated = run.repeated_result()
         if repeated:
+            run_data.update(shared_section(versions))
+            share_repeated(versions, message, repeated)
             log_run('run_repeated', run_data, repeated, arrived, **log_cells)
             return ProblemController.json_response(repeated)
         try:
@@ -337,15 +345,16 @@ class ProblemController:
         # The guid of the run event joins it with the log of the backend, which gets it in the
         # context of the submission
         run_guid = vyg.TsvLog.new_guid()
+        run_data.update(shared_section(versions))
         result_json = None
         try:
-            keep_run(run_data, problem, message, arrived, None if review else section_code)
+            keep_run(run_data, problem, message, arrived, versions)
             # Run the test cases and wait for the array of results. The JSON of the backend is
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
-            result_json = store_grade(problem, section_code, ProblemController.run_solution(
+            result_json = store_grade(problem, versions, ProblemController.run_solution(
                 submission, ProblemController.run_context(run_guid, log_cells, run_data)),
-                message.tests, store=not review)
+                message.tests)
             return ProblemController.json_response(result_json)
         except JudgeBusy as rejection:
             # Every backend had all its slots taken. The log tells these runs from the ones that
@@ -372,21 +381,24 @@ class ProblemController:
         """ Called when the user presses the Save button (or Ctrl+S in the code editor), which
         arrived at the given moment, the time of its event in the log: commit the files and the
         test cases of the message to the branch of the problem in the section of the given code in
-        the student repo of the user, as a run does, so they can go on in another computer, but
-        without judging them: nothing goes to a backend nor to the runs table, and the grade
-        stays. Answer {saved: true} if it made a new version, {saved: false} if the solution was
-        already the last one, or an error if it could not be saved. Saves are not limited as runs:
+        the student repo of the user, and to the one of the other section where they count
+        (solved_versions()), as a run does, so they can go on in another computer, but without
+        judging them: nothing goes to a backend nor to the runs table, and the grade stays. Answer
+        {saved: true} if it made a new version, {saved: false} if the solution was already the
+        last one, or an error if it could not be saved. Saves are not limited as runs:
         the quota of the student repo bounds them, and a solution that did not change makes no
         commit. The review of a student (review) saves nothing """
         if review:
             return ProblemController.error_response(
                 gettext('The review of a student saves nothing'), 403)
-        data = { 'language': message.language, **problem_version(problem) }
+        versions = solved_versions(problem, section_code, message, arrived)
+        data = { 'language': message.language, **shared_section(versions),
+            **problem_version(problem) }
         new = False
         if disk_low():
             data['unsaved'] = 'disk_full'
         else:
-            new = save_in_repo(data, problem, message, section_code, SAVE_ACTION)
+            new = save_in_repo(data, versions, message, SAVE_ACTION)
             data['new_version'] = new
         log_event('save', data, arrived, course=problem.get_course().name,
             section_code=section_code, material=problem.name, type=problem.type)
@@ -489,31 +501,6 @@ class ProblemController:
         return min(max(100 * earned / total, 0), 100)
 
     @staticmethod
-    def backend_problem(problem: vyg.Problem, message: vyg.Message) -> dict:
-        """ Return the fields of the problem that the backend needs to judge a solution in the
-        language of the message, with the effective limits of the problem and of each of its test
-        cases. The backend runs the ones of the solution after them (backend_solution()) """
-        problem_dict = { field: value for field, value in vyg.to_dict(problem).items()
-            if field in BACKEND_FIELDS }
-        # Limits of the professor out of the range of config.py, or missing, are replaced
-        for field in CONSTRAINED_FIELDS:
-            problem_dict.pop(field, None)
-        problem_dict.update(Limits.effective_problem(problem, message.language))
-        problem_dict['tests'] = [{ field: value
-            for field, value in Limits.effective_test(test, problem_dict).items()
-            if field not in INFO_TEST_FIELDS } for test in problem.tests]
-        # Problems with many visible test cases get less of each output: the ones of the problem,
-        # and the ones that the backend makes from the solution: the test cases of the user, and
-        # the input and arguments of the run in a problem without test cases, which has no
-        # expected outputs. A size of 0 is omitted
-        output_size = Limits.shown_output_size(problem_dict,
-            [*(message.tests or ()), *([{}] if not problem.tests else [])])
-        problem_dict.pop('max_output_size', None)
-        if output_size:
-            problem_dict['max_output_size'] = output_size
-        return problem_dict
-
-    @staticmethod
     def run_context(run_guid: str, log_cells: dict, run_data: dict) -> dict:
         """ Return the context of a run for the log of the backend: the guid of the run event in
         the log of the frontend, the logged user, the letters of their roles, their address, the
@@ -595,28 +582,6 @@ def utf8_json(data) -> bytes:
     except UnicodeEncodeError:
         return vyg.to_json(data).encode('utf-8')
 
-def backend_solution(problem: vyg.Problem, message: vyg.Message) -> dict:
-    """ Return the fields of the solution of the message that the backend needs: its language and
-    files, the test cases that the user wrote, which run after the ones of the problem, and, in a
-    problem without test cases, the input and arguments of the run. The backend runs them as test
-    cases without points, and compares their output only if they have one. Empty fields are
-    omitted, and so are the descriptions of the test cases, which the backend ignores """
-    fields = { 'tests': [{ field: test[field] for field in vyg.SOLUTION_TEST_FIELDS
-        if test.get(field) } for test in message.tests or ()] }
-    if not problem.tests:
-        fields.update(stdin=message.stdin, args=message.args)
-    return { 'language': message.language, 'files': message.files,
-        **{ field: value for field, value in fields.items() if value } }
-
-def described_solution(solution: dict, tests: list | None) -> dict:
-    """ Return the solution sent to the backend (backend_solution()) with the descriptions of the
-    test cases that the user wrote (tests), if any, for the hash of the submission: a run that
-    changes only them is judged again, and saves them in the student repo, instead of answering
-    the stored result of the last one. Without descriptions it is the same solution, so the hash
-    does not change """
-    descriptions = [test.get('description', '') for test in tests or ()]
-    return { **solution, 'descriptions': descriptions } if any(descriptions) else solution
-
 def client_tests(tests: list) -> list:
     """ Return the test cases of a problem for the problem page, as dictionaries: the hidden ones
     only with their points and their description, which the professor writes for students, and
@@ -653,10 +618,9 @@ def fetch_problem_version(course_name: str, problem_name: str, attempt: Attempt 
     CourseController.find_course_version()), or abort with 404, or with 503 if git fails (e.g. it
     takes too long), which is not kept: the next request loads the problem again. A draft is 404
     too for the students of a section (load_problem()), and a problem that its dates do not let them
-    open now, or solve with the given attempt (a run or save), 403 (MaterialAccess.check()) """
-    course, section, section_code = CourseController.find_section_version(course_name)
-    if not course:
-        flask.abort(404)
+    open now, or solve with the given attempt (a run or save), 403 (MaterialAccess.check()). An
+    attempt from the page of another section is 409 (enter_course()) """
+    course, section, section_code = enter_course(course_name, attempt)
     problem = course.find_symbol(problem_name)
     if not problem or not isinstance(problem, vyg.Problem):
         flask.abort(404)
@@ -679,18 +643,64 @@ def load_problem(problem: vyg.Problem, section_code: str) -> vyg.Problem:
         flask.abort(404)
     return loaded
 
-def store_grade(problem: vyg.Problem, section_code: str, backend_json: str,
-        tests: list = None, store: bool = True) -> str:
+def other_problem(problem: vyg.Problem, section_code: str,
+        now: datetime.datetime = None) -> OtherVersion | None:
+    """ Return the version of the loaded problem in the other section that the logged user takes at
+    once with the one of the given code, at the moment now (this one by default), or why their
+    solutions do not count there, e.g. it is judged in another way in every language, or None if
+    they take one section """
+    other = OtherVersion.find(problem, section_code, ProblemLoader.load, now)
+    if other and other.counts():
+        other.share(shared_languages(problem, other.material), len(problem.languages))
+    return other
+
+def solved_versions(problem: vyg.Problem, section_code: str, message: vyg.Message,
+        arrived: datetime.datetime) -> list:
+    """ Return the versions of the problem that a run or save of the logged user solves, the ones
+    that keep it, as [(problem, section code)]: first the one of the section of the given code,
+    which they see, and then the one of the other section that they take at once, if it is open
+    there when the message arrived and it judges the language of the message the same way """
+    versions = [(problem, section_code)]
+    other = other_problem(problem, section_code, arrived)
+    if other and message.language in other.shared:
+        versions.append((other.material, other.code))
+    return versions
+
+def shared_section(versions: list) -> dict:
+    """ Return the data of the log of a run or save with the code of the other section of the user
+    that keeps it too (solved_versions()), or none without it """
+    return { 'shared_section_code': code for _, code in versions[1:] }
+
+def store_grade(problem: vyg.Problem, versions: list, backend_json: str,
+        tests: list = None) -> str:
     """ Return the ExecutionResult in JSON that the backend answered for a run of the problem
     with the test cases that the user wrote (tests), after storing the grade of the logged user in
-    the section of the given code (Progress), unless not store (a review). Problems whose points do
-    not sum more than 0, such as the ones without test cases, whose runs take the input of the
-    user, are not graded, but grade() also checks that the backend answered a result. Raise
-    ValueError if it is not a JSON object """
+    the sections of the versions of the problem that it solves (Progress, solved_versions(), none in
+    a review). Problems whose points do not sum more than 0, such as the ones without test cases,
+    whose runs take the input of the user, are not graded, but grade() also checks that the backend
+    answered a result. Raise ValueError if it is not a JSON object """
     grade = ProblemController.grade(backend_json, problem, tests)
-    if store and problem.calculate_total_points() > 0:
-        Progress.store(problem.get_course().name, section_code, problem.name, grade)
+    if problem.calculate_total_points() > 0:
+        for version, section_code in versions:
+            Progress.store(version.get_course().name, section_code, version.name, grade)
     return backend_json
+
+def share_repeated(versions: list, message: vyg.Message, result_json: str):
+    """ Store the solution and the grade of a repeated run, whose result is the given one, in the
+    other section where it counts (solved_versions()), if its grade there is another one: the
+    first run was before the problem opened there, or before the user took both sections. Repeated
+    runs are not limited, and this one makes both grades equal, so the next ones store nothing.
+    The runs of a problem that is not graded are not shared: saving their solution does it """
+    for version, section_code in versions[1:]:
+        if version.calculate_total_points() <= 0:
+            continue
+        grade = ProblemController.grade(result_json, version, message.tests)
+        course_name = version.get_course().name
+        if Progress.load_grade(course_name, section_code, version.name) == round(grade, 2):
+            continue
+        if not disk_low():
+            save_in_repo({}, [(version, section_code)], message)
+        Progress.store(course_name, section_code, version.name, grade)
 
 def problem_grade(problem: vyg.Problem, section_code: str, user_id: int = None) -> float | None:
     """ Return the grade of the logged user (or of the user of the given id) in the problem, in
@@ -772,21 +782,12 @@ def input_key(args: str, stdin: str) -> tuple:
     lines = stdin.replace('\r\n', '\n').replace('\r', '\n').split('\n')
     return args, '\n'.join(line.rstrip(' \t') for line in lines).rstrip('\n')
 
-def graded_problem(problem: vyg.Problem, problem_dict: dict) -> dict:
-    """ Return the fields of the problem that the backend gets (problem_dict) with the ones that
-    grade a run without the backend, the test cases that students must write, so a run repeated
-    after a change of them is graded again (Run.submission_hash()) """
-    if problem.min_solution_tests <= 0:
-        return problem_dict
-    return { **problem_dict, 'min_solution_tests': problem.min_solution_tests,
-        'solution_test_points': problem.solution_test_points }
-
 def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
-        arrived: datetime.datetime, section_code: str | None):
+        arrived: datetime.datetime, versions: list):
     """ Keep a run that the limits accepted, which arrived at the given moment: commit its code
-    and test cases to the branch of the section of the given code in the student repo of the
-    user (save_in_repo()), unless the code is None (the run of a review, which goes to no
-    repo), and append its code to the code file of the log, unless the disk of DATA_FOLDER is
+    and test cases to the branches of the versions of the problem that it solves in the student
+    repo of the user (save_in_repo(), solved_versions(), none for the run of a review, which goes
+    to no repo), and append its code to the code file of the log, unless the disk of DATA_FOLDER is
     low, which skips both. Add to its log data (data) the version of the problem (see
     problems/problem_version.py), the commit of the student repo with that solution
     (student_commit, missing if git failed), the src of its code (missing if it could not be
@@ -800,36 +801,48 @@ def keep_run(data: dict, problem: vyg.Problem, message: vyg.Message,
     if disk_low():
         data['unsaved'] = 'disk_full'
         return
-    if section_code is not None:
-        save_in_repo(data, problem, message, section_code)
+    if versions:
+        save_in_repo(data, versions, message)
     src = append_code(message.files, arrived)
     if src:
         data['src'] = src
 
-def save_in_repo(data: dict, problem: vyg.Problem, message: vyg.Message, section_code: str,
+def save_in_repo(data: dict, versions: list, message: vyg.Message,
         action: str = RUN_ACTION) -> bool:
     """ Commit the files and the test cases of the run or save (action, see
-    StudentRepo.save_run()) to the branch of the problem in the section of the given code in the
-    student repo of the logged user, the history of their solutions, unless the repo is full, and
-    add to its log data (data) its last commit (student_commit, new or not), or why it was not
-    saved (unsaved: repo_full). Return whether it made a new version. A failure of git is logged,
-    without student_commit, and a run goes on without it. After the answer, pack the repo and
-    store its size, which the next run or save checks """
+    StudentRepo.save_run()) to the branch of each version of the problem that it solves
+    (solved_versions()) in the student repo of the logged user, the history of their solutions,
+    unless the repo is full, and add to its log data (data) the last commit of the first one
+    (student_commit, new or not), the one of the section that they see, or why it was not
+    saved (unsaved: repo_full). Return whether it made a new version there. A failure of git is
+    logged, without student_commit, and a run goes on without it. After the answer, pack the repo
+    and store its size, which the next run or save checks """
     username = flask.session['user'].get('email')
     quota = RepoQuota.of_user(username)
     if quota.full:
         data['unsaved'] = 'repo_full'
         return False
+    commits = [commit_solution(username, problem, section_code, message, action)
+        for problem, section_code in versions]
+    if any(commits):
+        # The quota is the one before these commits
+        after_answer(pack_student_repo, username, quota)
+    if not commits[0]:
+        return False
+    data['student_commit'], new = commits[0]
+    return new
+
+def commit_solution(username: str, problem: vyg.Problem, section_code: str, message: vyg.Message,
+        action: str) -> tuple | None:
+    """ Commit the solution of the message to the branch of the problem in the section of the given
+    code in the student repo of the user, and return its commit and whether it is new
+    (StudentRepo.save_run()), or None if git failed, which is logged """
     try:
-        data['student_commit'], new = StudentRepo(username).save_run(problem, section_code,
-            message, action)
+        return StudentRepo(username).save_run(problem, section_code, message, action)
     except (GitError, OSError, ValueError):
         app.logger.exception('could not save the solution of %s/%s', problem.get_course().name,
             problem.name)
-        return False
-    # The quota is the one before this commit
-    after_answer(pack_student_repo, username, quota)
-    return new
+        return None
 
 def after_answer(function, *args):
     """ Call the function with the arguments when the answer of the request was sent, in the

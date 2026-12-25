@@ -1214,13 +1214,17 @@ class ProblemManager {
 
   // TODO(jhc): Uniform with Message() object
   static createMessage(object, method = 'POST') {
+    const { csrfToken = '', sectionCode } = document.getElementById('problem')?.dataset ?? {};
     return {
       method,
       // The server rejects POST requests without the CSRF token of the session, so other sites
       // cannot run code or change grades on behalf of the student
       headers: {
         'Content-Type': 'application/json',
-        'X-CSRFToken': document.getElementById('problem')?.dataset.csrfToken || '',
+        'X-CSRFToken': csrfToken,
+        // The section that the page shows. The server rejects its runs and saves if the student
+        // entered another one in another tab, so they do not go to the wrong section
+        ...(sectionCode && { 'X-Section-Code': sectionCode }),
       },
       body: JSON.stringify(object),
     };

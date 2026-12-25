@@ -512,6 +512,29 @@
 {%- endif %}
 {%- endmacro %}
 
+{#- Whether what a student who takes two sections of the course at once solves in a problem or page
+    also counts in the other one (OtherVersion of courses/other_version.py), or why not. None for
+    the others. page tells a page from a problem, whose languages may count apart #}
+{%- macro other_section(other, page=false) %}
+{%- if other %}
+{%-   set number = other.section.padded_number() %}
+        <ul class="message_log other_section">
+          <li data-category="info"><span class="icon" aria-hidden="true">{{ 'info' if other.obstacle else 'check' }}</span><p>
+{%-   if other.obstacle == 'ended' %}{{ _('What you solve here does not count in section %(number)s, whose lessons ended.', number=number) }}
+{%-   elif other.obstacle == 'missing' %}{{ _('What you solve here does not count in section %(number)s, whose contents do not include it.', number=number) }}
+{%-   elif other.obstacle == 'waiting' %}{{ _('What you solve here does not count in section %(number)s yet. It opens there:', number=number) }} {{ shown_time(other.moment) }}
+{%-   elif other.obstacle == 'closed' %}{{ _('What you solve here does not count in section %(number)s. Its deadline there was:', number=number) }} {{ shown_time(other.moment) }}
+{%-   elif other.obstacle == 'failed' %}{{ _('The judge could not find out whether what you solve here counts in section %(number)s. Reload the page later.', number=number) }}
+{%-   elif other.obstacle and page %}{{ _('What you answer here does not count in section %(number)s: its questions are different, or you already finished them there.', number=number) }}
+{%-   elif other.obstacle %}{{ _('What you solve here does not count in section %(number)s, where this problem is judged in another way.', number=number) }}
+{%-   elif not other.partial %}{{ _('What you solve here also counts in section %(number)s.', number=number) }}
+{%-   elif page %}{{ _('What you answer here also counts in section %(number)s, except the questions that are different there or that you already finished there.', number=number) }}
+{%-   else %}{{ _('What you solve here also counts in section %(number)s, but only in these languages: %(languages)s.', number=number, languages=other.shared|join(', ')) }}
+{%-   endif %}</p></li>
+        </ul>
+{%- endif %}
+{%- endmacro %}
+
 {#- The notice that the deadline of a problem or page passed for a student, in the given text. It is
     hidden until then, only where the deadline stops the user (MaterialAccess.closes()): the script
     of the page shows it when that happens while it is open #}

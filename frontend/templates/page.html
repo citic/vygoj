@@ -13,6 +13,7 @@
             start of its content #}
         <h2{{ macros.content_lang(it.page.get_course()) }}>{{ it.page.title or it.page.content_title or it.page.name }}</h2>
 {{- macros.material_dates(it.dates) }}
+{{- macros.other_section(it.other, page=true) }}
 {%- if it.closes and it.banks %}
 {{- macros.closed_notice(_('The deadline has passed: the questions of this page take no more answers.'), it.read_only) }}
 {%- endif %}
@@ -49,7 +50,7 @@
             <header>{{ bank.title|safe }}</header>
 {%-     endif %}
 {{-     bank.intro|safe }}
-{%-     with answer_url = it.answer_url %}
+{%-     with answer_url = it.answer_url, section_code = it.section_code %}
 {%-       if drawn|length > 1 %}
             <ol class="questions">
 {%-         for question in drawn %}
