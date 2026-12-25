@@ -83,7 +83,8 @@
 {%- endcall %}
 {%- endcall %}
 {%- endif %}
-            {#- The courses where the user is enrolled, each one with their section and progress #}
+            {#- The courses where the user is enrolled, each one with their current section, the next
+                one, if any, and their progress #}
 {%- call(entry) macros.course_panel('enrolled_courses', it.enrolled_courses, it.selected_list == 'enrolled_courses', _('You are not enrolled in any course yet: enroll in one of the available courses.'), it.courses_per_page) %}
 {%- call macros.course_entry(entry, it.grades[entry.course.name], macros.section_name(entry.sections[0].section)) %}
                         <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>

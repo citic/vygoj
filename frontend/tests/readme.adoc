@@ -258,8 +258,11 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_activity_log.py`
 | Events and cells written by clients, the archives of the log and of the submissions, the last event of the log, `manage.py`, and gunicorn: the `stop` event, and the marker of the running server, also of one that is killed.
 
+| `test_repeated_courses.py`
+| The students who take a course again (#93): the periods that overlap, the current section, the enrollment in another section after the old one ended, or refused while it goes on, also with two requests at once, the version, grades, and card of the course before and after the new section starts, and both sections for the professor and in the résumé.
+
 | `test_database.py`
-| The migrations both ways on another empty database, the data step of the grading schemes (the sections stored before get a scheme each), their renaming to assessment schemes, with their constraints, and back, the rubrics of the schemes that assessed concepts with other weights or points, with the values of their assessments, and back, the component of the activities renamed to exercises, and back, that the models need no new migration (`flask db check`), the names of the constraints, and the deletion of the data of users, but for the keys of the users who changed rows of other users (the professor who graded a task), which forget them.
+| The migrations both ways on another empty database, the enrollments of the students who repeat a course, the data step of the grading schemes (the sections stored before get a scheme each), their renaming to assessment schemes, with their constraints, and back, the rubrics of the schemes that assessed concepts with other weights or points, with the values of their assessments, and back, the component of the activities renamed to exercises, and back, that the models need no new migration (`flask db check`), the names of the constraints, and the deletion of the data of users, but for the keys of the users who changed rows of other users (the professor who graded a task), which forget them.
 
 | `test_pages.py`
 | Every page for each kind of user and language follows the rules of the templates (`../CLAUDE.md`): no inline scripts, styles, nor event handlers, images with `alt`, unique ids, labels of existing fields, forms that post with the CSRF token, icon buttons with a name, and files of the site that exist. Scripts import files that exist.

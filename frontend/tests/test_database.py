@@ -245,6 +245,38 @@ def test_institutions_become_academic_units(empty_database):
         (3, 'universidad de costa rica'), (4, 'universidad de costa rica'), (5, 'una')]
     assert 'academic_units' not in tables(engine)
 
+# Revision before the students could repeat a course, and the one of that migration
+BEFORE_REPEATED_COURSES = '59d2b7f41ce3'
+REPEATED_COURSES = '6c0b9e4d71fa'
+
+def test_enrollments_of_repeated_courses(empty_database):
+    """ The migration that lets students repeat courses keeps their enrollments, and its downgrade
+    keeps only the last one of each course, with the course again """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    course_id = add_sections(engine)
+    process = flask_db('upgrade', BEFORE_REPEATED_COURSES)
+    assert process.returncode == 0, process.stderr
+    # The professor, the only user, is a student of both sections
+    first, second = 'SELECT min(id) FROM course_sections', 'SELECT max(id) FROM course_sections'
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text('INSERT INTO enrollments (user_id, course_id,'
+            f' section_id, enrolled_at) SELECT id, :course_id, ({first}), now() FROM users'),
+            { 'course_id': course_id })
+    process = flask_db('upgrade', REPEATED_COURSES)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text('INSERT INTO enrollments (user_id, section_id,'
+            f' enrolled_at) SELECT id, ({second}), now() FROM users'))
+        assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM enrollments')) == 2
+    process = flask_db('downgrade', BEFORE_REPEATED_COURSES)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        rows = connection.execute(sqlalchemy.text('SELECT course_id,'
+            f' section_id = ({second}) FROM enrollments')).all()
+    assert [tuple(row) for row in rows] == [(course_id, True)]
+
 def test_upgrade_of_an_updated_database(empty_database):
     """ A database that is up to date does not change """
     flask_db, _ = empty_database

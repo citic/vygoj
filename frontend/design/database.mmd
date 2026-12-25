@@ -21,7 +21,6 @@ erDiagram
     users ||--o{ student_deadlines : "has extended"
     course_sections |o--o{ section_assistants : "is helped by"
     users ||--o{ section_assistants : "helps in"
-    repo_courses ||--o{ enrollments : "one section per student"
     sso_providers ||..o{ user_identities : "alias"
 
     users {
@@ -192,7 +191,6 @@ erDiagram
     enrollments {
         int id PK
         int user_id FK
-        int course_id FK
         int section_id FK
         datetime enrolled_at
     }

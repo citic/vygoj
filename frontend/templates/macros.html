@@ -37,7 +37,7 @@
     the actions of the call block, such as Offer and Enter, and the banner of the course, if any,
     which fades into the card. entry has the course, the number of its students, and its sections, if
     any. statistics replaces the numbers of sections and students, e.g. with the section of a
-    student #}
+    student, whose next section, if they take the course again, follows it #}
 {%- macro course_entry(entry, grade=none, statistics=none, sections=none) %}
 {%- set course = entry.course %}
                   <article class="course_item">
@@ -55,6 +55,9 @@
 {%- endif %}
 {%- if statistics is not none %}
                         <li class="statistics">{{ statistics }}</li>
+{%-   if entry.next_section %}
+                        <li class="next_section">{{ _('From %(date)s', date=entry.next_section.start_date.isoformat()) }}: {{ section_name(entry.next_section) }}</li>
+{%-   endif %}
 {%- else %}
 {%-   if entry.sections %}
                         <li class="section_count">{{ ngettext('%(num)d section', '%(num)d sections', entry.sections|length) }}</li>

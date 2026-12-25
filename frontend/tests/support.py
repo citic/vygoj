@@ -407,9 +407,7 @@ def add_unit(app: flask.Flask, name: str, parent_id: int = None, head: TestUser 
 def enroll(app: flask.Flask, user: TestUser, section_id: int):
     """ Enroll the user in the section, as its enrollment does """
     with app.app_context():
-        section = db.session.get(CourseSection, section_id)
-        db.session.add(Enrollment(user_id=user.id, course_id=section.course_id,
-            section_id=section_id))
+        db.session.add(Enrollment(user_id=user.id, section_id=section_id))
         db.session.commit()
 
 def count(app: flask.Flask, model) -> int:

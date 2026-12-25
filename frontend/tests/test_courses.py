@@ -972,8 +972,9 @@ def test_closed_sections(studying, fields):
     assert enroll(studying, 999).status_code == 404
     assert enrollments() == []
 
-def test_one_section_per_course(studying, student):
-    """ A student enrolls in only one section of each course """
+def test_one_section_at_once(studying, student):
+    """ A student enrolls in only one of the sections of a course that overlap, as the ones without
+    dates do. The students who repeat a course are in test_repeated_courses.py """
     first = support.add_section(app, number=1)
     second = support.add_section(app, number=2)
     enroll(studying, first)

@@ -6,10 +6,12 @@ modality of study, methods of enrollment, and cost; each section gets an assessm
 and number make the code of the section (section_code(), e.g. 2026b11002), which names the folders
 of the solutions of its students in their student repos. The section shows
 the commit of the course when it was offered, while the professor goes on changing the main branch
-of the repo, until they update it. Students enroll in a section, not in a course, and in only one
-section of each course, so /course/<name> shows them the commit of their section. Offered sections
-with self-enrollment are in the Available courses of every user while their end and archive dates
-have not passed, and users enroll in them from their start date """
+of the repo, until they update it. Students enroll in a section, not in a course, and may take a
+course again in another section, but never in two sections of it at once: their periods, from the
+start date to the end date, share no day. /course/<name> shows them the commit of their current
+section, the last one that started. Offered sections with self-enrollment are in the Available
+courses of every user while their end and archive dates have not passed, and users enroll in them
+from their start date """
 
 import collections
 import datetime
@@ -23,6 +25,7 @@ from courses.repo_course import RepoCourse, now
 from courses.section_calendar import today
 from repos.professor_repo import ProfessorRepo
 from units.academic_unit import AcademicUnit
+from users import User
 
 # Durations of the sections, from the shortest, as {value: name}
 DURATIONS = {
@@ -176,19 +179,27 @@ class CourseSection(db.Model):
         return db.session.scalars(query.order_by(*CourseSection.order())).all()
 
     @staticmethod
-    def enrolled_by(user_id: int) -> list:
-        """ Return the sections where the user is enrolled """
-        return db.session.scalars(db.select(CourseSection).join(RepoCourse)
+    def enrolled_by(user_id: int, course_id: int = None) -> list:
+        """ Return the sections where the user is or was enrolled, also the ones that ended, of
+        every course or only of the one of the given id """
+        query = (db.select(CourseSection).join(RepoCourse)
             .join(Enrollment, Enrollment.section_id == CourseSection.id)
-            .where(Enrollment.user_id == user_id).order_by(*CourseSection.order())).all()
+            .where(Enrollment.user_id == user_id))
+        if course_id is not None:
+            query = query.where(CourseSection.course_id == course_id)
+        return db.session.scalars(query.order_by(*CourseSection.order())).all()
 
     @staticmethod
     def available_to(user_id: int) -> list:
-        """ Return the open sections of the courses where the user is not enrolled """
-        enrolled = db.select(Enrollment.course_id).where(Enrollment.user_id == user_id)
-        return db.session.scalars(db.select(CourseSection).join(RepoCourse)
-            .where(CourseSection.open_condition(), CourseSection.course_id.not_in(enrolled))
-            .order_by(*CourseSection.order())).all()
+        """ Return the open sections where the user may enroll: not the ones that overlap with
+        another section of their course where they are enrolled, nor that one """
+        enrolled = collections.defaultdict(list)
+        for section in CourseSection.enrolled_by(user_id):
+            enrolled[section.course_id].append(section)
+        open_sections = db.session.scalars(db.select(CourseSection).join(RepoCourse)
+            .where(CourseSection.open_condition()).order_by(*CourseSection.order())).all()
+        return [section for section in open_sections
+            if not any(section.overlaps(other) for other in enrolled[section.course_id])]
 
     @staticmethod
     def open_condition():
@@ -201,10 +212,9 @@ class CourseSection(db.Model):
 
     @staticmethod
     def of_student(course_id: int, user_id: int) -> 'CourseSection | None':
-        """ Return the section of the course where the user is enrolled, or None """
-        return db.session.scalar(db.select(CourseSection)
-            .join(Enrollment, Enrollment.section_id == CourseSection.id)
-            .where(Enrollment.course_id == course_id, Enrollment.user_id == user_id))
+        """ Return the current section of the course of the user (current_section()), the one that
+        they see, or None if they are not enrolled in the course """
+        return current_section(CourseSection.enrolled_by(user_id, course_id))
 
     @staticmethod
     def newest(course_id: int, open_only: bool) -> 'CourseSection | None':
@@ -248,6 +258,15 @@ class CourseSection(db.Model):
         """ True if the start date of the section, if any, has come, so users may enroll """
         return self.start_date is None or self.start_date <= today()
 
+    def overlaps(self, other: 'CourseSection') -> bool:
+        """ True if the periods of both sections share a day, so nobody is a student of both. A
+        period goes from the start date to the end date, the end of the lessons, not to the archive
+        date, which is often months later, when the students who repeat the course are in their new
+        section. A section without a start date started always, and one without an end date never
+        ends. A section overlaps with itself """
+        return all(first.start_date is None or last.end_date is None
+            or first.start_date <= last.end_date for first, last in ((self, other), (other, self)))
+
     def place(self) -> str:
         """ Return the unit of the section, its institution, and its campus, e.g. 'ECCI, UCR, Sede
         Rodrigo Facio' """
@@ -258,14 +277,6 @@ class CourseSection(db.Model):
         in constant time, as bytes, since compare_digest() refuses texts that are not ASCII """
         return (self.password is None
             or hmac.compare_digest(self.password.encode(), (password or '').encode()))
-
-    def enroll(self, user_id: int) -> bool:
-        """ Enroll the user in the section. Return False if they were enrolled in a section of its
-        course already, also by another request meanwhile, e.g. a double click """
-        if CourseSection.of_student(self.course_id, user_id):
-            return False
-        db.session.add(Enrollment(user_id=user_id, course_id=self.course_id, section_id=self.id))
-        return commit_unique()
 
     def padded_number(self) -> str:
         """ Return the number of the section with 3 digits, e.g. 001. Its code is another value
@@ -286,6 +297,17 @@ class CourseSection(db.Model):
         values['cost'] = str(self.cost)
         values['password'] = self.password is not None
         return values
+
+def current_section(sections: list) -> CourseSection | None:
+    """ Return the current section of the given ones of a course, where a user is enrolled: the
+    last one that started, also after its end date, since its students may still solve the final
+    exercises until the next one starts, or else the first one that will start, or None without
+    sections """
+    started = [section for section in sections if section.has_started()]
+    if started:
+        return max(started, key=lambda section: (section.start_date or datetime.date.min,
+            section.id))
+    return min(sections, key=lambda section: (section.start_date, section.id), default=None)
 
 def hides_drafts(code: str) -> bool:
     """ Return whether the user whose solutions are in the section of the given code
@@ -344,26 +366,53 @@ def repo_commits(repo_id: int) -> list:
         .where(RepoCourse.repo_id == repo_id).distinct().order_by(CourseSection.commit)).all()
 
 class Enrollment(db.Model):
-    """ A student enrolled in a section. A user enrolls in only one section of each course, so the
-    course is kept too, and the database refuses a second section of the same course """
+    """ A student enrolled in a section, kept after the section ends. A user may be enrolled in
+    several sections of a course, one after the other (find_overlap()) """
     __tablename__ = 'enrollments'
-    __table_args__ = (db.UniqueConstraint('user_id', 'course_id'),)
+    __table_args__ = (db.UniqueConstraint('user_id', 'section_id'),)
     id = db.Column(db.Integer, primary_key=True)
-    # Deleting the user, the course, or the section deletes their enrollments
+    # Deleting the user or the section, e.g. with its course, deletes their enrollments
     user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'),
-        nullable=False)
-    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'),
         nullable=False)
     section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id', ondelete='CASCADE'),
         nullable=False, index=True)
     enrolled_at = db.Column(db.DateTime(timezone=True), nullable=False, default=now)
 
     @staticmethod
-    def course_counts(course_ids: list) -> dict:
-        """ Return the number of students enrolled in each course, in any of its sections, as
-        {course id: number} """
-        if not course_ids:
-            return {}
-        rows = db.session.execute(db.select(Enrollment.course_id, db.func.count())
-            .where(Enrollment.course_id.in_(course_ids)).group_by(Enrollment.course_id))
+    def exists(section: CourseSection, user_id: int) -> bool:
+        """ True if the user is enrolled in the section, also if they take its course again in
+        another one now """
+        return db.session.scalar(db.select(Enrollment.id)
+            .filter_by(section_id=section.id, user_id=user_id)) is not None
+
+    @staticmethod
+    def find_overlap(section: CourseSection, user_id: int) -> CourseSection | None:
+        """ Return the section that stops the user from enrolling in the given one: the given one if
+        they are enrolled in it already, or else another one of its course where they are enrolled,
+        whose period overlaps with its own, or None if they may enroll """
+        overlapping = [other for other in CourseSection.enrolled_by(user_id, section.course_id)
+            if other.overlaps(section)]
+        return section if section in overlapping else next(iter(overlapping), None)
+
+    @staticmethod
+    def add(section: CourseSection, user_id: int) -> bool:
+        """ Enroll the user in the section. Return False if they may not (find_overlap()), also
+        because of another request meanwhile, e.g. a double click: the requests that enroll the same
+        user wait for each other, since the database does not check the periods of the sections """
+        db.session.execute(db.select(User.id).filter_by(id=user_id)
+            .with_for_update(key_share=True))
+        if Enrollment.find_overlap(section, user_id):
+            db.session.rollback()
+            return False
+        db.session.add(Enrollment(user_id=user_id, section_id=section.id))
+        return commit_unique()
+
+    @staticmethod
+    def course_counts(condition) -> dict:
+        """ Return the number of students of each course in the sections that meet the given SQL
+        condition, as {course id: number}. The ones who took the course in several of them count
+        once """
+        rows = db.session.execute(db.select(CourseSection.course_id,
+            db.func.count(Enrollment.user_id.distinct())).join(Enrollment)
+            .where(condition).group_by(CourseSection.course_id))
         return dict(rows.all())

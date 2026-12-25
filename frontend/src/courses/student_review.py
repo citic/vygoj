@@ -14,7 +14,7 @@ from flask_babel import gettext
 import vyg
 from activity_log import log_event
 from courses.course_controller import CourseController
-from courses.course_section import CourseSection, section_code
+from courses.course_section import CourseSection, Enrollment, section_code
 from courses.section_controller import SectionController
 from courses.student_dates import StudentDates
 from pages.page_controller import PageController
@@ -45,8 +45,7 @@ class StudentReview:
         version of the course of the section cannot be loaded """
         section = SectionController.own_section(section_id)
         student = User.find(user_id)
-        enrolled = student and CourseSection.of_student(section.course.id, student.id)
-        if not enrolled or enrolled.id != section.id:
+        if not student or not Enrollment.exists(section, student.id):
             flask.abort(404)
         course = CourseController.load_course(section.course, section)
         if course is None:

@@ -119,7 +119,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
     solutions of its students, `with_section()`, the URL of a course, problem, or page that keeps
     the section that its professor chose (`CourseController.chosen_section()`): use it, also in
-    the templates, for the links between a course and its materials, and `Enrollment` (`enrollments`: one section per course and user).
+    the templates, for the links between a course and its materials, `Enrollment`
+    (`enrollments`: a row per user and section, several of a course if the user repeats it), and
+    the rules of the students who repeat a course (#93): `overlaps()`, the sections whose periods
+    share a day, in which nobody enrolls twice (`Enrollment.find_overlap()`, checked by
+    `Enrollment.add()`), and `current_section()`, the last one that started, which `of_student()`
+    gives: the one that the student sees. Ask `Enrollment.exists()` whether a user is a student of
+    a section, never `of_student()`, which leaves out the ones that they took before.
   - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: an optional name,
     unique without regard to case, a description, whether it is `nested`, the section that owns
     it, the only one that changes it, and the lock minutes of the assessments of concepts), which

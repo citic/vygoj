@@ -655,8 +655,8 @@ The home page shows four lists of courses in the _Courses_ section, each one in 
 
 | My prepared courses | Only for professors: the courses of their repositories, which only they see, to review them. _Offer_ (the plus icon) offers a course in a new section
 | My taught sections | Only for professors: the sections that they offered, with their students, and the icons _Update_ (two arrows) and _Edit_ (a pencil). A click on any other part of the row of a section opens its page, with the progress of its students. _Offer_ (the plus icon) offers the course in more sections
-| My enrolled courses | The courses where the user is enrolled, with their section and grade
-| Available courses | The sections where the user may enroll by themselves, from their start date until their end date, with the icon _Enroll_ (a person with a check). A user enrolls in one section of each course
+| My enrolled courses | The courses where the user is enrolled, with their section and grade, and the next section, from its start date, of who will take a course again
+| Available courses | The sections where the user may enroll by themselves, from their start date until their end date, with the icon _Enroll_ (a person with a check). Who repeats a course enrolls again in another section, but nobody is in two sections of a course at once: the sections whose dates overlap, from their start date to their end date, with the one of the user are not listed. A section without an end date never ends
 |===
 
 Each course of the configuration file may have an `image`, shown at the left of its title, and a `banner`, a wide image shown at the right of its card in the home page, where it fades into the card, and behind the summary of the course page. Their paths are relative to the root of the repository, e.g. `"image": "img/progra1.svg"`. A simple picture of 64 × 60 pixels with rounded corners works best as the image, since the cards show it small, and a banner of 1200 × 300 pixels with its motif at the right, away from its top and bottom edges, since its left part fades and wide cards may cut those edges. SVG files keep them sharp at any size.
@@ -691,7 +691,7 @@ When the assessment of the section has components of tasks, the page of a studen
 
 Grades and progress have the color of their level in every page: dark red below 57.5, dark orange from 57.5, the color of the text from 67.5, and dark green in bold at 100. A grade between 99.5 and 100 shows 100 rounded, in the color of the text, because it is not complete. A 0 is gray while the student has not attempted anything of what it weighs (e.g. a course or a problem not started yet), and dark red after attempts that earned nothing. The total of a student of a section who has attempted nothing is a gray 0, which the average of the totals leaves out.
 
-Only the professor of a course, its students, and administrators enter it. Students see the version of their section, and the professor and administrators the last _Pull_. The solutions, answers, grades, and progress of each student are kept in their section, so a student who takes a course again in another section starts with no progress, and the professor and administrators who try its problems and pages keep theirs apart from the sections.
+Only the professor of a course, its students, and administrators enter it. Students see the version of their section, and the professor and administrators the last _Pull_. The solutions, answers, grades, and progress of each student are kept in their section, so a student who takes a course again in another section starts with no progress. They see the old section until the new one starts, and their résumé keeps both. The professor and administrators who try its problems and pages keep theirs apart from the sections.
 
 [[local_repositories]]
 ==== Local repositories in development

@@ -19,7 +19,7 @@ from activity_log import log_event
 from content.material_warnings import warning_text
 from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH, MAX_COST,
     MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER, MIN_WEEKS, MIN_YEAR,
-    MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection,
+    MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection, Enrollment,
     course_sections, section_code, section_labels, taken_numbers)
 from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
     assessment_form, choosable_roots, choose_scheme, course_counts, tree_values)
@@ -624,9 +624,14 @@ class SectionController:
         password = flask.request.form.get('password', '')
         # Each section limits the attempts of each user, by their id, which is short
         key, address = f'section:{section.id}:{user_id}', flask.request.remote_addr
-        enrolled = CourseSection.of_student(section.course_id, user_id) is not None
-        if enrolled:
+        overlap = Enrollment.find_overlap(section, user_id)
+        enrolled = overlap is not None
+        if overlap == section:
             flask.flash(gettext('You are enrolled in %(name)s already.', name=name), 'info')
+        elif overlap:
+            flask.flash(gettext('You are enrolled in section %(code)s of %(name)s, whose dates'
+                ' overlap with the ones of section %(other)s.', code=section_code(overlap),
+                name=name, other=section_code(section)), 'info')
         elif not section.has_started():
             flask.flash(gettext('The enrollment in %(name)s opens on %(date)s.', name=name,
                 date=section.start_date.isoformat()), 'info')
@@ -639,7 +644,7 @@ class SectionController:
             log_event('course_enroll_failed', { 'section_id': section.id }, course=name,
                 section_code=section_code(section))
             flask.flash(gettext('The enrollment password is not valid.'), 'error')
-        elif section.enroll(user_id):
+        elif Enrollment.add(section, user_id):
             enrolled = True
             LoginAttempt.clear(key, address)
             log_event('course_enroll', { 'section_id': section.id }, course=name,

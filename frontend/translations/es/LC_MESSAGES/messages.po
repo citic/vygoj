@@ -5137,6 +5137,14 @@ msgstr "Ya está matriculado en %(name)s."
 msgid "You are enrolled in %(name)s, section %(number)s."
 msgstr "Está matriculado en %(name)s, grupo %(number)s."
 
+#, python-format
+msgid ""
+"You are enrolled in section %(code)s of %(name)s, whose dates overlap "
+"with the ones of section %(other)s."
+msgstr ""
+"Ya está matriculado en el grupo %(code)s de %(name)s, cuyas fechas se "
+"traslapan con las del grupo %(other)s."
+
 msgid ""
 "You are not enrolled in any course yet: enroll in one of the available "
 "courses."

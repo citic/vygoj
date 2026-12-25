@@ -5,7 +5,7 @@ import flask
 from flask import current_app as app
 import vyg
 from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, course_sections,
-    hides_drafts, section_code, section_labels)
+    current_section, hides_drafts, section_code, section_labels)
 from courses.assessment_scheme import AssessmentScheme
 from courses.course_contents import list_materials
 from courses.contents_view import contents_view
@@ -171,7 +171,8 @@ class CourseController:
     def prepared_entries(repo_courses: list) -> list:
         """ Return the cards of the courses of the repos of a professor that can be loaded, as
         dictionaries with the course, its row, and the number of its students in every section """
-        counts = Enrollment.course_counts([repo_course.id for repo_course in repo_courses])
+        counts = Enrollment.course_counts(CourseSection.course_id.in_(
+            [repo_course.id for repo_course in repo_courses]))
         entries = []
         for repo_course in repo_courses:
             course = CourseController.load_course(repo_course)
@@ -188,13 +189,14 @@ class CourseController:
         students. The card shows the main branch of the repo if main_card and the course is not
         hidden (e.g. for its professor), or else the commit of its last section """
         counts = CourseSection.student_counts(sections)
+        course_counts = Enrollment.course_counts(
+            CourseSection.id.in_([section.id for section in sections]))
         entries = {}
         for section in sections:
             entry = entries.setdefault(section.course_id, { 'repo_course': section.course,
-                'students': 0, 'sections': [] })
-            students = counts.get(section.id, 0)
-            entry['sections'].append({ 'section': section, 'students': students })
-            entry['students'] += students
+                'students': course_counts.get(section.course_id, 0), 'sections': [] })
+            entry['sections'].append({ 'section': section,
+                'students': counts.get(section.id, 0) })
         for entry in entries.values():
             repo_course = entry['repo_course']
             course = None
@@ -220,7 +222,7 @@ class CourseController:
                 prepared = CourseController.prepared_entries(RepoCourse.prepared_by(user_id))
                 taught = CourseController.section_entries(CourseSection.taught_by(user_id),
                     main_card=True)
-            enrolled = CourseController.section_entries(CourseSection.enrolled_by(user_id))
+            enrolled = enrolled_entries(user_id)
             available = CourseController.section_entries(CourseSection.available_to(user_id))
         disk_report = DiskReport() if user_id and has_role('admin') else None
         report_severity, report_count = Reports.summary(disk_report) if disk_report else (None, 0)
@@ -234,7 +236,8 @@ class CourseController:
             'prepared_courses': prepared if professor else None,
             # Cards of the courses with the sections that the professor teaches, None for others
             'taught_courses': taught if professor else None,
-            # Cards of the courses where the user is enrolled, each one with their section
+            # Cards of the courses where the user is enrolled, each one with their current section
+            # and the next one, if any
             'enrolled_courses': enrolled,
             # The grade of the user in each of those courses, in the section of their grades,
             # which the course page shows, as {name: grade_summary()}
@@ -406,3 +409,19 @@ class CourseController:
         except (GitError, OSError, ValueError):
             app.logger.exception('could not find the last problem of %s', course_name)
             return None
+
+def enrolled_entries(user_id: int) -> list:
+    """ Return the cards of the courses where the user is enrolled, as section_entries(), each
+    one only with their current section, the one that the course page shows them, and the next
+    one (next_section), where they take the course again once it starts, or None """
+    courses = {}
+    for section in CourseSection.enrolled_by(user_id):
+        courses.setdefault(section.course_id, []).append(section)
+    current = { course_id: current_section(sections)
+        for course_id, sections in courses.items() }
+    entries = CourseController.section_entries(list(current.values()))
+    for entry in entries:
+        course_id = entry['repo_course'].id
+        entry['next_section'] = current_section([section for section in courses[course_id]
+            if section != current[course_id] and not section.has_started()])
+    return entries
