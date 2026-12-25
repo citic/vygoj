@@ -9,9 +9,8 @@ import typing
 from flask_babel import gettext
 
 from courses.course_controller import CourseController
-from courses.course_section import CourseSection, section_code
+from courses.course_section import CourseSection, Enrollment, section_code
 from courses.section_assistant import SectionAssistant
-from courses.section_calendar import today
 from resumes.resume import entry_order
 from users import Progress
 
@@ -26,11 +25,7 @@ class CourseRecord(typing.NamedTuple):
 
     def ended(self) -> bool:
         """ Return whether the lessons of the section ended. One without an end date never does """
-        return has_ended(self.section)
-
-def has_ended(section: CourseSection) -> bool:
-    """ Return whether the end date of the section, if any, has passed """
-    return section.end_date is not None and section.end_date < today()
+        return self.section.has_ended()
 
 def newest_first(sections: list) -> list:
     """ Return the sections from the last one that ended or started to the first one. The ones
@@ -46,10 +41,10 @@ def courses_taken(user_id: int) -> list:
     """ Return the academic record of the user: the courses where they are enrolled, the newest
     first, with their grade in the ones that ended (CourseRecord) """
     records = []
-    for section in newest_first(CourseSection.enrolled_by(user_id)):
+    for section in newest_first(Enrollment.sections_of(user_id)):
         course = CourseController.load_course(section.course, section)
         grade = None
-        if course and has_ended(section):
+        if course and section.has_ended():
             code = section_code(section)
             grades = Progress.of_users(course.name, code, [user_id]).get(user_id, {})
             grade = CourseController.grade_of(course, section, code, grades, user_id)[2]

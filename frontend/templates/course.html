@@ -34,8 +34,9 @@
 {%- endmacro %}
 {#- What the professor and administrators choose to see: the course, whose dates are the weeks of
     its plan, or a section, with its version of the course and its dates
-    (CourseController.page_version()). course.js keeps the search and the position of the page #}
-{%- set choice = headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, query=it.query) %}
+    (CourseController.page_version()). course.js keeps the search and the position of the page. A
+    student chooses one of the two sections that they take at once #}
+{%- set choice = headers.own_section_choice(it.course.name, it.at_once, it.section_labels, it.section) if it.at_once else headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, query=it.query) %}
 {%- call headers.course_header(it.course, it.grade, _('Grade'), choice=choice) %}{{ shown_view() }}{% endcall %}
 {%- if it.concepts or it.tasks %}
           {#- The exercises, the concepts, and the other components of the grade of the course, each

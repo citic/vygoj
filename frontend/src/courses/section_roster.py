@@ -10,7 +10,7 @@ from flask_babel import gettext
 
 from courses.concept_assessment import ConceptAssessment
 from courses.course_section import CourseSection, Enrollment, section_code
-from courses.section_calendar import time_zone, today
+from courses.section_calendar import time_zone
 from courses.section_invitation import MAX_INVITATIONS, SectionInvitation, log_student
 from courses.task_grade import TaskGrade
 from data_table import fold
@@ -80,7 +80,7 @@ def local_date(moment: datetime.datetime) -> datetime.date:
 
 def pending_reason(section: CourseSection, account: Account | None) -> str:
     """ Return why an invitation to the section is pending, given the account of its email """
-    if section.end_date is not None and section.end_date < today():
+    if section.has_ended():
         return gettext('the section ended')
     if account is None:
         return gettext('has not logged in yet')

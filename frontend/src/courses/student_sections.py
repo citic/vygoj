@@ -1,0 +1,98 @@
+""" The sections of a course where a user is enrolled, and the ones that they see (#93, #244). Most
+students take a course in a section, and maybe again in a later one, so they see the last one that
+started. Who takes an indefinite section and the one of a term at once chooses which one they see:
+its version of the course, its dates, and their grades and solutions in it. See "Two sections at
+once" in design/readme.adoc """
+import datetime
+
+import flask
+
+from db import db
+from courses.course_section import CourseSection, Enrollment, current_section
+from courses.repo_course import now
+from courses.section_calendar import time_zone
+from users import User
+
+class StudentSections:
+    """ The sections of a course where a user is or was enrolled, at least one """
+
+    def __init__(self, enrollments: list):
+        """ Take the enrollments of the user in the sections of the course """
+        self.enrollments = { enrollment.section_id: enrollment for enrollment in enrollments }
+        self.sections = [enrollment.section for enrollment in enrollments]
+        # The sections that the user takes at once, one or two, and the one that they see
+        self.at_once = sections_at_once(self.sections)
+        self.shown = self.chosen() or self.at_once[0]
+
+    @staticmethod
+    def of_user(user_id: int) -> list:
+        """ Return the StudentSections of each course of the user, in the order of the courses """
+        courses = {}
+        for enrollment in Enrollment.of_user(user_id):
+            courses.setdefault(enrollment.section.course_id, []).append(enrollment)
+        return [StudentSections(enrollments) for enrollments in courses.values()]
+
+    @staticmethod
+    def of_course(user_id: int, course_id: int) -> 'StudentSections | None':
+        """ Return the sections of the user in the course, or None if they are not enrolled """
+        enrollments = Enrollment.of_user(user_id, course_id)
+        return StudentSections(enrollments) if enrollments else None
+
+    def chosen(self) -> CourseSection | None:
+        """ Return the section that the user entered last of the two that they take at once, or None
+        if they did not choose since they take the one of the term, which goes first: a new term
+        shows its section again """
+        term = self.at_once[0]
+        enrolled_at = self.enrollments[term.id].enrolled_at
+        def counts(entered_at: datetime.datetime | None) -> bool:
+            return bool(entered_at) and entered_at >= enrolled_at and (term.start_date is None
+                or entered_at.astimezone(time_zone()).date() >= term.start_date)
+        entered = [enrollment for enrollment in
+            (self.enrollments[section.id] for section in self.at_once)
+            if counts(enrollment.entered_at)]
+        last = max(entered, key=lambda enrollment: enrollment.entered_at, default=None)
+        return last and last.section
+
+    def other(self) -> CourseSection | None:
+        """ Return the section that the user takes at once with the one that they see, or None """
+        return next((section for section in self.at_once if section != self.shown), None)
+
+    def next_section(self) -> CourseSection | None:
+        """ Return the section where the user takes the course again once it starts, or None """
+        return current_section([section for section in self.sections
+            if section not in self.at_once and not section.has_started()])
+
+    def enter(self, section: CourseSection) -> bool:
+        """ Make the user see the section from now on, and commit it. Return False if it is not one
+        of the sections that they take now """
+        if section not in self.at_once:
+            return False
+        self.enrollments[section.id].entered_at = now()
+        db.session.commit()
+        return True
+
+class SectionChoiceController:
+    """ The buttons of a student that choose one of the two sections that they take at once """
+
+    @staticmethod
+    def enter(section_id: int):
+        """ The logged user chooses the section, whose version of the course, dates, grades, and
+        solutions they see from now on """
+        user_id = User.logged_id()
+        section = CourseSection.find(section_id)
+        student = user_id and section and StudentSections.of_course(user_id, section.course_id)
+        # The same answer for the sections that do not exist, so nobody finds out which ones do
+        if not student or not student.enter(section):
+            flask.abort(404)
+        return flask.redirect(flask.url_for('get_course', name=section.course.name))
+
+def sections_at_once(sections: list) -> list:
+    """ Return the sections that a user takes now, of the given ones of a course where they are
+    enrolled: the current one (current_section()), and the last one of the other kind, indefinite or
+    not, that started and overlaps with it, if any. The indefinite one goes last """
+    current = current_section(sections)
+    if current is None or not current.has_started():
+        return [current] if current else []
+    other = current_section([section for section in sections if section.has_started()
+        and section.is_indefinite() != current.is_indefinite() and section.overlaps(current)])
+    return sorted([current, other] if other else [current], key=CourseSection.is_indefinite)

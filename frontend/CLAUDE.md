@@ -122,10 +122,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the templates, for the links between a course and its materials, `Enrollment`
     (`enrollments`: a row per user and section, several of a course if the user repeats it), and
     the rules of the students who repeat a course (#93): `overlaps()`, the sections whose periods
-    share a day, in which nobody enrolls twice (`Enrollment.find_overlap()`, checked by
-    `Enrollment.add()`), and `current_section()`, the last one that started, which `of_student()`
-    gives: the one that the student sees. Ask `Enrollment.exists()` whether a user is a student of
-    a section, never `of_student()`, which leaves out the ones that they took before.
+    share a day, `excludes()`, the ones that nobody takes at once, both indefinite or none
+    (`Enrollment.find_overlap()`, checked by `Enrollment.add()`), and `current_section()`, the last
+    one that started. Ask `Enrollment.exists()` whether a user is a student of a section, never
+    `StudentSections`, which leaves out the ones that they took before.
+  - `student_sections.py`: `StudentSections`, the sections of a course where a user is enrolled: the
+    ones that they take at once (`at_once`: an indefinite one and the one of a term, #244), the one
+    that they see (`shown`), which they choose with `enter()` (`POST /section/<id>/enter`,
+    `entered_at` of `enrollments`), and the next one. `CourseController.course_view()` takes the
+    section of a student from it: never find it in another way (see "Two sections at once" in
+    `design/readme.adoc`).
   - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: an optional name,
     unique without regard to case, a description, whether it is `nested`, the section that owns
     it, the only one that changes it, and the lock minutes of the assessments of concepts), which

@@ -83,10 +83,21 @@
 {%- endcall %}
 {%- endcall %}
 {%- endif %}
-            {#- The courses where the user is enrolled, each one with their current section, the next
-                one, if any, and their progress #}
+            {#- The courses where the user is enrolled, each one with the section that they see, the
+                next one, if any, and their progress. Who takes two sections at once has both below
+                the header, with their grades, and Enter chooses which one they see #}
 {%- call(entry) macros.course_panel('enrolled_courses', it.enrolled_courses, it.selected_list == 'enrolled_courses', _('You are not enrolled in any course yet: enroll in one of the available courses.'), it.courses_per_page) %}
-{%- call macros.course_entry(entry, it.grades[entry.course.name], macros.section_name(entry.sections[0].section)) %}
+{%- set sections %}
+{%- if entry.sections %}
+{%- call(row) macros.section_table(entry, 'enrolled', it.sections_per_page, enrolled=true) %}
+                              <form class="enter_section" method="post" action="{{ url_for('enter_section', section_id=row.section.id) }}">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="small quiet confirm material-symbols-outlined" title="{{ _('Enter') }}" aria-label="{{ _('Enter section %(number)s', number=row.section.padded_number()) }}">chevron_right</button>
+                              </form>
+{%- endcall %}
+{%- endif %}
+{%- endset %}
+{%- call macros.course_entry(entry, it.grades[entry.course.name], macros.section_name(entry.shown_section), sections=sections) %}
                         <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}

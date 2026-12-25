@@ -1460,6 +1460,10 @@ msgstr "Contraseña de inscripción"
 msgid "Enter"
 msgstr "Entrar"
 
+#, python-format
+msgid "Enter section %(number)s"
+msgstr "Entrar al grupo %(number)s"
+
 msgid "Error"
 msgstr "Error"
 
@@ -5309,6 +5313,10 @@ msgstr "Su currículo está vacío."
 
 msgid "Your résumé shows the marked ones."
 msgstr "Su currículo muestra los marcados."
+
+#, python-format
+msgid "Your sections of %(name)s"
+msgstr "Sus grupos de %(name)s"
 
 #, python-format
 msgid "Your session ended after %(days)d days without use. Log in again."

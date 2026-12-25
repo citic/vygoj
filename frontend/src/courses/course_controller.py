@@ -5,7 +5,7 @@ import flask
 from flask import current_app as app
 import vyg
 from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, course_sections,
-    current_section, hides_drafts, section_code, section_labels)
+    hides_drafts, section_code, section_labels)
 from courses.assessment_scheme import AssessmentScheme
 from courses.course_contents import list_materials
 from courses.contents_view import contents_view
@@ -15,6 +15,7 @@ from courses.repo_course import RepoCourse, parse_courses
 from courses.rubric import concepts_rubric
 from courses.student_concepts import StudentConcepts
 from courses.student_dates import dates_for
+from courses.student_sections import StudentSections
 from courses.student_tasks import StudentTasks
 from repos.disk_space import DiskReport
 from repos.git_repo import GitError, user_folder
@@ -141,9 +142,9 @@ class CourseController:
         owner = repo_course.owned_by(user_id)
         if owner and not repo_course.hidden:
             return repo_course, None, NO_SECTION_CODE
-        section = CourseSection.of_student(repo_course.id, user_id)
-        if section:
-            return repo_course, section, section_code(section)
+        student = StudentSections.of_course(user_id, repo_course.id)
+        if student:
+            return repo_course, student.shown, section_code(student.shown)
         manager = owner or has_role('admin')
         if manager and not repo_course.hidden:
             return repo_course, None, NO_SECTION_CODE
@@ -236,8 +237,8 @@ class CourseController:
             'prepared_courses': prepared if professor else None,
             # Cards of the courses with the sections that the professor teaches, None for others
             'taught_courses': taught if professor else None,
-            # Cards of the courses where the user is enrolled, each one with their current section
-            # and the next one, if any
+            # Cards of the courses where the user is enrolled, each one with the section that they
+            # see, the two that they take at once, and the next one, if any
             'enrolled_courses': enrolled,
             # The grade of the user in each of those courses, in the section of their grades,
             # which the course page shows, as {name: grade_summary()}
@@ -354,6 +355,7 @@ class CourseController:
         grades = Progress.load(course.name, code)
         concepts, tasks, grade = CourseController.grade_of(course, section, code, grades)
         owner = CourseController.is_owner(course_name)
+        at_once = choosable_sections(section, code)
         return flask.render_template('course.html', it={
             'user': flask.session.get('user'),
             'breadcrumbs': [
@@ -369,7 +371,9 @@ class CourseController:
             # student, with their labels
             'section_code': section_code(section) if section else None,
             'sections': sections,
-            'section_labels': section_labels(sections),
+            # The two sections that a student takes at once, who chooses one, none for others
+            'at_once': at_once,
+            'section_labels': section_labels(sections or at_once),
             # The section that the links to the problems and pages keep, none for a student
             'chosen_section': section if sections else None,
             'owner': owner,
@@ -410,18 +414,36 @@ class CourseController:
             app.logger.exception('could not find the last problem of %s', course_name)
             return None
 
+def choosable_sections(section: CourseSection | None, code: str) -> list:
+    """ Return the two sections that the logged user takes at once, if the given one, whose
+    solutions have the given code, is one of them, which they choose in the course page, or an
+    empty list if they do not choose """
+    if code == NO_SECTION_CODE:
+        return []
+    student = StudentSections.of_course(User.logged_id(), section.course_id)
+    return student.at_once if student.other() else []
+
+def section_grade(section: CourseSection) -> dict | None:
+    """ Return the grade of the logged user in the section, one of the two that they take at once,
+    or None if its version of the course cannot be loaded """
+    course = CourseController.load_course(section.course, section)
+    if not course:
+        return None
+    code = section_code(section)
+    return CourseController.grade_of(course, section, code, Progress.load(course.name, code))[2]
+
 def enrolled_entries(user_id: int) -> list:
     """ Return the cards of the courses where the user is enrolled, as section_entries(), each
-    one only with their current section, the one that the course page shows them, and the next
-    one (next_section), where they take the course again once it starts, or None """
-    courses = {}
-    for section in CourseSection.enrolled_by(user_id):
-        courses.setdefault(section.course_id, []).append(section)
-    current = { course_id: current_section(sections)
-        for course_id, sections in courses.items() }
-    entries = CourseController.section_entries(list(current.values()))
+    one with the version of the section that the course page shows them (shown_section), the two
+    that they take at once with their grade in each one (sections, only when they are two), and the
+    next one (next_section), where they take the course again once it starts, or None """
+    courses = { student.shown.course_id: student for student in StudentSections.of_user(user_id) }
+    entries = CourseController.section_entries([student.shown for student in courses.values()])
     for entry in entries:
-        course_id = entry['repo_course'].id
-        entry['next_section'] = current_section([section for section in courses[course_id]
-            if section != current[course_id] and not section.has_started()])
+        student = courses[entry['repo_course'].id]
+        entry['shown_section'] = student.shown
+        entry['sections'] = [{ 'section': section,
+            'grade': section_grade(section) } for section in student.at_once
+            ] if student.other() else []
+        entry['next_section'] = student.next_section()
     return entries

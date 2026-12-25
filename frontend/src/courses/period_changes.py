@@ -8,7 +8,7 @@ import datetime
 import typing
 
 from courses.course_controller import CourseController
-from courses.course_section import CourseSection
+from courses.course_section import INDEFINITE, CourseSection
 from courses.material_dates import CourseDates, access_changes, date_changes
 from courses.section_progress import has_progress
 from units.academic_unit import AcademicUnit
@@ -32,7 +32,7 @@ def period_changes(section: CourseSection, start_date: datetime.date | None,
     section """
     old_calendar = InstitutionCalendar.of_unit(section.unit)
     new_calendar = InstitutionCalendar.of_unit(AcademicUnit.find(unit_id))
-    keeps_start = start_date == section.start_date or section.duration == duration == 'indefinite'
+    keeps_start = start_date == section.start_date or section.duration == duration == INDEFINITE
     keeps_others = ((end_date, new_calendar.values())
         == (section.end_date, old_calendar.values()))
     if (keeps_start and keeps_others) or not has_progress(section):

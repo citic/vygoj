@@ -17,10 +17,10 @@ from wtforms import validators
 
 from activity_log import log_event
 from content.material_warnings import warning_text
-from courses.course_section import (DURATION_WEEKS, DURATIONS, MAX_CAMPUS_LENGTH, MAX_COST,
-    MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER, MIN_WEEKS, MIN_YEAR,
-    MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection, Enrollment,
-    course_sections, section_code, section_labels, taken_numbers)
+from courses.course_section import (DURATION_WEEKS, DURATIONS, INDEFINITE, MAX_CAMPUS_LENGTH,
+    MAX_COST, MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER, MIN_WEEKS,
+    MIN_YEAR, MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection,
+    Enrollment, course_sections, section_code, section_labels, taken_numbers)
 from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
     assessment_form, choosable_roots, choose_scheme, course_counts, tree_values)
 from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
@@ -219,7 +219,7 @@ class SectionForm(flask_wtf.FlaskForm):
         """ Check the fields, and the rules between them: the weeks of a section that is not
         indefinite, the numbers, the dates in order, and at least one method of enrollment """
         valid = super().validate(extra_validators)
-        if self.duration.data != 'indefinite' and self.weeks.data is None and not self.weeks.errors:
+        if self.duration.data != INDEFINITE and self.weeks.data is None and not self.weeks.errors:
             self.weeks.errors.append(gettext('Write the weeks of the section.'))
             valid = False
         if not self.number.errors and not self.check_numbers():
@@ -276,7 +276,7 @@ class SectionForm(flask_wtf.FlaskForm):
         for name, value in values.items():
             if not (self.locked and name in SECTION_CODE_FIELDS):
                 setattr(section, name, value)
-        if section.duration == 'indefinite':
+        if section.is_indefinite():
             section.weeks = None
         # A request without this field (not sent by browsers) leaves it empty
         section.campus = (section.campus or '').strip()

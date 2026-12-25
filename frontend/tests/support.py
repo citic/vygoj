@@ -3,6 +3,7 @@ users of the tests, a test client that sends the CSRF token as the pages do, a f
 answers the runs, and professor repos made in the data folder of a test, with a sample course """
 import copy
 import dataclasses
+import datetime
 import html
 import json
 import os
@@ -389,6 +390,15 @@ def add_section(app: flask.Flask, course: str = SAMPLE_COURSE, **fields) -> int:
         db.session.add(section)
         db.session.commit()
         return section.id
+
+# The fields of an open section of the sample course, which students join at any time, and of the
+# one of the term of today, which a student may take at once (#244), and their codes
+OPEN_SECTION = { 'duration': 'indefinite', 'weeks': None, 'year': 0, 'term': '', 'number': 900,
+    'start_date': datetime.date.today() - datetime.timedelta(days=400) }
+TERM_SECTION = { 'year': 2026, 'term': 'I', 'number': 1,
+    'start_date': datetime.date.today() - datetime.timedelta(days=30),
+    'end_date': datetime.date.today() + datetime.timedelta(days=90) }
+OPEN_CODE, TERM_CODE = '0000x00900', '2026a00001'
 
 def add_unit(app: flask.Flask, name: str, parent_id: int = None, head: TestUser = None,
         **fields) -> int:

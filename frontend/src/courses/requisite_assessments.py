@@ -16,7 +16,7 @@ from flask_babel import format_date
 
 from courses.concept_assessment import ConceptAssessment, ConceptRecord, grade_view
 from courses.concept_map import ConceptMap
-from courses.course_section import CourseSection, section_code
+from courses.course_section import CourseSection, Enrollment, section_code
 from courses.rubric import concepts_rubric
 from courses.section_calendar import time_zone
 from courses.student_review import StudentReview
@@ -74,7 +74,7 @@ class RequisiteAssessments:
         found.sort(key=lambda item: item[1].latest().created, reverse=True)
         titles = { course.name: course.title for course
             in self.concept_map.assessed_in.get(code, ()) }
-        enrolled = { section.id for section in CourseSection.enrolled_by(self.review.student.id) }
+        enrolled = { section.id for section in Enrollment.sections_of(self.review.student.id) }
         return [{ 'title': titles[section.course.name], 'section': section,
             **self.section_view(section, record),
             'url': self.student_url(section, code) if section.id in enrolled else None }

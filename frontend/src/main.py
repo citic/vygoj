@@ -28,6 +28,7 @@ from courses.section_controller import SectionController
 from courses.section_invitation import accept_invitations
 from courses.section_student import SectionStudentController
 from courses.student_review import ReviewController
+from courses.student_sections import SectionChoiceController
 from limits import Limits
 from pages.page_controller import PageController
 from reports import ReportController
@@ -374,6 +375,11 @@ def save_section_deadline(section_id):
 def enroll_section(section_id):
     """ The logged user enrolls in an open section """
     return SectionController.enroll(section_id)
+
+@app.route('/section/<int:section_id>/enter', methods=['POST'])
+def enter_section(section_id):
+    """ The logged user chooses which one of the two sections that they take at once they see """
+    return SectionChoiceController.enter(section_id)
 
 # Review of the students of a section --------------------------------------------------------------
 

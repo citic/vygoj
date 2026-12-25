@@ -195,6 +195,7 @@ erDiagram
         int section_id FK
         string enrollment_type "of the list of the professor, or empty"
         datetime enrolled_at
+        datetime entered_at "last time chosen of two sections at once, or null"
     }
     section_invitations {
         int id PK

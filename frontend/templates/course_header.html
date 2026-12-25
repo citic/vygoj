@@ -91,3 +91,24 @@
             </nav>
 {%- endif %}
 {%- endmacro %}
+
+{#- The buttons below the header with the two sections that a student takes at once (#244), after
+    their label, with their labels (section_labels()). The chosen one is the section that the pages
+    of the course show, until they press the other one. Nothing without sections #}
+{%- macro own_section_choice(name, sections, labels, chosen) %}
+{%- if sections %}
+            <nav class="section_choice" aria-label="{{ _('Your sections of %(name)s', name=name) }}">
+              <p class="label">{{ _('Section') }}:</p>
+              <ul>
+{%- for section in sections %}
+                <li class="section">
+                  <form class="enter_section" method="post" action="{{ url_for('enter_section', section_id=section.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="button small outline neutral" title="{{ [_('Section %(number)s', number=section.padded_number()), section.period(), section.place()]|select|join(' · ') }}"{% if section.id == chosen.id %} aria-current="true"{% endif %}>{{ labels[section.id] }}</button>
+                  </form>
+                </li>
+{%- endfor %}
+              </ul>
+            </nav>
+{%- endif %}
+{%- endmacro %}

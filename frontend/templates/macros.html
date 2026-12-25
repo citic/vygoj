@@ -94,12 +94,13 @@
     data, and its actions from the call block, which receives the row (the section and its number
     of students), as quiet icon buttons. taught adds the columns of its professor: students and
     the version of the course (the commit that the section shows), and makes its number a link to
-    the page of the section, which covers the row, so any part of it but the actions opens it. On
+    the page of the section, which covers the row, so any part of it but the actions opens it.
+    enrolled has the grade of a student in each section instead of its cost. On
     narrow cards each row is a few lines of its data. Beyond page_size sections, a search above
     them keeps the ones that match it, page_size at a time, with the pages below them
     (courses.js). name tells the list of the card, so the ids of the search of each card are
     unique #}
-{%- macro section_table(entry, name, page_size, taught=false) %}
+{%- macro section_table(entry, name, page_size, taught=false, enrolled=false) %}
 {%- set paged = entry.sections|length > page_size %}
                     <section class="sections" aria-label="{{ _('Sections of %(name)s', name=entry.course.name) }}">
 {%- if paged %}
@@ -116,7 +117,11 @@
                             <th scope="col" class="modality">{{ _('Modality') }}</th>
                             <th scope="col" class="duration">{{ _('Duration') }}</th>
                             <th scope="col" class="dates">{{ _('Dates') }}</th>
+{%- if enrolled %}
+                            <th scope="col" class="grade">{{ _('Grade') }}</th>
+{%- else %}
                             <th scope="col" class="cost">{{ _('Cost') }}</th>
+{%- endif %}
 {%- if taught %}
                             <th scope="col" class="students">{{ _('Students') }}</th>
                             <th scope="col" class="version">{{ _('Version') }}</th>
@@ -145,7 +150,11 @@
                               <small class="archive">{{ _('Archived on') }} <time datetime="{{ section.archive_date.isoformat() }}">{{ section.archive_date.isoformat() }}</time></small>
 {%- endif -%}
                             </td>
+{%- if enrolled %}
+                            <td class="grade" data-label="{{ _('Grade') }}">{% if row.grade %}<data value="{{ row.grade.value }}" data-grade-level="{{ row.grade.level }}">{{ row.grade.text }}%</data>{% endif %}</td>
+{%- else %}
                             <td class="cost">{% if section.cost %}{{ '%.2f'|format(section.cost) }} {{ section.currency }}{% else %}{{ _('Free') }}{% endif %}</td>
+{%- endif %}
 {%- if taught %}
                             <td class="students" data-label="{{ _('Students') }}">{{ row.students }}</td>
                             <td class="version" data-label="{{ _('Version') }}"><code title="{{ section.commit }}">{{ section.commit[:7] }}</code></td>

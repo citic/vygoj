@@ -285,6 +285,17 @@ def fixture_course_repo(professor, make_repo) -> support.CourseRepoBuilder:
     """ The repo of the professor with the sample course (support.SAMPLE_FILES), prepared """
     return make_repo(professor)
 
+@pytest.fixture(name='both_sections')
+def fixture_both_sections(student, course_repo) -> tuple:
+    """ An open section of the sample course and the one of the term (support.OPEN_SECTION and
+    TERM_SECTION), where the student is enrolled at once. Return their ids """
+    assert course_repo
+    sections = tuple(support.add_section(app, **fields)
+        for fields in (support.OPEN_SECTION, support.TERM_SECTION))
+    for section_id in sections:
+        support.enroll(app, student, section_id)
+    return sections
+
 @pytest.fixture(name='site')
 def fixture_site(client, professor, student, admin, course_repo):
     """ The pages of support.PAGES: the sample course with a section where the student is
