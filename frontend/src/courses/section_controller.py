@@ -125,7 +125,8 @@ class SectionForm(flask_wtf.FlaskForm):
         validators=[validators.Optional(), validators.NumberRange(MIN_YEAR, MAX_YEAR)])
     term = wtforms.SelectField(lazy_gettext('Term'),
         choices=choices([('', lazy_gettext('No term')), *((term, term) for term in TERMS)]))
-    start_date = wtforms.DateField(lazy_gettext('Start date'), validators=[validators.Optional()])
+    start_date = wtforms.DateField(lazy_gettext('Start date'),
+        validators=[validators.InputRequired()])
     end_date = wtforms.DateField(lazy_gettext('End date'), validators=[validators.Optional()])
     archive_date = wtforms.DateField(lazy_gettext('Archive date'),
         validators=[validators.Optional()])

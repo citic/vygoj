@@ -60,8 +60,8 @@ def stored(section_id: int) -> CourseSection:
         db.session.expunge_all()
         return section
 
-def set_start(section_id: int, start: datetime.date):
-    """ Change the start date of the section in the database """
+def set_start(section_id: int, start: datetime.date | None):
+    """ Change the start date of the section in the database, or remove it """
     with app.app_context():
         db.session.get(CourseSection, section_id).start_date = start
         db.session.commit()
@@ -184,10 +184,14 @@ def test_contents_that_open_or_close(client, section_id, start, weeks, expected)
     assert list(changed_dates(page)) == ['1 Introduction', '1.2 Echo']
 
 def test_section_without_start_date(client, section_id, start):
-    """ Without a start date, the contents lose their dates, so the closed ones open again """
-    set_start(section_id, start - 5 * WEEK)
+    """ The form of a section made before the start date was required needs one, which gives dates
+    to its contents, so the ones that were open close """
+    set_start(section_id, None)
     page = save(client, section_id, None)
-    assert warnings(page) == { 'reopened': MATERIALS }
+    assert page.status_code == 200 and 'This field is required.' in page.text
+    assert not warnings(page) and stored(section_id).start_date is None
+    page = save(client, section_id, start - 5 * WEEK)
+    assert warnings(page) == { 'closed': MATERIALS }
     assert changed_dates(page) == { '1 Introduction': [start - WEEK - DAY],
         '1.2 Echo': [start - 2 * WEEK + 3 * DAY] }
 

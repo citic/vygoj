@@ -687,7 +687,8 @@ def test_password_of_a_section(page: Page, professor, course_repo):
     """ The Settings of a section have its password as dots, which a button shows. Cancel asks
     before it loses a new password, and an empty field removes the password when it is saved """
     assert course_repo
-    section_id = support.add_section(app, password='loops')
+    section_id = support.add_section(app, password='loops',
+        start_date=datetime.date(2026, 8, 10))
     log_in(page, professor)
     page.goto(f'/section/{section_id}#settings')
     password = page.locator('#password')

@@ -230,6 +230,20 @@ def test_courses_taught(client, student, professor, course_repo): # pylint: disa
     assert support.cells(page, 'credits') == ['']
     assert 'Courses taught' not in page.text
 
+@pytest.mark.parametrize('dates, shown', [
+    ({ 'start_date': datetime.date(2026, 3, 9) }, ('Mar 2026', '(in progress)')),
+    ({ 'start_date': datetime.date(2026, 3, 9), 'end_date': datetime.date(2026, 7, 4) },
+        ('Mar 2026', 'Jul 2026')),
+    ({ 'start_date': datetime.date(2090, 3, 13) }, ('Mar 2090', '')),
+    ({}, ('', '(in progress)'))])
+def test_dates_of_the_courses_taught(client, student, professor, course_repo, dates, shown): # pylint: disable=unused-argument,too-many-arguments,too-many-positional-arguments
+    """ A course without an end date goes on once it started """
+    support.enroll(app, student, support.add_section(app, duration='indefinite', weeks=None,
+        year=0, term='', **dates))
+    client.login(professor)
+    page = client.get('/user/resume')
+    assert (support.cells(page, 'start'), support.cells(page, 'end')) == ([shown[0]], [shown[1]])
+
 def test_deleting_the_user_deletes_the_resume(student):
     """ The résumé of a user goes with them """
     store(student, CONTENT)

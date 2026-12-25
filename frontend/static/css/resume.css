@@ -150,6 +150,11 @@
       border-bottom: 1px solid color-mix(in srgb, var(--toolbar-border) 70%, transparent);
     }
 
+    /* Empty cells keep the others below their headers, e.g. a section without dates */
+    & td:empty {
+      display: table-cell;
+    }
+
     & td::before {
       content: none;
     }

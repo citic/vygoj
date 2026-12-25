@@ -40,7 +40,7 @@
             {{ macros.form_field(it.form.weeks, _('The longest of the duration is suggested; change it if your institution has others, e.g. semesters of 16 weeks.'), min=1, max=60) }}
             {{ macros.form_field(it.form.year, _('Optional, e.g. for an indefinite section.')) }}
             {{ macros.form_field(it.form.term) }}
-            {{ macros.form_field(it.form.start_date, _('Optional. From this date, students may enroll in the section. The end and archive dates are estimated from it and the duration.')) }}
+            {{ macros.form_field(it.form.start_date, _('From this date, students may enroll in the section. The end and archive dates are estimated from it and the duration.')) }}
             {#- Shown when the professor changed the end or archive dates, and then the start date or
                 the duration, so their changes are not lost without asking #}
             <button type="button" class="estimate button neutral small" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">event_repeat</span> {{ _('Estimate the end and archive dates') }}</button>

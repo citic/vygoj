@@ -99,7 +99,8 @@ class CourseSection(db.Model):
     year = db.Column(db.Integer, nullable=False)
     # One of TERMS, or empty
     term = db.Column(db.String(3), nullable=False, default='')
-    # Optional dates. Without an end date, the section is available forever
+    # The form of the section requires the start date, null only in the sections made before it did.
+    # The other dates are optional: without an end date, the section is available forever
     start_date = db.Column(db.Date)
     end_date = db.Column(db.Date)
     archive_date = db.Column(db.Date)

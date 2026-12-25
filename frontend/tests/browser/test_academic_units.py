@@ -81,6 +81,7 @@ def test_section_form_remembers_the_unit(page: Page, professor, course_repo):
     page.goto('/course/CI0112/section/new')
     expect(page.locator('#unit_id')).to_have_value('')
     page.select_option('#unit_id', str(unit_id))
+    page.fill('#start_date', '2026-08-10')
     page.click('#section_form input[type="submit"]')
     page.wait_for_url('**/#taught_courses')
     expect(page.locator('#taught_courses .sections .unit')).to_have_text('ECCI, UCR')

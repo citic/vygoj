@@ -51,6 +51,14 @@ def record_view(record: CourseRecord) -> dict:
         'grade': record.grade,
     }
 
+def taught_view(record: CourseRecord) -> dict:
+    """ Return a course that the user taught as its table shows it. One that started and has no end
+    date, e.g. an indefinite one, goes on, which no other column of the table tells """
+    view = record_view(record)
+    if not record.section.end_date and record.section.has_started():
+        view['end'] = gettext('(in progress)')
+    return view
+
 def resume_view(user_id: int, content: dict, shows_record: bool = True) -> dict:
     """ Return the fields of the résumé of the user for its template, from its content, with their
     academic record only if it is shown """
@@ -62,4 +70,4 @@ def resume_view(user_id: int, content: dict, shows_record: bool = True) -> dict:
         'experience': with_periods(experience),
         'courses_taken': [record_view(record) for record in courses_taken(user_id)]
             if shows_record else [],
-        'courses_taught': [record_view(record) for record in courses_taught(user_id)] }
+        'courses_taught': [taught_view(record) for record in courses_taught(user_id)] }

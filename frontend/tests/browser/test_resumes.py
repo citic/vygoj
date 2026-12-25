@@ -4,6 +4,7 @@ link """
 from playwright.sync_api import Page, expect
 
 import conftest
+import support
 from browser.helpers import log_in, wait_for
 from resumes.resume import Resume
 
@@ -74,6 +75,26 @@ def test_write_and_read_the_resume(page: Page, student):
     for selector in ('.site_header', '.site_footer', '.page_actions'):
         expect(page.locator(selector)).to_be_hidden()
     expect(page.locator('.resume h2')).to_be_visible()
+
+def test_courses_without_dates(page: Page, student, professor, course_repo): # pylint: disable=unused-argument
+    """ The empty dates of a course without them keep their columns in the table, so the other cells
+    stay below their headers, and take no room in the lines of a phone """
+    section_id = support.add_section(app, duration='indefinite', weeks=None, year=0, term='')
+    support.enroll(app, student, section_id)
+    for user, table in ((professor, '.courses_taught'), (student, '.courses_taken')):
+        log_in(page, user)
+        page.set_viewport_size({ 'width': 1280, 'height': 760 })
+        page.goto('/user/resume')
+        headers = page.locator(f'{table} thead th')
+        cells = page.locator(f'{table} tbody tr > *')
+        expect(cells.first).to_have_text('')
+        expect(cells).to_have_count(headers.count())
+        for index in range(headers.count()):
+            header, cell = headers.nth(index).bounding_box(), cells.nth(index).bounding_box()
+            assert cell and (cell['x'], cell['width']) == (header['x'], header['width']), index
+        page.set_viewport_size({ 'width': 375, 'height': 760 })
+        expect(cells.first).to_be_hidden()
+        page.context.clear_cookies()
 
 def test_rows_of_the_resume_are_bounded(page: Page, student):
     """ The page adds no more rows than the server takes, and the only row of a list empties """

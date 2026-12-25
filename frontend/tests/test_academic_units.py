@@ -207,10 +207,11 @@ def test_changes_wait_for_each_other(units):
 
 # Sections -----------------------------------------------------------------------------------------
 
-# The fields of the form of a section that has no dates
+# The fields of the form of a section that has only its start date
 SECTION = { 'duration': 'semester', 'weeks': '16', 'year': '2026', 'term': 'II',
-    'campus': 'Sede Rodrigo Facio', 'campus_code': '11', 'number': '1', 'modality': 'regular',
-    'self_enroll': 'y', 'cost': '0', 'currency': 'USD', 'save': 'Save' }
+    'start_date': '2026-08-10', 'campus': 'Sede Rodrigo Facio', 'campus_code': '11',
+    'number': '1', 'modality': 'regular', 'self_enroll': 'y', 'cost': '0',
+    'currency': 'USD', 'save': 'Save' }
 
 def unit_of_section(section_id: int) -> int | None:
     """ Return the id of the unit that offers the section """

@@ -473,7 +473,8 @@ def test_offer_sections(teaching, course_repo, log_events):
 @pytest.mark.parametrize('fields', [{ 'weeks': '' }, { 'weeks': '61' }, { 'weeks': 'x' },
     { 'year': '1999' }, { 'year': '2101' }, { 'term': 'IV' }, { 'duration': 'forever' },
     { 'end_date': '2026-08-01' }, { 'archive_date': '2026-11-01' }, { 'start_date': '2026-02-30' },
-    { 'start_date': '0026-08-10' }, { 'end_date': '2126-11-28' }, { 'archive_date': '9999-12-31' },
+    { 'start_date': '0026-08-10' }, { 'start_date': '' },
+    { 'end_date': '2126-11-28' }, { 'archive_date': '9999-12-31' },
     { 'self_enroll': '' }, { 'number': '0' }, { 'number': '1000' }, { 'number': '1 1' },
     { 'number': 'abc' }, { 'number': '' }, { 'number': ' '.join(map(str, range(1, 22))) },
     { 'campus_code': '100' }, { 'campus_code': 'ab' }, { 'campus_code': '-1' },
@@ -487,11 +488,12 @@ def test_invalid_sections(teaching, fields):
     assert sections() == []
 
 def test_indefinite_sections_have_no_weeks(teaching):
-    """ An indefinite section has no weeks nor year """
-    assert offer(teaching, duration='indefinite', weeks='', year='', term='',
-        campus_code='').status_code == 302
+    """ An indefinite section has no weeks nor year, but it has a start date """
+    assert offer(teaching, duration='indefinite', weeks='', year='', term='', end_date='',
+        archive_date='', campus_code='').status_code == 302
     section = sections()[0]
     assert (section.weeks, section.year, section.campus_code) == (None, 0, 0)
+    assert (section.start_date, section.end_date) == (datetime.date(2026, 8, 10), None)
 
 def test_numbers_taken(teaching):
     """ Two sections of a course never share their code, and the error names the numbers """
