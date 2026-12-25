@@ -224,7 +224,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     sections: the dates of their contents, and the closed ones that would open again.
   - `period_changes.py`: `period_changes()`, what the start date, end date, and academic unit of the
     form of a section change in the dates of its contents, and the ones that would open again or
-    close, only when a student has progress in it (`has_progress()` of `section_progress.py`, #238).
+    close, only when a student has progress in it (`has_progress()` of `section_progress.py`, #238),
+    and never for only the start date of an indefinite section.
   - `date_rules.py`: `DateRules`, when the materials of a version of a course open and close in a
     section, by hand or from its calendar: the nearest date to each problem or page wins
     (`nearest_start()`, `nearest_finish()`), and each section of the contents without a deadline by

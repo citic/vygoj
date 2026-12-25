@@ -154,6 +154,25 @@ def test_end_date_of_a_course_with_duration(client, section_id, course_repo, sta
     # 16 weeks in 8: the week 4 of the course ends with the second one of the section
     assert changed_dates(page)['1 Introduction'] == [start + 4 * WEEK - DAY, start + 2 * WEEK - DAY]
 
+def test_start_date_of_an_indefinite_section(client, section_id, course_repo, start):
+    """ The start date of an indefinite section moves the dates without asking, also the first one
+    of a section without it, but its end date and a change of its duration ask """
+    commit_dates(course_repo, DATES, duration=16)
+    assert client.post(f'/section/{section_id}/update', data={ 'confirm': '1' }).status_code == 302
+    indefinite = { 'duration': 'indefinite', 'weeks': '' }
+    # While its duration is definite, the form that makes it indefinite asks
+    assert save(client, section_id, start + WEEK, **indefinite).status_code == 200
+    assert save(client, section_id, start, **indefinite).status_code == 302
+    assert stored(section_id).duration == 'indefinite'
+    assert save(client, section_id, start + WEEK, **indefinite).status_code == 302
+    assert stored(section_id).start_date == start + WEEK
+    set_start(section_id, None)
+    assert save(client, section_id, start, **indefinite).status_code == 302
+    assert save(client, section_id, start + WEEK).status_code == 200
+    page = save(client, section_id, start + WEEK, end_date=start + 8 * WEEK - DAY, **indefinite)
+    assert page.status_code == 200 and changed_dates(page)
+    assert (stored(section_id).start_date, stored(section_id).end_date) == (start, None)
+
 def test_invalid_forms_show_their_errors(client, section_id, start):
     """ A form that is not valid shows its errors instead of asking, also a confirmed one """
     for fields in ({}, { 'confirm': '1' }):

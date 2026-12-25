@@ -388,7 +388,8 @@ class SectionController:
         form = SectionController.section_form(section)
         if form.validate_on_submit():
             dates = (period_changes(section, form.start_date.data, form.end_date.data,
-                form.unit_id.data) if flask.request.form.get('confirm') != '1' else None)
+                form.unit_id.data, form.duration.data)
+                if flask.request.form.get('confirm') != '1' else None)
             if dates is not None:
                 return confirm_dates(section, form, dates)
             old_values, old_password = section.values(), section.password

@@ -1,8 +1,9 @@
 """ What the form of a section does to the dates of its contents when its professor changes its
 start date, its end date, or its academic unit, whose institution may have another calendar (#238).
 While the students have no progress, the professor is still preparing the section, so the dates
-move without asking; later, the professor sees first the ones that change, and confirms them. See
-"Dates of the contents" in design/readme.adoc """
+move without asking; later, the professor sees first the ones that change, and confirms them, but
+for the start date of an indefinite section, which students join at any time. See "Dates of the
+contents" in design/readme.adoc """
 import datetime
 import typing
 
@@ -23,15 +24,18 @@ class PeriodChanges(typing.NamedTuple):
     closed: list
 
 def period_changes(section: CourseSection, start_date: datetime.date | None,
-        end_date: datetime.date | None, unit_id: int | None) -> PeriodChanges | None:
+        end_date: datetime.date | None, unit_id: int | None, duration: str
+        ) -> PeriodChanges | None:
     """ Return what the given values of the form change in the dates of the contents of the stored
     section, which is not changed, or None if its professor has nothing to confirm: no date changes,
-    or no student has progress in the section """
+    only the start date of a section that is and stays indefinite, or no student has progress in the
+    section """
     old_calendar = InstitutionCalendar.of_unit(section.unit)
     new_calendar = InstitutionCalendar.of_unit(AcademicUnit.find(unit_id))
-    if ((start_date, end_date, new_calendar.values())
-            == (section.start_date, section.end_date, old_calendar.values())
-            or not has_progress(section)):
+    keeps_start = start_date == section.start_date or section.duration == duration == 'indefinite'
+    keeps_others = ((end_date, new_calendar.values())
+        == (section.end_date, old_calendar.values()))
+    if (keeps_start and keeps_others) or not has_progress(section):
         return None
     course = CourseController.load_course(section.course, section)
     if course is None:
