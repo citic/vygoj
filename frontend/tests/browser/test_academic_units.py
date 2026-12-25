@@ -105,6 +105,33 @@ def test_search_the_head(page: Page, admin, make_user):
     page.click('#save')
     expect(page.locator('#units .head')).to_have_text('')
 
+def test_units_of_a_head(page: Page, make_user):
+    """ The head of a faculty opens its institution from the home page, adds a school inside the
+    faculty, and chooses its head, a student found only by their whole email """
+    dean = make_user('dean', fullname='Dean Mora')
+    make_user('ann', fullname='Ann Mora', email='ann@ucr.ac.cr')
+    institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    faculty_id = support.add_unit(app, 'Facultad de Ingeniería', institution_id, head=dean)
+    log_in(page, dean)
+    page.click('#admin_links a')
+    page.click('#institutions a')
+    rows = page.locator('#units tbody tr')
+    expect(rows).to_have_count(2)
+    expect(page.locator('#units .actions a')).to_have_count(1)
+    page.click(f'#unit_{faculty_id} .actions a')
+    page.fill('#name', 'Escuela de Computación')
+    page.locator('#head').press_sequentially('mora')
+    options = page.locator('.head_search [role="option"]')
+    expect(options).to_have_count(1)
+    expect(options).to_contain_text('Dean Mora')
+    page.fill('#head', 'ann@ucr.ac.cr')
+    expect(page.locator('.chosen_head')).to_have_text('Ann Mora')
+    page.click('#save')
+    expect(rows).to_have_count(3)
+    expect(rows.nth(2).locator('.head')).to_have_text('Ann Mora')
+    expect(rows.nth(2).locator('.actions a')).to_have_count(2)
+    expect(rows.nth(2).locator('button.danger')).to_be_enabled()
+
 def test_import_units(page: Page, admin):
     """ The administrator imports the units of an outline in the page of an institution, after
     seeing the tree that it leaves, whose indentation the form keeps """

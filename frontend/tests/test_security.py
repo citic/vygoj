@@ -186,7 +186,10 @@ ADMIN_ACTIONS = ['/admin/users/import', '/admin/users/1', '/admin/users/1/suspen
 
 @pytest.mark.parametrize('role', [None, 'student', 'professor', 'staff', 'assistant'])
 def test_admin_routes_need_an_administrator(client, make_user, role, log_events):
-    """ Pages and actions of administrators answer 403 to everybody else, and change nothing """
+    """ Pages and actions of administrators answer 403 to everybody else, and change nothing. The
+    ones of the academic units are also for their heads (test_unit_access.py), but not for the
+    users who head none, with a unit without head """
+    support.add_unit(conftest.app, 'Universidad de Costa Rica')
     if role:
         client.login(make_user('someone', roles=(role,)))
     for url in ADMIN_PAGES:

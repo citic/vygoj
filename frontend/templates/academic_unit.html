@@ -20,7 +20,11 @@
                 lists the users that have what the user writes; without scripts, the server checks
                 the whole username or email #}
             <div class="head_search" data-url="{{ url_for('find_heads') }}">
-              {{ macros.form_field(it.form.head, _('Optional. The person who directs or coordinates the unit, who joins the administrative staff. Write their name or email, and choose them. A person without an account must log in to VygOJ first.'), autocomplete='off') }}
+{%- set hint = _('Optional. The person who directs or coordinates the unit, who joins the administrative staff. Write their name or email, and choose them. A person without an account must log in to VygOJ first.') %}
+{%- if not it.access.is_admin %}
+{%-   set hint = hint ~ ' ' ~ _('Who is not a professor nor of the staff is found only by their whole email.') %}
+{%- endif %}
+              {{ macros.form_field(it.form.head, hint, autocomplete='off') }}
               <output class="chosen_head" for="head">{{ it.head.fullname if it.head }}</output>
             </div>
             {{ macros.form_field(it.form.website, _('Optional. The address of its website, which starts with https://'), type='url') }}

@@ -5422,6 +5422,13 @@ msgid ""
 "there was:"
 msgstr "Lo que resuelva aquí no cuenta en el grupo %(number)s. En ese grupo cerró:"
 
+msgid ""
+"Who is not a professor nor of the staff is found only by their whole "
+"email."
+msgstr ""
+"Quien no es docente ni administrativo se encuentra solo por su correo "
+"completo."
+
 msgid "Who you are, and your areas of interest."
 msgstr "Quién es usted y cuáles son sus áreas de interés."
 
@@ -5653,6 +5660,14 @@ msgid ""
 msgstr ""
 "Entró a otro grupo de este curso en otra pestaña. Recargue la página para"
 " continuar en ese grupo."
+
+#, python-format
+msgid ""
+"You head %(units)s: you may add units inside, change the ones that are "
+"there, and choose their heads."
+msgstr ""
+"Usted está a cargo de %(units)s: puede agregar unidades dentro, cambiar las "
+"que ya están ahí y escoger quién está a cargo de ellas."
 
 #, python-format
 msgid "You reached %(runs)d runs in an hour. Try again in %(num)d minute."
@@ -7319,4 +7334,10 @@ msgstr ""
 #~ "de la persona que dirige o "
 #~ "coordina la unidad, quien obtiene el "
 #~ "rol de administrativo."
+
+#~ msgid ""
+#~ "You head %(units)s: add units inside,"
+#~ " change the ones that are already "
+#~ "there, and choose their heads."
+#~ msgstr ""
 

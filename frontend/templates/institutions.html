@@ -6,7 +6,9 @@
 {%- block main %}
       <main class="academic_units">
         <h2>{{ it.title }}</h2>
+{%- if it.access.is_admin %}
         <p class="add"><a class="button outline confirm small" href="{{ url_for('add_institution') }}" aria-label="{{ _('Add institution') }}">+ {{ _('Add') }}</a></p>
+{%- endif %}
 {%- if it.institutions %}
         <table class="data_table" id="institutions">
           <thead>
@@ -31,7 +33,9 @@
 {%- else %}
         <p class="empty">{{ _('There are no institutions. Add the ones whose professors offer courses.') }}</p>
 {%- endif %}
+{%- if it.access.is_admin %}
 {{- unit_macros.import_form(url_for('import_institutions'), _('Import institutions'), _('The units of the first level are institutions.'), 'institutions') }}
+{%- endif %}
       </main>
 {%- endblock %}
 {%- block scripts %}

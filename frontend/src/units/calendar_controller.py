@@ -13,6 +13,7 @@ from db import db
 from units.academic_unit import AcademicUnit, lock_units
 from units.calendar_form import CalendarForm
 from units.institution_calendar import InstitutionCalendar
+from units.unit_access import UnitAccess
 from units.unit_controller import UnitController
 from users import require_admin
 
@@ -30,7 +31,7 @@ class CalendarController:
         institution = UnitController.find_institution(unit_id)
         form = CalendarForm()
         if not form.validate_on_submit() or 'edit' in flask.request.form:
-            return UnitController.show_institution(institution, form)
+            return UnitController.show_institution(institution, form, UnitAccess())
         calendar = form.calendar()
         if flask.request.form.get('confirm') != '1':
             changes = calendar_changes(institution, calendar)

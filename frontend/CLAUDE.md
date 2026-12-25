@@ -667,6 +667,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `MAX_UNITS` units each, `lock_units()`, which every request that changes the units or the
     staff role calls first, and `update_staff()`, which gives the staff role to the
     users who head a unit and takes it from the others: never set that role anywhere else.
+  - `unit_access.py`: `UnitAccess`, what the logged user may do with each unit (#236): an
+    administrator manages all of them, and who heads a unit the ones inside it, at any level, but
+    not their own. Every request of the pages of the units takes it, by `head_id` and never by the
+    staff role, and the ones that change the units with `UnitAccess.for_change()`, which locks them
+    (see "Units managed by their heads" in `design/readme.adoc`).
   - `unit_logo.py`: the logo of a unit, the address of an image in a server of `MEDIA_HOSTS`
     (`logo_url`) or a picture sent with its form (`logo_guid`, in `DATA_FOLDER/unit/<id>/`):
     `logo_src()` gives the URL of any of them, checked again, and `logo_unit()` the unit whose logo
@@ -675,8 +680,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `unit_form.py`: `UnitForm`, the form of a unit, with the checks of its fields.
   - `head_search.py`: `find_head()`, the active user of a username or email, and `HeadController`,
     the users that the head field of that form finds while the user writes
-    (`static/js/admin/head-search.js`, see "Search of the heads" in `design/readme.adoc`).
-  - `unit_controller.py`: `UnitController`, the pages of administrators with the
+    (`static/js/admin/head-search.js`, see "Search of the heads" in `design/readme.adoc`). Who is
+    not an administrator finds only professors and staff by their names, and the others by their
+    whole email: keep it so.
+  - `unit_controller.py`: `UnitController`, the pages of administrators and heads with the
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
     one and the form of its calendar (`templates/institution.html`), and the form of a unit
     (`templates/academic_unit.html`), logged as `academic_unit`.

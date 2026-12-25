@@ -110,7 +110,8 @@ EMAIL_PATTERN = r'[^@\s]+@[^@\s]+\.[^@\s]+$'
 # one or more, e.g. a member of the staff who is also an administrator and a student of a course.
 # The administrative staff are the users who head an academic unit, whatever the title of their
 # position, and nobody else (update_staff() of units/academic_unit.py). The role only tells it in
-# the pages: what they may do depends on the unit that they head, never on the role.
+# the pages: what they may do depends on the units that they head (units/unit_access.py), never on
+# the role.
 # TODO(EliuAV): the staff name professors and assign them courses, administrators do not
 ROLES = {
     'student': lazy_gettext('Student'),

@@ -452,7 +452,7 @@ The _Import users_ section adds many users at once from a CSV or TSV file in UTF
 [[academic_units]]
 === Institutions and academic units
 
-Professors offer their courses on behalf of an academic unit: an institution, such as a university, or one of the units that it is made of, such as a faculty, a school, a department, or a program. Administrators keep the institutions and their units in the _Institutions_ page of the _Administration_ section of the home page:
+Professors offer their courses on behalf of an academic unit: an institution, such as a university, or one of the units that it is made of, such as a faculty, a school, a department, or a program. Administrators, with the help of the heads of the units (<<units_delegation>>), keep the institutions and their units in the _Institutions_ page of the _Administration_ section of the home page:
 
 . _+ Add_ adds an institution, with its name (e.g. _Universidad de Costa Rica_) and its optional acronym (e.g. _UCR_), which the lists of sections show instead of the name.
 . The name of an institution opens its page, with its units as a tree: each unit is followed by the ones inside it, indented, with its head and the number of sections that it offers.
@@ -469,7 +469,24 @@ Each unit has these actions:
 | Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections, it cannot be deleted: its button is disabled, and tells why
 |===
 
-The _Head_ of a unit is the person in charge of it, whatever the institution calls the position: director, dean, chair, or coordinator. It is optional. Write a part of their name or email, and choose them in the list of registered users that the form shows, the professors and the administrative staff first. Any active user may head a unit, and the same person may head several ones. If the list does not have the person, they have no account in VygOJ: ask them to log in first, and then choose them. Heads get the administrative staff role at once, and lose it when they no longer head any unit. For now, the role gives no other permissions.
+The _Head_ of a unit is the person in charge of it, whatever the institution calls the position: director, dean, chair, or coordinator. It is optional. Write a part of their name or email, and choose them in the list of registered users that the form shows, the professors and the administrative staff first. Any active user may head a unit, and the same person may head several ones. If the list does not have the person, they have no account in VygOJ: ask them to log in first, and then choose them. Heads get the administrative staff role at once, and lose it when they no longer head any unit.
+
+[[units_delegation]]
+==== Units managed by their heads
+
+You do not have to keep all the units of a large institution. Choose the heads of its first units, e.g. the deans of the faculties, and each one does the rest: a dean adds the schools of the faculty and chooses their directors, and each director adds the programs of the school and chooses their coordinators.
+
+Heads have an _Academic units_ link in the _Administration_ section of the home page, which lists their institution. Its page shows the whole tree, with the buttons of the units that they manage:
+
+* In the unit that they head, only _Add_ (+). They change neither its data nor who heads it: an administrator does it, or the head of a unit that contains it.
+* In the units inside it, at any level, all the actions: add, edit, move inside their own unit, choose the head, and delete.
+
+Only administrators add and change institutions, import units from a file, and change the calendar of an institution. When you choose another head for a unit, the previous one loses the access at once.
+
+To choose a head, administrators find any active user by their name. The heads find the professors and the administrative staff by their names, and any other person only by their whole email.
+
+[[units_logos]]
+==== Websites and logos
 
 A unit may have a website, an address that starts with `https://`, which its icon opens in another tab, and a logo, which the pages show whole in a rectangle, over a white background. There are two ways to give it:
 
@@ -511,7 +528,7 @@ _Review_ shows the units as they will be, with the ones that are _New_ and the o
 
 The import only adds units. The ones that exist, with the same name in the same place, do not change, so you may import a file again after adding units to it. To replace the units of a wrong import, delete them first: deleting a unit deletes the ones inside it. The heads are not in the file: choose them later, in the form of each unit.
 
-The form of a section lists the units that the administrators added, so add the institutions and the units of your professors before they offer their courses.
+The form of a section lists all the units, so add the institutions and the units of your professors before they offer their courses.
 
 [[institution_calendar]]
 ==== Calendar of an institution

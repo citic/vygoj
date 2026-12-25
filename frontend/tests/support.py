@@ -441,8 +441,8 @@ def check_unreadable_files(client: flask.testing.FlaskClient, url: str, monkeypa
 # Pages --------------------------------------------------------------------------------------------
 
 # Pages of each kind of user, with the sample course, a section where the student is enrolled (the
-# ids of both in the URLs), a single sign-on provider ucr, an institution with a unit inside
-# (1 and 2), and the public résumé of the student
+# ids of both in the URLs), a single sign-on provider ucr, an institution with a unit inside, which
+# has another one (1, 2, and 3), and the public résumé of the student
 RESUME_GUID = 'ab' * 16
 PAGES = {
     'visitor': ['/', '/user', '/help', '/user?next=/problem/CI0112/sum', f'/resume/{RESUME_GUID}'],
@@ -453,7 +453,9 @@ PAGES = {
         '/course/CI0112/section/new',
         '/section/{section_id}', '/section/{section_id}/student/{student_id}',
         '/section/{section_id}/student/{student_id}/problem/sum',
-        '/section/{section_id}/student/{student_id}/page/cursors'],
+        '/section/{section_id}/student/{student_id}/page/cursors',
+        # The professor heads the unit 2, inside the institution 1, and manages the unit 3
+        '/admin/institutions', '/admin/institutions/1', '/admin/units/2/new', '/admin/units/3'],
     'admin': ['/', '/user', '/admin/users', '/admin/users/1', '/admin/users?q=role:student',
         '/admin/sso/new', '/admin/sso/ucr', '/admin/institutions', '/admin/institutions/new',
         '/admin/institutions/1', '/admin/units/1', '/admin/units/2', '/admin/units/2/new',

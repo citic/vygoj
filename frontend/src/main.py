@@ -684,7 +684,7 @@ def delete_user(user_id):
 
 @app.route('/admin/institutions')
 def get_institutions():
-    """ Administrator asked for the list of institutions """
+    """ Administrator, or the head of a unit, asked for the list of institutions """
     log_visit()
     return UnitController.get_institutions()
 
@@ -705,7 +705,7 @@ def import_units(unit_id):
 
 @app.route('/admin/institutions/<int:unit_id>')
 def get_institution(unit_id):
-    """ Administrator asked for the academic units of an institution """
+    """ Administrator, or the head of a unit, asked for the units of an institution """
     log_visit()
     return UnitController.get_institution(unit_id)
 
@@ -721,17 +721,19 @@ def find_heads():
 
 @app.route('/admin/units/<int:unit_id>', methods=['GET', 'POST'])
 def edit_unit(unit_id):
-    """ Administrator asked for the form of an academic unit or institution, or sent it """
+    """ Administrator, or the head of a unit that contains it, asked for the form of an academic
+    unit, or sent it """
     return UnitController.edit_unit(unit_id)
 
 @app.route('/admin/units/<int:unit_id>/new', methods=['GET', 'POST'])
 def add_unit(unit_id):
-    """ Administrator asked for the form of a new unit inside the given one, or sent it """
+    """ Administrator, or the head of the given unit or of one that contains it, asked for the form
+    of a new unit inside it, or sent it """
     return UnitController.add_unit(unit_id)
 
 @app.route('/admin/units/<int:unit_id>/delete', methods=['POST'])
 def delete_unit(unit_id):
-    """ Administrator removes an academic unit or institution """
+    """ Administrator, or the head of a unit that contains it, removes an academic unit """
     return UnitController.delete_unit(unit_id)
 
 @app.route('/admin/sso/new', methods=['GET', 'POST'])

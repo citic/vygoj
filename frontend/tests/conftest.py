@@ -305,6 +305,7 @@ def fixture_site(client, professor, student, admin, course_repo):
     assert course_repo
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     unit_id = support.add_unit(app, 'Escuela de Computación', institution_id, head=professor)
+    support.add_unit(app, 'Bachillerato en Computación', unit_id)
     section_id = support.add_section(app, unit_id=unit_id)
     support.enroll(app, student, section_id)
     with app.app_context():

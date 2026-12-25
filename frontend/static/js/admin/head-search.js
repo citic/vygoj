@@ -8,9 +8,9 @@ const SEARCH_TIMEOUT = 10000;
 
 // The head of an academic unit in its form (the head_search of academic_unit.html): while the user
 // writes a name or an email, a list shows the registered users that have it, found by the server
-// (data-url), and choosing one leaves their username in the field, with their full name below. The
-// form is not sent with a text that is not a user. It is a combobox with a list, as the ARIA
-// Authoring Practices describe: the focus stays in the field, and the arrow keys walk the list
+// (data-url), and choosing one leaves their username or email in the field, with their full name
+// below. The form is not sent with a text that is not a user. It is a combobox with a list, as the
+// ARIA Authoring Practices describe: the focus stays in the field, and the arrow keys walk the list
 export default class HeadSearch {
   // The element with the field, HTMLElement, the field, HTMLInputElement, the full name of the
   // chosen user, or why there is none, HTMLOutputElement, and the list, HTMLUListElement
@@ -22,7 +22,7 @@ export default class HeadSearch {
 
   list;
 
-  // The users of the last answer, as [{username, fullname, email}], and the position of the one
+  // The users of the last answer, as [{head, fullname, email}], and the position of the one
   // that the arrow keys marked, -1 for none
   users = [];
 
@@ -123,7 +123,7 @@ export default class HeadSearch {
     this.users = users;
     this.active = -1;
     this.list.replaceChildren(...users.map((user, index) => this.createOption(user, index)));
-    const exact = users.find((user) => user.username === text
+    const exact = users.find((user) => user.head === text
       || user.email.toLowerCase() === text.toLowerCase());
     if (exact) {
       this.accept(text, exact.fullname);
@@ -146,15 +146,15 @@ export default class HeadSearch {
     name.textContent = user.fullname;
     const email = document.createElement('small');
     email.className = 'email';
-    email.textContent = user.email || user.username;
+    email.textContent = user.email || user.head;
     option.append(name, ' ', email);
     return option;
   }
 
   // Leaves the user in the field
   choose(user) {
-    this.input.value = user.username;
-    this.accept(user.username, user.fullname);
+    this.input.value = user.head;
+    this.accept(user.head, user.fullname);
     this.showList(false);
   }
 

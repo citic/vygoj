@@ -236,8 +236,8 @@ def test_unit_of_a_section(site, log_events):
     options = [html.unescape(option) for option in re.findall(r'<option[^>]*>([^<]*)',
         page.partition('unit_id')[2].partition('</select>')[0])]
     assert options == ['No academic unit', 'Universidad de Costa Rica (UCR)',
-        '\xa0' * 4 + 'Escuela de Computación', '\xa0' * 4 + 'Ingeniería',
-        '\xa0' * 8 + 'Eléctrica (EIE)']
+        '\xa0' * 4 + 'Escuela de Computación', '\xa0' * 8 + 'Bachillerato en Computación',
+        '\xa0' * 4 + 'Ingeniería', '\xa0' * 8 + 'Eléctrica (EIE)']
     fields = { **SECTION, 'unit_id': school }
     assert client.post('/course/CI0112/section/new', data=fields).status_code == 302
     event = log_events('section_create')[0]['data']
@@ -306,7 +306,7 @@ def found(client, text: str) -> list:
     """ Return the usernames of the users that the head field finds with the text """
     response = client.get('/admin/units/heads', query_string={ 'q': text })
     assert response.headers['Cache-Control'] == 'no-store'
-    return [user['username'] for user in response.json['users']]
+    return [user['head'] for user in response.json['users']]
 
 def test_search_heads(manager, make_user):
     """ The words of a search are in the names, usernames, or emails of the active users, without
@@ -322,7 +322,7 @@ def test_search_heads(manager, make_user):
     for text in ('', 'n', ' n ', 'zoe', '%%', '__', "n'", 'n\0', 'x' * 5000):
         assert not found(manager, text)
     user, = manager.get('/admin/units/heads?q=ana').json['users']
-    assert user == { 'username': 'ana', 'fullname': 'Ana María Núñez',
+    assert user == { 'head': 'ana', 'fullname': 'Ana María Núñez',
         'email': 'ana.nunez@ucr.ac.cr' }
 
 def test_searches_are_bounded(manager, make_user):
@@ -330,7 +330,7 @@ def test_searches_are_bounded(manager, make_user):
     for number in range(12):
         make_user(f'user{number:02}', fullname=f'User {number:02}')
     answer = manager.get('/admin/units/heads?q=user').json
-    assert [user['username'] for user in answer['users']] == [f'user{number:02}'
+    assert [user['head'] for user in answer['users']] == [f'user{number:02}'
         for number in range(10)] and answer['more']
     assert manager.get('/admin/units/heads?q=user+01').json['more'] is False
 

@@ -1,8 +1,9 @@
-""" Pages where administrators manage the academic units (units/academic_unit.py): the list of the
-institutions, the page of an institution, with the tree of its units and the form of its calendar
+""" Pages where administrators manage the academic units (units/academic_unit.py), and the heads of
+the units the ones inside theirs (units/unit_access.py): the list of the institutions, the page of
+an institution, with the tree of its units and the form of its calendar, only for administrators
 (units/calendar_controller.py stores it), and the form of a unit, with the user who heads it. A
-change of the heads changes who has the staff role. A unit is deleted with the ones
-inside it, unless one of them offers sections. See "Academic units" in design/readme.adoc """
+change of the heads changes who has the staff role. A unit is deleted with the ones inside it,
+unless one of them offers sections. See "Academic units" in design/readme.adoc """
 
 import collections
 
@@ -15,50 +16,58 @@ from courses.course_section import unit_section_counts
 from courses.section_calendar import next_holy_week
 from db import db
 from forms import choices
-from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, lock_units, log_staff,
-    unit_choices, unit_tree, unit_trees, update_staff)
+from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, log_staff, unit_choices,
+    unit_tree, unit_trees, update_staff)
 from units.calendar_form import CalendarForm
 from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
+from units.unit_access import UnitAccess
 from units.unit_form import UnitForm
 from units.unit_logo import LOGO_SIDE, delete_logo, delete_unit_folders, store_logo
-from users import User, require_admin
+from users import User
 
 class UnitController:
-    """ Lets administrators see the institutions and their units, and add, change, and delete
-    them """
+    """ Lets administrators, and the heads of the units, see the institutions and their units, and
+    add, change, and delete the ones that they manage """
 
     @staticmethod
     def get_institutions():
         """ Show the list of institutions, with their heads and how many units and sections they
-        have """
-        require_admin()
+        have. Heads see only the ones of their units """
+        access = UnitAccess()
         sections = unit_section_counts()
         return flask.render_template('institutions.html', it={
             'title': gettext('Institutions'),
             'user': flask.session.get('user'),
+            'access': access,
             'institutions': [{ 'unit': rows[0].unit, 'units': len(rows) - 1,
                 'sections': sum(sections.get(row.unit.id, 0) for row in rows) }
-                for rows in unit_trees()],
+                for rows in unit_trees() if access.sees(rows)],
         })
 
     @staticmethod
     def get_institution(unit_id: int):
         """ Show the institution of the given id """
-        require_admin()
+        access = UnitAccess()
         institution = UnitController.find_institution(unit_id)
         return UnitController.show_institution(institution,
-            CalendarForm.of_calendar(InstitutionCalendar.of_unit(institution)))
+            CalendarForm.of_calendar(InstitutionCalendar.of_unit(institution)), access)
 
     @staticmethod
-    def show_institution(institution: AcademicUnit, calendar_form: CalendarForm):
+    def show_institution(institution: AcademicUnit, calendar_form: CalendarForm,
+            access: UnitAccess):
         """ Show the page of the institution, with the tree of its units, their heads, and how many
-        sections each one offers, and the given form of its calendar """
+        sections each one offers, and the given form of its calendar. Heads see it with the actions
+        of the units that they manage, without the calendar """
         rows, sections = unit_tree(institution), unit_section_counts()
+        access.require(access.sees(rows))
         return flask.render_template('institution.html', it={
             'title': institution.full_name(),
             'user': flask.session.get('user'),
+            'access': access,
             'institution': institution,
             'rows': rows,
+            # The units that the user heads here, for the note about what they manage
+            'headed': [row.unit for row in rows if access.heads(row.unit)],
             'sections': sections,
             # How many units each one has inside it, which are deleted with it, and the units that
             # offer sections or contain one that does, which are not deleted
@@ -77,17 +86,16 @@ class UnitController:
     @staticmethod
     def add_unit(parent_id: int = None):
         """ Show the form of a new unit inside the one of the given id, or of a new institution
-        without it, and store it """
-        require_admin()
-        if flask.request.method == 'POST':
-            lock_units()
+        without it, which only administrators add, and store it """
+        access = UnitController.find_access()
         parent = None if parent_id is None else UnitController.find_unit(parent_id)
+        access.require(access.may_add(parent) if parent else access.is_admin)
         form = UnitForm()
         # The parent of a new unit is the one of the URL
         del form.parent_id
         unit = AcademicUnit(parent_id=parent and parent.id)
         if form.validate_on_submit() and form.check_room(parent):
-            head, logo = UnitController.check_form(form, unit)
+            head, logo = UnitController.check_form(form, unit, access)
             if not form.errors:
                 db.session.add(unit)
                 if UnitController.store(form, unit, head, logo):
@@ -96,23 +104,23 @@ class UnitController:
                     return UnitController.saved(unit)
         title = (gettext('New institution') if parent is None
             else gettext('New unit of %(unit)s', unit=parent.full_name()))
-        return UnitController.render(form, title, parent, unit)
+        return UnitController.render(form, title, parent, unit, access)
 
     @staticmethod
     def edit_unit(unit_id: int):
         """ Show the form of the unit of the given id, and store its changes """
-        require_admin()
-        if flask.request.method == 'POST':
-            lock_units()
+        access = UnitController.find_access()
         unit = UnitController.find_unit(unit_id)
+        access.require(access.manages(unit))
         # Not from the unit itself, whose head is a user and not their username
         form = UnitForm(data=unit.values())
         if unit.parent_id is None:
             del form.parent_id
         else:
-            form.parent_id.choices = choices(unit_choices(UnitController.possible_parents(unit)))
+            form.parent_id.choices = choices(unit_choices(
+                UnitController.possible_parents(unit, access)))
         if form.validate_on_submit():
-            head, logo = UnitController.check_form(form, unit)
+            head, logo = UnitController.check_form(form, unit, access)
             if not form.errors:
                 old_values = unit.values()
                 if UnitController.store(form, unit, head, logo):
@@ -122,15 +130,15 @@ class UnitController:
                         log_event('academic_unit', { 'action': 'update', 'unit_id': unit.id,
                             'changes': changes })
                     return UnitController.saved(unit)
-        return UnitController.render(form, unit.full_name(), unit.parent or unit, unit)
+        return UnitController.render(form, unit.full_name(), unit.parent or unit, unit, access)
 
     @staticmethod
     def delete_unit(unit_id: int):
         """ Delete the unit of the given id with the ones inside it, unless one of them offers
         sections, and go back to its institution, or to the list of institutions if it was one """
-        require_admin()
-        lock_units()
+        access = UnitAccess.for_change()
         unit = UnitController.find_unit(unit_id)
+        access.require(access.manages(unit))
         institution, name = unit.institution(), unit.full_name()
         page = (flask.url_for('get_institutions') if unit is institution
             else flask.url_for('get_institution', unit_id=institution.id))
@@ -159,6 +167,12 @@ class UnitController:
         return flask.redirect(page)
 
     @staticmethod
+    def find_access() -> UnitAccess:
+        """ Return the access of the user to the form of a unit, with the units locked if the
+        request sends it """
+        return UnitAccess.for_change() if flask.request.method == 'POST' else UnitAccess()
+
+    @staticmethod
     def find_unit(unit_id: int) -> AcademicUnit:
         """ Return the unit of the given id, or stop the request with 404 if it does not exist """
         unit = AcademicUnit.find(unit_id)
@@ -176,23 +190,23 @@ class UnitController:
         return unit
 
     @staticmethod
-    def possible_parents(unit: AcademicUnit) -> list:
-        """ Return the rows of the units of the institution of the given one where it may be: not
-        itself nor the ones inside it, nor where its tree would go beyond MAX_LEVELS """
+    def possible_parents(unit: AcademicUnit, access: UnitAccess) -> list:
+        """ Return the rows of the units of the institution of the given one where the user may put
+        it: not itself nor the ones inside it, nor where its tree would go beyond MAX_LEVELS """
         rows = unit_tree(unit.institution())
         moved = branch(rows, unit)
         inside = { row.unit.id for row in moved }
         height = max(row.level for row in moved) - moved[0].level
         return [row for row in rows if row.unit.id not in inside
-            and row.level + 1 + height < MAX_LEVELS]
+            and row.level + 1 + height < MAX_LEVELS and access.may_add(row.unit)]
 
     @staticmethod
-    def check_form(form: UnitForm, unit: AcademicUnit) -> tuple:
+    def check_form(form: UnitForm, unit: AcademicUnit, access: UnitAccess) -> tuple:
         """ Check the rules of the fields that need the database, the settings, or the picture of
         the logo, adding their errors to the form. Return the head and the new logo (make_logo()),
         None without them """
         form.check_name(unit)
-        return form.read_head(unit), form.read_logo(unit)
+        return form.read_head(unit, access), form.read_logo(unit)
 
     @staticmethod
     def store(form: UnitForm, unit: AcademicUnit, head: User | None, logo: bytes | None) -> bool:
@@ -239,7 +253,8 @@ class UnitController:
             _anchor=f'unit_{unit.id}'))
 
     @staticmethod
-    def render(form: UnitForm, title: str, place: AcademicUnit | None, unit: AcademicUnit):
+    def render(form: UnitForm, title: str, place: AcademicUnit | None, unit: AcademicUnit,
+            access: UnitAccess):
         """ Show the form of the unit with the given title. place is a unit of its institution, or
         None for a new institution """
         institution = place and place.institution()
@@ -255,7 +270,8 @@ class UnitController:
             'media_hosts': flask.current_app.config['MEDIA_HOSTS'],
             'logo_side': LOGO_SIDE,
             # The user of the head field, whose name the page shows
-            'head': form.chosen_head(unit),
+            'head': form.chosen_head(unit, access),
+            'access': access,
             'breadcrumbs': breadcrumbs,
             'back_url': breadcrumbs[-1]['href'],
         })
