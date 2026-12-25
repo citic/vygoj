@@ -812,11 +812,11 @@ def test_section_page_shows_the_progress_of_its_students(teaching, make_user, st
         { 'id': student.id, 'username': 'ann', 'fullname': 'Ann', 'grades': { 'sum': 57.46 } }]
 
 def test_section_page_without_students(teaching):
-    """ A section without students has no table of its exercises, but says why. The one of its
-    concepts tells the contents of the course that cover each one """
+    """ A section without students has no table of its exercises nor of its students, but says why.
+    The one of its concepts tells the contents of the course that cover each one """
     offer(teaching)
     response = teaching.get(f'/section/{sections()[0].id}')
-    assert response.text.count('The section has no students yet.') == 2
+    assert response.text.count('The section has no students yet.') == 3
     assert response.text.count('data-progress') == 1
     assert section_progress(response, 'concepts')['students'] == []
 
@@ -829,7 +829,7 @@ def test_settings_of_the_section_page(teaching):
     response = teaching.get(f'/section/{section_id}')
     assert selected_tab(response) == 'exercises'
     assert re.findall(r'role="?tab"? aria-controls="?(\w+)', response.text) == ['exercises',
-        'concepts', 'settings', 'assessment']
+        'concepts', 'students', 'settings', 'assessment']
     assert re.search(rf'action="?/section/{section_id}#settings', response.text)
     assert re.search(rf'action="?/section/{section_id}/assessment#assessment', response.text)
     response = teaching.post(f'/section/{section_id}', data={ **SECTION, 'weeks': '61' })

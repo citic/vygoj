@@ -71,6 +71,91 @@
   }
 }
 
+/* The students of a section, in the Students tab of its page (section_students.html): the form that
+   adds them, whose text field takes emails or the cells of a spreadsheet, what happened with each
+   one, and their table, with the pending invitations muted. On narrow screens each row of the table
+   is a block with its name and button in the first line, and the other cells below, without the
+   names of the columns, which their texts tell */
+.section_students {
+  & > :is(.hint, .empty) {
+    margin: 0 0 1rem;
+    color: var(--muted-text);
+  }
+
+  & > :is(form.add_students, .table_report) {
+    margin-bottom: 1rem;
+  }
+
+  & .emails {
+    display: grid;
+    gap: 0.25rem;
+  }
+
+  & textarea {
+    box-sizing: border-box;
+    width: 100%;
+    resize: vertical;
+  }
+
+  & .email {
+    overflow-wrap: anywhere;
+  }
+
+  & .student[data-status="pending"] :is(.status, .fullname) {
+    color: var(--muted-text);
+    font-style: italic;
+  }
+
+  & :where(.fullname) a {
+    color: inherit;
+  }
+
+  & .date {
+    white-space: nowrap;
+  }
+
+  & td.actions {
+    text-align: center;
+  }
+
+  @container page (width < 640px) {
+    & #students_table {
+      display: block;
+
+      & thead {
+        display: none;
+      }
+
+      & tbody {
+        display: block;
+      }
+
+      & .student:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        border-bottom: 1px solid var(--toolbar-border);
+      }
+
+      & .student > * {
+        padding-block: 0.25rem;
+        border-bottom: none;
+      }
+
+      & .student > :not(.name, .actions) {
+        grid-column: 1 / -1;
+      }
+
+      & .actions {
+        grid-area: 1 / 2;
+      }
+    }
+
+    & #students_table[hidden] {
+      display: none;
+    }
+  }
+}
+
 /* The menu that hides and shows the columns of the table below a search (column_menu of
    macros.html, table-columns.js), at the start of its line: a button, and the boxes of the columns
    in a card over the table */
@@ -414,8 +499,9 @@
 /* Page of a section for its professor (section.html): the header of the course (.summary), with
    the button that updates the section at the right of its version when the repo has a newer one,
    the buttons of the other sections (.section_choice), and its tabs, the progress of its students
-   in the exercises and in the concepts, its form (.section_form, Settings), and the form of its
-   assessment schemes (.assessment_form, Assessment) */
+   in the exercises and in the concepts, the students themselves (.section_students, Students), its
+   form (.section_form, Settings), and the form of its assessment schemes (.assessment_form,
+   Assessment) */
 .section_page {
   & .update {
     margin: 0;

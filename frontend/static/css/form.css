@@ -351,3 +351,59 @@ button:active:not([disabled]),
 
   box-shadow: none;
 }
+
+/* The field of a file with a table, CSV or TSV (table_file of macros.html), e.g. the users that an
+   administrator imports or the students of a section: the field, with its button if it is alone,
+   and below it its explanation, with the links to the examples beside it when the window has
+   space. The other fields of the fieldset, if any, span its width */
+.table_file {
+  display: grid;
+  gap: 0.5rem 1rem;
+
+  & p {
+    margin: 0;
+  }
+
+  & .file {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  @container page (width >= 640px) {
+    grid-template-columns: 1fr auto;
+
+    & > p {
+      grid-column: 1 / -1;
+    }
+
+    & > .file + .hint {
+      grid-column: 1;
+    }
+
+    & > .examples {
+      grid-column: 2;
+    }
+  }
+}
+
+/* What happened with each row of the file (table_report of macros.html), by its result: added, not
+   added because it was already there, or rejected */
+.table_report .row {
+  & .name {
+    overflow-wrap: anywhere;
+  }
+
+  &:is([data-result="imported"], [data-result="enrolled"], [data-result="invited"]) .result {
+    color: var(--success);
+  }
+
+  &[data-result="skipped"] .result {
+    color: var(--warning);
+  }
+
+  &[data-result="rejected"] .result {
+    color: var(--error-text);
+  }
+}

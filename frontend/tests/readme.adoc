@@ -138,6 +138,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_section_assistants.py`
 | The assistants of the sections: added by username or email, and removed, by the professor of the section only, the users who are not added, that they get no access to the section, their events in the log, the copy of the section, which follows its form and its updates, and the sections in the résumé of the assistant and in its public page, with their boxes, by their dates, and after the course is deleted. It uses the helpers of `test_courses.py` and `test_resumes.py`.
 
+| `test_section_students.py`
+| The students that a professor adds to a section and withdraws (#93): the lists that are read, as the class list of the Universidad de Costa Rica, and the ones that are not, the students enrolled, invited, skipped, and rejected, who may do it and when, the code of the section locked by the work of withdrawn students, the events of the log, without emails, and the logins that accept the invitations, with a password and with a provider, also one that does not create users. It uses the helpers of `test_repeated_courses.py` and `test_sso.py`.
+
 | `test_admin.py`
 | The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, the forms of single sign-on providers, and the Reports page with its tile.
 
@@ -345,6 +348,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_resumes.py`
 | The Résumé tab of the preferences: the rows added and removed in its lists, its errors, and the questions before losing the changes of the other tab; the page of the résumé, read and printed, also with courses without dates, and the links to the courses taught; and the public link, made, copied, changed, and disabled, and opened by a visitor.
+
+| `browser/test_section_students.py`
+| The Students tab of the page of a section: students added from a dropped file and from pasted cells, the filter, the ones withdrawn after a question, the _Add_ button, and the question before losing the changes of the form of the section. It uses the helpers of `browser/test_resumes.py`.
 
 | `browser/test_section_assistants.py`
 | The assistants in the Settings tab of the page of a section: added and removed after a question, the question before losing the changes of the form of the section, and the box of a section in the Résumé tab of the assistant. It uses the helpers of `browser/test_resumes.py`.

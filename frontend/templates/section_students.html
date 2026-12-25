@@ -1,0 +1,77 @@
+{#- The Students tab of the page of a section (section.html, which includes it): the list of
+    students that its professor adds, from a file or from the emails or cells of a spreadsheet that
+    they write or paste (POST .../students, roster_controller.py), only with the manual enrollment of
+    its Settings, what happened with each one, and the table of the students, enrolled or
+    invited, with a button that withdraws each one after asking.
+    static/js/section/student-list.js enables Add, takes the files dropped on the fieldset, and
+    filters the table, and section.js asks first if a form would lose the changes of the Settings #}
+{%- import 'macros.html' as macros %}
+{%- if it.section.manual_enroll %}
+            <form method="post" class="add_students" action="{{ url_for('add_section_students', section_id=it.section.id, _anchor='students') }}" enctype="multipart/form-data">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <fieldset class="students_file table_file">
+                {{ macros.fieldset_legend(_('Add students')) }}
+{{- macros.table_file('students_file', 'list', _('The class list of your institution, saved as CSV or TSV: only the columns with the email, the name, the type of enrollment, and the section number are read, and the empty rows are ignored. Choose it or drop it here.'), 'students') }}
+                <p class="emails">
+                  <label for="students_emails">{{ _('Emails') }}</label>
+                  <textarea id="students_emails" name="emails" rows="3" maxlength="100000" spellcheck="false" autocapitalize="none" aria-describedby="students_emails_hint">{{ it.roster.text }}</textarea>
+                </p>
+                <p class="hint" id="students_emails_hint">{{ _('Or write the emails, or paste the cells of a spreadsheet, with the names of their columns. The students without an account are invited: they are enrolled when they log in for the first time.') }}</p>
+                <p class="actions"><button type="submit" class="button confirm">{{ _('Add') }}</button></p>
+              </fieldset>
+            </form>
+{%- else %}
+            <p class="hint">{{ _('To add students yourself, check “Manual enrollment by the professor” in the settings of the section.') }}</p>
+{%- endif %}
+{%- if it.roster.report %}
+{{- macros.table_report(it.roster.report, _('Result'), _('Student'), { 'enrolled': _('Enrolled'), 'invited': _('Invited'), 'skipped': _('Already in the section'), 'rejected': _('Rejected') }) }}
+{%- endif %}
+{%- if it.roster.rows %}
+{%- set has_types = it.roster.has_types() %}
+            <form class="list_search" role="search" aria-controls="students_table" hidden>
+{{- macros.search_field('', _('Filter, e.g. ana or pending'), url_for('get_section', section_id=it.section.id, _anchor='students'), 'students') }}
+            </form>
+            <table class="data_table" id="students_table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ _('Name') }}</th>
+                  <th scope="col">{{ _('Email') }}</th>
+{%-   if has_types %}
+                  <th scope="col">{{ _('Type of enrollment') }}</th>
+{%-   endif %}
+                  <th scope="col">{{ _('Status') }}</th>
+                  <th scope="col" class="date" title="{{ _('Date of enrollment, or of the invitation of a pending student') }}">{{ _('Date') }}</th>
+                  <th scope="col" class="actions">{{ _('Actions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%-   for student in it.roster.rows %}
+                <tr class="student" data-status="{{ 'pending' if student.pending else 'enrolled' }}">
+                  <th scope="row" class="name">{{ macros.avatar(student.avatar_guid) }} <span class="fullname">{% if student.user_id %}<a href="{{ url_for('get_section_student', section_id=it.section.id, user_id=student.user_id) }}">{{ student.name }}</a>{% else %}{{ student.name }}{% endif %}</span></th>
+                  <td class="email">{{ student.email }}</td>
+{%-     if has_types %}
+                  <td class="type">{{ student.enrollment_type }}</td>
+{%-     endif %}
+                  <td class="status">{% if student.pending %}{{ _('Pending') }}: {{ student.pending }}{% else %}{{ _('Enrolled') }}{% endif %}</td>
+                  <td class="date"><time datetime="{{ student.date.isoformat() }}">{{ student.date.isoformat() }}</time></td>
+                  <td class="actions">
+{%-     if student.user_id %}
+                    <form method="post" action="{{ url_for('withdraw_student', section_id=it.section.id, user_id=student.user_id) }}" data-confirm="{{ _('Withdraw %(name)s from the section? They will not see the course anymore. Their grades and solutions are kept, and they get them back if they enroll in the section again.', name=student.name) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ _('Withdraw') }}" aria-label="{{ _('Withdraw %(name)s', name=student.name) }}">delete</button>
+                    </form>
+{%-     else %}
+                    <form method="post" action="{{ url_for('withdraw_invitation', section_id=it.section.id, invitation_id=student.invitation_id) }}" data-confirm="{{ _('Withdraw the invitation of %(email)s?', email=student.email) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ _('Withdraw') }}" aria-label="{{ _('Withdraw %(name)s', name=student.email) }}">delete</button>
+                    </form>
+{%-     endif %}
+                  </td>
+                </tr>
+{%-   endfor %}
+              </tbody>
+            </table>
+            <p class="empty" id="students_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
+{%- else %}
+            <p class="empty">{{ _('The section has no students yet.') }}</p>
+{%- endif %}

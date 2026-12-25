@@ -23,7 +23,9 @@ from courses.course_section import DURATIONS, MODALITIES, with_section
 from courses.deadline_controller import DeadlineController
 from courses.material_points import grade_level
 from courses.section_calendar import check_config as check_calendar_config
+from courses.roster_controller import RosterController
 from courses.section_controller import SectionController
+from courses.section_invitation import accept_invitations
 from courses.section_student import SectionStudentController
 from courses.student_review import ReviewController
 from limits import Limits
@@ -353,6 +355,16 @@ def remove_section_assistant(section_id, assistant_id):
     """ The professor of a section removes an assistant from it """
     return AssistantController.remove(section_id, assistant_id)
 
+@app.route('/section/<int:section_id>/students', methods=['POST'])
+def add_section_students(section_id):
+    """ The professor of a section enrolls or invites the students of a list """
+    return RosterController.add(section_id)
+
+@app.route('/section/<int:section_id>/invitation/<int:invitation_id>/withdraw', methods=['POST'])
+def withdraw_invitation(section_id, invitation_id):
+    """ The professor of a section withdraws a pending invitation to it """
+    return RosterController.withdraw_invitation(section_id, invitation_id)
+
 @app.route('/section/<int:section_id>/deadline', methods=['POST'])
 def save_section_deadline(section_id):
     """ The professor of a section changed the deadline of a material in the course page """
@@ -367,6 +379,11 @@ def enroll_section(section_id):
 
 # The problem page of a review asks for the same paths as the one of a problem, after its own
 REVIEW_URL = '/section/<int:section_id>/student/<int:user_id>'
+
+@app.route(f'{REVIEW_URL}/withdraw', methods=['POST'])
+def withdraw_student(section_id, user_id):
+    """ The professor of a section withdraws a student from it """
+    return RosterController.withdraw(section_id, user_id)
 
 @app.route(f'{REVIEW_URL}/deadline', methods=['POST'])
 def save_student_deadline(section_id, user_id):
@@ -515,7 +532,7 @@ def user():
     logged as what it does (a login, a failed login, the preferences) """
     if flask.request.method == 'GET':
         log_event('visit')
-    return UserForm.show_form(SsoProvider.listed(), ResumeController.tab)
+    return UserForm.show_form(SsoProvider.listed(), ResumeController.tab, accept_invitations)
 
 @app.route('/user/resume')
 def get_resume():

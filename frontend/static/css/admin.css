@@ -255,45 +255,6 @@
   & .provider[data-status="disabled"] .status {
     color: gray;
   }
-
-  /* File of users to import: the field of the file with its button, and below it its explanation,
-     with the links to the examples beside it when the window has space */
-  & .users_file {
-    display: grid;
-    gap: 0.5rem 1rem;
-
-    & p {
-      margin: 0;
-    }
-
-    & .file {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 0.5rem;
-    }
-
-    @container page (width >= 640px) {
-      grid-template-columns: 1fr auto;
-
-      & .file {
-        grid-column: 1 / -1;
-      }
-    }
-  }
-
-  /* Result of each row of the last import of users */
-  & .row[data-result="imported"] .result {
-    color: var(--success);
-  }
-
-  & .row[data-result="skipped"] .result {
-    color: var(--warning);
-  }
-
-  & .row[data-result="rejected"] .result {
-    color: var(--error-text);
-  }
 }
 
 /* Reports of the administrators: the backends checked when the frontend started, whose addresses

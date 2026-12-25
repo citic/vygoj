@@ -192,8 +192,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     a course in new sections (several numbers at once), each with an assessment scheme with the
     defaults (`default_weights()`), the page of a section for its professor
     (`templates/section.html`), with the progress of its students in the exercises, in the
-    concepts, and in the tasks of the other components of its scheme, in tabs, with two more
-    tabs: Settings, the form of the section, and Assessment, the form of its schemes
+    concepts, and in the tasks of the other components of its scheme, in tabs, with three more
+    tabs: Students (`section_roster.py`), Settings, the form of the section, and Assessment, the
+    form of its schemes
     (`apply_assessment()`, `POST /section/<id>/assessment`, logged as `assessment_apply`, with a
     warning of the other sections that use the changed schemes, rubrics, and scales), the scheme
     with a name that the URL shows read only (`?scheme=<id>`), which the section uses with
@@ -216,6 +217,19 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     them with it without the approval of the developer. `assistant_controller.py`
     (`AssistantController`) adds and removes them in the Settings tab of the page of the section
     (the `section_assistant` event), see "Assistants of a section" in `design/readme.adoc`.
+  - `class_list.py`: `read_class_list()`, the students of the list that a professor adds to a
+    section (#93), a file or a text, by the names of its columns (`COLUMNS`), also the class lists
+    of the University of Costa Rica, or only by its emails.
+  - `section_roster.py`: the Students tab of the page of a section
+    (`templates/section_students.html`): `SectionRoster`, its students and pending invitations,
+    `RosterChange`, which enrolls the students of a list who have an account and invites the others,
+    and `has_student_work()`, whether the code of the section is locked. `roster_controller.py`
+    (`RosterController`) adds, only with manual enrollment, and withdraws them (the
+    `section_student` event), see "Students of a section" in `design/readme.adoc`.
+  - `section_invitation.py`: `SectionInvitation` (`section_invitations` table), the emails that
+    will be enrolled in a section when their owners log in: `accept_invitations()`, which
+    `UserForm.log_in()` (given by `main.py`, since `users.py` cannot import it) and
+    `SsoController.callback()` call. Professors never create accounts: keep it so.
   - `section_calendar.py`: `SectionCalendar`, the calendar of a section, which turns the `start`
     and `finish` of the materials of its course (weeks, e.g. `4` or `4 wed`, or days, `time_unit`
     and `duration` of the course, #214) into dates (`material_dates()`, the half-open interval
@@ -576,7 +590,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   (`sso_providers` table, configured by administrators in `/admin/users`; client secrets are in
   `SSO_CLIENT_SECRETS` of `config.py`, never in the database), `UserIdentity` (`user_identities`:
   issuer and subject of the ID tokens of each user), `SsoController` (login and callback, which
-  finds, links, or creates the user), and `SsoAdminController` (provider forms).
+  finds, links, or creates the user, also the ones invited to a section if the provider does not
+  create users, and accepts their invitations), and `SsoAdminController` (provider forms).
+- `src/table_file.py`: `read_table_file()`, the text of a CSV or TSV file that a user sends,
+  bounded, shared by the import of users (`admin.py`) and the lists of students. Show the field of
+  such a file and what happened with each row with the `table_file` and `table_report` macros of
+  `macros.html`.
 - `src/admin.py`: `UserAdminController`, the users page of administrators (`/admin/users`): the
   disk that each user takes (`DISK_SIZE`, the stored sizes of their student repo and professor
   repos, sortable, and `DiskUsage`, its percent and color step from the limit of their role), edit

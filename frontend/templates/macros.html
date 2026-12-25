@@ -379,6 +379,52 @@
         </ul>
 {%- endmacro %}
 
+{#- The field of a file with a table, CSV or TSV, in a fieldset of the table_file class, which also
+    takes a file dropped on it (table-file.js), with its hint and the links to its examples, the
+    files of the given name in static/examples/. The caller gives the button that sends the form, if
+    it is beside the field #}
+{%- macro table_file(id, name, hint, example, required=false) %}
+              <p class="file">
+                <label for="{{ id }}">{{ _('File') }}</label>
+                <input type="file" id="{{ id }}" name="{{ name }}" accept=".csv,.tsv"{% if required %} required{% endif %} aria-describedby="{{ id }}_hint">
+{%- if caller %}
+                {{ caller() }}
+{%- endif %}
+              </p>
+              <p class="hint" id="{{ id }}_hint">{{ hint }}</p>
+              <p class="examples">
+                <a class="button outline action small" href="/examples/{{ example }}.csv" download>{{ _('CSV example') }}</a>
+                <a class="button outline action small" href="/examples/{{ example }}.tsv" download>{{ _('TSV example') }}</a>
+              </p>
+{%- endmacro %}
+
+{#- What happened with each row of a file or list that the user sent, in a fieldset that is always
+    expanded at first, so the result is never missed: the rows are (line, name, result, reason),
+    the header is the one of the names, and the results are {result: text} #}
+{%- macro table_report(rows, title, header, results) %}
+          <fieldset class="table_report" data-unkept>
+            {{ fieldset_legend(title) }}
+            <table class="data_table">
+              <thead>
+                <tr>
+                  <th scope="col">{{ _('Line') }}</th>
+                  <th scope="col">{{ header }}</th>
+                  <th scope="col">{{ _('Result') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%- for line, name, result, reason in rows %}
+                <tr class="row" data-result="{{ result }}">
+                  <th scope="row" class="line">{{ line }}</th>
+                  <td class="name">{{ name }}</td>
+                  <td class="result">{{ results[result] }}{% if reason %}: {{ reason }}{% endif %}</td>
+                </tr>
+{%- endfor %}
+              </tbody>
+            </table>
+          </fieldset>
+{%- endmacro %}
+
 {#- When a material opens or closes (ShownTime of courses/material_dates.py): a date in the time zone
     of the judge, which material-dates.js writes in the one of the browser, with the seconds left
     (data-seconds), or a week or day of the plan of the course. A compact date has its parts

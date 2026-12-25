@@ -205,12 +205,17 @@ def test_not_found_page(client):
     check_page(client, '/no/such/page', 404)
 
 def test_pages_after_actions(site):
-    """ Pages that show the result of an action: the form of a section with errors, and the
-    report of an import """
+    """ Pages that show the result of an action: the form of a section with errors, the students
+    added to a section, enrolled, invited, and rejected, and the report of an import """
     client = site['client']
     client.login(site['professor'])
     response = client.post('/course/CI0112/section/new', data={ 'number': '0' })
     assert response.status_code == 200
+    check_html(response)
+    section_id = support.add_section(app, number=7, manual_enroll=True)
+    response = client.post(f'/section/{section_id}/students', data={ 'emails':
+        'email\tname\ttype\nnew@example.com\tNew\tLate\nbad\tBad\t\n' })
+    assert response.status_code == 200 and 'Rejected' in response.text
     check_html(response)
     client.login(site['admin'])
     response = client.post('/admin/users/import', data={ 'users': (io.BytesIO(

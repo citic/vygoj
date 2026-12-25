@@ -21,6 +21,7 @@ from flask_babel import lazy_gettext
 
 from db import commit_unique, db, is_id
 from courses.assessment_scheme import AssessmentScheme
+from courses.class_list import MAX_TYPE_LENGTH
 from courses.repo_course import RepoCourse, now
 from courses.section_calendar import today
 from repos.professor_repo import ProfessorRepo
@@ -376,6 +377,10 @@ class Enrollment(db.Model):
         nullable=False)
     section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id', ondelete='CASCADE'),
         nullable=False, index=True)
+    # The type of enrollment in the class list of the professor, e.g. Inclusión, as the institution
+    # writes it, or empty. VygOJ only shows it (courses/class_list.py)
+    enrollment_type = db.Column(db.String(MAX_TYPE_LENGTH), nullable=False, default='',
+        server_default='')
     enrolled_at = db.Column(db.DateTime(timezone=True), nullable=False, default=now)
 
     @staticmethod
@@ -395,16 +400,18 @@ class Enrollment(db.Model):
         return section if section in overlapping else next(iter(overlapping), None)
 
     @staticmethod
-    def add(section: CourseSection, user_id: int) -> bool:
-        """ Enroll the user in the section. Return False if they may not (find_overlap()), also
-        because of another request meanwhile, e.g. a double click: the requests that enroll the same
-        user wait for each other, since the database does not check the periods of the sections """
+    def add(section: CourseSection, user_id: int, enrollment_type: str = '') -> bool:
+        """ Enroll the user in the section, and commit the changes of the session. Return False,
+        after a rollback, if they may not (find_overlap()), also because of another request
+        meanwhile, e.g. a double click: the requests that enroll the same user wait for each other,
+        since the database does not check the periods of the sections """
         db.session.execute(db.select(User.id).filter_by(id=user_id)
             .with_for_update(key_share=True))
         if Enrollment.find_overlap(section, user_id):
             db.session.rollback()
             return False
-        db.session.add(Enrollment(user_id=user_id, section_id=section.id))
+        db.session.add(Enrollment(user_id=user_id, section_id=section.id,
+            enrollment_type=enrollment_type))
         return commit_unique()
 
     @staticmethod

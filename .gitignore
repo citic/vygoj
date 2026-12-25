@@ -3,6 +3,7 @@
 *.pyd
 *.pyo
 *.tsv
+!frontend/static/examples/*.tsv
 **/config/config.py
 bin/
 build/

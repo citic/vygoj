@@ -43,47 +43,18 @@
         </details>
         <details id="import_users"{% if it.report %} open{% endif %}>
           <summary><h2>{{ _('Import users') }}</h2></summary>
-          {#- admin.js enables Import when a file is chosen or dropped on the fieldset #}
+          {#- table-file.js enables Import when a file is chosen or dropped on the fieldset #}
           <form method="post" action="{{ url_for('import_users') }}" enctype="multipart/form-data">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <fieldset class="users_file">
+            <fieldset class="users_file table_file">
               {{ macros.fieldset_legend(_('Users file')) }}
-              <p class="file">
-                <label for="users_file">{{ _('File') }}</label>
-                <input type="file" id="users_file" name="users" accept=".csv,.tsv" required aria-describedby="users_file_hint">
+{%- call macros.table_file('users_file', 'users', _('A CSV or TSV file in UTF-8 with a row per user and the columns username and email, and optionally fullname, password, role, status, language, and font. Choose it or drop it here.'), 'users', required=true) -%}
                 <button type="submit" class="button confirm small">{{ _('Import') }}</button>
-              </p>
-              <p class="hint" id="users_file_hint">{{ _('A CSV or TSV file in UTF-8 with a row per user and the columns username and email, and optionally fullname, password, role, status, language, and font. Choose it or drop it here.') }}</p>
-              <p class="examples">
-                <a class="button outline action small" href="/examples/users.csv" download>{{ _('CSV example') }}</a>
-                <a class="button outline action small" href="/examples/users.tsv" download>{{ _('TSV example') }}</a>
-              </p>
+{%- endcall %}
             </fieldset>
           </form>
 {%- if it.report %}
-          {%- set results = { 'imported': _('Imported'), 'skipped': _('Already exists'), 'rejected': _('Rejected') } %}
-          {#- Always expanded at first, so the result of an import is never missed #}
-          <fieldset class="report" data-unkept>
-            {{ macros.fieldset_legend(_('Import result')) }}
-            <table class="data_table">
-              <thead>
-                <tr>
-                  <th scope="col">{{ _('Line') }}</th>
-                  <th scope="col">{{ _('Username') }}</th>
-                  <th scope="col">{{ _('Result') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-{%-   for line, username, result, reason in it.report %}
-                <tr class="row" data-result="{{ result }}">
-                  <th scope="row" class="line">{{ line }}</th>
-                  <td class="username">{{ username }}</td>
-                  <td class="result">{{ results[result] }}{% if reason %}: {{ reason }}{% endif %}</td>
-                </tr>
-{%-   endfor %}
-              </tbody>
-            </table>
-          </fieldset>
+{{- macros.table_report(it.report, _('Import result'), _('Username'), { 'imported': _('Imported'), 'skipped': _('Already exists'), 'rejected': _('Rejected') }) }}
 {%- endif %}
         </details>
         <details id="user_list" open>

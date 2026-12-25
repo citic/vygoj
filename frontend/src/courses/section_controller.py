@@ -39,6 +39,7 @@ from courses.section_average import section_average
 from courses.section_calendar import form_calendar
 from courses.section_grade import default_weights
 from courses.section_progress import section_progress
+from courses.section_roster import SectionRoster, has_student_work
 from db import db
 from forms import choices
 from pages.page_changes import section_changes
@@ -366,7 +367,7 @@ class SectionController:
                     numbers=padded_numbers(numbers)), 'success')
                 SectionController.tell_drafts(repo_course)
                 return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
-        return SectionController.render(form, repo_course, None)
+        return new_section_page(form, repo_course)
 
     @staticmethod
     def show(section_id: int):
@@ -383,8 +384,8 @@ class SectionController:
         shown = SectionController.shown_scheme(section)
         if shown is not None and flask.request.method == 'GET':
             return SectionController.render(SectionController.section_form(section, sent=False),
-                section.course, section, assessment_form(section, User.logged_id(), sent=False,
-                shown=shown), tab='assessment')
+                section, assessment_form(section, User.logged_id(), sent=False, shown=shown),
+                tab='assessment')
         form = SectionController.section_form(section)
         if form.validate_on_submit():
             dates = (period_changes(section, form.start_date.data, form.end_date.data,
@@ -404,16 +405,16 @@ class SectionController:
                 flask.flash(gettext('Section %(number)s of %(name)s saved.',
                     number=section.padded_number(), name=section.course.name), 'success')
                 return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
-        return SectionController.render(form, section.course, section,
+        return SectionController.render(form, section,
             tab='settings' if form.is_submitted() else None)
 
     @staticmethod
     def section_form(section: CourseSection, sent: bool = True) -> SectionForm:
         """ Return the form of the section, with its values, or the ones of the request if it was
-        sent (not for the form of the assessment scheme), whose code is read only if the section
-        has students """
+        sent (not for the forms of the other tabs), whose code is read only if the section has
+        students, or work of the ones who were withdrawn """
         form = SectionForm(obj=section, **({} if sent else { 'formdata': None }))
-        form.edit_one(bool(CourseSection.student_counts([section])))
+        form.edit_one(has_student_work(section))
         return form
 
     @staticmethod
@@ -450,7 +451,7 @@ class SectionController:
                 return flask.redirect(flask.url_for('get_section', section_id=section.id,
                     _anchor='assessment'))
         return SectionController.render(SectionController.section_form(section, sent=False),
-            section.course, section, form, tab='assessment')
+            section, form, tab='assessment')
 
     @staticmethod
     def use_scheme(section_id: int):
@@ -722,29 +723,25 @@ class SectionController:
             return False
 
     @staticmethod
-    def render(form: SectionForm, repo_course: RepoCourse, section: CourseSection | None,
-            assessment: AssessmentForm = None, tab: str = None):
-        """ Show the form of a new section (section is None), or the page of the given one: the
-        progress of its students in its exercises, in its concepts, and in its other tasks, the
-        form of the section (Settings), and the form of its assessment schemes (Assessment, the
-        given one, or else a new one), each one in a tab. The given tab (settings or assessment)
-        is selected after the professor sent its form, e.g. with errors. The form has the password
-        of the section, whatever the tab, so the browser does not store the page """
-        if section is None:
-            title = gettext('Offer %(name)s in a new section', name=repo_course.name)
-        else:
-            title = gettext('Section %(number)s of %(name)s', number=section.padded_number(),
-                name=repo_course.name)
-            assessment = assessment or assessment_form(section, User.logged_id(), sent=False)
-        course = CourseController.load_course(repo_course, section) if section else None
-        sections = course_sections(repo_course.id) if section else []
+    def render(form: SectionForm, section: CourseSection, assessment: AssessmentForm = None,
+            tab: str = None, roster: SectionRoster = None):
+        """ Show the page of the section: the progress of its students in its exercises, in its
+        concepts, and in its other tasks, the students themselves (Students, the given roster, or
+        else a new one), the form of the section (Settings), and the form of its assessment schemes
+        (Assessment, the given one, or else a new one), each one in a tab. The given tab (students,
+        settings, or assessment) is selected after the professor sent its form, e.g. with errors.
+        The form has the password of the section, whatever the tab, so the browser does not store
+        the page """
+        repo_course = section.course
+        assessment = assessment or assessment_form(section, User.logged_id(), sent=False)
+        course = CourseController.load_course(repo_course, section)
+        sections = course_sections(repo_course.id)
         return flask.render_template('section.html', it={
-            'title': title,
-            'user': flask.session.get('user'),
-            'form': form,
-            'course': repo_course,
+            **form_values(form, repo_course),
+            'title': gettext('Section %(number)s of %(name)s', number=section.padded_number(),
+                name=repo_course.name),
             'section': section,
-            'section_code': section_code(section) if section else None,
+            'section_code': section_code(section),
             # The version of the course of the section for the header of its page, None if it
             # cannot be loaded, with the average of the grades of its students
             'header_course': course,
@@ -753,25 +750,44 @@ class SectionController:
             # open
             'sections': sections,
             'section_labels': section_labels(sections),
-            # Weeks of each duration, and the days without lessons of each institution, so
-            # section.js estimates the end and archive dates
-            'weeks': DURATION_WEEKS,
-            'calendar': form_calendar(MIN_YEAR, MAX_YEAR),
             # The tables of the exercises and the concepts of the version of the course of the
             # section with the grades of its students (section_progress.py), None if that version
             # cannot be loaded
-            'progress': section_progress(section) if section else None,
+            'progress': section_progress(section),
+            # The enrolled and invited students, in its Students tab (roster_controller.py)
+            'roster': roster or SectionRoster(section),
             # The form of the schemes of the section, in its Assessment tab, its schemes as the page
             # shows them, and the schemes with a name that it may use instead
             'assessment': assessment,
-            'scheme_fieldsets': SchemeFieldsets(assessment) if section else None,
-            'scheme_choices': choosable_roots(section, User.logged_id()) if section else [],
-            'scheme_choice': SchemeChoiceForm(formdata=None) if section else None,
+            'scheme_fieldsets': SchemeFieldsets(assessment),
+            'scheme_choices': choosable_roots(section, User.logged_id()),
+            'scheme_choice': SchemeChoiceForm(formdata=None),
             # Its assistants, in its Settings tab (assistant_controller.py)
-            'assistants': SectionAssistant.of_section(section.id) if section else [],
-            # The tab of the page of a section that the server selects: the one of the form that
-            # was sent, or else Exercises. The script of the page selects the one of the URL
-            # instead, e.g. #settings from the Edit icon of the home page
+            'assistants': SectionAssistant.of_section(section.id),
+            # The tab that the server selects: the one of the form that was sent, or else
+            # Exercises. The script of the page selects the one of the URL instead, e.g. #settings
+            # from the Edit icon of the home page
             'selected_tab': tab or 'exercises',
-            'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
         }), 200, NO_STORE
+
+def new_section_page(form: SectionForm, repo_course: RepoCourse):
+    """ Show the form of a new section of the course. It has the password that the professor wrote,
+    if it comes back with errors, so the browser does not store the page """
+    return flask.render_template('section.html', it={
+        **form_values(form, repo_course),
+        'title': gettext('Offer %(name)s in a new section', name=repo_course.name),
+        'section': None,
+    }), 200, NO_STORE
+
+def form_values(form: SectionForm, repo_course: RepoCourse) -> dict:
+    """ Return the values of the pages with the form of a section, new or not """
+    return {
+        'user': flask.session.get('user'),
+        'form': form,
+        'course': repo_course,
+        # Weeks of each duration, and the days without lessons of each institution, so section.js
+        # estimates the end and archive dates
+        'weeks': DURATION_WEEKS,
+        'calendar': form_calendar(MIN_YEAR, MAX_YEAR),
+        'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
+    }

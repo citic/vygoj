@@ -2,6 +2,7 @@
 import datetime
 import hashlib
 import os
+import re
 import urllib.parse
 
 import flask
@@ -100,6 +101,10 @@ def font_url(font: str) -> str | None:
 
 # Longest username, the size of its column. Emails of single sign-on users are usernames too
 MAX_USERNAME_LENGTH = 128
+# Longest full name, the size of its column
+MAX_FULLNAME_LENGTH = 128
+# Emails need a local part and a domain, without spaces
+EMAIL_PATTERN = r'[^@\s]+@[^@\s]+\.[^@\s]+$'
 
 # Roles of the users and their names in the interface, from the lowest to the highest. A user has
 # one or more, e.g. a director who is also an administrator and a student of a course. Directors
@@ -122,6 +127,14 @@ def sorted_roles(roles) -> list:
     """ Return the known roles among the given ones, from the lowest to the highest (ROLES) """
     return [role for role in ROLES if role in roles]
 
+def title_name(name: str) -> str:
+    """ Return the full name in title case if it is written entirely in uppercase or in lowercase,
+    as some institutions do (ALVARO DE LA OSSA). Names in mixed case are kept, since they were
+    probably written by hand. title() also capitalizes after hyphens and apostrophes (María-José
+    O'Neil). Some systems leave the letters that are not of English in lowercase (ACUñA) """
+    is_upper = name.isupper() or re.search('[A-Z]', name) and not re.search('[a-z]', name)
+    return name.title() if is_upper or name.islower() else name
+
 # States of a user: suspended users cannot log in, but their data is kept until they are active
 USER_STATUSES = {
     'active': lazy_gettext('Active'),
@@ -143,7 +156,7 @@ class User(db.Model):
     # Email must be valid, and a number sent to it is second authentication method
     email = db.Column(db.String(128), unique=True)
     # Full name including last name(s)
-    fullname = db.Column(db.String(128), nullable=False)
+    fullname = db.Column(db.String(MAX_FULLNAME_LENGTH), nullable=False)
     # Roles: keys of ROLES, from the lowest to the highest (sorted_roles())
     roles = db.Column(db.ARRAY(db.String(16)), nullable=False, default=lambda: ['student'])
     # One of USER_STATUSES. Administrators suspend and activate users in /admin/users
@@ -525,11 +538,13 @@ class UserForm(flask_wtf.FlaskForm):
         name='action')
 
     @staticmethod
-    def show_form(providers: list = (), resume_tab=dict):
+    def show_form(providers: list, resume_tab, accept_invitations):
         """ Show the login or preferences form to the user. The login form offers the given
         single sign-on providers too, and the page of the preferences has a tab with the résumé of
-        the user, whose data the given function returns (ResumeController.tab(), whose module
-        imports this one) """
+        the user, whose data the given function returns (ResumeController.tab()). A login enrolls
+        the user in the sections where they are invited with the other function
+        (accept_invitations() of courses/section_invitation.py). The modules of both import this
+        one """
         user = flask.session.get('user')
         # Page to go after logging in, e.g. the problem where the student wanted to run code. The
         # login form has no action, so it posts to this URL and keeps the next parameter
@@ -553,7 +568,7 @@ class UserForm(flask_wtf.FlaskForm):
                 return log_out()
             # If user was logged in, update preferences, otherwise try to log in
             if not user:
-                return UserForm.log_in(form, next_url)
+                return UserForm.log_in(form, next_url, accept_invitations)
             # Invalid preferences show the form again with their errors
             if UserForm.update_preferences(form, user):
                 return flask.redirect(flask.url_for('user'))
@@ -707,8 +722,9 @@ class UserForm(flask_wtf.FlaskForm):
             form.new_password.errors.append(gettext('The new password is too short'))
 
     @staticmethod
-    def log_in(form: 'UserForm', next_url: str):
-        """ Log in the user typed in the form if the password matches, and go to next_url """
+    def log_in(form: 'UserForm', next_url: str, accept_invitations):
+        """ Log in the user typed in the form if the password matches, accept the invitations of
+        their professors with the given function, and go to next_url """
         name = form.email.data
         address = (flask.request.remote_addr or '')[:64]
         # Do not even check the password while blocked, so guessing gives no information
@@ -733,7 +749,9 @@ class UserForm(flask_wtf.FlaskForm):
             log_event('login_failed', { 'reason': 'suspended' }, user=name, role=db_user.roles)
             flask.flash(suspended_message(), 'error')
             return flask.redirect(flask.url_for('user', next=next_url))
-        return start_session(db_user, next_url)
+        response = start_session(db_user, next_url)
+        accept_invitations(db_user)
+        return response
 
 def start_session(db_user: User, next_url: str | None, provider: str = None):
     """ Log in the given user, authenticated by password or by the single sign-on provider of

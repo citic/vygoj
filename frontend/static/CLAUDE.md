@@ -88,9 +88,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   editable copy after them;
   `form-tables.js`, the helpers of the tables of both (renaming the fields, the options of the
   selects, and the sums of the weights, `showSum()`, whose last field is invalid while they are not
-  100, after the own error of each field); `section-page.js`, its tabs (Exercises, Concepts,
-  Others, Settings, and Assessment, chosen by the fragment of the URL, which the links to the other
-  sections keep), and `progress-table.js` (`ProgressTable`), the table of the
+  100, after the own error of each field); `student-list.js`, the Students tab
+  (`section_students.html`), its form that adds students and the filter of their table;
+  `section-page.js`, its tabs (Exercises, Concepts, Others, Students, Settings, and Assessment,
+  chosen by the fragment of the URL, which the links to the other sections keep), and `progress-table.js` (`ProgressTable`), the table of the
   progress of its students in the exercises, in the concepts, or in the tasks of the components of
   tasks of its scheme (`KINDS`, by the `data-kind` of the
   table), which the professor transposes, resizes, and filters, and which scrolls sideways in its
@@ -159,6 +160,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`showTarget()`).
   It is the Concepts tab of the course page, and the base of the table of the professor
   (`section/student-concepts.js`) (see "Assessment of concepts" in `design/readme.adoc`).
+- `js/table-file.js`: `setupTableFile()`, the field of a CSV or TSV file (`table_file` of
+  `macros.html`): its fieldset takes a dropped file, and its button is enabled when there is one.
 - `js/admin/`: `admin.js`, the confirmations of the pages of administrators, and
   `institution-calendar.js`, the rows of the breaks of the calendar of an institution.
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
@@ -268,13 +271,13 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   links or buttons inside it); `site.css` draws the triangle of the site before the title. The
   course contents use the same triangle (`--arrow-expanded`, `--arrow-collapsed`).
 - `img/`, `icon/`: images and SVG icons. `json/`: static data. `examples/`: files that users
-  download as examples (the users to import in `/admin/users`). Icons of the interface are glyphs
-  of the Material Symbols font (`<span class="material-symbols-outlined">person</span>`), which
-  `base.html` loads in every page with one subset of the icons that the site uses: two subsets in
-  a page would hide the icons of each other, so pages do not load their own. Add new icons to
-  its `icon_names`, in alphabetical order. The user link of the header shows the full name of
-  the user (or their username), and their photo or the icon of their highest role (`data-role`),
-  with its color.
+  download as examples (the users to import in `/admin/users`, and the students of a section). Icons
+  of the interface are glyphs of the Material Symbols font (`<span
+  class="material-symbols-outlined">person</span>`), which `base.html` loads in every page with one
+  subset of the icons that the site uses: two subsets in a page would hide the icons of each other,
+  so pages do not load their own. Add new icons to its `icon_names`, in alphabetical order. The user
+  link of the header shows the full name of the user (or their username), and their photo or the
+  icon of their highest role (`data-role`), with its color.
 - `initial/`: default code of each language (`solution.c`, `Solution.java`...). The server reads
   it (`ProblemLoader.default_code()`) and sends it in the `initial_code_for` of problems without
   initial code for an enabled language. `initial_code_for` has the files of each language,

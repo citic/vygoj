@@ -171,9 +171,10 @@ class SectionFormManager {
       }
     };
     cancel.addEventListener('click', askToLeave);
-    // The forms of the assistants, below this one, load the page again, which loses its changes.
-    // The ones that remove an assistant ask that too, once
-    document.querySelectorAll('.assistants form').forEach((form) => {
+    // The forms of the assistants, below this one, and of the Students tab load the page again,
+    // which loses its changes. The ones that remove an assistant or a student ask that too, once
+    const forms = ':is(.assistants, .section_students) form[method="post"]';
+    document.querySelectorAll(forms).forEach((form) => {
       form.addEventListener('submit', (event) => {
         askToLeave(event);
         const question = form.dataset.confirm;

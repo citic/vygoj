@@ -21,9 +21,10 @@ from joserfc.errors import JoseError
 
 from db import db
 from activity_log import log_event
+from courses.section_invitation import SectionInvitation, accept_invitations
 from forms import choices
-from users import (MAX_USERNAME_LENGTH, User, require_admin, safe_next_url, start_session,
-    suspended_message)
+from users import (MAX_FULLNAME_LENGTH, MAX_USERNAME_LENGTH, User, require_admin, safe_next_url,
+    start_session, suspended_message, title_name)
 
 # Aliases of providers name them in URLs (/login/sso/ucr) and in SSO_CLIENT_SECRETS
 ALIAS_PATTERN = re.compile(r'[a-z0-9][a-z0-9-]{0,31}')
@@ -245,7 +246,9 @@ class SsoController:
                 'Could not log in with %(provider)s. Try again later.', provider=provider.name))
         if db_user.status != 'active':
             return SsoController.fail(provider, 'suspended', suspended_message())
-        return start_session(db_user, next_url, provider.alias)
+        response = start_session(db_user, next_url, provider.alias)
+        accept_invitations(db_user, SsoController.current_email(provider, claims))
+        return response
 
     @staticmethod
     def fail(provider: SsoProvider, reason: str, message: str):
@@ -258,7 +261,8 @@ class SsoController:
     def find_user(provider: SsoProvider, claims: dict) -> User:
         """ Return the user of the given claims of the ID token: the one linked to its identity,
         or else the one with its email, which is linked, or else a new one if the provider allows
-        it. Raise SsoLoginError if the user cannot log in """
+        it or a professor invited that email to a section. Raise SsoLoginError if the user cannot
+        log in """
         issuer, subject = claims.get('iss'), claims.get('sub')
         if not (isinstance(issuer, str) and 0 < len(issuer) <= 512
                 and isinstance(subject, str) and 0 < len(subject) <= 256):
@@ -275,7 +279,9 @@ class SsoController:
             # Administrators can do everything, an account of a provider must not take theirs
             raise SsoLoginError(gettext('Administrators log in with their password.'),
                 'administrator')
-        if not db_user and not provider.allow_new_users:
+        # The provider verified that the user is the owner of the email that the professor wrote
+        invited = not db_user and bool(SectionInvitation.pending_to([email]))
+        if not db_user and not provider.allow_new_users and not invited:
             raise SsoLoginError(gettext('Your account of %(provider)s is not registered in '
                 'VygOJ. Ask your professor.', provider=provider.name), 'not registered')
         created = not db_user
@@ -293,8 +299,9 @@ class SsoController:
             raise SsoLoginError(gettext('Could not log in with %(provider)s. Try again.',
                 provider=provider.name), 'concurrent login') from error
         if created:
-            log_event('user_create', { 'source': 'sso', 'provider': provider.alias },
-                user=db_user.username, role=db_user.roles)
+            log_event('user_create', { 'source': 'sso', 'provider': provider.alias,
+                **({ 'invited': True } if invited else {}) }, user=db_user.username,
+                role=db_user.roles)
         return db_user
 
     @staticmethod
@@ -312,20 +319,23 @@ class SsoController:
                 provider=provider.name), 'email not verified')
         return email
 
+    @staticmethod
+    def current_email(provider: SsoProvider, claims: dict) -> str | None:
+        """ Return the verified email of the given claims, which may be newer than the one of the
+        account linked to their identity, or None if they have none """
+        try:
+            return SsoController.verified_email(provider, claims)
+        except SsoLoginError:
+            return None
+
 def full_name(claims: dict, email: str) -> str:
-    """ Return the full name of the given claims, or the email if they have none. Names written
-    entirely in uppercase or lowercase are converted to title case """
+    """ Return the full name of the given claims, or the email if they have none. Some providers
+    send names in uppercase, which title_name() converts to title case """
     name = claims.get('name')
     if not isinstance(name, str) or not name.strip():
         parts = [claims.get('given_name'), claims.get('family_name')]
         name = ' '.join(part for part in parts if isinstance(part, str))
-    name = name.strip()[:128]
-    # Some providers send names in uppercase (ALVARO DE LA OSSA). Names in mixed case are kept,
-    # since they were probably written by hand. title() also capitalizes after hyphens and
-    # apostrophes (María-José O'Neil)
-    if name.isupper() or name.islower():
-        name = name.title()
-    return name or email
+    return title_name(name.strip()[:MAX_FULLNAME_LENGTH]) or email
 
 # Administration ----------------------------------------------------------------------------------
 

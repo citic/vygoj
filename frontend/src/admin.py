@@ -29,24 +29,20 @@ from repos.git_repo import user_folder
 from repos.professor_repo import ProfessorRepo
 from resumes.resume import Resume
 from sso import STATUSES, SsoProvider, UserIdentity
+from table_file import DELIMITERS, read_table_file
 from units.academic_unit import HEAD_ROLE, AcademicUnit, is_head, lock_units
-from users import (FONTS, LANGUAGES, MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, ROLES,
-    USER_STATUSES, User, require_admin, sorted_roles)
+from users import (EMAIL_PATTERN, FONTS, LANGUAGES, MAX_FULLNAME_LENGTH, MAX_PASSWORD_LENGTH,
+    MAX_USERNAME_LENGTH, ROLES, USER_STATUSES, User, require_admin, sorted_roles)
 
-# Emails are optional. When given, they need a local part and a domain, without spaces
-EMAIL_PATTERN = r'[^@\s]+@[^@\s]+\.[^@\s]+$'
-
-# Largest file of users that administrators may import, in bytes, and most users in it. Hashing a
-# password takes about 70 ms, so a file is imported long before the 30 seconds that gunicorn
-# gives to a request
-MAX_IMPORT_SIZE = 2**20
+# Most users in the file that administrators import. Hashing a password takes about 70 ms, so a file
+# is imported long before the 30 seconds that gunicorn gives to a request
 MAX_IMPORT_ROWS = 200
 # Columns that a file of users may have, with the values that each one accepts, or the size of its
 # column for texts. username and email are required. A file cannot make administrators, whose
 # passwords must not be easy to guess (manage.py admin): they are named in the form of a user, nor
 # directors, who head an academic unit (units/academic_unit.py)
 IMPORT_COLUMNS = {
-    'username': MAX_USERNAME_LENGTH, 'email': 128, 'fullname': 128,
+    'username': MAX_USERNAME_LENGTH, 'email': 128, 'fullname': MAX_FULLNAME_LENGTH,
     'password': MAX_PASSWORD_LENGTH,
     'role': { role for role in ROLES if role not in ('admin', HEAD_ROLE) },
     'status': USER_STATUSES, 'language': LANGUAGES, 'font': FONTS,
@@ -176,16 +172,10 @@ class UserAdminController:
         users with what happened to each row: imported, rejected with its reason, or skipped
         because the user exists. The file is untrusted: each value is checked """
         require_admin()
-        file = flask.request.files.get('users')
         try:
-            # A larger file is not read whole, so it cannot fill the memory of the server
-            data = file.read(MAX_IMPORT_SIZE + 1) if file else b''
-            if not data or len(data) > MAX_IMPORT_SIZE:
-                raise ValueError
-            text = data.decode('utf-8-sig')
-            # The separator of the names of the columns: commas, tabs, or the semicolons of the CSV
-            # files of spreadsheets in Spanish
-            dialect = csv.Sniffer().sniff(text.partition('\n')[0], ',;\t')
+            text = read_table_file(flask.request.files.get('users'))
+            # The separator of the names of the columns
+            dialect = csv.Sniffer().sniff(text.partition('\n')[0], DELIMITERS)
             rows = csv.DictReader(io.StringIO(text), delimiter=dialect.delimiter,
                 skipinitialspace=True)
             columns = set(rows.fieldnames or [])
@@ -199,7 +189,7 @@ class UserAdminController:
             flask.flash(gettext('Another request added some of these users at the same time. '
                 'Import the file again to see what happened to each row.'), 'error')
             return UserAdminController.get_users()
-        except (UnicodeDecodeError, ValueError, csv.Error):
+        except (ValueError, csv.Error):
             flask.flash(gettext('The file must be a CSV or TSV file in UTF-8 of up to 1 MiB and '
                 '%(rows)d users, with the columns username and email, and optionally %(columns)s.',
                 rows=MAX_IMPORT_ROWS, columns=', '.join(list(IMPORT_COLUMNS)[2:])), 'error')

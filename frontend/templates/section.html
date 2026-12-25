@@ -21,7 +21,7 @@
 {#- The form of a new section, or of the one of the page, in its Settings tab #}
 {%- macro section_form() %}
 {%- if it.form.locked %}
-        <p class="locked_note">{{ _('The section has students, so its year, term, campus code, and number cannot change: they make its code, which names the folders of their solutions.') }}</p>
+        <p class="locked_note">{{ _('The section has or had students, so its year, term, campus code, and number cannot change: they make its code, which names the folders of their solutions.') }}</p>
 {%- endif %}
         {#- section.js enables the button of the form when its required fields are filled, writes
             the weeks of each duration (data-weeks), pads the section numbers and the campus code
@@ -76,7 +76,7 @@
             <small class="field_error">{{ error }}</small>
 {%- endfor %}
             <p class="check">{{ it.form.manual_enroll() }} {{ it.form.manual_enroll.label }}</p>
-            <small class="hint">{{ _('The professor will provide the emails of the students later, in a form or a CSV or TSV file.') }}</small>
+            <small class="hint">{{ _('You add the students in the Students tab of the section, with their emails or with a CSV or TSV file.') }}</small>
 {%- for error in it.form.manual_enroll.errors %}
             <small class="field_error">{{ error }}</small>
 {%- endfor %}
@@ -166,8 +166,9 @@
 {%- if it.section %}
       {#- The page of a section for its professor: the progress of its students in its exercises,
           in its concepts (only in a course with concepts), and in the tasks of the other
-          components of its assessment scheme (only when it has some), the form of the section
-          (Settings), and the form of its assessment schemes (Assessment,
+          components of its assessment scheme (only when it has some), the students themselves, whom
+          the professor adds and withdraws (Students, section_students.html), the form of the
+          section (Settings), and the form of its assessment schemes (Assessment,
           section_assessment.html), each one in a tab. The server selects Exercises, or the tab
           of a form after it was sent, and section-page.js the one of the URL, e.g.
           /section/5#settings from the Edit icon of the home page, #assessment, or #concepts and
@@ -199,6 +200,7 @@
 {%- if it.progress and it.progress.others %}
             <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="false">{{ _('Others') }}</button>
 {%- endif %}
+            <button type="button" id="students_tab" role="tab" aria-controls="students" aria-selected="{{ 'true' if it.selected_tab == 'students' else 'false' }}">{{ _('Students') }}</button>
             <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'true' if it.selected_tab == 'settings' else 'false' }}">{{ _('Settings') }}</button>
             <button type="button" id="assessment_tab" role="tab" aria-controls="assessment" aria-selected="{{ 'true' if it.selected_tab == 'assessment' else 'false' }}">{{ _('Assessment') }}</button>
           </div>
@@ -215,6 +217,9 @@
 {{- progress_panel('others', _('Scores of the students in the assessment tasks of the section'), _('Filter, e.g. student:ana or task:3.2')) }}
           </section>
 {%- endif %}
+          <section id="students" class="section_students" role="tabpanel" aria-labelledby="students_tab"{% if it.selected_tab != 'students' %} hidden{% endif %}>
+{% include 'section_students.html' %}
+          </section>
           <section id="settings" class="section_form" role="tabpanel" aria-labelledby="settings_tab"{% if it.selected_tab != 'settings' %} hidden{% endif %}>
 {{- section_form() }}
 {{- assistant_list() }}
@@ -239,5 +244,6 @@
 {%- if it.section %}
     <script src="/js/section/section-page.js" type="module" async></script>
     <script src="/js/section/assessment.js" type="module" async></script>
+    <script src="/js/section/student-list.js" type="module" async></script>
 {%- endif %}
 {%- endblock %}

@@ -261,6 +261,10 @@ msgid "%(name)s is an assistant of the section."
 msgstr "%(name)s es asistente del grupo."
 
 #, python-format
+msgid "%(name)s is not a student of the section anymore."
+msgstr "%(name)s ya no es estudiante del grupo."
+
+#, python-format
 msgid "%(name)s is not an assistant of the section anymore."
 msgstr "%(name)s ya no es asistente del grupo."
 
@@ -573,6 +577,9 @@ msgstr "Agregar institución"
 msgid "Add repository"
 msgstr "Agregar repositorio"
 
+msgid "Add students"
+msgstr "Agregar estudiantes"
+
 msgid ""
 "Add this public key to the origin of your student repository in your Git "
 "host with write access (e.g. a deploy key in GitHub)."
@@ -610,6 +617,9 @@ msgstr "Alias"
 
 msgid "Already exists"
 msgstr "Ya existe"
+
+msgid "Already in the section"
+msgstr "Ya está en el grupo"
 
 msgid ""
 "An administrator hid your public résumé, so the link does not work. Write"
@@ -1151,6 +1161,9 @@ msgstr "Modo oscuro"
 msgid "Date"
 msgstr "Fecha"
 
+msgid "Date of enrollment, or of the invitation of a pending student"
+msgstr "Fecha de matrícula, o de la invitación si está pendiente"
+
 msgid "Date of the deadline"
 msgstr "Día de la fecha límite"
 
@@ -1435,6 +1448,9 @@ msgstr "Matricular"
 msgid "Enroll in section %(number)s"
 msgstr "Matricularse en el grupo %(number)s"
 
+msgid "Enrolled"
+msgstr "Matriculado"
+
 msgid "Enrollment"
 msgstr "Inscripción"
 
@@ -1503,6 +1519,9 @@ msgstr ""
 
 msgid "Filter"
 msgstr "Filtrar"
+
+msgid "Filter, e.g. ana or pending"
+msgstr "Filtrar, p. ej. ana o pendiente"
 
 msgid "Filter, e.g. loop"
 msgstr "Filtrar, p. ej. ciclo"
@@ -1811,6 +1830,9 @@ msgstr "Intensivo o corto"
 
 msgid "Invalid user or password"
 msgstr "Usuario o contraseña inválidos"
+
+msgid "Invited"
+msgstr "Invitado"
 
 msgid ""
 "It does not count for the required test cases: it has no expected output "
@@ -2390,6 +2412,15 @@ msgstr ""
 msgid "Options"
 msgstr "Opciones"
 
+msgid ""
+"Or write the emails, or paste the cells of a spreadsheet, with the names "
+"of their columns. The students without an account are invited: they are "
+"enrolled when they log in for the first time."
+msgstr ""
+"O escriba los correos, o pegue las celdas de una hoja de cálculo, con los"
+" nombres de sus columnas. Los estudiantes sin cuenta quedan invitados: se"
+" matriculan cuando ingresan por primera vez."
+
 msgid "Organization"
 msgstr "Organización"
 
@@ -2456,6 +2487,9 @@ msgstr "Pegar"
 
 msgid "Peer-reviewed publications"
 msgstr "Publicaciones arbitradas"
+
+msgid "Pending"
+msgstr "Pendiente"
 
 msgid "Period"
 msgstr "Periodo"
@@ -3441,6 +3475,15 @@ msgstr ""
 " cuyos estudiantes deben estar de acuerdo con ellos también: "
 "%(sections)s."
 
+msgid ""
+"The class list of your institution, saved as CSV or TSV: only the columns"
+" with the email, the name, the type of enrollment, and the section number"
+" are read, and the empty rows are ignored. Choose it or drop it here."
+msgstr ""
+"La lista de clase de su institución, guardada como CSV o TSV: solo se "
+"leen las columnas con el correo, el nombre, el tipo de matrícula y el "
+"número de grupo, y se ignoran las filas vacías. Elíjala o suéltela aquí."
+
 #, python-format
 msgid ""
 "The component %(name)s has grades in %(section)s: its scheme must stay in"
@@ -3990,6 +4033,10 @@ msgid "The input and the arguments are too long: at most %(size)s each"
 msgstr "La entrada y los argumentos son muy largos: a lo sumo %(size)s cada uno"
 
 #, python-format
+msgid "The invitation of %(email)s was withdrawn."
+msgstr "Se retiró la invitación de %(email)s."
+
+#, python-format
 msgid ""
 "The judge is busy running the solutions of other users. Try again in "
 "%(num)d second."
@@ -4039,6 +4086,18 @@ msgstr ""
 " valor es del valor del nivel máximo; en una continua, el valor de un "
 "nivel es su mínimo, desde 0, y usted escoge el nivel de cada calificación"
 " y escribe un valor en su rango."
+
+msgid "The list has no students: choose a file, or write their emails."
+msgstr "La lista no tiene estudiantes: elija un archivo o escriba sus correos."
+
+#, python-format
+msgid ""
+"The list must be a CSV or TSV file of up to 1 MiB, or a text, with up to "
+"%(count)d students. Save the workbooks of a spreadsheet as CSV."
+msgstr ""
+"La lista debe ser un archivo CSV o TSV de hasta 1 MiB, o un texto, con un"
+" máximo de %(count)d estudiantes. Guarde como CSV los libros de una hoja "
+"de cálculo."
 
 msgid ""
 "The longest of the duration is suggested; change it if your institution "
@@ -4117,13 +4176,6 @@ msgid "The problem has more than %(count)s test cases, so nobody can run it"
 msgstr ""
 "El problema tiene más de %(count)s casos de prueba, así que nadie puede "
 "ejecutarlo"
-
-msgid ""
-"The professor will provide the emails of the students later, in a form or"
-" a CSV or TSV file."
-msgstr ""
-"El docente proveerá luego los correos de sus estudiantes, en un "
-"formulario o con un archivo CSV o TSV."
 
 msgid "The public link does not work anymore."
 msgstr "El enlace público ya no funciona."
@@ -4410,13 +4462,13 @@ msgid "The section has no students yet."
 msgstr "El grupo aún no tiene estudiantes."
 
 msgid ""
-"The section has students, so its year, term, campus code, and number "
-"cannot change: they make its code, which names the folders of their "
-"solutions."
+"The section has or had students, so its year, term, campus code, and "
+"number cannot change: they make its code, which names the folders of "
+"their solutions."
 msgstr ""
-"El grupo tiene estudiantes, así que su año, ciclo, código de recinto y "
-"número no pueden cambiar: forman su código, que nombra las carpetas de "
-"sus soluciones."
+"El grupo tiene o tuvo estudiantes, por lo que su año, ciclo, código de "
+"recinto y número no se pueden cambiar: forman su código, que da nombre a "
+"las carpetas de sus soluciones."
 
 msgid "The section shows an earlier version of the course."
 msgstr "El grupo muestra una versión anterior del curso."
@@ -4725,6 +4777,13 @@ msgstr "Hora de la fecha límite"
 msgid "Title"
 msgstr "Título"
 
+msgid ""
+"To add students yourself, check “Manual enrollment by the professor” in "
+"the settings of the section."
+msgstr ""
+"Para agregar estudiantes usted mismo, marque «Inscripción manual por el "
+"docente» en la configuración del grupo."
+
 msgid "Too many failed attempts. Try again later."
 msgstr "Demasiados intentos fallidos. Intente más tarde."
 
@@ -4760,6 +4819,9 @@ msgstr "Bimestral"
 #, python-format
 msgid "Type a value in %(range)s, or choose its level."
 msgstr "Escriba un valor en %(range)s, o escoja su nivel."
+
+msgid "Type of enrollment"
+msgstr "Tipo de matrícula"
 
 #, python-format
 msgid "Type one of these values: %(values)s."
@@ -4996,6 +5058,27 @@ msgstr "Ancho del progreso"
 msgid "With extended deadlines"
 msgstr "Con prórrogas"
 
+msgid "Withdraw"
+msgstr "Retirar"
+
+#, python-format
+msgid "Withdraw %(name)s"
+msgstr "Retirar a %(name)s"
+
+#, python-format
+msgid ""
+"Withdraw %(name)s from the section? They will not see the course anymore."
+" Their grades and solutions are kept, and they get them back if they "
+"enroll in the section again."
+msgstr ""
+"¿Retirar a %(name)s del grupo? Ya no verá el curso. Sus notas y "
+"soluciones se conservan, y las recupera si se matricula de nuevo en el "
+"grupo."
+
+#, python-format
+msgid "Withdraw the invitation of %(email)s?"
+msgstr "¿Retirar la invitación de %(email)s?"
+
 msgid "Word wrap"
 msgstr "Ajuste de línea"
 
@@ -5129,6 +5212,13 @@ msgstr "Año"
 msgid "Yes"
 msgstr "Sí"
 
+msgid ""
+"You add the students in the Students tab of the section, with their "
+"emails or with a CSV or TSV file."
+msgstr ""
+"Usted agrega a los estudiantes en la pestaña Estudiantes del grupo, con "
+"sus correos o con un archivo CSV o TSV."
+
 #, python-format
 msgid "You are enrolled in %(name)s already."
 msgstr "Ya está matriculado en %(name)s."
@@ -5209,6 +5299,10 @@ msgstr "Su foto: arrástrela, o muévala con las flechas del teclado"
 
 msgid "Your previous run has not finished yet. Wait for its result."
 msgstr "Su ejecución anterior aún no ha terminado. Espere su resultado."
+
+#, python-format
+msgid "Your professor enrolled you in %(name)s, section %(number)s."
+msgstr "Su docente le matriculó en %(name)s, grupo %(number)s."
 
 msgid "Your résumé is empty."
 msgstr "Su currículo está vacío."
@@ -5485,6 +5579,9 @@ msgstr "p. ej. rol:docente"
 msgid "e.g. the name of a university, faculty, school, or department"
 msgstr "p. ej. el nombre de una universidad, facultad, escuela o departamento"
 
+msgid "has not logged in yet"
+msgstr "no ha ingresado todavía"
+
 msgid "internal error, try again later"
 msgstr "error interno, intente de nuevo más tarde"
 
@@ -5494,6 +5591,20 @@ msgstr "%(column)s no válido"
 
 msgid "invalid message"
 msgstr "mensaje no válido"
+
+#, python-format
+msgid "is in section %(code)s, whose dates overlap"
+msgstr "está en el grupo %(code)s, cuyas fechas se traslapan"
+
+#, python-format
+msgid "is of section %(number)s"
+msgstr "es del grupo %(number)s"
+
+msgid "is repeated in the list"
+msgstr "está repetido en la lista"
+
+msgid "it has no email"
+msgstr "no tiene correo"
 
 msgid "it is not a file, e.g. it is a symbolic link"
 msgstr "no es un archivo, p. ej. es un enlace simbólico"
@@ -5568,6 +5679,9 @@ msgstr ""
 #, python-format
 msgid "the email belongs to the user %(username)s"
 msgstr "el correo pertenece al usuario %(username)s"
+
+msgid "the email is not valid"
+msgstr "el correo no es válido"
 
 msgid "the identity of the host of the origin changed"
 msgstr "cambió la identidad del servidor del origen"
@@ -5644,6 +5758,12 @@ msgstr ""
 msgid "the repository is bigger than the judge accepts"
 msgstr "el repositorio es más grande de lo que el juez acepta"
 
+msgid "the section ended"
+msgstr "el grupo ya terminó"
+
+msgid "the section has too many pending invitations"
+msgstr "el grupo tiene demasiadas invitaciones pendientes"
+
 #, python-format
 msgid "the server answered %(status)s"
 msgstr "el servidor respondió %(status)s"
@@ -5665,6 +5785,12 @@ msgstr "al servidor le falta espacio en disco, intente más tarde"
 msgid "the username or the email is repeated in the file"
 msgstr "el nombre de usuario o el correo se repite en el archivo"
 
+msgid "their account is suspended"
+msgstr "su cuenta está suspendida"
+
+msgid "their type of enrollment changed"
+msgstr "cambió su tipo de matrícula"
+
 msgid "this device"
 msgstr "este dispositivo"
 
@@ -5676,6 +5802,12 @@ msgstr "de confianza"
 
 msgid "wait a minute after the last request, and try again"
 msgstr "espere un minuto después de la última solicitud e intente de nuevo"
+
+msgid "will be enrolled when they log in"
+msgstr "se matriculará cuando ingrese"
+
+msgid "you are the professor of the section"
+msgstr "usted es docente del grupo"
 
 msgid "you cannot add more repositories"
 msgstr "no puede agregar más repositorios"
@@ -6624,4 +6756,26 @@ msgstr ""
 #~ "curso. Las fechas de finalización y "
 #~ "archivado se estiman a partir de "
 #~ "ella y de la duración."
+
+#~ msgid ""
+#~ "The professor will provide the emails"
+#~ " of the students later, in a "
+#~ "form or a CSV or TSV file."
+#~ msgstr ""
+#~ "El docente proveerá luego los correos"
+#~ " de sus estudiantes, en un formulario"
+#~ " o con un archivo CSV o TSV."
+
+#~ msgid ""
+#~ "The section has students, so its "
+#~ "year, term, campus code, and number "
+#~ "cannot change: they make its code, "
+#~ "which names the folders of their "
+#~ "solutions."
+#~ msgstr ""
+#~ "El grupo tiene estudiantes, así que "
+#~ "su año, ciclo, código de recinto y"
+#~ " número no pueden cambiar: forman su"
+#~ " código, que nombra las carpetas de"
+#~ " sus soluciones."
 

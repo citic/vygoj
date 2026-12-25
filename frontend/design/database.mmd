@@ -16,6 +16,7 @@ erDiagram
     users ||--o{ academic_units : "heads"
     academic_units ||--o{ lesson_breaks : "has no lessons in"
     course_sections ||--o{ enrollments : "has students"
+    course_sections ||--o{ section_invitations : "invites"
     course_sections ||--o{ section_deadlines : "sets by hand"
     course_sections ||--o{ student_deadlines : "extends"
     users ||--o{ student_deadlines : "has extended"
@@ -192,5 +193,14 @@ erDiagram
         int id PK
         int user_id FK
         int section_id FK
+        string enrollment_type "of the list of the professor, or empty"
         datetime enrolled_at
+    }
+    section_invitations {
+        int id PK
+        int section_id FK
+        string email "lowercase, unique in the section"
+        string fullname "of the list of the professor, or empty"
+        string enrollment_type "of the list of the professor, or empty"
+        datetime invited_at
     }

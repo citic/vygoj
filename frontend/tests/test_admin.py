@@ -455,8 +455,7 @@ def import_file(client, text, name: str = 'users.csv'):
 def report(response) -> list:
     """ Return the report of an import as (username, result) """
     assert response.status_code == 200
-    return list(zip(support.cells(response, 'username')[:len(support.cells(response, 'line',
-        'th'))], support.cells(response, 'result')))
+    return list(zip(support.cells(response, 'name'), support.cells(response, 'result')))
 
 def test_import_users(users, log_events):
     """ Valid rows add users, others are rejected with their reason, and existing usernames are
