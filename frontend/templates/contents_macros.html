@@ -73,8 +73,24 @@
           </template>
 {%- endmacro %}
 
-{#- One table row per section, problem, or page; data-level indents it. Each problem has a button
-    after its link that shows and hides its information in the side panel (side-panel.js).
+{#- The icon before the name of a problem or page, which tells its kind: a building block, drawn by
+    courses.css since the font of the icons has none, a sheet, or a video camera or a speaker for a
+    page that plays some media. The one of a problem that the user may open is a button that shows
+    and hides its information in the side panel (side-panel.js) #}
+{%- macro material_icon(item, label, unopened) %}
+{%- set media = it.media.get(item.name) %}
+{%- if item.type == 'problem' and not unopened %}
+                <button type="button" class="small quiet neutral material_icon material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.course.name, problem_name=item.name, section=it.chosen_section.id if it.chosen_section else none) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Problem information') }}" aria-label="{{ _('Information of %(problem)s', problem=label) }}" hidden></button>
+{%- elif item.type == 'problem' %}
+                <span class="material_icon" role="img" title="{{ _('Problem') }}" aria-label="{{ _('Problem') }}"></span>
+{%- else %}
+{%- set kind = {'video': _('Video'), 'audio': _('Audio')}.get(media, _('Page')) %}
+                <span class="material_icon material-symbols-outlined" role="img" title="{{ kind }}" aria-label="{{ kind }}">{{ {'video': 'videocam', 'audio': 'volume_up'}.get(media, 'description') }}</span>
+{%- endif %}
+{%- endmacro %}
+
+{#- One table row per section, problem, or page; data-level indents it. Each problem and page has
+    the icon of its kind before its name (material_icon()), whose color they share.
     contents-table.js sums the points of the problems and pages of each section, and weighs their grades
     by their weights in the progress: the ones that the course gives, which a column shows only in
     a course with some (show_weights), or else their
@@ -89,7 +105,7 @@
     {%- set draft = item.type == 'problem' and item.name in it.drafts %}
     {%- if not (draft and it.hide_drafts) %}
     {%- set label = number ~ ('.' if level == 3 else '') ~ ' ' ~ (item.title or item.folder or item.name) %}
-            <tr data-type="{{ item.type }}" data-level="{{ level }}">
+            <tr data-type="{{ item.type }}" data-level="{{ level }}"{% if item.name in it.media %} data-media="{{ it.media[item.name] }}"{% endif %}>
     {%- if item.type == 'section' %}
               <th scope="row" class="name"><h{{ [level, 6]|min }}><button type="button" aria-expanded="true">{{ label }}</button></h{{ [level, 6]|min }}></th>
 {{- concepts_cell() }}
@@ -104,14 +120,13 @@
     {%- else %}
               <td class="name">
       {%- if item.type in ['problem', 'page'] and it.hide_drafts and not it.review and it.dates.access(item) == 'none' -%}
+{{- material_icon(item, label, unopened=true) -}}
                 <span class="unopened" title="{{ _('The deadline has passed.') if it.dates.shown(item).state == 'closed' else _('It has not opened yet.') }}">{{ label }}</span>
       {%- elif item.type in ['problem', 'page'] -%}
+{{- material_icon(item, label, unopened=false) -}}
                 <a href="{{ it.review.url(item) if it.review else with_section(item.build_url(), it.chosen_section) }}">{{ label }}</a>
-        {%- if item.type == 'problem' %}
-                <button type="button" class="small quiet neutral material-symbols-outlined material_info" data-panel-url="{{ url_for('get_problem_info', course_name=it.course.name, problem_name=item.name, section=it.chosen_section.id if it.chosen_section else none) }}" aria-controls="side_panel" aria-expanded="false" title="{{ _('Information') }}" aria-label="{{ _('Information of %(problem)s', problem=label) }}" hidden>info</button>
-          {%- if draft %}
+        {%- if draft %}
                 <small class="draft" title="{{ _('The students of the sections do not see this problem') }}">{{ _('Draft') }}</small>
-          {%- endif %}
         {%- endif -%}
       {%- else -%}
                 {{ label }}

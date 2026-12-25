@@ -8,7 +8,7 @@ from flask_babel import get_locale
 from courses.course_section import CourseSection
 from courses.material_concepts import contents_concepts
 from courses.material_dates import CourseDates
-from courses.material_points import (concepts_of, drafts_of, earned_points, points_of,
+from courses.material_points import (concepts_of, drafts_of, earned_points, media_of, points_of,
     total_points, weights_of)
 from data_table import MAX_QUERY_LENGTH
 
@@ -39,6 +39,8 @@ def contents_view(dates: CourseDates, section: CourseSection | None, grades: dic
         'material_concepts': contents_concepts(course,
             concepts_of(values, drafts if hide_drafts else frozenset()), str(get_locale()),
             checked=checked),
+        # The pages with a video or audio ({name: media}), whose icon tells it
+        'media': media_of(values),
         'progress': grades,
         # The points of each problem and page, and what it weighs in the progress. The table
         # shows the weights only in a course that gives some, not when they are the points

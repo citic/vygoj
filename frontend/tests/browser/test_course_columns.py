@@ -211,6 +211,63 @@ def test_columns_of_a_narrow_page(course_page: Page):
     expect(page.locator('.column_menu').get_by_label('Deadline')).to_be_checked()
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
 
+def widths(page: Page) -> dict:
+    """ Return the widths of the columns of the contents, 0 the hidden ones """
+    return { name: page.locator(f'.contents thead .{name}').evaluate(
+        '(header) => header.getBoundingClientRect().width')
+        for name in ('name', 'concepts', 'deadline', 'points', 'progress') }
+
+def test_contents_and_concepts_share_the_room(course_page: Page, course_repo):
+    """ The contents take three quarters of the room that the other columns leave, and the concepts
+    the other one, whatever their texts, also when another column hides. Once the user resizes the
+    concepts, they keep that width, and the contents take all the rest """
+    page = course_page
+    course_repo.commit({ 'intro/echo/vygoj.json': json.dumps(
+        { 'concepts': [f'long concept {number}' for number in range(12)] }) })
+    page.reload()
+    expect(page.locator('.contents .concept[data-concept="long concept 11"]')).to_be_visible()
+    def share() -> float:
+        """ Return the part of the room of both columns that the concepts take """
+        shown = widths(page)
+        return shown['concepts'] / (shown['name'] + shown['concepts'])
+    for width in (1600, 1280, 1000):
+        page.set_viewport_size({ 'width': width, 'height': 800 })
+        assert share() == pytest.approx(0.25, abs=0.03)
+    page.set_viewport_size({ 'width': 1280, 'height': 800 })
+    before = widths(page)
+    page.click('.column_menu button')
+    page.locator('.column_menu').get_by_label('Deadline').uncheck()
+    after = widths(page)
+    assert after['name'] > before['name'] and after['concepts'] > before['concepts']
+    assert share() == pytest.approx(0.25, abs=0.03)
+    page.locator('.contents th.concepts .resizer').focus()
+    page.keyboard.press('ArrowLeft')
+    resized = widths(page)['concepts']
+    assert after['concepts'] < resized < after['concepts'] + 50
+    # The menu closed when the focus left it
+    page.click('.column_menu button')
+    page.locator('.column_menu').get_by_label('Deadline').check()
+    shown = widths(page)
+    assert shown['concepts'] == pytest.approx(resized, abs=1)
+    assert shown['name'] < after['name']
+
+def test_concepts_leave_their_room_first(course_page: Page):
+    """ The column of the concepts gets narrower with the page, and it is the first one that hides,
+    before the deadlines lose a part, so the contents are always the widest column """
+    page = course_page
+    concepts = []
+    for width in (1400, 1100, 960):
+        page.set_viewport_size({ 'width': width, 'height': 800 })
+        shown = widths(page)
+        assert max(shown, key=shown.get) == 'name'
+        concepts.append(shown['concepts'])
+    assert concepts[0] > concepts[1] > concepts[2] > 0
+    page.set_viewport_size({ 'width': 900, 'height': 800 })
+    shown = widths(page)
+    assert [name for name, width in shown.items() if not width] == ['concepts']
+    assert max(shown, key=shown.get) == 'name'
+    expect(page.locator('.contents')).to_have_attribute('data-date-size', 'long')
+
 def test_columns_of_a_student(page: Page, student, professor, course_repo):
     """ A student gets the menu without the concepts in a course that cites none, and without the
     deadlines in a course without dates, whose points a narrow page shows """

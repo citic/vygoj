@@ -6,7 +6,8 @@ course or the configuration file of the problem gives, or else its points. Probl
 drafts have no points and weigh nothing, for every user. Problems are counted
 without loading them, with the files of the version of the course read at once for all of them
 (ProblemLoader.points_tree()); pages are loaded (PageLoader.load()). The concepts that each
-material cites are read in the same pass (courses/material_concepts.py). They are found once for
+material cites (courses/material_concepts.py) and the media that each page plays, for its icon in
+the contents of the course, are read in the same pass. They are found once for
 each version of a course in each worker, and kept while the cache of courses keeps that version
 (see "Grades and progress" in design/readme.adoc) """
 import logging
@@ -24,7 +25,8 @@ from repos.git_tree import GitTree
 logger = logging.getLogger(__name__)
 
 class MaterialValue(typing.NamedTuple):
-    """ What a problem or page is worth in its course, and the concepts that it cites """
+    """ What a problem or page is worth in its course, the concepts that it cites, and what it
+    plays """
     # The points that students may earn in it
     points: int | float
     # What its grade weighs in the grade of the exercises, never negative
@@ -33,6 +35,8 @@ class MaterialValue(typing.NamedTuple):
     draft: bool = False
     # The codes of the concepts that it cites, once each, as its authors wrote them
     concepts: tuple = ()
+    # What a page plays (page_media()): 'video', 'audio', or '' for the other ones and for problems
+    media: str = ''
 
 # Values of the materials of each loaded course, as {course: {material name: MaterialValue}}. A
 # course that the cache of courses drops loses its values too
@@ -90,6 +94,11 @@ def concepts_of(values: dict, hidden: set = frozenset()) -> dict:
     {name: codes}, without the ones of the hidden names (drafts) """
     return { name: value.concepts for name, value in values.items() if name not in hidden }
 
+def media_of(values: dict) -> dict:
+    """ Return what the pages of the values ({name: MaterialValue}) play, as {name: media}, only the
+    ones that have a video or audio """
+    return { name: value.media for name, value in values.items() if value.media }
+
 def find_values(course: vyg.Course, materials: list) -> dict:
     """ Return the values of the given problems and pages of the course, as {name: MaterialValue}.
     The problems are counted with the files of the version of the course read at once for all of
@@ -135,10 +144,16 @@ def page_value(page: vyg.Page) -> MaterialValue:
     try:
         loaded = PageLoader.load(page)
         return material_value(loaded.calculate_total_points(), page.weight,
-            concepts=loaded.concepts)
+            concepts=loaded.concepts)._replace(media=page_media(loaded))
     except GitError:
         logger.exception('page %s: could not count its points', page.name)
         return MaterialValue(0, 0)
+
+def page_media(page: vyg.Page) -> str:
+    """ Return what the loaded page plays: 'video' if its content has some, or else 'audio' if it
+    has some, or else ''. The content is sanitized, so '<' only starts tags in it """
+    return next((media for media in ('video', 'audio')
+        if any(f'<{media}' in part for part in page.content_parts)), '')
 
 def normal_points(points: int | float) -> int | float:
     """ Return the points with two decimals at most, as an integer if they are one (3, not

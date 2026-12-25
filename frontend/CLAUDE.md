@@ -441,7 +441,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `material_points.py`: the points and weights of the problems and pages of each version of a
     course (`course_values()`, kept while the cache of courses keeps the version): the weight of the
     catalog or of the configuration file of the problem, or else its points (`material_value()`),
-    none for drafts (`drafts_of()`), the concepts that each one cites (`concepts_of()`),
+    none for drafts (`drafts_of()`), the concepts that each one cites (`concepts_of()`), whether a
+    page plays a video or audio, for its icon in the contents (`media_of()`, `page_media()`),
     `weighted_progress()`, the progress weighed by the weights, as `contents-table.js` computes it,
     and `grade_level()`, the level of a grade (`GRADE_LEVELS`, the same as `static/js/progress.js`,
     or `UNATTEMPTED` when `some_attempted()` is false: a gray 0, not a failure), whose color the

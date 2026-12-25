@@ -82,9 +82,10 @@ def test_information_of_the_problem_page(problem_page: Page):
     assert width(page, '.problem') == pytest.approx(full, abs=1)
 
 def test_information_of_the_course_contents(page: Page, professor, course_repo):
-    """ Each problem of the course contents has an information button after its link, which the
-    search of the contents does not read; pressing another one shows its problem instead, and the
-    close button hides the panel """
+    """ The icon of each problem of the course contents, before its link, is the button of its
+    information; pressing another one shows its problem instead, and the close button hides the
+    panel. The search of the contents does not read the icons, and the one of a page only tells its
+    kind """
     course_repo.commit({ 'intro/sum/vygoj.json': json.dumps(INFO) })
     log_in(page, professor)
     page.goto('/course/CI0112')
@@ -103,8 +104,14 @@ def test_information_of_the_course_contents(page: Page, professor, course_repo):
     panel.locator('header .close').click()
     expect(panel).to_be_hidden()
     expect(other).to_have_attribute('aria-expanded', 'false')
-    # The search does not find the problems by the icon of their buttons
-    page.fill('.course .list_search input[type="search"]', 'info')
+    link = page.locator('.contents a', has_text='Sum of two numbers')
+    assert sum_button.bounding_box()['x'] < link.bounding_box()['x']
+    icon = page.locator('.contents tr[data-type="page"] .material_icon')
+    expect(icon).to_have_attribute('aria-label', 'Video')
+    icon.click()
+    expect(panel).to_be_hidden()
+    # The search does not find the materials by the names of their icons
+    page.fill('.course .list_search input[type="search"]', 'videocam')
     expect(page.locator('#contents_empty')).to_be_visible()
 
 def test_place_and_size_of_the_panel(problem_page: Page):

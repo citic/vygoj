@@ -785,6 +785,9 @@ msgstr "Asistencias"
 msgid "At least %(length)d characters"
 msgstr "Al menos %(length)d caracteres"
 
+msgid "Audio"
+msgstr "Audio"
+
 msgid "Author"
 msgid_plural "Authors"
 msgstr[0] "Autor"
@@ -2454,6 +2457,9 @@ msgstr "Otros"
 msgid "Output"
 msgstr "Salida"
 
+msgid "Page"
+msgstr "Página"
+
 #, python-format
 msgid "Page %(page)d of %(pages)d"
 msgstr "Página %(page)d de %(pages)d"
@@ -2554,6 +2560,9 @@ msgstr "Anterior"
 
 msgid "Print"
 msgstr "Imprimir"
+
+msgid "Problem"
+msgstr "Problema"
 
 msgid "Problem information"
 msgstr "Información del problema"
@@ -4979,6 +4988,9 @@ msgstr "Versión de su solución"
 
 msgid "Versions"
 msgstr "Versiones"
+
+msgid "Video"
+msgstr "Video"
 
 msgid "View"
 msgstr "Vista"

@@ -1829,6 +1829,13 @@
   --font-size: calc(1.1rem * var(--font-scale, 1));
   --arrow-size: 1.7rem;
 
+  /* The icon of the problems, a building block of two studs, drawn as the triangles of the site
+     (site.css) with the lines of the icons of Material Symbols, which have none */
+  --building-block: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h18v11H3zM5.5 9V5h5v4M13.5 9V5h5v4' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+
+  /* The color of the name and icon of a material, the one of a problem unless its row sets another */
+  --material-color: var(--label-color);
+
   width: 100%;
   font-size: var(--font-size);
   margin-top: 1.5rem;
@@ -1896,7 +1903,7 @@
 
   /* The concepts that the concept map of the course lacks keep their color (site.css) */
   & tbody a:not([data-lacking]) {
-    color: var(--bg-color);
+    color: var(--label-color);
   }
 
   & tbody a:hover {
@@ -1937,11 +1944,51 @@
     mask-image: var(--arrow-collapsed);
   }
 
-  /* The information button of a problem, after its link, as high as the text of the table */
-  & td.name .material_info {
-    margin-inline-start: 0.25rem;
+  /* The name of a problem or page and its icon have the color of its kind */
+  & tr[data-type="page"] {
+    --material-color: var(--material-page);
+  }
+
+  & tr[data-media="video"] {
+    --material-color: var(--material-video);
+  }
+
+  & tr[data-media="audio"] {
+    --material-color: var(--material-audio);
+  }
+
+  & td.name :is(a, .unopened, .material_icon) {
+    color: var(--material-color);
+  }
+
+  /* The icon of the kind of a problem or page, before its name, in a box as wide as the triangles
+     of the sections, out of the lines of the name, which wrap after it. The one of a problem is
+     the button of its information, whose place stays empty until its script shows it, so the name
+     does not move */
+  & td.name .material_icon {
+    --effect: var(--material-color);
+
+    box-sizing: border-box;
+    display: inline-block;
+    width: calc(var(--arrow-size) - 0.2rem);
+    margin-inline: calc(-1 * var(--arrow-size)) 0.2rem;
+    padding: 2px 0;
     font-size: 1.2em;
-    vertical-align: -0.2em;
+    line-height: 1;
+    text-align: center;
+    vertical-align: -0.25em;
+
+    &[hidden] {
+      visibility: hidden;
+    }
+  }
+
+  & [data-type="problem"] .material_icon::before {
+    content: '';
+    display: block;
+    height: 1em;
+    background-color: currentcolor;
+    mask: var(--building-block) center / contain no-repeat;
   }
 
   /* The mark of a problem that is a draft, only for its professor and administrators */
@@ -1953,11 +2000,30 @@
     color: var(--grade-borderline);
   }
 
-  /* The concepts that each problem and page cites, in a column that never takes more than a share
-     of the page, whose lines wrap */
+  /* The contents and the concepts that each problem and page cites, whose lines wrap, share the room
+     that the other columns leave, 3 to 1: these take only the width of their texts (below), so the
+     browser gives the rest to the two percentages */
+  & th.name {
+    width: 75%;
+  }
+
   & th.concepts {
     box-sizing: border-box;
-    width: min(var(--concepts-width, 17rem), 45cqw);
+    width: 25%;
+  }
+
+  /* Once the user sets the width of the concepts (--concepts-width, in the style of the table), up to
+     a share of the page, the contents take all the rest: a percentage would take it from the
+     concepts too. It is not a default of var() above, since a percentage inside min() is auto in the
+     cells of a table */
+  &[style*="--concepts-width"] {
+    & th.name {
+      width: auto;
+    }
+
+    & th.concepts {
+      width: min(var(--concepts-width), 45cqw);
+    }
   }
 
   & td.concepts {
@@ -2122,8 +2188,8 @@
 
   /* The texts of the deadlines of the section, not of the plan of the course, go from green, far,
      to orange, and to red in the last two days (data-urgency, site.css), all as wide. The rows of
-     the materials that closed are disabled: gray texts and a pattern of dots (data-state,
-     courses/material_dates.py). The cells and rows keep their backgrounds */
+     the materials that closed have a pattern of dots (data-state, courses/material_dates.py), and
+     their texts keep their colors. The cells and rows keep their backgrounds */
   &:not([data-dates="plan"]) {
     & td.deadline[data-urgency] {
       color: var(--urgency-color);
@@ -2143,16 +2209,15 @@
     & tbody tr:has(> td.deadline[data-state="closed"]) {
       background-image: radial-gradient(light-dark(#33333317, #cccccc17) 1px, transparent 2px);
       background-size: 5px 5px;
-
-      &,
-      & a:not([data-lacking]) {
-        color: var(--muted-text);
-      }
     }
 
+    /* The materials that students cannot open: gray before they open, as their icons */
     & td.name .unopened {
-      color: var(--muted-text);
       cursor: not-allowed;
+    }
+
+    & tr:has(> td.name > .unopened):not(:has(> td.deadline[data-state="closed"])) {
+      --material-color: var(--muted-text);
     }
   }
 
@@ -2179,7 +2244,7 @@
   & td.progress[data-graded="true"]::before {
     content: '';
     display: inline-block;
-    width: var(--bar-width, clamp(4rem, 12cqw, 14rem));
+    width: var(--bar-width, clamp(2.67rem, 8cqw, 9.33rem));
     height: 0.5rem;
     margin-inline-end: 0.75rem;
     border-radius: 1rem;
@@ -2190,6 +2255,11 @@
   /* Indent the name of each row by its depth in the course */
   & tbody .name {
     padding-inline-start: calc(0.75rem + var(--depth, 0) * var(--indent));
+  }
+
+  /* The icons of the problems and pages are in this space */
+  & tbody td.name {
+    padding-inline-start: calc(0.75rem + var(--depth, 0) * var(--indent) + var(--arrow-size));
   }
 }
 
@@ -2206,6 +2276,14 @@
       flex-direction: row;
       margin-top: 0.75rem;
     }
+  }
+}
+
+/* The concepts are the first column that leaves its room to the contents, before their deadlines
+   lose a part (contents-table.js), unless the user shows it */
+@container page (width <= 850px) {
+  :is(.course, .student_page) .contents:not([data-shown-columns~="concepts"]) .concepts {
+    display: none;
   }
 }
 
@@ -2283,11 +2361,10 @@
       }
     }
 
-    /* The weights are the least used column, and the concepts the widest one, so they give their
-       room to the contents, unless the user shows them, and the points to the deadlines, if the
-       course has them */
+    /* The weights are the least used column, so they give their room to the contents, as the
+       concepts, unless the user shows them, and the points to the deadlines, if the course has
+       them */
     &:has(th.deadline):not([data-shown-columns~="points"]) .points,
-    &:not([data-shown-columns~="concepts"]) .concepts,
     &:not([data-shown-columns~="weight"]) .weight {
       display: none;
     }

@@ -127,6 +127,15 @@ Monospace:
   --grade-borderline: light-dark(rgb(154 71 0), rgb(255 175 90));
   --grade-complete: light-dark(rgb(27 94 32), rgb(120 200 125));
 
+  /* Colors of the names and icons of the pages in the contents of a course (courses.css), by what
+     they play: blue for the ones of text, purple for videos, and pink for audio. The problems keep
+     the turquoise of the site, --label-color. They are as dark in the light scheme, and as light in
+     the dark one, for a contrast of 7:1 at least on the page, and none of them is the green, orange,
+     or red of the grades and deadlines beside them */
+  --material-page: light-dark(rgb(31 85 150), rgb(144 186 241));
+  --material-video: light-dark(rgb(101 65 138), rgb(197 169 230));
+  --material-audio: light-dark(rgb(133 52 92), rgb(229 160 189));
+
   /* Width of the side panel on the left or right, and height on the top or bottom: the ones of
      its separator (side-panel.js), from 10rem to 70% of the window */
   --side-panel-inline: clamp(10rem, var(--side-panel-width, 26rem), 70vw);

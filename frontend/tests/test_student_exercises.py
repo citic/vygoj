@@ -38,7 +38,8 @@ def pages(client, professor, student, section_id: int, query: str = '') -> tuple
 def rows(response) -> list:
     """ Return the texts of the names of the rows of the contents """
     contents = re.split(r'<tbody id="?contents_rows"?>', response.text)[1].partition('<tfoot>')[0]
-    return [' '.join(re.sub(r'<button [^>]*material_info.*?</button>|<[^>]+>', ' ', text).split())
+    icon_or_tag = r'<(button|span) [^>]*material_icon.*?</\1>|<[^>]+>'
+    return [' '.join(re.sub(icon_or_tag, ' ', text).split())
         for text in re.findall(r'<t[dh] [^>]*class="?name"?[^>]*>(.*?)</t[dh]>', contents,
             re.DOTALL)]
 

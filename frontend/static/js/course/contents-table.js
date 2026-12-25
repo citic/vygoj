@@ -18,7 +18,7 @@ const CONCEPT_FIELDS = ['concept', fold(_('concept'))];
 const URL_DELAY = 300;
 // Bounds of the widths of the columns that the user resizes, in em: the one of the concepts, whose
 // largest one is a share of the page, as courses.css clamps it, and the bar of the progress
-const MIN_CONCEPTS_WIDTH = 5;
+const MIN_CONCEPTS_WIDTH = 4;
 const MAX_CONCEPTS_SHARE = 0.45;
 const MAX_BAR_WIDTH = 30;
 // Sizes of the deadlines, from the largest one: whole (Sat Apr-03 23:59), without their time, and
@@ -260,10 +260,10 @@ export default class ContentsTable {
   // its contents without loading the page again
   setupSearch() {
     this.rows().forEach((row) => {
-      // The text of the name, without the information button of a problem
+      // The text of the name, without the icon of the kind of the material
       const name = row.querySelector('.name');
       this.texts.set(row, {
-        title: fold((name.querySelector(':scope > a') ?? name).textContent),
+        title: fold((name.querySelector(':scope > :is(a, .unopened)') ?? name).textContent),
         concepts: [...row.querySelectorAll('.concepts .concept')].map((link) => [
           link.dataset.concept, link.textContent, ...JSON.parse(link.dataset.synonyms ?? '[]'),
         ].map((text) => fold(text).replaceAll('"', ''))),

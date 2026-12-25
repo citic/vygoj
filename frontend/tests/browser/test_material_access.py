@@ -101,9 +101,9 @@ DOTS = "(cell) => getComputedStyle(cell.closest('tr')).backgroundImage.includes(
 BACKGROUND = "(element) => getComputedStyle(element).backgroundColor"
 
 def test_rows_of_the_contents(page: Page, section_id, professor, course_repo):
-    """ The rows that closed have gray texts and dots, and the texts of the deadlines go
-    from green to orange as they come, while the page is open too. No cell nor row changes its
-    background """
+    """ The rows that closed have dots, and their names the color of the open ones, and the texts of
+    the deadlines go from green to orange as they come, while the page is open too. No cell nor row
+    changes its background """
     commit_dates(course_repo, { 'intro': { 'finish': 4 } })
     close(section_id, 'intro', minutes=60 * 24 * 30)
     close(section_id, 'sum')
@@ -121,6 +121,9 @@ def test_rows_of_the_contents(page: Page, section_id, professor, course_repo):
         ('open', '4', False)]
     colors = [cell.evaluate('(cell) => getComputedStyle(cell).color') for cell in cells.all()[:4]]
     assert len(set(colors)) == 4
+    names = page.locator('#contents_rows tr[data-type="problem"] td.name a')
+    assert len({ name.evaluate('(name) => getComputedStyle(name).color')
+        for name in names.all() }) == 1
     backgrounds = [(cell.evaluate(BACKGROUND), cell.locator('..').evaluate(BACKGROUND))
         for cell in cells.all()]
     assert { cell for cell, _ in backgrounds } == {'rgba(0, 0, 0, 0)'}
