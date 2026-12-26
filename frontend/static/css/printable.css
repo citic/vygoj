@@ -1,0 +1,34 @@
+/* The pages made to be printed, whose main element has the printable class: the résumé of a user
+   (resume.css) and the signature sheets of a section (signatures.css). Their buttons go above the
+   document, at the right. The paper, or the PDF file, has only the document, always with dark text
+   over white, whatever the color scheme of the user */
+.printable > .page_actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+}
+
+@media print {
+  :root:root {
+    --dark-scheme: 0;
+
+    color-scheme: light;
+  }
+
+  .site_header,
+  .site_footer,
+  .flash_messages,
+  .side_panel,
+  .printable > .page_actions {
+    display: none;
+  }
+
+  /* The margins are the ones of the paper */
+  .page_content,
+  .page_content > .printable {
+    max-width: none;
+    margin: 0;
+    padding: 0;
+  }
+}

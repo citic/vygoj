@@ -2,8 +2,10 @@
 institution, saved by a spreadsheet as CSV or TSV or copied from its cells, or only the emails of
 the students. The columns are found by their names, and the others are ignored, so professors do not
 have to prepare the file. In the lists of the University of Costa Rica, the type of enrollment of a
-student is in a row of its own before theirs, and there are empty rows and rows with only another
-student code. See "Students of a section" in design/readme.adoc """
+student is in a row of its own before theirs, and there are empty rows. A student has a single
+code in an institution, so a list with two of them for a student has a mistake, e.g. a row of only
+a code that a spreadsheet moved, which is kept to reject that student. See "Students of a section"
+in design/readme.adoc """
 import csv
 import dataclasses
 import io
@@ -20,6 +22,8 @@ COLUMNS = {
         'direccion de correo', 'email address', 'correo', 'email', 'e-mail'),
     'fullname': ('nombre completo', 'nombre', 'full name', 'fullname', 'name', 'estudiante',
         'student'),
+    'student_code': ('carne', 'carnet', 'codigo de estudiante', 'codigo estudiante',
+        'student code', 'student id', 'student number'),
     'enrollment_type': ('tipo matricula', 'tipo de matricula', 'enrollment type', 'tipo', 'type'),
     'group': ('grupo', 'group', 'seccion', 'section'),
 }
@@ -30,6 +34,8 @@ MAX_HEADER_ROW = 20
 MAX_STUDENTS = 500
 # Longest type of enrollment, the size of its columns. Longer ones are cut
 MAX_TYPE_LENGTH = 64
+# Longest student code, the size of its columns. Longer ones are rejected (section_roster.py)
+MAX_CODE_LENGTH = 32
 # The emails of a text without columns, separated by spaces, commas, semicolons, or lines, also the
 # ones that a mail program copies, e.g. Ana Mora <ana.mora@example.com>. They are checked later
 LISTED_EMAIL = re.compile(r'[^\s,;<>()"]*@[^\s,;<>()"]*')
@@ -46,6 +52,9 @@ class ListedStudent:
     enrollment_type: str = ''
     # Number of the section, or None if the list does not tell it
     group: int | None = None
+    # The codes that the list gives them in their institution, e.g. the carné of the University of
+    # Costa Rica, in uppercase: one, none, or by mistake two different ones, the first two
+    student_codes: tuple = ()
 
 class ClassListError(ValueError):
     """ A list that cannot be read: not a table, or with too many students """
@@ -86,9 +95,10 @@ def find_columns(header: list) -> dict:
 def table_students(rows, columns: dict):
     """ Yield the students of the rows of a csv.reader after the one with the names of the columns:
     a row with an email or a name is a student. The type of enrollment is in their row, or else in
-    the last row before it that has one and is not of a student. Without a column of names, a text
-    that is not an email is a student without it, so the professor sees the mistake """
-    row_type = ''
+    the last row before it that has one and is not of a student. A student code in a row of nobody
+    is of the student before it. Without a column of names, a text that is not an email is a student
+    without it, so the professor sees the mistake """
+    row_type, student = '', None
     for row in rows:
         values = { column: ' '.join(row[position].split()) if position < len(row) else ''
             for column, position in columns.items() }
@@ -96,15 +106,30 @@ def table_students(rows, columns: dict):
         # A cell may have no email, e.g. the "S" of the lists of the University of Costa Rica
         email = values['email'].lower() if '@' in values['email'] else ''
         name = values.get('fullname', '' if email else values['email'])
+        # A code that is too long stays so, to reject it, but bounded
+        code = values.get('student_code', '').upper()[:MAX_CODE_LENGTH + 1]
         if not email and not name:
             row_type = kind or row_type
+            if student and code:
+                student = dataclasses.replace(student,
+                    student_codes=join_codes(student.student_codes, (code,)))
             continue
+        if student:
+            yield student
         group = values.get('group', '')
-        yield ListedStudent(rows.line_num, email, title_name(name[:MAX_FULLNAME_LENGTH]),
+        student = ListedStudent(rows.line_num, email, title_name(name[:MAX_FULLNAME_LENGTH]),
             kind or row_type,
             # Up to 9 digits, and only decimal ones: int() rejects others, such as '²'
-            int(group) if group.isdecimal() and len(group) < 10 else None)
+            int(group) if group.isdecimal() and len(group) < 10 else None,
+            (code,) if code else ())
         row_type = ''
+    if student:
+        yield student
+
+def join_codes(codes: tuple, others: tuple) -> tuple:
+    """ Return the different codes of a student in both tuples, in order, at most two, which are
+    enough to know that the list has a mistake """
+    return tuple(dict.fromkeys(codes + others))[:2]
 
 def text_students(text: str):
     """ Yield the students of a text without the names of its columns: the ones of its emails. A

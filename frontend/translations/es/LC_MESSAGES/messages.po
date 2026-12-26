@@ -462,6 +462,15 @@ msgid "A number, e.g. 3.14 or 3,14"
 msgstr "Un número, p. ej. 3.14 o 3,14"
 
 msgid ""
+"A page to print, where the students sign by hand, e.g. that they received"
+" the program of the course, came to an exam, or agree with a change. It "
+"leaves out the fields that you leave empty."
+msgstr ""
+"Una página para imprimir, donde los estudiantes firman a mano, p. ej. que"
+" recibieron la carta al estudiante, asistieron a una prueba o están de "
+"acuerdo con un cambio. Los campos que deje vacíos se omiten."
+
+msgid ""
 "A photo of your face, so your professors recognize you: JPEG, PNG, WebP, "
 "or AVIF. Only users who logged in can see it."
 msgstr ""
@@ -1351,6 +1360,9 @@ msgstr "Describa qué verifica"
 msgid "Description"
 msgstr "Descripción"
 
+msgid "Description of the activity"
+msgstr "Descripción de la actividad"
+
 msgid "Description of the rubric"
 msgstr "Descripción de la rúbrica"
 
@@ -1539,6 +1551,9 @@ msgstr "Cerrar la sesión de %(browser)s"
 msgid "End the session of %(browser)s? It will have to log in again."
 msgstr "¿Cerrar la sesión de %(browser)s? Tendrá que ingresar de nuevo."
 
+msgid "End time"
+msgstr "Hora de fin"
+
 msgid "End year"
 msgstr "Año de fin"
 
@@ -1710,6 +1725,9 @@ msgstr "Pantalla completa"
 msgid "Generate last solutions"
 msgstr "Generar últimas soluciones"
 
+msgid "Generate signature sheet"
+msgstr "Generar hoja de firmas"
+
 msgid "Generate solution history"
 msgstr "Generar historial de soluciones"
 
@@ -1718,6 +1736,9 @@ msgstr "Generar enlace público"
 
 msgid "Generating..."
 msgstr "Generando..."
+
+msgid "Generic signature sheet"
+msgstr "Hoja de firmas genérica"
 
 msgid ""
 "Give the frontend and the backends the same limits in their config.py, "
@@ -2215,6 +2236,9 @@ msgstr "Mis casos de prueba"
 msgid "Name"
 msgstr "Nombre"
 
+msgid "Name and surnames"
+msgstr "Nombre y apellidos"
+
 msgid "Name of the new file"
 msgstr "Nombre del nuevo archivo"
 
@@ -2226,6 +2250,9 @@ msgstr "Nombre de la escala"
 
 msgid "Name of the scheme"
 msgstr "Nombre del esquema"
+
+msgid "Names in uppercase"
+msgstr "Nombres en mayúscula"
 
 msgid "New"
 msgstr "Nueva"
@@ -2438,6 +2465,9 @@ msgstr ""
 msgid "Number of assessment tasks"
 msgstr "Número de actividades evaluativas"
 
+msgid "Number of signatures"
+msgstr "Cantidad de firmas"
+
 msgid "Observations"
 msgstr "Observaciones"
 
@@ -2475,6 +2505,13 @@ msgstr "Solo para este estudiante, y nunca antes de las fechas del grupo."
 
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
+
+msgid ""
+"Only with empty rows, and a column for the section, e.g. for a make-up "
+"exam with students of several sections in a classroom."
+msgstr ""
+"Solo con filas vacías y una columna para el grupo, p. ej. para un examen "
+"de reposición con estudiantes de varios grupos en un aula."
 
 msgid "Open"
 msgstr "Abrir"
@@ -3173,6 +3210,9 @@ msgstr "Buscar en el contenido, p. ej. 2.3"
 msgid "Search the contents, e.g. 2.3 or concept:loop"
 msgstr "Buscar en el contenido, p. ej. 2.3 o concepto:ciclo"
 
+msgid "Sec"
+msgstr "Gr"
+
 msgid "Section"
 msgstr "Grupo"
 
@@ -3319,6 +3359,20 @@ msgstr "Mostrando %(first)s a %(last)s de %(total)s"
 msgid "Shown in the login button, e.g. Universidad de Costa Rica"
 msgstr "Se muestra en el botón de ingreso, p. ej. Universidad de Costa Rica"
 
+msgid "Signature"
+msgstr "Firma"
+
+msgid "Signature sheet"
+msgstr "Hoja de firmas"
+
+#, python-format
+msgid "Signatures of %(name)s"
+msgstr "Firmas de %(name)s"
+
+#, python-format
+msgid "Signatures of section %(number)s of %(name)s"
+msgstr "Firmas del grupo %(number)s de %(name)s"
+
 msgid "Similar to a right answer"
 msgstr "Parecida a una respuesta correcta"
 
@@ -3391,6 +3445,9 @@ msgstr "Fecha de inicio"
 msgid "Start month"
 msgstr "Mes de inicio"
 
+msgid "Start time"
+msgstr "Hora de inicio"
+
 msgid "Start year"
 msgstr "Año de inicio"
 
@@ -3417,6 +3474,9 @@ msgstr "Quedarme"
 
 msgid "Student"
 msgstr "Estudiante"
+
+msgid "Student code"
+msgstr "Carné"
 
 #, python-format
 msgid ""
@@ -3720,12 +3780,14 @@ msgstr ""
 
 msgid ""
 "The class list of your institution, saved as CSV or TSV: only the columns"
-" with the email, the name, the type of enrollment, and the section number"
-" are read, and the empty rows are ignored. Choose it or drop it here."
+" with the email, the name, the student code, the type of enrollment, and "
+"the section number are read, and the empty rows are ignored. Choose it or"
+" drop it here."
 msgstr ""
 "La lista de clase de su institución, guardada como CSV o TSV: solo se "
-"leen las columnas con el correo, el nombre, el tipo de matrícula y el "
-"número de grupo, y se ignoran las filas vacías. Elíjala o suéltela aquí."
+"leen las columnas con el correo, el nombre, el carné, el tipo de "
+"matrícula y el número de grupo, y se ignoran las filas vacías. Elíjala o "
+"suéltela aquí."
 
 #, python-format
 msgid ""
@@ -4145,6 +4207,9 @@ msgstr "La fecha de finalización no puede ser anterior a la de inicio."
 
 msgid "The end must not be before the start."
 msgstr "El fin no debe ser anterior al inicio."
+
+msgid "The end time must be after the start time."
+msgstr "La hora de fin debe ser posterior a la hora de inicio."
 
 #, python-format
 msgid "The enrollment in %(name)s opens on %(date)s."
@@ -4735,6 +4800,11 @@ msgstr "El recurso solicitado no se encontró en este sitio."
 
 msgid "The review of a student saves nothing"
 msgstr "La revisión de un estudiante no guarda nada"
+
+msgid "The rows after the last student are empty, for others to write their data."
+msgstr ""
+"Las filas después del último estudiante quedan vacías, para que otros "
+"escriban sus datos."
 
 msgid "The résumé has a new public link."
 msgstr "El currículo tiene un nuevo enlace público."
@@ -6239,6 +6309,10 @@ msgstr "el juez no está disponible, intente de nuevo más tarde"
 msgid "the judge rejected the run: %(reason)s"
 msgstr "el juez rechazó la ejecución: %(reason)s"
 
+#, python-format
+msgid "the list has two student codes for them, %(first)s and %(second)s"
+msgstr "la lista le asigna dos carnés distintos, %(first)s y %(second)s"
+
 msgid "the name of the repository is reserved by the judge: rename the repository"
 msgstr ""
 "el nombre del repositorio está reservado por el juez: renombre el "
@@ -6318,6 +6392,9 @@ msgstr "el servidor está ejecutando otras tareas, intente de nuevo en unos minu
 msgid "the server is short of disk space, try again later"
 msgstr "al servidor le falta espacio en disco, intente más tarde"
 
+msgid "the student code is not valid"
+msgstr "el carné no es válido"
+
 #, python-format
 msgid "the units of an institution have at most %(levels)d levels"
 msgstr "las unidades de una institución tienen a lo sumo %(levels)d niveles"
@@ -6327,6 +6404,9 @@ msgstr "el nombre de usuario o el correo se repite en el archivo"
 
 msgid "their account is suspended"
 msgstr "su cuenta está suspendida"
+
+msgid "their student code changed"
+msgstr "cambió su carné"
 
 msgid "their type of enrollment changed"
 msgstr "cambió su tipo de matrícula"
@@ -6339,6 +6419,10 @@ msgstr "true o false"
 
 msgid "trusted"
 msgstr "de confianza"
+
+#, python-format
+msgid "until %(time)s"
+msgstr "hasta las %(time)s"
 
 msgid "wait a minute after the last request, and try again"
 msgstr "espere un minuto después de la última solicitud e intente de nuevo"
@@ -7412,4 +7496,21 @@ msgstr ""
 
 #~ msgid "This academic unit was deleted. Choose another one."
 #~ msgstr "Esta unidad académica se eliminó. Elija otra."
+
+#~ msgid ""
+#~ "The class list of your institution, "
+#~ "saved as CSV or TSV: only the "
+#~ "columns with the email, the name, "
+#~ "the type of enrollment, and the "
+#~ "section number are read, and the "
+#~ "empty rows are ignored. Choose it "
+#~ "or drop it here."
+#~ msgstr ""
+#~ "La lista de clase de su "
+#~ "institución, guardada como CSV o TSV:"
+#~ " solo se leen las columnas con "
+#~ "el correo, el nombre, el tipo de"
+#~ " matrícula y el número de grupo, "
+#~ "y se ignoran las filas vacías. "
+#~ "Elíjala o suéltela aquí."
 

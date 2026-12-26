@@ -38,11 +38,11 @@
 
 {%- block main %}
 {%- set resume = it.resume %}
-      {#- The résumé of a user, to read it and print it (resume.css): only the sections with
+      {#- The résumé of a user, to read it and print it (resume.css, printable.css): only the sections with
           something. The user writes them in their preferences, but for the courses, which VygOJ
           adds. It is also the public page, which visitors open with its link: it has only what the
           server gives it, without the buttons of the user #}
-      <main class="resume">
+      <main class="resume printable">
         <p class="page_actions">
 {%- if it.editable %}
           <a class="button outline confirm" href="{{ url_for('user', _anchor='resume') }}">{{ _('Edit') }}</a>
@@ -174,5 +174,5 @@
 {%- endblock %}
 {%- block scripts %}
   {{ super() }}
-    <script src="/js/user/resume.js" type="module" async></script>
+    <script src="/js/print-button.js" type="module" async></script>
 {%- endblock %}

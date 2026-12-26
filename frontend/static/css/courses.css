@@ -71,9 +71,10 @@
   }
 }
 
-/* The students of a section, in the Students tab of its page (section_students.html): the form that
-   adds them, whose text field takes emails or the cells of a spreadsheet, what happened with each
-   one, and their table, with the pending invitations muted. On narrow screens each row of the table
+/* The students of a section, in the Students tab of its page (section_students.html): what happened
+   with the ones just added, their table, with the pending invitations muted, the form that adds
+   them, whose text field takes emails or the cells of a spreadsheet, and the one of the signature
+   sheets. On narrow screens each row of the table
    is a block with its name and button in the first line, and the other cells below, without the
    names of the columns, which their texts tell */
 .section_students {
@@ -84,6 +85,50 @@
 
   & > :is(form.add_students, .table_report) {
     margin-bottom: 1rem;
+  }
+
+  /* What goes below the table of the students */
+  & > .data_table ~ :is(form, .hint) {
+    margin-top: 1.5rem;
+  }
+
+  /* The fields of a signature sheet: the date, the hours, and the number of signatures in a row
+     while they fit, and the description in its own one */
+  & .signatures {
+    & .fields {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+      gap: 0.75rem 1rem;
+      margin-block: 0.75rem;
+    }
+
+    & p {
+      margin: 0;
+    }
+
+    /* The button */
+    & fieldset > :last-child {
+      margin-top: 1rem;
+    }
+
+    & .field {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+
+    /* The name of the field */
+    & .field > :first-child {
+      font-weight: 600;
+    }
+
+    & .whole_row {
+      grid-column: 1 / -1;
+    }
+
+    & .option {
+      margin-top: 0.25rem;
+    }
   }
 
   & .emails {

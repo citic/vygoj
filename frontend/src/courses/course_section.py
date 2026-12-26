@@ -23,7 +23,7 @@ from sqlalchemy.orm import contains_eager
 
 from db import commit_unique, db, is_id
 from courses.assessment_scheme import AssessmentScheme
-from courses.class_list import MAX_TYPE_LENGTH
+from courses.class_list import MAX_CODE_LENGTH, MAX_TYPE_LENGTH
 from courses.repo_course import RepoCourse, now
 from courses.section_calendar import today
 from courses.section_unit import OfferedByUnits, SectionUnit
@@ -396,6 +396,11 @@ class Enrollment(db.Model):
     # writes it, or empty. VygOJ only shows it (courses/class_list.py)
     enrollment_type = db.Column(db.String(MAX_TYPE_LENGTH), nullable=False, default='',
         server_default='')
+    # The code of the student in the institution of the section, e.g. their carné in the University
+    # of Costa Rica, as the class list tells it, or empty. It is of the enrollment, not of the user,
+    # who has another one in each institution. Personal data, only for the professor: never log it
+    student_code = db.Column(db.String(MAX_CODE_LENGTH), nullable=False, default='',
+        server_default='')
     enrolled_at = db.Column(db.DateTime(timezone=True), nullable=False, default=now)
     # When the student last chose to see this section instead of the other one of the course that
     # they take at once (courses/student_sections.py), or None if they never did
@@ -434,7 +439,8 @@ class Enrollment(db.Model):
         return section if section in overlapping else next(iter(overlapping), None)
 
     @staticmethod
-    def add(section: CourseSection, user_id: int, enrollment_type: str = '') -> bool:
+    def add(section: CourseSection, user_id: int, enrollment_type: str = '',
+            student_code: str = '') -> bool:
         """ Enroll the user in the section, and commit the changes of the session. Return False,
         after a rollback, if they may not (find_overlap()), also because of another request
         meanwhile, e.g. a double click: the requests that enroll the same user wait for each other,
@@ -445,7 +451,7 @@ class Enrollment(db.Model):
             db.session.rollback()
             return False
         db.session.add(Enrollment(user_id=user_id, section_id=section.id,
-            enrollment_type=enrollment_type))
+            enrollment_type=enrollment_type, student_code=student_code))
         return commit_unique()
 
     @staticmethod

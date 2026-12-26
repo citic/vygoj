@@ -1,5 +1,6 @@
 @import url('site.css');
 @import url('form.css');
+@import url('printable.css');
 
 /* The page of a résumé (resume.html): its header with the photo beside the name and the contact
    data, and a section of each kind, with the dates of the entries at their left when the page has
@@ -7,13 +8,6 @@
 .resume {
   max-width: 60rem;
   margin-inline: auto;
-
-  & .page_actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    justify-content: flex-end;
-  }
 
   & header {
     display: grid;
@@ -186,31 +180,8 @@
   }
 }
 
-/* A printed résumé, or saved as a PDF file, has only the résumé, always with dark text over white,
-   whatever the color scheme of the user */
+/* The printed résumé (printable.css) */
 @media print {
-  :root:root {
-    --dark-scheme: 0;
-
-    color-scheme: light;
-  }
-
-  .site_header,
-  .site_footer,
-  .flash_messages,
-  .side_panel,
-  .resume .page_actions {
-    display: none;
-  }
-
-  /* The margins are the ones of the paper */
-  .page_content,
-  .resume {
-    max-width: none;
-    margin: 0;
-    padding: 0;
-  }
-
   /* Only who reads the résumé in VygOJ follows the links to the courses */
   .resume .course > a {
     color: inherit;

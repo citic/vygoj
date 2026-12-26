@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{% import 'unit_macros.html' as unit_macros with context %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/signatures.css">
+{%- endblock %}
+
+{%- block main %}
+{%- set header = it.header %}
+      {#- A signature sheet of a section (signature_sheet.py), to print it (signatures.css,
+          printable.css). The professor chose what it has in the Students tab of the page of the
+          section, and it leaves out what they did not write. Its table has only the students of
+          the section, so its header tells their section, but the one of a generic sheet, whose
+          students write theirs #}
+      <main class="signature_sheet printable">
+        <p class="page_actions">
+          <button type="button" id="print" class="button outline action" hidden>{{ _('Print') }}</button>
+        </p>
+        <article>
+          <header>
+            <div class="logos">
+{%- if header.institution_logo %}
+              {{ unit_macros.unit_logo(header.institution_logo, header.institution_logo.full_name()) }}
+{%- endif %}
+            </div>
+            <div class="facts">
+{%- if header.institution %}
+              <p class="institution">{{ header.institution.name }}</p>
+{%- endif %}
+{%- if header.unit %}
+              <p class="unit">{{ header.unit.name }}</p>
+{%- endif %}
+              <h2{{ macros.content_lang(it.course) }}>{{ it.course_name }}{% if it.course and it.course.title %} - {{ it.course.title }}{% endif %}</h2>
+              <p class="professor">{% if header.number %}{{ _('Section %(number)s', number=header.number) }} • {% endif %}{{ header.professor }}</p>
+{%- if header.moment %}
+              <p class="moment">{{ header.moment }}</p>
+{%- endif %}
+{%- if header.description %}
+              <p class="description">{{ header.description }}</p>
+{%- endif %}
+            </div>
+            <div class="logos">
+{%- for unit in header.unit_logos %}
+              {{ unit_macros.unit_logo(unit, unit.full_name()) }}
+{%- endfor %}
+            </div>
+          </header>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col" class="position">#</th>
+{%- if it.generic %}
+                <th scope="col" class="number"><abbr title="{{ _('Section') }}">{{ _('Sec') }}</abbr></th>
+{%- endif %}
+                <th scope="col" class="student_code">{{ _('Student code') }}</th>
+                <th scope="col" class="name">{{ _('Name and surnames') }}</th>
+                <th scope="col" class="signature">{{ _('Signature') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+{%- for code, name in it.rows %}
+              <tr>
+                <td class="position">{{ loop.index }}</td>
+{%-   if it.generic %}
+                <td class="number"></td>
+{%-   endif %}
+                <td class="student_code">{{ code }}</td>
+                <td class="name">{% if name %}<span class="leader"><span class="fullname">{{ name }}</span></span>{% endif %}</td>
+                <td class="signature"></td>
+              </tr>
+{%- endfor %}
+            </tbody>
+          </table>
+        </article>
+      </main>
+{%- endblock %}
+{%- block scripts %}
+  {{ super() }}
+    <script src="/js/print-button.js" type="module" async></script>
+{%- endblock %}

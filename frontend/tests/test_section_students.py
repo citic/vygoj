@@ -12,7 +12,8 @@ import support
 from test_repeated_courses import LAST, NEXT, NOW, day, enroll
 from test_sso import claims, fixture_provider, logged_username, set_provider, sso_login
 from courses import class_list, section_invitation
-from courses.class_list import ClassListError, ListedStudent, read_class_list
+from courses.class_list import (MAX_CODE_LENGTH, ClassListError, ListedStudent,
+    read_class_list)
 from courses.course_section import CourseSection, Enrollment
 from courses.section_invitation import SectionInvitation
 from db import db
@@ -23,29 +24,29 @@ app = conftest.app
 assert fixture_provider # The fixture of test_sso.py
 
 # A class list of the University of Costa Rica, as its spreadsheet saves it: the type of enrollment
-# is in the row before the one of each student, a second student code in the row after it, and
-# there are empty rows. The students do not exist
+# is in the row before the one of each student, and there are empty rows. The students do not exist
 UCR_LIST = """,sigla,grupo,modalidad,carné,,nombre,correo institucional,tipo matricula,
 ,,,Regular,,,,,Incluido por ORI (ordinario),
 ,CI0112,4,,R6X325,,MENA SALAZAR JUAN DE DIOS,JUANDEDIOS.MENA@example.com,,
 ,,,,,,,,,
 ,,,Regular,,,,S,Asignado en período ordinario,
 ,CI0112,4,,A2O717,,VARGAS RIVERA SAMANTHA,SAMANTHA.VARGASRIVERA@example.com,,
-,,,,R4Z950,,,,,
+,,,,,,,,,
 ,,,,,,,,,
 ,,,Regular,,,,,Asignado en período ordinario,
 ,CI0112,4,,M7R793,,ACUñA LEDEZMA VIONICIO ALBERTO,ALBERTO.ACUNALEDEZMA@example.com,,
-,,,,R8C558,,,,,
+,,,,,,,,,
 ,,,Regular,,,,,Asignado en período ordinario,
 ,,,,,,,,,
 """
 ORDINARY = 'Asignado en período ordinario'
 UCR_STUDENTS = [
     ListedStudent(3, 'juandedios.mena@example.com', 'Mena Salazar Juan De Dios',
-        'Incluido por ORI (ordinario)', 4),
-    ListedStudent(6, 'samantha.vargasrivera@example.com', 'Vargas Rivera Samantha', ORDINARY, 4),
+        'Incluido por ORI (ordinario)', 4, ('R6X325',)),
+    ListedStudent(6, 'samantha.vargasrivera@example.com', 'Vargas Rivera Samantha', ORDINARY, 4,
+        ('A2O717',)),
     ListedStudent(10, 'alberto.acunaledezma@example.com', 'Acuña Ledezma Vionicio Alberto',
-        ORDINARY, 4)]
+        ORDINARY, 4, ('M7R793',))]
 
 # Lists --------------------------------------------------------------------------------------------
 
@@ -73,6 +74,16 @@ def test_columns_of_a_list():
     # The institutional email goes before another one, and a group that is not a number is ignored
     assert read_class_list('correo;Correo  Institucional;grupo\na@x.org;b@x.org;²\n') == [
         ListedStudent(2, 'b@x.org')]
+
+def test_student_codes_of_a_list():
+    """ The student codes are read in uppercase, and a code in a row of nobody is of the student
+    before it. A list keeps two different codes of a student at most, bounded """
+    text = ('carné,correo\n,a@x.org\na1,b@x.org\nA1,\n,\na2,c@x.org\nb2,\nc2,\n'
+        + 'x' * 100 + ',d@x.org\n')
+    assert [student.student_codes for student in read_class_list(text)] == [(), ('A1',),
+        ('A2', 'B2'), ('X' * (MAX_CODE_LENGTH + 1),)]
+    # A code before the first student is of nobody
+    assert read_class_list('Student ID,email\nA1,\n,a@x.org\n') == [ListedStudent(3, 'a@x.org')]
 
 def test_texts_without_columns():
     """ The emails of a text are taken however they are separated, and a line without them is kept
@@ -175,6 +186,46 @@ def test_add_again(client, professor, make_user, section_id):
     assert [result for *_, result in report(add(client, section_id,
         'bob@example.com new@example.com'))] == ['Already in the section'] * 2
     assert [row[2] for row in rows(Enrollment) + rows(SectionInvitation)] == ['Late', 'Late']
+
+def codes(model) -> list:
+    """ Return the student codes of the rows of the table """
+    with app.app_context():
+        return db.session.scalars(db.select(model.student_code).order_by(model.id)).all()
+
+def test_student_codes(client, professor, make_user, section_id, log_events):
+    """ The student codes of the list are stored in the enrollments and invitations, and the tab
+    shows them. Another list updates them, and one without them keeps them. The log never has
+    them """
+    make_user('bob', email='bob@example.com')
+    client.login(professor)
+    add(client, section_id, 'bob@example.com')
+    assert 'Student code</th>' not in client.get(f'/section/{section_id}').text
+    text = 'carné\temail\tname\nB1\tbob@example.com\t\nA1\tana@example.com\tAna\n'
+    response = add(client, section_id, text)
+    assert [result for *_, result in report(response)] == [
+        'Already in the section: their student code changed', 'Invited']
+    assert support.cells(response, 'student_code') == ['A1', 'B1']
+    assert codes(Enrollment) == ['B1'] and codes(SectionInvitation) == ['A1']
+    text = 'code\temail\ttype\tcarnet\n\tana@example.com\tLate\tA2\n'
+    assert [result for *_, result in report(add(client, section_id, text))] == ['Already in the'
+        ' section: their type of enrollment changed, their student code changed']
+    add(client, section_id, 'bob@example.com ana@example.com')
+    assert codes(Enrollment) == ['B1'] and codes(SectionInvitation) == ['A2']
+    assert not any(code in str(log_events('section_student')) for code in ("'A1'", "'B1'", "'A2'"))
+
+def test_wrong_student_codes(client, professor, section_id):
+    """ A student has a single code in an institution: one with two different codes in the list, in
+    a row or in several, is not added, as one whose code is too long """
+    client.login(professor)
+    text = ('carné,correo\nA1,ana@example.com\nA2,\nB1,bob@example.com\nB2,bob@example.com\n'
+        f'C1,cid@example.com\nc1,CID@example.com\n{"D" * 33},dan@example.com\n')
+    assert [result for *_, result in report(add(client, section_id, text))] == [
+        'Rejected: the list has two student codes for them, A1 and A2',
+        'Rejected: the list has two student codes for them, B1 and B2',
+        'Rejected: the list has two student codes for them, B1 and B2', 'Invited',
+        'Already in the section: is repeated in the list',
+        'Rejected: the student code is not valid']
+    assert codes(SectionInvitation) == ['C1']
 
 def test_students_who_are_not_added(client, professor, make_user, section_id):
     """ Each student who cannot be added tells why, and the others are added """
@@ -329,11 +380,11 @@ def test_withdraw_an_invitation(client, professor, section_id):
 
 # Logins -------------------------------------------------------------------------------------------
 
-def invite(section_id: int, email: str = 'ana.mora@ucr.ac.cr', enrollment_type: str = ''):
-    """ Add an invitation to the section """
+def invite(section_id: int, email: str = 'ana.mora@ucr.ac.cr', **fields):
+    """ Add an invitation to the section, with the given fields """
     with app.app_context():
         db.session.add(SectionInvitation(section_id=section_id, email=email, fullname='Mora Ana',
-            enrollment_type=enrollment_type))
+            **fields))
         db.session.commit()
 
 @pytest.mark.parametrize('allow_new_users', [True, False])
@@ -342,7 +393,7 @@ def test_first_login_accepts_the_invitation(client, provider, section_id, allow_
     """ The first login with single sign-on makes the account, with the name of the provider, and
     enrolls it, also if the provider does not create users by itself """
     set_provider(allow_new_users=allow_new_users)
-    invite(section_id, enrollment_type='Late')
+    invite(section_id, enrollment_type='Late', student_code='A1')
     sso_login(client, provider, claims())
     assert logged_username(client) == 'ana.mora@ucr.ac.cr'
     assert any('Your professor enrolled you in CI0112, section 004.' in message
@@ -352,6 +403,7 @@ def test_first_login_accepts_the_invitation(client, provider, section_id, allow_
         user_id, fullname, roles = user.id, user.fullname, user.roles
     assert (fullname, roles) == ('Ana Mora', ['student'])
     assert rows(Enrollment) == [(section_id, user_id, 'Late')] and not rows(SectionInvitation)
+    assert codes(Enrollment) == ['A1']
     assert log_events('user_create')[0]['data'] == { 'source': 'sso', 'provider': 'ucr',
         'invited': True }
     [event] = log_events('section_student')

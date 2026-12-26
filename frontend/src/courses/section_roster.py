@@ -8,6 +8,7 @@ import re
 
 from flask_babel import gettext
 
+from courses.class_list import MAX_CODE_LENGTH, join_codes
 from courses.concept_assessment import ConceptAssessment
 from courses.course_section import CourseSection, Enrollment, section_code
 from courses.section_calendar import time_zone
@@ -26,6 +27,8 @@ class RosterRow:
     name: str
     email: str
     enrollment_type: str
+    # Their code in the institution of the section, or empty
+    student_code: str
     # When they were enrolled or invited
     date: datetime.date
     user_id: int | None = None
@@ -54,13 +57,18 @@ class SectionRoster:
         """ True if the list of a student had their type of enrollment, so the tab shows them """
         return any(row.enrollment_type for row in self.rows)
 
+    def has_codes(self) -> bool:
+        """ True if the list of a student had their student code, so the tab shows them """
+        return any(row.student_code for row in self.rows)
+
 def enrolled_rows(section: CourseSection) -> list:
     """ Return the students enrolled in the section, as RosterRow """
     rows = db.session.execute(db.select(User, Enrollment)
         .join(Enrollment, Enrollment.user_id == User.id)
         .where(Enrollment.section_id == section.id)).all()
     return [RosterRow(user.fullname, user.email or user.username, enrollment.enrollment_type,
-        local_date(enrollment.enrolled_at), user_id=user.id, avatar_guid=user.avatar_guid)
+        enrollment.student_code, local_date(enrollment.enrolled_at), user_id=user.id,
+        avatar_guid=user.avatar_guid)
         for user, enrollment in rows]
 
 def pending_rows(section: CourseSection) -> list:
@@ -69,7 +77,7 @@ def pending_rows(section: CourseSection) -> list:
     invitations = SectionInvitation.of_section(section.id)
     accounts = find_accounts([invitation.email for invitation in invitations])
     return [RosterRow(invitation.fullname, invitation.email, invitation.enrollment_type,
-        local_date(invitation.invited_at), invitation_id=invitation.id,
+        invitation.student_code, local_date(invitation.invited_at), invitation_id=invitation.id,
         pending=pending_reason(section, accounts.get(invitation.email)))
         for invitation in invitations if invitation.email not in accounts
             or not Enrollment.exists(section, accounts[invitation.email].id)]
@@ -128,6 +136,11 @@ class RosterChange:
         self.students = students
         emails = [student.email for student in students if student.email]
         self.accounts = find_accounts(emails)
+        # The student codes of each email in all its rows of the list, which must be the same one
+        self.codes = {}
+        for student in students:
+            self.codes[student.email] = join_codes(self.codes.get(student.email, ()),
+                student.student_codes)
         self.invited = { invitation.email for invitation
             in SectionInvitation.of_section(section.id) }
         self.seen = set()
@@ -150,11 +163,31 @@ class RosterChange:
         if (len(student.email) > MAX_USERNAME_LENGTH or not student.email.isprintable()
                 or not re.match(EMAIL_PATTERN, student.email)):
             return 'rejected', gettext('the email is not valid')
+        code_error = self.code_error(self.codes[student.email])
+        if code_error:
+            return 'rejected', code_error
         if student.group is not None and student.group != self.number:
             return 'rejected', gettext('is of section %(number)s', number=f'{student.group:03d}')
         if student.email in self.seen:
             return 'skipped', gettext('is repeated in the list')
         return None
+
+    @staticmethod
+    def code_error(codes: tuple) -> str:
+        """ Return why the student codes that the list has for a student are wrong, or an empty
+        text: a student has a single code in the institution of the section """
+        if len(codes) > 1:
+            return gettext('the list has two student codes for them, %(first)s and %(second)s',
+                first=codes[0], second=codes[1])
+        if any(len(code) > MAX_CODE_LENGTH or not code.isprintable() for code in codes):
+            return gettext('the student code is not valid')
+        return ''
+
+    def listed_fields(self, student) -> dict:
+        """ Return what the list tells of the student that their enrollment or invitation keeps,
+        after check(), empty if it does not tell it """
+        return { 'enrollment_type': student.enrollment_type,
+            'student_code': next(iter(self.codes[student.email]), '') }
 
     def add(self, student) -> tuple:
         """ Enroll the student if they have an account, or else invite them, and return the result
@@ -166,10 +199,10 @@ class RosterChange:
             return 'rejected', (gettext('you are the professor of the section')
                 if account.id == self.professor_id else gettext('their account is suspended'))
         if Enrollment.exists(self.section, account.id):
-            return self.update_type(Enrollment, student, user_id=account.id)
+            return self.update(Enrollment, student, user_id=account.id)
         # An invitation made before their account. Its deletion is in the same transaction
         SectionInvitation.remove(self.section.id, [student.email])
-        if Enrollment.add(self.section, account.id, student.enrollment_type):
+        if Enrollment.add(self.section, account.id, **self.listed_fields(student)):
             log_student(self.section, 'add', student_user_id=account.id)
             return 'enrolled', ''
         overlap = Enrollment.find_overlap(self.section, account.id)
@@ -182,11 +215,11 @@ class RosterChange:
         """ Store the invitation of a student without an account, and return the result and its
         reason, if any """
         if student.email in self.invited:
-            return self.update_type(SectionInvitation, student, email=student.email)
+            return self.update(SectionInvitation, student, email=student.email)
         if len(self.invited) >= MAX_INVITATIONS:
             return 'rejected', gettext('the section has too many pending invitations')
         invitation = SectionInvitation(section_id=self.section.id, email=student.email,
-            fullname=student.fullname, enrollment_type=student.enrollment_type)
+            fullname=student.fullname, **self.listed_fields(student))
         db.session.add(invitation)
         if not commit_unique():
             return 'skipped', ''
@@ -194,12 +227,15 @@ class RosterChange:
         log_student(self.section, 'invite', invitation_id=invitation.id)
         return 'invited', ''
 
-    def update_type(self, model, student, **row) -> tuple:
-        """ Store the type of enrollment of a student who is in the section already, enrolled or
-        invited (model), if the list has another one, and return the result and its reason """
-        changed = student.enrollment_type and db.session.execute(db.update(model)
-            .filter_by(section_id=self.section.id, **row)
-            .where(model.enrollment_type != student.enrollment_type)
-            .values(enrollment_type=student.enrollment_type)).rowcount
+    def update(self, model, student, **row) -> tuple:
+        """ Store the type of enrollment and the student code of a student who is in the section
+        already, enrolled or invited (model), if the list has others, and return the result and its
+        reason """
+        reasons = { 'enrollment_type': gettext('their type of enrollment changed'),
+            'student_code': gettext('their student code changed') }
+        changed = [name for name, value in self.listed_fields(student).items()
+            if value and db.session.execute(db.update(model)
+                .filter_by(section_id=self.section.id, **row)
+                .where(getattr(model, name) != value).values({ name: value })).rowcount]
         db.session.commit()
-        return 'skipped', gettext('their type of enrollment changed') if changed else ''
+        return 'skipped', ', '.join(reasons[name] for name in changed)

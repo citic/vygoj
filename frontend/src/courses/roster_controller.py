@@ -1,13 +1,15 @@
 """ The students of a section (courses/section_roster.py) in the Students tab of its page, where its
-professor adds and withdraws them """
+professor adds and withdraws them, and opens their signature sheets (courses/signature_sheet.py) """
 import flask
 from flask_babel import gettext
 
 from courses.class_list import MAX_STUDENTS, ClassListError, read_class_list
-from courses.course_section import CourseSection, Enrollment
-from courses.section_controller import SectionController
+from courses.course_controller import CourseController
+from courses.course_section import CourseSection, Enrollment, section_code
+from courses.section_controller import NO_STORE, SectionController
 from courses.section_invitation import SectionInvitation, log_student
 from courses.section_roster import RosterChange, SectionRoster
+from courses.signature_sheet import SignatureForm, signature_header, signature_rows
 from db import db, is_id
 from table_file import read_table_file
 from users import User
@@ -18,7 +20,8 @@ ENCODINGS = ('utf-8-sig', 'cp1252')
 MAX_TEXT_LENGTH = 100_000
 
 class RosterController:
-    """ Adds and withdraws the students of a section of the logged professor """
+    """ Adds and withdraws the students of a section of the logged professor, and shows their
+    signature sheets """
 
     @staticmethod
     def add(section_id: int):
@@ -61,6 +64,35 @@ class RosterController:
         (SectionRoster) """
         return SectionController.render(SectionController.section_form(section, sent=False),
             section, tab='students', roster=SectionRoster(section, **shown))
+
+    @staticmethod
+    def show_signatures(section_id: int):
+        """ Show a signature sheet of the section, with the fields of its form in the URL
+        (SignatureForm), to print it. The page of the section checks them before, so a URL with
+        others gets 400 """
+        section = SectionController.own_section(section_id)
+        form = SignatureForm(formdata=flask.request.args)
+        if not form.validate():
+            flask.abort(400)
+        repo_course = section.course
+        return flask.render_template('signature_sheet.html', it={
+            # Browsers suggest it as the name of the PDF file
+            'title': (gettext('Signatures of %(name)s', name=repo_course.name) if form.generic.data
+                else gettext('Signatures of section %(number)s of %(name)s',
+                    number=section.padded_number(), name=repo_course.name)),
+            'user': flask.session.get('user'),
+            # The version of the course of the section, None if it cannot be loaded
+            'course': CourseController.load_course(repo_course, section),
+            'course_name': repo_course.name,
+            'header': signature_header(section, form),
+            'generic': form.generic.data,
+            'rows': signature_rows(SectionRoster(section).rows, form),
+            'breadcrumbs': [
+                { 'href': flask.url_for('get_index', _anchor='taught_courses'),
+                    'text': repo_course.name },
+                { 'href': flask.url_for('get_section', section_id=section.id, _anchor='students'),
+                    'text': section_code(section) }],
+        }), 200, NO_STORE
 
     @staticmethod
     def withdraw(section_id: int, user_id: int):

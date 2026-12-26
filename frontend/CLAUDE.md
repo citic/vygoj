@@ -246,13 +246,23 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (the `section_assistant` event), see "Assistants of a section" in `design/readme.adoc`.
   - `class_list.py`: `read_class_list()`, the students of the list that a professor adds to a
     section (#93), a file or a text, by the names of its columns (`COLUMNS`), also the class lists
-    of the University of Costa Rica, or only by its emails.
+    of the University of Costa Rica, or only by its emails. A student has a single student code in
+    an institution: two different ones in the list (`student_codes`) are a mistake, which rejects
+    them.
   - `section_roster.py`: the Students tab of the page of a section
     (`templates/section_students.html`): `SectionRoster`, its students and pending invitations,
     `RosterChange`, which enrolls the students of a list who have an account and invites the others,
     and `has_student_work()`, whether the code of the section is locked. `roster_controller.py`
     (`RosterController`) adds, only with manual enrollment, and withdraws them (the
-    `section_student` event), see "Students of a section" in `design/readme.adoc`.
+    `section_student` event), see "Students of a section" in `design/readme.adoc`. The student code
+    (`student_code`, e.g. the carné) is of the enrollment or invitation, not of the user, who has
+    one in each institution. It is personal data, only for the professor: never log it.
+  - `signature_sheet.py`: the signature sheets that the professor prints from that tab, for the
+    students to sign by hand (`GET /section/<id>/signatures`, `RosterController.show_signatures()`,
+    `templates/signature_sheet.html`): `SignatureForm`, their fields, in the URL, all optional,
+    `signature_rows()`, which never leaves out a student, and `signature_header()`, with the logos
+    of the institution and of the units (`unit_logos()`). Nothing of them is stored, see "Signature
+    sheets" in `design/readme.adoc`.
   - `section_invitation.py`: `SectionInvitation` (`section_invitations` table), the emails that
     will be enrolled in a section when their owners log in: `accept_invitations()`, which
     `UserForm.log_in()` (given by `main.py`, since `users.py` cannot import it) and

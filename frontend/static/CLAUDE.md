@@ -93,6 +93,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   selects, and the sums of the weights, `showSum()`, whose last field is invalid while they are not
   100, after the own error of each field); `student-list.js`, the Students tab
   (`section_students.html`), its form that adds students and the filter of their table;
+  `signature-form.js`, the form of that tab that opens the signature sheets, whose fields it checks
+  and keeps in `localStorage`, by section (see "Signature sheets" in `design/readme.adoc`);
   `section-page.js`, its tabs (Exercises, Concepts, Others, Students, Settings, and Assessment,
   chosen by the fragment of the URL, which the links to the other sections keep), and `progress-table.js` (`ProgressTable`), the table of the
   progress of its students in the exercises, in the concepts, or in the tasks of the components of
@@ -198,8 +200,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/user/preferences.js`: the page of the preferences (`user.html`): its tabs, Settings and
   Résumé, by the fragment of the URL (`#resume`), and `unsaved-forms.js` (`UnsavedForms`), which
   asks before losing the changes of the form of a tab. `resume-form.js` has the lists of the form of
-  the résumé, and `resume.js` the button that prints its page (`resume.html`), whose styles, also
-  the ones of the paper (`@media print`), are in `css/resume.css`.
+  the résumé, whose page (`resume.html`) has its styles in `css/resume.css`.
+- `js/print-button.js`: the button that prints the pages made for the paper, the résumé and the
+  signature sheets of a section (`signature_sheet.html`, `css/signatures.css`), whose main element
+  has the `printable` class of `css/printable.css`, with the rules of the paper (`@media print`)
+  that they share.
 - `js/course/contents-table.js`: `ContentsTable`, the table of the contents of a course
   (`templates/contents_macros.html`), in the course page and in the Exercises tab of the page of a
   student (`section/student-exercises.js`). It shows the progress of the course in the total row and

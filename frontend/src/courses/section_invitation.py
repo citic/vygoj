@@ -7,7 +7,7 @@ import flask
 from flask_babel import gettext
 
 from activity_log import log_event
-from courses.class_list import MAX_TYPE_LENGTH
+from courses.class_list import MAX_CODE_LENGTH, MAX_TYPE_LENGTH
 from courses.course_section import CourseSection, Enrollment, section_code
 from courses.repo_course import now
 from courses.section_calendar import today
@@ -30,8 +30,10 @@ class SectionInvitation(db.Model):
     email = db.Column(db.String(MAX_USERNAME_LENGTH), nullable=False, index=True)
     # As in the list of the professor, or empty. The account takes the one of single sign-on
     fullname = db.Column(db.String(MAX_FULLNAME_LENGTH), nullable=False, default='')
-    # The one that the enrollment will have (Enrollment.enrollment_type)
+    # The ones that the enrollment will have (Enrollment.enrollment_type and student_code)
     enrollment_type = db.Column(db.String(MAX_TYPE_LENGTH), nullable=False, default='')
+    student_code = db.Column(db.String(MAX_CODE_LENGTH), nullable=False, default='',
+        server_default='')
     invited_at = db.Column(db.DateTime(timezone=True), nullable=False, default=now)
     section = db.relationship(CourseSection)
 
@@ -60,7 +62,7 @@ class SectionInvitation(db.Model):
 def log_student(section: CourseSection, action: str, **data):
     """ Log what happened with a student of the section (action): the professor added, invited, or
     withdrew them, or their login enrolled them, with the id of their user or of their invitation,
-    never the email of the latter """
+    never the email of the latter nor their student code """
     log_event('section_student', { 'section_id': section.id, 'action': action, **data },
         course=section.course.name, section_code=section_code(section))
 
@@ -70,9 +72,10 @@ def accept_invitations(user: User, sso_email: str = None) -> None:
     sign-on provider verified, and tell them. The invitations to sections that overlap with another
     one of the user stay pending: the page of the section tells its professor why """
     emails = { value.lower() for value in (user.email, user.username, sso_email) if value }
-    invitations = [(invitation.id, invitation.section, invitation.enrollment_type)
+    invitations = [(invitation.id, invitation.section, { 'student_code': invitation.student_code,
+        'enrollment_type': invitation.enrollment_type })
         for invitation in SectionInvitation.pending_to(emails)]
-    for invitation_id, section, enrollment_type in invitations:
+    for invitation_id, section, listed in invitations:
         if user.id == section.course.repo.user_id:
             continue
         enrolled = Enrollment.exists(section, user.id)
@@ -81,7 +84,7 @@ def accept_invitations(user: User, sso_email: str = None) -> None:
         if enrolled:
             # E.g. they enrolled themselves meanwhile
             db.session.commit()
-        elif Enrollment.add(section, user.id, enrollment_type):
+        elif Enrollment.add(section, user.id, **listed):
             log_student(section, 'enroll', student_user_id=user.id, invitation_id=invitation_id)
             flask.flash(gettext('Your professor enrolled you in %(name)s, section %(number)s.',
                 name=section.course.name, number=section.padded_number()), 'success')

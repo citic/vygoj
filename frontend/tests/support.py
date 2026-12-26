@@ -453,7 +453,8 @@ PAGES = {
     'professor': ['/', '/user', '/user/resume', '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
         '/course/CI0112/section/new',
-        '/section/{section_id}', '/section/{section_id}/student/{student_id}',
+        '/section/{section_id}', '/section/{section_id}/signatures',
+        '/section/{section_id}/student/{student_id}',
         '/section/{section_id}/student/{student_id}/problem/sum',
         '/section/{section_id}/student/{student_id}/page/cursors',
         # The professor heads the unit 2, inside the institution 1, and manages the unit 3

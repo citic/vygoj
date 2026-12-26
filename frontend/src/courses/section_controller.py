@@ -41,6 +41,7 @@ from courses.section_grade import default_weights
 from courses.section_progress import section_progress
 from courses.section_roster import SectionRoster, has_student_work
 from courses.section_unit import MAX_SECTION_UNITS
+from courses.signature_sheet import SignatureForm, least_count
 from db import db
 from forms import choices
 from pages.page_changes import section_changes
@@ -778,6 +779,7 @@ class SectionController:
         repo_course = section.course
         assessment = assessment or assessment_form(section, User.logged_id(), sent=False)
         course = CourseController.load_course(repo_course, section)
+        roster = roster or SectionRoster(section)
         sections = course_sections(repo_course.id)
         return flask.render_template('section.html', it={
             **form_values(form, repo_course),
@@ -798,7 +800,11 @@ class SectionController:
             # cannot be loaded
             'progress': section_progress(section),
             # The enrolled and invited students, in its Students tab (roster_controller.py)
-            'roster': roster or SectionRoster(section),
+            'roster': roster,
+            # The form that opens the signature sheets of those students, in the same tab, and the
+            # least signatures that it takes
+            'signature_form': SignatureForm(formdata=None),
+            'least_signatures': least_count(roster.rows),
             # The form of the schemes of the section, in its Assessment tab, its schemes as the page
             # shows them, and the schemes with a name that it may use instead
             'assessment': assessment,

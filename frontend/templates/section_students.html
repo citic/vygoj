@@ -1,33 +1,19 @@
-{#- The Students tab of the page of a section (section.html, which includes it): the list of
-    students that its professor adds, from a file or from the emails or cells of a spreadsheet that
-    they write or paste (POST .../students, roster_controller.py), only with the manual enrollment of
-    its Settings, what happened with each one, and the table of the students, enrolled or
-    invited, with a button that withdraws each one after asking.
+{#- The Students tab of the page of a section (section.html, which includes it): what happened with
+    each student of a list that its professor has just added, above everything, the table of the
+    students, enrolled or invited, with a button that withdraws each one after asking, the form that
+    adds a list, from a file or from the emails or cells of a spreadsheet that they write or paste
+    (POST .../students, roster_controller.py), only with the manual enrollment of its Settings, and
+    the form that opens a signature sheet of the students in another tab of the browser
+    (GET .../signatures, signature_sheet.py).
     static/js/section/student-list.js enables Add, takes the files dropped on the fieldset, and
-    filters the table, and section.js asks first if a form would lose the changes of the Settings #}
+    filters the table, static/js/section/signature-form.js remembers and checks the fields of the
+    signature sheets, and section.js asks first if a form would lose the changes of the Settings #}
 {%- import 'macros.html' as macros %}
-{%- if it.section.manual_enroll %}
-            <form method="post" class="add_students" action="{{ url_for('add_section_students', section_id=it.section.id, _anchor='students') }}" enctype="multipart/form-data">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-              <fieldset class="students_file table_file">
-                {{ macros.fieldset_legend(_('Add students')) }}
-{{- macros.table_file('students_file', 'list', _('The class list of your institution, saved as CSV or TSV: only the columns with the email, the name, the type of enrollment, and the section number are read, and the empty rows are ignored. Choose it or drop it here.'), 'students') }}
-                <p class="emails">
-                  <label for="students_emails">{{ _('Emails') }}</label>
-                  <textarea id="students_emails" name="emails" rows="3" maxlength="100000" spellcheck="false" autocapitalize="none" aria-describedby="students_emails_hint">{{ it.roster.text }}</textarea>
-                </p>
-                <p class="hint" id="students_emails_hint">{{ _('Or write the emails, or paste the cells of a spreadsheet, with the names of their columns. The students without an account are invited: they are enrolled when they log in for the first time.') }}</p>
-                <p class="actions"><button type="submit" class="button confirm">{{ _('Add') }}</button></p>
-              </fieldset>
-            </form>
-{%- else %}
-            <p class="hint">{{ _('To add students yourself, check “Manual enrollment by the professor” in the settings of the section.') }}</p>
-{%- endif %}
 {%- if it.roster.report %}
 {{- macros.table_report(it.roster.report, _('Result'), _('Student'), { 'enrolled': _('Enrolled'), 'invited': _('Invited'), 'skipped': _('Already in the section'), 'rejected': _('Rejected') }) }}
 {%- endif %}
 {%- if it.roster.rows %}
-{%- set has_types = it.roster.has_types() %}
+{%- set has_codes, has_types = it.roster.has_codes(), it.roster.has_types() %}
             <form class="list_search" role="search" aria-controls="students_table" hidden>
 {{- macros.search_field('', _('Filter, e.g. ana or pending'), url_for('get_section', section_id=it.section.id, _anchor='students'), 'students') }}
             </form>
@@ -35,6 +21,9 @@
               <thead>
                 <tr>
                   <th scope="col">{{ _('Name') }}</th>
+{%-   if has_codes %}
+                  <th scope="col">{{ _('Student code') }}</th>
+{%-   endif %}
                   <th scope="col">{{ _('Email') }}</th>
 {%-   if has_types %}
                   <th scope="col">{{ _('Type of enrollment') }}</th>
@@ -48,6 +37,9 @@
 {%-   for student in it.roster.rows %}
                 <tr class="student" data-status="{{ 'pending' if student.pending else 'enrolled' }}">
                   <th scope="row" class="name">{{ macros.avatar(student.avatar_guid) }} <span class="fullname">{% if student.user_id %}<a href="{{ url_for('get_section_student', section_id=it.section.id, user_id=student.user_id) }}">{{ student.name }}</a>{% else %}{{ student.name }}{% endif %}</span></th>
+{%-     if has_codes %}
+                  <td class="student_code">{{ student.student_code }}</td>
+{%-     endif %}
                   <td class="email">{{ student.email }}</td>
 {%-     if has_types %}
                   <td class="type">{{ student.enrollment_type }}</td>
@@ -75,3 +67,43 @@
 {%- else %}
             <p class="empty">{{ _('The section has no students yet.') }}</p>
 {%- endif %}
+{%- if it.section.manual_enroll %}
+            <form method="post" class="add_students" action="{{ url_for('add_section_students', section_id=it.section.id, _anchor='students') }}" enctype="multipart/form-data">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <fieldset class="students_file table_file">
+                {{ macros.fieldset_legend(_('Add students')) }}
+{{- macros.table_file('students_file', 'list', _('The class list of your institution, saved as CSV or TSV: only the columns with the email, the name, the student code, the type of enrollment, and the section number are read, and the empty rows are ignored. Choose it or drop it here.'), 'students') }}
+                <p class="emails">
+                  <label for="students_emails">{{ _('Emails') }}</label>
+                  <textarea id="students_emails" name="emails" rows="3" maxlength="100000" spellcheck="false" autocapitalize="none" aria-describedby="students_emails_hint">{{ it.roster.text }}</textarea>
+                </p>
+                <p class="hint" id="students_emails_hint">{{ _('Or write the emails, or paste the cells of a spreadsheet, with the names of their columns. The students without an account are invited: they are enrolled when they log in for the first time.') }}</p>
+                <p class="actions"><button type="submit" class="button confirm">{{ _('Add') }}</button></p>
+              </fieldset>
+            </form>
+{%- else %}
+            <p class="hint">{{ _('To add students yourself, check “Manual enrollment by the professor” in the settings of the section.') }}</p>
+{%- endif %}
+{%- set form = it.signature_form %}
+            <form method="get" id="signature_form" class="signatures" action="{{ url_for('get_signature_sheet', section_id=it.section.id) }}" target="_blank" data-section="{{ it.section.id }}">
+              <fieldset class="signature_sheet">
+                {{ macros.fieldset_legend(_('Signature sheet')) }}
+                <p class="hint">{{ _('A page to print, where the students sign by hand, e.g. that they received the program of the course, came to an exam, or agree with a change. It leaves out the fields that you leave empty.') }}</p>
+                <div class="fields">
+                  <div class="field">{{ macros.form_field(form.date) }}
+                  </div>
+                  <div class="field">{{ macros.form_field(form.start_time) }}
+                  </div>
+                  <div class="field">{{ macros.form_field(form.end_time) }}
+                  </div>
+                  <div class="field">{{ macros.form_field(form.count, _('The rows after the last student are empty, for others to write their data.'), min=it.least_signatures, value=it.least_signatures) }}
+                  </div>
+                  <div class="field whole_row">{{ macros.form_field(form.description) }}
+                  </div>
+                </div>
+                <label class="option">{{ form.uppercase() }} {{ form.uppercase.label.text }}</label>
+                <label class="option">{{ form.generic(**{'aria-describedby': 'signatures_generic_hint'}) }} {{ form.generic.label.text }}</label>
+                <small class="hint" id="signatures_generic_hint">{{ _('Only with empty rows, and a column for the section, e.g. for a make-up exam with students of several sections in a classroom.') }}</small>
+                <p class="actions"><button type="submit" class="button confirm">{{ _('Generate signature sheet') }}</button></p>
+              </fieldset>
+            </form>

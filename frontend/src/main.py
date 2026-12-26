@@ -373,6 +373,12 @@ def add_section_students(section_id):
     """ The professor of a section enrolls or invites the students of a list """
     return RosterController.add(section_id)
 
+@app.route('/section/<int:section_id>/signatures')
+def get_signature_sheet(section_id):
+    """ The professor of a section opens a sheet to print it, where its students sign """
+    require_login()
+    return RosterController.show_signatures(section_id)
+
 @app.route('/section/<int:section_id>/invitation/<int:invitation_id>/withdraw', methods=['POST'])
 def withdraw_invitation(section_id, invitation_id):
     """ The professor of a section withdraws a pending invitation to it """
