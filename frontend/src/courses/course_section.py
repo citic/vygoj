@@ -174,13 +174,17 @@ class CourseSection(OfferedByUnits, db.Model):
             CourseSection.number)
 
     @staticmethod
-    def taught_by(user_id: int, courses: list = None) -> list:
+    def taught_by(user_id: int, courses: list = None, student_id: int = None) -> list:
         """ Return the sections of the courses of the repos of the user, also of hidden courses, or
-        only the ones of the courses of the given names """
+        only the ones of the courses of the given names, or where the student of the given id is or
+        was enrolled """
         query = db.select(CourseSection).join(RepoCourse).join(ProfessorRepo).where(
             ProfessorRepo.user_id == user_id)
         if courses is not None:
             query = query.where(RepoCourse.name.in_(courses))
+        if student_id is not None:
+            query = query.join(Enrollment, Enrollment.section_id == CourseSection.id).where(
+                Enrollment.user_id == student_id)
         return db.session.scalars(query.order_by(*CourseSection.order())).all()
 
     @staticmethod

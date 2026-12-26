@@ -1,0 +1,88 @@
+/* The tables of the courses that a user took or taught (record_macros.html), in their résumé
+   (resume.css) and in their page (user-page.css), whose rows are lines of labeled values on
+   phones */
+.course_records {
+  width: 100%;
+
+  & thead {
+    display: none;
+  }
+
+  & tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  & tbody :is(th, td) {
+    padding: 0;
+    border: none;
+  }
+
+  & tbody th {
+    flex: 1 1 100%;
+    order: -1;
+  }
+
+  & td:empty {
+    display: none;
+  }
+
+  & td::before {
+    content: attr(data-label) ' ';
+    color: var(--muted-text);
+  }
+
+  & th small {
+    display: block;
+    color: var(--muted-text);
+    font-weight: normal;
+  }
+
+  @container page (width >= 640px) {
+    & thead {
+      display: table-header-group;
+    }
+
+    & tbody tr {
+      display: table-row;
+    }
+
+    & tbody :is(th, td) {
+      display: table-cell;
+      padding: 0.5rem 0.75rem;
+      border-bottom: 1px solid color-mix(in srgb, var(--toolbar-border) 70%, transparent);
+    }
+
+    /* Empty cells keep the others below their headers, e.g. a section without dates */
+    & td:empty {
+      display: table-cell;
+    }
+
+    & td::before {
+      content: none;
+    }
+
+    & :is(.start, .end) {
+      width: 7rem;
+      white-space: nowrap;
+    }
+
+    & :is(.credits, .grade, .number) {
+      width: 7rem;
+      text-align: end;
+    }
+  }
+}
+
+@media print {
+  /* Only who reads the résumé in VygOJ follows the links to the courses */
+  .course_records .course > a {
+    color: inherit;
+  }
+
+  .course_records tr {
+    break-inside: avoid;
+  }
+}

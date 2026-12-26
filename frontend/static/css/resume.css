@@ -1,10 +1,11 @@
 @import url('site.css');
 @import url('form.css');
+@import url('course-records.css');
 @import url('printable.css');
 
 /* The page of a résumé (resume.html): its header with the photo beside the name and the contact
    data, and a section of each kind, with the dates of the entries at their left when the page has
-   space, and the tables of the courses, whose rows are lines of labeled values on phones */
+   space, and the tables of the courses (course-records.css) */
 .resume {
   max-width: 60rem;
   margin-inline: auto;
@@ -79,46 +80,6 @@
     break-inside: avoid;
   }
 
-  & table {
-    width: 100%;
-  }
-
-  & thead {
-    display: none;
-  }
-
-  & tbody tr {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0 1rem;
-    padding: 0.5rem 0.75rem;
-  }
-
-  & tbody :is(th, td) {
-    padding: 0;
-    border: none;
-  }
-
-  & tbody th {
-    flex: 1 1 100%;
-    order: -1;
-  }
-
-  & td:empty {
-    display: none;
-  }
-
-  & td::before {
-    content: attr(data-label) ' ';
-    color: var(--muted-text);
-  }
-
-  & th small {
-    display: block;
-    color: var(--muted-text);
-    font-weight: normal;
-  }
-
   @container page (width >= 640px) {
     & header > .avatar {
       --avatar-size: 9rem;
@@ -128,39 +89,6 @@
 
     & header > .avatar ~ .contact {
       grid-column: 2;
-    }
-
-    & thead {
-      display: table-header-group;
-    }
-
-    & tbody tr {
-      display: table-row;
-    }
-
-    & tbody :is(th, td) {
-      display: table-cell;
-      padding: 0.5rem 0.75rem;
-      border-bottom: 1px solid color-mix(in srgb, var(--toolbar-border) 70%, transparent);
-    }
-
-    /* Empty cells keep the others below their headers, e.g. a section without dates */
-    & td:empty {
-      display: table-cell;
-    }
-
-    & td::before {
-      content: none;
-    }
-
-    & :is(.start, .end) {
-      width: 7rem;
-      white-space: nowrap;
-    }
-
-    & :is(.credits, .grade, .number) {
-      width: 7rem;
-      text-align: end;
     }
 
     & .entries > li {
@@ -182,16 +110,7 @@
 
 /* The printed résumé (printable.css) */
 @media print {
-  /* Only who reads the résumé in VygOJ follows the links to the courses */
-  .resume .course > a {
-    color: inherit;
-  }
-
   .resume h3 {
     break-after: avoid;
-  }
-
-  .resume tr {
-    break-inside: avoid;
   }
 }

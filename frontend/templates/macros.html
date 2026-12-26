@@ -49,9 +49,10 @@
                       <h3><span class="code">{{ course.name }}</span> <span class="course_title"{{ content_lang(course) }}>{{ course.title }}</span></h3>
                       <p class="description"{{ content_lang(course) }}>{{ course.description }}</p>
                       <ul class="facts">
-{%- if course.authors %}
+{%- set instructors = course_instructors(course) %}
+{%- if instructors %}
                         <li class="instructors"><span class="symbol material-symbols-outlined" aria-hidden="true">person</span>
-{%-   for instructor in course.authors %} <a class="instructor" href="/prof/{{ instructor }}">{{ instructor }}</a>{{ ',' if not loop.last }}{% endfor %}</li>
+{%-   for instructor in instructors %} {% if instructor.user_id %}<a class="instructor" href="{{ url_for('get_user_page', user_id=instructor.user_id) }}">{{ instructor.name }}</a>{% else %}<span class="instructor">{{ instructor.name }}</span>{% endif %}{{ ',' if not loop.last }}{% endfor %}</li>
 {%- endif %}
 {%- if statistics is not none %}
                         <li class="statistics">{{ statistics }}</li>

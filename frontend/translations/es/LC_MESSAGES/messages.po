@@ -1222,6 +1222,12 @@ msgstr "Contenidos"
 msgid "Courses"
 msgstr "Cursos"
 
+msgid "Courses taken"
+msgstr "Cursos matriculados"
+
+msgid "Courses taken with you"
+msgstr "Cursos matriculados con usted"
+
 msgid "Courses taught"
 msgstr "Cursos impartidos"
 
@@ -1519,6 +1525,9 @@ msgstr "Editar a %(username)s"
 msgid "Edit section %(number)s"
 msgstr "Editar el grupo %(number)s"
 
+msgid "Edit the user"
+msgstr "Editar el usuario"
+
 msgid "Email"
 msgstr "Correo"
 
@@ -1779,6 +1788,9 @@ msgstr "Escalas de calificación"
 
 msgid "Hard"
 msgstr "Difícil"
+
+msgid "Has not taught any course in VygOJ yet."
+msgstr "Aún no ha impartido cursos en VygOJ."
 
 msgid "Head"
 msgstr "Persona encargada"
@@ -2215,6 +2227,9 @@ msgstr "Mis cursos matriculados"
 msgid "My grade in this problem"
 msgstr "Mi calificación en este problema"
 
+msgid "My page"
+msgstr "Mi página"
+
 msgid "My prepared courses"
 msgstr "Mis cursos preparados"
 
@@ -2399,6 +2414,9 @@ msgstr ""
 
 msgid "Not connected to backend"
 msgstr "Sin conexión con el backend"
+
+msgid "Not enrolled in any course."
+msgstr "No ha matriculado ningún curso."
 
 msgid "Not found"
 msgstr "No encontrado"
@@ -5345,6 +5363,9 @@ msgstr "Sesión cerrada"
 
 msgid "User login"
 msgstr "Inicio de sesión"
+
+msgid "User page"
+msgstr "Página de usuario"
 
 msgid "User preferences"
 msgstr "Preferencias del usuario"

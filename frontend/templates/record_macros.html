@@ -1,0 +1,34 @@
+{#- The tables of the courses that a user took or taught (record_view() of resumes/resume_view.py), in
+    their résumé (resume.html) and in their page (user_page.html), with the styles of
+    course-records.css. Import it with context, since it has texts #}
+{% import 'macros.html' as macros %}
+
+{#- The title of a course, a link to its page if who reads the résumé may enter it, and the unit,
+    institution, and campus that offered it #}
+{%- macro course_cell(record) %}
+                  <th scope="row" class="course"{{ macros.content_lang(record.course) }}>{% if record.url %}<a href="{{ record.url }}">{{ record.title }}</a>{% else %}{{ record.title }}{% endif %}{% if record.place %} <small class="place">{{ record.place }}</small>{% endif %}</th>
+{%- endmacro %}
+
+{#- The courses of the records, a row for each section #}
+{%- macro record_table(records) %}
+            <table class="course_records data_table">
+              <thead>
+                <tr>
+                  <th scope="col" class="start">{{ _('Start') }}</th>
+                  <th scope="col" class="end">{{ _('End') }}</th>
+                  <th scope="col" class="course">{{ _('Course') }}</th>
+                  <th scope="col" class="number">{{ _('Section') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%-   for record in records %}
+                <tr>
+                  <td class="start" data-label="{{ _('Start') }}">{{ record.start }}</td>
+                  <td class="end" data-label="{{ _('End') }}">{{ record.end }}</td>
+{{- course_cell(record) }}
+                  <td class="number" data-label="{{ _('Section') }}">{{ record.number }}</td>
+                </tr>
+{%-   endfor %}
+              </tbody>
+            </table>
+{%- endmacro %}

@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{% import 'record_macros.html' as record_macros with context %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/user-page.css">
+{%- endblock %}
+{%- block main %}
+{%- set user = it.shown_user %}
+{%- set access = it.access %}
+      {#- The page of a user (profiles/user_page.py), with only what who opens it may see
+          (profiles/user_access.py) #}
+      <main class="user_page">
+        <header>
+          {{ macros.avatar(user.avatar_guid, 'large') }}
+          <h2>{{ it.title }}</h2>
+          <ul class="user_facts">
+{%- for role in ROLES if role in access.shown_roles() %}
+            <li class="role">{{ ROLES[role] }}</li>
+{%- endfor %}
+{%- if access.sees_data() %}
+            <li class="username">{{ user.username }}</li>
+{%-   if user.email and user.email != user.username|lower %}
+            <li class="email">{{ user.email }}</li>
+{%-   endif %}
+{%- endif %}
+          </ul>
+{%- if access.sees_everything() %}
+          <p class="page_actions">
+{%-   if access.is_own %}
+            <a class="button small outline confirm" href="{{ url_for('user') }}">{{ _('Preferences') }}</a>
+{%-   endif %}
+{%-   if it.user and 'admin' in it.user.roles %}
+            <a class="button small outline confirm" href="{{ url_for('edit_user', user_id=user.id) }}">{{ _('Edit the user') }}</a>
+{%-   endif %}
+          </p>
+{%- endif %}
+        </header>
+{%- if it.sections or access.sees_data() %}
+        <section class="courses_taken">
+          <h3>{{ _('Courses taken') if access.sees_everything() else _('Courses taken with you') }}</h3>
+{%-   if it.sections %}
+{{- record_macros.record_table(it.sections) }}
+{%-   else %}
+          <p class="empty">{{ _('Not enrolled in any course.') }}</p>
+{%-   endif %}
+        </section>
+{%- endif %}
+{%- if it.courses_taught %}
+        <section class="courses_taught">
+          <h3>{{ _('Courses taught') }}</h3>
+{{- record_macros.record_table(it.courses_taught) }}
+        </section>
+{%- elif access.sees_professor() %}
+        <p class="empty">{{ _('Has not taught any course in VygOJ yet.') }}</p>
+{%- endif %}
+      </main>
+{%- endblock %}

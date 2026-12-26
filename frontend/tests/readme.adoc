@@ -135,6 +135,8 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_avatars.py`
 | The photos of the users: the avatars made from pictures of each format and mode, square, without metadata, and with their orientation; the pictures refused, broken, of other formats, or too big, also a small file with a huge picture; the photo chosen, replaced, and removed in the preferences, with its files, its event of the log, and its errors, which save nothing; who gets an avatar by its URL; the other sessions of the user; the photos in the pages of a section and of a student, and in the ones of the administrators, who remove them; and their deletion with the user.
 
+| `test_user_page.py`
+| The page of a user: who opens it and who gets 403, the same answer for an id that no user has, what the professors of a student, the student, and the administrators see in it, the page of a professor, also suspended or without the role anymore, the withdrawn students, its visits in the log, and the links to it.
 | `test_resumes.py`
 | The résumés of the users: their form, with the checks of its texts, websites, dates, and numbers of rows, what is stored and logged, the page of the résumé, escaped, and in the language of the user, the courses that VygOJ adds, with their credits and the grades of the ones that ended, the links to the courses taught, by who reads the résumé, and the public link: what its page and its photo show to visitors, its changes, suspended users, and the administrators who hide it.
 

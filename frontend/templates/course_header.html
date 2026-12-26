@@ -57,7 +57,7 @@
                 <dt class="hidden_label">{{ _('Instructors') }}</dt>
                 <dd class="instructors">
 {%-     for instructor in instructors %}
-                  <span class="instructor"><span class="symbol material-symbols-outlined" aria-hidden="true" title="{{ _('Instructor') }}">contact_emergency</span> <a href="/prof/{{ instructor.author|urlencode }}">{{ instructor.name }}</a></span>
+                  <span class="instructor"><span class="symbol material-symbols-outlined" aria-hidden="true" title="{{ _('Instructor') }}">contact_emergency</span> {% if instructor.user_id %}<a href="{{ url_for('get_user_page', user_id=instructor.user_id) }}">{{ instructor.name }}</a>{% else %}{{ instructor.name }}{% endif %}</span>
 {%-     endfor %}
                 </dd>
 {%-   endif %}

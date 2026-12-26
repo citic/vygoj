@@ -1,0 +1,58 @@
+@import url('site.css');
+@import url('form.css');
+@import url('course-records.css');
+
+/* The page of a user (user_page.html): their photo beside their name and data, and the tables of
+   their courses (course-records.css) */
+.user_page {
+  max-width: 60rem;
+  margin-inline: auto;
+
+  & > header {
+    display: grid;
+    grid-template: "photo name" auto "photo facts" 1fr "actions actions" auto / auto minmax(0, 1fr);
+    gap: 0.25rem 1.5rem;
+  }
+
+  & > header > .avatar {
+    --avatar-size: 6rem;
+
+    grid-area: photo;
+  }
+
+  & > header > h2 {
+    grid-area: name;
+    align-self: end;
+    margin: 0;
+  }
+
+  & .user_facts {
+    grid-area: facts;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted-text);
+    overflow-wrap: anywhere;
+  }
+
+  & > header > .page_actions {
+    grid-area: actions;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0;
+  }
+
+  @container page (width >= 640px) {
+    & > header {
+      grid-template: "photo name" auto "photo facts" auto "photo actions" 1fr / auto minmax(0, 1fr);
+    }
+
+    & > header > .avatar {
+      --avatar-size: 9rem;
+    }
+  }
+}

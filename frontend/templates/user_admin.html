@@ -6,6 +6,7 @@
 {%- block main %}
       <main class="user_admin">
         <h2>{{ it.title }}</h2>
+        <p class="user_page_link"><a href="{{ url_for('get_user_page', user_id=it.edited_user.id) }}">{{ _('User page') }}</a></p>
         {#- Choosing another status asks for confirmation (admin.js) with the data-confirm of its
             option, and has the same effect as the buttons of the table of users #}
         {%- set confirmations = {

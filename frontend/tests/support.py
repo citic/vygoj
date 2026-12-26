@@ -448,9 +448,11 @@ def check_unreadable_files(client: flask.testing.FlaskClient, url: str, monkeypa
 RESUME_GUID = 'ab' * 16
 PAGES = {
     'visitor': ['/', '/user', '/help', '/user?next=/problem/CI0112/sum', f'/resume/{RESUME_GUID}'],
-    'student': ['/', '/user', '/user/resume', '/help', '/course/CI0112', '/problem/CI0112/sum',
+    'student': ['/', '/user', '/user/resume', '/user/{student_id}', '/user/{professor_id}',
+        '/help', '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors'],
-    'professor': ['/', '/user', '/user/resume', '/course/CI0112', '/problem/CI0112/sum',
+    'professor': ['/', '/user', '/user/resume', '/user/{professor_id}', '/user/{student_id}',
+        '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
         '/course/CI0112/section/new',
         '/section/{section_id}', '/section/{section_id}/signatures',
@@ -459,12 +461,18 @@ PAGES = {
         '/section/{section_id}/student/{student_id}/page/cursors',
         # The professor heads the unit 2, inside the institution 1, and manages the unit 3
         '/admin/institutions', '/admin/institutions/1', '/admin/units/2/new', '/admin/units/3'],
-    'admin': ['/', '/user', '/admin/users', '/admin/users/1', '/admin/users?q=role:student',
+    'admin': ['/', '/user', '/user/{professor_id}', '/user/{student_id}', '/admin/users',
+        '/admin/users/1', '/admin/users?q=role:student',
         '/admin/sso/new', '/admin/sso/ucr', '/admin/institutions', '/admin/institutions/new',
         '/admin/institutions/1', '/admin/units/1', '/admin/units/2', '/admin/units/2/new',
         '/admin/reports', '/course/CI0112',
         '/problem/CI0112/sum'],
 }
+
+def page_urls(site: dict, role: str) -> list:
+    """ Return the URLs of the pages of the kind of user, with the ids of the site fixture """
+    return [url.format(section_id=site['section_id'], student_id=site['student'].id,
+        professor_id=site['professor'].id) for url in PAGES[role]]
 
 def page_language(response) -> str | None:
     """ Return the language of the <html> element of the page, written with or without quotes,

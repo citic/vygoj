@@ -37,6 +37,7 @@ from reports import ReportController
 from problems.problem_controller import (ProblemController, lang_server_http_url,
     lang_server_status_url, user_tests)
 from problems.problem_info import ProblemInfoController
+from profiles.user_page import UserPageController
 from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
 from resumes.resume_controller import ResumeController
@@ -565,6 +566,11 @@ def user():
     if flask.request.method == 'GET':
         log_event('visit')
     return UserForm.show_form(SsoProvider.listed(), ResumeController.tab, accept_invitations)
+
+@app.route('/user/<int:user_id>')
+def get_user_page(user_id):
+    """ User asked for the page of a user, theirs or the one of somebody else """
+    return UserPageController.show(user_id)
 
 @app.route('/user/resume')
 def get_resume():

@@ -80,18 +80,21 @@ def taught_view(record: CourseRecord, url: str | None) -> dict:
         view['end'] = gettext('(in progress)')
     return view
 
+def taught_views(records: list) -> list:
+    """ Return the courses that a user taught (CourseRecord) as their table shows them, with links
+    to the ones that the logged user may enter """
+    urls = course_urls(records)
+    return [taught_view(record, urls.get(record.section.id)) for record in records]
+
 def resume_view(user_id: int, content: dict, shows_record: bool = True) -> dict:
     """ Return the fields of the résumé of the user for its template, from its content, with their
     academic record only if it is shown """
     # The sections where the user was an assistant are work experience too, if they show them
     shown = [entry for assistant, entry in assistantships(user_id) if assistant.shown]
     experience = sorted([*content.get('experience', []), *shown], key=entry_order)
-    taught = courses_taught(user_id)
-    urls = course_urls(taught)
     return { **content,
         'education': with_periods(content.get('education', [])),
         'experience': with_periods(experience),
         'courses_taken': [record_view(record) for record in courses_taken(user_id)]
             if shows_record else [],
-        'courses_taught': [taught_view(record, urls.get(record.section.id))
-            for record in taught] }
+        'courses_taught': taught_views(courses_taught(user_id)) }

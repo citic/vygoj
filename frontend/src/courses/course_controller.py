@@ -9,6 +9,7 @@ from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, 
 from courses.assessment_scheme import AssessmentScheme
 from courses.course_contents import list_materials
 from courses.contents_view import contents_view
+from courses.instructor import load_instructors
 from courses.material_dates import CourseDates
 from courses.material_points import course_drafts, course_values, weights_of
 from courses.repo_course import RepoCourse, parse_courses
@@ -227,6 +228,7 @@ class CourseController:
         report_severity, report_count = Reports.summary(disk_report) if disk_report else (None, 0)
         lists = { 'prepared_courses': prepared, 'taught_courses': taught,
             'enrolled_courses': enrolled, 'available_courses': available }
+        load_instructors([entry['course'] for entries in lists.values() for entry in entries])
         it = {
             'user': user if user_id else None,
             'breadcrumbs': [

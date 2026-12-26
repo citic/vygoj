@@ -175,8 +175,7 @@ def test_pages(site, role, language):
         client.login(site[role])
         with client.session_transaction(base_url=support.BASE_URL) as session:
             session['user'] = { **session['user'], 'language': language }
-    for url in support.PAGES[role]:
-        url = url.format(section_id=site['section_id'], student_id=site['student'].id)
+    for url in support.page_urls(site, role):
         response = check_page(client, url, headers={ 'Accept-Language': language })
         assert support.page_language(response) == language, url
 
@@ -185,9 +184,8 @@ def test_divs_and_spans_are_named(site):
     client = site['client']
     for role in ('student', 'professor', 'admin'):
         client.login(site[role])
-        for url in support.PAGES[role]:
-            response = client.get(url.format(section_id=site['section_id'],
-                student_id=site['student'].id))
+        for url in support.page_urls(site, role):
+            response = client.get(url)
             assert not unnamed_elements(response), url
 
 def test_forms_use_no_deprecated_features(site):

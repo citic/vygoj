@@ -27,7 +27,8 @@
           themselves too (task-grades.js) #}
       <main class="student_page">
         {#- The photo of the student, if they have one, so the professor recognizes them, their
-            name, their username and section, and their grade in the section, as
+            name, their username and section, with a link to their page with the sections that
+            they take with the professor (user_page.html), and their grade in the section, as
             the card of the course shows it to them, with the grades and weights of its
             components, each one by its key (data-component). section-grade.js updates them after
             each change #}
@@ -36,7 +37,7 @@
           <img class="avatar" src="{{ avatar_url(it.review.student.avatar_guid, 'large') }}" alt="{{ _('Photo of %(name)s', name=it.title) }}">
 {%- endif %}
           <h2>{{ it.title }}</h2>
-          <p class="student_facts">{{ it.review.student.username }} · {{ it.review.section_name() }} · {{ _('Code of the section') }}: <code>{{ it.review.section_code }}</code></p>
+          <p class="student_facts">{{ it.review.student.username }} · {{ it.review.section_name() }} · {{ _('Code of the section') }}: <code>{{ it.review.section_code }}</code> · <a class="user_page_link" href="{{ url_for('get_user_page', user_id=it.review.student.id) }}">{{ _('User page') }}</a></p>
 {%- set weights %}{% for key, weight in it.grade.weights.items() %}{{ it.grade.names[key] or concept_macros.component_names[key] }} {{ weight }}%{{ ', ' if not loop.last }}{% endfor %}{% endset %}
           <p class="progress" id="section_grade" title="{{ _('Grade in the section, which weighs %(weights)s', weights=weights) }}"><span class="label">{{ _('Grade') }}</span><progress value="{{ it.grade.text or 0 }}" max="100" aria-hidden="true"></progress><data value="{{ it.grade.text }}" data-grade-level="{{ it.grade.level }}">{{ it.grade.text }}%</data></p>
           <dl class="grade_components">

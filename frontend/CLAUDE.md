@@ -52,12 +52,21 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     ones that they taught (`courses_taught()`, only the sections with students), and the sections
     where they were assistants (`assistantships()`, entries of their work experience).
   - `resume_view.py`: `resume_view()`, the résumé as `templates/resume.html` shows it, with links
-    to the courses taught only for the logged users who may enter them (`course_urls()`).
+    to the courses taught only for the logged users who may enter them (`course_urls()`). The
+    tables of the courses are in `templates/record_macros.html`, which the page of a user shares.
   - `resume_controller.py`: `ResumeController`, the Résumé tab of the preferences
     (`templates/resume_macros.html` in `user.html`; `main.py` gives its `tab()` to
     `UserForm.show_form()`, since `users.py` cannot import it), the page of the résumé, and its
     public page and photo, which visitors open with the link (`find_public()`). A new field of the
     résumé goes to the public page too: think whether it needs a box. Never log the guid.
+- `src/profiles/`: package with the page of each user for the others (`/user/<id>`,
+  `templates/user_page.html`), see "Page of a user" in `design/readme.adoc`.
+  - `user_access.py`: `UserAccess`, what the logged user may see of another one: everything for
+    themselves and administrators, the data of a student for the professors of their sections, and
+    the name, photo, and courses of an active professor for everybody. `UserAccess.find()` stops
+    the others with 403, the same answer as for an id that no user has. Never show data of a user
+    without asking it.
+  - `user_page.py`: `UserPageController`, the page.
 - `src/user_sessions.py`: `UserSession` (`user_sessions` table), a row per login of a user in a
   browser, whose `session_guid` the cookie keeps: `refresh_session()` of `users.py` ends the
   sessions without a row and the expired ones (`expired()`: `SESSION_IDLE_MINUTES` without
@@ -137,8 +146,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     academic units of it that offer the section, in order, the main one first (`unit_ids`, rows of
     `SectionUnit`, the `section_units` table). Show them with `offering_units()` or `place()`.
   - `instructor.py`: `course_instructors()`, a global of the templates, the instructors that the
-    header of a course shows: the `authors` of its catalog, with the names of the accounts of their
-    emails, only the ones of professors.
+    header of a course and its card show: the `authors` of its catalog, with the names of the
+    accounts of their emails, only the ones of professors, and links to their pages. A page with
+    many courses calls `load_instructors()` first, which finds them all in one query.
   - `student_sections.py`: `StudentSections`, the sections of a course where a user is enrolled: the
     ones that they take at once (`at_once`: an indefinite one and the one of a term, #244), the one
     that they see (`shown`), which they choose with `enter()` (`POST /section/<id>/enter`,

@@ -194,7 +194,7 @@ Suspending, activating, and deleting ask for confirmation. Administrators give a
 Each user may have one avatar, a photo of their face, so professors recognize their students. They choose it in the _Photo_ fieldset of their preferences (`/user`, `UserForm` of `src/users.py`), and it is saved with the other preferences. It is shown in a circle:
 
 * In the header of the site, in the place of the icon of the role, with a ring of the color of the role.
-* In the page of a student, in the header, and in the tables of the page of a section, before the names of the students (<<section_page>>).
+* In the page of a user (<<user_page>>), in the page of a student, in the header, and in the tables of the page of a section, before the names of the students (<<section_page>>).
 * In the list of users and in the form of a user of the administrators, who may remove a photo that is not appropriate, but not choose one.
 
 A user without photo keeps the icon of their role in the header, and has a gray icon of a person in the tables, only when some user of the table has a photo, so the names line up (macro `avatar` of `templates/macros.html`, `.avatar` of `site.css`).
@@ -209,7 +209,7 @@ user/<username>/avatar/
 
 *Guid and URL.* The `avatar_guid` column of `users` has a random guid, a new one for each photo, or null without photo. It names the files and the URL, `GET /user/avatar/<avatar_guid>/<size>.avif` (`User.get_avatar()`), so a new photo has a new URL, and browsers keep each one for a day without asking again (`PICTURE_MAX_AGE`). The URL has neither the id nor the name of the user, so nobody collects the photos by walking the ids. The session keeps the guid for the header, and takes the new one at the next request after a change in another session (`refresh_session()`).
 
-*Who sees it.* Only logged users: visitors get 404, as for an avatar that does not exist. The answer has `Cache-Control: private`, so a proxy never keeps it. Any logged user who knows the URL gets the photo, but the pages give the URLs only to its user, to the professors of the sections where they are enrolled, and to the administrators. The only exception is the photo of a public résumé, which has another URL, the one of its link (<<public_resumes>>).
+*Who sees it.* Only logged users: visitors get 404, as for an avatar that does not exist. The answer has `Cache-Control: private`, so a proxy never keeps it. Any logged user who knows the URL gets the photo, but the pages give the URLs only to its user, to the professors of the sections where they are enrolled, and to the administrators, and the one of an active professor to every logged user, in their page (<<user_page>>). The only exception is the photo of a public résumé, which has another URL, the one of its link (<<public_resumes>>).
 
 *In the browser.* `AvatarEditor` (`static/js/user/avatar-editor.js`) draws the chosen file in a canvas, where the user moves it, dragging it or with the arrow keys, and zooms it, up to 4 times. The form sends only that square, as a JPEG of 512 pixels per side that takes the place of the file in the `formdata` event. So a photo of a phone, larger than the body that the server accepts, needs no other program, and the original never leaves the computer. The canvas also avoids `blob:` URLs, which the CSP forbids in images (<<csp>>). Without scripts, the form sends the file as it is, and the server takes its center.
 
@@ -271,6 +271,30 @@ A user may show their résumé to people without an account in VygOJ, e.g. an em
 * The activity log has the `resume_link` event, without the guid, and the visits to the public page with `/resume` as their path, since the guid opens the résumé, and the id of its user in `resume_user_id` (<<activity_log>>). The access log of the reverse proxy does have the URLs.
 
 The address of the link is the one of `SITE_URL`, or else the one of the request (`site_url_for()` of `src/sso.py`).
+
+[[user_page]]
+=== Page of a user
+
+Each user has a page, `GET /user/<id>` (`UserPageController` of `src/profiles/user_page.py`, `templates/user_page.html`), which tells the others who they are: professors recognize their students in it, and students know who teaches a course. The names of the instructors in the header of a course and in its card of the home page are links to it, as the _User page_ of the page of a student in a section (<<student_review>>) and of the form of the administrators, and _My page_ in the preferences.
+
+`UserAccess` (`src/profiles/user_access.py`) decides who sees what. Take any new data of the page from it, and never from the template alone:
+
+.What each logged user sees in the page of a user
+[options="header", cols="2,4"]
+|===
+| Who opens it | What they see
+| The user, and the administrators | Everything: the photo, the name, the roles, the username, the email, and every section where the user is or was enrolled, with links to the courses that who opens the page may enter
+| A professor with the user in one of their sections | The photo, the name, the username, the email, and only the sections that the user takes or took with them, with links to the page of the student in each one
+| Any logged user, if the user is an active professor | The photo, the name, that they are a professor, and the courses that they taught, as in their résumé (<<resumes>>)
+| Anybody else | Nothing: 403
+|===
+
+* The ids are the ones of the database, one after the other, so someone could walk them to collect the names of the users. Who may not see anything of a user gets 403 without their name, and an id that no user has gets the same answer, so walking the ids tells neither the names nor which users exist. Only administrators get 404 for it. Visitors go to the login, whatever the id.
+* A professor who withdraws a student from their section, or who loses the role, does not see their page anymore. The page of a suspended professor is only for the ones who see their data.
+* The page of a professor tells neither their username nor their email, nor whether they administer the site.
+* Each visit is logged with the id of the user in `page_user_id` (<<activity_log>>), never the ones that were not shown.
+
+The instructors of a course come from its catalog, which is a text that anybody may write in a course repo, so `find_professors()` of `src/courses/instructor.py` finds names only for the emails of professors. The home page finds the ones of all its courses at once (`load_instructors()`).
 
 [[academic_units]]
 == Academic units
@@ -1161,7 +1185,7 @@ An event is in the files of the month of its `time`. A run has the time when it 
 [cols="1,2,3",options="header"]
 |===
 | Event | Logged when | Data
-| `visit` | A user (or an anonymous visitor) opens a page: home, course, problem, page of a course, user, résumé, or help. Sending the form of the user page (the login or the preferences) is not a visit, it is logged as what it does, and neither are the searches of the users page while the user types (`log_visit()` in `src/main.py`) | `review_user_id`: the id of the student whose problem or page their professor reviews (<<student_review>>), or whose page they open (<<concept_assessment>>), with the code of their section; `resume_user_id`: the id of the user of the public résumé that was opened (<<public_resumes>>)
+| `visit` | A user (or an anonymous visitor) opens a page: home, course, problem, page of a course, user, résumé, or help. Sending the form of the user page (the login or the preferences) is not a visit, it is logged as what it does, and neither are the searches of the users page while the user types (`log_visit()` in `src/main.py`) | `review_user_id`: the id of the student whose problem or page their professor reviews (<<student_review>>), or whose page they open (<<concept_assessment>>), with the code of their section; `page_user_id`: the id of the user whose page was opened (<<user_page>>); `resume_user_id`: the id of the user of the public résumé that was opened (<<public_resumes>>)
 | `login`, `logout` | A user logs in or out, or their session ends because an administrator suspended or deleted them, because their password changed in another session, because they ended it from another session, or for lack of activity (<<sessions>>) | `provider`: alias of the single sign-on provider (<<sso>>), if the user logged in with one. For a session ended by an administrator, `reason`: `suspended` or `deleted`, for a session ended by a change of the password, `password changed`, for a session ended from another one, `ended`, and for a session ended for lack of activity, `idle`
 | `session_end` | A user ends other sessions of theirs in their preferences (<<sessions>>) | `sessions`: the ids of the ended sessions
 | `login_failed`, `login_blocked` | A login has a wrong user or password, or it is rejected by the limits (<<login_limits>>), or a login with a single sign-on provider fails | For single sign-on, `provider` and `reason`: `provider not available`, `invalid answer` (e.g. an invalid ID token), `cancelled`, `no email`, `email not verified`, `administrator`, `not registered`, `concurrent login`, or `suspended`. For a password login of a suspended user, `reason`: `suspended`. For a wrong current password in the preferences, or one rejected by the limits, `reason`: `preferences`

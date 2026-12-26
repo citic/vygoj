@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
 {% import 'macros.html' as macros %}
+{% import 'record_macros.html' as record_macros with context %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/resume.css">
 {%- endblock %}
@@ -28,12 +29,6 @@
               </li>
 {%- endfor %}
             </ul>
-{%- endmacro %}
-
-{#- The title of a course, a link to its page if who reads the résumé may enter it, and the unit,
-    institution, and campus that offered it #}
-{%- macro course_cell(record) %}
-                  <th scope="row" class="course"{{ macros.content_lang(record.course) }}>{% if record.url %}<a href="{{ record.url }}">{{ record.title }}</a>{% else %}{{ record.title }}{% endif %}{% if record.place %} <small class="place">{{ record.place }}</small>{% endif %}</th>
 {%- endmacro %}
 
 {%- block main %}
@@ -94,7 +89,7 @@
 {%- if resume.courses_taken %}
           <section class="courses_taken">
             <h3>{{ _('Academic record') }}</h3>
-            <table class="data_table">
+            <table class="course_records data_table">
               <thead>
                 <tr>
                   <th scope="col" class="start">{{ _('Start') }}</th>
@@ -109,7 +104,7 @@
                 <tr>
                   <td class="start" data-label="{{ _('Start') }}">{{ record.start }}</td>
                   <td class="end" data-label="{{ _('End') }}">{{ record.end }}</td>
-{{- course_cell(record) }}
+{{- record_macros.course_cell(record) }}
                   <td class="credits" data-label="{{ _('Credits') }}">{{ record.credits }}</td>
                   <td class="grade" data-label="{{ _('Grade') }}">{% if not record.ended %}{{ _('In progress') }}{% elif record.grade %}{{ record.grade.text }}%{% endif %}</td>
                 </tr>
@@ -122,26 +117,7 @@
 {%- if resume.courses_taught %}
           <section class="courses_taught">
             <h3>{{ _('Courses taught') }}</h3>
-            <table class="data_table">
-              <thead>
-                <tr>
-                  <th scope="col" class="start">{{ _('Start') }}</th>
-                  <th scope="col" class="end">{{ _('End') }}</th>
-                  <th scope="col" class="course">{{ _('Course') }}</th>
-                  <th scope="col" class="number">{{ _('Section') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-{%-   for record in resume.courses_taught %}
-                <tr>
-                  <td class="start" data-label="{{ _('Start') }}">{{ record.start }}</td>
-                  <td class="end" data-label="{{ _('End') }}">{{ record.end }}</td>
-{{- course_cell(record) }}
-                  <td class="number" data-label="{{ _('Section') }}">{{ record.number }}</td>
-                </tr>
-{%-   endfor %}
-              </tbody>
-            </table>
+{{- record_macros.record_table(resume.courses_taught) }}
           </section>
 {%- endif %}
 {%- if resume.experience %}

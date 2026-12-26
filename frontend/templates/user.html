@@ -5,6 +5,9 @@
   {%- if it.user %}
       <main class="user_preferences">
         <h2>{{ _('Preferences for %(role)s user %(email)s', role=it.user.roles|join(' '), email=it.user.email) }}</h2>
+    {%- if it.current_session %}
+        <p class="user_page_link"><a href="{{ url_for('get_user_page', user_id=it.current_session.user_id) }}">{{ _('My page') }}</a></p>
+    {%- endif %}
         {#- The preferences and the résumé, a tab each, the one of the fragment of the URL, or the
             résumé when it was sent with errors (preferences.js) #}
         <tab-control class="preference_tabs" data-unsaved="{{ _('Other changes in this page are not saved, and they will be lost. Continue?') }}">
