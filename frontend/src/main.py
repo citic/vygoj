@@ -21,6 +21,7 @@ from courses.assistant_controller import AssistantController
 from courses.course_controller import CourseController
 from courses.course_section import DURATIONS, MODALITIES, with_section
 from courses.deadline_controller import DeadlineController
+from courses.instructor import course_instructors
 from courses.material_points import grade_level
 from courses.section_calendar import check_config as check_calendar_config
 from courses.roster_controller import RosterController
@@ -84,6 +85,8 @@ app.jinja_env.globals.update(storage_owner=storage_owner, activity_interval=acti
 app.jinja_env.globals.update(avatar_url=avatar_url)
 # The pages with academic units show their logos (units/unit_logo.py)
 app.jinja_env.globals.update(logo_src=logo_src, logo_unit=logo_unit)
+# The header of a course shows the names of its instructors (courses/instructor.py)
+app.jinja_env.globals.update(course_instructors=course_instructors)
 
 # The footer of every page shows the version of the frontend (e.g. '0.2.0') and its commit (e.g.
 # 'ce271b1 2026-11-23'), which the make rules that run the server set (APP_VERSION and APP_COMMIT

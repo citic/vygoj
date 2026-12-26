@@ -136,6 +136,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     institution (`institution_id`), whose calendar gives the weeks without lessons, and the
     academic units of it that offer the section, in order, the main one first (`unit_ids`, rows of
     `SectionUnit`, the `section_units` table). Show them with `offering_units()` or `place()`.
+  - `instructor.py`: `course_instructors()`, a global of the templates, the instructors that the
+    header of a course shows: the `authors` of its catalog, with the names of the accounts of their
+    emails, only the ones of professors.
   - `student_sections.py`: `StudentSections`, the sections of a course where a user is enrolled: the
     ones that they take at once (`at_once`: an indefinite one and the one of a term, #244), the one
     that they see (`shown`), which they choose with `enter()` (`POST /section/<id>/enter`,

@@ -139,8 +139,7 @@ def test_unit_deleted_meanwhile(teaching, units, monkeypatch, deleted, message):
 
 def test_pages_show_every_unit(client, student, admin, units, course_repo):
     """ The lists of sections and the header of the course show the units and the institution, each
-    one with its website, after the logo of the first unit, or the one of the nearest unit with a
-    logo """
+    one with its website, by their acronyms when several units offer the section """
     assert course_repo
     with app.app_context():
         db.session.execute(sqlalchemy.text("UPDATE academic_units SET website = 'https://' ||"
@@ -157,7 +156,7 @@ def test_pages_show_every_unit(client, student, admin, units, course_repo):
     client.login(student)
     page = client.get('/course/CI0112').text
     header = page.partition('<dd class=academic_unit')[2].partition('</dd>')[0]
-    assert '<dt>Academic units</dt>' in page
+    assert '<dt class=hidden_label>Academic units</dt>' in page
     assert ' '.join(re.sub('<[^>]*>', '', header.partition('>')[2]).split()) == 'ECCI, EIE, UCR'
     assert re.findall('href="?([^" >]*)', header) == ['https://eie.example.com',
         'https://ucr.example.com']
@@ -170,8 +169,7 @@ def test_label_of_the_header(teaching, units, fields, label):
     section_id = support.add_section(app, **{ name: units[value] if isinstance(value, str)
         else [units[item] for item in value] for name, value in fields.items() })
     page = teaching.get(f'/section/{section_id}').text.partition('class=summary')[2]
-    labels = re.findall('<dt>(Academic unit|Academic units|Institution)</dt>',
-        page.partition('</header>')[0])
+    labels = re.findall('<dt class=hidden_label>([^<]*)</dt>', page.partition('</header>')[0])
     assert labels == ([label] if label else [])
 
 def test_counts_of_the_units(client, admin, units, course_repo):

@@ -465,8 +465,8 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
 }
 
 /* The logo of an academic unit (unit_macros.html), whole in a rectangle, at most as high and as wide
-   as its place says. Most logos are drawn for white paper, so they have a light background in the
-   dark scheme too, where the ones with dark letters and no background would not be read */
+   as its place says. Most logos are drawn for white paper, so they have a white background in the
+   dark scheme, where the ones with dark letters and no background would not be read */
 .unit_logo {
   box-sizing: border-box;
   display: inline-block;
@@ -476,7 +476,7 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   max-height: var(--logo-height, 1.75rem);
   padding: 0.125rem;
   border-radius: 0.125rem;
-  background-color: white;
+  background-color: light-dark(transparent, white);
   object-fit: contain;
   vertical-align: middle;
 

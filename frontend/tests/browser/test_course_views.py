@@ -149,7 +149,7 @@ def test_layout_of_the_header(page: Page, professor, course_repo, width):
         label = page.locator('.section_choice .label')
         expect(label).to_have_text('Section:')
         expect(label).to_be_visible(visible=width > 640)
-        for text in ('.summary h2', '.summary dd', '.summary .view_button'):
+        for text in ('.summary h2', '.summary .code', '.summary .view_button'):
             lines = page.locator(text).first.evaluate("""(element) => {
                 const range = document.createRange();
                 range.selectNodeContents(element.lastChild);

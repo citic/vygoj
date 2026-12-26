@@ -4,7 +4,9 @@ sets, replaces, and removes them with their files, and the pages that show them.
 units" in design/readme.adoc """
 import html
 import io
+import json
 import os
+import re
 
 import pytest
 from PIL import Image
@@ -51,15 +53,28 @@ def logo_files(data_folder) -> list:
 
 # Pictures -----------------------------------------------------------------------------------------
 
-def test_logos_keep_their_proportions_and_transparency():
-    """ A logo is reduced whole, never cropped, and its background stays transparent """
-    logo = Image.new('RGBA', (1000, 250), (0, 0, 0, 0))
-    logo.paste((255, 0, 0, 255), (0, 0, 500, 250))
+def logo_of(size: tuple, *boxes) -> Image.Image:
+    """ Return the logo that the server makes from a transparent picture with red boxes """
+    logo = Image.new('RGBA', size, (0, 0, 0, 0))
+    for box in boxes:
+        logo.paste((255, 0, 0, 255), box)
     file = io.BytesIO()
     logo.save(file, 'PNG')
-    image = open_avatar(make_logo(file.getvalue()))
+    return open_avatar(make_logo(file.getvalue()))
+
+def test_logos_keep_their_proportions_and_transparency():
+    """ A logo is reduced whole, never cropped, and its background stays transparent """
+    image = logo_of((1000, 250), (0, 0, 500, 250), (900, 0, 1000, 250))
     assert image.size == (LOGO_SIDE, LOGO_SIDE // 4) and image.mode == 'RGBA'
-    assert is_close(image, (60, 60), (255, 0, 0, 255)) and image.getpixel((450, 60))[3] < 30
+    assert is_close(image, (60, 60), (255, 0, 0, 255)) and image.getpixel((350, 60))[3] < 30
+
+def test_logos_lose_their_transparent_margins():
+    """ The transparent margins around a logo are removed, not the spaces inside it, and an empty
+    picture stays as it is """
+    image = logo_of((400, 200), (50, 60, 100, 90), (250, 60, 300, 90))
+    assert image.size == (250, 30)
+    assert is_close(image, (25, 15), (255, 0, 0, 255)) and image.getpixel((125, 15))[3] < 30
+    assert logo_of((60, 20)).size == (60, 20)
 
 def test_small_logos_are_not_enlarged():
     """ A logo smaller than the largest one keeps its size, whatever its format """
@@ -213,6 +228,23 @@ def test_header_of_a_course(site):
     for user, url in (('student', '/course/CI0112'),
             ('professor', f'/section/{site["section_id"]}')):
         client.login(site[user])
-        unit = client.get(url).text.partition('academic_unit')[2].partition('</dd>')[0]
-        assert LOGO_URL in unit and 'https://www.ucr.ac.cr' in unit
-        assert 'Escuela de Computación</span>, <span' in unit and '>UCR</a>' in unit
+        header = client.get(url).text.partition('class=summary')[2].partition('</header>')[0]
+        emblem = header.partition('class=emblem')[2].partition('</div>')[0]
+        assert LOGO_URL in emblem and 'https://www.ucr.ac.cr' in emblem
+        unit = header.partition('<dd class=academic_unit')[2].partition('</dd>')[0]
+        assert 'Escuela de Computación</span>, <span' in unit
+        assert '>Universidad de Costa Rica</a>' in unit and 'https://www.ucr.ac.cr' in unit
+
+def test_header_of_a_course_without_picture(client, professor, course_repo, unit_id):
+    """ A course without a picture of its own shows only the logo of its section, and the gavel in
+    a section without logo """
+    course = { **support.SAMPLE_CATALOG['progra1'] }
+    del course['image']
+    course_repo.commit({ 'vygoj.json': json.dumps({ 'progra1': course }) })
+    unit = support.add_unit(app, 'Computación', unit_id, logo_url=LOGO_URL)
+    client.login(professor)
+    for number, (fields, images) in enumerate((({ 'unit_ids': [unit] }, [LOGO_URL]),
+            ({ 'institution_id': unit_id }, ['/img/logo2.svg'])), 1):
+        section_id = support.add_section(app, number=number, **fields)
+        header = client.get(f'/section/{section_id}').text.partition('class=summary')[2]
+        assert re.findall('<img[^>]* src="?([^" >]+)', header.partition('</header>')[0]) == images

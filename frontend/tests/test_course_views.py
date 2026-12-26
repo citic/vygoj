@@ -127,8 +127,8 @@ def test_professor_switches_the_view(client, professor, course_repo):
         assert view(response) == (f'Professor view • Section {label}',
             'Switch to the student view', student_view)
         assert facts(response) == [f'Code: {code}', f'Version {last_commit()}']
-        assert re.search(r'<header class="?summary"?>.*?<h2[^>]*>Programming I</h2>.*?</header>',
-            response.text, re.DOTALL)
+        assert re.search(r'<header class="?summary"?>.*?<h2[^>]*>.*?</span> Programming I</h2>'
+            '.*?</header>', response.text, re.DOTALL)
         # The header has the data of the section, so the page has no title of its own
         assert 'Section 00' not in ''.join(re.findall(r'<h2.*?</h2>', response.text, re.DOTALL))
     response = check_page(client, f'/course/{COURSE}')

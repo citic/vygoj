@@ -1987,8 +1987,11 @@ msgstr "Institución y recinto"
 msgid "Institutions"
 msgstr "Instituciones"
 
+msgid "Instructor"
+msgstr "Docente"
+
 msgid "Instructors"
-msgstr "Instructores"
+msgstr "Docentes"
 
 msgid "Intensive or short"
 msgstr "Intensivo o corto"

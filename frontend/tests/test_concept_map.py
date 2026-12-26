@@ -331,7 +331,8 @@ def test_language_of_the_contents(client, professor, course_repo):
         page = client.get('/page/CI0112/cursors').text
         assert re.search(rf'<h2{mark}>Files and cursors</h2>', page)
         assert re.search(rf'<article class="?statement"?{mark}>', page)
-        assert re.search(rf'<h2{mark}>Programming I</h2>', client.get('/course/CI0112').text)
+        assert re.search(rf'<h2{mark}><span [^>]*>CI0112</span> Programming I</h2>',
+            client.get('/course/CI0112').text)
         home = client.get('/').text
         assert re.search(rf'<span class="?course_title"?{mark}>Programming I</span>', home)
         assert re.search(rf'<p class="?description"?{mark}>Introduction to programming', home)

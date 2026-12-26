@@ -29,19 +29,29 @@ UNITS_FOLDER = 'unit'
 # with two pixels per CSS pixel. The script of the form reduces larger ones to it
 # (static/js/admin/logo-field.js)
 LOGO_SIDE = 512
+# Opacity, from 0 to 255, of the pixels that are part of a logo. The ones of its margins have less
+MIN_LOGO_OPACITY = 16
 # Characters that the address of a logo may not have: spaces, the ones of control, the backslash,
 # which browsers read as a slash, and the ones that URLs write encoded
 LOGO_URL_FORBIDDEN = re.compile(r'[\s\x00-\x1f\x7f\\<>"]')
 
 def make_logo(data: bytes) -> bytes:
     """ Return the logo made from the bytes of a picture, in AVIF, with its proportions and its
-    transparency, reduced to LOGO_SIDE. Raise PictureError if it is too big or is not valid """
-    picture = open_picture(data)
+    transparency, without its transparent margins, reduced to LOGO_SIDE. Raise PictureError if it
+    is too big or is not valid """
+    picture = trim_margins(open_picture(data))
     picture.thumbnail((LOGO_SIDE, LOGO_SIDE), Image.Resampling.LANCZOS)
     # A new image has no metadata
     logo = Image.new('RGBA', picture.size)
     logo.paste(picture)
     return encode_picture(logo)
+
+def trim_margins(picture: Image.Image) -> Image.Image:
+    """ Return the RGBA picture without the transparent margins around it, which would make the logo
+    look smaller than the others in the same place. An empty picture stays as it is """
+    visible = picture.getchannel('A').point(lambda opacity: 255 * (opacity >= MIN_LOGO_OPACITY))
+    box = visible.getbbox()
+    return picture.crop(box) if box else picture
 
 def unit_folder(unit_id: int) -> str:
     """ Return the path of the folder of the unit in DATA_FOLDER """

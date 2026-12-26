@@ -5,43 +5,64 @@
 {% import 'concept_macros.html' as concept_macros with context %}
 {% import 'unit_macros.html' as unit_macros with context %}
 
-{#- The banner, the picture, the title, and the data of the course (vyg.Course), and the grade of
+{#- The banner, the picture, the code and title, and the data of the course (vyg.Course), whose
+    labels only screen readers tell, and the grade of
     the user, or the average of the students of the section (grade_summary()), rounded half up as
     the card of the course in the home page, with the grade and weight of each component below it.
     A call block adds the view where the user is (course_view()). It is a card as the ones of the
     home page (course_entry() of macros.html), with the buttons of the sections (choice,
-    section_choice()) in the place of their table. The academic units that offer the section, if
-    any, and its institution (offering_units()) are links to their websites, after the logo of the
-    first one, or else the one of the nearest unit that contains it (logo_unit()) #}
+    section_choice()) in the place of their table.
+
+    The academic units that offer the section, if any, and its institution (offering_units()) are
+    below the title, as links to their websites, with their names when a single unit offers it, and
+    their acronyms when there are more, which would not fit. The logo of the first one, or else the
+    one of the nearest unit that contains it (logo_unit()), is the emblem of the header, in a panel
+    at its start, after the one of the institution if it is another one. The width of the page
+    decides how many of them it shows (courses.css). A course without a picture of its own shows
+    only the emblem, and the gavel if there is none #}
 {%- macro course_header(course, grade, title, hint='', choice='', section=none) %}
 {%- set units = section.offering_units() if section else [] %}
+{%- set represented = logo_unit(units[0]) if units else none %}
+{%- set institution = units[-1] if units and logo_src(units[-1]) and units[-1] != represented else none %}
+{%- set gavel = '/img/logo2.svg' %}
+{%- set instructors = course_instructors(course) %}
           <section class="course_details">
             <header class="summary">
 {%- if course.banner %}
               <img class="banner" src="{{ course.file_url(course.banner) }}" alt="">
 {%- endif %}
-              <img class="picture" src="{{ course.file_url(course.image) }}" data-fallback="/img/logo2.svg" alt="" width="64" height="60">
-              <h2{{ macros.content_lang(course) }}>{{ course.title }}</h2>
-              <dl>
-                <dt>{{ _('Code') }}</dt>
-                <dd>{{ course.name }}</dd>
-                <dt>{{ _('Instructors') }}</dt>
-                <dd>
-{%- for instructor in course.authors %}
-                  <a href="/prof/{{ instructor }}">{{ instructor }}</a>
-{%- endfor %}
-                </dd>
-{%- if units %}
-{%- set represented = logo_unit(units[0]) %}
-                <dt>{% if units|length > 2 %}{{ _('Academic units') }}{% elif units|length == 2 %}{{ _('Academic unit') }}{% else %}{{ _('Institution') }}{% endif %}</dt>
-                <dd class="academic_unit">
+              <div class="identity">
 {%- if represented %}
-                  {% call unit_macros.website_link(represented) %}{{ unit_macros.unit_logo(represented, represented.full_name()) }}{% endcall %}
+                <div class="emblem">
+{%- if institution %}
+                  <div class="institution_logo">{% call unit_macros.website_link(institution) %}{{ unit_macros.unit_logo(institution, institution.full_name()) }}{% endcall %}</div>
 {%- endif %}
-                  {% for unit in units %}<span class="unit" title="{{ unit.path_name() }}">{% call unit_macros.website_link(unit) %}{{ unit.short_name() }}{% endcall %}</span>{% if not loop.last %}, {% endif %}{% endfor %}
+                  <div class="main_logo">{% call unit_macros.website_link(represented) %}{{ unit_macros.unit_logo(represented, represented.full_name()) }}{% endcall %}</div>
+                </div>
+{%- endif %}
+{%- if course.image != gavel or not represented %}
+                <img class="picture" src="{{ course.file_url(course.image) }}"{% if not represented %} data-fallback="{{ gavel }}"{% endif %} alt="" width="64" height="60">
+{%- endif %}
+              </div>
+              <h2{{ macros.content_lang(course) }}><span class="code" title="{{ _('Code') }}">{{ course.name }}</span> {{ course.title }}</h2>
+{%- if units or instructors %}
+              <dl>
+{%-   if units %}
+                <dt class="hidden_label">{% if units|length > 2 %}{{ _('Academic units') }}{% elif units|length == 2 %}{{ _('Academic unit') }}{% else %}{{ _('Institution') }}{% endif %}</dt>
+                <dd class="academic_unit">
+                  {% for unit in units %}<span class="unit" title="{{ unit.path_name() }}">{% call unit_macros.website_link(unit) %}{{ unit.short_name() if units|length > 2 else unit.name }}{% endcall %}</span>{% if not loop.last %}, {% endif %}{% endfor %}
                 </dd>
-{%- endif %}
+{%-   endif %}
+{%-   if instructors %}
+                <dt class="hidden_label">{{ _('Instructors') }}</dt>
+                <dd class="instructors">
+{%-     for instructor in instructors %}
+                  <span class="instructor"><span class="symbol material-symbols-outlined" aria-hidden="true" title="{{ _('Instructor') }}">contact_emergency</span> <a href="/prof/{{ instructor.author|urlencode }}">{{ instructor.name }}</a></span>
+{%-     endfor %}
+                </dd>
+{%-   endif %}
               </dl>
+{%- endif %}
 {{- caller() if caller }}
               <dl class="total"{% if hint %} title="{{ hint }}"{% endif %}>
                 <dt>{{ title }}</dt>

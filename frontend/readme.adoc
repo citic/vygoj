@@ -489,12 +489,12 @@ To choose a head, administrators find any active user by their name. The heads f
 [[units_logos]]
 ==== Websites and logos
 
-A unit may have a website, an address that starts with `https://`, which its icon opens in another tab, and a logo, which the pages show whole in a rectangle, over a white background. There are two ways to give it:
+A unit may have a website, an address that starts with `https://`, which its icon opens in another tab, and a logo, which the pages show whole. Logos are usually drawn for white paper, so one with a transparent background is shown over white in the dark color scheme, where its dark letters would not be read. There are two ways to give it:
 
-* _Choose a picture_: a JPEG, PNG, WebP, or AVIF file, of any size, since the page reduces it before sending it. VygOJ keeps it in `DATA_FOLDER`.
+* _Choose a picture_: a JPEG, PNG, WebP, or AVIF file, of any size, since the page reduces it before sending it. VygOJ keeps it in `DATA_FOLDER`, with its transparent background, but without the transparent margins around it, so the logo looks as large as its place allows.
 * _Address of the logo_: the address of an image that is already published, e.g. in the website of the institution. It must be in a server that you name in `MEDIA_HOSTS`, e.g. `'*.ucr.ac.cr'` (<<media_servers>>), and it may be an SVG file too. If its server removes the image, the logo disappears.
 
-The header of a course shows its students and professor the units that offer their section and its institution, with links to their websites, and the logo of the first unit. A unit without logo has the one of the nearest unit that contains it, so the logo of the institution is enough to start.
+The header of a course shows its students and professor who supports it: the logos of the institution and of the first unit that offers their section, in a white panel at the left, as a letterhead, and below the title of the course, the names of the unit and its institution, or their acronyms if several units offer the section, with links to their websites. The logos are side by side in wide windows, and one over the other in narrower ones. Where there is little room, only the logo of the unit is shown, in the place of the names, and most phones show neither. A course without a picture of its own shows only the logos. The names of the instructors of the course follow, each one after an icon. A unit without logo has the one of the nearest unit that contains it, so the logo of the institution is enough to start.
 
 [[units_import]]
 ==== Import the units of a file
