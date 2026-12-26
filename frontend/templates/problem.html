@@ -73,7 +73,9 @@
             </ul>
           </aside>
 {%- endif %}
-{%- if it.closes %}
+{%- if it.archived %}
+{{- macros.closed_notice(_('The section is archived since %(date)s: you can read your solution and its versions, but not change, save, nor run it.', date=it.archived.archive_date.isoformat()), true) }}
+{%- elif it.closes %}
 {{- macros.closed_notice(_('The deadline has passed: you can read your solution and its versions, but not change, save, nor run it.'), it.read_only) }}
 {%- endif %}
           {#- The files of the solution are the tabs of a box with the toolbar and the code editor,

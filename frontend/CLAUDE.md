@@ -163,6 +163,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`Enrollment.find_overlap()`, checked by `Enrollment.add()`), and `current_section()`, the last
     one that started. Ask `Enrollment.exists()` whether a user is a student of a section, never
     `StudentSections`, which leaves out the ones that they took before.
+  - `section_period.py`: `SectionPeriod`, the part of `CourseSection` about its dates: whether it
+    started, ended, or is archived (`is_archived()`, #96), and `overlaps()`.
   - `section_unit.py`: `OfferedByUnits`, the part of `CourseSection` about who offers it: its
     institution (`institution_id`), whose calendar gives the weeks without lessons, and the
     academic units of it that offer the section, in order, the main one first (`unit_ids`, rows of
@@ -345,12 +347,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `section_deadline.py`, and `early`, a start before the one of the section. Do not store the
     reason of an extension: it may be health data.
   - `material_access.py`: `MaterialAccess`, what the logged user may do now with a problem or page
-    by its dates (#214): only the students of a section are stopped. `check()`, which
-    `fetch_problem_version()` and `fetch_page()` call, aborts with 403 (JSON, or
-    `templates/not_open.html`) when the material is not open, or when an `Attempt` (a run, save, or
-    answer, with the moment when it arrived) is out of the dates, which it logs (`run_rejected`,
-    `save_rejected`, `answer_rejected`): never load a problem or page for a user without it (see
-    "Opening and closing" in `design/readme.adoc`). `enter_course()` finds the course
+    by its dates (#214), and by the archive date of the section, from which its students only read
+    (#96, `SectionPeriod.is_archived()`, see "Archived sections" in `design/readme.adoc`): only the
+    students of a section are stopped. Ask `access()`, never `CourseDates.access()`, whether they
+    may solve it. `check()`, which `fetch_problem_version()` and `fetch_page()` call, aborts with
+    403 (JSON, or `templates/not_open.html`) when the material is not open, or when an `Attempt` (a
+    run, save, or answer, with the moment when it arrived) is out of those dates, which it logs
+    (`run_rejected`, `save_rejected`, `answer_rejected`): never load a problem or page for a user
+    without it (see "Opening and closing" in `design/readme.adoc`). `enter_course()` finds the course
     (`shown_version()`) and the section of the user for them, and stops with 409 an `Attempt` from
     the page of a section that the student left in another tab (`check_section()`,
     `X-Section-Code`).

@@ -7,8 +7,8 @@
     each answer with it, which question-form.js puts in the place of the old one. It has no
     answer keys while it is open, except in the review of a student by their professor, which has
     the keys of every item (span class="key"), which pages.css shows only when the professor
-    presses the Answer keys button. A review takes no answers, nor a page after its deadline
-    (readonly). The form sends the code of the section that the page shows (section_code, none in a
+    presses the Answer keys button. A review takes no answers, nor a page after its deadline, nor one
+    of an archived section (readonly). The form sends the code of the section that the page shows (section_code, none in a
     review): the user may have entered another one in another tab #}
           <question-form id="question_{{ question.name }}" data-status="{{ question.status }}">
             <form method="post" action="{{ answer_url }}">

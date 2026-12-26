@@ -213,6 +213,25 @@ def test_problems_of_one_section(client, student, course_repo, files):
     assert run(client).status_code == 200
     assert grades(student) == { OPEN_CODE: 100 }
 
+def test_archived_section_takes_no_work(client, student, both_sections, backend):
+    """ An archived section takes nothing of what the student solves in the other one, and nothing
+    is solved in it, though the other one is open (#96) """
+    opened, current = both_sections
+    client.login(student)
+    with app.app_context():
+        db.session.get(CourseSection, opened).archive_date = datetime.date.today()
+        db.session.commit()
+    assert notice(client) == ('What you solve here does not count in section 900, which is '
+        'archived.')
+    assert run(client).status_code == save(client).status_code == 200
+    assert grades(student) == { TERM_CODE: 100 }
+    client.post(f'/section/{opened}/enter')
+    assert not notice(client)
+    assert run(client).get_json() == { 'error': 'The section is archived.' }
+    assert len(backend.submissions) == 1 and grades(student) == { TERM_CODE: 100 }
+    client.post(f'/section/{current}/enter')
+    assert notice(client)
+
 @pytest.mark.parametrize('dates, text', [
     ((30, None), 'What you solve here does not count in section 900 yet. It opens there:'),
     ((None, -30), 'What you solve here does not count in section 900. Its deadline there was:')])

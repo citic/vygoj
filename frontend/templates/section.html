@@ -218,6 +218,7 @@
         <h2>{{ it.title }}</h2>
 {{- headers.version_facts(it.section.commit, it.section_code, section_update()) }}
 {%- endif %}
+{{- headers.archive_notice(it.section, professor_view=true) }}
         <tab-control class="section_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Parts of the section') }}">
             <button type="button" id="exercises_tab" role="tab" aria-controls="exercises" aria-selected="{{ 'true' if it.selected_tab == 'exercises' else 'false' }}">{{ _('Exercises') }}</button>

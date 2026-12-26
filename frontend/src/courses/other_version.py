@@ -52,7 +52,7 @@ class OtherVersion(ComparedVersion):
         """ The loaded material of the version of the course of the section, if it has it, and the
         obstacle that stops the work of the user there, if any, with the moment when the material
         opens or closed """
-        # 'ended' (the lessons of the section), 'missing' (the section does not have the material),
+        # 'archived' (the section, #96), 'ended' (its lessons), 'missing' (it has no such material),
         # 'waiting' or 'closed' (by its dates), 'failed' (git could not read it), or 'changed' (it
         # is graded in another way, which the controllers find out), or empty if the work counts
         super().__init__(section, obstacle)
@@ -69,6 +69,8 @@ class OtherVersion(ComparedVersion):
         section = other_section(material.get_course().name, code)
         if not section:
             return None
+        if section.is_archived(now):
+            return OtherVersion(section, obstacle='archived')
         if section.has_ended():
             return OtherVersion(section, obstacle='ended')
         try:

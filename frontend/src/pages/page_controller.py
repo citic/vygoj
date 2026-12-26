@@ -66,12 +66,8 @@ class PageController:
             'chosen_version': version,
             'page': page,
             'review': review,
-            # When the page opens and closes for the students of the section, or None
-            'dates': access.shown_dates(),
-            # Whether its deadline stops the user, now or later, and whether it passed, so its
-            # questions take no more answers
-            'closes': access.closes(),
-            'read_only': access.read_only(),
+            # Its dates, and whether its questions take no more answers
+            **access.page_view(),
             # A review shows the answer keys of the questions that have them behind a button
             'answer_keys': bool(review) and any(not bank.survey for bank in page.banks),
             # The banks of the page with the questions drawn for the user, the points that they
@@ -202,9 +198,10 @@ def page_questions(page: vyg.Page, section_code: str, student: User = None,
         overdue: bool = False, version: ChosenVersion = None) -> PageQuestions:
     """ Return the questions of the page drawn for the logged user (or for the given student, whom
     their professor reviews, with the answer keys), with their answers in the section of the
-    given code, read only if the deadline of the page passed (overdue). The ones of a version of the
-    page that the professor chose, whose answers do not count in the last version, are read only
-    too, and without the answers of the professor, which are the ones of the last version """
+    given code, read only if the user may not solve the page anymore (overdue: its deadline passed,
+    or its section is archived). The ones of a version of the page that the professor chose, whose
+    answers do not count in the last version, are read only too, and without the answers of the
+    professor, which are the ones of the last version """
     if version and not version.counts():
         return PageQuestions(page, flask.session['user']['email'], {}, overdue=True)
     user_id, username = ((student.id, student.username) if student

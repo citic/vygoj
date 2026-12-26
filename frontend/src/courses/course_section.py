@@ -12,7 +12,8 @@ periods, from the start date to the end date, share a day, unless one of them is
 duration and the other one is not (#244). /course/<name> shows them the commit of the section that
 they see, one of the ones that they take at once (courses/student_sections.py). Offered sections
 with self-enrollment are in the Available courses of every user while their end and archive dates
-have not passed, and users enroll in them from their start date """
+have not passed, and users enroll in them from their start date. From the archive date, the students
+of a section only read its course (courses/material_access.py, #96) """
 
 import collections
 import datetime
@@ -26,6 +27,7 @@ from courses.assessment_scheme import AssessmentScheme
 from courses.class_list import MAX_CODE_LENGTH, MAX_TYPE_LENGTH
 from courses.repo_course import RepoCourse, now
 from courses.section_calendar import today
+from courses.section_period import SectionPeriod
 from courses.section_unit import OfferedByUnits, SectionUnit
 from repos.professor_repo import ProfessorRepo
 from units.academic_unit import AcademicUnit
@@ -90,7 +92,7 @@ MAX_COST = 10 ** 10 - 1
 # of commits (repos/professor_repo.py)
 MAX_SECTIONS_PER_COURSE = 100
 
-class CourseSection(OfferedByUnits, db.Model):
+class CourseSection(SectionPeriod, OfferedByUnits, db.Model):
     """ A section (group) of a course, where students enroll """
     __tablename__ = 'course_sections'
     # Two sections of a course never share their code: the same number in the same year, term,
@@ -108,11 +110,6 @@ class CourseSection(OfferedByUnits, db.Model):
     year = db.Column(db.Integer, nullable=False)
     # One of TERMS, or empty
     term = db.Column(db.String(3), nullable=False, default='')
-    # The form of the section requires the start date, null only in the sections made before it did.
-    # The other dates are optional: without an end date, the section is available forever
-    start_date = db.Column(db.Date)
-    end_date = db.Column(db.Date)
-    archive_date = db.Column(db.Date)
     # Campus (recinto) of the section, a place, not a unit that offers it (OfferedByUnits), or empty
     campus = db.Column(db.String(MAX_CAMPUS_LENGTH), nullable=False, default='')
     # Code of the campus in the institution, part of the code of the section, 0 without code. Not
@@ -242,31 +239,12 @@ class CourseSection(OfferedByUnits, db.Model):
 
     def is_open(self) -> bool:
         """ True if users may enroll themselves in the section now (see open_condition()) """
-        date = today()
-        return bool(self.self_enroll and (self.end_date is None or self.end_date >= date)
-            and (self.archive_date is None or self.archive_date > date))
-
-    def has_started(self) -> bool:
-        """ True if the start date of the section, if any, has come, so users may enroll """
-        return self.start_date is None or self.start_date <= today()
-
-    def has_ended(self) -> bool:
-        """ True if the last day of the lessons of the section, if any, has passed """
-        return self.end_date is not None and self.end_date < today()
+        return bool(self.self_enroll and not self.has_ended() and not self.is_archived())
 
     def is_indefinite(self) -> bool:
         """ True if the section is of indefinite duration, which students join at any time, also
         while they take another section of the course (excludes()) """
         return self.duration == INDEFINITE
-
-    def overlaps(self, other: 'CourseSection') -> bool:
-        """ True if the periods of both sections share a day. A period goes from the start date to
-        the end date, the end of the lessons, not to the archive date, which is often months later,
-        when the students who repeat the course are in their new section. A section without a start
-        date started always, and one without an end date never ends. A section overlaps with
-        itself """
-        return all(first.start_date is None or last.end_date is None
-            or first.start_date <= last.end_date for first, last in ((self, other), (other, self)))
 
     def excludes(self, other: 'CourseSection') -> bool:
         """ True if nobody is a student of both sections of a course: they overlap, and both are

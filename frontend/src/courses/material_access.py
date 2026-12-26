@@ -2,7 +2,8 @@
 (CourseDates of courses/material_dates.py, #214), and the ones that its professor set for each
 student (courses/student_dates.py, #234): the students of a section open them from their start, and
 solve them until their deadline, and then they only read them, or nothing if their overdue_policy is
-hidden. The dates do not stop the professor of the course, administrators, nor the review of a
+hidden. From the archive date of the section, they only read what is open, also with an extension
+(#96). The dates do not stop the professor of the course, administrators, nor the review of a
 student. The server decides with the moment when each request arrived, whatever the page shows. See
 "Dates of the contents" in design/readme.adoc """
 import datetime
@@ -49,6 +50,8 @@ class MaterialAccess:
         if self.bound:
             student_id = User.logged_id()
         self.dates = dates_for(material.get_course(), section, student_id, now)
+        # The section if it is archived for the user, or None. The dates have the moment now
+        self.archived = section if self.bound and section.is_archived(self.dates.now) else None
 
     @staticmethod
     def of_user(material: vyg.Material, review=None) -> 'MaterialAccess':
@@ -65,14 +68,34 @@ class MaterialAccess:
         section, or None without dates or section """
         return None if self.dates.planned else self.dates.shown(self.material)
 
+    def page_view(self) -> dict:
+        """ Return what the page of the material takes from its access in its it """
+        return {
+            # When the material opens and closes for the students of the section, or None
+            'dates': self.shown_dates(),
+            # Whether its deadline stops the user, now or later, and whether they only read it: a
+            # problem and their solution, which they do not change, save, nor run, or a page,
+            # whose questions take no more answers
+            'closes': self.closes(),
+            'read_only': self.read_only(),
+            # The section if it is archived, so they only read it too, or None
+            'archived': self.archived,
+        }
+
     def closes(self) -> bool:
         """ True if the deadline of the material stops the user, now or later, so its page tells
         them when it happens """
         return self.bound and self.dates.moments(self.material).finish is not None
 
+    def access(self) -> str:
+        """ Return what the user may do with the material now, as CourseDates.access(): an archived
+        section opens nothing, and what its students could still solve, they only read """
+        access = self.dates.access(self.material) if self.bound else 'solve'
+        return 'read' if access == 'solve' and self.archived else access
+
     def read_only(self) -> bool:
         """ True if the user may read the material, but not solve it anymore """
-        return self.bound and self.dates.access(self.material) == 'read'
+        return self.access() == 'read'
 
     def unopened(self) -> frozenset:
         """ Return the names of the problems and pages of the course that the user may not open now,
@@ -87,17 +110,17 @@ class MaterialAccess:
         """ Stop the request with 403 if the user may not open the material now, or may not solve it
         with the given attempt, which is logged. The page of a material that does not open tells
         its dates, and the scripts get a JSON error, as in other errors """
-        access = self.dates.access(self.material) if self.bound else 'solve'
+        access = self.access()
         if access == 'solve' or access == 'read' and not attempt:
             return
-        closed = self.dates.state(self.dates.moments(self.material)) == 'closed'
+        obstacle = self.obstacle(access)
         if attempt:
-            self.log_rejection(attempt, closed)
+            self.log_rejection(attempt, obstacle)
         if flask.request.is_json or flask.request.accept_mimetypes.best == 'application/json':
-            flask.abort(flask.make_response({ 'error': rejection_reason(closed) }, 403))
+            flask.abort(flask.make_response({ 'error': rejection_reason(obstacle) }, 403))
         if access == 'read':
             # A form of a page without scripts goes back to it, which tells that it is closed
-            flask.flash(rejection_reason(closed), 'warning')
+            flask.flash(rejection_reason(obstacle), 'warning')
             flask.abort(flask.redirect(self.material.build_url(), 303))
         course = self.material.get_course()
         flask.abort(flask.make_response(flask.render_template('not_open.html', it={
@@ -105,21 +128,37 @@ class MaterialAccess:
             'breadcrumbs': [{ 'href': course.build_url(), 'text': course.name }],
             'title': self.material.title or self.material.name,
             'course': course,
-            'reason': rejection_reason(closed),
+            'reason': rejection_reason(obstacle),
             'dates': self.shown_dates(),
         }), 403))
 
-    def log_rejection(self, attempt: Attempt, closed: bool):
-        """ Log the attempt that the dates of the material rejected, with the reason in English,
-        whatever the language of the user, and the date, so the professor may check a claim """
-        dates = self.dates.moments(self.material)
+    def obstacle(self, access: str) -> str:
+        """ Return what stops the user, whose access to the material is not 'solve': its section is
+        'archived', or the material is 'closed' or 'waiting'. The archived section goes first in
+        what they may read, since another deadline would not let them solve it, but it is not why
+        the material does not open """
+        if access == 'read' and self.archived:
+            return 'archived'
+        return self.dates.state(self.dates.moments(self.material))
+
+    def log_rejection(self, attempt: Attempt, obstacle: str):
+        """ Log the attempt that the obstacle rejected, with the reason in English, whatever the
+        language of the user, and the date, so the professor may check a claim """
         with force_locale('en'):
-            reason = rejection_reason(closed)
-        moment = dates.last_minute if closed else dates.start
+            reason = rejection_reason(obstacle)
         log_event(f'{attempt.action}_rejected', { **attempt.data, 'reason': reason,
-            'deadline' if closed else 'start': moment.isoformat() }, attempt.arrived,
+            **self.obstacle_date(obstacle) }, attempt.arrived,
             course=self.material.get_course().name, section_code=self.section_code,
             material=self.material.name, type=self.material.type)
+
+    def obstacle_date(self, obstacle: str) -> dict:
+        """ Return the date of the obstacle for the log, as {field: date in ISO 8601} """
+        if obstacle == 'archived':
+            return { 'archive_date': self.archived.archive_date.isoformat() }
+        dates = self.dates.moments(self.material)
+        if obstacle == 'closed':
+            return { 'deadline': dates.last_minute.isoformat() }
+        return { 'start': dates.start.isoformat() }
 
 def enter_course(name: str, attempt: Attempt = None, find_version=shown_version) -> tuple:
     """ Return the course of the given name in the version that the logged user sees, its section,
@@ -148,6 +187,10 @@ def check_section(attempt: Attempt, section_code: str, course_name: str):
     flask.flash(error, 'warning')
     flask.abort(flask.redirect(flask.url_for('get_course', name=course_name), 303))
 
-def rejection_reason(closed: bool) -> str:
-    """ Return why the dates of a material stop a user: it closed, or it has not opened yet """
-    return gettext('The deadline has passed.') if closed else gettext('It has not opened yet.')
+def rejection_reason(obstacle: str) -> str:
+    """ Return why a user is stopped (MaterialAccess.obstacle()): their section is archived, or the
+    material closed, or it has not opened yet """
+    if obstacle == 'archived':
+        return gettext('The section is archived.')
+    return (gettext('The deadline has passed.') if obstacle == 'closed'
+        else gettext('It has not opened yet.'))

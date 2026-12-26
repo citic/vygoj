@@ -1,8 +1,9 @@
 """ What the dates of the materials let the students of a section do
 (src/courses/material_access.py, #214): the problems and pages that have not opened, the ones that
-closed, read only or hidden, the runs, saves, and answers that the server rejects by the moment when
-they arrive, and their events in the log. The dates themselves are in test_material_dates.py and
-test_section_deadlines.py, and the pages in a browser in browser/test_material_access.py """
+closed, read only or hidden, the ones of an archived section (#96), the runs, saves, and answers
+that the server rejects by the moment when they arrive, and their events in the log. The dates
+themselves are in test_material_dates.py and test_section_deadlines.py, and the pages in a browser
+in browser/test_material_access.py """
 import datetime
 import re
 
@@ -20,7 +21,10 @@ import vyg
 from courses.course_section import NO_SECTION_CODE, CourseSection
 from courses.material_access import MaterialAccess
 from courses.material_dates import CourseDates
+from courses.section_calendar import today
 from courses.section_deadline import SectionDeadline
+from courses.student_deadline import StudentDeadline
+from db import db
 
 app = conftest.app
 SECTION_CODE = '2026b00001'
@@ -245,6 +249,160 @@ def test_unopened_page(client, student, course_repo):
         response = client.get(f'/page/CI0112/cursors{path}')
         assert response.status_code == 403 and 'It has not opened yet.' in response.text
     assert client.get('/problem/CI0112/sum').status_code == 200
+
+# Archived sections --------------------------------------------------------------------------------
+
+DAY = datetime.timedelta(days=1)
+
+def archive(section_id: int, days: int = 0, **fields) -> str:
+    """ Archive the section some days from today, by default today, with other fields of it, if any,
+    and return the date in ISO 8601, as the log and the pages have it """
+    with app.app_context():
+        date = today() + days * DAY
+        section = db.session.get(CourseSection, section_id)
+        for name, value in { 'archive_date': date, **fields }.items():
+            setattr(section, name, value)
+        db.session.commit()
+    return date.isoformat()
+
+def archive_notice(response) -> str:
+    """ Return the text of the notice of the page of a course or section about its archive date, or
+    an empty text """
+    match = re.search(r'<ul class="message_log archive_notice">.*?<p>(.*?)</ul>', response.text,
+        re.DOTALL)
+    return re.sub(r'<[^>]*>', '', match[1]).strip() if match else ''
+
+@pytest.mark.parametrize('fields, access', [
+    ({}, 'read'), ({ 'finish': 5 }, 'read'), ({ 'finish': 2 }, 'read'), ({ 'start': 4 }, 'none'),
+    ({ 'finish': 2, 'overdue_policy': 'hidden' }, 'none')])
+def test_access_in_an_archived_section(fields, access):
+    """ The students of an archived section read what they could solve. It neither opens nor hides
+    anything else, and it stops nobody else """
+    date = NOW.astimezone(datetime.timezone(datetime.timedelta(hours=-6))).date()
+    with app.test_request_context():
+        material = course_of({ 'sum': fields }).find_symbol('sum')
+        section = CourseSection(start_date=START, archive_date=date, assessment_scheme_id=1)
+        student = MaterialAccess(material, section, SECTION_CODE, NOW)
+        assert student.access() == access and student.archived is section
+        assert student.read_only() == (access == 'read')
+        professor = MaterialAccess(material, section, NO_SECTION_CODE, NOW)
+        assert professor.access() == 'solve' and professor.archived is None
+        section.archive_date += DAY
+        student = MaterialAccess(material, section, SECTION_CODE, NOW)
+        assert student.archived is None and student.access() == student.dates.access(material)
+
+@pytest.mark.parametrize('moment, archived', [
+    ('2026-12-01T05:59:59+00:00', False), ('2026-12-01T06:00:00+00:00', True)])
+def test_moment_of_the_archive(moment, archived):
+    """ A section is archived from the beginning of its archive date in the time zone of the
+    judge """
+    with app.app_context():
+        section = CourseSection(archive_date=datetime.date(2026, 12, 1), assessment_scheme_id=1)
+        assert section.is_archived(datetime.datetime.fromisoformat(moment)) == archived
+        assert not CourseSection(assessment_scheme_id=1).is_archived()
+
+def test_problem_of_an_archived_section(client, section_id, student, backend, log_events):
+    """ From the archive date, the student reads the problem, their solution, and its versions, but
+    their runs and saves are rejected and logged, also with an extension that goes on """
+    archive(section_id, days=1)
+    assert notice(client.get('/problem/CI0112/sum')) is None
+    assert run(client).status_code == 200
+    age_runs()
+    versions = client.get('/problem/CI0112/sum/versions?language=C').get_json()
+    before = grades()
+    close(section_id, minutes=60)
+    with app.app_context():
+        StudentDeadline.store(section_id, student.id, { 'sum': { 'start': None,
+            'deadline': vyg.TsvLog.now() + 30 * DAY, 'early': False } })
+    date = archive(section_id)
+    response = client.get('/problem/CI0112/sum')
+    assert response.status_code == 200 and notice(response)
+    assert f'The section is archived since {date}: you can read your solution' in response.text
+    for send, event in ((run, 'run_rejected'), (save, 'save_rejected')):
+        response = send(client, files={ 'solution.c': 'int main() { return 9; }\n' })
+        assert response.status_code == 403
+        assert response.get_json() == { 'error': 'The section is archived.' }
+        row, = log_events(event)
+        assert row['section_code'] == SECTION_CODE and row['data'] == { 'language': 'C',
+            'reason': 'The section is archived.', 'archive_date': date }
+    assert len(backend.submissions) == 1 and grades() == before
+    assert client.get('/problem/CI0112/sum/versions?language=C').get_json() == versions
+    for path in (f'versions/{versions[0][0]}?language=C', 'tests', 'info'):
+        assert client.get(f'/problem/CI0112/sum/{path}').status_code == 200, path
+    # The professor moves the archive date
+    archive(section_id, days=1)
+    assert run(client).status_code == 200
+
+def test_reason_of_a_closed_problem_in_an_archived_section(client, section_id, log_events):
+    """ What closed before the archive date tells that the section is archived, since another
+    deadline would not let the student solve it """
+    close(section_id)
+    archive(section_id)
+    response = client.get('/problem/CI0112/sum')
+    assert 'The section is archived since' in response.text
+    assert 'The deadline has passed: you can read' not in response.text
+    assert run(client).get_json() == { 'error': 'The section is archived.' }
+    assert 'deadline' not in log_events('run_rejected')[0]['data']
+
+@needs_asciidoctor
+def test_page_of_an_archived_section(client, quiz, log_events):
+    """ The questions of the pages of an archived section are read only, without the answers that
+    the student did not find, and new answers are rejected and logged """
+    assert answer(client, 'cursor_count', { 'cursor_count': 'One' }).status_code == 200
+    date = archive(quiz)
+    page = client.get(QUIZ_URL)
+    html = question_html(page.text, 'cursor_count')
+    assert notice(page) and f'The section is archived since {date}: the questions' in page.text
+    assert '<button' not in html and 'attempt' not in html and 'class="key"' not in html
+    data = { 'question': 'cursor_count', 'answer:cursor_count': '2' }
+    response = client.post(ANSWER_URL, data=data, headers={ 'Accept': 'application/json' })
+    assert response.status_code == 403
+    assert response.get_json() == { 'error': 'The section is archived.' }
+    # Without scripts, the form goes back to the page
+    response = client.post(ANSWER_URL, data=data)
+    assert response.status_code == 303 and response.headers['Location'].endswith(QUIZ_URL)
+    assert client.flashes() == [('warning', 'The section is archived.')]
+    assert [row['data'] for row in log_events('answer_rejected')] == [{ 'archive_date': date,
+        'question': 'cursor_count', 'reason': 'The section is archived.' }] * 2
+    assert len(log_events('answer')) == 1
+    assert 'you can only read its course' in client.get('/page/CI0112/cursors').text
+
+@pytest.mark.usefixtures('backend')
+def test_problems_after_the_lessons(client, section_id):
+    """ Between the end of the lessons and the archive date, the students solve what is still open,
+    and the course page tells them until when """
+    assert not archive_notice(client.get('/course/CI0112'))
+    ended = datetime.date.today() - 5 * DAY
+    date = archive(section_id, days=20, start_date=ended - 90 * DAY, end_date=ended)
+    assert archive_notice(client.get('/course/CI0112')) == (f'The lessons ended on {ended}. You '
+        f'can solve what is still open until the section is archived on {date}.')
+    assert run(client).status_code == 200
+    close(section_id)
+    assert run(client).get_json() == { 'error': 'The deadline has passed.' }
+    # Without an archive date, nothing ends
+    with app.app_context():
+        db.session.get(CourseSection, section_id).archive_date = None
+        db.session.commit()
+    assert not archive_notice(client.get('/course/CI0112'))
+
+@pytest.mark.usefixtures('backend')
+def test_notices_of_an_archived_section(client, section_id, student, professor):
+    """ The course page tells the student that the section is archived, and the page of the section
+    its professor, whom it does not stop, nor in the review of a student """
+    date = archive(section_id)
+    response = client.get('/course/CI0112')
+    assert archive_notice(response).startswith(f'The section is archived since {date}: you can')
+    assert linked(response, 'sum') and linked(response, 'cursors')
+    client.logout()
+    client.login(professor)
+    assert not archive_notice(client.get('/course/CI0112'))
+    assert archive_notice(client.get(f'/section/{section_id}')).startswith(
+        f'The section is archived since {date}: its students can read')
+    for url in (f'/problem/CI0112/sum?section={section_id}', review_url(section_id, student.id)):
+        assert notice(client.get(url)) is None
+        response = client.post_json(url, { 'action': 'run', 'language': 'C', 'files': SOLUTION })
+        assert response.status_code == 200, url
+        age_runs()
 
 # Other users --------------------------------------------------------------------------------------
 

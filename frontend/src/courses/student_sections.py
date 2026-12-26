@@ -1,10 +1,9 @@
 """ The sections of a course where a user is enrolled, and the ones that they see (#93, #244). Most
 students take a course in a section, and maybe again in a later one, so they see the last one that
 started. Who takes an indefinite section and the one of a term at once chooses which one they see:
-its version of the course, its dates, and their grades and solutions in it. See "Two sections at
-once" in design/readme.adoc """
-import datetime
-
+its version of the course, its dates, and their grades and solutions in it. Until they choose, they
+see the one of the term, or the indefinite one once the other is archived (#96). See "Two sections
+at once" in design/readme.adoc """
 import flask
 
 from db import db
@@ -22,7 +21,7 @@ class StudentSections:
         self.sections = [enrollment.section for enrollment in enrollments]
         # The sections that the user takes at once, one or two, and the one that they see
         self.at_once = sections_at_once(self.sections)
-        self.shown = self.chosen() or self.at_once[0]
+        self.shown = self.chosen() or self.first_section()
 
     @staticmethod
     def of_user(user_id: int) -> list:
@@ -38,18 +37,27 @@ class StudentSections:
         enrollments = Enrollment.of_user(user_id, course_id)
         return StudentSections(enrollments) if enrollments else None
 
+    def first_section(self) -> CourseSection:
+        """ Return the section that the user sees until they choose: the one of the term, or the
+        other one that they take at once if only that one is not archived, where they may still
+        solve the course """
+        return next((section for section in self.at_once if not section.is_archived()),
+            self.at_once[0])
+
     def chosen(self) -> CourseSection | None:
         """ Return the section that the user entered last of the two that they take at once, or None
         if they did not choose since they take the one of the term, which goes first: a new term
-        shows its section again """
+        shows its section again. Neither does the choice of a section count once it is archived,
+        unless they entered it again to read it """
         term = self.at_once[0]
         enrolled_at = self.enrollments[term.id].enrolled_at
-        def counts(entered_at: datetime.datetime | None) -> bool:
-            return bool(entered_at) and entered_at >= enrolled_at and (term.start_date is None
+        def counts(enrollment: Enrollment) -> bool:
+            entered_at, section = enrollment.entered_at, enrollment.section
+            return (bool(entered_at) and entered_at >= enrolled_at and (term.start_date is None
                 or entered_at.astimezone(time_zone()).date() >= term.start_date)
+                and section.is_archived() == section.is_archived(entered_at))
         entered = [enrollment for enrollment in
-            (self.enrollments[section.id] for section in self.at_once)
-            if counts(enrollment.entered_at)]
+            (self.enrollments[section.id] for section in self.at_once) if counts(enrollment)]
         last = max(entered, key=lambda enrollment: enrollment.entered_at, default=None)
         return last and last.section
 

@@ -114,12 +114,8 @@ class ProblemController:
             'chosen_version': version,
             'problem': problem,
             'review': review,
-            # When the problem opens and closes for the students of the section, or None
-            'dates': access.shown_dates(),
-            # Whether its deadline stops the user, now or later, and whether it passed: they read
-            # the problem and their solution, but do not change, save, nor run it
-            'closes': access.closes(),
-            'read_only': access.read_only(),
+            # Its dates, and whether the user only reads it
+            **access.page_view(),
             # The code of the section of the solutions of the user, which the runs and saves of the
             # page send, and the other section that they take at once, where their solutions may
             # count too, or None

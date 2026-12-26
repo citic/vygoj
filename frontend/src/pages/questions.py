@@ -30,10 +30,10 @@ class PageQuestions:
         """ Draw the questions of the page for the user of the given username, with their answers
         in the section of the page, as Answer.load() returns them. In a review, their professor
         sees them read only, with their answer keys (key_of()), which the page hides behind a
-        button. After the deadline of the page (overdue), the student sees them read only too, and
-        the ones that they did not close keep their answers hidden: other sections may still be
-        answering them. So does its professor in the version of a section whose questions changed
-        later (page_questions() of page_controller.py) """
+        button. After the deadline of the page, or in an archived section (overdue), the student
+        sees them read only too, and the ones that they did not close keep their answers hidden:
+        other sections may still be answering them. So does its professor in the version of a
+        section whose questions changed later (page_questions() of page_controller.py) """
         self.page = page
         self.username = username
         self.review = review

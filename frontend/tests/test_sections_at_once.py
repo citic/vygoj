@@ -193,6 +193,36 @@ def test_new_term_after_choice(student, both_sections):
         enrollments[current].enrolled_at = now()
         assert shown() == current
 
+def test_archived_section_of_the_term(client, student, both_sections, log_events):
+    """ Once the section of the term is archived, the student sees the open one, where they may
+    still solve the course, also if they chose the other one before, unless they enter it again to
+    read it (#96) """
+    opened, current = both_sections
+    client.login(student)
+    client.post(f'/section/{current}/enter')
+    with app.app_context():
+        enrollment = db.session.scalar(db.select(Enrollment).filter_by(section_id=current))
+        enrollment.enrolled_at = enrollment.entered_at = now() - datetime.timedelta(days=10)
+        section = db.session.get(CourseSection, current)
+        section.end_date, section.archive_date = day(-5), day(5)
+        db.session.commit()
+    assert shown_code(client, log_events) == TERM_CODE
+    def archive(section_id: int):
+        with app.app_context():
+            db.session.get(CourseSection, section_id).archive_date = day(-2)
+            db.session.commit()
+    archive(current)
+    assert shown_code(client, log_events) == OPEN_CODE
+    assert [chosen for _, _, chosen in choices(client)] == [False, True]
+    client.post(f'/section/{current}/enter')
+    assert shown_code(client, log_events) == TERM_CODE
+    # Both archived: the one of the term goes first again
+    with app.app_context():
+        db.session.scalar(db.select(Enrollment).filter_by(section_id=current)).entered_at = None
+        db.session.commit()
+    archive(opened)
+    assert shown_code(client, log_events) == TERM_CODE
+
 def test_enter_other_sections(client, student, make_user, both_sections):
     """ Nobody enters a section where they are not enrolled, nor one that ended before the current
     one, and a GET enters none """

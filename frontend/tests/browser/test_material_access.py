@@ -1,7 +1,7 @@
 """ The deadlines that passed in a browser (#214): the problems and pages with questions that the
-students of a section only read, also when the deadline passes while they are open, and the rows of
-the contents of the course, colored by how close their deadlines are. What the server rejects is in
-../test_material_access.py """
+students of a section only read, also when the deadline passes while they are open, or when their
+section is archived (#96), and the rows of the contents of the course, colored by how close their
+deadlines are. What the server rejects is in ../test_material_access.py """
 import datetime
 
 import pytest
@@ -10,7 +10,7 @@ from playwright.sync_api import Page, expect
 import conftest
 import support
 from browser.helpers import editor_code, log_in, set_editor_code, wait_for
-from test_material_access import close
+from test_material_access import archive, close
 from test_material_dates import commit_dates
 from test_page_questions import QUIZ, commit_page, needs_asciidoctor
 from db import db
@@ -34,9 +34,10 @@ def pass_time(page: Page, minutes: int):
     page.clock.set_system_time(datetime.datetime.now() + datetime.timedelta(minutes=minutes))
     page.clock.run_for(31000)
 
-def check_read_only(page: Page):
-    """ Check that the problem page lets the student read their solution, but not change it """
-    expect(page.locator('#closed_notice')).to_contain_text(NOTICE)
+def check_read_only(page: Page, reason: str = NOTICE):
+    """ Check that the problem page lets the student read their solution, but not change it, and
+    tells the reason """
+    expect(page.locator('#closed_notice')).to_contain_text(reason)
     for button in ('run_button', 'save_button', 'add_file', 'cut_button', 'paste_button',
             'clear_button', 'revert_button', 'add_test', 'delete_test'):
         expect(page.locator(f'#{button}')).to_be_disabled()
@@ -57,6 +58,26 @@ def test_closed_problem(page: Page, section_id):
     editor_code(page)
     check_read_only(page)
     expect(page.locator('.material_dates')).to_have_attribute('data-state', 'closed')
+
+@needs_asciidoctor
+def test_archived_section(page: Page, section_id):
+    """ The problems and the questions of an archived section open read only, though their deadlines
+    are still to come, and the course page tells it above its contents """
+    close(section_id, minutes=60 * 24)
+    archive(section_id)
+    page.goto('/problem/CI0112/sum')
+    editor_code(page)
+    check_read_only(page, 'The section is archived')
+    expect(page.locator('.material_dates')).to_have_attribute('data-state', 'soon')
+    page.goto('/page/CI0112/quiz')
+    expect(page.locator('#closed_notice')).to_contain_text('The section is archived')
+    expect(page.locator('question-form button')).to_have_count(0)
+    expect(page.locator('question-form input:enabled:not([type="hidden"])')).to_have_count(0)
+    page.goto('/course/CI0112')
+    expect(page.locator('.archive_notice')).to_be_visible()
+    header, notice, table = (page.locator(selector).bounding_box() for selector in (
+        '.course_details', '.archive_notice', 'table.contents'))
+    assert header['y'] + header['height'] <= notice['y'] < table['y']
 
 def test_deadline_passes_in_an_open_problem(page: Page, section_id):
     """ When the deadline passes while the student writes, the page tells it, and lets them read

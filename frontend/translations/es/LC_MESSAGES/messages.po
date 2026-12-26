@@ -1534,8 +1534,8 @@ msgid ""
 "Each component adds its grade by its weight. The exercises, concepts, and"
 " tasks without a grade count as 0."
 msgstr ""
-"Cada rubro aporta su calificación según su peso. Los ejercicios, conceptos "
-"y actividades sin calificación cuentan como 0."
+"Cada rubro aporta su calificación según su peso. Los ejercicios, "
+"conceptos y actividades sin calificación cuentan como 0."
 
 #, python-format
 msgid "Each concept counts as 1, shared by its criteria: %(criteria)s."
@@ -4599,6 +4599,14 @@ msgstr ""
 "La última versión juzga este problema de otra manera, por lo que sus "
 "ejecuciones aquí no cambian su calificación."
 
+#, python-format
+msgid ""
+"The lessons ended on %(end)s. You can solve what is still open until the "
+"section is archived on %(date)s."
+msgstr ""
+"Las lecciones terminaron el %(end)s. Puede resolver lo que siga abierto "
+"hasta que el grupo se archive el %(date)s."
+
 msgid ""
 "The levels from the lowest one, each with its value, which goes up from a"
 " level to the next one, and its descriptor, which tells what a student "
@@ -5008,6 +5016,47 @@ msgstr ""
 "El grupo tiene o tuvo estudiantes, por lo que su año, ciclo, código de "
 "recinto y número no se pueden cambiar: forman su código, que da nombre a "
 "las carpetas de sus soluciones."
+
+#, python-format
+msgid ""
+"The section is archived since %(date)s: its students can read the course "
+"and their solutions, but not solve anything else. To open it again, "
+"change its archive date in Settings."
+msgstr ""
+"El grupo está archivado desde el %(date)s: sus estudiantes pueden "
+"consultar el curso y sus soluciones, pero ya no resolver nada más. Para "
+"abrirlo de nuevo, cambie su fecha de archivado en Configuración."
+
+#, python-format
+msgid ""
+"The section is archived since %(date)s: the questions of this page take "
+"no more answers."
+msgstr ""
+"El grupo está archivado desde el %(date)s: las preguntas de esta página "
+"no reciben más respuestas."
+
+#, python-format
+msgid "The section is archived since %(date)s: you can only read its course."
+msgstr "El grupo está archivado desde el %(date)s: su curso es de solo consulta."
+
+#, python-format
+msgid ""
+"The section is archived since %(date)s: you can read the course, your "
+"solutions, and your grades, but not solve anything else."
+msgstr ""
+"El grupo está archivado desde el %(date)s: puede consultar el curso, sus "
+"soluciones y sus calificaciones, pero ya no resolver nada más."
+
+#, python-format
+msgid ""
+"The section is archived since %(date)s: you can read your solution and "
+"its versions, but not change, save, nor run it."
+msgstr ""
+"El grupo está archivado desde el %(date)s: puede consultar su solución y "
+"sus versiones, pero no cambiarla, guardarla ni ejecutarla."
+
+msgid "The section is archived."
+msgstr "El grupo está archivado."
 
 msgid "The section shows an earlier version of the course."
 msgstr "El grupo muestra una versión anterior del curso."
@@ -5689,6 +5738,12 @@ msgid ""
 msgstr ""
 "Lo que resuelva aquí no cuenta en el grupo %(number)s, donde este "
 "problema se evalúa de otra manera."
+
+#, python-format
+msgid ""
+"What you solve here does not count in section %(number)s, which is "
+"archived."
+msgstr "Lo que resuelva aquí no cuenta en el grupo %(number)s, que está archivado."
 
 #, python-format
 msgid ""
