@@ -11,7 +11,7 @@ from flask_babel import get_locale, gettext, lazy_gettext, ngettext
 from wtforms import validators
 
 from forms import check_website, choices, clean_line, clean_text
-from resumes.resume import FIELDS, SHOWN_COLUMNS, entry_order
+from resumes.resume import FIELDS, SHARED_ROLES, SHOWN_COLUMNS, Resume, entry_order
 
 # Most rows of each list, so a résumé does not take the disk nor the time of the server
 MAX_CONTACTS = 5
@@ -119,7 +119,8 @@ class ExperienceForm(EntryForm):
     REQUIRED = lazy_gettext('Write the role.')
 
 class ResumeForm(flask_wtf.FlaskForm):
-    """ What the user writes in their résumé, with the names of FIELDS """
+    """ What the user writes in their résumé, with the names of FIELDS, and with whom they share it,
+    with the names of the columns of Resume """
     phones = list_field(line_field(lazy_gettext('Phone'), validators.Regexp(PHONE_PATTERN,
         re.IGNORECASE, message=lazy_gettext('Write a phone number, e.g. +506 2511-0000')),
         length=MAX_PHONE_LENGTH, type='tel'), MAX_CONTACTS)
@@ -138,15 +139,24 @@ class ResumeForm(flask_wtf.FlaskForm):
     # that its professor removed meanwhile
     assistantships = wtforms.SelectMultipleField(lazy_gettext('Assistantships'), coerce=int,
         choices=[], validate_choice=False)
+    # The roles of the users of VygOJ who see the résumé, and what it shows
+    shared_roles = wtforms.SelectMultipleField(lazy_gettext('With the users of VygOJ'),
+        choices=choices([('staff', lazy_gettext('Staff members')),
+            ('professor', lazy_gettext('Professors')), ('student', lazy_gettext('Students'))]),
+        widget=wtforms.widgets.ListWidget(), option_widget=wtforms.widgets.CheckboxInput())
+    shows_avatar = wtforms.BooleanField(lazy_gettext('My photo'))
+    shows_contact = wtforms.BooleanField(lazy_gettext('Include my phones and address'))
+    shows_record = wtforms.BooleanField(lazy_gettext('My academic record'))
     # The lists of the form, with the most rows of each one
     LIMITS = { 'phones': MAX_CONTACTS, 'emails': MAX_CONTACTS, 'websites': MAX_CONTACTS,
         'education': MAX_ENTRIES, 'experience': MAX_ENTRIES, 'publications': MAX_PUBLICATIONS }
 
     @staticmethod
-    def of_content(content: dict, shown_ids: list) -> 'ResumeForm':
-        """ Return the form with the content of a résumé and the ids of the assistantships that it
-        shows, not the form that a request sent """
-        return ResumeForm(formdata=None, data={ **content, 'assistantships': shown_ids })
+    def of_resume(resume: Resume, shown_ids: list) -> 'ResumeForm':
+        """ Return the form with a résumé and the ids of the assistantships that it shows, not the
+        form that a request sent """
+        return ResumeForm(formdata=None, data={ **resume.content, **resume.sharing(),
+            'assistantships': shown_ids })
 
     def rows(self, name: str) -> list:
         """ Return the values of the rows of the list that are not empty, without repeated texts,
@@ -163,6 +173,12 @@ class ResumeForm(flask_wtf.FlaskForm):
             for name in FIELDS }
         return { name: value for name, value in values.items() if value }
 
+    def sharing(self) -> dict:
+        """ Return with whom the user shares the résumé, as Resume.sharing() """
+        roles = self.shared_roles.data or []
+        return { 'shared_roles': [role for role in SHARED_ROLES if role in roles],
+            **{ name: getattr(self, name).data for name in SHOWN_COLUMNS } }
+
     def validate(self, extra_validators=None) -> bool:
         """ Check the rows, and that they are not too many """
         valid = super().validate(extra_validators)
@@ -174,21 +190,7 @@ class ResumeForm(flask_wtf.FlaskForm):
                 valid = False
         return valid
 
-class SharingForm(flask_wtf.FlaskForm):
-    """ With whom the user shares their résumé, below its form in the same tab: the roles of the
-    users of VygOJ who see it, what it shows, with the names of SHOWN_COLUMNS, and what the pressed
-    button does with the public link: save keeps it, change makes one, instead of the one that
-    there was, if any, and disable removes it """
-    shared_roles = wtforms.SelectMultipleField(lazy_gettext('With the users of VygOJ'),
-        choices=choices([('staff', lazy_gettext('Staff members')),
-            ('professor', lazy_gettext('Professors')), ('student', lazy_gettext('Students'))]),
-        widget=wtforms.widgets.ListWidget(), option_widget=wtforms.widgets.CheckboxInput())
-    shows_avatar = wtforms.BooleanField(lazy_gettext('My photo'))
-    shows_contact = wtforms.BooleanField(lazy_gettext('Include my phones and address'))
-    shows_record = wtforms.BooleanField(lazy_gettext('My academic record'))
-    action = wtforms.StringField(validators=[validators.AnyOf(('save', 'change', 'disable'))])
-
-    def columns(self) -> dict:
-        """ Return the values of the boxes, by the columns of Resume """
-        return { 'shared_roles': self.shared_roles.data,
-            **{ name: getattr(self, name).data for name in SHOWN_COLUMNS } }
+class LinkForm(flask_wtf.FlaskForm):
+    """ What the pressed button does with the public link of the résumé: change makes one, instead
+    of the one that there was, if any, and disable removes it """
+    action = wtforms.StringField(validators=[validators.AnyOf(('change', 'disable'))])

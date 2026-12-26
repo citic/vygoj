@@ -588,13 +588,13 @@ def get_resume():
 
 @app.route('/user/resume', methods=['POST'])
 def save_resume():
-    """ User sent the form of their résumé """
+    """ User sent the form of their résumé, and with whom they share it """
     return ResumeController.save()
 
-@app.route('/user/resume/sharing', methods=['POST'])
-def share_resume():
-    """ User chooses with whom they share their résumé, what it shows, or its public link """
-    return ResumeController.share()
+@app.route('/user/resume/link', methods=['POST'])
+def change_resume_link():
+    """ User makes, changes, or disables the public link of their résumé """
+    return ResumeController.change_link()
 
 @app.route('/resume/<public_guid>')
 def get_public_resume(public_guid):

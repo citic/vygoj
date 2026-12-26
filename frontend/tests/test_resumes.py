@@ -254,14 +254,31 @@ def test_deleting_the_user_deletes_the_resume(student):
 
 # Sharing ------------------------------------------------------------------------------------------
 
-def set_link(client, action: str, *boxes, roles: tuple = ()) -> str | None:
-    """ Press a button of the form that shares the résumé with the given boxes marked, and the ones
-    of the roles, and return the path of the public link, or None without link """
-    response = client.post('/user/resume/sharing', data={ 'action': action,
-        'shared_roles': list(roles), **{ f'shows_{name}': 'y' for name in boxes } })
-    assert (response.status_code, response.headers['Location']) == (302, '/user#sharing')
+def public_link(client) -> str | None:
+    """ Return the path of the public link that the preferences show, or None without link """
     match = re.search(r'/resume/[0-9a-f]{32}', client.get('/user').text)
     return match and match[0]
+
+def set_link(client, action: str) -> str | None:
+    """ Press a button of the public link, and return its path, or None without link """
+    response = client.post('/user/resume/link', data={ 'action': action })
+    assert (response.status_code, response.headers['Location']) == (302, '/user#sharing')
+    return public_link(client)
+
+def share(client, *boxes, content: dict = None, roles: tuple = ()):
+    """ Save the form of the résumé with the given boxes marked, the ones of the roles, and the
+    stored content, which the form has """
+    fields = {}
+    for name, value in (content or {}).items():
+        rows = enumerate(value) if isinstance(value, list) else ()
+        fields.update({ f'{name}-{index}': row for index, row in rows if isinstance(row, str) })
+        fields.update({ f'{name}-{index}-{key}': text for index, row in rows
+            if isinstance(row, dict) for key, text in row.items() })
+        if isinstance(value, str):
+            fields[name] = value
+    response = client.post('/user/resume', data={ **fields, 'shared_roles': list(roles),
+        **{ f'shows_{name}': 'y' for name in boxes } })
+    assert (response.status_code, response.headers['Location']) == (302, SAVED)
 
 def test_public_link(client, student, log_events):
     """ Visitors open the link until its user changes or disables it, and see what they wrote, but
@@ -269,7 +286,7 @@ def test_public_link(client, student, log_events):
     store(student, CONTENT)
     client.login(student)
     assert '/resume/' not in client.get('/user').text.replace('/user/resume', '')
-    link = set_link(client, 'change', 'avatar')
+    link = set_link(client, 'change')
     client.logout()
     response = client.get(link)
     assert response.status_code == 200
@@ -281,7 +298,8 @@ def test_public_link(client, student, log_events):
     for text in ('2511-0000', 'San José', '/user#resume', 'Academic record'):
         assert text not in response.text
     client.login(student)
-    assert set_link(client, 'save', 'avatar', 'contact') == link
+    share(client, 'avatar', 'contact', content=CONTENT)
+    assert public_link(client) == link
     page = client.get(link).text
     assert '2511-0000' in page and 'San José' in page
     new_link = set_link(client, 'change')
@@ -294,20 +312,59 @@ def test_public_link(client, student, log_events):
     assert [event['data'] for event in log_events('resume_link')] == [
         { 'action': action, 'shared_with': [], 'shows': shows }
         for action, shows in (('change', ['avatar']), ('save', ['avatar', 'contact']),
-            ('change', []), ('disable', []))]
+            ('change', ['avatar', 'contact']), ('disable', ['avatar', 'contact']))]
     visits = [event for event in log_events('visit') if event['path'] == '/resume']
     assert [event['data'] for event in visits] == [{ 'resume_user_id': student.id }] * 3
     assert not any(link[8:] in json.dumps(event) for event in log_events())
 
+def test_one_form_saves_everything(client, student, log_events):
+    """ The button of the form saves what the user wrote and with whom they share it, and the log
+    has an event of each one that changed. The buttons of the link change nothing else """
+    client.login(student)
+    def shared() -> tuple:
+        """ Return the roles and the boxes that are stored """
+        with app.app_context():
+            return tuple(Resume.of_user(student.id).sharing().values())
+    share(client, 'contact', content={ 'others': 'English' }, roles=('student', 'staff'))
+    assert content_of(student) == { 'others': 'English' }
+    assert shared() == (['staff', 'student'], False, True, False)
+    events = [event['event'] for event in log_events('resume_edit', 'resume_link')]
+    assert events == ['resume_edit', 'resume_link']
+    assert log_events('resume_link')[0]['data'] == { 'action': 'save',
+        'shared_with': ['staff', 'student'], 'shows': ['contact'] }
+    # Without changes, and with changes of only one of them
+    for content, event in (('English', []), ('Spanish', ['resume_edit'])):
+        share(client, 'contact', content={ 'others': content }, roles=('student', 'staff'))
+        events += event
+        assert [event['event'] for event in log_events('resume_edit', 'resume_link')] == events
+    for action in ('change', 'disable'):
+        set_link(client, action)
+        assert content_of(student) == { 'others': 'Spanish' }
+        assert shared() == (['staff', 'student'], False, True, False)
+
+def test_errors_keep_the_marked_boxes(client, student):
+    """ A field with an error saves nothing, also with whom the user shares the résumé, and the
+    form comes back with the boxes as they marked them """
+    client.login(student)
+    response = client.post('/user/resume', data={ 'phones-0': 'call me', 'shows_record': 'y',
+        'shared_roles': ['professor'] })
+    assert response.status_code == 200 and support.count(app, Resume) == 0
+    checked = [tag for tag in re.findall('<input[^>]*>', response.text) if ' checked' in tag]
+    names = [re.search('name="?([a-z_]+)', tag)[1] for tag in checked]
+    assert [name for name in names if name.startswith(('shared', 'shows'))] == ['shared_roles',
+        'shows_record']
+
 def test_invalid_links(client, student):
-    """ Links that nobody made are not found, and the form takes only its buttons """
+    """ Links that nobody made are not found, and the forms take only their buttons and roles """
     client.login(student)
     for link in ('/resume/None', f'/resume/{"0" * 32}', f'/resume/{"A" * 32}',
             f'/resume/{"0" * 32}/photo.avif', '/resume/x/photo.avif'):
         assert client.get(link).status_code == 404
-    for data in ({ 'action': 'show' }, {}, { 'action': 'save', 'shared_roles': ['admin'] },
-            { 'action': 'save', 'shared_roles': ['student', 'x'] }):
-        assert client.post('/user/resume/sharing', data=data).status_code == 400
+    for data in ({ 'action': 'show' }, { 'action': 'save' }, {}):
+        assert client.post('/user/resume/link', data=data).status_code == 400
+    for roles in (['admin'], ['student', 'x']):
+        response = client.post('/user/resume', data={ 'shared_roles': roles })
+        assert response.status_code == 200 and 'was not saved' in response.text
     assert support.count(app, Resume) == 0
 
 def test_public_academic_record(client, student, course_repo):
@@ -316,7 +373,8 @@ def test_public_academic_record(client, student, course_repo):
     support.enroll(app, student, support.add_section(app, end_date=day(-1)))
     client.login(student)
     for boxes, shown in (((), False), (('record',), True)):
-        page = client.get(set_link(client, 'change', *boxes))
+        share(client, *boxes)
+        page = client.get(set_link(client, 'change'))
         assert (support.cells(page, 'credits') == ['4']) == shown
         assert ('Academic record' in page.text) == shown
 
@@ -348,7 +406,7 @@ def test_public_photo(client, student):
     """ The photo is public only through the link, while its user shows it """
     client.login(student)
     choose(client, student)
-    link = set_link(client, 'change', 'avatar')
+    link = set_link(client, 'change')
     client.logout()
     assert f'{link}/photo.avif' in client.get(link).text
     response = client.get(f'{link}/photo.avif')
@@ -360,7 +418,8 @@ def test_public_photo(client, student):
     assert guid not in client.get(link).text
     assert client.get(f'/user/avatar/{guid}/large.avif').status_code == 404
     client.login(student)
-    assert set_link(client, 'save') == link
+    share(client)
+    assert public_link(client) == link
     client.logout()
     assert client.get(f'{link}/photo.avif').status_code == 404
     assert 'photo.avif' not in client.get(link).text
@@ -427,7 +486,7 @@ def test_share_with_roles(client, student, viewers, roles, readers):
     """ Only the users of the marked roles open the résumé, and the page of its user, which links
     it. The administrators do if it is shared with somebody. The others get 403 without the name """
     client.login(student)
-    set_link(client, 'save', roles=roles)
+    share(client, roles=roles)
     readers += ('admin',) if roles else ()
     for role, viewer in viewers.items():
         client.login(viewer)
@@ -450,7 +509,8 @@ def test_contents_of_the_shared_resume(client, student, professor, course_repo, 
     store(student, CONTENT)
     client.login(student)
     choose(client, student)
-    link = set_link(client, 'change', 'contact', roles=('professor',))
+    share(client, 'contact', content=CONTENT, roles=('professor',))
+    link = set_link(client, 'change')
     assert '2511-0000' in client.get(link).text
     client.login(professor)
     response = client.get(shared_url(student))
@@ -460,7 +520,7 @@ def test_contents_of_the_shared_resume(client, student, professor, course_repo, 
     for text in ('2511-0000', 'San José', 'Academic record', '/large.avif', link, '/user#resume'):
         assert text not in response.text
     client.login(student)
-    set_link(client, 'save', 'contact', 'avatar', 'record', roles=('professor',))
+    share(client, 'contact', 'avatar', 'record', content=CONTENT, roles=('professor',))
     # The user reads it as the others do
     for viewer in (student, professor):
         client.login(viewer)
@@ -479,7 +539,7 @@ def test_photo_of_who_shares_the_resume(client, student, make_user):
     choose(client, student)
     for boxes in ((), ('avatar',)):
         client.login(student)
-        set_link(client, 'save', *boxes, roles=('student',))
+        share(client, *boxes, roles=('student',))
         client.login(other)
         page = client.get(f'/user/{student.id}').text.partition('<main')[2]
         assert ('/large.avif' in page) == bool(boxes)
@@ -492,12 +552,12 @@ def test_stop_sharing(client, student, viewers, admin):
         client.login(viewer)
         return client.get(shared_url(student)).status_code
     client.login(student)
-    set_link(client, 'save', roles=('student',))
+    share(client, roles=('student',))
     assert status(viewers['student']) == 200
     client.logout()
     assert client.get(shared_url(student)).headers['Location'].startswith('/user?next=')
     client.login(student)
-    set_link(client, 'save', roles=('staff',))
+    share(client, roles=('staff',))
     assert (status(viewers['student']), status(viewers['staff'])) == (403, 200)
     fields = { 'fullname': student.fullname, 'email': '', 'roles': 'student' }
     for changes, code in (({ 'status': 'suspended' }, 403), ({ 'status': 'active' }, 200),
@@ -515,6 +575,6 @@ def test_page_of_who_does_not_share(client, student):
     client.login(student)
     page = client.get(f'/user/{student.id}').text
     assert '/user#sharing' in page and shared_url(student) not in page
-    set_link(client, 'save', roles=('student',))
+    share(client, roles=('student',))
     page = client.get(f'/user/{student.id}').text
     assert '/user#sharing' not in page and shared_url(student) in page

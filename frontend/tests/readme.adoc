@@ -397,7 +397,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The photo of the user in the preferences: a photo larger than the requests that the server accepts, reduced before it is sent, dragged, moved with the arrow keys, and zoomed; the box that removes it; a file that is not a picture; the header; and the photos in the table of the page of a section, also with the students in the columns, and in the page of a student, in a phone and in a wide page.
 
 | `browser/test_resumes.py`
-| The Résumé tab of the preferences: the rows added and removed in its lists, its errors, and the questions before losing the changes of the other tab; the page of the résumé, read and printed, also with courses without dates, and the links to the courses taught; and the public link, made, copied, changed, and disabled, and opened by a visitor.
+| The Résumé tab of the preferences: the rows added and removed in its lists, its errors, and the questions before losing the changes of the other tab; the page of the résumé, read and printed, also with courses without dates, and the links to the courses taught; and the public link, made, copied, changed, and disabled, also with errors in the form, and opened by a visitor, and never made by the Enter key.
 
 | `browser/test_section_progress.py`
 | The table of the progress of the students of a section: its grades, averages, and colors, also without attempts, the scroll of the page and the one of a table wider than it, the button that transposes it, the widths of its columns, and its search, which filters the students and the contents, and ends where the table does.

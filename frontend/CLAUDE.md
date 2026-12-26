@@ -48,8 +48,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`SHOWN_COLUMNS`, `public_content()`, and `shared_content()`, never with the phones and
     address).
   - `resume_form.py`: `ResumeForm`, its form, with a row per item of its lists, their limits and
-    checks (plain text, `check_website()` of `forms.py` for the links), and `SharingForm`, the one
-    that shares it.
+    checks (plain text, `check_website()` of `forms.py` for the links), and with whom the user
+    shares it, and `LinkForm`, the buttons of its public link, which act at once.
   - `course_records.py`: the courses that VygOJ adds to a résumé, never stored in it: the ones
     that the user took (`courses_taken()`, with the grade only of the sections that ended), the
     ones that they taught (`courses_taught()`, only the sections with students), and the sections

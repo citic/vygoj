@@ -18,9 +18,9 @@ document.querySelector('#settings form')?.addEventListener('change', ({ target }
 });
 
 // The buttons that end sessions, and the ones that change or disable the public link of the résumé,
-// ask first, with the text of their data-confirm. The former are in the fieldset of the sessions of
-// the preferences, but belong to their own form (their form attribute)
-document.querySelectorAll('#session_form, #sharing_form').forEach((form) => {
+// ask first, with the text of their data-confirm. They are in fieldsets of the preferences and of
+// the résumé, but belong to forms of their own (their form attribute)
+document.querySelectorAll('#session_form, #link_form').forEach((form) => {
   form.addEventListener('submit', (event) => {
     const text = event.submitter?.dataset.confirm;
     // eslint-disable-next-line no-alert -- a native dialog is enough to confirm a rare action
@@ -60,7 +60,7 @@ if (tabs) {
       window.history.replaceState(null, '', `#${tabs.panelOf(tabs.selectedIndex).id}`);
     }
   });
-  new UnsavedForms(tabs.querySelectorAll('#settings_form, #resume_form, #sharing_form'), tabs.dataset.unsaved)
+  new UnsavedForms(tabs.querySelectorAll('#settings_form, #resume_form'), tabs.dataset.unsaved)
     .start();
 }
 

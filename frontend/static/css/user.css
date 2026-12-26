@@ -15,9 +15,9 @@
   border-radius: 0;
 }
 
-/* With whom the user shares their résumé (sharing_form of resume_macros.html): the boxes of each
+/* With whom the user shares their résumé (share_fieldset of resume_macros.html): the boxes of each
    group below its title, the public link, read only, with its buttons at its right, and the
-   buttons of the form */
+   buttons that make, change, or disable it */
 .sharing {
   & .group {
     margin: 1rem 0 0.25rem;
@@ -62,7 +62,7 @@
     align-content: center;
   }
 
-  & .actions {
+  & .link_actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;

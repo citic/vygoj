@@ -71,7 +71,7 @@ def test_choose_the_ones_of_the_resume(page: Page, professor, student, course_re
     box = page.get_by_role('checkbox', name='Programming I, section 001')
     expect(box).to_be_checked()
     box.uncheck()
-    page.click('#resume_form [type=submit]')
+    page.click('#resume_form > .actions [type=submit]')
     expect(page.locator(MESSAGES)).to_contain_text('Résumé saved')
     expect(page.get_by_role('checkbox', name='Programming I, section 001')).not_to_be_checked()
     page.goto('/user/resume')

@@ -112,16 +112,19 @@
           </fieldset>
 {%- endmacro %}
 
-{#- With whom the user shares their résumé, a form of its own below the one of the résumé: the roles
-    of the users who see it in the page of the user (page_url), what it includes, and its public
-    link, for visitors without an account, with the buttons that make, change, or disable the
-    link, after asking (preferences.js). hidden tells that an administrator hid the résumé #}
-{%- macro sharing_form(form, page_url, link, hidden) %}
-        <form method="post" id="sharing_form" action="{{ url_for('share_resume') }}">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+{#- With whom the user shares their résumé, the last fieldset of its form: the roles of the users who
+    see it in the page of the user, what it includes, and its public link, for visitors without an
+    account. The buttons that make, change, or disable the link act at once, so they belong to the
+    form link_form below (their form attribute, since forms cannot be nested): with the ones of the
+    résumé, Enter in one of its fields would press the first of them, and an error in a field would
+    not let the user disable the link. preferences.js asks before changing or disabling it. resume
+    is the data of the tab (ResumeController.tab()), whose hidden tells that an administrator hid
+    the résumé #}
+{%- macro share_fieldset(resume) %}
+{%- set form, link = resume.form, resume.link %}
           <fieldset class="sharing" id="sharing">
             {{ macros.fieldset_legend(_('Share')) }}
-{%- if hidden %}
+{%- if resume.hidden %}
             <p class="field_error">{{ _('An administrator hid your résumé, so nobody else sees it, neither with the link. Write to them to show it again.') }}</p>
 {%- endif %}
             <p class="group" id="shared_with">{{ form.shared_roles.label.text }}</p>
@@ -130,7 +133,7 @@
               <li>{{ option() }} {{ option.label }}</li>
 {%- endfor %}
             </ul>
-            <p class="hint" id="shared_with_hint">{{ _('All the users of each kind that you mark, not only the ones of your courses, open your résumé from your page, always without your phones and address. Administrators may review what you share.') }} <a href="{{ page_url }}">{{ _('My page') }}</a></p>
+            <p class="hint" id="shared_with_hint">{{ _('All the users of each kind that you mark, not only the ones of your courses, open your résumé from your page, always without your phones and address. Administrators may review what you share.') }} <a href="{{ resume.page_url }}">{{ _('My page') }}</a></p>
             <p class="group" id="included">{{ _('Include') }}</p>
             <ul class="boxes" aria-labelledby="included">
 {%- for box in (form.shows_avatar, form.shows_record) %}
@@ -149,23 +152,23 @@
               <li>{{ form.shows_contact() }} {{ form.shows_contact.label }}</li>
             </ul>
             <p class="hint" id="public_link_hint">{{ _('Anyone with the link sees your résumé without a VygOJ account, e.g. an employer: your name, emails, websites, and all the rest, but for what you leave out. Search engines are told not to list it. You may change or disable the link at any time.') }}</p>
-            <p class="actions">
-              <button type="submit" name="action" value="save" class="button confirm">{{ _('Save') }}</button>
+            <p class="link_actions">
 {%- if link %}
-              <button type="submit" name="action" value="change" class="button outline reject" data-confirm="{{ _('Change the link? The current one will stop working.') }}">{{ _('Change the link') }}</button>
-              <button type="submit" name="action" value="disable" class="button outline reject" data-confirm="{{ _('Disable the link? Who has it will not see your résumé anymore.') }}">{{ _('Disable the link') }}</button>
+              <button type="submit" form="link_form" name="action" value="change" class="button small outline reject" data-confirm="{{ _('Change the link? The current one will stop working.') }}">{{ _('Change the link') }}</button>
+              <button type="submit" form="link_form" name="action" value="disable" class="button small outline reject" data-confirm="{{ _('Disable the link? Who has it will not see your résumé anymore.') }}">{{ _('Disable the link') }}</button>
 {%- else %}
-              <button type="submit" name="action" value="change" class="button outline confirm">{{ _('Generate the public link') }}</button>
+              <button type="submit" form="link_form" name="action" value="change" class="button small outline confirm">{{ _('Generate the public link') }}</button>
 {%- endif %}
             </p>
           </fieldset>
-        </form>
 {%- endmacro %}
 
-{#- The form of the résumé. The token has no id, since the form of the preferences has another one.
-    unsaved tells that the form has changes that are not saved, after errors #}
-{%- macro resume_form(form, assistantships, unsaved) %}
-        <form method="post" id="resume_form" action="{{ url_for('save_resume', _anchor='resume') }}"{% if unsaved %} data-unsaved{% endif %}>
+{#- The form of the résumé, from the data of its tab, and the one of the buttons of its public link.
+    The tokens have no id, since the form of the preferences has another one. The tab is selected
+    when the form has changes that are not saved, after errors #}
+{%- macro resume_form(resume) %}
+{%- set form = resume.form %}
+        <form method="post" id="resume_form" action="{{ url_for('save_resume', _anchor='resume') }}"{% if resume.selected %} data-unsaved{% endif %}>
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <p class="introduction"><span class="hint">{{ _('Fill only what you want to show. VygOJ adds the courses that you took here, with their credits and grades, and the ones where you were a professor or an assistant.') }}</span> <a class="button small outline confirm" href="{{ url_for('get_resume') }}">{{ _('View and print') }}</a></p>
           <fieldset class="personal_information">
@@ -179,7 +182,7 @@
 {{ macros.form_field(form.summary, _('Who you are, and your areas of interest.')) }}
           </fieldset>
 {{- entry_table(form.education, _('Formal education'), ['title', 'institution'], form.LIMITS.education) }}
-{{- entry_table(form.experience, _('Work experience'), ['role', 'organization'], form.LIMITS.experience, assistantships, form.assistantships.data or ()) }}
+{{- entry_table(form.experience, _('Work experience'), ['role', 'organization'], form.LIMITS.experience, resume.assistantships, form.assistantships.data or ()) }}
           <p class="hint">{{ _('The months are optional. An entry with a start and without an end goes on until the present.') }}</p>
           <fieldset class="publications">
             {{ macros.fieldset_legend(_('Peer-reviewed publications')) }}
@@ -189,8 +192,12 @@
             {{ macros.fieldset_legend(form.others.label.text) }}
 {{ macros.form_field(form.others, _('Languages, awards, volunteering, or anything else.')) }}
           </fieldset>
+{{- share_fieldset(resume) }}
           <p class="actions">
             <button type="submit" class="button confirm">{{ _('Save') }}</button>
           </p>
+        </form>
+        <form method="post" id="link_form" action="{{ url_for('change_resume_link') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         </form>
 {%- endmacro %}

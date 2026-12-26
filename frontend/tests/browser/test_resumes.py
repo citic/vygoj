@@ -9,6 +9,7 @@ from browser.helpers import log_in, wait_for
 from resumes.resume import Resume
 
 app = conftest.app
+SAVE = '#resume_form > .actions [type=submit]'
 
 def open_tab(page: Page):
     """ Open the Résumé tab of the preferences. The script of the page shows the one of the URL """
@@ -59,7 +60,7 @@ def test_write_and_read_the_resume(page: Page, student):
     expect(page.locator('#education-1-start_month')).to_have_value('0')
     page.fill('#education-1-title', 'Master')
     page.fill('#education-1-start_year', '2020')
-    page.click('#resume_form [type=submit]')
+    page.click(SAVE)
     expect(page.locator('.flash_messages:not([hidden])')).to_contain_text('Résumé saved')
     expect(page.locator('#resume')).to_be_visible()
     assert content_of(student) == { 'phones': ['2511-0000', '2511-2222'], 'education': [
@@ -137,7 +138,7 @@ def test_errors_of_the_resume(page: Page, student):
     log_in(page, student)
     open_tab(page)
     page.fill('#experience-0-organization', 'ACME')
-    page.click('#resume_form [type=submit]')
+    page.click(SAVE)
     expect(page.locator('#resume .field_error')).to_have_text('Write the role.')
     expect(page.locator('#experience-0-organization')).to_have_value('ACME')
     assert content_of(student) == {}
@@ -179,25 +180,27 @@ def test_unsaved_changes(page: Page, student):
     page.wait_for_url('**/')
     open_tab(page)
     page.fill('#address', 'San José')
-    page.click('#resume_form [type=submit]')
+    page.click(SAVE)
     expect(page.locator('.flash_messages:not([hidden])')).to_contain_text('Résumé saved')
     assert len(texts) == 3
     assert content_of(student) == { 'address': 'San José' }
 
 def test_public_link(page: Page, student, browser):
     """ The user makes the public link, copies it, changes it after confirming, and disables it,
-    and a visitor reads the résumé with it. Its form asks before losing the changes of the résumé,
-    and the page shows it again after each button """
+    and a visitor reads the résumé with it. Its buttons ask before losing the changes of the
+    résumé, whose only button saves what the link shows too, and the page shows the link again
+    after each button """
     log_in(page, student)
     answers, texts = answer_dialogs(page)
     open_tab(page)
     page.fill('#address', 'San José')
-    page.click('#sharing_form [value=change]')
-    assert len(texts) == 1 and 'not saved' in texts[0]
-    page.click('#resume_form [type=submit]')
-    expect(page.locator('.flash_messages:not([hidden])')).to_contain_text('Résumé saved')
     page.check('#shows_contact')
-    page.click('#sharing_form [value=change]')
+    page.click('.link_actions [value=change]')
+    assert len(texts) == 1 and 'not saved' in texts[0]
+    expect(page.locator('#resume').get_by_role('button', name='Save')).to_have_count(1)
+    page.click(SAVE)
+    expect(page.locator('.flash_messages:not([hidden])')).to_contain_text('Résumé saved')
+    page.click('.link_actions [value=change]')
     field = page.locator('#resume_link')
     expect(field).to_be_in_viewport()
     expect(page.locator('#shows_contact')).to_be_checked()
@@ -215,13 +218,46 @@ def test_public_link(page: Page, student, browser):
     expect(visitor.locator('#print')).to_be_visible()
     expect(visitor.locator('.page_actions a')).to_have_count(0)
     # The question of the button that changes the link, refused and accepted
-    page.click('#sharing_form [value=change]')
+    page.click('.link_actions [value=change]')
     assert len(texts) == 2 and 'stop working' in texts[1]
     expect(field).to_have_value(link)
     answers.append(True)
-    page.click('#sharing_form [value=change]')
+    page.click('.link_actions [value=change]')
     expect(field).not_to_have_value(link)
     assert visitor.goto(link).status == 404
-    page.click('#sharing_form [value=disable]')
+    page.click('.link_actions [value=disable]')
     expect(field).to_have_count(0)
     context.close()
+
+def test_enter_saves_and_makes_no_link(page: Page, student):
+    """ Enter in a field of the résumé saves it, with whom the user shares it, and never presses the
+    button that makes the public link, which is before the one that saves """
+    log_in(page, student)
+    open_tab(page)
+    page.get_by_label('Staff members').check()
+    page.fill('#phones-0', '2511-0000')
+    page.press('#phones-0', 'Enter')
+    expect(page.locator('.flash_messages:not([hidden])')).to_contain_text('Résumé saved')
+    expect(page.get_by_label('Staff members')).to_be_checked()
+    expect(page.locator('#resume_link')).to_have_count(0)
+    with app.app_context():
+        resume = Resume.of_user(student.id)
+        assert (resume.shared_roles, resume.public_guid) == (['staff'], None)
+
+def test_disable_the_link_of_a_form_with_errors(page: Page, student):
+    """ The user disables the link though a field of the résumé has an error, after confirming that
+    their changes are lost """
+    log_in(page, student)
+    answers, texts = answer_dialogs(page)
+    answers.append(True)
+    open_tab(page)
+    page.click('.link_actions [value=change]')
+    expect(page.locator('#resume_link')).to_have_count(1)
+    page.fill('#phones-0', 'call me')
+    page.click(SAVE)
+    expect(page.locator('.phones .field_error')).to_be_visible()
+    page.click('.link_actions [value=disable]')
+    expect(page.locator('#resume_link')).to_have_count(0)
+    assert len(texts) == 2 and 'not saved' in texts[1]
+    with app.app_context():
+        assert Resume.of_user(student.id).public_guid is None

@@ -89,6 +89,11 @@ class Resume(db.Model):
         return not self.hidden and any(ROLE_ALIASES.get(role, role) in self.shared_roles
             for role in roles)
 
+    def sharing(self) -> dict:
+        """ Return the columns that the user chooses in the form of the résumé to share it: the
+        roles that see it, and what the shared pages show """
+        return { name: getattr(self, name) for name in ('shared_roles', *SHOWN_COLUMNS) }
+
     def public_content(self) -> dict:
         """ Return the content of the résumé for its public page, without the fields that the user
         does not show there """
