@@ -8,7 +8,8 @@
       {#- Asks the administrator to confirm the units of a file (ImportController), with the tree of the
           institution as the import leaves it, only with the units of the file and the ones that
           contain them. A file with errors imports nothing, so the page has them instead of the
-          button. The form sends the text of the file again, since the server does not keep it #}
+          button. The form is below the tree, since the administrator reviews it before deciding,
+          and sends the text of the file again, since the server does not keep it #}
       <main class="academic_units unit_import">
         <h2>{{ it.title }}</h2>
 {%- set count = it.units.new_rows|length %}
@@ -20,17 +21,6 @@
 {%- else %}
         <p class="import_summary">{{ _('Every unit of the file already exists, so there is nothing to import.') }}</p>
 {%- endif %}
-        <form method="post" action="{{ it.import_url }}" enctype="multipart/form-data">
-          <p class="actions">
-{%- if count and not it.units.errors %}
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <input type="hidden" name="confirm" value="1">
-            <input type="hidden" name="text" value="{{ it.text }}">
-            <button type="submit" class="button confirm">{{ _('Import') }}</button>
-{%- endif %}
-            <a class="button outline reject" href="{{ it.back_url }}">{{ _('Cancel') if count and not it.units.errors else _('Return') }}</a>
-          </p>
-        </form>
         <table class="data_table" id="units">
           <thead>
             <tr>
@@ -47,5 +37,16 @@
 {%- endfor %}
           </tbody>
         </table>
+        <form method="post" action="{{ it.import_url }}" enctype="multipart/form-data">
+          <p class="actions">
+{%- if count and not it.units.errors %}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="confirm" value="1">
+            <input type="hidden" name="text" value="{{ it.text }}">
+            <button type="submit" class="button confirm">{{ _('Import') }}</button>
+{%- endif %}
+            <a class="button outline reject" href="{{ it.back_url }}">{{ _('Cancel') if count and not it.units.errors else _('Return') }}</a>
+          </p>
+        </form>
       </main>
 {%- endblock %}

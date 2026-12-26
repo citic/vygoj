@@ -134,7 +134,7 @@ def test_units_of_a_head(page: Page, make_user):
 
 def test_import_units(page: Page, admin):
     """ The administrator imports the units of an outline in the page of an institution, after
-    seeing the tree that it leaves, whose indentation the form keeps """
+    seeing the tree that it leaves, whose indentation the form keeps, with the buttons below it """
     support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     log_in(page, admin)
     page.goto('/admin/institutions/1')
@@ -147,6 +147,7 @@ def test_import_units(page: Page, admin):
     rows = page.locator('#units tbody tr')
     expect(rows).to_have_count(4)
     expect(page.locator('#units [data-state="new"]')).to_have_count(3)
+    expect(page.locator('#units ~ form .actions > .button')).to_have_text(['Import', 'Cancel'])
     page.click('.unit_import button.confirm')
     page.wait_for_url('**/admin/institutions/1')
     expect(rows).to_have_count(4)
