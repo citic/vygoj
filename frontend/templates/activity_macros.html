@@ -1,0 +1,90 @@
+{#- The activity of a user in their page (user_page.html): the charts of profiles/user_activity.py,
+    drawn in SVG from the geometry of profiles/activity_chart.py, with the styles of
+    activity.css. The CSP allows no inline styles, so the parts take their colors from their
+    classes. Import it with context, since it has texts #}
+{% import 'macros.html' as macros %}
+
+{#- The columns of the weeks, whose numbers the tooltip of each one tells, and the table below #}
+{%- macro activity_svg(chart, name) %}
+{%- set area = chart.area() %}
+            <svg class="activity_chart" viewBox="0 0 {{ area.width }} {{ area.height }}" role="img" aria-label="{{ name }}">
+{%-   for y, value in chart.ticks() %}
+              <g class="tick"><line x1="{{ area.left }}" x2="{{ area.right }}" y1="{{ y }}" y2="{{ y }}"></line><text x="{{ area.left - 6 }}" y="{{ y }}" dy="0.35em">{{ value }}</text></g>
+{%-   endfor %}
+{%-   for x, text in chart.dates() %}
+              <text class="week_date" x="{{ x }}" y="{{ area.height - 5 }}">{{ text }}</text>
+{%-   endfor %}
+{%-   for x, slot, week, parts in chart.columns() %}
+              <g class="week"><title>{{ week.summary() }}</title><rect x="{{ x }}" y="0" width="{{ slot }}" height="{{ area.bottom }}"></rect>
+{%-     for kind, path in parts %}<path class="{{ kind }}" d="{{ path }}"></path>{% endfor %}</g>
+{%-   endfor %}
+{%-   if chart.has_medians() %}
+              <path class="median" d="{{ chart.median_path() }}"></path>
+{%-   endif %}
+            </svg>
+{%- endmacro %}
+
+{%- macro activity_table(chart) %}
+            <details class="activity_table">
+              <summary>{{ _('Show the numbers') }}</summary>
+              <table class="data_table">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ _('Week') }}</th>
+{%-   for name in chart.names().values() %}
+                    <th scope="col" class="count">{{ name }}</th>
+{%-   endfor %}
+                    <th scope="col" class="count">{{ _('Total') }}</th>
+{%-   if chart.has_medians() %}
+                    <th scope="col" class="count">{{ _('Median of the section') }}</th>
+{%-   endif %}
+                  </tr>
+                </thead>
+                <tbody>
+{%-   for week in chart.weeks if not week.future %}
+                  <tr>
+                    <th scope="row"><time datetime="{{ week.start.isoformat() }}">{{ week.date() }}</time></th>
+{%-     for kind in chart.names() %}
+                    <td class="count">{{ week.counts[kind] }}</td>
+{%-     endfor %}
+                    <td class="count">{{ week.total() }}</td>
+{%-     if chart.has_medians() %}
+                    <td class="count">{{ week.median_text() }}</td>
+{%-     endif %}
+                  </tr>
+{%-   endfor %}
+                </tbody>
+              </table>
+            </details>
+{%- endmacro %}
+
+{#- When the user was active for the last time (LastActivity), or that they never were #}
+{%- macro last_active(last) %}
+{%-   if last %}<time datetime="{{ last.moment.isoformat() }}" title="{{ last.date }}">{{ last.ago }}</time>{% else %}{{ _('never') }}{% endif %}
+{%- endmacro %}
+
+{#- The activity of the user in a section, or in all VygOJ (UserActivity) #}
+{%- macro user_activity(activity) %}
+{%- set record, chart = activity.record, activity.chart %}
+{%- set name = _('Activity per week') %}
+          <figure class="user_activity">
+            <figcaption>
+              <h4>{% if record %}<span class="title"{{ macros.content_lang(record.course) }}>{{ record.title }}</span>, {{ _('section %(number)s', number=record.number) }}{% else %}{{ _('In all VygOJ') }}{% endif %}</h4>
+              <p class="last_active">{{ _('Last activity:') }} {{ last_active(activity.last) }}</p>
+            </figcaption>
+{%-   if activity.is_empty() %}
+            <p class="empty">{{ _('No activity yet.') }}</p>
+{%-   else %}
+            <ul class="legend">
+{%-     for kind, kind_name in chart.names().items() %}
+              <li class="{{ kind }}">{{ kind_name }}</li>
+{%-     endfor %}
+{%-     if chart.has_medians() %}
+              <li class="median">{{ _('Median of the section') }}</li>
+{%-     endif %}
+            </ul>
+{{- activity_svg(chart, name) }}
+{{- activity_table(chart) }}
+{%-   endif %}
+          </figure>
+{%- endmacro %}

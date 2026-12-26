@@ -71,6 +71,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the others with 403, the same answer as for an id that no user has. Never show data of a user
     without asking it.
   - `user_page.py`: `UserPageController`, the page.
+  - `user_activity.py`: the activity of the user in the page (#226): `activities()`, a chart per
+    week for each section that the logged user may see, with the median of the section, which the
+    students never see, and one of all VygOJ for the user and administrators. `activity_chart.py` computes the geometry of the charts,
+    which `templates/activity_macros.html` draws in SVG. See "Activity of the users" in
+    `design/readme.adoc`.
 - `src/user_sessions.py`: `UserSession` (`user_sessions` table), a row per login of a user in a
   browser, whose `session_guid` the cookie keeps: `refresh_session()` of `users.py` ends the
   sessions without a row and the expired ones (`expired()`: `SESSION_IDLE_MINUTES` without
@@ -835,6 +840,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   administrators (`/admin/log`, `/admin/submissions`). The archive reads the code of each run
   without checking its sizes again, only its names: they were checked with the limits of
   `config.py` when it arrived, which the `start` events keep.
+- `src/daily_activity.py`: `DailyActivity` (`daily_activity` table), what each user did each day in
+  each section, by kinds (`KINDS`), counted from the events of the log when they are logged
+  (`count_event()`, which `main.py` registers with `add_listener()` of `activity_log.py`), and
+  `rebuild()`, which makes it again from the log (`make activity`). A new event that is activity of
+  the users needs its column in `COUNTERS`. Read it with the methods of the class, which count the
+  work shared by two sections once. `LastActivity` tells how long ago a user was active.
 - `src/db.py`: SQLAlchemy instance (PostgreSQL, URI in `SQLALCHEMY_DATABASE_URI` of
   `config/config.py`), with the `NAMING_CONVENTION` of the constraints and indexes that the models
   do not name (the names PostgreSQL gives them), and `is_id()`, which the `find()` of the models
@@ -852,7 +863,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   others in the web (never their own). It never changes the schema: `make database` does it
   before `make admin` and the servers start. Administrators import users from CSV or TSV files in
   `/admin/users` (`admin.py`).
-  `log output.zip` and `submissions output.zip` write the archives of the activity log.
+  `log output.zip` and `submissions output.zip` write the archives of the activity log, and
+  `activity` counts the activity of the users again from it (`make activity`).
   `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`, and
   `pull username repo` the pull of a professor repo in the foreground
   (`make pull REPO=user/repo`). `bare-repos` converts once the clones of professor repos made
@@ -860,8 +872,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   converted them). `check-backends` reports a frontend that did not stop in order, compares the
   limits of the backends with `config.py` (`reports.py`), and logs the `start` event with both;
   `make` runs it before the servers start, and it returns 0 even with errors. Their logic is in
-  `users.py`, `activity_log.py`, `repo_jobs.py`, and `reports.py`, so the web application can
-  reuse it.
+  `users.py`, `activity_log.py`, `daily_activity.py`, `repo_jobs.py`, and `reports.py`, so the web
+  application can reuse it.
 - `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
   pages extend it and fill blocks. Views pass data to templates in a single `it` object.
   Fragments that a script puts in the page (`question.html`, `problem_info.html`,

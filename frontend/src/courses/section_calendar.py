@@ -73,6 +73,10 @@ def today() -> datetime.date:
     """ Return the current date in the time zone of the sections """
     return datetime.datetime.now(time_zone()).date()
 
+def local_date(moment: datetime.datetime) -> datetime.date:
+    """ Return the date of the moment in the time zone of the sections """
+    return moment.astimezone(time_zone()).date()
+
 def week_position(weekday: int) -> int:
     """ Return the position in the weeks, 0 for their first day, of the weekday, 0 for Monday """
     return (weekday - WEEKDAYS.index(app.config['FIRST_WEEKDAY'])) % 7

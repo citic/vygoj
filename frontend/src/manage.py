@@ -5,6 +5,7 @@
     python manage.py submissions output.zip              # the code of the runs, by submission
     python manage.py repo-job kind username [repo_id]    # a background job of a repo of a user
     python manage.py pull username repo                  # clone or pull a professor repo now
+    python manage.py activity                            # count the activity of the users again
     python manage.py check-backends                      # the last stop and the backends, at start
     python manage.py bare-repos                          # convert the old clones, once
 
@@ -19,22 +20,25 @@ given by its id (pull); the web application starts it in the background (see rep
 pull runs the pull job of the professor repo of the user in the given folder (e.g. pexercises) in
 the foreground, as its button in the web does, so a developer may pull their local origin after
 each change, e.g. from their editor (see "Local origins" in design/readme.adoc).
+activity makes the daily totals of the activity of the users again from the activity log, e.g. to
+count what they did before VygOJ had them, or after a change of TIME_ZONE (make activity).
 check-backends runs before the servers start (make runs it): it checks whether the frontend stopped
 in order after its last start, and compares the limits of the backends with config.py; it logs the
 start event with the limits of both, writes the errors and warnings to the standard error, and
 keeps them for the Reports page of the administrators. bare-repos converts the clones of professor
 repos made before clones were bare, once, when that version is deployed. Their logic lives in
-users.py, activity_log.py, repo_jobs.py, reports.py, and professor_repo.py, so the web application
-may reuse it """
+users.py, activity_log.py, daily_activity.py, repo_jobs.py, reports.py, and professor_repo.py, so
+the web application may reuse it """
 import getpass
 import sys
 
 from werkzeug.security import generate_password_hash
 
 from db import db
-from activity_log import write_archive, log_event
+from activity_log import log_event, log_folder, read_events, write_archive
 from courses.course_controller import CourseController
 from courses.course_section import repo_commits
+from daily_activity import rebuild
 from main import app
 from repos.git_repo import GitError
 from repos.professor_repo import ProfessorRepo
@@ -45,7 +49,7 @@ from users import (MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_ADMIN_PASSWORD_
 
 USAGE = ('Usage: python manage.py admin [username] | log output.zip'
     ' | submissions output.zip | repo-job kind username [repo_id] | pull username repo'
-    ' | check-backends | bare-repos')
+    ' | activity | check-backends | bare-repos')
 
 # Administrators ----------------------------------------------------------------------------------
 
@@ -109,6 +113,12 @@ def export_archive(kind: str, output: str = None) -> int:
     with open(output, 'wb') as file:
         write_archive(kind, file, CourseController.load_all_courses)
     print(f'manage: {kind} archive written to {output}')
+    return 0
+
+def count_activity() -> int:
+    """ Make the daily totals of the activity of the users again from the activity log
+    (daily_activity.py). Return the exit status """
+    print(f'manage: activity counted from the log: {rebuild(read_events(log_folder()))} rows')
     return 0
 
 # Repos of the users -------------------------------------------------------------------------------
@@ -193,10 +203,11 @@ COMMANDS = {
     'submissions': lambda output=None: export_archive('submissions', output),
     'repo-job': run_repo_job,
     'pull': pull_repo,
+    'activity': count_activity,
     'check-backends': check_backends,
     'bare-repos': convert_repos,
 }
-MAX_ARGUMENTS = { 'repo-job': 3, 'pull': 2, 'check-backends': 0, 'bare-repos': 0 }
+MAX_ARGUMENTS = { 'repo-job': 3, 'pull': 2, 'activity': 0, 'check-backends': 0, 'bare-repos': 0 }
 
 def main() -> int:
     """ Run the subcommand of the command line. Return the exit status: 0 on success """

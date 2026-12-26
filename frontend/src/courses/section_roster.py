@@ -11,7 +11,7 @@ from flask_babel import gettext
 from courses.class_list import MAX_CODE_LENGTH, join_codes
 from courses.concept_assessment import ConceptAssessment
 from courses.course_section import CourseSection, Enrollment, section_code
-from courses.section_calendar import time_zone
+from courses.section_calendar import local_date
 from courses.section_invitation import MAX_INVITATIONS, SectionInvitation, log_student
 from courses.task_grade import TaskGrade
 from data_table import fold
@@ -81,10 +81,6 @@ def pending_rows(section: CourseSection) -> list:
         pending=pending_reason(section, accounts.get(invitation.email)))
         for invitation in invitations if invitation.email not in accounts
             or not Enrollment.exists(section, accounts[invitation.email].id)]
-
-def local_date(moment: datetime.datetime) -> datetime.date:
-    """ Return the date of the moment in the time zone of the sections """
-    return moment.astimezone(time_zone()).date()
 
 def pending_reason(section: CourseSection, account: Account | None) -> str:
     """ Return why an invitation to the section is pending, given the account of its email """

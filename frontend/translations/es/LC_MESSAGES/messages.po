@@ -273,6 +273,12 @@ msgid "%(name)s, section %(number)s"
 msgstr "%(name)s, grupo %(number)s"
 
 #, python-format
+msgid "%(num)d day ago"
+msgid_plural "%(num)d days ago"
+msgstr[0] "hace %(num)d día"
+msgstr[1] "hace %(num)d días"
+
+#, python-format
 msgid "%(num)d report"
 msgid_plural "%(num)d reports"
 msgstr[0] "%(num)d reporte"
@@ -584,8 +590,14 @@ msgstr "¿Activar al usuario %(username)s? Podrá iniciar sesión de nuevo."
 msgid "Active"
 msgstr "Activo"
 
+msgid "Activity"
+msgstr "Actividad"
+
 msgid "Activity log"
 msgstr "Bitácora"
+
+msgid "Activity per week"
+msgstr "Actividad por semana"
 
 msgid "Adaptive"
 msgstr "Adaptativo"
@@ -789,6 +801,9 @@ msgstr "Clave de respuesta"
 
 msgid "Answer keys"
 msgstr "Claves de respuesta"
+
+msgid "Answers"
+msgstr "Respuestas"
 
 #, python-format
 msgid "Answers of %(name)s in %(section)s, read only."
@@ -1960,6 +1975,9 @@ msgstr ""
 "después de una actualización, las respuestas de los estudiantes apuntarán"
 " a otras opciones"
 
+msgid "In all VygOJ"
+msgstr "En todo VygOJ"
+
 msgid "In progress"
 msgstr "En curso"
 
@@ -2092,6 +2110,9 @@ msgstr "Idiomas, premios, voluntariados o cualquier otra información."
 msgid "Last activity"
 msgstr "Última actividad"
 
+msgid "Last activity:"
+msgstr "Última actividad:"
+
 msgid "Last day"
 msgstr "Último día"
 
@@ -2201,6 +2222,13 @@ msgstr "Inscripción manual por el docente"
 
 msgid "Materials of the course"
 msgstr "Materiales del curso"
+
+msgid "Median of the section"
+msgstr "Mediana del grupo"
+
+#, python-format
+msgid "Median of the section: %(median)s"
+msgstr "Mediana del grupo: %(median)s"
 
 msgid "Mediation"
 msgstr "Mediación"
@@ -2341,6 +2369,9 @@ msgstr "No se encontró una detención anormal antes de este arranque."
 
 msgid "No active user has this username or email."
 msgstr "Ningún usuario activo tiene este nombre de usuario o correo."
+
+msgid "No activity yet."
+msgstr "Aún no hay actividad."
 
 msgid "No changes to save"
 msgstr "No hay cambios que guardar"
@@ -3146,6 +3177,9 @@ msgstr "Ejecutar mi solución con los casos de prueba"
 msgid "Running"
 msgstr "Ejecutando"
 
+msgid "Runs"
+msgstr "Ejecuciones"
+
 msgid "Résumé"
 msgstr "Currículo"
 
@@ -3192,6 +3226,9 @@ msgstr "Guardado"
 
 msgid "Saved with whom you share your résumé."
 msgstr "Se guardó con quién comparte su currículo."
+
+msgid "Saves"
+msgstr "Guardados"
 
 msgid "Saving"
 msgstr "Guardando"
@@ -3383,6 +3420,9 @@ msgstr "Mostrar los ejercicios en las filas"
 
 msgid "Show the last version of the course"
 msgstr "Mostrar la última versión del curso"
+
+msgid "Show the numbers"
+msgstr "Mostrar los números"
 
 msgid "Show the password"
 msgstr "Mostrar la contraseña"
@@ -5463,6 +5503,9 @@ msgstr "Vista"
 msgid "View and print"
 msgstr "Ver e imprimir"
 
+msgid "Visits"
+msgstr "Visitas"
+
 msgid "Vygotsky Online Judge"
 msgstr "Juez en línea Vygotsky"
 
@@ -5488,6 +5531,9 @@ msgstr "Sitio web de %(unit)s"
 msgid "Websites"
 msgstr "Sitios web"
 
+msgid "Week"
+msgstr "Semana"
+
 #, python-format
 msgid "Week %(number)s"
 msgstr "Semana %(number)s"
@@ -5495,6 +5541,10 @@ msgstr "Semana %(number)s"
 #, python-format
 msgid "Week %(number)s, %(weekday)s"
 msgstr "Semana %(number)s, %(weekday)s"
+
+#, python-format
+msgid "Week of %(date)s"
+msgstr "Semana del %(date)s"
 
 msgid "Weeks"
 msgstr "Semanas"
@@ -6281,6 +6331,9 @@ msgstr "su sitio web no es una dirección que inicia con https://"
 msgid "language not enabled"
 msgstr "lenguaje no habilitado"
 
+msgid "never"
+msgstr "nunca"
+
 #, python-format
 msgid "no unit has the name or acronym %(parent)s"
 msgstr "ninguna unidad tiene el nombre o las siglas %(parent)s"
@@ -6302,6 +6355,10 @@ msgstr "actualidad"
 
 msgid "records"
 msgstr "registros"
+
+#, python-format
+msgid "section %(number)s"
+msgstr "grupo %(number)s"
 
 #, python-format
 msgid "section %(numbers)s"
@@ -6474,6 +6531,9 @@ msgstr "cambió su tipo de matrícula"
 msgid "this device"
 msgstr "este dispositivo"
 
+msgid "today"
+msgstr "hoy"
+
 msgid "true or false"
 msgstr "true o false"
 
@@ -6489,6 +6549,9 @@ msgstr "espere un minuto después de la última solicitud e intente de nuevo"
 
 msgid "will be enrolled when they log in"
 msgstr "se matriculará cuando ingrese"
+
+msgid "yesterday"
+msgstr "ayer"
 
 msgid "you are the professor of the section"
 msgstr "usted es docente del grupo"

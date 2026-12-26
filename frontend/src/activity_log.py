@@ -94,6 +94,16 @@ GIT_ARCHIVE_TIMEOUT = 60
 
 # Logging ------------------------------------------------------------------------------------------
 
+# Functions that receive each event after it is written, see add_listener()
+listeners = []
+
+def add_listener(listener):
+    """ Call the function with each event that is logged from now on, as a dictionary of its cells,
+    and its moment, e.g. to count the activity of the users (daily_activity.py, which uses modules
+    that import this one). It must handle its own errors: the event was already logged """
+    if listener not in listeners:
+        listeners.append(listener)
+
 def log_event(event: str, data: dict = None, when: datetime.datetime = None, **cells):
     """ Log an event with the given data and cells, named as COLUMNS, at the moment when (now by
     default), which chooses its time cell and month file. The guid, and the user, roles, address,
@@ -104,7 +114,11 @@ def log_event(event: str, data: dict = None, when: datetime.datetime = None, **c
         raise ValueError(f'invalid event {event} or columns {list(cells)}')
     if 'role' in cells:
         cells['role'] = role_letters(cells['role']) if cells['role'] is not None else None
-    event_log().write({ **request_cells(), **cells, 'event': event, 'data': data }, when)
+    when = when or vyg.TsvLog.now()
+    row = { **request_cells(), **cells, 'event': event, 'data': data }
+    event_log().write(row, when)
+    for listener in listeners:
+        listener(row, when)
 
 def event_log(folder: str = None) -> vyg.TsvLog:
     """ Return the activity log in the given folder, by default the one of DATA_FOLDER """

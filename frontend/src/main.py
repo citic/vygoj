@@ -56,7 +56,8 @@ from units.unit_search import UnitSearchController
 from user_sessions import SessionController, activity_interval
 from user_sessions import check_config as check_session_config
 from db import db
-from activity_log import LogController, log_event
+from activity_log import LogController, add_listener, log_event
+from daily_activity import count_event
 
 # Web application ---------------------------------------------------------------------------------
 
@@ -289,6 +290,8 @@ csrf = CSRFProtect(app)
 # tables in place, so migrations do not need the batch mode of SQLite (copy and move each table)
 db.init_app(app)
 Migrate(app, db, directory=os.path.join(app_path, 'migrations'), render_as_batch=False)
+# The events of the activity log are also counted in the database, for the pages of the users
+add_listener(count_event)
 
 @app.before_request
 def check_session():

@@ -225,7 +225,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the dates only for them (#234), with deadlines never before the ones of the section (`data-least`
   of their buttons).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles, and
-  `css/course-records.css` for the tables of courses that the résumé and the page of a user share.
+  `css/course-records.css` for the tables of courses that the résumé and the page of a user share,
+  and `css/activity.css` for the charts of the activity of a user, whose four colors were checked
+  for color blindness in the order of the columns: do not change nor reorder them by eye.
   `.page_content`, the area of the page between its header and footer, is the container of the
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not
   `@media` and `vw`, so their layouts follow the room that the side panel leaves them.

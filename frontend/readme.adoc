@@ -215,6 +215,15 @@ The first update that keeps the copies of the repositories of professors without
 sudo -iu vygoj-frontend sh -c 'cd vygoj/frontend/src && ../.venv/bin/python manage.py bare-repos'
 ----
 
+The first update that shows the activity of the users in their pages (<<user_page>>) counts it from then on. To count also what they did before, from the activity log, run this once, before the restart, with the service stopped:
+
+[source,sh]
+----
+sudo -iu vygoj-frontend make -C vygoj/frontend activity
+----
+
+Run it also after changing `TIME_ZONE` in `config.py`, which moves the days of the activity.
+
 The frontend keeps the pages of the courses converted from AsciiDoc in the `cache` folder of each professor in `DATA_FOLDER/user`, and converts them again when they change, or when an update changes the way it converts them. After an update of Asciidoctor, the pages keep their old conversion until they change; to convert them all again, delete those folders, e.g. `rm -r DATA_FOLDER/user/*/cache` with the path of `DATA_FOLDER`.
 
 Back up the database (`pg_dump vygoj`) and the `DATA_FOLDER` regularly, and before an update.
@@ -1111,4 +1120,6 @@ The user decides whether both include the photo and the academic record. Anyone 
 Users may also choose a photo of their face in their preferences, so their professors recognize them. It can be a JPEG, PNG, WebP, or AVIF file, also a large photo of a phone: the page shows it in a circle, where the user drags it and zooms it, and sends only that part when the preferences are saved, without the data that phones add to their photos, such as the place where they were taken. The photo takes the place of the icon of the user in the header, and professors see it beside the name of the student in the pages of their sections. Only users who logged in can see it. The user replaces it by choosing another one, or removes it with _Remove my photo_.
 
 [[user_page]]
-Each user has a page, which _My page_ opens from their preferences. The one of a professor tells every user their name, their photo, and the courses that they taught, and the names of the instructors of the courses are links to it. The one of a student is only for themselves, the administrators, and the professors of their sections, who open it with _User page_ from the page of the student in the section: it has their name, photo, username, and email, and the sections that they take or took with that professor. Nobody else opens it, nor sees their name, but the users with whom they share their résumé (<<user_resumes>>).
+Each user has a page, which _My page_ opens from their preferences. The one of a professor tells every user their name, their photo, and the courses that they taught, and the names of the instructors of the courses are links to it. The one of a student is only for themselves, the administrators, and the professors of their sections, who open it with _User page_ from the page of the student in the section: it has their name, photo, username, and email, the sections that they take or took with that professor, and their activity in them. Nobody else opens it, nor sees their name, but the users with whom they share their résumé (<<user_resumes>>).
+
+The _Activity_ of the page helps to find out whether a student is inactive or left the course: it tells when they were active for the last time, and a chart shows how many pages they opened, how many solutions they ran and saved, and how many questions they answered, each week of the section. A dashed line is the median of the section: half of its students did more than that, and half did less. Put the pointer on a week to read its numbers, or choose _Show the numbers_ to see them all in a table. Students see their own activity, in each section and in all VygOJ, without the median.

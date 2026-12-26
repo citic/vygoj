@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% import 'macros.html' as macros %}
 {% import 'record_macros.html' as record_macros with context %}
+{% import 'activity_macros.html' as activity_macros with context %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/user-page.css">
 {%- endblock %}
@@ -50,6 +51,14 @@
 {%-   else %}
           <p class="empty">{{ _('Not enrolled in any course.') }}</p>
 {%-   endif %}
+        </section>
+{%- endif %}
+{%- if it.activities %}
+        <section class="activity">
+          <h3>{{ _('Activity') }}</h3>
+{%-   for activity in it.activities %}
+{{- activity_macros.user_activity(activity) }}
+{%-   endfor %}
         </section>
 {%- endif %}
 {%- if it.courses_taught %}

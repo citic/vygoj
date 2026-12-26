@@ -24,7 +24,7 @@ DEPS+=authlib~=1.0 flask-babel~=4.0 flask-migrate~=4.0 flask-squeeze~=5.0 flask-
 # Create and update the tables of the database before running the web app or creating an
 # administrator. It runs once, before gunicorn starts its workers, which would otherwise change the
 # same tables at the same time and fail
-run release server service admin: database
+run release server service admin activity: database
 
 # The servers show the interface in the languages of translations/, compiled from their .po files
 run release server service: translations
@@ -50,7 +50,7 @@ TEST_BROWSER=chromium
 # Lint also checks the tests
 PYLINT_SRC+=$(wildcard tests/*.py tests/browser/*.py)
 
-.PHONY: admin backends-check browser config database lint-static migration pull test test-browser \
+.PHONY: activity admin backends-check browser config database lint-static migration pull test test-browser \
 	test-quick translations update-translations
 
 # Add the missing secrets to config/config.py with random values (common/make_config.py), so the
@@ -87,6 +87,12 @@ admin: install
 pull: install
 	@case "$(REPO)" in */*) ;; *) echo 'Usage: make pull REPO=username/repo'; exit 2;; esac
 	$(ACT) && cd $(SRC) && repo='$(REPO)' && python manage.py pull "$${repo%/*}" "$${repo##*/}"
+
+# Count the activity of the users again from the activity log (manage.py activity), which the pages
+# of the users show: once, for the log of the versions that did not count it, and after changing
+# TIME_ZONE. What the users do while it reads the log may be left out, so stop the servers first
+activity: install
+	$(ACT) && cd $(SRC) && python manage.py activity
 
 # Compile the translations (.po files) to the .mo files that the servers read
 translations: install

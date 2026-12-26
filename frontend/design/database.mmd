@@ -7,6 +7,7 @@ erDiagram
     users ||--o{ answers : "answers"
     users ||--o{ user_identities : "logs in with"
     users ||--o| resumes : "writes"
+    users ||--o{ daily_activity : "is active in"
     users ||--o{ professor_repos : "owns"
     users ||--o{ enrollments : "enrolls in"
     professor_repos ||--o{ repo_courses : "has courses"
@@ -50,6 +51,18 @@ erDiagram
         bool shows_contact "phones and address, only in the public page"
         bool shows_record "academic record"
         bool hidden "by an administrator"
+    }
+    daily_activity {
+        int user_id PK "and FK"
+        date day PK "in the time zone of the sections"
+        string course PK "empty out of the courses"
+        string section_code PK "0000x00000 outside a section"
+        bool shared PK "done in the other section taken at once"
+        int visits
+        int runs
+        int saves
+        int answers
+        datetime last_active
     }
     progress {
         int id PK
