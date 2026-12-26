@@ -1842,6 +1842,13 @@ msgid "Home"
 msgstr "Inicio"
 
 msgid ""
+"How long ago each student opened the course, or solved something in it, "
+"for the last time"
+msgstr ""
+"Hace cuánto abrió el curso cada estudiante, o resolvió algo en él, por "
+"última vez"
+
+msgid ""
 "How the component is graded: a score from 0 to 100 for each task, a level"
 " of a scale or a rubric for each task, or the components of another "
 "scheme"

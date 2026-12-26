@@ -837,6 +837,19 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
     text-decoration: none;
   }
 
+  /* The ones of a table whose rows are all in the page, which table-sort.js sorts */
+  & thead button.sort {
+    min-width: 0;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    cursor: pointer;
+  }
+
   & thead .sort:is(:hover, :focus-visible) {
     text-decoration: underline;
   }

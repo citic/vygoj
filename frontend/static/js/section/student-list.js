@@ -1,9 +1,11 @@
 import { fold, searchWords, setupPageFilter } from '../filter.js';
 import setupTableFile from '../table-file.js';
+import setupTableSort from '../table-sort.js';
 
 // The Students tab of the page of a section (section_students.html): the form that adds students
-// from a file or a text, and the filter of the table of students, by the words of their name,
-// email, type of enrollment, and status
+// from a file or a text, the filter of the table of students, by the words of their name, email,
+// type of enrollment, and status, and its sorting by their name or their last activity, which finds
+// the ones who left the course
 
 const input = document.getElementById('students_file');
 if (input) {
@@ -12,6 +14,7 @@ if (input) {
 
 const table = document.getElementById('students_table');
 if (table) {
+  setupTableSort(table);
   const form = document.querySelector('.section_students > .list_search');
   const rows = [...table.tBodies[0].rows].map((row) => ({
     row,

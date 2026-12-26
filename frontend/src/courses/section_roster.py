@@ -14,6 +14,7 @@ from courses.course_section import CourseSection, Enrollment, section_code
 from courses.section_calendar import local_date
 from courses.section_invitation import MAX_INVITATIONS, SectionInvitation, log_student
 from courses.task_grade import TaskGrade
+from daily_activity import DailyActivity, LastActivity
 from data_table import fold
 from db import commit_unique, db
 from pages.answer import Answer
@@ -33,6 +34,8 @@ class RosterRow:
     date: datetime.date
     user_id: int | None = None
     avatar_guid: str | None = None
+    # When they were active in the section for the last time, or None if they never were
+    last_active: LastActivity | None = None
     invitation_id: int | None = None
     pending: str = ''
 
@@ -66,9 +69,10 @@ def enrolled_rows(section: CourseSection) -> list:
     rows = db.session.execute(db.select(User, Enrollment)
         .join(Enrollment, Enrollment.user_id == User.id)
         .where(Enrollment.section_id == section.id)).all()
+    moments = DailyActivity.last_active_students(section)
     return [RosterRow(user.fullname, user.email or user.username, enrollment.enrollment_type,
         enrollment.student_code, local_date(enrollment.enrolled_at), user_id=user.id,
-        avatar_guid=user.avatar_guid)
+        avatar_guid=user.avatar_guid, last_active=LastActivity.of(moments.get(user.id)))
         for user, enrollment in rows]
 
 def pending_rows(section: CourseSection) -> list:

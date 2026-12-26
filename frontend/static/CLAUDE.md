@@ -92,7 +92,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `form-tables.js`, the helpers of the tables of both (renaming the fields, the options of the
   selects, and the sums of the weights, `showSum()`, whose last field is invalid while they are not
   100, after the own error of each field); `student-list.js`, the Students tab
-  (`section_students.html`), its form that adds students and the filter of their table;
+  (`section_students.html`), its form that adds students, and the filter and the
+  sorting of their table (`js/table-sort.js`, for the tables that have all their rows in the page:
+  the headers with `data-sortable` sort by the number in `data-value` of their cells);
   `signature-form.js`, the form of that tab that opens the signature sheets, whose fields it checks
   and keeps in `localStorage`, by section (see "Signature sheets" in `design/readme.adoc`);
   `section-page.js`, its tabs (Exercises, Concepts, Others, Students, Settings, and Assessment,

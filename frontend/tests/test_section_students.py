@@ -11,10 +11,11 @@ import conftest
 import support
 from test_repeated_courses import LAST, NEXT, NOW, day, enroll
 from test_sso import claims, fixture_provider, logged_username, set_provider, sso_login
+from test_user_activity import add_activity
 from courses import class_list, section_invitation
 from courses.class_list import (MAX_CODE_LENGTH, ClassListError, ListedStudent,
     read_class_list)
-from courses.course_section import CourseSection, Enrollment
+from courses.course_section import CourseSection, Enrollment, section_code
 from courses.section_invitation import SectionInvitation
 from db import db
 from sso import UserIdentity
@@ -191,6 +192,25 @@ def codes(model) -> list:
     """ Return the student codes of the rows of the table """
     with app.app_context():
         return db.session.scalars(db.select(model.student_code).order_by(model.id)).all()
+
+def test_last_activity(client, professor, make_user, section_id):
+    """ The tab tells how long ago each student was active in the section, not in the others, and
+    who never was. The pending students have nothing, since they cannot open the course yet """
+    client.login(professor)
+    names = ('ana', 'bob', 'eva')
+    users = { name: make_user(name, email=f'{name}@example.com') for name in names }
+    add(client, section_id, '\n'.join([*(f'{name}@example.com' for name in names),
+        'zoe@example.com']))
+    with app.app_context():
+        code = section_code(CourseSection.find(section_id))
+    add_activity(users['ana'], 12, code, visits=1)
+    add_activity(users['ana'], 30, code, visits=1)
+    add_activity(users['bob'], 1, code, shared=True, runs=1)
+    add_activity(users['eva'], 0, support.OPEN_CODE, visits=1)
+    page = client.get(f'/section/{section_id}')
+    assert dict(zip(support.cells(page, 'email'), support.cells(page, 'last_active'))) == {
+        'ana@example.com': '12 days ago', 'bob@example.com': 'yesterday',
+        'eva@example.com': 'never', 'zoe@example.com': '' }
 
 def test_student_codes(client, professor, make_user, section_id, log_events):
     """ The student codes of the list are stored in the enrollments and invitations, and the tab

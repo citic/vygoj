@@ -6,9 +6,10 @@
     the form that opens a signature sheet of the students in another tab of the browser
     (GET .../signatures, signature_sheet.py).
     static/js/section/student-list.js enables Add, takes the files dropped on the fieldset, and
-    filters the table, static/js/section/signature-form.js remembers and checks the fields of the
+    filters and sorts the table, static/js/section/signature-form.js remembers and checks the fields of the
     signature sheets, and section.js asks first if a form would lose the changes of the Settings #}
 {%- import 'macros.html' as macros %}
+{%- import 'activity_macros.html' as activity_macros with context %}
 {%- if it.roster.report %}
 {{- macros.table_report(it.roster.report, _('Result'), _('Student'), { 'enrolled': _('Enrolled'), 'invited': _('Invited'), 'skipped': _('Already in the section'), 'rejected': _('Rejected') }) }}
 {%- endif %}
@@ -20,7 +21,8 @@
             <table class="data_table" id="students_table">
               <thead>
                 <tr>
-                  <th scope="col">{{ _('Name') }}</th>
+                  {#- The columns that student-list.js sorts by, by the data-value of their cells #}
+                  <th scope="col" data-sortable data-sort="ascending" aria-sort="ascending">{{ _('Name') }}</th>
 {%-   if has_codes %}
                   <th scope="col">{{ _('Student code') }}</th>
 {%-   endif %}
@@ -30,13 +32,14 @@
 {%-   endif %}
                   <th scope="col">{{ _('Status') }}</th>
                   <th scope="col" class="date" title="{{ _('Date of enrollment, or of the invitation of a pending student') }}">{{ _('Date') }}</th>
+                  <th scope="col" class="last_active" title="{{ _('How long ago each student opened the course, or solved something in it, for the last time') }}" data-sortable>{{ _('Last activity') }}</th>
                   <th scope="col" class="actions">{{ _('Actions') }}</th>
                 </tr>
               </thead>
               <tbody>
 {%-   for student in it.roster.rows %}
                 <tr class="student" data-status="{{ 'pending' if student.pending else 'enrolled' }}">
-                  <th scope="row" class="name">{{ macros.avatar(student.avatar_guid) }} <span class="fullname">{% if student.user_id %}<a href="{{ url_for('get_section_student', section_id=it.section.id, user_id=student.user_id) }}">{{ student.name }}</a>{% else %}{{ student.name }}{% endif %}</span></th>
+                  <th scope="row" class="name" data-value="{{ loop.index }}">{{ macros.avatar(student.avatar_guid) }} <span class="fullname">{% if student.user_id %}<a href="{{ url_for('get_section_student', section_id=it.section.id, user_id=student.user_id) }}">{{ student.name }}</a>{% else %}{{ student.name }}{% endif %}</span></th>
 {%-     if has_codes %}
                   <td class="student_code">{{ student.student_code }}</td>
 {%-     endif %}
@@ -46,6 +49,8 @@
 {%-     endif %}
                   <td class="status">{% if student.pending %}{{ _('Pending') }}: {{ student.pending }}{% else %}{{ _('Enrolled') }}{% endif %}</td>
                   <td class="date"><time datetime="{{ student.date.isoformat() }}">{{ student.date.isoformat() }}</time></td>
+                  {#- A pending student has no activity nor value, and goes always at the end #}
+                  <td class="last_active" data-label="{{ _('Last activity:') }}" data-value="{% if student.user_id %}{{ student.last_active.moment.timestamp()|int if student.last_active else 0 }}{% endif %}">{% if student.user_id %}{{ activity_macros.last_active(student.last_active) }}{% endif %}</td>
                   <td class="actions">
 {%-     if student.user_id %}
                     <form method="post" action="{{ url_for('withdraw_student', section_id=it.section.id, user_id=student.user_id) }}" data-confirm="{{ _('Withdraw %(name)s from the section? They will not see the course anymore. Their grades and solutions are kept, and they get them back if they enroll in the section again.', name=student.name) }}">

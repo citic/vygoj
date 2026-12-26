@@ -76,7 +76,7 @@
    them, whose text field takes emails or the cells of a spreadsheet, and the one of the signature
    sheets. On narrow screens each row of the table
    is a block with its name and button in the first line, and the other cells below, without the
-   names of the columns, which their texts tell */
+   names of the columns, which their texts tell, but for the last activity */
 .section_students {
   & > :is(.hint, .empty) {
     margin: 0 0 1rem;
@@ -155,7 +155,7 @@
     color: inherit;
   }
 
-  & .date {
+  & :is(.date, .last_active) {
     white-space: nowrap;
   }
 
@@ -188,6 +188,14 @@
 
       & .student > :not(.name, .actions) {
         grid-column: 1 / -1;
+      }
+
+      & .student > :empty {
+        display: none;
+      }
+
+      & .student > .last_active::before {
+        content: attr(data-label) " ";
       }
 
       & .actions {

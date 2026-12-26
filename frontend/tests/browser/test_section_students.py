@@ -7,6 +7,7 @@ import conftest
 import support
 from browser.helpers import log_in, wait_for
 from browser.test_resumes import answer_dialogs
+from test_user_activity import add_activity
 from courses.course_section import Enrollment
 from courses.section_invitation import SectionInvitation
 
@@ -65,6 +66,37 @@ def test_add_filter_and_withdraw(page: Page, professor, make_user, course_repo):
     expect(page.locator(MESSAGES)).to_contain_text('is not a student of the section anymore')
     assert 'grades and solutions are kept' in texts[-1]
     assert support.count(app, Enrollment) == 0
+
+def test_sort_by_last_activity(page: Page, professor, make_user, course_repo): # pylint: disable=unused-argument
+    """ The professor sorts the students by their last activity, first the ones who are more likely
+    to have left the course, and by their name again. The pending ones, who have none, are always
+    the last ones, and the filter goes on """
+    section_id = support.add_section(app, manual_enroll=True)
+    for name, days_before in (('ana', 3), ('bob', None), ('eva', 40), ('leo', 0)):
+        user = make_user(name)
+        support.enroll(app, user, section_id)
+        if days_before is not None:
+            add_activity(user, days_before, '2026b00001', visits=1)
+    with app.app_context():
+        conftest.db.session.add(SectionInvitation(section_id=section_id, email='cid@example.com',
+            fullname='Cid'))
+        conftest.db.session.commit()
+    log_in(page, professor)
+    open_students(page, section_id)
+    names, header = page.locator('.student .fullname'), page.locator('th.last_active')
+    expect(names).to_have_text(['Ana', 'Bob', 'Cid', 'Eva', 'Leo'])
+    header.get_by_role('button').click()
+    expect(names).to_have_text(['Bob', 'Eva', 'Ana', 'Leo', 'Cid'])
+    expect(header).to_have_attribute('aria-sort', 'ascending')
+    expect(page.locator('td.last_active')).to_have_text(['never', '40 days ago', '3 days ago',
+        'today', ''])
+    page.fill('#students_search', 'enrolled')
+    header.get_by_role('button').click()
+    expect(page.locator('.student:visible .fullname')).to_have_text(['Leo', 'Ana', 'Eva', 'Bob'])
+    expect(page.locator('[aria-sort]')).to_have_count(1)
+    page.click('#students .clear')
+    page.get_by_role('button', name='Name', exact=True).click()
+    expect(names).to_have_text(['Ana', 'Bob', 'Cid', 'Eva', 'Leo'])
 
 def test_add_button_and_unsaved_settings(page: Page, professor, course_repo): # pylint: disable=unused-argument
     """ Add works only with a file or a text, and asks before losing the changes of the settings """

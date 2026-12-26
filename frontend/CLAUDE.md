@@ -272,7 +272,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     an institution: two different ones in the list (`student_codes`) are a mistake, which rejects
     them.
   - `section_roster.py`: the Students tab of the page of a section
-    (`templates/section_students.html`): `SectionRoster`, its students and pending invitations,
+    (`templates/section_students.html`): `SectionRoster`, its students, with their last activity
+    in the section (`daily_activity.py`), and pending invitations,
     `RosterChange`, which enrolls the students of a list who have an account and invites the others,
     and `has_student_work()`, whether the code of the section is locked. `roster_controller.py`
     (`RosterController`) adds, only with manual enrollment, and withdraws them (the
