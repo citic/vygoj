@@ -174,15 +174,21 @@ class ResumeForm(flask_wtf.FlaskForm):
                 valid = False
         return valid
 
-class LinkForm(flask_wtf.FlaskForm):
-    """ The public link of the résumé, below its form in the same tab: what its page shows, with
-    the names of SHOWN_COLUMNS, and what the pressed button does with the link: save keeps it,
-    change makes one, instead of the one that there was, if any, and disable removes it """
-    shows_avatar = wtforms.BooleanField(lazy_gettext('Include my photo'))
+class SharingForm(flask_wtf.FlaskForm):
+    """ With whom the user shares their résumé, below its form in the same tab: the roles of the
+    users of VygOJ who see it, what it shows, with the names of SHOWN_COLUMNS, and what the pressed
+    button does with the public link: save keeps it, change makes one, instead of the one that
+    there was, if any, and disable removes it """
+    shared_roles = wtforms.SelectMultipleField(lazy_gettext('With the users of VygOJ'),
+        choices=choices([('staff', lazy_gettext('Staff members')),
+            ('professor', lazy_gettext('Professors')), ('student', lazy_gettext('Students'))]),
+        widget=wtforms.widgets.ListWidget(), option_widget=wtforms.widgets.CheckboxInput())
+    shows_avatar = wtforms.BooleanField(lazy_gettext('My photo'))
     shows_contact = wtforms.BooleanField(lazy_gettext('Include my phones and address'))
-    shows_record = wtforms.BooleanField(lazy_gettext('Include my academic record'))
+    shows_record = wtforms.BooleanField(lazy_gettext('My academic record'))
     action = wtforms.StringField(validators=[validators.AnyOf(('save', 'change', 'disable'))])
 
-    def shown(self) -> dict:
-        """ Return the values of the boxes """
-        return { name: getattr(self, name).data for name in SHOWN_COLUMNS }
+    def columns(self) -> dict:
+        """ Return the values of the boxes, by the columns of Resume """
+        return { 'shared_roles': self.shared_roles.data,
+            **{ name: getattr(self, name).data for name in SHOWN_COLUMNS } }

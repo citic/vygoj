@@ -126,7 +126,7 @@
           </section>
           <section id="resume" role="tabpanel" aria-labelledby="resume_tab"{% if not it.resume.selected %} hidden{% endif %}>
 {{- resume_macros.resume_form(it.resume.form, it.resume.assistantships, it.resume.selected) }}
-{{- resume_macros.link_form(it.resume.link_form, it.resume.link, it.resume.hidden) }}
+{{- resume_macros.sharing_form(it.resume.sharing_form, it.resume.page_url, it.resume.link, it.resume.hidden) }}
           </section>
         </tab-control>
       </main>

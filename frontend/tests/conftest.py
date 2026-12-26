@@ -327,7 +327,7 @@ def fixture_site(client, professor, student, admin, course_repo):
             client_id='vygoj'))
         Resume.store(student.id, { 'phones': ['2511-0000'],
             'education': [{ 'start_year': 2020, 'title': 'Bachelor', 'institution': 'UCR' }] })
-        Resume.store_link(student.id, public_guid=support.RESUME_GUID,
+        Resume.store_sharing(student.id, public_guid=support.RESUME_GUID,
             shows_contact=True, shows_record=True)
         db.session.commit()
     return { 'client': client, 'section_id': section_id, 'visitor': None, 'student': student,

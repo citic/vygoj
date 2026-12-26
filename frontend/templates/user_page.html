@@ -11,8 +11,9 @@
           (profiles/user_access.py) #}
       <main class="user_page">
         <header>
-          {{ macros.avatar(user.avatar_guid, 'large') }}
+          {{ macros.avatar(user.avatar_guid if access.sees_photo() else none, 'large') }}
           <h2>{{ it.title }}</h2>
+{%- if access.shown_roles() or access.sees_data() %}
           <ul class="user_facts">
 {%- for role in ROLES if role in access.shown_roles() %}
             <li class="role">{{ ROLES[role] }}</li>
@@ -24,8 +25,14 @@
 {%-   endif %}
 {%- endif %}
           </ul>
-{%- if access.sees_everything() %}
+{%- endif %}
+{%- if access.sees_resume() or access.sees_everything() %}
           <p class="page_actions">
+{%-   if access.is_own and not access.resume.shared_roles %}
+            <a class="button small outline action" href="{{ url_for('user', _anchor='sharing') }}" title="{{ _('Nobody sees your résumé in your page: choose with whom you share it') }}">{{ _('Share my résumé') }}</a>
+{%-   elif access.sees_resume() %}
+            <a class="button small outline action" href="{{ url_for('get_shared_resume', user_id=user.id) }}">{{ _('Résumé') }}</a>
+{%-   endif %}
 {%-   if access.is_own %}
             <a class="button small outline confirm" href="{{ url_for('user') }}">{{ _('Preferences') }}</a>
 {%-   endif %}

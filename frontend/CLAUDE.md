@@ -42,11 +42,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/resumes/`: package with the résumés of the users (#241, imported as `resumes.resume`...),
   see "Résumés" in `design/readme.adoc`. Their content is personal data: never log it.
   - `resume.py`: `Resume` (`resumes` table), what each user wrote, in a JSON column (`FIELDS`),
-    without empty values, the order of its entries with dates (`entry_order()`), and its public
-    link (`public_guid`), with what its page shows (`SHOWN_COLUMNS`, `public_content()`).
+    without empty values, the order of its entries with dates (`entry_order()`), and with whom
+    they share it: its public link (`public_guid`), and the roles of the users of VygOJ who see it
+    in the page of the user (`shared_roles`, `is_shared_with()`), with what each page shows
+    (`SHOWN_COLUMNS`, `public_content()`, and `shared_content()`, never with the phones and
+    address).
   - `resume_form.py`: `ResumeForm`, its form, with a row per item of its lists, their limits and
-    checks (plain text, `check_website()` of `forms.py` for the links), and `LinkForm`, the one of
-    the link.
+    checks (plain text, `check_website()` of `forms.py` for the links), and `SharingForm`, the one
+    that shares it.
   - `course_records.py`: the courses that VygOJ adds to a résumé, never stored in it: the ones
     that the user took (`courses_taken()`, with the grade only of the sections that ended), the
     ones that they taught (`courses_taught()`, only the sections with students), and the sections
@@ -56,9 +59,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     tables of the courses are in `templates/record_macros.html`, which the page of a user shares.
   - `resume_controller.py`: `ResumeController`, the Résumé tab of the preferences
     (`templates/resume_macros.html` in `user.html`; `main.py` gives its `tab()` to
-    `UserForm.show_form()`, since `users.py` cannot import it), the page of the résumé, and its
-    public page and photo, which visitors open with the link (`find_public()`). A new field of the
-    résumé goes to the public page too: think whether it needs a box. Never log the guid.
+    `UserForm.show_form()`, since `users.py` cannot import it), the page of the résumé, the one for
+    the users with whom it is shared (`show_shared()`, checked by `UserAccess.sees_resume()`), and
+    its public page and photo, which visitors open with the link (`find_public()`). A new field of
+    the résumé goes to those pages too: think whether it needs a box. Never log the guid.
 - `src/profiles/`: package with the page of each user for the others (`/user/<id>`,
   `templates/user_page.html`), see "Page of a user" in `design/readme.adoc`.
   - `user_access.py`: `UserAccess`, what the logged user may see of another one: everything for
@@ -673,7 +677,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   disk that each user takes (`DISK_SIZE`, the stored sizes of their student repo and professor
   repos, sortable, and `DiskUsage`, its percent and color step from the limit of their role), edit
   the student ID, full name, email, roles, and status of users, remove their photo
-  (`avatars.py`), hide their public résumé (`src/resumes/`), and suspend, activate, or delete them (never the logged administrator, who
+  (`avatars.py`), hide their résumé (`src/resumes/`), and suspend, activate, or delete them (never the logged administrator, who
   cannot remove their own administrator role nor change their status either), and import users
   from a CSV or TSV file (`import_users()`). The staff role is never set there: it comes from
   the academic units that the user heads (`src/units/`). Suspended

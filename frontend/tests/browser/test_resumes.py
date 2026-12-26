@@ -192,12 +192,12 @@ def test_public_link(page: Page, student, browser):
     answers, texts = answer_dialogs(page)
     open_tab(page)
     page.fill('#address', 'San José')
-    page.click('#link_form [value=change]')
+    page.click('#sharing_form [value=change]')
     assert len(texts) == 1 and 'not saved' in texts[0]
     page.click('#resume_form [type=submit]')
     expect(page.locator('.flash_messages:not([hidden])')).to_contain_text('Résumé saved')
     page.check('#shows_contact')
-    page.click('#link_form [value=change]')
+    page.click('#sharing_form [value=change]')
     field = page.locator('#resume_link')
     expect(field).to_be_in_viewport()
     expect(page.locator('#shows_contact')).to_be_checked()
@@ -215,13 +215,13 @@ def test_public_link(page: Page, student, browser):
     expect(visitor.locator('#print')).to_be_visible()
     expect(visitor.locator('.page_actions a')).to_have_count(0)
     # The question of the button that changes the link, refused and accepted
-    page.click('#link_form [value=change]')
+    page.click('#sharing_form [value=change]')
     assert len(texts) == 2 and 'stop working' in texts[1]
     expect(field).to_have_value(link)
     answers.append(True)
-    page.click('#link_form [value=change]')
+    page.click('#sharing_form [value=change]')
     expect(field).not_to_have_value(link)
     assert visitor.goto(link).status == 404
-    page.click('#link_form [value=disable]')
+    page.click('#sharing_form [value=disable]')
     expect(field).to_have_count(0)
     context.close()

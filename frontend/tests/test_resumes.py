@@ -252,14 +252,14 @@ def test_deleting_the_user_deletes_the_resume(student):
         db.session.commit()
     assert support.count(app, Resume) == 0
 
-# Public link --------------------------------------------------------------------------------------
+# Sharing ------------------------------------------------------------------------------------------
 
-def set_link(client, action: str, *boxes) -> str | None:
-    """ Press a button of the form of the public link with the given boxes marked, and return the
-    path of the link, or None without link """
-    response = client.post('/user/resume/link',
-        data={ 'action': action, **{ f'shows_{name}': 'y' for name in boxes } })
-    assert (response.status_code, response.headers['Location']) == (302, '/user#public_link')
+def set_link(client, action: str, *boxes, roles: tuple = ()) -> str | None:
+    """ Press a button of the form that shares the résumé with the given boxes marked, and the ones
+    of the roles, and return the path of the public link, or None without link """
+    response = client.post('/user/resume/sharing', data={ 'action': action,
+        'shared_roles': list(roles), **{ f'shows_{name}': 'y' for name in boxes } })
+    assert (response.status_code, response.headers['Location']) == (302, '/user#sharing')
     match = re.search(r'/resume/[0-9a-f]{32}', client.get('/user').text)
     return match and match[0]
 
@@ -292,9 +292,9 @@ def test_public_link(client, student, log_events):
     assert client.get(new_link).status_code == 404
     # The log tells what the user did, and that someone opened the résumé, never the link
     assert [event['data'] for event in log_events('resume_link')] == [
-        { 'action': 'change', 'shows': ['avatar'] },
-        { 'action': 'save', 'shows': ['avatar', 'contact'] },
-        { 'action': 'change', 'shows': [] }, { 'action': 'disable', 'shows': [] }]
+        { 'action': action, 'shared_with': [], 'shows': shows }
+        for action, shows in (('change', ['avatar']), ('save', ['avatar', 'contact']),
+            ('change', []), ('disable', []))]
     visits = [event for event in log_events('visit') if event['path'] == '/resume']
     assert [event['data'] for event in visits] == [{ 'resume_user_id': student.id }] * 3
     assert not any(link[8:] in json.dumps(event) for event in log_events())
@@ -305,8 +305,9 @@ def test_invalid_links(client, student):
     for link in ('/resume/None', f'/resume/{"0" * 32}', f'/resume/{"A" * 32}',
             f'/resume/{"0" * 32}/photo.avif', '/resume/x/photo.avif'):
         assert client.get(link).status_code == 404
-    assert client.post('/user/resume/link', data={ 'action': 'show' }).status_code == 400
-    assert client.post('/user/resume/link', data={}).status_code == 400
+    for data in ({ 'action': 'show' }, {}, { 'action': 'save', 'shared_roles': ['admin'] },
+            { 'action': 'save', 'shared_roles': ['student', 'x'] }):
+        assert client.post('/user/resume/sharing', data=data).status_code == 400
     assert support.count(app, Resume) == 0
 
 def test_public_academic_record(client, student, course_repo):
@@ -398,7 +399,7 @@ def test_administrators_hide_the_public_resume(client, student, admin, log_event
     client.logout()
     assert client.get(link).status_code == 404
     client.login(student)
-    assert 'An administrator hid your public résumé' in client.get('/user').text
+    assert 'An administrator hid your résumé' in client.get('/user').text
     new_link = set_link(client, 'change')
     assert client.get(new_link).status_code == 404
     # The user still reads and changes their résumé
@@ -408,3 +409,112 @@ def test_administrators_hide_the_public_resume(client, student, admin, log_event
     client.post(url, data=fields)
     client.logout()
     assert client.get(new_link).status_code == 200
+
+def shared_url(user: support.TestUser) -> str:
+    """ Return the URL of the résumé of the user for the users with whom they share it """
+    return f'/user/{user.id}/resume'
+
+@pytest.fixture(name='viewers')
+def fixture_viewers(make_user) -> dict:
+    """ A user of each role, by its name """
+    return { role: make_user(f'the_{role}', roles=(role,))
+        for role in ('student', 'assistant', 'professor', 'staff', 'admin') }
+
+@pytest.mark.parametrize('roles, readers', [((), ()), (('student',), ('student', 'assistant')),
+    (('professor',), ('professor',)), (('staff',), ('staff',)),
+    (('staff', 'professor', 'student'), ('student', 'assistant', 'professor', 'staff'))])
+def test_share_with_roles(client, student, viewers, roles, readers):
+    """ Only the users of the marked roles open the résumé, and the page of its user, which links
+    it. The administrators do if it is shared with somebody. The others get 403 without the name """
+    client.login(student)
+    set_link(client, 'save', roles=roles)
+    readers += ('admin',) if roles else ()
+    for role, viewer in viewers.items():
+        client.login(viewer)
+        page, resume = client.get(f'/user/{student.id}'), client.get(shared_url(student))
+        assert resume.status_code == (200 if role in readers else 403), role
+        assert page.status_code == (200 if role in (*readers, 'admin') else 403), role
+        assert (shared_url(student) in page.text) == (role in readers), role
+        if role not in (*readers, 'admin'):
+            assert student.fullname not in page.text + resume.text
+        elif role != 'admin':
+            # Sharing the résumé tells nothing else of the user
+            assert 'class=username' not in page.text and 'Courses taken' not in page.text
+
+def test_contents_of_the_shared_resume(client, student, professor, course_repo, log_events):
+    """ The users of VygOJ see the résumé never with its phones nor address, though the public page
+    has them, and with the photo and the academic record only if its user includes them. The page
+    does not tell the public link """
+    assert course_repo
+    support.enroll(app, student, support.add_section(app))
+    store(student, CONTENT)
+    client.login(student)
+    choose(client, student)
+    link = set_link(client, 'change', 'contact', roles=('professor',))
+    assert '2511-0000' in client.get(link).text
+    client.login(professor)
+    response = client.get(shared_url(student))
+    assert response.headers['Cache-Control'] == 'no-store'
+    for text in (student.fullname, 'ann@example.com', 'Li, A. (2023). Processes.'):
+        assert text in response.text
+    for text in ('2511-0000', 'San José', 'Academic record', '/large.avif', link, '/user#resume'):
+        assert text not in response.text
+    client.login(student)
+    set_link(client, 'save', 'contact', 'avatar', 'record', roles=('professor',))
+    # The user reads it as the others do
+    for viewer in (student, professor):
+        client.login(viewer)
+        page = client.get(shared_url(student)).text
+        assert '/large.avif' in page and 'Academic record' in page and '2511-0000' not in page
+    visits = [event for event in log_events('visit') if event['path'] == shared_url(student)]
+    assert [(event['user'], event['data']) for event in visits] == [(user.username,
+        { 'resume_user_id': student.id }) for user in (professor, student, professor)]
+    assert log_events('resume_link')[-1]['data'] == { 'action': 'save',
+        'shared_with': ['professor'], 'shows': ['avatar', 'contact', 'record'] }
+
+def test_photo_of_who_shares_the_resume(client, student, make_user):
+    """ Who only sees the résumé of a user sees their photo in their page if it has the photo """
+    other = make_user('other')
+    client.login(student)
+    choose(client, student)
+    for boxes in ((), ('avatar',)):
+        client.login(student)
+        set_link(client, 'save', *boxes, roles=('student',))
+        client.login(other)
+        page = client.get(f'/user/{student.id}').text.partition('<main')[2]
+        assert ('/large.avif' in page) == bool(boxes)
+
+def test_stop_sharing(client, student, viewers, admin):
+    """ The résumé is not shared anymore when its user unmarks the role, when they are suspended, or
+    when an administrator hides it, who still reads it, and visitors never open it """
+    def status(viewer) -> int:
+        """ Return the status of the answer to the user """
+        client.login(viewer)
+        return client.get(shared_url(student)).status_code
+    client.login(student)
+    set_link(client, 'save', roles=('student',))
+    assert status(viewers['student']) == 200
+    client.logout()
+    assert client.get(shared_url(student)).headers['Location'].startswith('/user?next=')
+    client.login(student)
+    set_link(client, 'save', roles=('staff',))
+    assert (status(viewers['student']), status(viewers['staff'])) == (403, 200)
+    fields = { 'fullname': student.fullname, 'email': '', 'roles': 'student' }
+    for changes, code in (({ 'status': 'suspended' }, 403), ({ 'status': 'active' }, 200),
+            ({ 'status': 'active', 'hides_resume': 'y' }, 403)):
+        client.login(admin)
+        assert shared_url(student) in client.get(f'/admin/users/{student.id}').text
+        client.post(f'/admin/users/{student.id}', data={ **fields, **changes })
+        assert (status(viewers['staff']), status(admin)) == (code, 200), changes
+    client.login(student)
+    assert 'An administrator hid your résumé' in client.get('/user').text
+
+def test_page_of_who_does_not_share(client, student):
+    """ The page of the user tells them how to share their résumé, or shows it as the others see
+    it """
+    client.login(student)
+    page = client.get(f'/user/{student.id}').text
+    assert '/user#sharing' in page and shared_url(student) not in page
+    set_link(client, 'save', roles=('student',))
+    page = client.get(f'/user/{student.id}').text
+    assert '/user#sharing' not in page and shared_url(student) in page

@@ -20,7 +20,7 @@ document.querySelector('#settings form')?.addEventListener('change', ({ target }
 // The buttons that end sessions, and the ones that change or disable the public link of the résumé,
 // ask first, with the text of their data-confirm. The former are in the fieldset of the sessions of
 // the preferences, but belong to their own form (their form attribute)
-document.querySelectorAll('#session_form, #link_form').forEach((form) => {
+document.querySelectorAll('#session_form, #sharing_form').forEach((form) => {
   form.addEventListener('submit', (event) => {
     const text = event.submitter?.dataset.confirm;
     // eslint-disable-next-line no-alert -- a native dialog is enough to confirm a rare action
@@ -47,7 +47,7 @@ document.querySelectorAll('.user_preferences .sessions time').forEach((time) => 
 });
 
 // The tabs of the preferences: Settings and Résumé. The fragment of the URL selects one (#resume),
-// also the one of something inside it (#public_link), and keeps the one that the user chooses, so a
+// also the one of something inside it (#sharing), and keeps the one that the user chooses, so a
 // reload shows it
 const tabs = document.querySelector('.preference_tabs');
 if (tabs) {
@@ -60,7 +60,7 @@ if (tabs) {
       window.history.replaceState(null, '', `#${tabs.panelOf(tabs.selectedIndex).id}`);
     }
   });
-  new UnsavedForms(tabs.querySelectorAll('#settings_form, #resume_form, #link_form'), tabs.dataset.unsaved)
+  new UnsavedForms(tabs.querySelectorAll('#settings_form, #resume_form, #sharing_form'), tabs.dataset.unsaved)
     .start();
 }
 

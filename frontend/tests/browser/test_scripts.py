@@ -24,8 +24,8 @@ def test_pages_run_their_scripts(page: Page, site, role):
     the console, e.g. an exception or a resource that the CSP blocked (checked after the test) """
     if site[role]:
         log_in(page, site[role])
-    for url in support.PAGES[role]:
-        open_page(page, url.format(section_id=site['section_id'], student_id=site['student'].id))
+    for url in support.page_urls(site, role):
+        open_page(page, url)
 
 def test_scripts_in_spanish(page: Page, site):
     """ The texts that the scripts write are translated to the language of the page """

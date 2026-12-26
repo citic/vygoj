@@ -572,6 +572,11 @@ def get_user_page(user_id):
     """ User asked for the page of a user, theirs or the one of somebody else """
     return UserPageController.show(user_id)
 
+@app.route('/user/<int:user_id>/resume')
+def get_shared_resume(user_id):
+    """ User asked for the résumé that a user shares with them """
+    return ResumeController.show_shared(user_id)
+
 @app.route('/user/resume')
 def get_resume():
     """ User reads their résumé, e.g. to print it """
@@ -583,10 +588,10 @@ def save_resume():
     """ User sent the form of their résumé """
     return ResumeController.save()
 
-@app.route('/user/resume/link', methods=['POST'])
-def set_resume_link():
-    """ User makes, changes, or disables the public link of their résumé, or what it shows """
-    return ResumeController.set_link()
+@app.route('/user/resume/sharing', methods=['POST'])
+def share_resume():
+    """ User chooses with whom they share their résumé, what it shows, or its public link """
+    return ResumeController.share()
 
 @app.route('/resume/<public_guid>')
 def get_public_resume(public_guid):

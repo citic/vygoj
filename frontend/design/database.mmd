@@ -45,8 +45,9 @@ erDiagram
         json content "what the user wrote, without empty values"
         datetime updated_at
         string public_guid UK "of its public link, null without it"
-        bool shows_avatar "in the public page"
-        bool shows_contact "phones and address"
+        array shared_roles "whose users see it in VygOJ"
+        bool shows_avatar "in the shared pages"
+        bool shows_contact "phones and address, only in the public page"
         bool shows_record "academic record"
         bool hidden "by an administrator"
     }

@@ -48,8 +48,8 @@ def test_every_fieldset_collapses(page: Page, site, role):
     if site[role]:
         log_in(page, site[role])
     found = 0
-    for url in support.PAGES[role]:
-        page.goto(url.format(section_id=site['section_id'], student_id=site['student'].id))
+    for url in support.page_urls(site, role):
+        page.goto(url)
         if '/problem/' in url and role != 'visitor':
             editor_code(page)
         page.wait_for_load_state('networkidle')

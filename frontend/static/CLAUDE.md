@@ -386,7 +386,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`panelOf()`), which the tab control shows while the others are `hidden`: the lists of courses
   of the home page (`courses.js`) and the tabs of the page of a section (`section-page.js`).
   `showTarget()` selects the tab that contains the element of the fragment of the URL, and
-  scrolls to it (`#assistants`, `#public_link`). Its styles are in `site.css`.
+  scrolls to it (`#assistants`, `#sharing`). Its styles are in `site.css`.
   `problem.html` shows the test cases as its tabs, and `problem.js` adds the ones of the user
   after them, with the purple border of `--user-test`, and the buttons of the required ones that
   are missing next to the tab list (`missing_tests`), outside it: a tab list has only tabs.

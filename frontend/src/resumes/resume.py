@@ -19,11 +19,17 @@ from db import db
 # ones that the user did not write. One with a start and without an end goes on
 FIELDS = ('phones', 'emails', 'websites', 'address', 'summary', 'education', 'experience',
     'publications', 'others')
-# What the public page of a résumé shows only if its user wants, besides the rest: the columns of
+# What the shared pages of a résumé show only if its user wants, besides the rest: the columns of
 # their boxes. The address and the phones go together (the emails and websites are always shown)
 SHOWN_COLUMNS = ('shows_avatar', 'shows_contact', 'shows_record')
-# The fields of the content that shows_contact shows
+# The fields of the content that shows_contact shows, only in the public page: the users of VygOJ
+# never see them, e.g. the students of a professor who wrote them for an employer
 CONTACT_FIELDS = ('phones', 'address')
+# Roles (users.ROLES) whose users may see a résumé in the page of its user, if they share it with
+# them. Administrators review every shared résumé, so they are not a choice
+SHARED_ROLES = ('staff', 'professor', 'student')
+# Roles that see what is shared with another one: the assistants are students
+ROLE_ALIASES = { 'assistant': 'student' }
 # The guid of the public link of a résumé, as new_guid() makes it
 GUID_PATTERN = re.compile(r'[0-9a-f]{32}')
 # Year of the end of an entry that goes on, and of the dates that an entry does not have, when they
@@ -50,19 +56,22 @@ class Resume(db.Model):
     # The guid of the public link of the résumé, which anyone who has it opens without a session, or
     # None without link. A new link has a new guid, so the old one stops working
     public_guid = db.Column(db.String(32), unique=True)
-    # What the public page shows, besides the rest: the photo, the phones and address, and the
-    # academic record. The two last ones only if the user marks their boxes
+    # The roles of SHARED_ROLES whose users see the résumé in the page of its user, none at first
+    shared_roles = db.Column(db.ARRAY(db.String(16)), nullable=False, default=list)
+    # What the shared pages show, besides the rest: the photo, the phones and address (only the
+    # public one), and the academic record. The two last ones only if the user marks their boxes
     shows_avatar = db.Column(db.Boolean, nullable=False, default=True)
     shows_contact = db.Column(db.Boolean, nullable=False, default=False)
     shows_record = db.Column(db.Boolean, nullable=False, default=False)
-    # Whether an administrator hid the public page, whatever its link
+    # Whether an administrator hid the résumé, whatever its link and the roles that see it
     hidden = db.Column(db.Boolean, nullable=False, default=False)
 
     @staticmethod
     def of_user(user_id: int) -> 'Resume':
         """ Return the résumé of the user, or an empty one with the defaults, not stored """
         return db.session.get(Resume, user_id) or Resume(user_id=user_id, content={},
-            shows_avatar=True, shows_contact=False, shows_record=False, hidden=False)
+            shared_roles=[], shows_avatar=True, shows_contact=False, shows_record=False,
+            hidden=False)
 
     @staticmethod
     def of_guid(public_guid: str) -> 'Resume | None':
@@ -71,15 +80,25 @@ class Resume(db.Model):
             return None
         return db.session.scalar(db.select(Resume).filter_by(public_guid=public_guid))
 
-    def has_page(self) -> bool:
-        """ Return whether the résumé has a public page, or had one that an administrator hid """
-        return self.public_guid is not None or self.hidden
+    def is_shared(self) -> bool:
+        """ Return whether the user shares the résumé with somebody, also while it is hidden """
+        return self.public_guid is not None or bool(self.shared_roles)
+
+    def is_shared_with(self, roles: list) -> bool:
+        """ Return whether a user with the given roles sees the résumé in the page of its user """
+        return not self.hidden and any(ROLE_ALIASES.get(role, role) in self.shared_roles
+            for role in roles)
 
     def public_content(self) -> dict:
         """ Return the content of the résumé for its public page, without the fields that the user
         does not show there """
+        return self.content if self.shows_contact else self.shared_content()
+
+    def shared_content(self) -> dict:
+        """ Return the content of the résumé for the users of VygOJ, never with the phones and
+        address """
         return { name: value for name, value in self.content.items()
-            if self.shows_contact or name not in CONTACT_FIELDS }
+            if name not in CONTACT_FIELDS }
 
     @staticmethod
     def store(user_id: int, content: dict):
@@ -89,9 +108,9 @@ class Resume(db.Model):
         Resume.upsert(user_id, values, values)
 
     @staticmethod
-    def store_link(user_id: int, **columns):
-        """ Replace the given columns of the public link of the user, in the transaction of the
-        request, also before they write their résumé """
+    def store_sharing(user_id: int, **columns):
+        """ Replace the given columns of the user, which tell with whom they share their résumé, in
+        the transaction of the request, also before they write it """
         Resume.upsert(user_id, { 'content': {}, **columns }, columns)
 
     @staticmethod

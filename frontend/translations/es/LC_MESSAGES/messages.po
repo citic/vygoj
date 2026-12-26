@@ -677,6 +677,15 @@ msgstr "Los administradores ingresan con su contraseña."
 msgid "Alias"
 msgstr "Alias"
 
+msgid ""
+"All the users of each kind that you mark, not only the ones of your "
+"courses, open your résumé from your page, always without your phones and "
+"address. Administrators may review what you share."
+msgstr ""
+"Todos los usuarios de cada tipo que marque, no solo los de sus cursos, "
+"abren su currículo desde su página, siempre sin sus teléfonos ni su "
+"dirección. Los administradores pueden revisar lo que comparta."
+
 msgid "Already exists"
 msgstr "Ya existe"
 
@@ -697,11 +706,11 @@ msgid "An academic unit was deleted. Choose the units again."
 msgstr "Una unidad académica fue eliminada. Escoja las unidades de nuevo."
 
 msgid ""
-"An administrator hid your public résumé, so the link does not work. Write"
-" to them to show it again."
+"An administrator hid your résumé, so nobody else sees it, neither with "
+"the link. Write to them to show it again."
 msgstr ""
-"Un administrador ocultó su currículo público, por lo que el enlace no "
-"funciona. Escríbale para que lo muestre de nuevo."
+"Un administrador ocultó su currículo, así que nadie más lo ve, tampoco "
+"con el enlace. Escríbale para mostrarlo de nuevo."
 
 msgid ""
 "An assessment closes after these minutes without changes. More minutes "
@@ -791,13 +800,13 @@ msgstr "Respuestas de cada estudiante"
 msgid ""
 "Anyone with the link sees your résumé without a VygOJ account, e.g. an "
 "employer: your name, emails, websites, and all the rest, but for what you"
-" leave out below. Search engines are told not to list it. You may change "
-"or disable the link at any time."
+" leave out. Search engines are told not to list it. You may change or "
+"disable the link at any time."
 msgstr ""
-"Cualquier persona que tenga el enlace ve su currículo sin una cuenta de "
-"VygOJ, por ejemplo un empleador: su nombre, correos, sitios web y todo lo"
-" demás, salvo lo que excluya abajo. Se pide a los buscadores que no lo "
-"listen. Puede cambiar o desactivar el enlace en cualquier momento."
+"Cualquier persona con el enlace ve su currículo sin una cuenta de VygOJ, "
+"por ejemplo un empleador: su nombre, correos, sitios web y todo lo demás,"
+" excepto lo que no incluya. Se pide a los buscadores que no lo listen. "
+"Puede cambiar o desactivar el enlace en cualquier momento."
 
 msgid "Applies"
 msgstr "Aplica"
@@ -1399,8 +1408,8 @@ msgstr "Calificación directa"
 msgid "Disable the link"
 msgstr "Desactivar el enlace"
 
-msgid "Disable the link? Your résumé will not be public anymore."
-msgstr "¿Desea desactivar el enlace? Su currículo dejará de ser público."
+msgid "Disable the link? Who has it will not see your résumé anymore."
+msgstr "¿Desactivar el enlace? Quien lo tenga ya no verá su currículo."
 
 msgid "Disabled"
 msgstr "Desactivado"
@@ -1808,8 +1817,8 @@ msgstr "Caso de prueba oculto %(number)d"
 msgid "Hide the password"
 msgstr "Ocultar la contraseña"
 
-msgid "Hide the public résumé"
-msgstr "Ocultar el currículo público"
+msgid "Hide the résumé from everybody"
+msgstr "Ocultar el currículo a todos"
 
 msgid "Holy Week"
 msgstr "Semana Santa"
@@ -1954,14 +1963,11 @@ msgstr ""
 msgid "In progress"
 msgstr "En curso"
 
-msgid "Include my academic record"
-msgstr "Incluir mi registro académico"
+msgid "Include"
+msgstr "Incluir"
 
 msgid "Include my phones and address"
 msgstr "Incluir mis teléfonos y dirección"
-
-msgid "Include my photo"
-msgstr "Incluir mi fotografía"
 
 msgid "Indefinite"
 msgstr "Indefinida"
@@ -2221,6 +2227,9 @@ msgstr "Mensual"
 msgid "Moved up to %(date)s"
 msgstr "Adelantado al %(date)s"
 
+msgid "My academic record"
+msgstr "Mi registro académico"
+
 msgid "My enrolled courses"
 msgstr "Mis cursos matriculados"
 
@@ -2229,6 +2238,9 @@ msgstr "Mi calificación en este problema"
 
 msgid "My page"
 msgstr "Mi página"
+
+msgid "My photo"
+msgstr "Mi fotografía"
 
 msgid "My prepared courses"
 msgstr "Mis cursos preparados"
@@ -2405,6 +2417,9 @@ msgstr ""
 msgid "No user matches the search."
 msgstr "Ningún usuario coincide con la búsqueda."
 
+msgid "Nobody sees your résumé in your page: choose with whom you share it"
+msgstr "Nadie ve su currículo en su página: elija con quién compartirlo"
+
 msgid ""
 "Not configured: public client with PKCE only. Add it to "
 "SSO_CLIENT_SECRETS in config.py."
@@ -2546,6 +2561,9 @@ msgstr "Abrir la página de %(name)s en ese grupo"
 
 msgid "Open the public résumé"
 msgstr "Abrir el currículo público"
+
+msgid "Open the résumé"
+msgstr "Abrir el currículo"
 
 msgid "Opened"
 msgstr "Abrió"
@@ -2854,6 +2872,9 @@ msgstr "Valores de docente"
 msgid "Professor view"
 msgstr "Vista docente"
 
+msgid "Professors"
+msgstr "Docentes"
+
 msgid "Programming language"
 msgstr "Lenguaje de programación"
 
@@ -2886,9 +2907,6 @@ msgstr "Proveedor %(provider)s guardado."
 
 msgid "Public link"
 msgstr "Enlace público"
-
-msgid "Public link saved."
-msgstr "Enlace público guardado."
 
 msgid "Pull"
 msgstr "Actualizar"
@@ -3172,6 +3190,9 @@ msgstr ""
 msgid "Saved"
 msgstr "Guardado"
 
+msgid "Saved with whom you share your résumé."
+msgstr "Se guardó con quién comparte su currículo."
+
 msgid "Saving"
 msgstr "Guardando"
 
@@ -3311,6 +3332,12 @@ msgstr ""
 
 msgid "Settings"
 msgstr "Configuración"
+
+msgid "Share"
+msgstr "Compartir"
+
+msgid "Share my résumé"
+msgstr "Compartir mi currículo"
 
 #, python-format
 msgid "Shift %(count)s deadlines %(days)s"
@@ -3453,6 +3480,9 @@ msgstr "Ordenar por %(column)s"
 
 msgid "Space of your student repository"
 msgstr "Espacio de su repositorio de estudiante"
+
+msgid "Staff members"
+msgstr "Administrativos"
 
 msgid "Standard input"
 msgstr "Entrada estándar"
@@ -5591,6 +5621,12 @@ msgstr "Ancho de los encabezados de las filas"
 msgid "Width of the progress"
 msgstr "Ancho del progreso"
 
+msgid "With the users of VygOJ"
+msgstr "Con usuarios de VygOJ"
+
+msgid "With visitors without an account (public link)"
+msgstr "Con visitantes sin cuenta (enlace público)"
+
 msgid "Withdraw"
 msgstr "Retirar"
 
@@ -7537,4 +7573,49 @@ msgstr ""
 #~ " matrícula y el número de grupo, "
 #~ "y se ignoran las filas vacías. "
 #~ "Elíjala o suéltela aquí."
+
+#~ msgid ""
+#~ "An administrator hid your public résumé,"
+#~ " so the link does not work. "
+#~ "Write to them to show it again."
+#~ msgstr ""
+#~ "Un administrador ocultó su currículo "
+#~ "público, por lo que el enlace no"
+#~ " funciona. Escríbale para que lo "
+#~ "muestre de nuevo."
+
+#~ msgid ""
+#~ "Anyone with the link sees your "
+#~ "résumé without a VygOJ account, e.g. "
+#~ "an employer: your name, emails, "
+#~ "websites, and all the rest, but "
+#~ "for what you leave out below. "
+#~ "Search engines are told not to "
+#~ "list it. You may change or disable"
+#~ " the link at any time."
+#~ msgstr ""
+#~ "Cualquier persona que tenga el enlace"
+#~ " ve su currículo sin una cuenta "
+#~ "de VygOJ, por ejemplo un empleador: "
+#~ "su nombre, correos, sitios web y "
+#~ "todo lo demás, salvo lo que "
+#~ "excluya abajo. Se pide a los "
+#~ "buscadores que no lo listen. Puede "
+#~ "cambiar o desactivar el enlace en "
+#~ "cualquier momento."
+
+#~ msgid "Disable the link? Your résumé will not be public anymore."
+#~ msgstr "¿Desea desactivar el enlace? Su currículo dejará de ser público."
+
+#~ msgid "Hide the public résumé"
+#~ msgstr "Ocultar el currículo público"
+
+#~ msgid "Public link saved."
+#~ msgstr "Enlace público guardado."
+
+#~ msgid "Include my academic record"
+#~ msgstr "Incluir mi registro académico"
+
+#~ msgid "Include my photo"
+#~ msgstr "Incluir mi fotografía"
 

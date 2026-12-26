@@ -1,6 +1,7 @@
 """ The pages of the résumé of a user (resumes/resume.py): the Résumé tab of their preferences,
-where they write it and make its public link, the page where they read and print it, and its public
-page, which anyone with the link opens, without a session """
+where they write it and choose with whom they share it, the page where they read and print it, the
+one for the users of VygOJ with whom they share it, and its public page, which anyone with the link
+opens, without a session """
 import flask
 from flask_babel import gettext
 
@@ -8,9 +9,10 @@ from activity_log import log_event
 from avatars import avatar_url, send_avatar
 from courses.section_assistant import SectionAssistant
 from db import db
+from profiles.user_access import UserAccess
 from resumes.course_records import assistantships
 from resumes.resume import SHOWN_COLUMNS, Resume, changed_fields, new_guid
-from resumes.resume_form import LinkForm, ResumeForm
+from resumes.resume_form import ResumeForm, SharingForm
 from resumes.resume_view import period_text, resume_view
 from sso import site_url_for
 from users import User, UserForm, is_admin, require_login
@@ -18,6 +20,8 @@ from users import User, UserForm, is_admin, require_login
 # Headers of the public pages: search engines do not list them, and nothing keeps them, so they
 # are gone when their user disables the link
 PUBLIC_HEADERS = { 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'Cache-Control': 'no-store' }
+# The ones of the page for the users of VygOJ, which nothing keeps after its user stops sharing it
+SHARED_HEADERS = { 'Cache-Control': 'no-store' }
 
 class ResumeController:
     """ Shows and saves the résumé of the logged user, and shows the public ones """
@@ -25,8 +29,8 @@ class ResumeController:
     @staticmethod
     def tab(form: ResumeForm = None) -> dict:
         """ Return the data of the Résumé tab of the preferences (templates/user.html): the form
-        with the stored résumé of the logged user, or the given one, which has errors, and its
-        public link. The latter form selects the tab, whose changes are not saved yet """
+        with the stored résumé of the logged user, or the given one, which has errors, and with
+        whom they share it. The latter form selects the tab, whose changes are not saved yet """
         resume = Resume.of_user(User.logged_id())
         assisted = assistantships(resume.user_id)
         return {
@@ -36,7 +40,8 @@ class ResumeController:
             # The sections where the user was an assistant, read only, by the ids of their boxes
             'assistantships': { assistant.id: { **entry, 'period': period_text(entry) }
                 for assistant, entry in assisted },
-            'link_form': LinkForm(formdata=None, obj=resume),
+            'sharing_form': SharingForm(formdata=None, obj=resume),
+            'page_url': flask.url_for('get_user_page', user_id=resume.user_id),
             'link': ResumeController.link(resume),
             'hidden': resume.hidden,
         }
@@ -94,25 +99,45 @@ class ResumeController:
         return bool(changed)
 
     @staticmethod
-    def set_link():
-        """ Save what the public page of the résumé of the logged user shows, and make, change, or
-        disable its link, and go back to its tab """
+    def share():
+        """ Save with whom the logged user shares their résumé and what it shows, and make, change,
+        or disable its public link, and go back to its tab """
         require_login()
-        form = LinkForm()
+        form = SharingForm()
         if not form.validate_on_submit():
             flask.abort(400)
-        columns, action = form.shown(), form.action.data
+        columns, action = form.columns(), form.action.data
         if action != 'save':
             columns['public_guid'] = new_guid() if action == 'change' else None
-        Resume.store_link(User.logged_id(), **columns)
+        Resume.store_sharing(User.logged_id(), **columns)
         db.session.commit()
         # The log never has the guid, which opens the résumé
-        log_event('resume_link', { 'action': action,
+        log_event('resume_link', { 'action': action, 'shared_with': columns['shared_roles'],
             'shows': [name.removeprefix('shows_') for name in SHOWN_COLUMNS if columns[name]] })
-        flask.flash({ 'save': gettext('Public link saved.'),
+        flask.flash({ 'save': gettext('Saved with whom you share your résumé.'),
             'change': gettext('The résumé has a new public link.'),
             'disable': gettext('The public link does not work anymore.') }[action], 'success')
-        return flask.redirect(flask.url_for('user', _anchor='public_link'))
+        return flask.redirect(flask.url_for('user', _anchor='sharing'))
+
+    @staticmethod
+    def show_shared(user_id: int):
+        """ Show the résumé of the user of the given id to the logged user, if they share it with
+        them, with only what they chose, and never their phones nor address. The user sees it as the
+        others do. The public link is not told, so nobody sends it to others """
+        access = UserAccess.find(user_id)
+        if not access.sees_resume():
+            flask.abort(403)
+        user, resume = access.user, access.resume
+        log_event('visit', { 'resume_user_id': user.id })
+        return flask.render_template('resume.html', it={
+            'title': user.fullname or user.username,
+            'user': flask.session['user'],
+            'breadcrumbs': [{ 'href': flask.url_for('get_user_page', user_id=user.id),
+                'text': user.fullname or user.username }],
+            'resume': resume_view(user.id, resume.shared_content(), resume.shows_record),
+            'photo_url': avatar_url(user.avatar_guid, 'large') if resume.shows_avatar else None,
+            'editable': access.is_own,
+        }), 200, SHARED_HEADERS
 
     @staticmethod
     def find_public(public_guid: str) -> tuple:

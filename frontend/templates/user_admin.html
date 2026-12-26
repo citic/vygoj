@@ -29,12 +29,15 @@
             <label class="remove">{{ it.form.remove_avatar() }} {{ it.form.remove_avatar.label.text }}</label>
           </fieldset>
 {%- endif %}
-          {#- The public page of the résumé of the user, which administrators hide if it is not
-              appropriate. They still open it to review it #}
-{%- if it.resume.has_page() %}
-          <fieldset class="public_resume">
+          {#- The résumé that the user shares, which administrators hide if it is not appropriate.
+              They still open it to review it #}
+{%- if it.resume.is_shared() or it.resume.hidden %}
+          <fieldset class="shared_resume">
             {{ macros.fieldset_legend(_('Résumé')) }}
             <label class="hide">{{ it.form.hides_resume() }} {{ it.form.hides_resume.label.text }}</label>
+{%-   if it.resume.is_shared() %}
+            <p class="link"><a href="{{ url_for('get_shared_resume', user_id=it.edited_user.id) }}">{{ _('Open the résumé') }}</a></p>
+{%-   endif %}
 {%-   if it.resume.public_guid %}
             <p class="link"><a href="{{ url_for('get_public_resume', public_guid=it.resume.public_guid) }}" target="_blank" rel="noopener">{{ _('Open the public résumé') }}</a></p>
 {%-   endif %}

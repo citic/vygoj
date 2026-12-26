@@ -103,8 +103,8 @@ class UserAdminForm(flask_wtf.FlaskForm):
     status = wtforms.RadioField(lazy_gettext('Status'), choices=[])
     # Administrators remove a photo that is not appropriate, but never choose one
     remove_avatar = wtforms.BooleanField(lazy_gettext('Remove the photo'))
-    # They hide the public page of a résumé too, but never change what its user wrote
-    hides_resume = wtforms.BooleanField(lazy_gettext('Hide the public résumé'))
+    # They hide a shared résumé too, but never change what its user wrote
+    hides_resume = wtforms.BooleanField(lazy_gettext('Hide the résumé from everybody'))
     save = wtforms.SubmitField(lazy_gettext('Save'))
 
 class DiskUsage:
@@ -284,7 +284,7 @@ class UserAdminController:
             'form': form,
             'edited_user': db_user,
             'is_self': is_self(db_user),
-            # The public page of the résumé of the user, if any
+            # Whether the user shares their résumé, and with whom
             'resume': resume,
             'head_role': HEAD_ROLE,
             # The academic units that the user heads, which give them the staff role
@@ -308,7 +308,7 @@ class UserAdminController:
     @staticmethod
     def save_user(form: UserAdminForm, db_user: User):
         """ Store the data of the valid form in the given user, remove their photo and hide their
-        public résumé if the form asks for it, and log the values that changed """
+        résumé if the form asks for it, and log the values that changed """
         values = {
             'fullname': form.fullname.data.strip(),
             # In lowercase, as the import of users and single sign-on store them
@@ -322,9 +322,9 @@ class UserAdminController:
             setattr(db_user, name, value)
         old_avatar = (User.set_avatar(db_user.username, None)[1] if form.remove_avatar.data
             else None)
-        # A user without résumé has nothing to hide, and the form does not have the box
+        # Who does not share their résumé has nothing to hide, and the form does not have the box
         resume = Resume.of_user(db_user.id)
-        if resume.has_page() and resume.hidden != form.hides_resume.data:
+        if (resume.is_shared() or resume.hidden) and resume.hidden != form.hides_resume.data:
             changes['resume_hidden'] = [resume.hidden, form.hides_resume.data]
             resume.hidden = form.hides_resume.data
         db.session.commit()
