@@ -16,6 +16,7 @@ from content.repo_files import send_repo_file
 from courses.chosen_version import ChosenVersion
 from courses.course_controller import CourseController, file_version, shown_version
 from courses.course_section import with_section
+from courses.grade_history import store_grade
 from courses.material_access import Attempt, MaterialAccess, enter_course
 from courses.other_version import OtherVersion
 from db import db
@@ -28,7 +29,7 @@ from pages.shared_questions import open_questions, same_questions, shared_questi
 from pages.survey_results import survey_results
 from repos.git_repo import GitError
 from repos.student_repo import NAME_PATTERN
-from users import Progress, User
+from users import User
 
 
 class PageController:
@@ -243,9 +244,10 @@ def share_answer(other: OtherVersion | None, other_questions: PageQuestions | No
         questions: PageQuestions, question: vyg.Question, values: dict) -> dict:
     """ Store the values that the user gave to the question ({name: value}) as their next attempt in
     the other section too (other_page()), if it takes them, scored and graded by its own version of
-    the page. Return the data of the log with the code of that section, or none if it does not
-    keep the answer. The answer is already stored in the section that the user sees, so an error
-    here is only logged: failing the request would make the student answer again """
+    the page. Return the data of the log with the code of that section and the grade of the page
+    there, or none if it does not keep the answer. The answer is already stored in the section that
+    the user sees, so an error here is only logged: failing the request would make the student
+    answer again """
     if not other or question.name not in other.shared:
         return {}
     shared = shared_question(question, questions, other_questions)
@@ -260,7 +262,8 @@ def share_answer(other: OtherVersion | None, other_questions: PageQuestions | No
         app.logger.exception('could not store an answer of %s in the section %s',
             other.material.name, other.code)
         return {}
-    return { 'shared_section_code': other.code } if stored else {}
+    return { 'shared_section_code': other.code,
+        'shared_grade': round(other_questions.grade(), 2) } if stored else {}
 
 def store_attempt(questions: PageQuestions, section_code: str, question: vyg.Question,
         values: dict) -> dict | None:
@@ -277,7 +280,7 @@ def store_attempt(questions: PageQuestions, section_code: str, question: vyg.Que
     questions.update(question, { **state.answers, number: answers })
     # A page of surveys only has no points to grade, and the answers are committed without it
     if page.calculate_total_points():
-        Progress.store(page.get_course().name, section_code, page.name, questions.grade())
+        store_grade(page.get_course().name, section_code, page.name, questions.grade())
     db.session.commit()
     return answers
 
@@ -286,7 +289,7 @@ def store_answers(page: vyg.Page, section_code: str, question: vyg.Question, val
     """ Store the given values of the items of the question ({name: value}) of the page as
     the attempt of the given number of the logged user, and return its answers as {name: (value,
     score)}, or None if another request stored that attempt first. The caller commits them, with
-    the grade of the page (Progress.store()) """
+    the grade of the page (store_grade()) """
     now = datetime.datetime.now(datetime.timezone.utc)
     user_id = User.logged_id()
     answers = { name: (value, PageQuestions.score(question, name, value))

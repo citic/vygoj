@@ -88,9 +88,10 @@ pull: install
 	@case "$(REPO)" in */*) ;; *) echo 'Usage: make pull REPO=username/repo'; exit 2;; esac
 	$(ACT) && cd $(SRC) && repo='$(REPO)' && python manage.py pull "$${repo%/*}" "$${repo##*/}"
 
-# Count the activity of the users again from the activity log (manage.py activity), which the pages
-# of the users show: once, for the log of the versions that did not count it, and after changing
-# TIME_ZONE. What the users do while it reads the log may be left out, so stop the servers first
+# Count the activity of the users and make the history of the grades of the students again from the
+# activity log (manage.py activity), which the pages of the users show: once, for the log of the
+# versions that did not count it, and after changing TIME_ZONE. What the users do while it reads the
+# log may be left out, so stop the servers first
 activity: install
 	$(ACT) && cd $(SRC) && python manage.py activity
 

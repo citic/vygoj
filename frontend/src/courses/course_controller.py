@@ -18,6 +18,7 @@ from courses.student_concepts import StudentConcepts
 from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
 from courses.student_tasks import StudentTasks
+from profiles.progress_charts import mastery_chart
 from repos.disk_space import DiskReport
 from repos.git_repo import COMMIT_PATTERN, GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
@@ -394,6 +395,10 @@ class CourseController:
             # administrators, who see the course without a section, have no assessments: they see
             # the map as the students do
             'concepts': concepts.table() if concepts.has_concepts() else None,
+            # How many concepts the student mastered each week of their section, above the table, or
+            # None without assessments
+            'mastery': mastery_chart(section, concepts) if section and code != NO_SECTION_CODE
+                else None,
             # The components of tasks of the scheme of the section with the grades of the logged
             # user, read only, for the Others tab, or None if the scheme has none with tasks
             'tasks': tasks.table() if tasks.has_tasks() else None,

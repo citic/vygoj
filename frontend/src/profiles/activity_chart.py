@@ -6,10 +6,10 @@ design/readme.adoc """
 import datetime
 import typing
 
-from babel.dates import format_skeleton
-from flask_babel import format_decimal, get_locale, gettext, lazy_gettext
+from flask_babel import format_decimal, gettext, lazy_gettext
 
 from daily_activity import KINDS
+from profiles.week_chart import LEFT, WeekChart, tick_step, week_date
 
 # Names of what is counted, in the order of the columns, from the bottom, and of the legend
 KIND_NAMES = {
@@ -18,15 +18,9 @@ KIND_NAMES = {
     'saves': lazy_gettext('Saves'),
     'answers': lazy_gettext('Answers'),
 }
-# Size of the chart, in the units of its SVG, which the page scales to its width, and of the
-# margins of the columns, with the numbers of the axis on the left and the dates below
-WIDTH, HEIGHT = 640, 200
-LEFT, RIGHT, TOP, BOTTOM = 40, 8, 10, 26
 # Largest width of a column, part of the space of its week that it takes, gap between its parts, and
 # radius of its top corners
 COLUMN_WIDTH, COLUMN_RATIO, GAP, RADIUS = 24, 0.7, 2, 4
-# Most lines of the vertical axis above 0, and dates of the horizontal one
-MAX_TICKS, MAX_DATES = 4, 8
 
 class Week(typing.NamedTuple):
     """ What a user did in a week """
@@ -44,7 +38,7 @@ class Week(typing.NamedTuple):
 
     def date(self) -> str:
         """ Return the first day of the week in the language of the user, e.g. Aug 3 """
-        return format_skeleton('MMMd', self.start, locale=get_locale())
+        return week_date(self.start)
 
     def median_text(self) -> str:
         """ Return the median in the language of the user, e.g. 12.5, or an empty text """
@@ -59,22 +53,17 @@ class Week(typing.NamedTuple):
         return text + '. ' + gettext('Median of the section: %(median)s',
             median=self.median_text())
 
-class ActivityChart:
+class ActivityChart(WeekChart):
     """ The chart of some weeks, in their order """
 
     def __init__(self, weeks: list):
-        self.weeks = weeks
+        """ A chart of the given weeks (Week) """
         top = max((max(week.total(), week.median or 0) for week in weeks), default=0)
         self.step = tick_step(top)
         # The axis ends in the first line that is not below the highest value
-        self.top = max(-(-top // self.step), 1) * self.step
-        self.slot = (WIDTH - LEFT - RIGHT) / max(len(weeks), 1)
-
-    @staticmethod
-    def area() -> dict:
-        """ Return the width and height of the chart, and the limits of its columns """
-        return { 'width': WIDTH, 'height': HEIGHT, 'left': LEFT, 'right': WIDTH - RIGHT,
-            'bottom': HEIGHT - BOTTOM }
+        super().__init__([week.start for week in weeks],
+            max(-(-top // self.step), 1) * self.step)
+        self.weeks = weeks
 
     @staticmethod
     def names() -> dict:
@@ -85,21 +74,9 @@ class ActivityChart:
         """ True if the chart has the line of the median """
         return any(week.median is not None for week in self.weeks)
 
-    def y(self, value: float) -> float:
-        """ Return the vertical position of a value """
-        return round(HEIGHT - BOTTOM - value / self.top * (HEIGHT - TOP - BOTTOM), 1)
-
-    def ticks(self) -> list:
-        """ Return the lines of the vertical axis, as [(position, value)], from 0 """
-        return [(self.y(value), value)
-            for value in range(0, int(self.top) + 1, self.step)]
-
-    def dates(self) -> list:
-        """ Return the dates below the columns, as [(position, text)]: of all the weeks, or of one
-        of every few, if they do not fit """
-        every = -(-len(self.weeks) // MAX_DATES) or 1
-        return [(round(LEFT + (index + 0.5) * self.slot, 1), week.date())
-            for index, week in enumerate(self.weeks) if index % every == 0]
+    def values(self) -> list:
+        """ Return the values of the lines of the vertical axis, from 0 """
+        return list(range(0, int(self.top) + 1, self.step))
 
     def columns(self) -> list:
         """ Return the columns of the weeks, as [(x, width, week, parts)], with the area where the
@@ -132,16 +109,6 @@ class ActivityChart:
             for index, y in points]
         # The weeks with a median go together, from the first one until the current one
         return 'M' + ' L'.join(steps) if steps else ''
-
-def tick_step(top: float) -> int:
-    """ Return the distance between the lines of an axis from 0 to top, a round number (1, 2, 5, 10,
-    20...) that gives it at most MAX_TICKS lines """
-    power = 1
-    while True:
-        for digit in (1, 2, 5):
-            if top <= digit * power * MAX_TICKS:
-                return digit * power
-        power *= 10
 
 def column_path(x: float, y: float, width: float, height: float, radius: float) -> str:
     """ Return the path of a rectangle whose top corners have the radius """

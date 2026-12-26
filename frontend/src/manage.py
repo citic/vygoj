@@ -20,25 +20,27 @@ given by its id (pull); the web application starts it in the background (see rep
 pull runs the pull job of the professor repo of the user in the given folder (e.g. pexercises) in
 the foreground, as its button in the web does, so a developer may pull their local origin after
 each change, e.g. from their editor (see "Local origins" in design/readme.adoc).
-activity makes the daily totals of the activity of the users again from the activity log, e.g. to
-count what they did before VygOJ had them, or after a change of TIME_ZONE (make activity).
+activity makes the daily totals of the activity of the users and the history of the grades of the
+students again from the activity log, e.g. to count what they did before VygOJ had them, or after a
+change of TIME_ZONE (make activity).
 check-backends runs before the servers start (make runs it): it checks whether the frontend stopped
 in order after its last start, and compares the limits of the backends with config.py; it logs the
 start event with the limits of both, writes the errors and warnings to the standard error, and
 keeps them for the Reports page of the administrators. bare-repos converts the clones of professor
 repos made before clones were bare, once, when that version is deployed. Their logic lives in
-users.py, activity_log.py, daily_activity.py, repo_jobs.py, reports.py, and professor_repo.py, so
-the web application may reuse it """
+users.py, activity_log.py, daily_activity.py, courses/grade_history.py, repo_jobs.py, reports.py,
+and professor_repo.py, so the web application may reuse it """
 import getpass
 import sys
 
 from werkzeug.security import generate_password_hash
 
+import daily_activity
 from db import db
 from activity_log import log_event, log_folder, read_events, write_archive
+from courses import grade_history
 from courses.course_controller import CourseController
 from courses.course_section import repo_commits
-from daily_activity import rebuild
 from main import app
 from repos.git_repo import GitError
 from repos.professor_repo import ProfessorRepo
@@ -116,9 +118,13 @@ def export_archive(kind: str, output: str = None) -> int:
     return 0
 
 def count_activity() -> int:
-    """ Make the daily totals of the activity of the users again from the activity log
-    (daily_activity.py). Return the exit status """
-    print(f'manage: activity counted from the log: {rebuild(read_events(log_folder()))} rows')
+    """ Make the daily totals of the activity of the users (daily_activity.py) and the history of
+    the grades of the students (courses/grade_history.py) again from the activity log. Return the
+    exit status """
+    rows = daily_activity.rebuild(read_events(log_folder()))
+    print(f'manage: activity counted from the log: {rows} rows')
+    rows = grade_history.rebuild(read_events(log_folder()))
+    print(f'manage: history of the grades made from the log: {rows} rows')
     return 0
 
 # Repos of the users -------------------------------------------------------------------------------

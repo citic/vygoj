@@ -2820,7 +2820,7 @@
    of the course as the student sees them (.student_exercises), of the assessments of their concepts
    (.student_concepts), when the assessment scheme of the section has components of tasks, of the
    grades of those tasks (.student_tasks), and of who they are and how they work
-   (.student_profile, with the styles of activity.css and course-records.css) */
+   (.student_profile, with the styles of charts.css and course-records.css) */
 .student_page {
   & > tab-control {
     margin-top: 1rem;
@@ -2934,7 +2934,7 @@
 
   /* As the page of a user. The panel is as wide as the others, since its border is the line of the
      tabs */
-  & .student_profile > :is(.user_activity, .course_records) {
+  & .student_profile > .course_records {
     max-width: 60rem;
   }
 

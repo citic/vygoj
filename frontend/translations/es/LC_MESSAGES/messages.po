@@ -1512,6 +1512,17 @@ msgid "Dynamic assessment of a concept in an interview"
 msgstr "Evaluación dinámica de un concepto en una entrevista"
 
 msgid ""
+"Each component adds its grade by its weight. The exercises, concepts, and"
+" tasks without a grade count as 0."
+msgstr ""
+"Cada rubro aporta su calificación según su peso. Los ejercicios, conceptos "
+"y actividades sin calificación cuentan como 0."
+
+#, python-format
+msgid "Each concept counts as 1, shared by its criteria: %(criteria)s."
+msgstr "Cada concepto vale 1, repartido entre sus criterios: %(criteria)s."
+
+msgid ""
 "Each one needs its expected output or error, and an input different from "
 "the visible test cases and from your other ones"
 msgstr ""
@@ -1789,6 +1800,9 @@ msgstr "Lo entrega el equipo del proveedor"
 msgid "Grade"
 msgstr "Calificación"
 
+msgid "Grade in the section"
+msgstr "Calificación en el grupo"
+
 #, python-format
 msgid "Grade in the section, which weighs %(weights)s"
 msgstr "Calificación en el grupo, que pondera %(weights)s"
@@ -1809,6 +1823,10 @@ msgstr ""
 
 msgid "Grade of the student in this problem"
 msgstr "Calificación del estudiante en este problema"
+
+#, python-format
+msgid "Grade: %(grade)s"
+msgstr "Calificación: %(grade)s"
 
 msgid "Grading scales"
 msgstr "Escalas de calificación"
@@ -2229,6 +2247,9 @@ msgstr ""
 
 msgid "Manual enrollment by the professor"
 msgstr "Inscripción manual por el docente"
+
+msgid "Mastery of the concepts"
+msgstr "Dominio de los conceptos"
 
 msgid "Materials of the course"
 msgstr "Materiales del curso"
@@ -2927,6 +2948,12 @@ msgstr "Lenguaje de programación"
 
 msgid "Progress"
 msgstr "Progreso"
+
+msgid "Progress in the courses"
+msgstr "Avance en los cursos"
+
+msgid "Progress in the section"
+msgstr "Avance en el grupo"
 
 msgid ""
 "Progress of each student in the course: the average of its exercises, "
@@ -5028,6 +5055,9 @@ msgstr ""
 "Los casos de prueba tienen más de %(size)s bytes en total, así que nadie "
 "puede ejecutar el problema"
 
+msgid "The top of the chart is all the concepts of the course."
+msgstr "El tope del gráfico son todos los conceptos del curso."
+
 #, python-format
 msgid ""
 "The totals of an anonymous survey are shown from %(count)s answers, so "
@@ -5315,6 +5345,10 @@ msgstr ""
 
 msgid "Total"
 msgstr "Total"
+
+#, python-format
+msgid "Total: %(total)s of %(count)s concepts"
+msgstr "Total: %(total)s de %(count)s conceptos"
 
 msgid "Transfers"
 msgstr "Transfiere"

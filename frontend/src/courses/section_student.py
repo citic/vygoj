@@ -12,10 +12,11 @@ the notes for the professor. Its Others tab has the components of tasks of the a
 the section (#229), whose scores and notes for the student the professor types there, and which save
 themselves too (EditableTasks, courses/task_grade.py). The concepts that the course takes from the
 courses that it requires show in the side panel how the student did in them there (#239,
-courses/requisite_assessments.py). Its Profile tab has who the student is and their activity
-(profiles/student_profile.py). The page also shows the grade of the student in the section
-(courses/section_grade.py). See "Assessment of concepts", "Assessment schemes", and "Page of a user"
-in design/readme.adoc """
+courses/requisite_assessments.py). Its Profile tab has who the student is, their activity
+(profiles/student_profile.py), and the charts of their progress (profiles/progress_charts.py). The
+page also shows the grade of the student in the section (courses/section_grade.py). See "Assessment
+of concepts", "Assessment schemes", "Page of a user", and "Progress of a student" in
+design/readme.adoc """
 import flask
 from flask_babel import get_locale, gettext
 
@@ -25,6 +26,7 @@ from courses.concept_map import Concept
 from courses.contents_view import contents_view
 from courses.course_controller import CourseController
 from courses.course_section import section_code
+from courses.grade_history import GradeHistory
 from courses.material_points import weights_of
 from courses.requisite_assessments import RequisiteAssessments
 from courses.rubric import concepts_rubric
@@ -34,6 +36,7 @@ from courses.student_review import StudentReview
 from courses.student_tasks import StudentTasks, rubric_view
 from courses.task_grade import TaskGrade, check_task_fields, component_fields, now
 from db import db
+from profiles.progress_charts import SectionGrades, progress_charts
 from profiles.student_profile import student_profile
 from users import User
 
@@ -215,6 +218,9 @@ class SectionStudentController:
             'tasks': tasks.table() if tasks.has_tasks() else None,
             'grade': concepts.student_grade(tasks),
             'profile': student_profile(review.section, review.student),
+            'progress_charts': progress_charts(review.section, review.student.id, SectionGrades(
+                review.section, concepts, tasks, review.grades,
+                weights_of(CourseController.material_values(review.course)))),
         })
 
     @staticmethod
@@ -295,6 +301,8 @@ class SectionStudentController:
         new = grade.id is None
         changed = grade.change(fields, User.logged_id())
         if changed:
+            if 'score' in changed:
+                GradeHistory.record_task(grade)
             db.session.commit()
             tasks.log(grade, changed)
         elif new:

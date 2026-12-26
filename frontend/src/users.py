@@ -266,7 +266,8 @@ class Progress(db.Model):
     @staticmethod
     def store(course: str, section_code: str, evaluation: str, grade: float):
         """ Save the last grade the logged user got in an evaluation of the course in the section
-        of the given code, replacing the previous one, and commit it """
+        of the given code, replacing the previous one, and commit it. The judge calls it through
+        store_grade() of courses/grade_history.py, which also keeps the history of the grade """
         user = flask.session.get('user')
         user_id = user and db.session.scalar(
             db.select(User.id).filter_by(username=user['email']))

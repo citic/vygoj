@@ -20,8 +20,8 @@ from courses.course_section import CourseSection, Enrollment
 from courses.section_calendar import WEEK, local_date, today, week_start
 from daily_activity import KINDS, DailyActivity, LastActivity, days_ago, rebuild
 from db import db
-from profiles.activity_chart import ActivityChart, Week, tick_step
-from profiles.user_activity import shown_weeks
+from profiles.activity_chart import ActivityChart, Week
+from profiles.week_chart import shown_weeks, tick_step
 
 app = conftest.app
 OPEN_CODE, TERM_CODE = support.OPEN_CODE, support.TERM_CODE

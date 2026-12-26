@@ -1,0 +1,126 @@
+{#- What the charts per week of a user share (activity_macros.html), in SVG, from the geometry of
+    profiles/week_chart.py, and the charts of areas of the progress of a student
+    (profiles/progress_charts.py), with the styles of charts.css. The CSP allows no inline styles,
+    so the parts take their colors from their classes. Import it with context, since it has texts #}
+
+{#- The lines and numbers of the vertical axis, and the dates below #}
+{%- macro axes(chart) %}
+{%- set area = chart.area() %}
+{%-   for y, value in chart.ticks() %}
+              <g class="tick"><line x1="{{ area.left }}" x2="{{ area.right }}" y1="{{ y }}" y2="{{ y }}"></line><text x="{{ area.left - 6 }}" y="{{ y }}" dy="0.35em">{{ value }}</text></g>
+{%-   endfor %}
+{%-   for x, text in chart.dates() %}
+              <text class="week_date" x="{{ x }}" y="{{ area.height - 5 }}">{{ text }}</text>
+{%-   endfor %}
+{%- endmacro %}
+
+{#- The marks of the patterns, which go over the color of their areas: dots, slanted lines, a grid, and
+    horizontal lines #}
+{%- set pattern_marks = {
+  'pattern1': '<circle cx="2" cy="2" r="1.1"></circle><circle cx="6" cy="6" r="1.1"></circle>'|safe,
+  'pattern2': '<path d="M-1,1 L1,-1 M0,8 L8,0 M7,9 L9,7"></path>'|safe,
+  'pattern3': '<path d="M0,4 H8 M4,0 V8"></path>'|safe,
+  'pattern4': '<path d="M0,4 H8"></path>'|safe,
+} %}
+
+{#- The colors of the areas, and their patterns, whose ids start with the one of the chart #}
+{%- macro area_legend(chart, id) %}
+            <ul class="legend">
+{%-   for color, pattern, name in chart.legend() %}
+              <li class="{{ color or 'pattern' }}">{% if pattern %}<svg class="swatch" viewBox="0 0 16 16" aria-hidden="true"><rect width="16" height="16" fill="url(#{{ id }}_{{ pattern }})"></rect></svg>{% endif %}{{ name }}</li>
+{%-   endfor %}
+            </ul>
+{%- endmacro %}
+
+{#- The areas, from the bottom, and over them the space of each week, whose numbers its tooltip tells #}
+{%- macro area_svg(chart, name, id) %}
+{%- set area = chart.area() %}
+            <svg class="week_chart area_chart" viewBox="0 0 {{ area.width }} {{ area.height }}" role="img" aria-label="{{ name }}">
+              <defs>
+{%-   for _, pattern, _ in chart.legend() if pattern %}
+                <pattern id="{{ id }}_{{ pattern }}" class="marks" width="8" height="8" patternUnits="userSpaceOnUse">{{ pattern_marks[pattern] }}</pattern>
+{%-   endfor %}
+              </defs>
+{{- axes(chart) }}
+{%-   for series, path in chart.areas() %}
+              <path class="{{ series.color }}" d="{{ path }}"></path>
+{%-     if series.pattern %}<path class="marked" d="{{ path }}" fill="url(#{{ id }}_{{ series.pattern }})"></path>{% endif %}
+{%-   endfor %}
+{%-   for week in chart.weeks() %}
+              <g class="week"><title>{{ week.summary }}</title><rect x="{{ week.x }}" y="0" width="{{ week.width }}" height="{{ area.bottom }}"></rect></g>
+{%-   endfor %}
+            </svg>
+{%- endmacro %}
+
+{#- The numbers of the areas in each week, also for who cannot see the chart. The areas of a group are
+    below its name #}
+{%- macro area_table(chart) %}
+{%- set groups = chart.groups() %}
+{%- set rows = 2 if groups else 1 %}
+            <details class="chart_table">
+              <summary>{{ _('Show the numbers') }}</summary>
+              <table class="data_table">
+                <thead>
+                  <tr>
+                    <th scope="col" rowspan="{{ rows }}">{{ _('Week') }}</th>
+{%-   for group, count in groups %}
+                    <th scope="colgroup" class="group" colspan="{{ count }}">{{ group }}</th>
+{%-   endfor %}
+{%-   for series in chart.series if not groups %}
+                    <th scope="col" class="count">{{ series.name }}</th>
+{%-   endfor %}
+                    <th scope="col" class="count" rowspan="{{ rows }}">{{ _('Total') }}</th>
+                  </tr>
+{%-   if groups %}
+                  <tr>
+{%-     for series in chart.series %}
+                    <th scope="col" class="count">{{ series.name }}</th>
+{%-     endfor %}
+                  </tr>
+{%-   endif %}
+                </thead>
+                <tbody>
+{%-   for week in chart.weeks() %}
+                  <tr>
+                    <th scope="row"><time datetime="{{ week.start.isoformat() }}">{{ week.date }}</time></th>
+{%-     for value in week['values'] %}
+                    <td class="count">{{ value }}</td>
+{%-     endfor %}
+                    <td class="count">{{ week.total }}</td>
+                  </tr>
+{%-   endfor %}
+                </tbody>
+              </table>
+            </details>
+{%- endmacro %}
+
+{#- How many concepts of the course a student masters (MasteryChart). id starts the ids of its patterns,
+    since a page may have several charts #}
+{%- macro mastery_figure(chart, id) %}
+{%- set name = _('Mastery of the concepts') %}
+          <figure class="chart_figure mastery">
+            <figcaption>{{ name }}</figcaption>
+{{- area_legend(chart, id) }}
+{{- area_svg(chart, name, id) }}
+            <p class="hint">{% if chart.groups() %}{{ _('Each concept counts as 1, shared by its criteria: %(criteria)s.', criteria=chart.shared_text()) }} {% endif %}{{ _('The top of the chart is all the concepts of the course.') }}</p>
+{{- area_table(chart) }}
+          </figure>
+{%- endmacro %}
+
+{#- The grade of a student in a section, and what each component adds to it (GradeChart) #}
+{%- macro grade_figure(chart, id) %}
+{%- set name = _('Grade in the section') %}
+          <figure class="chart_figure grade_history">
+            <figcaption>{{ name }}</figcaption>
+{{- area_legend(chart, id) }}
+{{- area_svg(chart, name, id) }}
+            <p class="hint">{{ _('Each component adds its grade by its weight. The exercises, concepts, and tasks without a grade count as 0.') }}</p>
+{{- area_table(chart) }}
+          </figure>
+{%- endmacro %}
+
+{#- The charts of a student in a section (ProgressCharts), the ones that have something to show #}
+{%- macro progress_figures(charts, id) %}
+{%-   if charts.mastery %}{{ mastery_figure(charts.mastery, id ~ '_mastery') }}{% endif %}
+{%-   if charts.grade %}{{ grade_figure(charts.grade, id ~ '_grade') }}{% endif %}
+{%- endmacro %}

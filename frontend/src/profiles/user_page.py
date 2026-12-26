@@ -1,15 +1,19 @@
 """ The page of a user (/user/<id>), which each logged user sees as profiles/user_access.py allows:
 the photo, the name, the courses that a professor teaches, and the sections and the activity
-(profiles/user_activity.py) of a student for their professors. See "Page of a user" in
-design/readme.adoc """
+(profiles/user_activity.py) of a student for their professors. The students also see the charts of
+their progress (profiles/progress_charts.py). See "Page of a user" in design/readme.adoc """
 import flask
 
 from activity_log import log_event
-from courses.course_section import Enrollment
+from courses.course_controller import CourseController
+from courses.course_section import Enrollment, section_code
+from courses.material_points import weights_of
+from profiles.progress_charts import SectionGrades, progress_charts
 from profiles.user_access import UserAccess
-from profiles.user_activity import activities
+from profiles.user_activity import MAX_SECTIONS, activities
 from resumes.course_records import courses_taught, section_records
 from resumes.resume_view import course_urls, record_view, taught_views
+from users import Progress
 
 class UserPageController:
     """ Shows the page of a user """
@@ -31,6 +35,7 @@ class UserPageController:
             'sections': [view for _, view in sections],
             'courses_taught': taught_views(courses_taught(user.id)),
             'activities': activities(access, sections),
+            'progress': own_progress(user.id, sections) if access.is_own else [],
         })
 
 def section_views(access: UserAccess) -> list:
@@ -48,3 +53,23 @@ def section_views(access: UserAccess) -> list:
         'url': flask.url_for('get_section_student', section_id=record.section.id, user_id=user.id)
             if record.section.id in taught else urls.get(record.section.id) })
         for record in records]
+
+def own_progress(user_id: int, sections: list) -> list:
+    """ Return the charts of the progress of the logged user, of the given id, in the last sections
+    where they are or were enrolled and that started, as [(record_view(), ProgressCharts)], from
+    the sections of section_views(), without the ones that have nothing to show yet. Nobody else
+    gets them here, not even administrators, since they tell the grades: the professors have the
+    ones of their sections in the page of the student there """
+    found = []
+    started = [(section, view) for section, view in sections if section.has_started()]
+    for section, view in started[:MAX_SECTIONS]:
+        course, code = view['course'], section_code(section)
+        if course is None:
+            continue
+        grades = Progress.of_users(course.name, code, [user_id]).get(user_id, {})
+        concepts, tasks, _ = CourseController.grade_of(course, section, code, grades, user_id)
+        charts = progress_charts(section, user_id, SectionGrades(section, concepts, tasks, grades,
+            weights_of(CourseController.material_values(course))))
+        if any(charts):
+            found.append((view, charts))
+    return found

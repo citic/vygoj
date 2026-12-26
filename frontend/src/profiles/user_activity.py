@@ -4,18 +4,16 @@ what they did (profiles/activity_chart.py), from the daily totals of daily_activ
 and the administrators see the one of all VygOJ and the ones of their last sections, and a
 professor only the ones of the sections where the user is a student of theirs, beside the median
 of the section. See "Activity of the users" in design/readme.adoc """
-import datetime
 import typing
 
 from courses.course_section import CourseSection
-from courses.section_calendar import WEEK, today, week_start
+from courses.section_calendar import today, week_start
 from daily_activity import KINDS, DailyActivity, LastActivity
 from profiles.activity_chart import ActivityChart, Week
 from profiles.user_access import UserAccess
+from profiles.week_chart import shown_weeks
 from users import is_admin
 
-# Weeks of a chart, at most, the last ones, and at least if the section does not tell its dates
-MAX_WEEKS, MIN_WEEKS = 53, 12
 # Charts of sections in a page, the ones of the last ones
 MAX_SECTIONS = 4
 
@@ -57,16 +55,3 @@ def user_activity(user_id: int, section: CourseSection = None, record: dict = No
         medians.get(start, 0) if medians and start <= current else None, start > current)
         for start in starts]
     return UserActivity(record, LastActivity.of(last_active), ActivityChart(weeks))
-
-def shown_weeks(section: CourseSection | None, first_day: datetime.date | None) -> list:
-    """ Return the first days of the weeks of a chart, at most the last MAX_WEEKS: all the weeks of
-    the section, also the ones that did not come yet, so the chart tells how much of it remains,
-    or, without a section or its dates, the last ones since the first day when the user was
-    active, MIN_WEEKS at least """
-    last = week_start(section.end_date if section and section.end_date else today())
-    if section and section.start_date:
-        first = week_start(section.start_date)
-    else:
-        first = min(week_start(first_day or today()), last - (MIN_WEEKS - 1) * WEEK)
-    first = max(min(first, last), last - (MAX_WEEKS - 1) * WEEK)
-    return [first + index * WEEK for index in range((last - first).days // 7 + 1)]

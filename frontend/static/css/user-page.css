@@ -1,10 +1,10 @@
 @import url('site.css');
 @import url('form.css');
 @import url('course-records.css');
-@import url('activity.css');
+@import url('charts.css');
 
 /* The page of a user (user_page.html): their photo beside their name and data, the tables of
-   their courses (course-records.css), and the charts of their activity (activity.css) */
+   their courses (course-records.css), and the charts of their activity and progress (charts.css) */
 .user_page {
   max-width: 60rem;
   margin-inline: auto;

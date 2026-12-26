@@ -1,10 +1,12 @@
 {% extends 'base.html' %}
+{% import 'chart_macros.html' as chart_macros with context %}
 {% import 'concept_macros.html' as concept_macros with context %}
 {% import 'contents_macros.html' as contents_macros with context %}
 {% import 'course_header.html' as headers with context %}
 {% import 'task_macros.html' as task_macros with context %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
+    <link rel="stylesheet" href="/css/charts.css">
 {%- endblock %}
 
 {#- What the professor should know about the section that they chose: it has no dates, or it shows an
@@ -59,6 +61,9 @@
             </section>
 {%- if it.concepts %}
             <section id="concepts" class="course_concepts" role="tabpanel" aria-labelledby="concepts_tab" hidden>
+{%- if it.mastery %}
+{{- chart_macros.mastery_figure(it.mastery, 'mastery') }}
+{%- endif %}
 {{- concept_macros.concept_table(it.concepts, _('Concepts of the course'), url_for('get_course', name=it.course.name, _anchor='concepts')) }}
             </section>
 {%- endif %}

@@ -1,0 +1,227 @@
+/* The charts per week of a user, in SVG, scaled to the width of the page, with their legend and the
+   table of their numbers: their activity (activity_macros.html), in their page and in the Profile
+   tab of the page of a student, and the progress of a student (chart_macros.html), in both and in
+   the Concepts tab of the course page. The colors of the parts are told apart by people with color
+   blindness in this order, the one of the charts, in both color schemes. Some have a low contrast
+   with the light background, so the tooltips and the table tell the numbers too */
+.chart_figure {
+  --color1: light-dark(#257de0, #338ced);
+  --color2: light-dark(#f47230, #e76624);
+  --color3: light-dark(#00b894, #00a888);
+  --color4: light-dark(#f2a600, #d28e05);
+  --color5: light-dark(#ee7fac, #e24d8b);
+  --color6: light-dark(#008a17, #0aac23);
+  --color7: light-dark(#6a4ce2, #9887ef);
+  --color8: light-dark(#ec4647, #eb6263);
+
+  max-width: 60rem;
+  margin: 0 0 2rem;
+
+  /* The levels of the concepts, from the highest one: without help, with little help, with much
+     help, and one more */
+  &.mastery {
+    --color1: light-dark(#00b894, #00a888);
+    --color2: light-dark(#6a4ce2, #9887ef);
+    --color3: light-dark(#f47230, #e76624);
+    --color4: light-dark(#257de0, #338ced);
+  }
+
+  & > figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 1rem;
+    color: var(--label-color);
+    font-weight: 600;
+  }
+
+  & > figcaption > h4,
+  & .last_active {
+    margin: 0;
+  }
+
+  & .last_active {
+    color: var(--muted-text);
+    font-weight: normal;
+  }
+
+  & > .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+    margin: 0.5rem 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & > .legend > li::before {
+    content: '';
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-inline-end: 0.35rem;
+    border-radius: 0.15rem;
+    background-color: var(--part-color);
+  }
+
+  /* The line of the activity chart */
+  & > .legend > .median::before {
+    height: 0;
+    border-block-start: 2px dashed var(--muted-text);
+    border-radius: 0;
+    background: none;
+    vertical-align: middle;
+  }
+
+  /* A pattern, on gray, since every color has it */
+  & > .legend > .pattern::before {
+    content: none;
+  }
+
+  & .swatch {
+    width: 1rem;
+    height: 1rem;
+    margin-inline-end: 0.35rem;
+    border-radius: 0.15rem;
+    background-color: var(--muted-text);
+    vertical-align: -0.15rem;
+  }
+
+  & :is(.color1, .visits) {
+    --part-color: var(--color1);
+  }
+
+  & :is(.color2, .runs) {
+    --part-color: var(--color2);
+  }
+
+  & :is(.color3, .saves) {
+    --part-color: var(--color3);
+  }
+
+  & :is(.color4, .answers) {
+    --part-color: var(--color4);
+  }
+
+  & .color5 {
+    --part-color: var(--color5);
+  }
+
+  & .color6 {
+    --part-color: var(--color6);
+  }
+
+  & .color7 {
+    --part-color: var(--color7);
+  }
+
+  & .color8 {
+    --part-color: var(--color8);
+  }
+
+  & > .hint {
+    margin: 0 0 0.25rem;
+  }
+
+  & > .chart_table {
+    overflow-x: auto;
+  }
+
+  & > .chart_table > summary {
+    width: fit-content;
+    color: var(--label-color);
+    cursor: pointer;
+  }
+
+  & > .chart_table .count {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & > .chart_table .group {
+    text-align: center;
+  }
+}
+
+/* The marks of a pattern, of the color of the background */
+.marks {
+  & circle {
+    fill: color-mix(in srgb, Canvas 75%, transparent);
+  }
+
+  & path {
+    fill: none;
+    stroke: color-mix(in srgb, Canvas 65%, transparent);
+    stroke-width: 1;
+  }
+}
+
+.week_chart {
+  display: block;
+  width: 100%;
+  height: auto;
+
+  /* In the units of the chart, which is scaled to the page: on phones to about a half */
+  & text {
+    fill: var(--muted-text);
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @container page (width >= 640px) {
+    & text {
+      font-size: 11px;
+    }
+  }
+
+  & .tick line {
+    stroke: color-mix(in srgb, var(--muted-text) 30%, transparent);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  & .tick text {
+    text-anchor: end;
+  }
+
+  & .week_date {
+    text-anchor: middle;
+  }
+
+  & .week path {
+    fill: var(--part-color);
+  }
+
+  /* The whole height of the week shows its tooltip, also with a low column or none */
+  & .week rect {
+    fill: transparent;
+  }
+
+  & .week:hover rect {
+    fill: var(--row-alt);
+  }
+
+  & .median {
+    fill: none;
+    stroke: var(--muted-text);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+    vector-effect: non-scaling-stroke;
+    pointer-events: none;
+  }
+}
+
+/* The areas have a thin line of the background between them, and the weeks go over them */
+.area_chart {
+  & > path:not(.marked) {
+    fill: var(--part-color);
+    stroke: Canvas;
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+  }
+
+  & .week:hover rect {
+    fill: color-mix(in srgb, CanvasText 12%, transparent);
+  }
+}

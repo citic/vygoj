@@ -235,16 +235,26 @@ def rebuild(events) -> int:
     db.session.commit()
     return len(rows)
 
+def event_moment(event: dict) -> datetime.datetime | None:
+    """ Return the moment of an event of the log, or None if it has no valid time, e.g. in a log
+    that was edited by hand """
+    try:
+        moment = datetime.datetime.fromisoformat(event['time']).replace(
+            tzinfo=datetime.timezone.utc)
+        # A moment at the ends of the calendar has no date in the time zone of the sections
+        local_date(moment)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return moment
+
 def add_event(user_rows: dict, event: dict):
     """ Add an event of the log to the rows of its user, {(day, course, section code, shared):
-    values}, unless it has no valid time, e.g. in a log that was edited by hand """
-    try:
-        when = datetime.datetime.fromisoformat(event['time']).replace(tzinfo=datetime.timezone.utc)
-        day = local_date(when)
-    except (TypeError, ValueError, OverflowError):
+    values}, unless it has no valid time """
+    when = event_moment(event)
+    if when is None:
         return
     for place in counted_places(event):
-        values = user_rows.setdefault((day, *place), { **dict.fromkeys(KINDS, 0),
+        values = user_rows.setdefault((local_date(when), *place), { **dict.fromkeys(KINDS, 0),
             'last_active': when })
         values[COUNTERS[event['event']]] += 1
         values['last_active'] = max(values['last_active'], when)

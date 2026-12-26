@@ -79,6 +79,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     students never see, and one of all VygOJ for the user and administrators. `activity_chart.py`
     computes the geometry of the charts, which `templates/activity_macros.html` draws in SVG. See
     "Activity of the users" in `design/readme.adoc`.
+  - `progress_charts.py`: the charts of the progress of a student in a section over its weeks
+    (#226): `MasteryChart`, how many concepts they master, by level and criterion of the rubric,
+    and `GradeChart`, their grade and what each component of the assessment scheme adds to it, from
+    the same `StudentConcepts` and `StudentTasks` as the grade of the pages. They tell grades: only
+    the student and the professor of the section see them, not the administrators. It cannot
+    import `course_controller.py`, which imports it. See "Progress of a student" in
+    `design/readme.adoc`.
+  - `week_chart.py`: `WeekChart`, the weeks, axes, and sizes that every chart per week shares, and
+    `area_chart.py`: `AreaChart`, the base class of the charts of stacked areas, which
+    `templates/chart_macros.html` draws in SVG with the styles of `static/css/charts.css`.
 - `src/user_sessions.py`: `UserSession` (`user_sessions` table), a row per login of a user in a
   browser, whose `session_guid` the cookie keeps: `refresh_session()` of `users.py` ends the
   sessions without a row and the expired ones (`expired()`: `SESSION_IDLE_MINUTES` without
@@ -428,6 +438,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `best_tasks()`, the grade of a component, the average of the best tasks that count of a
     student, a task without score counting 0, and the ones that do not count, and
     `check_task_fields()`, the fields of a change, checked.
+  - `grade_history.py`: `GradeHistory` (`grade_history` table), the grade of each student in each
+    problem, page, and task at the end of each day, for the charts of their progress, and
+    `rebuild()`, which makes it again from the log (`make activity`). Store the grades of problems
+    and pages with `store_grade()`, never with `Progress.store()` alone, and log them in their
+    event (`GRADE_EVENTS`). See "Grades over time" in `design/readme.adoc`.
   - `student_tasks.py`: `StudentTasks`, the components of tasks of the tree of the scheme of a
     section with the grades of a student, read only: the rows of their tables (`table()`), the
     components of a nested scheme inside the component that it breaks down, with the state of
@@ -868,7 +883,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   before `make admin` and the servers start. Administrators import users from CSV or TSV files in
   `/admin/users` (`admin.py`).
   `log output.zip` and `submissions output.zip` write the archives of the activity log, and
-  `activity` counts the activity of the users again from it (`make activity`).
+  `activity` counts the activity of the users again from it, and makes the history of their grades
+  (`make activity`).
   `repo-job kind username [repo_id]` runs a background job of `repo_jobs.py`, and
   `pull username repo` the pull of a professor repo in the foreground
   (`make pull REPO=user/repo`). `bare-repos` converts once the clones of professor repos made
@@ -876,7 +892,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   converted them). `check-backends` reports a frontend that did not stop in order, compares the
   limits of the backends with `config.py` (`reports.py`), and logs the `start` event with both;
   `make` runs it before the servers start, and it returns 0 even with errors. Their logic is in
-  `users.py`, `activity_log.py`, `daily_activity.py`, `repo_jobs.py`, and `reports.py`, so the web
+  `users.py`, `activity_log.py`, `daily_activity.py`, `courses/grade_history.py`, `repo_jobs.py`,
+  and `reports.py`, so the web
   application can reuse it.
 - `templates/`: Jinja2 templates. `base.html` is the layout, with the side panel of every page;
   pages extend it and fill blocks. Views pass data to templates in a single `it` object.

@@ -1,4 +1,5 @@
 {% import 'activity_macros.html' as activity_macros with context %}
+{% import 'chart_macros.html' as chart_macros with context %}
 {% import 'concept_macros.html' as concept_macros with context %}
 {% import 'contents_macros.html' as contents_macros with context %}
 {% import 'record_macros.html' as record_macros with context %}
@@ -7,7 +8,7 @@
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
     <link rel="stylesheet" href="/css/course-records.css">
-    <link rel="stylesheet" href="/css/activity.css">
+    <link rel="stylesheet" href="/css/charts.css">
 {%- endblock %}
 
 {#- The concepts of the student, or why there are none. How to assess them shows in the side
@@ -22,7 +23,8 @@
 
 {#- Who the student is and how they work, for who sees it (profiles/student_profile.py): their email
     if it is not their username, which the header tells, their résumé if they share it, their
-    activity in the section, and the other sections that they take or took with the professor #}
+    activity and progress in the section, and the other sections that they take or took with the
+    professor #}
 {%- macro profile() %}
 {%- set student, access = it.review.student, it.profile.access %}
 {%- set has_email = student.email and student.email != student.username|lower %}
@@ -38,6 +40,10 @@
 {%- endif %}
           <h3>{{ _('Activity in the section') }}</h3>
 {{- activity_macros.user_activity(it.profile.activity, shows_title=false) }}
+{%- if it.progress_charts|select|list %}
+          <h3>{{ _('Progress in the section') }}</h3>
+{{- chart_macros.progress_figures(it.progress_charts, 'section') }}
+{%- endif %}
 {%- if it.profile.other_sections %}
           <h3>{{ _('Other courses taken with you') }}</h3>
 {{- record_macros.record_table(it.profile.other_sections) }}

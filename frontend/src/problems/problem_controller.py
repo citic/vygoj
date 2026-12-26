@@ -22,6 +22,7 @@ from content.repo_files import send_repo_file
 from courses.chosen_version import ChosenVersion
 from courses.course_controller import CourseController, file_version, shown_version
 from courses.course_section import hides_drafts, with_section
+from courses.grade_history import store_grade
 from courses.material_access import Attempt, MaterialAccess, enter_course
 from courses.other_version import OtherVersion
 from db import db
@@ -332,7 +333,7 @@ class ProblemController:
         repeated = run.repeated_result()
         if repeated:
             run_data.update(shared_section(versions))
-            share_repeated(versions, message, repeated)
+            run_data.update(share_repeated(versions, message, repeated))
             log_run('run_repeated', run_data, repeated, arrived, **log_cells)
             return ProblemController.json_response(repeated)
         try:
@@ -353,7 +354,8 @@ class ProblemController:
             # Run the test cases and wait for the array of results. The JSON of the backend is
             # answered as it came, it is parsed only to grade it. It is stored for repeated runs
             # only after it was graded, so an invalid answer is not reused
-            result_json = store_grade(problem, graded_versions(versions, message.language),
+            result_json = store_run_grade(run_data, problem,
+                graded_versions(versions, message.language),
                 ProblemController.run_solution(submission,
                     ProblemController.run_context(run_guid, log_cells, run_data)), message.tests)
             return ProblemController.json_response(result_json)
@@ -691,26 +693,30 @@ def shared_section(versions: list) -> dict:
     that keeps it too (solved_versions()), or none without it """
     return { 'shared_section_code': code for _, code in versions[1:] }
 
-def store_grade(problem: vyg.Problem, versions: list, backend_json: str,
+def store_run_grade(run_data: dict, problem: vyg.Problem, versions: list, backend_json: str,
         tests: list = None) -> str:
     """ Return the ExecutionResult in JSON that the backend answered for a run of the problem
     with the test cases that the user wrote (tests), after storing the grade of the logged user in
-    the sections of the given versions of the problem (Progress, graded_versions(), none in a
-    review). Problems whose points do not sum more than 0, such as the ones without test cases,
-    whose runs take the input of the user, are not graded, but grade() also checks that the backend
-    answered a result. Raise ValueError if it is not a JSON object """
+    the sections of the given versions of the problem (store_grade(), graded_versions(), none in a
+    review), and in the data of the log of the run (run_data), from which its history can be made
+    again (courses/grade_history.py). Problems whose points do not sum more than 0, such as the
+    ones without test cases, whose runs take the input of the user, are not graded, but grade()
+    also checks that the backend answered a result. Raise ValueError if it is not a JSON object """
     grade = ProblemController.grade(backend_json, problem, tests)
-    if problem.calculate_total_points() > 0:
+    if versions and problem.calculate_total_points() > 0:
         for version, section_code in versions:
-            Progress.store(version.get_course().name, section_code, version.name, grade)
+            store_grade(version.get_course().name, section_code, version.name, grade)
+        run_data['grade'] = round(grade, 2)
     return backend_json
 
-def share_repeated(versions: list, message: vyg.Message, result_json: str):
+def share_repeated(versions: list, message: vyg.Message, result_json: str) -> dict:
     """ Store the solution and the grade of a repeated run, whose result is the given one, in the
     other section where it counts (solved_versions()), if its grade there is another one: the
     first run was before the problem opened there, or before the user took both sections. Repeated
     runs are not limited, and this one makes both grades equal, so the next ones store nothing.
-    The runs of a problem that is not graded are not shared: saving their solution does it """
+    The runs of a problem that is not graded are not shared: saving their solution does it. Return
+    the data of the log with the grade there, or none if it did not change """
+    data = {}
     for version, section_code in versions[1:]:
         if version.calculate_total_points() <= 0:
             continue
@@ -720,7 +726,9 @@ def share_repeated(versions: list, message: vyg.Message, result_json: str):
             continue
         if not disk_low():
             save_in_repo({}, [(version, section_code)], message)
-        Progress.store(course_name, section_code, version.name, grade)
+        store_grade(course_name, section_code, version.name, grade)
+        data['shared_grade'] = round(grade, 2)
+    return data
 
 def problem_grade(problem: vyg.Problem, section_code: str, user_id: int = None) -> float | None:
     """ Return the grade of the logged user (or of the user of the given id) in the problem, in

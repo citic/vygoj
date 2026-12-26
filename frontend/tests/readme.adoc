@@ -143,6 +143,12 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_user_activity.py`
 | The activity of the users (#226): the events that count, in their day and section, also in the other section that a student takes at once, the ones that do not, the errors, which stop no request, the table made again from the log, also from one with deleted users or edited by hand, the weeks and the medians, with the weekdays when the weeks start, the geometry, lines, and dates of the charts, and who sees which ones in the page of a user. It uses the helpers of `test_problems.py`, `test_saves.py`, and `test_activity_log.py`.
 
+| `test_grade_history.py`
+| The history of the grades of the students (#226): the last grade of each day in problems, pages, and tasks, also in both sections of a student who takes two at once, the grades of professors, which have none, the rules of its table, the grades until a day, and the table made again from the log, also from one with deleted users or edited by hand. It uses the helpers of `test_activity_log.py`, `test_page_questions.py`, `test_problems.py`, `test_task_grades.py`, and `test_work_in_both_sections.py`.
+
+| `test_progress_charts.py`
+| The charts of the progress of a student (#226): the share of each concept by levels and criteria, also with other rubrics and with the ones that do not fit, the weeks, areas, and lines of the axes, the grade with what each component adds to it, which ends in the one of the header of the page, also without history, and who sees each chart in each page. It uses the helpers of `test_concept_assessment.py`, `test_grade_history.py`, `test_rubrics.py`, and `test_task_grades.py`.
+
 | `test_resumes.py`
 | The résumés of the users: their form, with the checks of its texts, websites, dates, and numbers of rows, what is stored and logged, the page of the résumé, escaped, and in the language of the user, the courses that VygOJ adds, with their credits and the grades of the ones that ended, the links to the courses taught, by who reads the résumé, and the public link: what its page and its photo show to visitors, its changes, suspended users, and the administrators who hide it; and the résumé shared with the users of each role, never with the phones and address, when it stops being shared, and what the page of the user shows then.
 
@@ -407,6 +413,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_section_students.py`
 | The Students tab of the page of a section: students added from a dropped file and from pasted cells, the filter, the table sorted by the last activity and by the name, the ones withdrawn after a question, the _Add_ button, the question before losing the changes of the form of the section, and the Profile tab that the name of a student opens, with the way back from it and from its résumé. It uses the helpers of `browser/test_resumes.py`.
+
+| `browser/test_progress_charts.py`
+| The chart of the concepts of a student in the course page (#226): the colors and patterns of its areas, the tooltips of its weeks, and the table of its numbers in a phone. It uses the helpers of `test_progress_charts.py`.
 
 | `browser/test_signature_sheets.py`
 | The form of the signature sheets in the Students tab: its checks, the sheet that it opens in another tab, read and printed, with its lines, the names that do not fit, and the signatures of each page of paper, the generic one, and the fields that the browser keeps for each section, also when the section has more students.

@@ -2,6 +2,7 @@
 {% import 'macros.html' as macros %}
 {% import 'record_macros.html' as record_macros with context %}
 {% import 'activity_macros.html' as activity_macros with context %}
+{% import 'chart_macros.html' as chart_macros with context %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/user-page.css">
 {%- endblock %}
@@ -58,6 +59,16 @@
           <h3>{{ _('Activity') }}</h3>
 {%-   for activity in it.activities %}
 {{- activity_macros.user_activity(activity) }}
+{%-   endfor %}
+        </section>
+{%- endif %}
+{%- if it.progress %}
+        {#- Only for the user: their professors have it in the page of the student in each section #}
+        <section class="progress_charts">
+          <h3>{{ _('Progress in the courses') }}</h3>
+{%-   for record, charts in it.progress %}
+          <h4><span class="title"{{ macros.content_lang(record.course) }}>{{ record.title }}</span>, {{ _('section %(number)s', number=record.number) }}</h4>
+{{- chart_macros.progress_figures(charts, 'section' ~ loop.index) }}
 {%-   endfor %}
         </section>
 {%- endif %}
