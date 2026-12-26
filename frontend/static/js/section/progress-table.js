@@ -1,6 +1,8 @@
 import _ from '../i18n.js';
 import { columnResizer, setupResizers, tellWidth } from '../column-resizer.js';
-import { fold, searchTerms, setupPageFilter } from '../filter.js';
+import {
+  fold, keepWidth, searchTerms, setupPageFilter,
+} from '../filter.js';
 import { dateText } from '../material-dates.js';
 import TableColumns from '../table-columns.js';
 import {
@@ -283,6 +285,9 @@ export default class ProgressTable {
 
   frame;
 
+  // The container of the search and the frame, as wide as the table (keepWidth()), HTMLElement
+  container;
+
   // The search above the table, HTMLFormElement, and the text that says that nothing matches it,
   // HTMLElement
   form;
@@ -362,6 +367,7 @@ export default class ProgressTable {
   constructor(table) {
     this.table = table;
     this.frame = table.parentElement;
+    this.container = this.frame.parentElement;
     this.form = document.querySelector(`form[aria-controls="${table.id}"]`);
     const kind = Object.hasOwn(KINDS, table.dataset.kind) ? table.dataset.kind : 'exercises';
     this.kind = KINDS[kind];
@@ -386,6 +392,7 @@ export default class ProgressTable {
     if (menu) {
       // The columns that it hides, for the rules of courses.css
       this.columns = new TableColumns(this.table, menu, `${this.key}/columns`);
+      menu.addEventListener('change', () => this.refit());
     }
     await document.fonts.ready;
     this.render();
@@ -399,7 +406,10 @@ export default class ProgressTable {
     setupResizers(this.table, {
       width: (axis) => this.width(axis),
       resize: (axis, width) => this.resize(axis, width),
-      save: () => this.save(),
+      save: () => {
+        this.save();
+        this.refit();
+      },
     });
     setupPageFilter(this.form, () => this.filter());
     // The table changes its width when it is resized, transposed, filtered, or shown, and the page
@@ -699,7 +709,7 @@ export default class ProgressTable {
     this.table.append(head, body, foot);
     this.measure();
     this.applyWidths();
-    this.filter();
+    this.refit();
   }
 
   // The header of the column or of the row (axis) of the materials that cover each concept. The
@@ -967,6 +977,21 @@ export default class ProgressTable {
     this.table.querySelector('.transpose').focus();
   }
 
+  // Filters the table again after its columns changed their widths, their number, or their items,
+  // which changes the width that it keeps during a search
+  refit() {
+    keepWidth(this.container, false);
+    this.filter();
+  }
+
+  // Shows the rows and columns of the items for which isShown() is true, and hides the others
+  showItems(isShown) {
+    this.rowItems.forEach((item, index) => { this.rowElements[index].hidden = !isShown(item); });
+    this.columnItems.forEach((item, index) => {
+      this.columnCells[index].forEach((cell) => { cell.hidden = !isShown(item); });
+    });
+  }
+
   // Shows only the students and contents that contain the words of the search, ignoring case and
   // accents: student:ana looks only in the usernames and full names of the students, exercise:2.3
   // only in the numbers and titles of the exercises (concept:loop in the codes and names of the
@@ -978,6 +1003,10 @@ export default class ProgressTable {
   filter() {
     const terms = searchTerms(this.form, ['student', this.kind.field]);
     this.form.querySelector('.clear').hidden = terms.length === 0;
+    keepWidth(this.container, terms.length > 0, () => {
+      this.frame.hidden = false;
+      this.showItems(() => true);
+    });
     const studentWords = [];
     const contentWords = [];
     let found = true;
@@ -1005,10 +1034,7 @@ export default class ProgressTable {
     });
     this.contents.filter((content) => content.shown)
       .forEach((content) => content.units.forEach((unit) => { unit.shown = true; }));
-    this.rowItems.forEach((item, index) => { this.rowElements[index].hidden = !item.shown; });
-    this.columnItems.forEach((item, index) => {
-      this.columnCells[index].forEach((cell) => { cell.hidden = !item.shown; });
-    });
+    this.showItems((item) => item.shown);
     found &&= (this.students.length === 0 || this.students.some((student) => student.shown))
       && this.contents.some((content) => content.shown);
     this.frame.hidden = !found;

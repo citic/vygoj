@@ -46,3 +46,20 @@ export function setupPageFilter(form, filter) {
   });
   form.hidden = false;
 }
+
+// Keeps the container of a search and its table (.filtered_table of site.css), which is as wide as
+// the table, with the width of the whole table while the search hides rows or columns of it, so the
+// search does not move while the user types. showAll() shows them again to measure that width, at
+// the start of a search. The width is not rounded, which would move the search a pixel, and a
+// container in a hidden tab has none
+export function keepWidth(container, searching, showAll) {
+  if (!searching) {
+    container.style.removeProperty('--full-width');
+  } else if (!container.style.getPropertyValue('--full-width')) {
+    showAll();
+    const { width } = container.getBoundingClientRect();
+    if (width > 0) {
+      container.style.setProperty('--full-width', `${width}px`);
+    }
+  }
+}

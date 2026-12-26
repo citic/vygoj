@@ -172,18 +172,20 @@
 {%-   if not progress.students %}
             <p class="empty">{{ _('The section has no students yet.') }}</p>
 {%-   endif %}
-            <form class="list_search" role="search" aria-controls="{{ kind }}_table" hidden>
+            <div class="filtered_table">
+              <form class="list_search" role="search" aria-controls="{{ kind }}_table" hidden>
 {%-   if kind == 'concepts' %}
 {{ macros.column_menu([('materials', _('Course contents'))]) }}
 {%-   endif %}
 {{- macros.search_field('', hint, url_for('get_section', section_id=it.section.id, _anchor=kind), kind) }}
-            </form>
-            <div class="table_frame" id="{{ kind }}_frame">
-              <table id="{{ kind }}_table" class="progress_table" data-kind="{{ kind }}" data-section="{{ it.section.id }}"{% if kind == 'concepts' %} data-csrf-token="{{ csrf_token() }}"{% endif %} data-progress='{{ progress|tojson }}'>
-                <caption>{{ caption }}</caption>
-              </table>
+              </form>
+              <div class="table_frame" id="{{ kind }}_frame">
+                <table id="{{ kind }}_table" class="progress_table" data-kind="{{ kind }}" data-section="{{ it.section.id }}"{% if kind == 'concepts' %} data-csrf-token="{{ csrf_token() }}"{% endif %} data-progress='{{ progress|tojson }}'>
+                  <caption>{{ caption }}</caption>
+                </table>
+              </div>
+              <p class="empty" id="{{ kind }}_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
             </div>
-            <p class="empty" id="{{ kind }}_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
 {%- endif %}
 {%- endmacro %}
 

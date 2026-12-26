@@ -1,9 +1,9 @@
 """ Helpers of the tests of the client in a browser: logging users in, waiting for a state of a
-page, and the code of the Monaco editors of the pages """
+page, the edges and colors of its elements, and the code of the Monaco editors of the pages """
 import json
 import time
 
-from playwright.sync_api import Page
+from playwright.sync_api import Locator, Page
 
 import support
 
@@ -26,6 +26,15 @@ def wait_for(page: Page, expression: str):
         if time.monotonic() > deadline:
             raise AssertionError(f'{expression} was not true after {TIMEOUT} seconds')
         page.wait_for_timeout(50)
+
+def right_edge(element: Locator) -> int:
+    """ Return where the element ends in the width of the page, in pixels """
+    return round(element.evaluate('(element) => element.getBoundingClientRect().right'))
+
+def backgrounds(cells) -> list:
+    """ Return the background colors of the cells of the locator """
+    return cells.evaluate_all(
+        '(cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor)')
 
 def editor_code(page: Page, editor: str = 'code_editor') -> str:
     """ Return the code of a Monaco editor of the page, once it is ready """

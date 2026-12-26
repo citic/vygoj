@@ -19,7 +19,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   with a link to log in again when the session ended (see "Sessions" in `design/readme.adoc`).
 - `js/filter.js`: searches that filter the rows of a list in the page, without asking the server,
   by their words, or by terms that name a field (`searchTerms()`, e.g. `concept:loop` or
-  `concept:"nested loops"`).
+  `concept:"nested loops"`). A search ends where its table does, not at the edge of the page: put
+  both in a `filtered_table` (`site.css`) when the table is narrower than the page, and call
+  `keepWidth()` in the filter, so the search does not move while it hides rows or columns.
 - `js/table-columns.js`: `TableColumns`, the columns of a table that the user hides with the menu
   above it (`column_menu` of `macros.html`; `data-hidden-columns` and `data-shown-columns` of the
   table, for the rules of `courses.css`) and resizes, kept in `localStorage`, for the contents of a
@@ -166,8 +168,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/admin/`: `admin.js`, the confirmations of the pages of administrators,
   `institution-calendar.js`, the rows of the breaks of the calendar of an institution, and
   `unit-filter.js` (`UnitFilter`), the search that filters the tree of its units, with the ones that
-  contain the units found in gray (`data-context`), and which ends where the table does (see "Filter
-  of the units" in `design/readme.adoc`).
+  contain the units found in gray (`data-context`) (see "Filter of the units" in
+  `design/readme.adoc`).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`). `course/course.js` opens the version of the course
   that the professor chooses below its header, the last one or the one of a section
@@ -494,8 +496,9 @@ behavior of a page, doing what the user does.
   - States are standard or `data-*`/`aria-*` attributes, not classes: `hidden`, `disabled`,
     `open`, `aria-expanded`, `aria-current="true"`, `data-status="passed"`,
     `data-category="error"`.
-  - The shared variants of buttons and the shared layouts `data_table`, `list_search`, and
-    `list_pages` (`site.css`) and `fieldset_columns` (`form.css`) are the only extra classes. Variants of buttons: `button` (a
+  - The shared variants of buttons and the shared layouts `data_table`, `list_search`,
+    `filtered_table`, and `list_pages` (`site.css`) and `fieldset_columns` (`form.css`) are the
+    only extra classes. Variants of buttons: `button` (a
     link that looks like a button), `small`, `quiet` (an icon without background), `outline` (a thin border), and the
     colors `confirm`, `action`, `reject`, `danger`, and `neutral` (`form.css`).
   - Kebab-case only for classes of external libraries (`material-symbols-outlined`).

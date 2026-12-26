@@ -3,8 +3,8 @@ user in the preferences, the trust of their computer, the notice of a session th
 searches while typing and the filters of lists, the tabs and pages of the lists of courses of the
 home page, the progress of a course, the pages of a course among its materials, the files of media
 servers, the questions, fields, and matrices of pages, the confirmations of actions, the form of the
-sections, the page of a section with the progress of its students, the enrollment with a password,
-and the Repositories section of the home page """
+sections, the tabs of the page of a section, the enrollment with a password, and the Repositories
+section of the home page """
 import datetime
 import io
 import json
@@ -18,7 +18,8 @@ import conftest
 import support
 from test_page_questions import FIELDS, QUIZ, commit_page
 from test_problem_defaults import weighted_catalog
-from browser.helpers import log_in, wait_for
+from browser.helpers import backgrounds, log_in, wait_for
+from browser.test_section_progress import taught_section
 from courses.course_section import CourseSection
 from courses.repo_course import parse_courses
 from courses.section_calendar import SectionCalendar
@@ -170,11 +171,6 @@ def test_users_search_while_typing(page: Page, admin, make_user):
     assert page.evaluate('window.notReloaded')
     page.click('.list_search .clear')
     expect(page.locator('td.username')).to_have_count(3)
-
-def backgrounds(cells) -> list:
-    """ Return the background colors of the cells of the locator """
-    return cells.evaluate_all(
-        '(cells) => cells.map((cell) => getComputedStyle(cell).backgroundColor)')
 
 def test_colors_of_the_tables_of_data(page: Page, admin, make_user):
     """ The tables of data have the names of their columns on one background, and their rows,
@@ -635,20 +631,6 @@ def test_section_form_skips_weeks_without_lessons(page: Page, professor, course_
     page.locator('#section_form .estimate').click()
     expect(end).to_have_value('2027-04-10')
 
-def taught_section(student, make_user) -> int:
-    """ Add a section of the sample course with two students and their grades: ann has 57.5 in sum
-    (3 points) and 100 in picture (1 point), and bob 100 in sum, and return its id """
-    section_id = support.add_section(app)
-    bob = make_user('bob', fullname='Bob Brown')
-    for user in (student, bob):
-        support.enroll(app, user, section_id)
-    with app.app_context():
-        db.session.add_all(Progress(user_id=user.id, course='CI0112', section_code='2026b00001',
-            evaluation=evaluation, grade=grade) for user, evaluation, grade in (
-            (student, 'sum', 57.5), (student, 'picture', 100), (bob, 'sum', 100)))
-        db.session.commit()
-    return section_id
-
 def test_section_page_from_the_home_page(page: Page, professor, student, make_user,
         course_repo):
     """ A row of a taught section of the home page opens the Exercises tab of the page of the
@@ -713,76 +695,6 @@ def test_password_of_a_section(page: Page, professor, course_repo):
     with app.app_context():
         assert db.session.get(CourseSection, section_id).password is None
 
-def test_progress_of_the_students_of_a_section(page: Page, professor, student, make_user,
-        course_repo):
-    """ The table of the progress of a section has the contents in the rows, which are more than
-    the students, with the grades in the colors of their levels, empty where a student has not
-    attempted an exercise; the unit and the total weigh the grades by points, the total is the
-    points earned of all the points, not the average of the grades, and the averages count only
-    the students who attempted each content, and the names of the students link to their pages.
-    The totals and averages have two decimals:
-    (57.5 × 3 + 100) / 4 = 68.125 for ann, 75 for bob, 71.5625 in average, and 100 for picture,
-    which only ann attempted.
-    Lines separate every column. The first and last rows share the background of the headers,
-    and the rows between them, with their headers and averages, alternate two others """
-    assert course_repo
-    section_id = taught_section(student, make_user)
-    log_in(page, professor)
-    page.goto(f'/section/{section_id}')
-    table = page.locator('#exercises_table')
-    expect(table).to_have_attribute('data-rows', 'contents')
-    # The columns are as wide as the longest username: the full name shows where it fits. The
-    # names link to the pages of the students
-    expect(table.locator('thead th[scope="col"] .label')).to_have_text(['Ann', 'bob'])
-    expect(table.locator('thead th[scope="col"] a.label').first).to_have_attribute('href',
-        f'/section/{section_id}/student/{student.id}#exercises')
-    rows = table.locator('tbody tr')
-    expect(rows.locator('th')).to_have_text(['1 Introduction', '1.1 Sum of two numbers',
-        '1.3 Picture'])
-    expect(rows.nth(0).locator('td')).to_have_text(['68', '75', '71.56'])
-    expect(rows.nth(1).locator('td')).to_have_text(['58', '100', '78.75'])
-    expect(rows.nth(2).locator('td')).to_have_text(['100', '', '100.00'])
-    totals = table.locator('tfoot td')
-    expect(totals).to_have_text(['68.13', '75.00', '71.56'])
-    expect(rows.nth(1).locator('td').nth(0)).to_have_attribute('data-grade-level', 'borderline')
-    expect(rows.nth(1).locator('td').nth(1)).to_have_attribute('data-grade-level', 'complete')
-    expect(rows.nth(0).locator('td').nth(0)).to_have_attribute('data-grade-level', 'passed')
-    expect(rows.nth(2).locator('td').nth(1)).not_to_have_attribute('data-grade-level',
-        re.compile('.'))
-    expect(totals.first).to_have_class('total')
-    expect(rows.locator('td.average')).to_have_class(['average', 'average', 'average'])
-    heads = set(backgrounds(table.locator(':is(thead, tfoot) :is(th, td)')))
-    cells = [set(backgrounds(rows.nth(index).locator('th, td'))) for index in range(3)]
-    assert len(heads) == 1 and all(len(row) == 1 for row in cells)
-    assert cells[0] == cells[2] and len(heads | cells[0] | cells[1]) == 3
-    lines = rows.nth(1).locator(':is(th, td)').evaluate_all(
-        'cells => cells.map((cell) => getComputedStyle(cell).borderInlineEndWidth)')
-    assert lines == ['1px', '1px', '1px', '0px']
-
-def test_progress_of_students_without_attempts(page: Page, professor, student, make_user,
-        course_repo):
-    """ A student of a section who has attempted nothing has empty cells in the table of the
-    progress, and a gray 0 (unattempted) of total, which the average of the totals leaves out, as
-    the averages of the contents leave out the students who did not attempt them """
-    assert course_repo
-    section_id = taught_section(student, make_user)
-    support.enroll(app, make_user('carl'), section_id)
-    log_in(page, professor)
-    page.goto(f'/section/{section_id}')
-    table = page.locator('#exercises_table')
-    expect(table).to_have_attribute('data-rows', 'contents')
-    rows = table.locator('tbody tr')
-    expect(rows.nth(0).locator('td')).to_have_text(['68', '75', '', '71.56'])
-    expect(rows.nth(1).locator('td')).to_have_text(['58', '100', '', '78.75'])
-    expect(rows.nth(2).locator('td')).to_have_text(['100', '', '', '100.00'])
-    totals = table.locator('tfoot td')
-    expect(totals).to_have_text(['68.13', '75.00', '0.00', '71.56'])
-    expect(totals.nth(2)).to_have_attribute('data-grade-level', 'unattempted')
-    expect(totals.nth(3)).to_have_attribute('data-grade-level', 'passed')
-    gray = totals.nth(2).evaluate('(cell) => getComputedStyle(cell).color')
-    assert gray not in (totals.nth(0).evaluate('(cell) => getComputedStyle(cell).color'),
-        totals.nth(1).evaluate('(cell) => getComputedStyle(cell).color'))
-
 def test_total_row_of_the_contents_sticks(page: Page, student, course_repo):
     """ The total row of the contents of a course stays at the bottom of the window while the page
     scrolls, over the rows, as their headers at its top, and the links that the keyboard focuses
@@ -817,100 +729,6 @@ def test_total_row_of_the_contents_sticks(page: Page, student, course_repo):
     page.evaluate("window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })")
     last = page.locator('#contents_rows tr').last.bounding_box()
     assert abs(total.bounding_box()['y'] - last['y'] - last['height']) <= 1
-
-def test_the_page_scrolls_the_progress_of_a_section(page: Page, professor, student, make_user,
-        course_repo):
-    """ The table of the progress of a section is as high as its rows, without a scroll bar of
-    its own: the page scrolls it, while the headers of its columns stay at the top of the window,
-    and its last row at the bottom """
-    assert course_repo
-    section_id = taught_section(student, make_user)
-    log_in(page, professor)
-    page.goto(f'/section/{section_id}')
-    table = page.locator('#exercises_table')
-    expect(table.locator('tfoot td').first).to_have_text('68.13')
-    frame = page.locator('#exercises_frame')
-    assert frame.evaluate('(frame) => frame.scrollHeight <= frame.clientHeight')
-    # A window that ends below the headers of the columns, above the last row, which sticks to
-    # its bottom
-    top = round(table.bounding_box()['y'])
-    width = page.viewport_size['width']
-    page.set_viewport_size({ 'width': width, 'height': top + 60 })
-    box = table.locator('tfoot th').bounding_box()
-    assert abs(box['y'] + box['height'] - (top + 60)) <= 1
-    # A short window, scrolled below the top of the table, whose headers stick to its top
-    page.set_viewport_size({ 'width': width, 'height': 120 })
-    page.evaluate(f"window.scrollTo({{ top: {top + 40}, behavior: 'instant' }})")
-    assert page.evaluate('window.scrollY') == top + 40
-    assert abs(table.locator('thead th').first.bounding_box()['y']) <= 1
-
-def test_a_wide_progress_of_a_section_scrolls_sideways(page: Page, professor, student, make_user,
-        course_repo):
-    """ A table of the progress of a section wider than the page scrolls sideways in its frame,
-    without widening the page, while the headers of its rows stick to the start of the frame and
-    the ones of its columns to the top of the window (in Chromium). In a wide window, the frame
-    does not scroll """
-    assert course_repo
-    section_id = taught_section(student, make_user)
-    log_in(page, professor)
-    page.set_viewport_size({ 'width': 420, 'height': 120 })
-    page.goto(f'/section/{section_id}')
-    table = page.locator('#exercises_table')
-    frame = page.locator('#exercises_frame')
-    expect(page.locator('#exercises_frame[data-wide]')).to_have_count(1)
-    assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
-    frame.evaluate('(frame) => { frame.scrollLeft = frame.scrollWidth; }')
-    assert frame.evaluate('(frame) => frame.scrollLeft') > 0
-    start = frame.bounding_box()['x']
-    assert abs(table.locator('tbody th').first.bounding_box()['x'] - start) <= 1
-    top = round(table.bounding_box()['y'])
-    page.evaluate(f"window.scrollTo({{ top: {top + 40}, behavior: 'instant' }})")
-    assert page.evaluate('window.scrollY') == top + 40
-    assert abs(table.locator('thead th').first.bounding_box()['y']) <= 1
-    page.set_viewport_size({ 'width': 1280, 'height': 720 })
-    expect(page.locator('#exercises_frame[data-wide]')).to_have_count(0)
-
-def test_transpose_and_filter_the_progress_of_a_section(page: Page, professor, student,
-        make_user, course_repo):
-    """ The button of the corner puts the students in the rows, which the page remembers. The
-    headers of the columns show the numbers of the contents, and their titles when the professor
-    widens them. The search filters the students and the contents where its words are found, or
-    only the kind of its field """
-    assert course_repo
-    section_id = taught_section(student, make_user)
-    log_in(page, professor)
-    page.goto(f'/section/{section_id}')
-    table = page.locator('#exercises_table')
-    table.locator('.transpose').click()
-    expect(table).to_have_attribute('data-rows', 'students')
-    expect(table.locator('.transpose')).to_be_focused()
-    page.reload()
-    expect(table).to_have_attribute('data-rows', 'students')
-    expect(table.locator('tbody th')).to_have_text(['Ann', 'Bob Brown'])
-    labels = table.locator('thead th[scope="col"] .label')
-    expect(labels).to_have_text(['1', '1.1', '1.3'])
-    expect(table.locator('tfoot td')).to_have_text(['71.56', '78.75', '100.00', '71.56'])
-    expect(table.locator('tbody td.total')).to_have_text(['68.13', '75.00'])
-    resizer = table.locator('thead th .resizer').first
-    resizer.focus()
-    page.keyboard.press('End')
-    expect(labels.nth(1)).to_have_text('1.1 Sum of two numbers')
-    page.keyboard.press('Home')
-    expect(labels.nth(1)).to_have_text('1.1')
-    search = page.locator('#exercises input[type="search"]')
-    rows = table.locator('tbody tr')
-    search.fill('bob')
-    expect(rows.filter(visible=True).locator('th')).to_have_text(['Bob Brown'])
-    expect(labels.filter(visible=True)).to_have_count(3)
-    search.fill('pict')
-    expect(rows.filter(visible=True)).to_have_count(2)
-    expect(labels.filter(visible=True)).to_have_text(['1', '1.3'])
-    search.fill('exercise:ann')
-    expect(page.locator('#exercises_empty')).to_be_visible()
-    expect(page.locator('#exercises_frame')).to_be_hidden()
-    search.fill('student:ann 1.1')
-    expect(rows.filter(visible=True).locator('th')).to_have_text(['Ann'])
-    expect(labels.filter(visible=True)).to_have_text(['1', '1.1'])
 
 def test_enroll_with_password(page: Page, student, course_repo):
     """ The password of a section shows when the student presses Enroll the first time, and the

@@ -4,7 +4,9 @@
 // contain it show too, in gray (data-context, admin.css), since the indentation tells nothing
 // without them. The ones inside it do not: otherwise a search of the institution would show every
 // unit
-import { fold, searchWords, setupPageFilter } from '../filter.js';
+import {
+  fold, keepWidth, searchWords, setupPageFilter,
+} from '../filter.js';
 
 class UnitFilter {
   constructor(tree) {
@@ -34,7 +36,7 @@ class UnitFilter {
   // Shows the units that match the search, and the ones that contain them; without a search, all
   filter() {
     const words = searchWords(this.form);
-    this.keepWidth(words.length > 0);
+    keepWidth(this.tree, words.length > 0, () => this.showAll());
     // The last unit of each level, from the institution to the current unit
     const path = [];
     let found = false;
@@ -60,16 +62,10 @@ class UnitFilter {
     row.toggleAttribute('data-context', isContext);
   }
 
-  // Keeps the width that the tree has with all its rows while a search hides some of them, which
-  // would make the table narrower and move the search. Called before hiding the first ones. The
-  // width is not rounded, which would move the search a pixel
-  keepWidth(searching) {
-    const { style } = this.tree;
-    if (!searching) {
-      style.removeProperty('--full-width');
-    } else if (!style.getPropertyValue('--full-width')) {
-      style.setProperty('--full-width', `${this.tree.getBoundingClientRect().width}px`);
-    }
+  // Shows the whole tree, whose width keepWidth() measures
+  showAll() {
+    this.table.hidden = false;
+    this.units.forEach((unit) => UnitFilter.show(unit, true));
   }
 }
 

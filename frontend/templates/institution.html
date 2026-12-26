@@ -40,7 +40,7 @@
               actions of the user on it (UnitAccess): heads change only the units inside theirs.
               unit-filter.js shows the search and filters the rows while the user types, so without
               scripts it would do nothing #}
-          <div class="unit_tree">
+          <div class="filtered_table unit_tree">
 {%- if has_units %}
             <form class="list_search" role="search" aria-controls="units" hidden>
 {{- macros.search_field('', _('Filter, e.g. engineering or ana'), url_for('get_institution', unit_id=it.institution.id), 'units') }}

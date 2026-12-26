@@ -78,11 +78,9 @@
    MAX_LEVELS - 1 of src/units/academic_unit.py; templates have no style attributes, so each level
    is a rule). The actions are quiet icon buttons (form.css), on one line. The unit of the URL
    (#unit_5), the last one saved, stands out. On narrow screens the levels are closer, the actions
-   wrap, and the number of sections is left out, so a deep tree fits. The tree and the search above
-   it (unit-filter.js) are as wide as the table needs, so the search ends where the table does, and
-   not at the edge of the page. While it hides rows, the tree keeps its whole width (--full-width),
-   so the search does not move while the user types. The units that do not match, which only tell
-   where the others are (data-context), are gray */
+   wrap, and the number of sections is left out, so a deep tree fits. While a search filters the
+   tree (unit-filter.js), the units that do not match, which only tell where the others are
+   (data-context), are gray */
 .academic_units {
   --indent: 0.5rem;
   --cell-padding: 0.375rem;
@@ -109,17 +107,6 @@
   & .website {
     font-size: 1.125em;
     vertical-align: middle;
-  }
-
-  & .unit_tree {
-    width: fit-content;
-    min-width: min(100%, var(--full-width, 0px));
-    max-width: 100%;
-
-    & > .empty {
-      margin: 0;
-      color: var(--muted-text);
-    }
   }
 
   & .unit {

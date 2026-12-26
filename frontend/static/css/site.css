@@ -546,7 +546,8 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
 /* Search above a list or a data table (macros.html): the rows per page of a table at the start,
    and the filter at the end, a rounded field with a magnifier inside, whose border and magnifier
    take the color of the site while it has the focus, on a line that wraps on narrow screens. A
-   table below it spans the same width, so the controls stay at its edges */
+   table below it spans the same width, so the controls stay at its edges: the one of the page, or
+   the one of the table in a .filtered_table */
 .list_search {
   display: flex;
   flex-wrap: wrap;
@@ -629,6 +630,27 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
       outline: none;
       box-shadow: 0 0 0 3px color-mix(in srgb, var(--label-color) 20%, transparent);
     }
+  }
+}
+
+/* A table narrower than the page with the search above it that filters it in the browser: both are
+   as wide as the table, so the search ends where the table does, and not at the edge of the page.
+   While the search hides rows or columns, they keep the width of the whole table (--full-width,
+   set by keepWidth() of filter.js), so the search does not move while the user types. Why there is
+   no table, when nothing matches */
+.filtered_table {
+  width: fit-content;
+  min-width: min(100%, var(--full-width, 0px));
+  max-width: 100%;
+
+  /* The search takes the width of the table, and never widens a narrow one */
+  & > .list_search {
+    contain: inline-size;
+  }
+
+  & > .empty {
+    margin: 0;
+    color: var(--muted-text);
   }
 }
 

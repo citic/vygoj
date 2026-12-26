@@ -9,16 +9,11 @@ from playwright.sync_api import Page, expect
 import conftest
 import support
 from test_material_dates import DATES, commit_dates
-from browser.helpers import log_in
+from browser.helpers import log_in, right_edge
 from db import db
 from units.institution_calendar import LessonBreak
 
 app = conftest.app
-
-def right_edge(page: Page, selector: str) -> int:
-    """ Return where the element ends in the width of the page, in pixels """
-    return round(page.eval_on_selector(selector,
-        '(element) => element.getBoundingClientRect().right'))
 
 def test_institution_and_its_units(page: Page, admin, make_user):
     """ The administrator adds an institution and two levels of units from the rows of its page,
@@ -156,20 +151,21 @@ def test_filter_the_units(page: Page, admin, make_user, course_repo):
     page.reload()
     names = ['Universidad de Costa Rica (UCR)', 'Facultad de Ingeniería',
         'Escuela de Computación (ECCI)', 'Escuela de Topografía', 'Facultad de Letras']
-    search, shown = page.locator('#units_search'), page.locator('.unit:visible .full_name')
+    search, table = page.locator('#units_search'), page.locator('#units')
+    shown = page.locator('.unit:visible .full_name')
     context = page.locator('.unit[data-context]:visible .full_name')
     expect(search).to_be_visible()
     expect(shown).to_have_text(names)
     # The icons are as wide as their names until their font loads
     page.wait_for_load_state('networkidle')
-    edge, table_edge = right_edge(page, '#units_search'), right_edge(page, '#units')
-    assert edge == table_edge < right_edge(page, 'main') - 50
+    edge = right_edge(search)
+    assert edge == right_edge(table) < right_edge(page.locator('main')) - 50
     # By name without accents, acronym, head, and words of several columns
     for text in ('computacion', 'ecci', 'MORA', 'ana escuela'):
         search.fill(text)
         expect(shown).to_have_text(names[:3])
         expect(context).to_have_text(names[:2])
-        assert right_edge(page, '#units_search') == right_edge(page, '#units') == edge
+        assert right_edge(search) == right_edge(table) == edge
     # The units inside the ones found do not show, and the ones that match are not gray
     search.fill('facultad')
     expect(shown).to_have_text([names[0], names[1], names[4]])
@@ -181,9 +177,9 @@ def test_filter_the_units(page: Page, admin, make_user, course_repo):
     # The names of the icons are not data
     for text in ('language', 'delete'):
         search.fill(text)
-        expect(page.locator('#units')).to_be_hidden()
+        expect(table).to_be_hidden()
         expect(page.locator('#units_empty')).to_be_visible()
-        assert right_edge(page, '#units_search') == edge
+        assert right_edge(search) == edge
     page.click('.unit_tree .clear')
     expect(shown).to_have_text(names)
     expect(context).to_have_count(0)
