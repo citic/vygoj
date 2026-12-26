@@ -1646,6 +1646,9 @@ msgstr "Filtrar"
 msgid "Filter, e.g. ana or pending"
 msgstr "Filtrar, p. ej. ana o pendiente"
 
+msgid "Filter, e.g. engineering or ana"
+msgstr "Filtrar, p. ej. ingeniería o ana"
+
 msgid "Filter, e.g. loop"
 msgstr "Filtrar, p. ej. ciclo"
 

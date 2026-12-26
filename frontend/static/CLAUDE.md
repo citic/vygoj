@@ -163,8 +163,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`section/student-concepts.js`) (see "Assessment of concepts" in `design/readme.adoc`).
 - `js/table-file.js`: `setupTableFile()`, the field of a CSV, TSV, or text file (`table_file` of
   `macros.html`): its fieldset takes a dropped file, and its button is enabled when there is one.
-- `js/admin/`: `admin.js`, the confirmations of the pages of administrators, and
-  `institution-calendar.js`, the rows of the breaks of the calendar of an institution.
+- `js/admin/`: `admin.js`, the confirmations of the pages of administrators,
+  `institution-calendar.js`, the rows of the breaks of the calendar of an institution, and
+  `unit-filter.js` (`UnitFilter`), the search that filters the tree of its units, with the ones that
+  contain the units found in gray (`data-context`), and which ends where the table does (see "Filter
+  of the units" in `design/readme.adoc`).
 - `js/<page>/<page>.js`: one module per page (`problem/`, `course/`, `courses/` for the home page,
   `page/` for the pages of courses, `user/`). `course/course.js` opens the version of the course
   that the professor chooses below its header, the last one or the one of a section

@@ -380,7 +380,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | A run and an answer that count in both sections (#244), the notice that tells it, and the tab of the section that the student left, whose saves and answers are rejected until it is reloaded.
 
 | `browser/test_academic_units.py`
-| The pages of the academic units: adding and deleting them with its confirmation, the search of a head with the mouse and the keyboard, the units that a head manages, the import of a file, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
+| The pages of the academic units: adding and deleting them with its confirmation, the search of a head with the mouse and the keyboard, the units that a head manages, the filter of the tree and its place above the table, the import of a file, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
 
 | `browser/test_section_units.py`
 | The field of the academic units of a section: the ones found while the professor writes, chosen with the keyboard and the mouse, and removed, the ones of each institution, a text that is not a unit, a search that fails, the most units, and the values that the browser remembers, which are not trusted.

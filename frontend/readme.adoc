@@ -457,6 +457,7 @@ Professors offer their courses on behalf of an institution, such as a university
 . _+ Add_ adds an institution, with its name (e.g. _Universidad de Costa Rica_) and its optional acronym (e.g. _UCR_), which the lists of sections show instead of the name.
 . The name of an institution opens its page, with its units as a tree: each unit is followed by the ones inside it, indented, with its head and the number of sections that it offers. A section that several units offer counts in each of them, but once in the total of the institution, its first row.
 . The (+) button of a unit adds another one inside it, e.g. a school in a faculty. An institution has up to 8 levels, itself included, and up to 1000 units.
+. The filter above the tree finds units while you type, by their name, acronym, head, or number of sections, e.g. `ecci`, `ana mora`, or `0` for the units that offer no sections. The units that contain the ones found show too, in gray, to tell where they are.
 
 Each unit has these actions:
 

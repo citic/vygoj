@@ -283,7 +283,7 @@ Administrators manage the units, and the heads the ones inside theirs (<<units_d
 |===
 | Route | Page
 | `/admin/institutions` | The institutions, with their heads and how many units and sections they have
-| `/admin/institutions/<id>` | The calendar of an institution (<<institution_calendar>>), and its tree, a table with a row per unit, each one followed by the ones inside it (`unit_tree()`), indented by its level (`data-level`, a rule of `admin.css` per level). On narrow screens the levels are closer and the number of sections is left out
+| `/admin/institutions/<id>` | The calendar of an institution (<<institution_calendar>>), and its tree, a table with a row per unit, each one followed by the ones inside it (`unit_tree()`), indented by its level (`data-level`, a rule of `admin.css` per level). On narrow screens the levels are closer and the number of sections is left out. A search above the tree filters it (<<unit_filter>>)
 | `/admin/institutions/new`, `/admin/units/<id>/new` | The form of a new institution, or of a new unit inside the given one
 | `/admin/units/<id>` | The form of a unit, or of an institution, which has no _Inside_ field: a unit does not become an institution, nor moves to another one
 | `/admin/units/heads?q=<text>` | The users that the head field of the form finds, as JSON (<<head_search>>)
@@ -299,6 +299,15 @@ Administrators manage the units, and the heads the ones inside theirs (<<units_d
 * *Sections.* A section has an optional institution (`institution_id` of `course_sections`), whose calendar gives its weeks without lessons, and up to 10 units of it that offer the section together (`section_units` table, `SectionUnit` and `OfferedByUnits` in `src/courses/section_unit.py`), e.g. two schools, or a school and its programs, so a unit and another one that contains it may both be there. Their order (`position`) matters: the first unit is the main one, whose logo represents the section. An independent section has neither. The pages show the short names of the units and then the one of the institution, e.g. _ECCI, EIE, UCR_ (`offering_units()`), with the whole path of each one in its tooltip (`path_name()`). A section counts in each of its units, and once in its institution (`unit_section_counts()`). For now any professor may choose any unit (<<sections>>, <<unit_search>>).
 
 Each change is an `academic_unit` event of the activity log, and each user whose roles change has a `user_update` event (<<activity_log>>).
+
+[[unit_filter]]
+=== Filter of the units
+
+The page of an institution has all its units, so the search above the tree filters its rows in the browser while the user types (`UnitFilter` in `static/js/admin/unit-filter.js`, with the helpers of `static/js/filter.js`), without asking the server. An institution without units inside it has no search.
+
+* *What it finds.* A unit matches if it has every word of the search in its name, its acronym, or the name of its head, ignoring case and accents. A word also matches the number of sections, but only the whole number: `0` finds the units without sections, not the ones with 10. The names of the icons, which are text in the page (e.g. `language`, `delete`), are left out.
+* *The tree.* The units that contain one that matches show too, in gray (`data-context`), since the indentation would tell nothing without them. The units inside one that matches do not: otherwise a search of the institution, or of its head, would show the whole tree.
+* *Width.* The search ends where the table does, and not at the edge of the page: both are in `.unit_tree`, which is as wide as the table needs (`admin.css`). A table with fewer rows may be narrower, so the script keeps the width of the whole tree during a search (`--full-width`), and the search does not move while the user types.
 
 [[head_search]]
 === Search of the heads

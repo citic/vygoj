@@ -15,6 +15,11 @@ from units.institution_calendar import LessonBreak
 
 app = conftest.app
 
+def right_edge(page: Page, selector: str) -> int:
+    """ Return where the element ends in the width of the page, in pixels """
+    return round(page.eval_on_selector(selector,
+        '(element) => element.getBoundingClientRect().right'))
+
 def test_institution_and_its_units(page: Page, admin, make_user):
     """ The administrator adds an institution and two levels of units from the rows of its page,
     names a head with the suggestions of the form, and deletes a unit after confirming it """
@@ -131,6 +136,58 @@ def test_units_of_a_head(page: Page, make_user):
     expect(rows.nth(2).locator('.head')).to_have_text('Ann Mora')
     expect(rows.nth(2).locator('.actions a')).to_have_count(2)
     expect(rows.nth(2).locator('button.danger')).to_be_enabled()
+
+def test_filter_the_units(page: Page, admin, make_user, course_repo):
+    """ The search above the tree finds the units by any of its columns, with the ones that contain
+    them in gray, and it ends where the table does, also while it hides rows """
+    assert course_repo
+    institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    log_in(page, admin)
+    # An institution without units has nothing to filter
+    page.goto(f'/admin/institutions/{institution_id}')
+    expect(page.locator('.unit')).to_have_count(1)
+    expect(page.locator('#units_search')).to_have_count(0)
+    faculty_id = support.add_unit(app, 'Facultad de Ingeniería', institution_id)
+    school_id = support.add_unit(app, 'Escuela de Computación', faculty_id, acronym='ECCI',
+        head=make_user('ana', fullname='Ana Mora'), website='https://www.ecci.ucr.ac.cr/')
+    support.add_unit(app, 'Escuela de Topografía', faculty_id)
+    support.add_unit(app, 'Facultad de Letras', institution_id)
+    support.add_section(app, unit_ids=[school_id])
+    page.reload()
+    names = ['Universidad de Costa Rica (UCR)', 'Facultad de Ingeniería',
+        'Escuela de Computación (ECCI)', 'Escuela de Topografía', 'Facultad de Letras']
+    search, shown = page.locator('#units_search'), page.locator('.unit:visible .full_name')
+    context = page.locator('.unit[data-context]:visible .full_name')
+    expect(search).to_be_visible()
+    expect(shown).to_have_text(names)
+    # The icons are as wide as their names until their font loads
+    page.wait_for_load_state('networkidle')
+    edge, table_edge = right_edge(page, '#units_search'), right_edge(page, '#units')
+    assert edge == table_edge < right_edge(page, 'main') - 50
+    # By name without accents, acronym, head, and words of several columns
+    for text in ('computacion', 'ecci', 'MORA', 'ana escuela'):
+        search.fill(text)
+        expect(shown).to_have_text(names[:3])
+        expect(context).to_have_text(names[:2])
+        assert right_edge(page, '#units_search') == right_edge(page, '#units') == edge
+    # The units inside the ones found do not show, and the ones that match are not gray
+    search.fill('facultad')
+    expect(shown).to_have_text([names[0], names[1], names[4]])
+    expect(context).to_have_text(names[:1])
+    # By the whole number of sections
+    search.fill('0')
+    expect(shown).to_have_text([names[0], names[1], names[3], names[4]])
+    expect(context).to_have_text(names[:1])
+    # The names of the icons are not data
+    for text in ('language', 'delete'):
+        search.fill(text)
+        expect(page.locator('#units')).to_be_hidden()
+        expect(page.locator('#units_empty')).to_be_visible()
+        assert right_edge(page, '#units_search') == edge
+    page.click('.unit_tree .clear')
+    expect(shown).to_have_text(names)
+    expect(context).to_have_count(0)
+    expect(page.locator('#units_empty')).to_be_hidden()
 
 def test_import_units(page: Page, admin):
     """ The administrator imports the units of an outline in the page of an institution, after
