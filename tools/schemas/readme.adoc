@@ -359,9 +359,27 @@ A file in JSON cannot name its schema in it: a `$schema` key would be one more c
 [[validators]]
 == Validators
 
-Any validator of JSON Schema 2020-12 checks a whole repo, e.g. the package https://pypi.org/project/jsonschema/[jsonschema] of Python: the catalog with `catalog.schema.json`, its included files with `course.schema.json`, the files of the concept maps with `concepts.schema.json`, and the configuration file of each problem with `problem.schema.json`. To read YAML as the judge does, a validator reads dates and numbers with leading zeros as texts (see `_SafeYamlLoader` in `frontend/src/config_file.py`).
+`make check-repo` checks all the files of a course repo in your computer, before you commit them, in the `frontend/` folder of a copy of VygOJ:
 
-The schema of the catalog refers to the one of courses, which refers to the ones of concept maps and problems, by URLs relative to their `$id`. A validator that does not download them needs the four files, e.g. in a `referencing.Registry` of Python with each schema under its `$id`, as `frontend/tests/test_schemas.py` does.
+[source,bash]
+----
+make check-repo REPO=~/dev/pexercises
+----
+
+It checks the catalog, the files of the courses and concept maps that it includes, and the configuration file of every folder, also of the problems that no course has yet. It reads them from the working folder as the judge reads a commit: the changes not committed yet count, and neither the files that git ignores nor symbolic links do. It writes a line per error, with the file and the place, where the materials of a course have their names instead of their numbers, and a summary, and it ends with an error if there are any, so a script or a hook of git may use it:
+
+[source]
+----
+courses/progra1.yaml: contents[1.3_loops].contents[collatz]: Unevaluated properties are not allowed ('initial' was unexpected)
+1.3_loops/collatz/info.yaml: Additional properties are not allowed ('maxDuration' was unexpected)
+286 files checked, 2 errors in 2 files
+----
+
+The first run installs `jsonschema` in the virtual environment of the frontend, as the tests do; neither the database nor the servers are needed. It finds what the schemas refuse. What needs more than a file, such as a concept that the map of the course does not have, or a test case without its output file, is in the warnings that the page of each problem shows to its professor. The program is `tools/check_repo.py`.
+
+Any other validator of JSON Schema 2020-12 checks a whole repo, e.g. the package https://pypi.org/project/jsonschema/[jsonschema] of Python: the catalog with `catalog.schema.json`, its included files with `course.schema.json`, the files of the concept maps with `concepts.schema.json`, and the configuration file of each problem with `problem.schema.json`. To read YAML as the judge does, a validator reads dates and numbers with leading zeros as texts (see `_SafeYamlLoader` in `frontend/src/config_file.py`).
+
+The schema of the catalog refers to the one of courses, which refers to the ones of concept maps and problems, by URLs relative to their `$id`. A validator that does not download them needs the four files, e.g. in a `referencing.Registry` of Python with each schema under its `$id`, as `tools/check_repo.py` does.
 
 [[development]]
 == Development

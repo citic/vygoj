@@ -19,7 +19,8 @@ problem page connects with a WebSocket to a language server (`LANG_SERVERS`, por
 default), which runs a language server such as `clangd` in a container for each editor (see
 `frontend/langserv/design/readme.adoc`). Other folders: `common/`
 (shared `Makefile` and `vyg` Python package), `docs/` (analysis and design, in Spanish), and `tools/`
-(JSON Schemas of the files of course repos, `tools/schemas/readme.adoc`).
+(JSON Schemas of the files of course repos, `tools/schemas/readme.adoc`, and `tools/check_repo.py`,
+which checks a repo with them: `make check-repo REPO=folder` in `frontend/`).
 
 ## Development phase
 

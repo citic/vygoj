@@ -39,19 +39,21 @@ TRANSLATIONS=translations
 
 # Development tools, installed only by the rules of the tests, never needed to run the server:
 # pytest, Playwright with its plugin of pytest, which drive a browser (tests/browser/), and
-# jsonschema, which checks the schemas of tools/schemas/, with referencing, which resolves the
-# references between them. TEST_TOOLS keeps the list installed
+# jsonschema, which checks the schemas of tools/schemas/ and course repos with them (check-repo),
+# with referencing, which resolves the references between them. TEST_TOOLS keeps the list installed
 TEST_DEPS=pytest~=9.0 pytest-playwright~=0.10.0 playwright~=1.0 jsonschema~=4.0 \
 	referencing~=0.37.0
 TEST_TOOLS=$(VENV)/test-deps.txt
 # Browser of the tests, which Playwright downloads to a cache of the user, once. Where Playwright
 # has none (e.g. macOS 13), the tests use the Google Chrome of the system
 TEST_BROWSER=chromium
-# Lint also checks the tests
-PYLINT_SRC+=$(wildcard tests/*.py tests/browser/*.py)
+# Tools for course repos, which use the modules of src/
+TOOLS=../tools
+# Lint also checks the tests and those tools
+PYLINT_SRC+=$(wildcard tests/*.py tests/browser/*.py $(TOOLS)/*.py)
 
-.PHONY: activity admin backends-check browser config database lint-static migration pull test test-browser \
-	test-quick translations update-translations
+.PHONY: activity admin backends-check browser check-repo config database lint-static migration pull \
+	test test-browser test-quick translations update-translations
 
 # Add the missing secrets to config/config.py with random values (common/make_config.py), so the
 # servers start with the minimal security. It never changes the settings that the file has
@@ -95,6 +97,13 @@ pull: install
 activity: install
 	$(ACT) && cd $(SRC) && python manage.py activity
 
+# Check the files of a course repo in this computer with the schemas of tools/schemas/, also the
+# ones not committed yet: make check-repo REPO=~/dev/pexercises. It writes the errors, and fails if
+# there are any (see "Validators" in tools/schemas/readme.adoc)
+check-repo: $(TEST_TOOLS)
+	@test -n "$(REPO)" || { echo 'Usage: make check-repo REPO=folder'; exit 2; }
+	@$(ACT) && PYTHONPATH=$(SRC) python3 $(TOOLS)/check_repo.py '$(REPO)'
+
 # Compile the translations (.po files) to the .mo files that the servers read
 translations: install
 	$(ACT) && pybabel compile -d $(TRANSLATIONS)
@@ -137,9 +146,9 @@ browser: $(TEST_TOOLS)
 	@$(ACT) && playwright install $(TEST_BROWSER) || echo 'Playwright has no' \
 		'$(TEST_BROWSER) for this system: the browser tests use the Google Chrome installed, if any'
 
-# Pylint reads the tests, which import pytest, Playwright, the modules of src/, and the helpers of
-# tests/, as pytest.ini does
-pylint: export PYTHONPATH=$(SRC):tests
+# Pylint reads the tests, which import pytest, Playwright, the modules of src/, the helpers of
+# tests/, and the tools for course repos, as pytest.ini does
+pylint: export PYTHONPATH=$(SRC):tests:$(TOOLS)
 pylint: $(TEST_TOOLS)
 
 node_modules:

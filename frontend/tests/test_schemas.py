@@ -7,16 +7,15 @@ the included files (include_path() of courses/course_config.py), and the schema 
 courses/concept_map.py. The judge does not read the schemas (see tools/schemas/readme.adoc) """
 import ast
 import copy
-import json
 import os
 
 import jsonschema
 import pytest
-from referencing import Registry, Resource
 
 import conftest
 import support
 import vyg
+from check_repo import REGISTRY, SCHEMAS, VALIDATORS
 from courses import concept_map
 from courses.course_config import include_path
 from courses.repo_course import check_course_defaults
@@ -27,27 +26,14 @@ from problems.problem_config import (DIFFICULTIES, ENTRY_FIELDS, IGNORED_FIELDS,
 from repos.student_repo import NAME_PATTERN
 
 ROOT_FOLDER = os.path.dirname(os.path.dirname(conftest.SOURCE_FOLDER))
-SCHEMAS_FOLDER = os.path.join(ROOT_FOLDER, 'tools', 'schemas')
 BACKEND_LANGUAGE = os.path.join(ROOT_FOLDER, 'backend', 'src', 'language.py')
 # Descriptions of the fields that the judge ignores start with these texts: the metadata, which
 # other tools use, and the fields that the judge will use, with their issue
 IGNORED = ('Metadata:', 'Pending (')
 
-def load_schema(name: str) -> dict:
-    """ Return the schema of tools/schemas/ with the name, e.g. problem """
-    with open(os.path.join(SCHEMAS_FOLDER, f'{name}.schema.json'), encoding='utf-8') as file:
-        return json.load(file)
-
-SCHEMAS = { name: load_schema(name) for name in ('problem', 'course', 'concepts', 'catalog') }
 SCHEMA, COURSE_SCHEMA, MAP_SCHEMA = (SCHEMAS[name] for name in ('problem', 'course', 'concepts'))
-# The schemas refer to each other by URLs relative to their $id, which validators resolve from
-# the schemas that they have, without downloading them
-REGISTRY = Registry().with_resources((schema['$id'], Resource.from_contents(schema))
-    for schema in SCHEMAS.values())
-VALIDATOR = jsonschema.Draft202012Validator(SCHEMA)
-COURSE_VALIDATOR = jsonschema.Draft202012Validator(COURSE_SCHEMA, registry=REGISTRY)
-MAP_VALIDATOR = jsonschema.Draft202012Validator(MAP_SCHEMA, registry=REGISTRY)
-CATALOG_VALIDATOR = jsonschema.Draft202012Validator(SCHEMAS['catalog'], registry=REGISTRY)
+VALIDATOR, COURSE_VALIDATOR, MAP_VALIDATOR, CATALOG_VALIDATOR = (VALIDATORS[name]
+    for name in ('problem', 'course', 'concepts', 'catalog'))
 
 def judge_fields(properties: dict) -> set:
     """ Return the names of the properties that are not metadata nor pending """

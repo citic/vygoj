@@ -561,7 +561,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `vyg.Problem` takes under its own, and `tests.default`, which `ProblemConfig` puts under the
     one of its file). The problem page shows the warnings (`Material.get_warnings()`, also the
     ones of its course and sections, `add_catalog_warnings()`) only to the professor who owns the
-    repo. A change of its fields changes `tools/schemas/problem.schema.json` too
+    repo, also about the fields that VygOJ does not have, but for the metadata and the pending
+    ones (`IGNORED_FIELDS`). A change of its fields changes `tools/schemas/problem.schema.json` too
     (`tests/test_schemas.py`).
   - `problem_info.py`: `ProblemInfoController`, the information of a problem for the side panel
     (`GET /problem/<course>/<problem>/info`, an HTML fragment of `templates/problem_info.html`
@@ -946,6 +947,7 @@ make database  # apply the pending migrations to the database (make, release, se
 make backends-check  # compare the limits of the backends with config.py (make, release,
                # server, and service run it first; the reports go to /admin/reports)
 make migration MSG="add the nickname of users"   # write the migration of the changed models
+make check-repo REPO=~/dev/pexercises   # check a course repo with the schemas of tools/schemas/
 make test      # all the tests: PostgreSQL running, and its user may create databases
 make test-quick # only the tests that need no database nor browser, in a few seconds
 make test-browser              # only the tests of the client in a browser (Playwright)
@@ -980,8 +982,9 @@ backend and the engine image (see the root `CLAUDE.md`).
   or language servers: they use their own settings (`VYGOJ_CONFIG`), a temporary database, a data
   folder per test, and the `backend` fixture.
 - pytest, Playwright, jsonschema, and referencing are tools of development: `TEST_DEPS` of the
-  `Makefile`, installed only by the rules of the tests and lint (again after a change of the
-  `Makefile`), never in `DEPS`.
+  `Makefile`, installed only by the rules of the tests, lint, and `check-repo` (again after a change
+  of the `Makefile`), never in `DEPS`. So the modules of `src/` never import `tools/check_repo.py`,
+  which uses them and jsonschema (`tests/test_check_repo.py`).
 
 ## Security
 
