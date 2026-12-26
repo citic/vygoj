@@ -1,8 +1,8 @@
-/* The activity of a user in their page (activity_macros.html): a chart per week in SVG, scaled to
-   the width of the page, with its legend and the table of its numbers. The colors of the parts are
-   told apart by people with color blindness in this order, the one of the columns, in both color
-   schemes. Some have a low contrast with the light background, so the tooltips and the table tell
-   the numbers too */
+/* The activity of a user in their page and in the Profile tab of the page of a student
+   (activity_macros.html): a chart per week in SVG, scaled to the width of the page, with its
+   legend and the table of its numbers. The colors of the parts are told apart by people with color
+   blindness in this order, the one of the columns, in both color schemes. Some have a low contrast
+   with the light background, so the tooltips and the table tell the numbers too */
 .user_activity {
   --visits: light-dark(#257de0, #338ced);
   --runs: light-dark(#f47230, #e76624);

@@ -456,8 +456,8 @@ def get_review_page(section_id, user_id, name):
 
 @app.route(REVIEW_URL)
 def get_section_student(section_id, user_id):
-    """ The professor of a section sees the page of a student, with the assessments of their
-    concepts """
+    """ The professor of a section sees the page of a student, with their grades, the assessments
+    of their concepts, and their profile """
     require_login()
     return SectionStudentController.show(section_id, user_id)
 

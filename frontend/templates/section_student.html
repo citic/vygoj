@@ -1,9 +1,13 @@
+{% import 'activity_macros.html' as activity_macros with context %}
 {% import 'concept_macros.html' as concept_macros with context %}
 {% import 'contents_macros.html' as contents_macros with context %}
+{% import 'record_macros.html' as record_macros with context %}
 {% import 'task_macros.html' as task_macros with context %}
 {% extends 'base.html' %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/courses.css">
+    <link rel="stylesheet" href="/css/course-records.css">
+    <link rel="stylesheet" href="/css/activity.css">
 {%- endblock %}
 
 {#- The concepts of the student, or why there are none. How to assess them shows in the side
@@ -16,28 +20,50 @@
 {%- endif %}
 {%- endmacro %}
 
+{#- Who the student is and how they work, for who sees it (profiles/student_profile.py): their email
+    if it is not their username, which the header tells, their résumé if they share it, their
+    activity in the section, and the other sections that they take or took with the professor #}
+{%- macro profile() %}
+{%- set student, access = it.review.student, it.profile.access %}
+{%- set has_email = student.email and student.email != student.username|lower %}
+{%- if has_email or access.sees_resume() %}
+          <ul class="profile_facts">
+{%-   if has_email %}
+            <li class="email">{{ _('Email') }}: {{ student.email }}</li>
+{%-   endif %}
+{%-   if access.sees_resume() %}
+            <li><a class="button small outline action" href="{{ url_for('get_shared_resume', user_id=student.id, section=it.review.section.id) }}">{{ _('Résumé') }}</a></li>
+{%-   endif %}
+          </ul>
+{%- endif %}
+          <h3>{{ _('Activity in the section') }}</h3>
+{{- activity_macros.user_activity(it.profile.activity, shows_title=false) }}
+{%- if it.profile.other_sections %}
+          <h3>{{ _('Other courses taken with you') }}</h3>
+{{- record_macros.record_table(it.profile.other_sections) }}
+{%- endif %}
+{%- endmacro %}
+
 {%- block main %}
       {#- The page of a student of a section for its professor (section_student.py), in tabs, the one
           of the fragment of the URL (student-tabs.js): the contents of the course as the student
           sees them, whose links open the reviews of the student (contents_macros.html,
           student-exercises.js), the concepts of the concept map of the version of the course of
           the section, with the assessments of the student, which save themselves while the
-          professor changes them (student-concepts.js), and, when the assessment scheme of the
-          section has components of tasks, the grades of their tasks (task_macros.html), which save
-          themselves too (task-grades.js) #}
+          professor changes them (student-concepts.js), when the assessment scheme of the section
+          has components of tasks, the grades of their tasks (task_macros.html), which save
+          themselves too (task-grades.js), and the profile of the student #}
       <main class="student_page">
         {#- The photo of the student, if they have one, so the professor recognizes them, their
-            name, their username and section, with a link to their page with the sections that
-            they take with the professor (user_page.html), and their grade in the section, as
-            the card of the course shows it to them, with the grades and weights of its
-            components, each one by its key (data-component). section-grade.js updates them after
-            each change #}
+            name, their username and section, and their grade in the section, as the card of the
+            course shows it to them, with the grades and weights of its components, each one by
+            its key (data-component). section-grade.js updates them after each change #}
         <header class="student_header">
 {%- if it.review.student.avatar_guid %}
           <img class="avatar" src="{{ avatar_url(it.review.student.avatar_guid, 'large') }}" alt="{{ _('Photo of %(name)s', name=it.title) }}">
 {%- endif %}
           <h2>{{ it.title }}</h2>
-          <p class="student_facts">{{ it.review.student.username }} · {{ it.review.section_name() }} · {{ _('Code of the section') }}: <code>{{ it.review.section_code }}</code> · <a class="user_page_link" href="{{ url_for('get_user_page', user_id=it.review.student.id) }}">{{ _('User page') }}</a></p>
+          <p class="student_facts">{{ it.review.student.username }} · {{ it.review.section_name() }} · {{ _('Code of the section') }}: <code>{{ it.review.section_code }}</code></p>
 {%- set weights %}{% for key, weight in it.grade.weights.items() %}{{ it.grade.names[key] or concept_macros.component_names[key] }} {{ weight }}%{{ ', ' if not loop.last }}{% endfor %}{% endset %}
           <p class="progress" id="section_grade" title="{{ _('Grade in the section, which weighs %(weights)s', weights=weights) }}"><span class="label">{{ _('Grade') }}</span><progress value="{{ it.grade.text or 0 }}" max="100" aria-hidden="true"></progress><data value="{{ it.grade.text }}" data-grade-level="{{ it.grade.level }}">{{ it.grade.text }}%</data></p>
           <dl class="grade_components">
@@ -48,12 +74,13 @@
         </header>
 {%- set student_url = it.review.page_url() %}
         <tab-control class="student_tabs">
-          <div class="tabs" role="tablist" aria-label="{{ _('Assessments of the student') }}">
+          <div class="tabs" role="tablist" aria-label="{{ _('Data of the student') }}">
             <button type="button" id="exercises_tab" role="tab" aria-controls="exercises" aria-selected="true">{{ _('Exercises') }}</button>
             <button type="button" id="concepts_tab" role="tab" aria-controls="concepts" aria-selected="false">{{ _('Concepts') }}</button>
 {%- if it.tasks %}
             <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="false">{{ _('Others') }}</button>
 {%- endif %}
+            <button type="button" id="profile_tab" role="tab" aria-controls="profile" aria-selected="false">{{ _('Profile') }}</button>
           </div>
           <section class="student_exercises" id="exercises" role="tabpanel" aria-labelledby="exercises_tab">
 {{- contents_macros.contents() }}
@@ -66,6 +93,9 @@
 {{- task_macros.task_components(it.tasks, 3, student_url ~ '/task') }}
           </section>
 {%- endif %}
+          <section class="student_profile" id="profile" role="tabpanel" aria-labelledby="profile_tab" hidden>
+{{- profile() }}
+          </section>
         </tab-control>
       </main>
 {%- endblock %}

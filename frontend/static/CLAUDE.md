@@ -115,8 +115,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   extended for a student have an icon before their grade (`markExtension()`, colored by its
   `data-state`) (see "Page of a section" and "Review of a student" in `design/readme.adoc`).
   `student-tabs.js` has the tabs of the page of a student (`section_student.html`): it selects the
-  one of the fragment of the URL (`#exercises`, `#concepts`, `#others`, a concept, or a task) and
-  keeps the one that the professor chooses there. The scripts of the tabs import it, so their tab
+  one of the fragment of the URL (`#exercises`, `#concepts`, `#others`, `#profile`, a concept, or a
+  task) and keeps the one that the professor chooses there. The link to the section opens the same
+  tab, or its students from Profile (`SECTION_TABS`). The scripts of the tabs import it, so their tab
   already shows when they look for the concept or task of the fragment. `student-exercises.js` is
   the Exercises tab, the contents of the course as the student sees them (`ContentsTable`).
   `student-concepts.js` (`EditableConceptTable`, which extends `ConceptTable` of
@@ -227,9 +228,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the dates only for them (#234), with deadlines never before the ones of the section (`data-least`
   of their buttons).
 - `css/site.css`: global layout and variables; `css/<page>.css` for page-specific styles, and
-  `css/course-records.css` for the tables of courses that the résumé and the page of a user share,
-  and `css/activity.css` for the charts of the activity of a user, whose four colors were checked
-  for color blindness in the order of the columns: do not change nor reorder them by eye.
+  `css/course-records.css` for the tables of courses that the résumé, the page of a user, and the
+  Profile tab of the page of a student share, and `css/activity.css` for the charts of the
+  activity of a user, whose four colors were checked for color blindness in the order of the
+  columns: do not change nor reorder them by eye.
   `.page_content`, the area of the page between its header and footer, is the container of the
   width queries of the pages: they use `@container page (width >= 640px)` and `cqw`, not
   `@media` and `vw`, so their layouts follow the room that the side panel leaves them.

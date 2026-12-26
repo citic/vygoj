@@ -10,6 +10,7 @@ from browser.test_resumes import answer_dialogs
 from test_user_activity import add_activity
 from courses.course_section import Enrollment
 from courses.section_invitation import SectionInvitation
+from resumes.resume import Resume
 
 app = conftest.app
 ADD = '.add_students button[type=submit]'
@@ -116,3 +117,33 @@ def test_add_button_and_unsaved_settings(page: Page, professor, course_repo): # 
     answers.append(True)
     page.click(ADD)
     expect(page.locator('.table_report .result')).to_have_text(['Invited'])
+
+def test_profile_of_a_student(page: Page, professor, student, course_repo): # pylint: disable=unused-argument
+    """ The name of a student opens their Profile tab, whose résumé goes back to it, and the link
+    to the section goes back to its students. The other tabs go back to theirs """
+    section_id = support.add_section(app, manual_enroll=True)
+    support.enroll(app, student, section_id)
+    add_activity(student, 3, '2026b00001', visits=2)
+    with app.app_context():
+        Resume.store_sharing(student.id, shared_roles=['professor'])
+        conftest.db.session.commit()
+    log_in(page, professor)
+    open_students(page, section_id)
+    page.locator('.student .fullname a').click()
+    page.wait_for_url(f'**/section/{section_id}/student/{student.id}#profile')
+    expect(page.locator('#profile .activity_chart')).to_be_visible()
+    expect(page.locator('#exercises')).to_be_hidden()
+    page.locator('#profile').get_by_role('link', name='Résumé').click()
+    expect(page.locator('main.resume')).to_be_visible()
+    page.locator('.breadcrumbs a', has_text=student.username).click()
+    expect(page.locator('#profile')).to_be_visible()
+    page.locator('.breadcrumbs a', has_text='2026b00001').click()
+    page.wait_for_url(f'**/section/{section_id}#students')
+    expect(page.locator('#students')).to_be_visible()
+    page.locator('.student .fullname a').click()
+    # The tabs work once their script shows the one of the URL
+    expect(page.locator('#profile')).to_be_visible()
+    page.click('#concepts_tab')
+    expect(page.locator('#concepts')).to_be_visible()
+    page.locator('.breadcrumbs a', has_text='2026b00001').click()
+    page.wait_for_url(f'**/section/{section_id}#concepts')

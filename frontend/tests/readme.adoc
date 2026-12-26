@@ -137,6 +137,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 
 | `test_user_page.py`
 | The page of a user: who opens it and who gets 403, the same answer for an id that no user has, what the professors of a student, the student, and the administrators see in it, the page of a professor, also suspended or without the role anymore, the withdrawn students, its visits in the log, and the links to it.
+| `test_student_profile.py`
+| The Profile tab of the page of a student for the professor of their section: the email of the student, their activity in the section, the other sections with the same professor only, the résumé if it is shared with the professors, and the breadcrumbs of the résumé, also with a forged section. It uses the helpers of `test_user_activity.py`.
+
 | `test_user_activity.py`
 | The activity of the users (#226): the events that count, in their day and section, also in the other section that a student takes at once, the ones that do not, the errors, which stop no request, the table made again from the log, also from one with deleted users or edited by hand, the weeks and the medians, with the weekdays when the weeks start, the geometry, lines, and dates of the charts, and who sees which ones in the page of a user. It uses the helpers of `test_problems.py`, `test_saves.py`, and `test_activity_log.py`.
 
@@ -403,7 +406,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The table of the progress of the students of a section: its grades, averages, and colors, also without attempts, the scroll of the page and the one of a table wider than it, the button that transposes it, the widths of its columns, and its search, which filters the students and the contents, and ends where the table does.
 
 | `browser/test_section_students.py`
-| The Students tab of the page of a section: students added from a dropped file and from pasted cells, the filter, the table sorted by the last activity and by the name, the ones withdrawn after a question, the _Add_ button, and the question before losing the changes of the form of the section. It uses the helpers of `browser/test_resumes.py`.
+| The Students tab of the page of a section: students added from a dropped file and from pasted cells, the filter, the table sorted by the last activity and by the name, the ones withdrawn after a question, the _Add_ button, the question before losing the changes of the form of the section, and the Profile tab that the name of a student opens, with the way back from it and from its résumé. It uses the helpers of `browser/test_resumes.py`.
 
 | `browser/test_signature_sheets.py`
 | The form of the signature sheets in the Students tab: its checks, the sheet that it opens in another tab, read and printed, with its lines, the names that do not fit, and the signatures of each page of paper, the generic one, and the fields that the browser keeps for each section, also when the section has more students.

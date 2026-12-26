@@ -71,11 +71,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the others with 403, the same answer as for an id that no user has. Never show data of a user
     without asking it.
   - `user_page.py`: `UserPageController`, the page.
+  - `student_profile.py`: the Profile tab of the page of a student of a section, with the same data
+    for their professor (`student_profile()`), and the breadcrumbs of the résumé that opens from it
+    (`profile_breadcrumbs()`).
   - `user_activity.py`: the activity of the user in the page (#226): `activities()`, a chart per
     week for each section that the logged user may see, with the median of the section, which the
-    students never see, and one of all VygOJ for the user and administrators. `activity_chart.py` computes the geometry of the charts,
-    which `templates/activity_macros.html` draws in SVG. See "Activity of the users" in
-    `design/readme.adoc`.
+    students never see, and one of all VygOJ for the user and administrators. `activity_chart.py`
+    computes the geometry of the charts, which `templates/activity_macros.html` draws in SVG. See
+    "Activity of the users" in `design/readme.adoc`.
 - `src/user_sessions.py`: `UserSession` (`user_sessions` table), a row per login of a user in a
   browser, whose `session_guid` the cookie keeps: `refresh_session()` of `users.py` ends the
   sessions without a row and the expired ones (`expired()`: `SESSION_IDLE_MINUTES` without

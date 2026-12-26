@@ -2720,7 +2720,7 @@
   }
 
   /* The number of courses of the list, in a small pill */
-  & .count {
+  & [role="tab"] .count {
     min-width: 1.25rem;
     padding: 0 0.375rem;
     border-radius: 999px;
@@ -2818,8 +2818,9 @@
    the right, as the card of the course shows it to them (a bar and its percentage), with the
    grades of its parts below it; one below the other in narrow pages. Then the tabs of the contents
    of the course as the student sees them (.student_exercises), of the assessments of their concepts
-   (.student_concepts), and, when the assessment scheme of the section has components of tasks, of
-   the grades of those tasks (.student_tasks) */
+   (.student_concepts), when the assessment scheme of the section has components of tasks, of the
+   grades of those tasks (.student_tasks), and of who they are and how they work
+   (.student_profile, with the styles of activity.css and course-records.css) */
 .student_page {
   & > tab-control {
     margin-top: 1rem;
@@ -2929,6 +2930,23 @@
     & .student_header > .grade_components {
       justify-content: flex-end;
     }
+  }
+
+  /* As the page of a user. The panel is as wide as the others, since its border is the line of the
+     tabs */
+  & .student_profile > :is(.user_activity, .course_records) {
+    max-width: 60rem;
+  }
+
+  & .profile_facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
   }
 }
 

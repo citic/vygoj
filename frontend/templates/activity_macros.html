@@ -1,5 +1,5 @@
-{#- The activity of a user in their page (user_page.html): the charts of profiles/user_activity.py,
-    drawn in SVG from the geometry of profiles/activity_chart.py, with the styles of
+{#- The activity of a user in their page (user_page.html), and in the Profile tab of the page of a
+    student (section_student.html): the charts of profiles/user_activity.py, drawn in SVG from the geometry of profiles/activity_chart.py, with the styles of
     activity.css. The CSP allows no inline styles, so the parts take their colors from their
     classes. Import it with context, since it has texts #}
 {% import 'macros.html' as macros %}
@@ -63,13 +63,16 @@
 {%-   if last %}<time datetime="{{ last.moment.isoformat() }}" title="{{ last.date }}">{{ last.ago }}</time>{% else %}{{ _('never') }}{% endif %}
 {%- endmacro %}
 
-{#- The activity of the user in a section, or in all VygOJ (UserActivity) #}
-{%- macro user_activity(activity) %}
+{#- The activity of the user in a section, or in all VygOJ (UserActivity), with its title, but in the
+    page of a section, which has it #}
+{%- macro user_activity(activity, shows_title=true) %}
 {%- set record, chart = activity.record, activity.chart %}
 {%- set name = _('Activity per week') %}
           <figure class="user_activity">
             <figcaption>
+{%-   if shows_title %}
               <h4>{% if record %}<span class="title"{{ macros.content_lang(record.course) }}>{{ record.title }}</span>, {{ _('section %(number)s', number=record.number) }}{% else %}{{ _('In all VygOJ') }}{% endif %}</h4>
+{%-   endif %}
               <p class="last_active">{{ _('Last activity:') }} {{ last_active(activity.last) }}</p>
             </figcaption>
 {%-   if activity.is_empty() %}

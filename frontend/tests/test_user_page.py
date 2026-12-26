@@ -134,11 +134,9 @@ def test_log_of_the_page(client, people, log_events):
         ('prof', { 'page_user_id': people['ann'].id })]
 
 def test_links_to_the_page(client, people):
-    """ The preferences, the page of a student in a section, and the form of the administrators link
-    the page of the user """
+    """ The preferences and the form of the administrators link the page of the user """
     ann = people['ann']
-    for viewer, url in (('ann', '/user'), ('root', f'/admin/users/{ann.id}'),
-            ('prof', f'/section/{people["sections"][0]}/student/{ann.id}')):
+    for viewer, url in (('ann', '/user'), ('root', f'/admin/users/{ann.id}')):
         client.login(people[viewer])
         page = client.get(url).text.partition('<main')[2]
         assert re.search(rf'href="?/user/{ann.id}[" >]', page), url

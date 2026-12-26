@@ -5,11 +5,10 @@ design/readme.adoc """
 import flask
 
 from activity_log import log_event
-from courses.course_controller import CourseController
 from courses.course_section import Enrollment
 from profiles.user_access import UserAccess
 from profiles.user_activity import activities
-from resumes.course_records import CourseRecord, courses_taught, newest_first
+from resumes.course_records import courses_taught, section_records
 from resumes.resume_view import course_urls, record_view, taught_views
 
 class UserPageController:
@@ -43,8 +42,7 @@ def section_views(access: UserAccess) -> list:
     taught = { section.id for section in access.shared_sections }
     sections = (Enrollment.sections_of(user.id) if access.sees_everything()
         else access.shared_sections)
-    records = [CourseRecord(section, CourseController.load_course(section.course, section))
-        for section in newest_first(sections)]
+    records = section_records(sections)
     urls = course_urls(records)
     return [(record.section, { **record_view(record),
         'url': flask.url_for('get_section_student', section_id=record.section.id, user_id=user.id)

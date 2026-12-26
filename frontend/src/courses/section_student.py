@@ -12,9 +12,10 @@ the notes for the professor. Its Others tab has the components of tasks of the a
 the section (#229), whose scores and notes for the student the professor types there, and which save
 themselves too (EditableTasks, courses/task_grade.py). The concepts that the course takes from the
 courses that it requires show in the side panel how the student did in them there (#239,
-courses/requisite_assessments.py). The page also shows the grade of the student
-in the section (courses/section_grade.py). See "Assessment of concepts" and "Assessment schemes" in
-design/readme.adoc """
+courses/requisite_assessments.py). Its Profile tab has who the student is and their activity
+(profiles/student_profile.py). The page also shows the grade of the student in the section
+(courses/section_grade.py). See "Assessment of concepts", "Assessment schemes", and "Page of a user"
+in design/readme.adoc """
 import flask
 from flask_babel import get_locale, gettext
 
@@ -33,6 +34,7 @@ from courses.student_review import StudentReview
 from courses.student_tasks import StudentTasks, rubric_view
 from courses.task_grade import TaskGrade, check_task_fields, component_fields, now
 from db import db
+from profiles.student_profile import student_profile
 from users import User
 
 class EditableConcepts(StudentConcepts):
@@ -212,6 +214,7 @@ class SectionStudentController:
             # for the Others tab, or None if it has none with tasks
             'tasks': tasks.table() if tasks.has_tasks() else None,
             'grade': concepts.student_grade(tasks),
+            'profile': student_profile(review.section, review.student),
         })
 
     @staticmethod

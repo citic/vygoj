@@ -56,7 +56,7 @@ def test_contents_as_the_student_sees_them(client, professor, classmates, course
         store_grade(user, 'sum', grade)
     course_page, student_page = pages(client, professor, student, section_id)
     assert re.findall(r'<button [^>]*id="?(\w+)_tab"? [^>]*aria-selected="?(\w+)',
-        student_page.text) == [('exercises', 'true'), ('concepts', 'false')]
+        student_page.text) == [('exercises', 'true'), ('concepts', 'false'), ('profile', 'false')]
     assert rows(student_page) == rows(course_page) == ['1. Introduction',
         '1.1 Sum of two numbers', '1.2 Echo', '1.3 Picture', '1.4 cursors']
     assert deadlines(student_page) == deadlines(course_page)

@@ -37,6 +37,12 @@ def newest_first(sections: list) -> list:
             section.start_date or first_day, section.term, section.id)
     return sorted(sections, key=order, reverse=True)
 
+def section_records(sections: list) -> list:
+    """ Return the sections, the newest first, with their versions of their courses, without grades
+    (CourseRecord) """
+    return [CourseRecord(section, CourseController.load_course(section.course, section))
+        for section in newest_first(sections)]
+
 def courses_taken(user_id: int) -> list:
     """ Return the academic record of the user: the courses where they are enrolled, the newest
     first, with their grade in the ones that ended (CourseRecord) """

@@ -593,6 +593,9 @@ msgstr "Activo"
 msgid "Activity"
 msgstr "Actividad"
 
+msgid "Activity in the section"
+msgstr "Actividad en el grupo"
+
 msgid "Activity log"
 msgstr "Bitácora"
 
@@ -867,9 +870,6 @@ msgstr "Evaluaciones en otros cursos: %(concept)s"
 #, python-format
 msgid "Assessments of %(concept)s"
 msgstr "Evaluaciones de %(concept)s"
-
-msgid "Assessments of the student"
-msgstr "Evaluaciones del estudiante"
 
 msgid "Assistant"
 msgstr "Asistente"
@@ -1299,6 +1299,9 @@ msgstr "Cortar"
 
 msgid "Dark mode"
 msgstr "Modo oscuro"
+
+msgid "Data of the student"
+msgstr "Datos del estudiante"
 
 msgid "Date"
 msgstr "Fecha"
@@ -2755,6 +2758,9 @@ msgstr ""
 "Hay otros cambios sin guardar en esta página, que se perderán. ¿Desea "
 "continuar?"
 
+msgid "Other courses taken with you"
+msgstr "Otros cursos matriculados con usted"
+
 msgid "Other days without lessons, which do not move the dates of the contents:"
 msgstr "Otros días sin lecciones, que no mueven las fechas de los contenidos:"
 
@@ -2912,6 +2918,9 @@ msgstr "Vista docente"
 
 msgid "Professors"
 msgstr "Docentes"
+
+msgid "Profile"
+msgstr "Perfil"
 
 msgid "Programming language"
 msgstr "Lenguaje de programación"
@@ -5155,7 +5164,7 @@ msgid "There is a file named %(file)s already"
 msgstr "Ya hay un archivo llamado %(file)s"
 
 msgid "These assessments do not count in the grade of this course."
-msgstr "Estas evaluaciones no cuentan en la nota de este curso."
+msgstr "Estas evaluaciones no cuentan en la calificación de este curso."
 
 #, python-format
 msgid ""
@@ -5694,7 +5703,7 @@ msgid ""
 " Their grades and solutions are kept, and they get them back if they "
 "enroll in the section again."
 msgstr ""
-"¿Retirar a %(name)s del grupo? Ya no verá el curso. Sus notas y "
+"¿Retirar a %(name)s del grupo? Ya no verá el curso. Sus calificaciones y "
 "soluciones se conservan, y las recupera si se matricula de nuevo en el "
 "grupo."
 
@@ -7052,7 +7061,7 @@ msgstr ""
 #~ "calificaciones del grupo."
 
 #~ msgid "Score of each task"
-#~ msgstr "Nota de cada actividad"
+#~ msgstr "Calificación de cada actividad"
 
 #~ msgid "The tasks of the component have grades: its breakdown cannot change."
 #~ msgstr ""
@@ -7688,4 +7697,7 @@ msgstr ""
 
 #~ msgid "Saved with whom you share your résumé."
 #~ msgstr "Se guardó con quién comparte su currículo."
+
+#~ msgid "Assessments of the student"
+#~ msgstr "Evaluaciones del estudiante"
 

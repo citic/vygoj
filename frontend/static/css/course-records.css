@@ -1,6 +1,6 @@
 /* The tables of the courses that a user took or taught (record_macros.html), in their résumé
-   (resume.css) and in their page (user-page.css), whose rows are lines of labeled values on
-   phones */
+   (resume.css), in their page (user-page.css), and in the page of a student of a section
+   (section_student.html), whose rows are lines of labeled values on phones */
 .course_records {
   width: 100%;
 

@@ -9,6 +9,7 @@ from activity_log import log_event
 from avatars import avatar_url, send_avatar
 from courses.section_assistant import SectionAssistant
 from db import db
+from profiles.student_profile import profile_breadcrumbs
 from profiles.user_access import UserAccess
 from resumes.course_records import assistantships
 from resumes.resume import SHOWN_COLUMNS, Resume, changed_fields, new_guid
@@ -129,17 +130,20 @@ class ResumeController:
     def show_shared(user_id: int):
         """ Show the résumé of the user of the given id to the logged user, if they share it with
         them, with only what they chose, and never their phones nor address. The user sees it as the
-        others do. The public link is not told, so nobody sends it to others """
+        others do. The public link is not told, so nobody sends it to others. The section parameter
+        tells the section of the Profile tab that opened it, where its breadcrumbs go back to """
         access = UserAccess.find(user_id)
         if not access.sees_resume():
             flask.abort(403)
         user, resume = access.user, access.resume
+        name = user.fullname or user.username
+        breadcrumbs = profile_breadcrumbs(access, flask.request.args.get('section', type=int))
         log_event('visit', { 'resume_user_id': user.id })
         return flask.render_template('resume.html', it={
-            'title': user.fullname or user.username,
+            'title': name,
             'user': flask.session['user'],
-            'breadcrumbs': [{ 'href': flask.url_for('get_user_page', user_id=user.id),
-                'text': user.fullname or user.username }],
+            'breadcrumbs': breadcrumbs or [
+                { 'href': flask.url_for('get_user_page', user_id=user.id), 'text': name }],
             'resume': resume_view(user.id, resume.shared_content(), resume.shows_record),
             'photo_url': avatar_url(user.avatar_guid, 'large') if resume.shows_avatar else None,
             'editable': access.is_own,

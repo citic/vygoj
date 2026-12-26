@@ -39,7 +39,7 @@
               <tbody>
 {%-   for student in it.roster.rows %}
                 <tr class="student" data-status="{{ 'pending' if student.pending else 'enrolled' }}">
-                  <th scope="row" class="name" data-value="{{ loop.index }}">{{ macros.avatar(student.avatar_guid) }} <span class="fullname">{% if student.user_id %}<a href="{{ url_for('get_section_student', section_id=it.section.id, user_id=student.user_id) }}">{{ student.name }}</a>{% else %}{{ student.name }}{% endif %}</span></th>
+                  <th scope="row" class="name" data-value="{{ loop.index }}">{{ macros.avatar(student.avatar_guid) }} <span class="fullname">{% if student.user_id %}<a href="{{ url_for('get_section_student', section_id=it.section.id, user_id=student.user_id, _anchor='profile') }}">{{ student.name }}</a>{% else %}{{ student.name }}{% endif %}</span></th>
 {%-     if has_codes %}
                   <td class="student_code">{{ student.student_code }}</td>
 {%-     endif %}

@@ -129,7 +129,8 @@ def test_page_of_a_student_without_tasks(client, professor, student, course_repo
     add_component(section_id, task_count=0, counted=None, weight=0)
     client.login(professor)
     page = client.get(f'/section/{section_id}/student/{student.id}').text
-    assert re.findall(r'<button [^>]*id="?(\w+)_tab', page) == ['exercises', 'concepts']
+    assert re.findall(r'<button [^>]*id="?(\w+)_tab', page) == ['exercises', 'concepts',
+        'profile']
     assert 'task-grades.js' not in page
 
 def test_saves_of_task_grades(client, tasks_page, student, log_events):
