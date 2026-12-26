@@ -210,6 +210,25 @@ msgid "%(file)s: ignored the field %(field)s, which the course sets"
 msgstr "%(file)s: se ignoró el campo %(field)s, que lo define el curso"
 
 #, python-format
+msgid ""
+"%(file)s: ignored the fields %(fields)s of its test cases, which VygOJ "
+"does not have: check their spelling, in lowercase with underscores, e.g. "
+"min_threads"
+msgstr ""
+"%(file)s: se ignoraron los campos %(fields)s de sus casos de prueba, que "
+"VygOJ no tiene: revise que estén bien escritos, en minúsculas y con "
+"guiones bajos, p. ej. min_threads"
+
+#, python-format
+msgid ""
+"%(file)s: ignored the fields %(fields)s, which VygOJ does not have: check"
+" their spelling, in lowercase with underscores, e.g. max_duration"
+msgstr ""
+"%(file)s: se ignoraron los campos %(fields)s, que VygOJ no tiene: revise "
+"que estén bien escritos, en minúsculas y con guiones bajos, p. ej. "
+"max_duration"
+
+#, python-format
 msgid "%(file)s: ignored the languages %(languages)s, which VygOJ does not have"
 msgstr "%(file)s: se ignoraron los lenguajes %(languages)s, que VygOJ no tiene"
 

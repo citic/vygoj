@@ -21,8 +21,9 @@ from courses import concept_map
 from courses.course_config import include_path
 from courses.repo_course import check_course_defaults
 from problems.integer_ranges import MAX_LENGTH, IntegerRanges
-from problems.problem_config import (DIFFICULTIES, ENTRY_FIELDS, MAX_DESCRIPTION_LENGTH,
-    MAX_INFO_ITEMS, MAX_INFO_TEXT_LENGTH, MAX_WEIGHT, PROBLEM_FIELDS, TEST_FIELDS)
+from problems.problem_config import (DIFFICULTIES, ENTRY_FIELDS, IGNORED_FIELDS,
+    MAX_DESCRIPTION_LENGTH, MAX_INFO_ITEMS, MAX_INFO_TEXT_LENGTH, MAX_WEIGHT, PROBLEM_FIELDS,
+    TEST_FIELDS)
 from repos.student_repo import NAME_PATTERN
 
 ROOT_FOLDER = os.path.dirname(os.path.dirname(conftest.SOURCE_FOLDER))
@@ -105,13 +106,15 @@ def test_references(name):
 
 def test_problem_fields():
     """ The schema has the fields of a problem that the judge checks, and no other besides the
-    metadata and the pending fields """
-    assert judge_fields(SCHEMA['properties']) == set(PROBLEM_FIELDS) | {'tests'}
+    metadata and the pending fields, which the judge ignores without a warning """
+    fields = judge_fields(SCHEMA['properties'])
+    assert fields == set(PROBLEM_FIELDS) | {'tests'}
+    assert set(SCHEMA['properties']) - fields == set(IGNORED_FIELDS)
 
 def test_test_fields():
-    """ The schema has the fields of a test case that the judge checks, and no other besides the
-    metadata """
-    assert judge_fields(SCHEMA['$defs']['test']['properties']) == set(TEST_FIELDS)
+    """ The schema has the fields of a test case that the judge checks, and no other: the judge
+    warns about them """
+    assert set(SCHEMA['$defs']['test']['properties']) == set(TEST_FIELDS)
 
 def test_choices():
     """ The judge accepts every option of the fields that have a few, and the schema has them all:

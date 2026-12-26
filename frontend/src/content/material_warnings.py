@@ -257,6 +257,8 @@ WARNING_TEXTS = {
     'unknown_field_attribute': lazy_gettext('The question %(question)s: ignored '
         '%(name)s=%(value)s of a field: write the texts that have commas or = between quotes, '
         'e.g. text:["x=1"]'),
+    'unknown_fields': lazy_gettext('%(file)s: ignored the fields %(fields)s, which VygOJ does not '
+        'have: check their spelling, in lowercase with underscores, e.g. max_duration'),
     'unknown_languages': lazy_gettext('%(file)s: ignored the languages %(languages)s, which VygOJ '
         'does not have'),
     'unknown_page_format': lazy_gettext('%(file)s is not AsciiDoc (.adoc), Markdown (.md), nor '
@@ -272,6 +274,9 @@ WARNING_TEXTS = {
         'file of the repository, e.g. progra1'),
     'unknown_test': lazy_gettext('%(file)s: ignored %(test)s of tests: no input file of the tests '
         'folder has its numbers'),
+    'unknown_test_fields': lazy_gettext('%(file)s: ignored the fields %(fields)s of its test '
+        'cases, which VygOJ does not have: check their spelling, in lowercase with underscores, '
+        'e.g. min_threads'),
     'unknown_text_locale': lazy_gettext('The concept map: ignored the texts in %(language)s, the '
         'first one in %(place)s: the languages of the texts must be locales of the course '
         '(%(locales)s)'),

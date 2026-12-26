@@ -1,11 +1,11 @@
 """ Configuration file of a problem folder: an object with fields of vyg.Problem, e.g.
 {"title": "Dining philosophers", "max_duration": 2.0, "tools": "helgrind lint"}. The fields of
 PROBLEM_FIELDS are checked, and a wrong value is skipped with a warning, without the other fields.
-Fields that set what the problem is in its course (FIXED_FIELDS) are skipped with a warning, and
-other fields are ignored: they are data of other tools, e.g. notes or copies. The information of
-the problem (authors, concepts, creation_date, recommended_time, average_time, and the difficulty
-and description of its test cases) is checked as the fields of the judge, for its information
-panel.
+Fields that set what the problem is in its course (FIXED_FIELDS) are skipped with a warning, and so
+are the ones that VygOJ does not have, e.g. a typo. The ones of IGNORED_FIELDS are ignored without
+it: they are data of other tools, e.g. notes or copies. The information of the problem (authors,
+concepts, creation_date, recommended_time, average_time, and the difficulty and description of its
+test cases) is checked as the fields of the judge, for its information panel.
 
 tests may be a list of complete test cases, or an object that sets fields of the test cases of the
 files of the tests folder: 'default' for all of them, and the numbers of test cases as integer
@@ -17,8 +17,8 @@ may set some of these fields for the problems inside them (vyg.INHERITED_FIELDS,
 vyg.INHERITED_TEST_FIELDS in tests.default), which check_defaults() checks the same way.
 
 tools/schemas/problem.schema.json specifies these fields and the metadata for editors and
-validators of course repos: a change of PROBLEM_FIELDS or TEST_FIELDS changes it too
-(tests/test_schemas.py) """
+validators of course repos: a change of PROBLEM_FIELDS, TEST_FIELDS, or IGNORED_FIELDS changes it
+too (tests/test_schemas.py) """
 
 import datetime
 import re
@@ -300,6 +300,12 @@ MAX_TIME = 1000
 # Fields that the course sets: the folder of a problem cannot change its name, place, type, or dates
 FIXED_FIELDS = ('type', 'folder', 'name', 'contents', *DATE_FIELDS)
 
+# Fields of the configuration file of a problem that the judge ignores without a warning: the
+# metadata for its authors and for other tools, and the fields that the judge will use, whose issues
+# are in tools/schemas/problem.schema.json. Move a field to PROBLEM_FIELDS when the judge uses it
+IGNORED_FIELDS = ('hackerrank_id', 'copies', 'notes', 'future', 'todo',
+    'initial', 'courses', 'exposed')
+
 # Key of tests with the fields of all the test cases of the files of the tests folder
 DEFAULT_TEST = 'default'
 
@@ -403,12 +409,16 @@ class ProblemConfig(ConfigFile):
         # Languages that the problem supports, which the problem loader combines with the ones of
         # the course, or empty if the file has none
         self.languages = []
+        # Names of the fields of test cases that VygOJ does not have, each one once, in the order of
+        # the file: the keys of a dictionary, as a set does not keep the order
+        self.unknown_test_fields = {}
 
     def interpret(self, data: dict) -> dict:
         """ Return the valid fields of the problem in the object of the file, to merge them into
         the problem. The settings of the test cases of files go to test_settings, and the languages
         to languages """
         fields = {}
+        unknown = []
         for field, value in data.items():
             if field in FIXED_FIELDS:
                 self.warn('fixed_field', field=field)
@@ -421,7 +431,19 @@ class ProblemConfig(ConfigFile):
                     self.languages = self.known_languages(checked)
                 elif checked is not None:
                     fields[field] = checked
+            elif field not in IGNORED_FIELDS:
+                unknown.append(field)
+        self.warn_unknown_fields('unknown_fields', unknown)
+        self.warn_unknown_fields('unknown_test_fields', list(self.unknown_test_fields))
         return fields
+
+    def warn_unknown_fields(self, code: str, names: list):
+        """ Keep a warning of the code with the names of the fields that VygOJ does not have, if
+        any: one for all of them, up to MAX_INFO_ITEMS, so a file with thousands of them does not
+        fill the page of the professor """
+        if names:
+            shown = [name[:MAX_INFO_TEXT_LENGTH] for name in names[:MAX_INFO_ITEMS]]
+            self.warn(code, fields=', '.join(shown + ['...'] * (len(names) > MAX_INFO_ITEMS)))
 
     def known_languages(self, names: list) -> list:
         """ Return the names that are languages of VygOJ, with a warning for the others, e.g. a
@@ -482,6 +504,8 @@ class ProblemConfig(ConfigFile):
                 value = self.check(TEST_FIELDS[field], value, test=number, field=field)
                 if value is not None:
                     checked[field] = value
+            else:
+                self.unknown_test_fields[field] = True
         return checked
 
     def test_fields(self, number: str) -> dict:

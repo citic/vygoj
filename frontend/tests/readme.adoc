@@ -227,6 +227,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_course_includes.py`
 | Courses in files of their own that the catalog includes (#222): JSON and YAML, paths relative to the root of the repo, the includes that cannot be used and their errors, the limits of the files, and the pages of an included course; and the concept maps in files of their own (#227), which leave their course without a map, with a warning, when they cannot be used, and count in the same limits. The errors that a pull reports are in `test_repos.py`.
 
+| `test_problem_config.py`
+| The configuration file of a problem: the values that are not valid, skipped with a warning without the others, the fields that VygOJ does not have, which one warning names (#46), but for the metadata, the information of the problem, and the fields of the test cases of students.
+
 | `test_problem_defaults.py`
 | The fields that a course and its sections set in the catalog for the problems inside them (#220): their precedence, lists replaced whole, the default test case merged field by field, invalid values skipped with warnings for the professor only, inherited values of the test cases of students adjusted without warnings, the problem that the backend receives, the points of the course page, and the weights of the problems and pages, the invalid ones skipped with a warning. It uses the helpers of `test_problems.py` and `test_courses.py`.
 
