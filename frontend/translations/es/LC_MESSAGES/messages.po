@@ -2657,6 +2657,13 @@ msgstr "Línea"
 msgid "Lists of courses"
 msgstr "Listas de cursos"
 
+msgid "Load of the judge in the last hour"
+msgstr "Carga del juez en la última hora"
+
+#, python-format
+msgid "Load of the judge in the last hour, now %(load)s"
+msgstr "Carga del juez en la última hora, ahora %(load)s"
+
 #, python-format
 msgid ""
 "Loaded your latest version, of %(time)s. Undo brings back the code that "
@@ -2892,6 +2899,10 @@ msgstr "Ningún usuario activo tiene este nombre de usuario o correo."
 
 msgid "No activity yet."
 msgstr "Aún no hay actividad."
+
+#, python-format
+msgid "No answer from %(down)s of %(count)s backends"
+msgstr "Sin respuesta de %(down)s de %(count)s backends"
 
 msgid "No changes to save"
 msgstr "No hay cambios que guardar"

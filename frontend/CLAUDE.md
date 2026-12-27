@@ -944,14 +944,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   `design/readme.adoc`).
 - `src/backends.py`: `Backends`, the requests to the backends of `BACKENDS`: the runs, and their
   status, asked at the same time (`ask_all()`). The fields of a status are untrusted: read them with
-  `status_text()` and `status_count()`.
+  `status_text()`, `status_count()`, and `status_number()`.
 - `src/backend_samples.py`: `BackendSample` (`backend_samples` table), the status of every backend
   each minute. Read the last sample instead of asking the backends: `summary()`, the status of the
   judge for the pages (`/status`, never with the addresses of the backends), `capacity()`, the sum
   of the `slots`, and `run_order()`, the random order in which a run tries them (a backend with all
   its slots taken answers 503, and the run goes to the next one, as when it cannot reach one; the
-  ones that are down go last). `latest()` uses a connection of its own: never read it with
-  `db.session` in a run, which would keep the connection while it waits for its backend.
+  ones that are down go last). `load_summary()` is the load of the last hour that the footer shows
+  to logged users (`static/js/load-chart.js`): the load of a backend is the largest of its slots
+  taken and the use of its processors (`load()`). Read the samples with `read_connection()` of
+  `src/db.py`.
 - `src/backend_sampler.py`: `BackendSampler`, the thread that takes the samples, started by the
   first request of each worker; a lock of PostgreSQL lets only one of them take each sample. A run
   that could not reach a backend calls `report_down()`. The tests remove it (`conftest.py`) and
@@ -983,7 +985,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   check before a query with an id of a URL: an id out of the range of the column fails the
   query. `commit_unique()` commits a row that another request may have stored meanwhile, and
   tells whether it did. `execute_apart()` runs a statement in a transaction of its own, so measures stored in the
-  middle of a request (the sizes of repos) never commit its half-done changes.
+  middle of a request (the sizes of repos) never commit its half-done changes. `read_connection()`
+  gives a connection to read out of the models: the one that the session of the request has, or
+  one returned at once. A request that takes a second connection while it keeps the first one may
+  leave the pool empty, with every thread waiting for the others: do it only to write apart, and
+  keep `MAX_CONNECTIONS` over `THREADS` of the `Makefile` by 2.
 - `migrations/`: the migrations of the database (Alembic through Flask-Migrate, registered in
   `main.py`): `versions/` has a script per change of the schema, applied in order by
   `make database`; `env.py` runs them in one transaction with an advisory lock (see "Migrations"

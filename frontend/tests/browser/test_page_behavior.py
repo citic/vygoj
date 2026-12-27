@@ -75,6 +75,34 @@ def test_status_of_the_judge(page: Page, student, backend, monkeypatch):
     expect(row.locator('.version')).to_have_text('2 versions')
     expect(row.locator('.state')).to_be_empty()
 
+def test_load_of_the_judge(page: Page, student, backend, monkeypatch):
+    """ The footer of the logged users has the load of the last hour, a column per minute as high as
+    the load, over a background almost black. While a backend is down it blinks, but not under the
+    pointer """
+    monkeypatch.setitem(app.config, 'BACKENDS', ['http://backend1.invalid:9090',
+        'http://backend2.invalid:9090'])
+    page.goto('/user')
+    expect(page.locator('#load_chart')).to_have_count(0)
+    log_in(page, student)
+    chart = page.locator('#load_chart')
+    title = chart.locator('title')
+    expect(title).to_have_text('Load of the judge in the last hour, now 0%')
+    expect(chart.locator('path')).to_have_attribute('d', '')
+    assert chart.bounding_box()['width'] == 60
+    assert chart.evaluate('image => getComputedStyle(image).animationName') == 'none'
+    backend.busy = { 'http://backend1.invalid:9090' }
+    backend.down = { 'http://backend2.invalid:9090' }
+    with app.app_context():
+        BackendSample.take(0)
+    page.reload()
+    # Both samples are of the last minute, whose value is the average of the three answers
+    expect(title).to_have_text('Load of the judge in the last hour, now 33%. '
+        'No answer from 1 of 2 backends')
+    expect(chart.locator('path')).to_have_attribute('d', 'M59,20v-7h1v7z')
+    assert chart.evaluate('image => getComputedStyle(image).animationName') == 'blink'
+    chart.hover()
+    assert chart.evaluate('image => getComputedStyle(image).animationName') == 'none'
+
 def test_ending_another_session(page: Page, browser, browser_context_args, student):
     """ The preferences list the sessions of the user, with their times in the time of the
     browser, and end another one after asking, which goes to the login at its next request """

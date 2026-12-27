@@ -4,6 +4,7 @@ get a container with fake commands, or a fake client of Docker, which answer wha
 would """
 # Unit tests check the private steps of the classes, which submissions reach only through containers
 # pylint: disable=protected-access
+import collections
 import concurrent.futures
 import contextlib
 import json
@@ -19,6 +20,7 @@ import vyg
 
 import cpu_meter
 import gunicorn_conf
+import machine_load
 import main
 import run_log
 import run_slots
@@ -672,6 +674,25 @@ def test_parse_body(body:bytes, valid:bool):
     """ The body of a /run request is a JSON object with problem and solution objects. The context
     is checked by parse_context() """
     assert bool(main.parse_body(body)) == valid
+
+# Times of the processors as psutil tells them in Linux: user includes guest, and nice guest_nice
+LinuxTimes = collections.namedtuple('LinuxTimes', ('user', 'nice', 'system', 'idle', 'iowait',
+    'irq', 'softirq', 'steal', 'guest', 'guest_nice'))
+
+def test_machine_load_in_linux(monkeypatch):
+    """ The time of the virtual machines is counted once, and the one waiting for a disk is idle """
+    monkeypatch.setattr(machine_load.psutil, 'cpu_times',
+        lambda: LinuxTimes(100, 20, 30, 700, 100, 5, 5, 40, 60, 10))
+    load = machine_load.machine_load()
+    assert (load['cpu_busy'], load['cpu_total']) == (200, 1000)
+
+@pytest.mark.parametrize('error', [PermissionError('/proc/stat'), RuntimeError('no MemTotal')])
+def test_machine_load_that_cannot_be_read(monkeypatch, caplog, error:Exception):
+    """ A system that does not tell its load is logged, and the status lacks it """
+    monkeypatch.setattr(machine_load.psutil, 'virtual_memory',
+        unittest.mock.Mock(side_effect=error))
+    assert not machine_load.machine_load()
+    assert 'could not be read' in caplog.text
 
 def test_slots_of_runs(monkeypatch):
     """ Each run takes a slot of its own, also in other threads, until every slot is taken; a slot

@@ -139,7 +139,8 @@ class FakeBackend:
     backend has the given slots, the ones in busy have them all taken: they answer every run with
     503, and the ones in down refuse the connections of runs and status requests. Their status
     reports the limits of the runs of config.py of the frontend, with the changes in limits, e.g.
-    { 'MAX_PROBLEM_SIZE': 1024 }, where None removes a limit """
+    { 'MAX_PROBLEM_SIZE': 1024 }, where None removes a limit, and the load of its computer, if the
+    test gives it, e.g. { 'cpu_busy': 50, 'cpu_total': 100 } """
 
     def __init__(self):
         self.submissions = []
@@ -149,6 +150,7 @@ class FakeBackend:
         self.busy = set()
         self.down = set()
         self.limits = {}
+        self.load = {}
 
     def post(self, uri: str, data: bytes = None, headers: dict = None, timeout=None,
             stream: bool = False):
@@ -176,7 +178,7 @@ class FakeBackend:
             for setting, limit in BACKEND_LIMITS.items() }
         limits.update(self.limits)
         return fake_response(200, json.dumps({ 'status': 'online', 'version': 'test',
-            'commit': 'test', 'jobs': self.slots if busy else 0, 'slots': self.slots,
+            'commit': 'test', 'jobs': self.slots if busy else 0, 'slots': self.slots, **self.load,
             'limits': { name: value for name, value in limits.items() if value is not None } }))
 
 def refused_connection(uri: str) -> requests.ConnectionError:

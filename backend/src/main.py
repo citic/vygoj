@@ -8,6 +8,7 @@ import vyg
 
 from errors import InvalidSubmission
 from execution import Execution
+from machine_load import machine_load
 from run_log import log_run, log_submission, parse_context
 from run_slots import RunSlots
 from settings import config
@@ -23,15 +24,16 @@ class Backend:
     @staticmethod
     def status():
         """ Return a dictionary with the status and statistics of the backend: the runs that it
-        judges now in all its workers (jobs), how many it judges at the same time (slots), and
-        the limits of the runs of its config.py (limits), which the frontend compares with its
-        own """
+        judges now in all its workers (jobs), how many it judges at the same time (slots), the
+        processors and memory that its computer uses (machine_load()), and the limits of the runs
+        of its config.py (limits), which the frontend compares with its own """
         return {
             'status': 'online',
             'version': Backend.VERSION,
             'commit': Backend.COMMIT,
             'jobs': RunSlots.taken(),
             'slots': RunSlots.count,
+            **machine_load(),
             'limits': {name: config[name] for name in LIMITS},
         }
 

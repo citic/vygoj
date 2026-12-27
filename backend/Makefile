@@ -2,7 +2,9 @@ include ../common/Makefile
 
 LAYER=backend# Name of the layer in its release tags, e.g. backend-v0.1.0
 
-DEPS+=docker~=7.0# Python dependencies for pip install, each one with its major version
+# Python dependencies for pip install, each one with its major version. psutil measures the CPU and
+# the memory of the computer, for the status of the backend
+DEPS+=docker~=7.0 psutil~=7.0
 PORT=9090# Port where the backend will listen for connections
 RUNS=8# Solutions that the backend runs at the same time, in all its workers (src/run_slots.py)
 WORKERS=2# Number of gunicorn workers

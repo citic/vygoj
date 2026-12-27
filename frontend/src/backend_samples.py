@@ -9,10 +9,11 @@ import datetime
 import random
 
 from flask import current_app as app
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import OperationalError
 
-from backends import MAX_VERSION_LENGTH, Backends, status_count, status_text
-from db import db, execute_apart
+from backends import MAX_VERSION_LENGTH, Backends, status_count, status_number, status_text
+from db import db, execute_apart, read_connection
 
 # Seconds between samples, and while a backend does not answer, to notice soon that it is back
 SAMPLE_INTERVAL = 60
@@ -20,6 +21,11 @@ DOWN_SAMPLE_INTERVAL = 10
 # Seconds that a sample is valid: the ones until the next one, which takes 10 when a backend accepts
 # the connection and does not answer, and some more for a busy server
 SAMPLE_VALIDITY = 90
+# Minutes of the load of the judge that the footer of the pages shows, a column of pixels each one
+LOAD_MINUTES = 60
+# The use of the processors is computed from the last sample that has their time, if it is not older
+# than this, e.g. when the backend was down since then
+CPU_WINDOW = datetime.timedelta(minutes=10)
 # How long the samples are kept
 SAMPLES_KEPT = datetime.timedelta(days=30)
 # Key of the lock of PostgreSQL that the process that takes a sample holds, so only one does it at a
@@ -44,6 +50,15 @@ class BackendSample(db.Model):
     # Runs that it judged at that moment, and how many it judges at the same time
     jobs = db.Column(db.Integer, nullable=False)
     slots = db.Column(db.Integer, nullable=False)
+    # Seconds that the processors of its computer had worked, and all their seconds, since it
+    # started, and the percentage of them that they worked since the sample before. They are None
+    # if it did not tell them, or there was no sample before
+    cpu_busy = db.Column(db.Float)
+    cpu_total = db.Column(db.Float)
+    cpu = db.Column(db.Float)
+    # Bytes of memory used in its computer, and the ones that it has, or None as above
+    memory_used = db.Column(db.BigInteger)
+    memory_total = db.Column(db.BigInteger)
 
     @staticmethod
     def uris() -> list:
@@ -71,9 +86,8 @@ class BackendSample(db.Model):
     @staticmethod
     def latest() -> list:
         """ Return the rows of the last sample (read_last()), or an empty list if there is no valid
-        one. It uses a connection of its own, returned at once: a run reads the sample before it
-        waits for its backend, and the session would keep its connection meanwhile """
-        with db.engine.connect() as connection:
+        one """
+        with read_connection() as connection:
             return BackendSample.read_last(connection, SAMPLE_VALIDITY)
 
     @staticmethod
@@ -121,9 +135,12 @@ class BackendSample(db.Model):
         """ Ask every backend for its status, store the sample, and delete the old ones """
         now = datetime.datetime.now(datetime.timezone.utc)
         uris = BackendSample.uris()
-        connection.execute(db.insert(BackendSample), [
-            { 'taken': now, 'uri': uri, **BackendSample.values(status) }
-            for uri, status in zip(uris, Backends.ask_all(uris))])
+        rows = [{ 'taken': now, 'uri': uri, **BackendSample.values(status) }
+            for uri, status in zip(uris, Backends.ask_all(uris))]
+        times = BackendSample.last_cpu_times(connection, now)
+        for row in rows:
+            row['cpu'] = cpu_usage(times.get(row['uri']), (row['cpu_busy'], row['cpu_total']))
+        connection.execute(db.insert(BackendSample), rows)
         connection.execute(db.delete(BackendSample).where(
             BackendSample.taken < now - SAMPLES_KEPT))
 
@@ -133,9 +150,24 @@ class BackendSample(db.Model):
         answer """
         if not status or status.get('status') != 'online':
             status = None
+        memory = [status_number(status, field) for field in ('memory_used', 'memory_total')]
         return { 'online': status is not None,
             **{ field: status_text(status, field) for field in ('version', 'commit') },
-            **{ field: status_count(status, field) for field in ('jobs', 'slots') } }
+            **{ field: status_count(status, field) for field in ('jobs', 'slots') },
+            **{ field: status_number(status, field) for field in ('cpu_busy', 'cpu_total') },
+            'cpu': None, 'memory_used': None if None in memory else int(memory[0]),
+            'memory_total': None if None in memory else int(memory[1]) }
+
+    @staticmethod
+    def last_cpu_times(connection, now: datetime.datetime) -> dict:
+        """ Return the last times of the processors of each backend, as {uri: (cpu_busy,
+        cpu_total)}, from the samples of the last CPU_WINDOW """
+        rows = connection.execute(db.select(BackendSample.uri, BackendSample.cpu_busy,
+            BackendSample.cpu_total).ext(distinct_on(BackendSample.uri))
+            .where(BackendSample.taken > now - CPU_WINDOW, BackendSample.taken <= now,
+                BackendSample.cpu_busy.is_not(None), BackendSample.cpu_total.is_not(None))
+            .order_by(BackendSample.uri, BackendSample.taken.desc()))
+        return { row.uri: (row.cpu_busy, row.cpu_total) for row in rows }
 
     @staticmethod
     def seconds_to_next() -> float:
@@ -180,7 +212,8 @@ class BackendSample(db.Model):
         """ Return the status of the judge for the pages, without the addresses of its backends:
         online if at least one of them answered in the last sample, with the runs that they judge
         (jobs) and may judge at the same time (slots) together, and their version and commit if all
-        of them have the same ones, or else how many different ones they have (version_count) """
+        of them have the same ones, or else how many different ones they have (version_count).
+        next_sample has the seconds until the next sample, when the pages ask again """
         rows = [row for row in BackendSample.current() if row.online]
         if not rows:
             return { 'status': 'offline', 'error': 'backend not available' }
@@ -188,4 +221,49 @@ class BackendSample(db.Model):
         version, commit = next(iter(versions)) if len(versions) == 1 else ('', '')
         return { 'status': 'online', 'version': version, 'commit': commit,
             'version_count': len(versions), 'jobs': sum(row.jobs for row in rows),
-            'slots': sum(row.slots for row in rows) }
+            'slots': sum(row.slots for row in rows),
+            'next_sample': max(round(BackendSample.seconds_to_next()), 0) }
+
+    @staticmethod
+    def load():
+        """ Return the SQL expression of the load of a backend, a percentage: the largest of its
+        slots taken and the use of its processors. Each one alone misses some runs: the short ones
+        end between two samples, but they use the processors, and the ones that sleep do not use
+        them, but they keep their slots. It is null without both """
+        slots = 100.0 * BackendSample.jobs / db.func.nullif(BackendSample.slots, 0)
+        return db.func.greatest(slots, BackendSample.cpu)
+
+    @staticmethod
+    def load_summary() -> dict:
+        """ Return the load of the judge in the last hour for the footer of the pages: the values of
+        each minute, from the oldest one, the average of the backends that answered, as a
+        percentage, or None if none did, and how many of the backends (count) are down now """
+        now = datetime.datetime.now(datetime.timezone.utc)
+        ago = db.cast(db.func.floor(db.extract('epoch', db.literal(now) - BackendSample.taken)
+            / 60), db.Integer)
+        with read_connection() as connection:
+            rows = connection.execute(db.select(ago, db.func.avg(BackendSample.load()))
+                .where(BackendSample.online, BackendSample.uri.in_(BackendSample.uris()),
+                    BackendSample.taken <= now,
+                    BackendSample.taken > now - datetime.timedelta(minutes=LOAD_MINUTES))
+                .group_by(ago))
+            loads = dict(rows.all())
+        last = BackendSample.latest()
+        return { 'values': minute_values(loads), 'down': sum(not row.online for row in last),
+            'count': len(last) }
+
+def cpu_usage(before: tuple | None, now: tuple) -> float | None:
+    """ Return the percentage of the time that the processors of a backend worked between two
+    samples, from the (cpu_busy, cpu_total) of each one, or None if one of them lacks them, or the
+    computer started again between them """
+    if before is None or None in now or now[1] <= before[1]:
+        return None
+    return round(min(max(100 * (now[0] - before[0]) / (now[1] - before[1]), 0), 100), 1)
+
+def minute_values(loads: dict) -> list:
+    """ Return the loads, {minutes ago: percentage}, as a list of the last LOAD_MINUTES minutes,
+    from the oldest one, with None in the ones without samples. A minute between two samples has
+    none when they are a bit more than a minute apart: it takes the load of the one before """
+    values = [loads.get(ago) for ago in range(LOAD_MINUTES - 1, -1, -1)]
+    return [None if value is None else min(round(value), 100) for value in (
+        values[i - 1] if value is None and i > 0 else value for i, value in enumerate(values))]

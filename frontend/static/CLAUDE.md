@@ -8,6 +8,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 
 - `js/vyg.js`: client copy of the shared model (see "Shared model" in the root `CLAUDE.md`).
 - `js/site.js`: behavior common to all pages (loaded from `base.html`).
+- `js/load-chart.js` (`LoadChart`): imported by `site.js`, it draws the load of the judge in the
+  last hour in the footer of the pages of logged users, a column of pixels per minute, from the
+  `load` of `/status` (see "Chart of the load" in `design/readme.adoc`).
 - `js/storage-owner.js`: deletes the `localStorage` of another user (its `owner` key is not the
   `data-storage-owner` of `<html>`), before any other script reads it: a classic script in the
   head of the pages of logged users, so it runs before their modules (see "Data in the browser"

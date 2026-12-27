@@ -10,14 +10,18 @@
 
 import _ from './i18n.js';
 import SidePanel from './components/side-panel.js';
+import LoadChart from './load-chart.js';
 import { setupMaterialDates } from './material-dates.js';
 import './session-activity.js';
 import './fieldset-toggles.js';
 
-// Milliseconds between status checks while connected, and while disconnected. Disconnected pages
-// check more often, so they notice soon that the connection is back
-const STATUS_INTERVAL_ONLINE = 60000;
+// Milliseconds between status checks while disconnected, so the pages notice soon that the
+// connection is back. While connected, they check after the next sample of the backends, which the
+// status tells, but not before the least interval, and each page in a moment of its own of the
+// spread, so a full laboratory does not ask at once
 const STATUS_INTERVAL_OFFLINE = 10000;
+const STATUS_LEAST_INTERVAL = 20000;
+const STATUS_SPREAD = 10000;
 // Milliseconds to wait for the status before considering the server unreachable
 const STATUS_TIMEOUT = 10000;
 // Event dispatched on window when the connection to the judge is lost or restored. Its detail is
@@ -50,6 +54,10 @@ class BackendStatus {
     // The submissions that the backends run, and how many they may run at the same time
     this.jobs = 0;
     this.slots = 0;
+    // The seconds until the next sample of the backends, and the load of the last hour, only for
+    // logged users (LoadChart)
+    this.next_sample = 0;
+    this.load = null;
     // workers?: Queue[];
   }
 }
@@ -199,6 +207,9 @@ class Site {
     this.statusTimer = 0; // number
     // Number of the last status check, which is the only one that shows its answer
     this.statusCheck = 0; // number
+    // The load of the judge in the footer, only in the pages of logged users
+    const loadImage = document.getElementById('load_chart');
+    this.loadChart = loadImage && new LoadChart(loadImage); // LoadChart | null
     // Error checking
     if (!this.backendOfflineElement || !this.backendOnlineElement) {
       throw new Error('Could not find backend status elements');
@@ -259,14 +270,25 @@ class Site {
     } else {
       this.updateBackendStatus(json);
     }
-    const interval = this.online ? STATUS_INTERVAL_ONLINE : STATUS_INTERVAL_OFFLINE;
-    this.statusTimer = window.setTimeout(() => this.checkBackendStatus(), interval);
+    this.statusTimer = window.setTimeout(() => this.checkBackendStatus(), this.statusInterval());
+  }
+
+  // Return the milliseconds until the next check of the status
+  statusInterval() {
+    if (!this.online) {
+      return STATUS_INTERVAL_OFFLINE;
+    }
+    const nextSample = (this.backendStatus.next_sample ?? 0) * 1000;
+    return Math.max(nextSample, STATUS_LEAST_INTERVAL) + Math.random() * STATUS_SPREAD;
   }
 
   // Called when the backend status arrived to update the UI
   updateBackendStatus(json) {
     this.backendStatus = json;
     this.showBackendVersion();
+    if (this.loadChart && json?.load) {
+      this.loadChart.show(json.load);
+    }
     if (json?.status === 'online') {
       this.setOnline(true, _('Connected'), false);
     } else {

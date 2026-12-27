@@ -6,7 +6,7 @@ include ../common/Makefile
 LAYER=frontend# Name of the layer in its release tags, e.g. frontend-v0.2.0
 
 # Submissions wait for a backend, so threads keep the frontend responsive meanwhile
-THREADS=16# Number of threads per gunicorn worker
+THREADS=16# Number of threads per gunicorn worker, less than MAX_CONNECTIONS of src/db.py by 2
 # Settings and hooks of gunicorn (make server and make service): a stop waits for the runs in
 # progress, and logs the stop event. The path is relative to src/, where gunicorn runs
 GUNICORN_FLAGS+=--config gunicorn_conf.py

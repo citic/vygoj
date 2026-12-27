@@ -251,6 +251,14 @@ Monospace:
   }
 }
 
+/* What blinks fades, but never whole: the deadlines of the last day in the contents of a course
+   (courses.css), and the chart of the load of the judge while a backend is down */
+@keyframes blink {
+  50% {
+    opacity: 0.15;
+  }
+}
+
 /* iOS enlarges the text of wide blocks when the phone turns to landscape (text autosizing). The
    sizes of the site are responsive already, and the enlarged text changed the widths that the
    autosizing measures, so the cards of the home page and the problem page resized in an endless
@@ -1217,6 +1225,41 @@ tab-control {
 
   & > span {
     flex: 1 1 0px;
+  }
+
+  /* The name stays beside the chart in a phone */
+  & .site_name {
+    white-space: nowrap;
+  }
+
+  /* The load of the judge in the last hour (load-chart.js), as a monitor of processors: almost
+     black while the backends are idle, in both color schemes, and with the bright color of the
+     load as it grows, from blue to red. While a backend is down it blinks, but not under the
+     pointer, so it can be read, and has a border, for who asked their OS to reduce motion */
+  & .load_chart {
+    margin-right: 0.5rem;
+    background: rgb(8 10 14);
+    vertical-align: middle;
+
+    & .idle {
+      stop-color: rgb(40 120 255);
+    }
+
+    & .busy {
+      stop-color: rgb(200 70 255);
+    }
+
+    & .full {
+      stop-color: rgb(255 20 20);
+    }
+
+    &[data-down] {
+      outline: 1px solid var(--warning);
+
+      &:not(:hover) {
+        animation: blink 2s ease-in-out infinite;
+      }
+    }
   }
 
   /* The help link at the right end */

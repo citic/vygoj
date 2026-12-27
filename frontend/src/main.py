@@ -55,7 +55,7 @@ from units.unit_routes import add_unit_routes
 from units.unit_search import UnitSearchController
 from user_sessions import SessionController, activity_interval
 from user_sessions import check_config as check_session_config
-from db import db
+from db import ENGINE_OPTIONS, db
 from activity_log import LogController, add_listener, log_event, log_visit
 from daily_activity import count_event
 
@@ -251,6 +251,7 @@ if not isinstance(app.config['SSO_CLIENT_SECRETS'], dict):
 
 # Disable watching object changes to reduce resource consumption
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+app.config['SQLALCHEMY_ENGINE_OPTIONS'] = ENGINE_OPTIONS
 # Only send session cookies over HTTPS connections
 app.config['SESSION_COOKIE_SECURE'] = True
 # Do not allow JavaScript to access the session cookie
@@ -772,8 +773,11 @@ def get_reports():
 @app.route('/status', methods=['GET'])
 def get_status():
     """ Client JS asked for the status of the judge: the summary of its backends, without their
-    addresses nor their limits, since visitors without session get it too """
+    addresses nor their limits, since visitors without session get it too. Only logged users get
+    the load of the last hour: it would tell an attacker when the judge is full """
     summary = BackendSample.summary()
+    if flask.session.get('user'):
+        summary['load'] = BackendSample.load_summary()
     return summary, 200 if summary['status'] == 'online' else 504
 
 @app.route('/translations/<language>.json')

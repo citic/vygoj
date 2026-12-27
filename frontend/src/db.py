@@ -1,4 +1,6 @@
 """ Database common objects and functions """
+import contextlib
+
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import MetaData
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +18,14 @@ NAMING_CONVENTION = {
 # The database object maps Python objects to DB's tuples (ORM, object-relational mapping)
 # This is a global object available to all sources. It is initialized in main.py
 db = SQLAlchemy(metadata=MetaData(naming_convention=NAMING_CONVENTION))
+
+# Connections of the pool of each process. A request keeps the one of its session until it ends, and
+# some need another one meanwhile (execute_apart()). If the threads could take them all, each one
+# would wait for the second one of the others until all of them fail. So there are more than the
+# THREADS of the Makefile and the one that takes the samples of the backends: one can always go on
+POOL_SIZE = 5
+MAX_CONNECTIONS = 18
+ENGINE_OPTIONS = { 'pool_size': POOL_SIZE, 'max_overflow': MAX_CONNECTIONS - POOL_SIZE }
 
 # Largest id of the rows, the largest value of the integer columns of PostgreSQL
 MAX_ID = 2**31 - 1
@@ -35,6 +45,18 @@ def commit_unique() -> bool:
         db.session.rollback()
         return False
     return True
+
+@contextlib.contextmanager
+def read_connection():
+    """ Give a connection to read what other transactions stored: the one that the session of the
+    request already has, or else one returned to the pool at once, so a request that waits for
+    something later, e.g. a run for its backend, does not keep it. A request never takes a second
+    one to read """
+    if db.session().in_transaction():
+        yield db.session.connection()
+    else:
+        with db.engine.connect() as connection:
+            yield connection
 
 def execute_apart(statement):
     """ Run the statement (e.g. an UPDATE) in a transaction of its own, committed at once, so it

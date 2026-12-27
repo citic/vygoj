@@ -2,7 +2,10 @@
 status of the judge (/status) and the runs know from the last one, and the thread that takes them.
 See "Samples of the backends" in design/readme.adoc """
 import datetime
+import re
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 import requests
@@ -13,9 +16,11 @@ from conftest import app
 import backend_samples
 import backends
 from backend_sampler import ERROR_WAIT, MIN_WAIT, BackendSampler
-from backend_samples import SAMPLE_LOCK, SAMPLES_KEPT, BackendSample
-from db import db
+from backend_samples import (SAMPLE_LOCK, SAMPLES_KEPT, BackendSample, cpu_usage,
+    minute_values)
+from db import MAX_CONNECTIONS, db
 
+MAKEFILE = Path(__file__).parent.parent / 'Makefile'
 URIS = ['http://backend1.invalid:9090', 'http://backend2.invalid:9090']
 
 @pytest.fixture(name='samples')
@@ -64,7 +69,37 @@ def test_version_of_a_status(version, text: str):
 def test_backend_that_is_not_online(status):
     """ A backend that did not answer that it is online has no version nor slots """
     assert BackendSample.values(status) == { 'online': False, 'version': '', 'commit': '',
-        'jobs': 0, 'slots': 0 }
+        'jobs': 0, 'slots': 0, 'cpu_busy': None, 'cpu_total': None, 'cpu': None,
+        'memory_used': None, 'memory_total': None }
+
+@pytest.mark.parametrize('number, stored', [
+    (0, 0), (12.5, 12.5), (-1, None), (float('nan'), None), (float('inf'), None), (True, None),
+    ('5', None), (10**400, None)])
+def test_load_of_a_status(number, stored):
+    """ The load of a computer is made of numbers that the database can store """
+    status = { 'status': 'online', 'cpu_busy': number, 'cpu_total': 100, 'memory_used': number }
+    values = BackendSample.values(status)
+    assert values['cpu_busy'] == stored and values['cpu_total'] == 100
+    # The memory used says nothing without the one that the computer has
+    assert values['memory_used'] is None and values['memory_total'] is None
+
+@pytest.mark.parametrize('before, now, percentage', [
+    ((100, 1000), (150, 1100), 50), ((100, 1000), (100, 1100), 0), ((0, 0), (1, 3), 33.3),
+    ((100, 1000), (99, 1100), 0), ((100, 1000), (300, 1100), 100), (None, (150, 1100), None),
+    ((100, 1000), (5, 50), None), ((100, 1000), (100, 1000), None),
+    ((100, 1000), (None, None), None)])
+def test_cpu_usage(before, now, percentage):
+    """ The use of the processors between two samples is a percentage, unknown if the computer
+    started again between them """
+    assert cpu_usage(before, now) == percentage
+
+def test_minute_values():
+    """ The load has a value per minute, from the oldest one. A minute without samples takes the
+    one before, but two of them do not: the samples stopped """
+    values = minute_values({ 0: 12.4, 2: 55.5, 58: 120.0 })
+    assert len(values) == 60 and values[-4:] == [None, 56, 56, 12]
+    assert values[:4] == [None, 100, 100, None]
+    assert minute_values({}) == [None] * 60
 
 # Samples ------------------------------------------------------------------------------------------
 
@@ -76,8 +111,8 @@ def test_sample_has_every_backend(samples):
     assert BackendSample.take(0)
     first, second = rows()
     assert first.taken == second.taken
-    assert tuple(first)[1:] == (URIS[0], False, '', '', 0, 0)
-    assert tuple(second)[1:] == (URIS[1], True, 'test', 'test', 8, 8)
+    assert tuple(first)[1:7] == (URIS[0], False, '', '', 0, 0)
+    assert tuple(second)[1:7] == (URIS[1], True, 'test', 'test', 8, 8)
 
 def test_backends_are_asked_at_the_same_time(samples, monkeypatch):
     """ The backends are asked in parallel, so one that does not answer does not delay the others:
@@ -150,6 +185,54 @@ def test_time_of_the_next_sample(samples):
     BackendSample.take(0)
     assert 8 < BackendSample.seconds_to_next() <= 10
 
+# Load ---------------------------------------------------------------------------------------------
+
+def test_cpu_since_the_last_sample(samples, monkeypatch):
+    """ The use of the processors of a backend is the one since its last sample with their times,
+    also if a run or a sample found it down meanwhile """
+    monkeypatch.setitem(app.config, 'BACKENDS', URIS[:1])
+    def sample(**load) -> tuple:
+        age_samples(60)
+        samples.load = load
+        BackendSample.take(0)
+        row = rows()[-1]
+        return row.cpu, row.memory_used, row.memory_total
+    assert sample(cpu_busy=100, cpu_total=1000, memory_used=3, memory_total=8) == (None, 3, 8)
+    assert sample(cpu_busy=125, cpu_total=1100) == (25, None, None)
+    BackendSample.mark_down(URIS[0])
+    samples.down = set(URIS)
+    assert sample() == (None, None, None)
+    samples.down = set()
+    assert sample(cpu_busy=200, cpu_total=1200) == (50, None, None)
+    assert sample(cpu_busy=1, cpu_total=10) == (None, None, None)
+
+def add_sample(minutes: float, *loads):
+    """ Store a sample taken so many minutes ago, whose backends have the given loads: (jobs, cpu)
+    with 8 slots, or None if it was down """
+    taken = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=minutes)
+    with db.engine.begin() as connection:
+        connection.execute(db.insert(BackendSample), [{ 'taken': taken, 'uri': uri,
+            **BackendSample.values(None), 'online': load is not None,
+            'slots': 8 if load else 0, 'jobs': load[0] if load else 0,
+            'cpu': load[1] if load else None } for uri, load in zip(URIS, loads)])
+
+def test_load_of_the_last_hour(samples):
+    """ The load of each minute is the average of the backends that answered, each one the largest
+    of its slots taken and its processors """
+    add_sample(70, (8, 100), (8, 100))
+    add_sample(50.5, None, None)
+    add_sample(5.5, (4, 10), (0, 30))
+    add_sample(4.5, (2, None), None)
+    add_sample(0.6, (0, 0), (0, 5))
+    add_sample(0.3, (8, 5), (8, 100))
+    assert samples
+    load = BackendSample.load_summary()
+    assert load['values'][-7:] == [None, 40, 25, 25, None, None, 51]
+    assert load['values'][:-7] == [None] * 53
+    assert (load['down'], load['count']) == (0, 2)
+    add_sample(0, (0, 0), None)
+    assert BackendSample.load_summary()['down'] == 1
+
 # Runs ---------------------------------------------------------------------------------------------
 
 def test_run_order(samples, monkeypatch):
@@ -187,7 +270,8 @@ def test_status_with_some_backend(client, samples, down: set):
     online = [uri for uri in URIS if uri not in down]
     assert response.status_code == 200 and response.json == { 'status': 'online',
         'version': 'test', 'commit': 'test', 'version_count': 1,
-        'jobs': 8 * (URIS[0] in online), 'slots': 8 * len(online) }
+        'jobs': 8 * (URIS[0] in online), 'slots': 8 * len(online),
+        'next_sample': 10 if down else 60 }
 
 def test_status_without_backends(client, samples):
     """ Without any backend the judge is offline, and nobody gets their addresses """
@@ -195,6 +279,51 @@ def test_status_without_backends(client, samples):
     response = client.get('/status')
     assert response.status_code == 504 and response.json['status'] == 'offline'
     assert '.invalid' not in response.text
+
+@pytest.mark.parametrize('down', [set(), { URIS[1] }, set(URIS)])
+def test_load_for_logged_users(client, student, samples, down: set):
+    """ Only logged users get the load of the judge, also while it is offline, and not the
+    addresses of the backends """
+    samples.down = down
+    samples.busy = { URIS[0] }
+    assert 'load' not in client.get('/status').json
+    client.login(student)
+    response = client.get('/status')
+    load = response.json['load']
+    assert (load['down'], load['count']) == (len(down), 2) and '.invalid' not in response.text
+    assert load['values'][-1] == { 0: 50, 1: 100, 2: None }[len(down)]
+
+def ask_status_at_once(client, count: int) -> list:
+    """ Return the HTTP status of the answers to /status asked by so many threads at once, with the
+    session of the client, and whether each one has the load, which only logged users get """
+    start = threading.Barrier(count)
+    def ask(asker) -> tuple:
+        start.wait()
+        response = asker.get('/status')
+        return response.status_code, 'load' in response.json
+    askers = [app.test_client() for _ in range(count)]
+    for asker in askers:
+        asker.set_cookie('session', client.get_cookie('session').value)
+    with ThreadPoolExecutor(count) as threads:
+        return list(threads.map(ask, askers))
+
+def test_connections_of_logged_users(client, student, samples, monkeypatch):
+    """ The session of each logged user takes a connection of the pool, and reading the samples does
+    not take another one, so the status answers even if every thread asks for it at once, also
+    without a sample, when one of them needs another connection to take it """
+    threads = int(re.search(r'^THREADS=(\d+)', MAKEFILE.read_text('utf-8'), re.M)[1])
+    # The thread that takes the samples uses one too, and another one lets a request go on
+    assert MAX_CONNECTIONS == threads + 2
+    client.login(student)
+    assert ask_status_at_once(client, threads) == [(200, True)] * threads
+    assert len(samples.asked) == 2
+    with app.app_context():
+        pool = db.engine.pool
+    taken = []
+    connect = pool.connect
+    monkeypatch.setattr(pool, 'connect', lambda: taken.append(True) or connect())
+    assert client.get('/status').status_code == 200
+    assert len(taken) == 1
 
 def test_status_of_different_versions(samples, monkeypatch):
     """ Backends with different versions have no version together, only how many they are """

@@ -8,7 +8,7 @@
 
 This document explains how the backend judges a submission, and why. It is written for developers. The installation and operation of the backend are in link:../readme.adoc[its readme], and the processes of VygOJ in the link:../../design/readme.adoc[root design].
 
-The backend is a Flask web service (`src/main.py`) with two endpoints: `GET /status`, with its health, its version and commit (see link:../../design/readme.adoc#versions[versions]), the runs that it judges now (`jobs`), how many it judges at the same time (`slots`), and the limits of the runs of its `config.py` (`limits`, <<settings>>), and `POST /run`, which receives a problem, with the test cases of the professor, and a solution, with the files and the test cases or the input of the student, and answers an `ExecutionResult` (`common/vyg/`). `Submission` checks the problem and the solution, `Execution` judges them in a disposable `Container` (<<classes>>), and `src/run_log.py` logs the submission. Each run holds a slot while it is judged, and a run that finds them all taken is answered with HTTP 503 at once (<<run_slots>>). Gunicorn serves it with 2 workers of `RUNS` + 1 threads each.
+The backend is a Flask web service (`src/main.py`) with two endpoints: `GET /status`, with its health, its version and commit (see link:../../design/readme.adoc#versions[versions]), the runs that it judges now (`jobs`), how many it judges at the same time (`slots`), the load of its computer (<<machine_load>>), and the limits of the runs of its `config.py` (`limits`, <<settings>>), and `POST /run`, which receives a problem, with the test cases of the professor, and a solution, with the files and the test cases or the input of the student, and answers an `ExecutionResult` (`common/vyg/`). `Submission` checks the problem and the solution, `Execution` judges them in a disposable `Container` (<<classes>>), and `src/run_log.py` logs the submission. Each run holds a slot while it is judged, and a run that finds them all taken is answered with HTTP 503 at once (<<run_slots>>). Gunicorn serves it with 2 workers of `RUNS` + 1 threads each.
 
 [[settings]]
 The settings of the backend are the limits of its runs: `src/settings.py` loads them when the backend starts from `config/defaults.py`, which explains each one, and the `config/config.py` of the server replaces the ones that differ (or the file of the `VYGOJ_CONFIG` environment variable, which the tests use). `limits_error()` of `src/submission.py` checks them: the sizes and counts (`SIZE_LIMITS`) must be integers greater than 0, and the seconds (`TIME_LIMITS`) numbers of `MIN_DURATION` at least, so `timeout` always gets a limit; otherwise the backend does not start. `GET /status` reports them all (`LIMITS`), with the names of `config.py`, e.g. `"limits": {"MAX_PROBLEM_SIZE": 16777216, ..., "MAX_TOTAL_DURATION": 60}`, so the frontend compares them with its own settings when it starts, and tells its administrators the ones that differ (see the link:../../frontend/design/readme.adoc#backend_limits[frontend design]). The frontend never sends limits: the backend does not authenticate its callers, and its limits protect its computer. The defaults are the ones of the frontend, which `frontend/tests/test_consistency.py` compares.
@@ -142,6 +142,15 @@ The slots replace the gunicorn workers as the bound of the runs, because a worke
 
 `/status` counts the slots taken in every worker (`jobs`) by testing each lock for a moment, with a shared lock; a run that finds no free slot looks again 50 milliseconds later (`RETRY_DELAY`), in case it met that test in the only free one. Each backend needs a folder of its own: two backends started from the same clone would share their slots.
 
+[[machine_load]]
+== Load of the computer
+
+`/status` also tells the load of the computer of the backend (`machine_load()` in `src/machine_load.py`), which the frontend samples each minute for its administrators and its users (see the link:../../frontend/design/readme.adoc#backend_samples[frontend design]). It is the one of all the processes of the computer, since the ones that are not solutions slow them down too:
+
+* `cpu_busy` and `cpu_total`: the seconds that the processors have worked, and all their seconds, since the computer started, added over its processors. They only grow, so the frontend computes the use of the processors between two samples, `(busy₂ - busy₁) / (total₂ - total₁)`, which counts every solution that ran meanwhile, also the short ones that no sample finds running. The backend keeps nothing, and its workers give the same answer.
+* `memory_used` and `memory_total`: the bytes of memory that are not available for new processes, and the ones that the computer has.
+
+They come from the `psutil` package, which reads them in Linux and macOS. The load average of the system (`os.getloadavg()`) would need no package, but it counts the threads that wait for a processor, so a single solution with many threads, limited to 2 processors by its container, would look like a full computer. If the system does not tell them, the status lacks them and the log has a warning.
 
 [[run_log]]
 == Run log
@@ -219,7 +228,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | The classes of the judge without containers: the settings of `config.py` and their checks, limits of time and output clamped from untrusted values and the settings, outputs cut without halves of characters, arguments split without a shell, the commands of the languages, statistics of `/usr/bin/time`, timeouts, hidden test cases, thread counts, the result of the submission, compiler failures, and errors that hide their details. Steps that run commands get a `Container` with fake commands, or a fake client of Docker.
 
 | `test_requests.py`
-| `/status` with the limits of the runs, the slots of runs (a run that finds them all taken gets 503), and `/run` rejecting with a 4xx status every malformed or too large request (each limit is checked at its value, which is accepted, and above it, which is rejected), and the run log of rejected and judged submissions.
+| `/status` with the limits of the runs and the load of the computer, the slots of runs (a run that finds them all taken gets 503), and `/run` rejecting with a 4xx status every malformed or too large request (each limit is checked at its value, which is accepted, and above it, which is rejected), and the run log of rejected and judged submissions.
 
 | `test_languages.py`
 | The scenarios of `tests/cases/` in every language that has a solution for them.

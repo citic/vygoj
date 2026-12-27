@@ -71,6 +71,11 @@ erDiagram
         string commit
         int jobs "runs that it judged"
         int slots "runs that it judges at the same time"
+        float cpu_busy "seconds that its processors worked"
+        float cpu_total "all the seconds of its processors"
+        float cpu "percentage since the sample before"
+        bigint memory_used "bytes"
+        bigint memory_total "bytes"
     }
     daily_activity {
         int user_id PK "and FK"

@@ -178,7 +178,12 @@ def fixture_database(test_database, builtin_rows):
     with app.app_context():
         # A lock left by a test fails the next tests instead of stopping them
         db.session.execute(sqlalchemy.text(f"SET lock_timeout = '{LOCK_TIMEOUT}'"))
-        tables = ', '.join(f'"{table.name}"' for table in db.metadata.sorted_tables)
+        # A request of the browser may still be in progress. All the ones of logged users read users
+        # first, so with users locked first, either this waits for them or they wait for this, and
+        # never both (a deadlock)
+        names = sorted((table.name for table in db.metadata.sorted_tables),
+            key=lambda name: name != 'users')
+        tables = ', '.join(f'"{name}"' for name in names)
         db.session.execute(sqlalchemy.text(f'TRUNCATE {tables} RESTART IDENTITY CASCADE'))
         restore_rows(builtin_rows)
         db.session.commit()

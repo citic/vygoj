@@ -25,14 +25,16 @@ MAX_SOLUTION_TESTS = config['MAX_SOLUTION_TESTS']
 
 def test_status(client):
     """ /status tells that the backend is online, its version, its running jobs, the runs that it
-    judges at the same time, and the limits of the runs of its config.py, which the frontend
-    compares with its own """
+    judges at the same time, the load of its computer, and the limits of the runs of its config.py,
+    which the frontend compares with its own """
     response = client.get('/status')
     assert response.status_code == 200
     status = response.get_json()
     assert status['status'] == 'online' and status['jobs'] == 0
     assert status['slots'] == RunSlots.count
     assert {'version', 'commit'} <= set(status)
+    assert 0 < status['cpu_busy'] < status['cpu_total']
+    assert 0 < status['memory_used'] < status['memory_total']
     assert status['limits'] == {name: config[name] for name in LIMITS} == {
         'MAX_PROBLEM_TESTS': 64, 'MAX_PROBLEM_SIZE': 16 * 2**20, 'MAX_SOLUTION_FILES': 32,
         'MAX_SOLUTION_FILE_SIZE': 16 * 2**10, 'MAX_SOLUTION_SIZE': 2**20,

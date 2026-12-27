@@ -47,6 +47,9 @@ JSON. It must assume that every submitted program is malicious.
 - `src/cpu_meter.py`: `CpuMeter`, the CPU time of each test case from `usage_usec` of the cgroup
   of the container (`/sys/fs/cgroup/cpu.stat`, which the solution cannot write), without the CPU
   of the commands around a test case, measured once per submission with an empty program.
+- `src/machine_load.py`: `machine_load()`, the processors and memory that the computer uses, for
+  `/status`, from `psutil`: counters that only grow for the processors, so the frontend computes
+  their use between two samples (see "Load of the computer" in `design/readme.adoc`).
 - `src/run_slots.py`: `RunSlots`, the runs that the backend judges at the same time (`RUNS` of
   the `Makefile`, passed in `VYGOJ_RUNS`): a lock file per slot in `data/slots/` (`flock`),
   shared by the workers and their threads (see "Slots of runs" in `design/readme.adoc`).

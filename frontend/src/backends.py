@@ -16,6 +16,8 @@ from limits import BACKEND_CONNECT_TIMEOUT, BACKEND_STATUS_TIMEOUT
 MAX_STATUS_BYTES = 64 * 1024
 # Largest number of slots counted for a backend, as MAX_RUNS in backend/src/run_slots.py
 MAX_BACKEND_SLOTS = 1024
+# Largest number of the other fields of a status: the largest integer of the database (bigint)
+MAX_STATUS_NUMBER = 2**63 - 1
 # Characters of the version and the commit of a backend that are kept: its status is untrusted
 MAX_VERSION_LENGTH = 64
 # Backends that are asked for their status at the same time
@@ -80,9 +82,16 @@ def status_text(status: dict | None, field: str) -> str:
 def status_count(status: dict | None, field: str) -> int:
     """ Return the number of runs in the field of the status of a backend (its jobs or slots), or 0
     if it is not an integer from 0 to MAX_BACKEND_SLOTS """
+    value = status_number(status, field, MAX_BACKEND_SLOTS)
+    return value if isinstance(value, int) else 0
+
+def status_number(status: dict | None, field: str, largest: int = MAX_STATUS_NUMBER):
+    """ Return the number in the field of the status of a backend, or None if it is not a number
+    from 0 to the largest one """
     value = status.get(field) if status else None
-    is_count = isinstance(value, int) and not isinstance(value, bool)
-    return value if is_count and 0 <= value <= MAX_BACKEND_SLOTS else 0
+    is_number = isinstance(value, (int, float)) and not isinstance(value, bool)
+    # NaN is not in any range
+    return value if is_number and 0 <= value <= largest else None
 
 def read_bounded(response: requests.Response, limit: int) -> bytes:
     """ Return the body of the streamed response, or raise RequestException if it has more than
