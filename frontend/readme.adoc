@@ -530,6 +530,8 @@ An active professor who teaches no section of the unit, nor of the units inside 
 
 The filter above the tables finds the professors of both while you type, by their name, base unit, appointment, hours per week, or status, e.g. `ana mora`, `tenured`, or `40`.
 
+Professors reach their units from any page: the header of the site has their acronyms below the user, at the right, first the one of their base unit. A unit without an acronym shows its name, so an acronym saves room. The links leave the header when the professor is marked as _Retired_ or _Inactive_ in the unit, not when they have no sections.
+
 The trash can removes a professor from the unit, e.g. one added by mistake. It is better to mark as _Retired_ or _Inactive_ the ones who left, so the unit remembers them. If you remove a professor from their base unit, another of their units takes its place, and the confirmation tells which one. They keep the professor role, which only administrators take away.
 
 [[degrees]]

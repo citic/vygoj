@@ -49,6 +49,7 @@ from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, User, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
 from units.unit_logo import logo_src, logo_unit, send_logo
+from units.unit_professor import logged_units
 from units.unit_routes import add_unit_routes
 from units.unit_search import UnitSearchController
 from user_sessions import SessionController, activity_interval
@@ -85,6 +86,8 @@ app.jinja_env.globals.update(storage_owner=storage_owner, activity_interval=acti
 app.jinja_env.globals.update(avatar_url=avatar_url)
 # The pages with academic units show their logos (units/unit_logo.py)
 app.jinja_env.globals.update(logo_src=logo_src, logo_unit=logo_unit)
+# The header of every page links to the units of the logged professor (units/unit_professor.py)
+app.jinja_env.globals.update(logged_units=logged_units)
 # The header of a course shows the names of its instructors (courses/instructor.py)
 app.jinja_env.globals.update(course_instructors=course_instructors)
 

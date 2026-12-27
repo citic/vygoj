@@ -368,10 +368,10 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   mask-image: var(--arrow-collapsed);
 }
 
-/* The footer and the breadcrumbs are bands of the color of the site, over the side panel, which
-   gets their shades as the page does */
+/* The footer and the bar with the breadcrumbs are bands of the color of the site, over the side
+   panel, which gets their shades as the page does */
 .site_footer,
-.breadcrumbs {
+.navigation_bar {
   position: relative;
   z-index: 30;
   border-top: var(--head-foot-border);
@@ -384,7 +384,7 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
-/* Header of every page: logo, title, and user in a row, and the breadcrumbs below */
+/* Header of every page: logo, title, and user in a row, and the bar with the breadcrumbs below */
 .site_header {
   /* Logo on the left and user on the right, closer to the edges than to the title on wide
      screens */
@@ -424,17 +424,44 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
-/* Path from the home page to the current one, at the bottom of the site header */
-.breadcrumbs {
+/* Bottom of the site header: the path from the home page to the current one, and at the other end,
+   below the user, the academic units of a professor, in a line of their own if both do not fit */
+.navigation_bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  padding: 0.25rem 1rem;
   border-bottom: var(--head-foot-border);
 
   & ul {
     display: flex;
     list-style-type: none;
     padding: 0;
-    margin: 0.25rem 0 0.25rem 1rem;
+    margin: 0;
+  }
+}
+
+.user_units {
+  max-width: 100%;
+  margin-inline-start: auto;
+
+  & ul {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 1rem;
   }
 
+  /* The name of a unit without acronym may be long. Its title tells all of it */
+  & a {
+    display: block;
+    max-width: 12rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.breadcrumbs {
   & li {
     margin-right: 1rem;
   }

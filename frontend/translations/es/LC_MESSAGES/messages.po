@@ -1165,6 +1165,9 @@ msgstr "Backends"
 msgid "Base unit"
 msgstr "Unidad base"
 
+msgid "Breadcrumbs"
+msgstr "Ruta de navegación"
+
 msgid "Breakdown"
 msgstr "Desglose"
 
@@ -2757,6 +2760,9 @@ msgstr "Adelantado al %(date)s"
 
 msgid "My academic record"
 msgstr "Mi registro académico"
+
+msgid "My academic units"
+msgstr "Mis unidades académicas"
 
 msgid "My enrolled courses"
 msgstr "Mis cursos matriculados"

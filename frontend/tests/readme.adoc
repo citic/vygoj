@@ -177,7 +177,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The public page of an academic unit (#248): what visitors, students, the professors of the unit, and the heads of others see of its degrees, plans, curricula, and professors, without the hours, status, suspended accounts, nor plans in preparation, and without anything of the forms, the own data of a professor, the breadcrumbs, the visits, and the tab of the settings.
 
 | `test_unit_professors.py`
-| The professors of the academic units (#248): the forms that add, change, and remove them, with their errors and limit, the role that they get, their base unit, which only moves after a question, the ones who show as inactive because they teach no section, the units that are not deleted because of their professors, who manages them, the search of the users, and the events of the log, without their status.
+| The professors of the academic units (#248): the forms that add, change, and remove them, with their errors and limit, the role that they get, their base unit, which only moves after a question, the ones who show as inactive because they teach no section, the units that are not deleted because of their professors, who manages them, the search of the users, the links to their units in the header of the pages, and the events of the log, without their status.
 
 | `test_degrees.py`
 | The degrees of the academic units and their study plans (#246): the forms that add, change, and delete them, with their errors, unique codes, and limits, the plan that is in force by the dates, the units that are not deleted because of their degrees, who manages them, the page of the own unit of a head, and the events of the log.
@@ -427,7 +427,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The pages of the academic units: adding and deleting them with its confirmation, the search of a head with the mouse and the keyboard, the units that a head manages, the filter of the tree and its place above the table, the import of a file, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
 
 | `browser/test_unit_page.py`
-| The public page of an academic unit for a visitor (#248): the curriculum that highlights its arrows and changes with neither the mouse nor the keyboard, the tabs, the degrees that fold, the search of the professors, and its width in a phone.
+| The public page of an academic unit for a visitor (#248): the curriculum that highlights its arrows and changes with neither the mouse nor the keyboard, the tabs, the degrees that fold, the search of the professors, its width in a phone, and the units of a professor in the header of the pages.
 
 | `browser/test_unit_professors.py`
 | The professors in the page of a unit (#248): the form that finds the user while somebody writes and tells their base unit, the values of the rows, the errors of the server, the question before the base unit moves, the confirmation that removes them, the forms and tables in a phone, the page of the head of the unit, and the search that filters both tables, also after a change.

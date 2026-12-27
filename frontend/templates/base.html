@@ -59,20 +59,34 @@
           <span class="caption">{{ (it.user and (it.user.fullname or it.user.email)) or _('Login') }}</span>
         </a>
       </div>
-      <nav class="breadcrumbs">
-        <ul>
-          <li>
-            <a href="/">{{ _('Home') }}</a>
-          </li>
+      <div class="navigation_bar">
+        <nav class="breadcrumbs" aria-label="{{ _('Breadcrumbs') }}">
+          <ul>
+            <li>
+              <a href="/">{{ _('Home') }}</a>
+            </li>
 {%- if it.breadcrumbs %}
 {%-   for link in it.breadcrumbs %}
-          <li>
-            <a href="{{ link.href }}">{{ link.text }}</a>
-          </li>
+            <li>
+              <a href="{{ link.href }}">{{ link.text }}</a>
+            </li>
 {%-   endfor %}
 {%- endif %}
-        </ul>
-      </nav>
+          </ul>
+        </nav>
+{#- The academic units where the logged user is a professor, the base ones first, below the user,
+    as links to their pages. A unit without acronym has its name, which may be cut (site.css) #}
+{%- set places = logged_units() %}
+{%- if places %}
+        <nav class="user_units" aria-label="{{ _('My academic units') }}">
+          <ul>
+{%-   for place in places %}
+            <li><a href="{{ url_for('get_unit', unit_id=place.unit_id) }}" title="{{ place.unit.full_name() }}{% if place.is_base %} · {{ _('Base unit') }}{% endif %}">{{ place.unit.short_name() }}</a></li>
+{%-   endfor %}
+          </ul>
+        </nav>
+{%- endif %}
+      </div>
     </header>
     {#- The page and the side panel beside it, between the header and the footer of the site: the
         panel sticks in it while the page scrolls (site.css, side-panel.css) #}

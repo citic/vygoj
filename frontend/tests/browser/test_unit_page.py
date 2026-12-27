@@ -1,6 +1,6 @@
 """ The public page of an academic unit in a browser (#248), for a visitor: its tabs, the degrees
 that fold, the curriculum of a plan, whose boxes highlight their arrows but do not change, and the
-search of the professors """
+search of the professors, and the units of a professor in the header of the pages """
 import re
 
 import pytest
@@ -8,6 +8,7 @@ from playwright.sync_api import Page, expect
 
 import conftest
 import support
+from browser.helpers import log_in
 
 app = conftest.app
 
@@ -83,3 +84,25 @@ def test_narrow_public_page(page: Page, unit_id):
         assert page.evaluate('document.documentElement.scrollWidth') <= 360
     expect(page.locator('.academic_unit h2 .website')).to_have_attribute('href',
         re.compile('ecci'))
+
+def test_units_in_the_header(page: Page, professor, unit_id):
+    """ The units of a professor are at the right of the breadcrumbs, below the user, and a long
+    name is cut. In a phone they go to a line of their own, without widening the page """
+    name = 'Centro de Investigaciones en Tecnologías de la Información y Comunicación'
+    support.add_professor(app, support.add_unit(app, name, unit_id), professor)
+    log_in(page, professor)
+    links = page.locator('.user_units a')
+    expect(links).to_have_text(['ECCI', name])
+    crumbs, band = page.locator('.breadcrumbs'), page.locator('.navigation_bar')
+    for width in (1280, 360):
+        page.set_viewport_size({ 'width': width, 'height': 740 })
+        assert page.evaluate('document.documentElement.scrollWidth') <= width
+        first, last, home, box = (item.bounding_box() for item in (links.first, links.last,
+            crumbs, band))
+        assert last['width'] < 200 and first['x'] < last['x']
+        assert abs(last['x'] + last['width'] - (box['x'] + box['width'] - 16)) < 2
+        # On the line of the breadcrumbs, or below them if both do not fit
+        assert (first['y'] < home['y'] + home['height']) == (width == 1280 or home['x']
+            + home['width'] < first['x'])
+    links.first.click()
+    expect(page.locator('.academic_unit h2')).to_contain_text('Escuela de Computación')

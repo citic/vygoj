@@ -794,7 +794,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (#248), with their appointment, hours, status, and base unit, exactly one in each institution.
     `ProfessorRow` tells the status that the pages show: who is active but teaches no section is
     inactive, which is computed each time: never store it. The status may be health data: never log
-    it, nor show it to others. `professor_form.py`: `ProfessorForm`. `professor_controller.py`:
+    it, nor show it to others. `logged_units()`, a global of the templates, gives the units of the
+    logged professor to the header of every page (`base.html`), so keep it in one query. `professor_form.py`: `ProfessorForm`. `professor_controller.py`:
     `ProfessorController`, their changes, logged as `unit_professor`, which answer the tables again
     (`templates/professor_macros.html`), and the search of the users to add, who get the role of
     professor (see "Professors of the units" in `design/readme.adoc`).
