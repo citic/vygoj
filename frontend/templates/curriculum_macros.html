@@ -97,6 +97,9 @@
 {%-   for unit, credits in it.unit_credits %}
               <li data-unit="{{ unit.id }}" title="{{ unit.path_name() }}">{{ unit.name }}: {{ credits }}</li>
 {%-   endfor %}
+{%-   if it.emphasis %}
+              <li class="of_emphasis">{{ _('Only of the emphasis: %(credits)s', credits=it.emphasis_credits) }}</li>
+{%-   endif %}
             </ul>
 {%- else %}
             <p class="empty">{{ _('The plan has no courses yet. Add the ones of its first term.') }}</p>

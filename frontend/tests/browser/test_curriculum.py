@@ -356,6 +356,11 @@ def test_emphases(page: Page, rows):
     expect(box(page, 'CI-0135').locator('.only_in')).to_have_attribute('title',
         'Only in: Software')
     expect(rows.nth(1).locator('.term_credits')).to_have_text('10 credits')
+    # Its box has dots, which tell it from the common ones, with their name in the legend
+    backgrounds = [box(page, code).evaluate('(box) => getComputedStyle(box).backgroundImage')
+        for code in ('CI-0135', 'CI-0112')]
+    assert 'radial-gradient' in backgrounds[0] and backgrounds[1] == 'none'
+    expect(page.locator('.unit_credits .of_emphasis')).to_have_text('Only of the emphasis: 4')
     # The colors of the units are the same in every emphasis
     colors = page.locator('.course').evaluate_all('(items) => items.map((i) => i.dataset.color)')
     choice.get_by_text('Ciencias').click()
@@ -364,6 +369,7 @@ def test_emphases(page: Page, rows):
     expect(box(page, 'CI-0135')).to_have_count(0)
     choice.get_by_text('Common courses').click()
     page.wait_for_url('**?plan=1#curriculum')
+    expect(page.locator('.unit_credits .of_emphasis')).to_have_count(0)
     expect(rows.nth(1).locator('.term_credits')).to_have_text('6 credits')
     assert page.locator('.course').evaluate_all(
         '(items) => items.map((i) => i.dataset.color)') == colors[:-1]

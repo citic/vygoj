@@ -2962,6 +2962,10 @@ msgstr "Solo para este estudiante, y nunca antes de las fechas del grupo."
 msgid "Only in: %(emphases)s"
 msgstr "Solo en: %(emphases)s"
 
+#, python-format
+msgid "Only of the emphasis: %(credits)s"
+msgstr "Solo del énfasis: %(credits)s"
+
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
 

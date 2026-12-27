@@ -44,15 +44,29 @@
       font-weight: 600;
     }
 
-    & [data-unit]::before {
+    & .of_emphasis {
+      --unit-color: var(--muted-text);
+    }
+
+    /* As strong as the lowest dots of the boxes, in the color of the text */
+    & .of_emphasis::before {
+      box-sizing: border-box;
+      border: 1px solid var(--card-border);
+      background: var(--dots);
+    }
+
+    & :is([data-unit], .of_emphasis)::before {
       content: '';
       display: inline-block;
       width: 0.85em;
       height: 0.85em;
       margin-inline-end: 0.4em;
       border-radius: 0.2em;
-      background-color: var(--unit-color);
       vertical-align: -0.05em;
+    }
+
+    & [data-unit]::before {
+      background-color: var(--unit-color);
     }
   }
 
@@ -165,6 +179,8 @@
 
   /* The box: the code and the credits in a line, and the name of the course below */
   & .box {
+    --box-color: color-mix(in srgb, var(--unit-color) 12%, Canvas);
+
     display: grid;
     grid-template: auto 1fr / 1fr auto auto;
     gap: 0.1rem 0.25rem;
@@ -177,7 +193,7 @@
     border: 1px solid color-mix(in srgb, var(--unit-color) 45%, transparent);
     border-inline-start: 4px solid var(--unit-color);
     border-radius: 0.375rem;
-    background-color: color-mix(in srgb, var(--unit-color) 12%, Canvas);
+    background: var(--box-color);
     color: CanvasText;
     font: inherit;
     font-size: 0.85em;
@@ -186,7 +202,7 @@
     cursor: grab;
 
     &:is(:hover, [aria-expanded="true"]) {
-      background-color: color-mix(in srgb, var(--unit-color) 22%, Canvas);
+      --box-color: color-mix(in srgb, var(--unit-color) 22%, Canvas);
     }
 
     &:focus-visible {
@@ -235,6 +251,19 @@
       hyphens: auto;
       overflow-wrap: anywhere;
     }
+  }
+
+  /* The courses that are only in some emphases have dots that fade upwards, in the color of their
+     unit, so they are told from the common ones at a glance. The dots are faint, since the name of
+     the course may be over them. The legend has the same ones, without fading */
+  & .course:has(.only_in) > .box, & .unit_credits .of_emphasis::before {
+    --dots: radial-gradient(circle, color-mix(in srgb, var(--unit-color) 40%, transparent) 1px,
+      transparent 1.5px) 0 0 / 6px 6px;
+  }
+
+  & .course:has(.only_in) > .box {
+    background: linear-gradient(to top, transparent, var(--box-color) 85%), var(--dots),
+      var(--box-color);
   }
 
   & .electives .needs {

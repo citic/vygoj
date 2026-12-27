@@ -61,16 +61,17 @@ class Curriculum:
 
     def view(self) -> dict:
         """ Return what the page shows (curriculum_macros.html): the terms, with an empty one after
-        them, where the user adds courses, and the electives; the credits of the terms, and the ones
-        of each unit that teaches their courses; the links between the courses (CourseLinks); the
-        ids of the units of the plan, in the order of their colors; the emphases; and the forms,
-        empty """
+        them, where the user adds courses, and the electives; the credits of the terms, the ones of
+        their courses that are not common, and the ones of each unit that teaches their courses;
+        the links between the courses (CourseLinks); the ids of the units of the plan, in the order
+        of their colors; the emphases; and the forms, empty """
         taken = [item for term in self.terms for item in term.courses]
         terms = [*self.terms, PlanTerm(len(self.terms) + 1, [])][:self.term_count]
         own_unit = self.plan.unit
         return { 'plan': self.plan, 'emphasis': self.emphasis, 'emphases': self.plan.emphases,
             'terms': terms, 'electives': PlanTerm(ELECTIVES, self.electives),
             'has_courses': bool(self.plan_items), 'credits': sum(item.credits for item in taken),
+            'emphasis_credits': sum(item.credits for item in taken if item.emphases),
             'unit_credits': unit_credits(own_unit, taken),
             'unit_ids': list(dict.fromkeys([own_unit.id, *(item.teaching_unit.id
                 for item in sorted(self.plan_items, key=lambda item: item.id))])),

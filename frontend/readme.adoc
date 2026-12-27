@@ -533,7 +533,7 @@ The electives are the courses that the student may choose for those codes. They 
 If the plan has emphases, e.g. _Software Engineering_, press _Add an emphasis_ above the terms and write its name. The names of the emphases are links that show the courses that their students take, with their credits and electives, and _Common courses_ shows only the ones that all of them share:
 
 * A course that you add while an emphasis shows is only of that emphasis, and one that you add in _Common courses_ is of all of them. To change it, mark its _Emphases_ in the form of the course, or none if it is common.
-* A mark in the box, whose tooltip names the emphases, tells the courses that are not common.
+* While an emphasis shows, faint dots at the bottom of a box tell the courses that are not common, and above the terms are the credits that they add. The tooltip of the mark of the box names the emphases that have the course.
 * A course may be in different terms in each emphasis, or in a term of one of them and an elective of another. Add it once for each case, with its emphases.
 * The pencil beside the name of an emphasis changes or deletes it. The courses that are only in it are deleted too, after asking.
 
