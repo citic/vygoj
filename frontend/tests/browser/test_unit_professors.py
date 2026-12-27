@@ -1,12 +1,13 @@
 """ The professors of an academic unit in a browser (#248): the form that adds them, which finds
 the users while somebody writes and tells their base unit, the one that changes them, the question
-before their base unit moves, the ones who are removed, and the page of the head of the unit """
+before their base unit moves, the ones who are removed, the page of the head of the unit, and the
+search above the tables """
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
 import conftest
 import support
-from browser.helpers import answer_confirmations, log_in, wait_for
+from browser.helpers import answer_confirmations, log_in, right_edge, wait_for
 
 app = conftest.app
 
@@ -186,3 +187,82 @@ def test_professors_of_the_head(page: Page, make_user, professor, units):
     page.fill('.floating_form [name="weekly_hours"]', '10')
     page.click('.floating_form [type="submit"]')
     expect(rows).to_have_count(2)
+
+def add_professors(make_user, units: dict):
+    """ Add two current professors to the unit ECCI, one of them with another base unit, and a
+    former one """
+    for username, name, fields in (('ana', 'Ana Mora', { 'status': 'sabbatical' }),
+            ('eva', 'Eva Solís', { 'status': 'on_leave', 'weekly_hours': 10 }),
+            ('leo', 'Leo Mora', { 'status': 'retired', 'appointment': 'interim' })):
+        user = make_user(username, fullname=name)
+        if username == 'eva':
+            support.add_professor(app, units['EIE'], user)
+        support.add_professor(app, units['ECCI'], user, **fields)
+
+@pytest.mark.parametrize('width', [1280, 360])
+def test_filter_the_professors(page: Page, admin, make_user, units, width):
+    """ The search above the tables finds the current and the former professors by any of their
+    columns, and ends where the tables do, also while it hides rows """
+    page.set_viewport_size({ 'width': width, 'height': 700 })
+    add_professors(make_user, units)
+    open_professors(page, admin, units['ECCI'])
+    search, tables = page.locator('#professors_search'), page.locator('.professors_table')
+    shown = page.locator('.professors tbody tr:visible .name')
+    captions = page.locator('.professors caption:visible')
+    empty = page.locator('#professors_empty')
+    everyone = ['Ana Mora', 'Eva Solís', 'Leo Mora']
+    expect(shown).to_have_text(everyone)
+    # The icons are as wide as their names until their font loads
+    page.wait_for_load_state('networkidle')
+    edge = right_edge(search)
+    assert edge == right_edge(tables.first) == right_edge(tables.nth(1)) <= width
+    for text, names in (('mora', ['Ana Mora', 'Leo Mora']), ('SOLIS', ['Eva Solís']),
+            ('sabbatical', ['Ana Mora']), ('interim', ['Leo Mora']), ('eie', ['Eva Solís']),
+            ('mora retired', ['Leo Mora']), ('40', ['Ana Mora', 'Leo Mora'])):
+        search.fill(text)
+        expect(shown).to_have_text(names)
+        assert right_edge(search) == edge
+        assert page.evaluate('document.documentElement.scrollWidth') <= width
+    search.fill('retired')
+    expect(captions).to_have_text(['Former professors'])
+    # The names of the icons are not data, and part of the hours is not the hours
+    for text in ('delete', '4'):
+        search.fill(text)
+        expect(shown).to_have_count(0)
+        expect(captions).to_have_count(0)
+        expect(empty).to_be_visible()
+        assert right_edge(search) == edge
+    page.click('.professor_list .clear')
+    expect(shown).to_have_text(everyone)
+    expect(empty).to_be_hidden()
+
+def test_filter_after_a_change(page: Page, admin, professor, make_user, units):
+    """ The search stays after a change, unless it would hide the professor who changed, and there
+    is no search without professors """
+    open_professors(page, admin, units['EIE'])
+    search = page.locator('#professors_search')
+    expect(search).to_have_count(0)
+    for user in (professor, make_user('ann', fullname='Ann Mora')):
+        support.add_professor(app, units['EIE'], user, status='sabbatical')
+    page.reload()
+    rows = page.locator('.professors tbody tr:visible')
+    form = page.locator('.floating_form')
+    search.fill('mora')
+    for hours, status in (('20', 'sabbatical'), ('10', 'on_leave')):
+        rows.locator('.open_form').click()
+        form.locator('[name="weekly_hours"]').fill(hours)
+        form.locator('[name="status"]').select_option(status)
+        form.locator('[type="submit"]').click()
+        expect(form).to_have_count(0)
+        expect(rows).to_have_count(1)
+        expect(rows.locator('.weekly_hours')).to_have_text(hours)
+        expect(search).to_have_value('mora')
+        expect(rows.locator('.open_form')).to_be_focused()
+    search.fill('on leave')
+    expect(rows).to_have_count(1)
+    rows.locator('.open_form').click()
+    form.locator('[name="status"]').select_option('retired')
+    form.locator('[type="submit"]').click()
+    expect(rows).to_have_count(2)
+    expect(search).to_have_value('')
+    expect(page.locator('#former_professors .open_form')).to_be_focused()

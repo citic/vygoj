@@ -2098,6 +2098,9 @@ msgstr "Filtrar"
 msgid "Filter, e.g. ana or pending"
 msgstr "Filtrar, p. ej. ana o pendiente"
 
+msgid "Filter, e.g. ana or tenured"
+msgstr "Filtrar, p. ej. ana o en propiedad"
+
 msgid "Filter, e.g. engineering or ana"
 msgstr "Filtrar, p. ej. ingeniería o ana"
 

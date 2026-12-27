@@ -424,7 +424,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The pages of the academic units: adding and deleting them with its confirmation, the search of a head with the mouse and the keyboard, the units that a head manages, the filter of the tree and its place above the table, the import of a file, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
 
 | `browser/test_unit_professors.py`
-| The professors in the page of a unit (#248): the form that finds the user while somebody writes and tells their base unit, the values of the rows, the errors of the server, the question before the base unit moves, the confirmation that removes them, the forms and tables in a phone, and the page of the head of the unit.
+| The professors in the page of a unit (#248): the form that finds the user while somebody writes and tells their base unit, the values of the rows, the errors of the server, the question before the base unit moves, the confirmation that removes them, the forms and tables in a phone, the page of the head of the unit, and the search that filters both tables, also after a change.
 
 | `browser/test_degrees.py`
 | The degrees in the page of a unit (#246): its tabs, the forms that float over the table, with the values of their rows, the keyboard, the focus, the errors of the server and of the network, and a phone, the degrees that fold, which the browser remembers, the confirmations, and the page of the head of the unit.

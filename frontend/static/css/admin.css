@@ -388,9 +388,15 @@
 /* The professors of a unit, the current and the former ones, in two tables of the same width. The
    name of a base unit that is another one is gray */
 .professors {
+  /* The button that adds a professor and the search are on the same line, above the tables */
   & .professor_list {
-    width: fit-content;
-    max-width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    column-gap: 1rem;
+
+    & > :not(.add, .list_search) {
+      grid-column: 1 / -1;
+    }
   }
 
   & .professors_table {
@@ -472,7 +478,7 @@
         display: none;
       }
 
-      & tr {
+      & tr:not([hidden]) {
         display: flex;
         flex-wrap: wrap;
         align-items: center;

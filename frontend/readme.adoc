@@ -517,6 +517,8 @@ _+ Add_ adds a professor. Write a part of their name or email and choose them in
 
 An active professor who teaches no section of the unit, nor of the units inside it, now or later, shows as _Inactive_, _without sections_, among the former ones. You do not have to do anything: they return to the current ones when they have a section.
 
+The filter above the tables finds the professors of both while you type, by their name, base unit, appointment, hours per week, or status, e.g. `ana mora`, `tenured`, or `40`.
+
 The trash can removes a professor from the unit, e.g. one added by mistake. It is better to mark as _Retired_ or _Inactive_ the ones who left, so the unit remembers them. If you remove a professor from their base unit, another of their units takes its place, and the confirmation tells which one. They keep the professor role, which only administrators take away.
 
 [[degrees]]

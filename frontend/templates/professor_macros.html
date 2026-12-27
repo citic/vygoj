@@ -3,6 +3,7 @@
     change answers both again (unit_professors.html), which static/js/admin/professors.js puts in
     the place of the previous ones #}
 {% import 'degree_macros.html' as degree_macros with context %}
+{% import 'macros.html' as macros %}
 
 {#- The row of a professor (ProfessorRow), with the name of their base unit, and the buttons that
     change and remove them. Who is active but teaches no section shows as inactive, with the reason #}
@@ -25,9 +26,9 @@
                 </tr>
 {%- endmacro %}
 
-{#- A table of professors, whose title is its caption #}
-{%- macro professor_table(rows, caption, tab) %}
-            <table class="data_table professors_table">
+{#- A table of professors with the given id, whose title is its caption #}
+{%- macro professor_table(id, rows, caption, tab) %}
+            <table class="data_table professors_table" id="{{ id }}">
               <caption>{{ caption }}</caption>
               <thead>
                 <tr>
@@ -47,17 +48,26 @@
             </table>
 {%- endmacro %}
 
-{#- Both tables, with the button that adds a professor #}
+{#- Both tables, with the button that adds a professor, and the search that filters them, which
+    professor-filter.js shows #}
 {%- macro professor_list(tab) %}
-          <div class="professor_list">
+          <div class="filtered_table professor_list">
             <p class="add"><button type="button" class="open_form button outline confirm small" data-form="professor_form" data-url="{{ url_for('add_professor', unit_id=tab.unit.id) }}" aria-label="{{ _('Add a professor') }}" hidden>+ {{ _('Add') }}</button></p>
+{%- if tab.current or tab.former %}
+            <form class="list_search" role="search" aria-controls="current_professors former_professors" hidden>
+{{- macros.search_field('', _('Filter, e.g. ana or tenured'), url_for('edit_unit', unit_id=tab.unit.id, _anchor='professors'), 'professors') }}
+            </form>
+{%- endif %}
 {%- if tab.current %}
-{{- professor_table(tab.current, _('Professors'), tab) }}
+{{- professor_table('current_professors', tab.current, _('Professors'), tab) }}
 {%- else %}
             <p class="empty">{{ _('The unit has no professors with sections. Add the ones who work with it.') if not tab.former else _('No professor of the unit is active now.') }}</p>
 {%- endif %}
 {%- if tab.former %}
-{{- professor_table(tab.former, _('Former professors'), tab) }}
+{{- professor_table('former_professors', tab.former, _('Former professors'), tab) }}
+{%- endif %}
+{%- if tab.current or tab.former %}
+            <p class="empty" id="professors_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
 {%- endif %}
             <p class="hint">{{ _('An active professor who teaches no section of the unit, neither now nor soon, is listed as inactive among the former ones until they have one.') }}</p>
           </div>

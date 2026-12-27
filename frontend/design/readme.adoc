@@ -549,7 +549,11 @@ WARNING: Before #248 only administrators gave the role of professor. Now every h
 | `/admin/unit-professors/<id>/delete` | Removes a professor from a unit (`POST`), and goes back to its page
 |===
 
-The tables, their floating form (`ProfessorForm` in `src/units/professor_form.py`), its errors, and the lock of the units work as the ones of the degrees (<<degrees>>): a change answers both tables again (`templates/unit_professors.html`, `static/js/admin/professors.js`). Each change is a `unit_professor` event of the activity log (<<activity_log>>).
+The tables, their floating form (`ProfessorForm` in `src/units/professor_form.py`), its errors, and the lock of the units work as the ones of the degrees (<<degrees>>): a change answers both tables again (`templates/unit_professors.html`, `static/js/admin/professors.js`).
+
+A search above the tables filters the rows of both in the browser (`ProfessorFilter` in `static/js/admin/professor-filter.js`), as the one of the units (<<unit_filter>>): a professor matches if they have every word in the columns of text, or if the word is the whole number of their hours. A table without matches hides with its title. The search stays after a change, though the server answers new tables, unless it would hide the professor who changed, e.g. one who retired during a search of `active`: then it is cleared, so the user sees the result of what they did.
+
+Each change is a `unit_professor` event of the activity log (<<activity_log>>).
 
 [[degrees]]
 == Degrees

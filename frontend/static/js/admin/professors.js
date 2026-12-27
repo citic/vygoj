@@ -1,5 +1,6 @@
 import _ from '../i18n.js';
 import FloatingForm from '../floating-form.js';
+import ProfessorFilter from './professor-filter.js';
 import ProfessorSearch from './professor-search.js';
 
 // The professors of an academic unit, the current and the former ones (professor_macros.html). The
@@ -12,6 +13,9 @@ export default class Professors {
 
   // The form that is open, FloatingForm
   form;
+
+  // The search above the tables, ProfessorFilter, or null without professors
+  filter = null;
 
   constructor(section) {
     this.section = section;
@@ -32,10 +36,14 @@ export default class Professors {
     this.setup();
   }
 
-  // Shows the buttons, which without scripts do nothing, or remove without asking
-  setup() {
+  // Shows the buttons and the search, which without scripts do nothing, or remove without asking.
+  // The search has the given text, or else the one that the browser kept
+  setup(text) {
     this.section.querySelectorAll(':is(.open_form, .delete_form button)')
       .forEach((button) => { button.hidden = false; });
+    const list = this.section.querySelector('.professor_list');
+    this.filter = list.querySelector('.list_search') ? new ProfessorFilter(list) : null;
+    this.filter?.start(text);
   }
 
   // Prepares the form of a new professor, who is found while the user writes, or the one of a row,
@@ -83,16 +91,20 @@ export default class Professors {
   }
 
   // Puts the tables that the server answered to the form of the URL in the place of the current
-  // ones, and gives the focus to the row that it adds, or else to the one that changed
+  // ones, with the same search, unless it hides the row that the form added or changed, which gets
+  // the focus
   replace(html, url) {
     const ids = this.rowIds();
     // The parser runs no scripts, and the server wrote the fragment with a template
     const list = new DOMParser().parseFromString(html, 'text/html').querySelector('.professor_list');
     this.section.querySelector('.professor_list').replaceWith(document.adoptNode(list));
-    this.setup();
+    this.setup(this.filter?.input.value);
     const added = document.getElementById(this.rowIds().find((id) => !ids.includes(id)));
     const button = added?.querySelector('.open_form')
       ?? this.section.querySelector(`.open_form[data-url="${CSS.escape(url)}"]`);
-    button?.focus();
+    if (button) {
+      this.filter?.reveal(button.closest('tr'));
+      button.focus();
+    }
   }
 }

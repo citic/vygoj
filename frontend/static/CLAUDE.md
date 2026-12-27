@@ -207,7 +207,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`templates/degree_macros.html`), and `Professors` (`js/admin/professors.js`) the two tables of
   the professors (`templates/professor_macros.html`), which the server answers again after each
   change. `ProfessorSearch` (`js/admin/professor-search.js`) is the `HeadSearch` of a new professor,
-  which also tells their base unit to the form.
+  which also tells their base unit to the form, and `ProfessorFilter` (`js/admin/professor-filter.js`)
+  the search that filters both tables, which stays after a change.
 - `js/admin/curriculum.js`: `Curriculum`, the curriculum of a study plan in that page
   (`templates/curriculum_macros.html`, `css/curriculum.css`), which the server answers again after
   each change: the boxes of the courses, whose widths it gives to the styles from their credits
