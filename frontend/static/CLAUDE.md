@@ -201,8 +201,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `SearchField` that finds its head among the registered users, and `LogoField` (`logo-field.js`), its
   logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address
   that the user writes, shown before the form is sent.
-- `js/admin/unit-page.js`: the page of an academic unit, with its form, its degrees, and its
-  professors in tabs, by the fragment of the URL (`#degrees`, `#professors`). `Degrees`
+- `js/admin/unit-page.js`: the public page of an academic unit, with its degrees, its professors,
+  and its form in tabs, by the fragment of the URL (`#degrees`, `#professors`, `#settings`). Its
+  scripts also run for visitors and for who changes nothing, whose page has no forms, buttons
+  (`.open_form`), CSRF token, nor private cells, so they must work without them. `Degrees`
   (`js/admin/degrees.js`) is the table of the degrees and their study plans
   (`templates/degree_macros.html`), and `Professors` (`js/admin/professors.js`) the two tables of
   the professors (`templates/professor_macros.html`), which the server answers again after each

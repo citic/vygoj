@@ -14,16 +14,25 @@ from units.unit_access import UnitAccess
 from units.unit_change import ask, changed_values, find_for_change, refuse, refuse_form
 from units.unit_professor import (APPOINTMENTS, MAX_PROFESSORS, MAX_WEEKLY_HOURS,
     PROFESSOR_STATUSES, UnitProfessor, base_of, base_view, choose_base, professor_rows, units_of)
+from units.unit_viewer import UnitViewer
 from users import User, sorted_roles
 
-def professor_tab(unit: AcademicUnit) -> dict:
-    """ Return what the tab of the professors of the unit shows (professor_macros.html). Its form is
-    empty: the script fills it with the values of the row that the user edits """
-    rows = professor_rows(unit)
-    return { 'unit': unit, 'current': [row for row in rows if not row.is_former()],
-        'former': [row for row in rows if row.is_former()], 'appointments': APPOINTMENTS,
-        'statuses': PROFESSOR_STATUSES, 'max_hours': MAX_WEEKLY_HOURS,
-        'form': ProfessorForm(formdata=None) }
+def professor_tab(viewer: UnitViewer) -> dict:
+    """ Return what the tab of the professors of a unit shows (professor_macros.html) to the user or
+    visitor. Who does not change them sees only their names, base units, and appointments, and, if
+    they are one of them, their own row, with their hours and status. The form is empty: the script
+    fills it with the values of the row that the user edits """
+    unit, rows = viewer.unit, professor_rows(viewer.unit)
+    tab = { 'unit': unit, 'can_edit': viewer.can_edit, 'appointments': APPOINTMENTS,
+        'statuses': PROFESSOR_STATUSES }
+    if viewer.can_edit:
+        tab.update(form=ProfessorForm(formdata=None), max_hours=MAX_WEEKLY_HOURS)
+    else:
+        user_id = User.logged_id()
+        tab['own'] = next((row for row in rows if row.professor.user_id == user_id), None)
+        rows = [row for row in rows if row.is_public()]
+    return { **tab, 'current': [row for row in rows if not row.is_former()],
+        'former': [row for row in rows if row.is_former()] }
 
 class ProfessorController:
     """ Changes the professors of a unit. Each change answers their tables again """
@@ -96,7 +105,7 @@ class ProfessorController:
         if new_roles != old_roles:
             log_event('user_update', { 'username': username,
                 'changes': { 'roles': [old_roles, new_roles] } })
-        return flask.render_template('unit_professors.html', it=professor_tab(unit))
+        return flask.render_template('unit_professors.html', it=professor_tab(UnitViewer(unit)))
 
     @staticmethod
     def give_role(user: User) -> list:
@@ -127,7 +136,7 @@ class ProfessorController:
             data['new_base_unit_id'] = base.unit_id
         db.session.commit()
         log_event('unit_professor', { 'action': 'delete', **data })
-        return flask.redirect(flask.url_for('edit_unit', unit_id=unit_id, _anchor='professors'))
+        return flask.redirect(flask.url_for('get_unit', unit_id=unit_id, _anchor='professors'))
 
     @staticmethod
     def find_users(unit_id: int):

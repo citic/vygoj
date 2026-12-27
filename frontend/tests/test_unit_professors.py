@@ -62,8 +62,8 @@ def test_add_professor(manager, units, professor, make_user, course_repo, log_ev
     assert course_repo
     ann = make_user('ann', fullname='Ann Mora', email='ann@ucr.ac.cr')
     support.add_section(app, unit_ids=[units['ECCI']])
-    url = f'/admin/units/{units["ECCI"]}'
-    assert 'no professors with sections' in manager.get(url).text
+    url = f'/unit/{units["ECCI"]}'
+    assert 'The unit has no professors.' in manager.get(url).text
     response = manager.post(new_url(units['ECCI']), data=PROFESSOR)
     assert '<html' not in response.text and 'Former professors' not in response.text
     assert shown(response) == { 'Prof': ('ECCI', 'Active') }
@@ -139,7 +139,7 @@ def test_texts_are_escaped(manager, units, make_user):
     """ The names are texts, never HTML, also in the values for the form """
     name = '<b>\'"</b>'
     support.add_professor(app, units['ECCI'], make_user('ann', fullname=name))
-    page = manager.get(f'/admin/units/{units["ECCI"]}').text
+    page = manager.get(f'/unit/{units["ECCI"]}').text
     assert '<b>' not in page
     assert html.unescape(re.search(r'data-name="([^"]*)"', page)[1]) == name
 
@@ -147,7 +147,7 @@ def test_buttons_wait_for_the_scripts(manager, units, professor):
     """ The buttons of the professors come hidden, until the script that shows them is ready: the
     one that removes would not ask first """
     support.add_professor(app, units['ECCI'], professor)
-    page = manager.get(f'/admin/units/{units["ECCI"]}').text
+    page = manager.get(f'/unit/{units["ECCI"]}').text
     start = page.index('professor_list')
     buttons = re.findall('<button[^>]*>', page[start:page.index('<template', start)])
     assert len(buttons) == 3 and all(' hidden' in button for button in buttons)
@@ -220,12 +220,12 @@ def test_remove(manager, units, professor, log_events):
     for name, fields in (('ECCI', {}), ('EIE', { 'weekly_hours': 10 }), ('EF',
             { 'weekly_hours': 20 }), ('FC', { 'status': 'retired' })):
         support.add_professor(app, units[name], professor, **fields)
-    page = html.unescape(manager.get(f'/admin/units/{units["ECCI"]}').text)
+    page = html.unescape(manager.get(f'/unit/{units["ECCI"]}').text)
     assert 'Remove Prof from the professors of ECCI? Their base unit will be EF.' in page
-    page = html.unescape(manager.get(f'/admin/units/{units["EIE"]}').text)
+    page = html.unescape(manager.get(f'/unit/{units["EIE"]}').text)
     assert 'professors of EIE?' in page and 'Their base unit will be' not in page
     response = manager.post('/admin/unit-professors/1/delete')
-    assert response.headers['Location'] == f'/admin/units/{units["ECCI"]}#professors'
+    assert response.headers['Location'] == f'/unit/{units["ECCI"]}#professors'
     assert [unit for (_, unit), is_base in bases().items() if is_base] == ['EF']
     for number in (2, 3, 4):
         manager.post(f'/admin/unit-professors/{number}/delete')
@@ -258,7 +258,7 @@ def test_professors_without_sections(manager, units, professor, course_repo):
     def active() -> list:
         """ Return the units where the professor is active """
         return [name for name in names
-            if shown(manager.get(f'/admin/units/{units[name]}'))['Prof'][1] == 'Active']
+            if shown(manager.get(f'/unit/{units[name]}'))['Prof'][1] == 'Active']
     today = datetime.date.today()
     assert not active()
     support.add_section(app, unit_ids=[units['ECCI']], start_date=today - 90 * DAY,
@@ -274,8 +274,8 @@ def test_section_of_the_institution(manager, units, professor, course_repo):
     for name in ('UCR', 'ECCI'):
         support.add_professor(app, units[name], professor)
     support.add_section(app, institution_id=units['UCR'])
-    assert shown(manager.get(f'/admin/units/{units["UCR"]}'))['Prof'] == ('UCR', 'Active')
-    assert shown(manager.get(f'/admin/units/{units["ECCI"]}'))['Prof'][1] != 'Active'
+    assert shown(manager.get(f'/unit/{units["UCR"]}'))['Prof'] == ('UCR', 'Active')
+    assert shown(manager.get(f'/unit/{units["ECCI"]}'))['Prof'][1] != 'Active'
 
 @pytest.mark.parametrize('status, text, is_former', [('on_leave', 'On leave', False),
     ('sabbatical', 'On sabbatical', False), ('sick_leave', 'On sick leave', False),
@@ -284,7 +284,7 @@ def test_other_statuses(manager, units, professor, status, text, is_former): # p
     """ The other statuses are the ones that the head chose, with or without sections, and the form
     keeps the status that they chose, never the computed one """
     support.add_professor(app, units['ECCI'], professor, status=status)
-    response = manager.get(f'/admin/units/{units["ECCI"]}')
+    response = manager.get(f'/unit/{units["ECCI"]}')
     assert shown(response) == { 'Prof': ('ECCI', text) }
     assert ('Former professors' in response.text) == is_former
     assert f'"status": "{status}"' in html.unescape(response.text)
@@ -311,7 +311,7 @@ def test_deleted_users(manager, units, professor, make_user):
     their page, which the others do not see """
     support.add_professor(app, units['ECCI'], make_user('ann', roles=('professor',)))
     support.add_professor(app, units['ECCI'], professor)
-    url, link = f'/admin/units/{units["ECCI"]}', re.compile(f'href="?/user/{professor.id}\\b')
+    url, link = f'/unit/{units["ECCI"]}', re.compile(f'href="?/user/{professor.id}\\b')
     assert link.search(manager.get(url).text)
     manager.post(f'/admin/users/{professor.id}/suspend')
     page = manager.get(url)

@@ -12,12 +12,14 @@ from users import User, is_admin
 class UnitAccess:
     """ The units that the logged user manages, read from the database in each request """
 
-    def __init__(self):
+    def __init__(self, is_public: bool = False):
         """ Find the units that the user heads. Stop the request with 403 if the user is not an
-        administrator nor heads any """
+        administrator nor heads any, unless it is for a public page, where they manage nothing """
         self.is_admin = is_admin()
         self.headed = set()
         self.find_headed()
+        if not is_public:
+            self.require_any()
 
     @staticmethod
     def for_change() -> 'UnitAccess':
@@ -27,6 +29,7 @@ class UnitAccess:
         access = UnitAccess()
         lock_units()
         access.find_headed()
+        access.require_any()
         return access
 
     def find_headed(self):
@@ -37,8 +40,10 @@ class UnitAccess:
         # A visitor has no id, and comparing head_id with None would find the units without head
         self.headed = set() if user_id is None else set(db.session.scalars(
             db.select(AcademicUnit.id).where(AcademicUnit.head_id == user_id)))
-        if not self.headed:
-            flask.abort(403)
+
+    def require_any(self):
+        """ Stop the request with 403 if the user manages no unit """
+        self.require(self.is_admin or bool(self.headed))
 
     def heads(self, unit: AcademicUnit) -> bool:
         """ Return whether the user heads the unit """

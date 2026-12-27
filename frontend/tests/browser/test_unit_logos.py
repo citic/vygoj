@@ -40,7 +40,7 @@ def test_send_a_large_logo(page: Page, admin):
     transparency, before the form sends it, and the page of the institution shows it """
     unit_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     log_in(page, admin)
-    page.goto(f'/admin/units/{unit_id}')
+    page.goto(f'/unit/{unit_id}#settings')
     expect(page.locator('.logo .preview')).to_be_hidden()
     page.set_input_files('#logo', { 'name': 'logo.png', 'mimeType': 'image/png',
         'buffer': logo_file((4000, 1000)) })
@@ -77,7 +77,7 @@ def test_address_of_a_logo(page: Page, admin, professor, course_repo):
         website='https://www.ucr.ac.cr')
     section_id = support.add_section(app, institution_id=unit_id)
     log_in(page, admin)
-    page.goto(f'/admin/units/{unit_id}')
+    page.goto(f'/unit/{unit_id}#settings')
     page.set_input_files('#logo', { 'name': 'logo.png', 'mimeType': 'image/png',
         'buffer': logo_file((30, 30)) })
     expect(page.locator('.logo canvas')).to_be_visible()

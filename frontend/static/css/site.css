@@ -489,6 +489,12 @@ details:not([open]) > summary > :is(h2, h3, h4, h5, h6)::before {
   }
 }
 
+/* The style sheet of the icons font gives its class a display, which would show the buttons that wait
+   for their scripts, hidden until then */
+.material-symbols-outlined[hidden] {
+  display: none;
+}
+
 /* Link with an icon above its caption, e.g. the user of the site header. Its icon has the color
    of the highest role of the user (data-role): turquoise for students, blue for professors and
    assistants, green for the staff, orange for administrators, and red for visitors who are not

@@ -370,7 +370,7 @@ def test_staff_head_units(users, make_user):
     institution_id = support.add_unit(app, 'Universidad Nacional', acronym='UNA')
     unit_id = support.add_unit(app, 'Informática', institution_id, head=head)
     page = users.get(f'/admin/users/{head.id}').text
-    assert f'/admin/units/{unit_id}' in page and 'Universidad Nacional › Informática' in page
+    assert f'/unit/{unit_id}' in page and 'Universidad Nacional › Informática' in page
     edit(users, head.id, fullname='Eva', roles=['student'])
     assert get_user('eva').roles == ['student', 'staff']
 

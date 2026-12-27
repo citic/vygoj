@@ -752,8 +752,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `unit_access.py`: `UnitAccess`, what the logged user may do with each unit (#236): an
     administrator manages all of them, and who heads a unit the ones inside it, at any level, but
     not their own. Every request of the pages of the units takes it, by `head_id` and never by the
-    staff role, and the ones that change the units with `UnitAccess.for_change()`, which locks them
-    (see "Units managed by their heads" in `design/readme.adoc`).
+    staff role (the public page of a unit with `is_public`, which does not stop the others), and
+    the ones that change the units with `UnitAccess.for_change()`, which locks them (see "Units
+    managed by their heads" in `design/readme.adoc`).
   - `unit_logo.py`: the logo of a unit, the address of an image in a server of `MEDIA_HOSTS`
     (`logo_url`) or a picture sent with its form (`logo_guid`, in `DATA_FOLDER/unit/<id>/`):
     `logo_src()` gives the URL of any of them, checked again, and `logo_unit()` the unit whose logo
@@ -774,9 +775,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     study plan shares `search_units()`.
   - `unit_controller.py`: `UnitController`, the pages of administrators and heads with the
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
-    one and the form of its calendar (`templates/institution.html`), and the page of a unit
-    (`templates/academic_unit.html`), with its form, logged as `academic_unit`, and its degrees
-    and its professors, the only parts for who heads it.
+    one and the form of its calendar (`templates/institution.html`), and the form of a unit
+    (`templates/academic_unit.html`), logged as `academic_unit`.
+  - `unit_page.py`: `UnitPageController`, the public page of a unit (`/unit/<id>`, #248), with its
+    degrees, its professors, and, only for who changes it, its form. `unit_viewer.py`:
+    `UnitViewer`, what the user or visitor who opens it sees (`can_edit`, `can_configure`,
+    `sees_plan()`). Visitors open this page: never send them, not even hidden or in an attribute,
+    what only who manages the unit sees, e.g. the hours and status of the professors, and add a
+    new private datum to `PRIVATE_PARTS` of `tests/test_unit_page.py` (see "Public page of a unit" in
+    `design/readme.adoc`).
   - `unit_routes.py`: the routes of the pages and changes of the units, their professors, and their
     degrees, which `main.py` adds to the application (`add_unit_routes()`). Put the new ones there.
   - `unit_change.py`: what the changes of the professors, degrees, plans, and their courses share:

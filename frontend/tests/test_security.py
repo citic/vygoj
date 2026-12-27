@@ -176,11 +176,11 @@ def test_logout_is_not_a_get(client, student):
 
 ADMIN_PAGES = ['/admin/users', '/admin/users/1', '/admin/sso/new', '/admin/sso/ucr',
     '/admin/log', '/admin/submissions', '/admin/institutions', '/admin/institutions/new',
-    '/admin/institutions/1', '/admin/units/1', '/admin/units/1/new',
+    '/admin/institutions/1', '/admin/units/1/new',
     '/admin/units/heads', '/admin/units/1/professors']
 ADMIN_ACTIONS = ['/admin/users/import', '/admin/users/1', '/admin/users/1/suspend',
     '/admin/users/1/activate', '/admin/users/1/delete', '/admin/sso/new', '/admin/sso/ucr',
-    '/admin/sso/ucr/delete', '/admin/institutions/new', '/admin/units/1', '/admin/units/1/new',
+    '/admin/sso/ucr/delete', '/admin/institutions/new', '/unit/1', '/admin/units/1/new',
     '/admin/units/1/delete', '/admin/institutions/1/calendar', '/admin/institutions/import',
     '/admin/institutions/1/import', '/admin/units/1/professors/new', '/admin/unit-professors/1',
     '/admin/unit-professors/1/delete']
@@ -253,7 +253,7 @@ def test_academic_units_out_of_range(client, admin, number):
     """ Academic units, and their professors, with identifiers larger than the column are not
     found """
     client.login(admin)
-    for url in (f'/admin/institutions/{number}', f'/admin/units/{number}',
+    for url in (f'/admin/institutions/{number}', f'/unit/{number}',
             f'/admin/units/{number}/new', f'/admin/units/{number}/professors'):
         assert client.get(url).status_code == 404, url
     assert client.post(f'/admin/units/{number}/delete').status_code == 404

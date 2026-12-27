@@ -1,6 +1,7 @@
-""" The routes of the pages where administrators, and the heads of the academic units, manage the
-units (units/unit_controller.py), their professors, their degrees, and the study plans of these ones
-(degrees/), apart from main.py, which adds them to the application (add_unit_routes()) """
+""" The routes of the public page of an academic unit, and of the ones where administrators, and the
+heads of the units, manage the units (units/unit_controller.py), their professors, their degrees,
+and the study plans of these ones (degrees/), apart from main.py, which adds them to the application
+(add_unit_routes()) """
 import flask
 
 from activity_log import log_visit
@@ -13,6 +14,7 @@ from units.head_search import HeadController
 from units.import_controller import ImportController
 from units.professor_controller import ProfessorController
 from units.unit_controller import UnitController
+from units.unit_page import UnitPageController
 from units.unit_sections import UnitSectionController
 
 # The routes of this module, as (rule, function, methods)
@@ -70,11 +72,18 @@ def find_heads():
     """ The form of an academic unit asked for the users that may head it """
     return HeadController.find_heads()
 
-@route('/admin/units/<int:unit_id>', methods=['GET', 'POST'])
+@route('/unit/<int:unit_id>')
+def get_unit(unit_id):
+    """ Anybody, also a visitor, asked for the page of an academic unit, with its degrees and
+    professors """
+    log_visit()
+    return UnitPageController.get_unit(unit_id)
+
+@route('/unit/<int:unit_id>', methods=['POST'])
 def edit_unit(unit_id):
-    """ Administrator, or the head of a unit that contains it, asked for the page of an academic
-    unit, or sent its form. The head of the unit asked for its degrees and professors """
-    return UnitController.edit_unit(unit_id)
+    """ Administrator, or the head of a unit that contains it, sent the form of the page of an
+    academic unit """
+    return UnitPageController.edit_unit(unit_id)
 
 @route('/admin/units/<int:unit_id>/new', methods=['GET', 'POST'])
 def add_unit(unit_id):

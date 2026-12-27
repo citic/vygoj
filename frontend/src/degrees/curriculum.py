@@ -59,29 +59,32 @@ class Curriculum:
         """ The number of terms where a course may be: the ones of the plan, and the next one """
         return min(len(self.terms) + 1, MAX_TERMS)
 
-    def view(self) -> dict:
-        """ Return what the page shows (curriculum_macros.html): the terms, with an empty one after
-        them, where the user adds courses, and the electives; the credits of the terms, the ones of
-        their courses that are not common, and the ones of each unit that teaches their courses;
-        the links between the courses (CourseLinks); the ids of the units of the plan, in the order
-        of their colors; the emphases; and the forms, empty """
+    def view(self, can_edit: bool) -> dict:
+        """ Return what the page shows (curriculum_macros.html): the terms and the electives; the
+        credits of the terms, the ones of their courses that are not common, and the ones of each
+        unit that teaches their courses; the links between the courses (CourseLinks); the ids of the
+        units of the plan, in the order of their colors; and the emphases. Who changes the plan also
+        gets an empty term after the others, where they add courses, and the forms, empty """
         taken = [item for term in self.terms for item in term.courses]
-        terms = [*self.terms, PlanTerm(len(self.terms) + 1, [])][:self.term_count]
         own_unit = self.plan.unit
-        return { 'plan': self.plan, 'emphasis': self.emphasis, 'emphases': self.plan.emphases,
-            'terms': terms, 'electives': PlanTerm(ELECTIVES, self.electives),
+        view = { 'plan': self.plan, 'emphasis': self.emphasis, 'emphases': self.plan.emphases,
+            'can_edit': can_edit, 'terms': self.terms,
+            'electives': PlanTerm(ELECTIVES, self.electives),
             'has_courses': bool(self.plan_items), 'credits': sum(item.credits for item in taken),
             'emphasis_credits': sum(item.credits for item in taken if item.emphases),
             'unit_credits': unit_credits(own_unit, taken),
             'unit_ids': list(dict.fromkeys([own_unit.id, *(item.teaching_unit.id
                 for item in sorted(self.plan_items, key=lambda item: item.id))])),
-            'links': LinkFinder(self).all_links(), 'max_credits': MAX_CREDITS,
-            'form': PlanCourseForm(self.plan, self.term_count, formdata=None),
-            'emphasis_form': EmphasisForm(formdata=None) }
+            'links': LinkFinder(self).all_links() }
+        if can_edit:
+            view.update(max_credits=MAX_CREDITS, emphasis_form=EmphasisForm(formdata=None),
+                form=PlanCourseForm(self.plan, self.term_count, formdata=None),
+                terms=[*self.terms, PlanTerm(len(self.terms) + 1, [])][:self.term_count])
+        return view
 
     def answer(self):
         """ Answer the curriculum, which takes the place of the one of the page after a change """
-        return flask.render_template('curriculum.html', it=self.view())
+        return flask.render_template('curriculum.html', it=self.view(can_edit=True))
 
 def unit_credits(own_unit: AcademicUnit, items: list) -> list:
     """ Return the units that teach the courses with their credits, as [(unit, credits)]: first the

@@ -1,7 +1,7 @@
 {#- The degrees of an academic unit, with the study plans of each one (degree_tab() of
-    degrees/degree_controller.py), in the page of the unit (academic_unit.html). A change answers
-    the table again (degrees.html), which static/js/admin/degrees.js puts in the
-    place of the previous one #}
+    degrees/degree_controller.py), in the public page of the unit (academic_unit.html), with the
+    buttons that change them only for who does it (can_edit). A change answers the table again
+    (degrees.html), which static/js/admin/degrees.js puts in the place of the previous one #}
 {% import 'macros.html' as macros %}
 
 {#- A button that opens a form over its row (floating-form.js): form is the id of its template, url
@@ -22,57 +22,65 @@
 
 {#- The row of a degree, whose title folds the ones of its plans #}
 {%- macro degree_row(degree, tab) %}
-{%- set name, plans = degree.full_name(), degree.plans|length %}
                 <tr class="degree" id="degree_{{ degree.id }}" data-level="1">
                   <th scope="row" class="name"><button type="button" aria-expanded="true"><span class="code">{{ degree.code }}</span> {{ degree.title }}</button></th>
                   <td class="level">{{ tab.levels[degree.level] }}</td>
+{%- if tab.can_edit %}
+{%-   set name, plans = degree.full_name(), degree.plans|length %}
                   <td class="actions">
 {{- form_button('add_circle', _('Add a study plan'), _('Add a study plan to %(degree)s', degree=name), 'plan_form', url_for('add_plan', degree_id=degree.id)) }}
 {{- form_button('edit', _('Edit'), _('Edit %(degree)s', degree=name), 'degree_form', url_for('edit_degree', degree_id=degree.id), degree.values()) }}
 {{- delete_button(url_for('delete_degree', degree_id=degree.id), ngettext('Delete %(degree)s and its study plan?', 'Delete %(degree)s and its %(num)d study plans?', plans, degree=name) if plans else _('Delete %(degree)s?', degree=name), _('Delete %(degree)s', degree=name)) }}
                   </td>
+{%- endif %}
                 </tr>
 {%- endmacro %}
 
 {#- The row of a study plan of the degree, with its state (PLAN_STATES) and when it starts. Its name
     opens its curriculum, below the table (curriculum_macros.html) #}
 {%- macro plan_row(plan, state, degree, tab) %}
-{%- set name, courses = _('Plan %(code)s', code=plan.code), tab.course_counts.get(plan.id, 0) %}
                 <tr class="plan" id="plan_{{ plan.id }}" data-level="2" data-state="{{ state }}">
-                  <td class="name"><a href="{{ url_for('edit_unit', unit_id=tab.unit.id, plan=plan.id, _anchor='curriculum') }}" title="{{ _('See the curriculum of the plan') }}"><span class="code">{{ name }}</span>{% if plan.title %} {{ plan.title }}{% endif %}</a></td>
+                  <td class="name"><a href="{{ url_for('get_unit', unit_id=tab.unit.id, plan=plan.id, _anchor='curriculum') }}" title="{{ _('See the curriculum of the plan') }}"><span class="code">{{ _('Plan %(code)s', code=plan.code) }}</span>{% if plan.title %} {{ plan.title }}{% endif %}</a></td>
                   <td class="start"><span class="state">{{ tab.plan_states[state] }}</span>{% if plan.start_year %} <span class="since">{{ plan.start_name() }}</span>{% endif %}</td>
+{%- if tab.can_edit %}
+{%-   set courses = tab.course_counts.get(plan.id, 0) %}
                   <td class="actions">
 {{- form_button('edit', _('Edit'), _('Edit plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name()), 'plan_form', url_for('edit_plan', plan_id=plan.id), plan.values()) }}
 {{- form_button('content_copy', _('Duplicate'), _('Duplicate plan %(plan)s of %(degree)s, with its courses', plan=plan.code, degree=degree.full_name()), 'plan_form', url_for('copy_plan', plan_id=plan.id), {'title': plan.title}) }}
 {{- delete_button(url_for('delete_plan', plan_id=plan.id), ngettext('Delete plan %(plan)s of %(degree)s and its course?', 'Delete plan %(plan)s of %(degree)s and its %(num)d courses?', courses, plan=plan.code, degree=degree.full_name()) if courses else _('Delete plan %(plan)s of %(degree)s?', plan=plan.code, degree=degree.full_name()), _('Delete plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name())) }}
                   </td>
+{%- endif %}
                 </tr>
 {%- endmacro %}
 
 {#- The table of the degrees, with the button that adds one #}
 {%- macro degree_table(tab) %}
           <div class="degree_list" data-key="unit/{{ tab.unit.id }}/degrees">
+{%- if tab.can_edit %}
             <p class="add"><button type="button" class="open_form button outline confirm small" data-form="degree_form" data-url="{{ url_for('add_degree', unit_id=tab.unit.id) }}" aria-label="{{ _('Add a degree') }}" hidden>+ {{ _('Add') }}</button></p>
+{%- endif %}
 {%- if tab.degrees %}
             <table class="tree_table">
               <thead>
                 <tr>
                   <th scope="col" class="name"><button type="button" aria-expanded="true">{{ _('Degrees and study plans') }}</button></th>
                   <th scope="col" class="level">{{ _('Degree level or state') }}</th>
+{%-   if tab.can_edit %}
                   <th scope="col" class="actions">{{ _('Actions') }}</th>
+{%-   endif %}
                 </tr>
               </thead>
               <tbody>
-{%-   for degree in tab.degrees %}
+{%-   for degree, plans in tab.degrees %}
 {{- degree_row(degree, tab) }}
-{%-     for plan, state in degree.plan_rows() %}
+{%-     for plan, state in plans %}
 {{- plan_row(plan, state, degree, tab) }}
 {%-     endfor %}
 {%-   endfor %}
               </tbody>
             </table>
 {%- else %}
-            <p class="empty">{{ _('The unit offers no degrees. Add the ones that it is in charge of.') }}</p>
+            <p class="empty">{{ _('The unit offers no degrees. Add the ones that it is in charge of.') if tab.can_edit else _('The unit offers no degrees.') }}</p>
 {%- endif %}
           </div>
 {%- endmacro %}

@@ -1,11 +1,10 @@
 """ Pages where administrators manage the academic units (units/academic_unit.py), and the heads of
 the units the ones inside theirs (units/unit_access.py): the list of the institutions, the page of
 an institution, with the tree of its units and the form of its calendar, only for administrators
-(units/calendar_controller.py stores it), and the page of a unit, with its form, which has the
-user who heads it, the degrees that it offers (degrees/degree_controller.py changes them), and its
-professors (units/professor_controller.py). A change of the heads changes who has the staff role. A
-unit is deleted with the ones inside it, unless one of them offers sections or degrees, or has
-professors. See "Academic units" in design/readme.adoc """
+(units/calendar_controller.py stores it), and the form of a unit, a new one or the one of its page
+(units/unit_page.py), which has the user who heads it. A change of the heads changes who has the
+staff role. A unit is deleted with the ones inside it, unless one of them offers sections or
+degrees, or has professors. See "Academic units" in design/readme.adoc """
 
 import collections
 
@@ -18,15 +17,12 @@ from courses.course_section import unit_section_counts
 from courses.section_calendar import next_holy_week
 from db import db
 from forms import choices
-from degrees.curriculum import Curriculum
-from degrees.degree import StudyPlan, units_with_degrees
-from degrees.degree_controller import degree_tab
+from degrees.degree import units_with_degrees
 from degrees.plan_course import units_with_courses
-from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, log_staff, prefix_units,
-    unit_choices, unit_tree, unit_trees, update_staff)
+from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, log_staff, unit_choices,
+    unit_tree, unit_trees, update_staff)
 from units.calendar_form import CalendarForm
 from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
-from units.professor_controller import professor_tab
 from units.unit_access import UnitAccess
 from units.unit_form import UnitForm
 from units.unit_logo import LOGO_SIDE, delete_logo, delete_unit_folders, store_logo
@@ -130,20 +126,11 @@ class UnitController:
                     log_event('academic_unit', { 'action': 'add', 'unit_id': unit.id,
                         **unit.values() })
                     return UnitController.saved(unit)
-        title = (gettext('New institution') if parent is None
-            else gettext('New unit of %(unit)s', unit=parent.full_name()))
-        return UnitController.render(form, title, parent, unit, access)
+        return UnitController.show_new_unit(form, parent, unit, access)
 
     @staticmethod
-    def edit_unit(unit_id: int):
-        """ Show the page of the unit of the given id, with its form, and store its changes. Who
-        heads the unit does not change it, so they only see its degrees and professors """
-        access = UnitController.find_access()
-        unit = UnitController.find_unit(unit_id)
-        if flask.request.method == 'GET' and not access.manages(unit):
-            access.require(access.may_add(unit))
-            return UnitController.render(None, unit.full_name(), unit.parent or unit, unit, access)
-        access.require(access.manages(unit))
+    def make_form(unit: AcademicUnit, access: UnitAccess) -> UnitForm:
+        """ Return the form of the unit, which exists, with its data or the ones of the request """
         # Not from the unit itself, whose head is a user and not their username
         form = UnitForm(data=unit.values())
         if unit.parent_id is None:
@@ -151,18 +138,7 @@ class UnitController:
         else:
             form.parent_id.choices = choices(unit_choices(
                 UnitController.possible_parents(unit, access)))
-        if form.validate_on_submit():
-            head, logo = UnitController.check_form(form, unit, access)
-            if not form.errors:
-                old_values = unit.values()
-                if UnitController.store(form, unit, head, logo):
-                    changes = { name: [old, unit.values()[name]]
-                        for name, old in old_values.items() if unit.values()[name] != old }
-                    if changes:
-                        log_event('academic_unit', { 'action': 'update', 'unit_id': unit.id,
-                            'changes': changes })
-                    return UnitController.saved(unit)
-        return UnitController.render(form, unit.full_name(), unit.parent or unit, unit, access)
+        return form
 
     @staticmethod
     def delete_unit(unit_id: int):
@@ -290,47 +266,31 @@ class UnitController:
             _anchor=f'unit_{unit.id}'))
 
     @staticmethod
-    def render(form: UnitForm | None, title: str, place: AcademicUnit | None, unit: AcademicUnit,
+    def show_new_unit(form: UnitForm, parent: AcademicUnit | None, unit: AcademicUnit,
             access: UnitAccess):
-        """ Show the page of the unit with the given title: its form, or None for who may not
-        change it, and its degrees and professors, unless it is new. place is a unit of its
-        institution, or None for a new institution """
-        institution = place and place.institution()
+        """ Show the form of a new unit inside the given one, or of a new institution """
         breadcrumbs = [UnitController.institutions_link()]
-        if institution is not None:
-            breadcrumbs.append(UnitController.institution_link(institution))
-        return flask.render_template('academic_unit.html', it={
-            'title': title,
-            'user': flask.session.get('user'),
-            'form': form,
-            # The current logo, none for a new unit
-            'unit': unit,
-            'media_hosts': flask.current_app.config['MEDIA_HOSTS'],
-            'logo_side': LOGO_SIDE,
-            # The user of the head field, whose name the page shows
-            'head': form and form.chosen_head(unit, access),
-            'degrees': degree_tab(unit) if unit.id else None,
-            'professors': professor_tab(unit) if unit.id else None,
-            'curriculum': UnitController.chosen_curriculum(unit),
-            'access': access,
-            'breadcrumbs': breadcrumbs,
-            'back_url': breadcrumbs[-1]['href'],
-        })
+        if parent is not None:
+            breadcrumbs.append(UnitController.institution_link(parent.institution()))
+        title = (gettext('New institution') if parent is None
+            else gettext('New unit of %(unit)s', unit=parent.full_name()))
+        return UnitController.render(title, unit, breadcrumbs,
+            **UnitController.form_view(form, unit, access, breadcrumbs[-1]['href']))
 
     @staticmethod
-    def chosen_curriculum(unit: AcademicUnit) -> dict | None:
-        """ Return the curriculum of the study plan of the unit that the URL chooses (?plan=<id>),
-        in one of its emphases or in the common courses (Curriculum.chosen()), with the units that
-        teach the courses with each prefix, or None without one. Stop the request with 404 if the
-        unit has no such plan """
-        if not unit.id or 'plan' not in flask.request.args:
-            return None
-        plan = StudyPlan.find(flask.request.args.get('plan', type=int))
-        if plan is None or plan.degree.unit_id != unit.id:
-            flask.abort(404)
-        units = prefix_units(unit.institution())
-        return { **Curriculum.chosen(plan).view(), 'prefixes': { prefix: { 'id': teaching_unit.id,
-            'name': teaching_unit.full_name() } for prefix, teaching_unit in units.items() } }
+    def form_view(form: UnitForm, unit: AcademicUnit, access: UnitAccess, back_url: str) -> dict:
+        """ Return what the page needs to show the form of the unit """
+        return { 'form': form, 'access': access, 'back_url': back_url,
+            'media_hosts': flask.current_app.config['MEDIA_HOSTS'], 'logo_side': LOGO_SIDE,
+            # The user of the head field, whose name the page shows
+            'head': form.chosen_head(unit, access) }
+
+    @staticmethod
+    def render(title: str, unit: AcademicUnit, breadcrumbs: list, **view):
+        """ Show the page of the unit, maybe a new one, with the given parts (academic_unit.html)
+        """
+        return flask.render_template('academic_unit.html', it={ 'title': title, 'unit': unit,
+            'user': flask.session.get('user'), 'breadcrumbs': breadcrumbs, **view })
 
     @staticmethod
     def institutions_link() -> dict:

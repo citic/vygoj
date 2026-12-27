@@ -578,6 +578,13 @@ msgstr ""
 msgid "A code has no commas, nor \"and\" or \"or\" between spaces."
 msgstr "Una sigla no lleva comas, ni \"y\" u \"o\" entre espacios."
 
+msgid ""
+"A code that ends with a hyphen, e.g. OPT-, is a course that each student "
+"chooses."
+msgstr ""
+"Un código que termina con guion, p. ej. OPT-, es un curso que cada "
+"estudiante elige."
+
 msgid "A component without assessment tasks must weigh nothing."
 msgstr "Un rubro sin actividades evaluativas no debe pesar nada."
 
@@ -3113,6 +3120,11 @@ msgstr ""
 "Solo con filas vacías y una columna para el grupo, p. ej. para un examen "
 "de reposición con estudiantes de varios grupos en un aula."
 
+msgid "Only you, the administrators, and who heads the unit see these data."
+msgstr ""
+"Solo usted, la administración y la persona encargada de la unidad ven "
+"estos datos."
+
 msgid "Open"
 msgstr "Abrir"
 
@@ -5039,6 +5051,13 @@ msgid "The form has a scheme twice."
 msgstr "El formulario tiene un esquema dos veces."
 
 msgid ""
+"The former professors include the ones who teach no section of the unit "
+"now nor soon."
+msgstr ""
+"Entre los docentes anteriores están quienes no tienen grupos de la unidad"
+" ahora ni próximamente."
+
+msgid ""
 "The frontend and its backends were not checked when the frontend started:"
 " start it with make, which checks them first."
 msgstr ""
@@ -5328,6 +5347,9 @@ msgstr "El plan ya tiene este curso en el énfasis: %(name)s"
 
 msgid "The plan already has this course."
 msgstr "El plan ya tiene este curso."
+
+msgid "The plan has no courses yet."
+msgstr "El plan aún no tiene cursos."
 
 msgid ""
 "The plan has no courses yet. Add the ones of its first term, or import "
@@ -5789,13 +5811,17 @@ msgstr ""
 "Los totales de una encuesta anónima se muestran a partir de %(count)s "
 "respuestas, así nunca revelan lo que respondió un estudiante."
 
-msgid "The unit has no professors with sections. Add the ones who work with it."
-msgstr ""
-"La unidad no tiene docentes con grupos. Agregue a quienes trabajan en "
-"ella."
+msgid "The unit has no professors. Add the ones who work with it."
+msgstr "La unidad no tiene docentes. Agregue a quienes trabajan en ella."
+
+msgid "The unit has not published its professors."
+msgstr "La unidad no ha publicado su cuerpo docente."
 
 msgid "The unit is already in the list."
 msgstr "La unidad ya está en la lista."
+
+msgid "The unit offers no degrees."
+msgstr "La unidad no ofrece carreras."
 
 msgid "The unit offers no degrees. Add the ones that it is in charge of."
 msgstr "La unidad no ofrece carreras. Agregue las que tiene a cargo."
@@ -6815,12 +6841,18 @@ msgstr "Su cuenta fue eliminada."
 msgid "Your answer"
 msgstr "Su respuesta"
 
+msgid "Your data in the unit"
+msgstr "Sus datos en la unidad"
+
 #, python-format
 msgid "Your email is not verified by %(provider)s."
 msgstr "Su correo no está verificado por %(provider)s."
 
 msgid "Your error"
 msgstr "Su error"
+
+msgid "Your hours per week"
+msgstr "Sus horas por semana"
 
 msgid "Your output"
 msgstr "Su salida"
@@ -6895,6 +6927,9 @@ msgstr ""
 "Su solución tiene cambios que no están guardados en su repositorio de "
 "estudiante. Si sale sin guardarlos, quedan sólo en este navegador, y sus "
 "otras computadoras no los tendrán."
+
+msgid "Your status"
+msgstr "Su estado"
 
 msgid ""
 "Your student repository is almost full: then your runs will still be "
@@ -8695,3 +8730,12 @@ msgstr ""
 #~ "unidad u otra dentro de ella "
 #~ "ofrece grupos o carreras, o imparte "
 #~ "cursos de planes de estudio."
+
+#~ msgid ""
+#~ "The unit has no professors with "
+#~ "sections. Add the ones who work "
+#~ "with it."
+#~ msgstr ""
+#~ "La unidad no tiene docentes con "
+#~ "grupos. Agregue a quienes trabajan en"
+#~ " ella."

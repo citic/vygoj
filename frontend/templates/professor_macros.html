@@ -1,28 +1,39 @@
-{#- The professors of an academic unit (professor_tab() of units/professor_controller.py), in the page
-    of the unit (academic_unit.html): the current ones, and the former ones in another table. A
+{#- The professors of an academic unit (professor_tab() of units/professor_controller.py), in the
+    public page of the unit (academic_unit.html): the current ones, and the former ones in another
+    table. Only who changes them (can_edit) gets their hours and status, here and in the attributes:
+    the status may tell their health. A
     change answers both again (unit_professors.html), which static/js/admin/professors.js puts in
     the place of the previous ones #}
 {% import 'degree_macros.html' as degree_macros with context %}
 {% import 'macros.html' as macros %}
 
+{#- The status of a professor (ProfessorRow), with the reason of who is inactive for the lack of
+    sections #}
+{%- macro status_text(row, tab) -%}
+<span class="state">{{ tab.statuses[row.status()] }}</span>{% if row.is_idle() %} <span class="reason">{{ _('without sections') }}</span>{% endif %}
+{%- endmacro %}
+
 {#- The row of a professor (ProfessorRow), with the name of their base unit, and the buttons that
-    change and remove them. Who is active but teaches no section shows as inactive, with the reason #}
+    change and remove them. Visitors get no link to their page, which they cannot open. Who is
+    active but teaches no section shows as inactive, with the reason #}
 {%- macro professor_row(row, tab) %}
 {%- set professor, base = row.professor, row.base_unit() %}
 {%- set user = professor.user %}
-{%- set name, next_base = user.fullname or user.username, row.next_base() %}
-{%- set question = _('Remove %(name)s from the professors of %(unit)s?', name=name, unit=tab.unit.short_name()) %}
-{%- if next_base %}{% set question = question ~ ' ' ~ _('Their base unit will be %(unit)s.', unit=next_base.short_name()) %}{% endif %}
-                <tr class="professor" id="professor_{{ professor.id }}" data-status="{{ row.status() }}">
-                  <th scope="row" class="name">{% if row.has_page() %}<a href="{{ url_for('get_user_page', user_id=user.id) }}">{{ name }}</a>{% else %}{{ name }}{% endif %}</th>
+{%- set name = user.fullname or user.username %}
+                <tr class="professor" id="professor_{{ professor.id }}"{% if tab.can_edit %} data-status="{{ row.status() }}"{% endif %}>
+                  <th scope="row" class="name">{% if session.user and row.has_page() %}<a href="{{ url_for('get_user_page', user_id=user.id) }}">{{ name }}</a>{% else %}{{ name }}{% endif %}</th>
                   <td class="base_unit"{% if base == tab.unit %} data-current{% endif %} title="{{ base.full_name() }}">{{ base.short_name() }}</td>
                   <td class="appointment">{{ tab.appointments[professor.appointment] }}</td>
+{%- if tab.can_edit %}
+{%-   set question, next_base = _('Remove %(name)s from the professors of %(unit)s?', name=name, unit=tab.unit.short_name()), row.next_base() %}
+{%-   if next_base %}{% set question = question ~ ' ' ~ _('Their base unit will be %(unit)s.', unit=next_base.short_name()) %}{% endif %}
                   <td class="weekly_hours">{{ professor.weekly_hours }}</td>
-                  <td class="status"><span class="state">{{ tab.statuses[row.status()] }}</span>{% if row.is_idle() %} <span class="reason">{{ _('without sections') }}</span>{% endif %}</td>
+                  <td class="status">{{ status_text(row, tab) }}</td>
                   <td class="actions">
                     <button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="professor_form" data-url="{{ url_for('edit_professor', professor_id=professor.id) }}" data-values='{{ professor.form_values()|tojson }}' data-name="{{ name }}" data-base='{{ row.base_view()|tojson }}' title="{{ _('Edit') }}" aria-label="{{ _('Edit %(name)s', name=name) }}" hidden>edit</button>
 {{- degree_macros.delete_button(url_for('delete_professor', professor_id=professor.id), question, _('Remove %(name)s', name=name)) }}
                   </td>
+{%- endif %}
                 </tr>
 {%- endmacro %}
 
@@ -35,9 +46,11 @@
                   <th scope="col">{{ _('Name') }}</th>
                   <th scope="col">{{ _('Base unit') }}</th>
                   <th scope="col">{{ _('Appointment') }}</th>
+{%- if tab.can_edit %}
                   <th scope="col" class="weekly_hours">{{ _('Hours per week') }}</th>
                   <th scope="col" class="status">{{ _('Status') }}</th>
                   <th scope="col" class="actions">{{ _('Actions') }}</th>
+{%- endif %}
                 </tr>
               </thead>
               <tbody>
@@ -48,20 +61,39 @@
             </table>
 {%- endmacro %}
 
+{#- The hours and status of the user who opens the page and is a professor of the unit, which the
+    others do not see #}
+{%- macro own_data(row, tab) %}
+            <section class="own_data" aria-label="{{ _('Your data in the unit') }}">
+              <dl>
+                <dt>{{ _('Your hours per week') }}</dt>
+                <dd>{{ row.professor.weekly_hours }}</dd>
+                <dt>{{ _('Your status') }}</dt>
+                <dd>{{ status_text(row, tab) }}</dd>
+              </dl>
+              <p class="hint">{{ _('Only you, the administrators, and who heads the unit see these data.') }}</p>
+            </section>
+{%- endmacro %}
+
 {#- Both tables, with the button that adds a professor, and the search that filters them, which
     professor-filter.js shows #}
 {%- macro professor_list(tab) %}
           <div class="filtered_table professor_list">
+{%- if tab.own %}
+{{- own_data(tab.own, tab) }}
+{%- endif %}
+{%- if tab.can_edit %}
             <p class="add"><button type="button" class="open_form button outline confirm small" data-form="professor_form" data-url="{{ url_for('add_professor', unit_id=tab.unit.id) }}" aria-label="{{ _('Add a professor') }}" hidden>+ {{ _('Add') }}</button></p>
+{%- endif %}
 {%- if tab.current or tab.former %}
             <form class="list_search" role="search" aria-controls="current_professors former_professors" hidden>
-{{- macros.search_field('', _('Filter, e.g. ana or tenured'), url_for('edit_unit', unit_id=tab.unit.id, _anchor='professors'), 'professors') }}
+{{- macros.search_field('', _('Filter, e.g. ana or tenured'), url_for('get_unit', unit_id=tab.unit.id, _anchor='professors'), 'professors') }}
             </form>
 {%- endif %}
 {%- if tab.current %}
 {{- professor_table('current_professors', tab.current, _('Professors'), tab) }}
 {%- else %}
-            <p class="empty">{{ _('The unit has no professors with sections. Add the ones who work with it.') if not tab.former else _('No professor of the unit is active now.') }}</p>
+            <p class="empty">{% if tab.former %}{{ _('No professor of the unit is active now.') }}{% elif tab.can_edit %}{{ _('The unit has no professors. Add the ones who work with it.') }}{% else %}{{ _('The unit has not published its professors.') }}{% endif %}</p>
 {%- endif %}
 {%- if tab.former %}
 {{- professor_table('former_professors', tab.former, _('Former professors'), tab) }}
@@ -69,7 +101,11 @@
 {%- if tab.current or tab.former %}
             <p class="empty" id="professors_empty" hidden>{{ _('Nothing matches the filter.') }}</p>
 {%- endif %}
+{%- if tab.can_edit %}
             <p class="hint">{{ _('An active professor who teaches no section of the unit, neither now nor soon, is listed as inactive among the former ones until they have one.') }}</p>
+{%- elif tab.former %}
+            <p class="hint">{{ _('The former professors include the ones who teach no section of the unit now nor soon.') }}</p>
+{%- endif %}
           </div>
 {%- endmacro %}
 

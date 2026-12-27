@@ -37,7 +37,10 @@ def test_institution_and_its_units(page: Page, admin, make_user):
     starts = rows.locator('.name').evaluate_all(
         'cells => cells.map((cell) => parseFloat(getComputedStyle(cell).paddingInlineStart))')
     assert starts[0] < starts[1] < starts[2]
-    rows.nth(2).locator('a[href*="/admin/units/"]:not([href$="/new"], [href$="#degrees"])').click()
+    rows.nth(2).locator('a[href$="#settings"]').click()
+    # Both scripts of the page: the tabs, and the field that finds the users
+    expect(page.locator('#head')).to_be_visible()
+    expect(page.locator('#head')).to_have_attribute('role', 'combobox')
     page.locator('#head').press_sequentially('mora')
     page.locator('[role="option"]').click()
     page.click('#save')
@@ -64,16 +67,17 @@ def test_search_the_head(page: Page, admin, make_user):
     make_user('bob', fullname='Bob <b>Rojas</b>')
     support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     log_in(page, admin)
-    page.goto('/admin/units/1')
+    page.goto('/unit/1#settings')
     head, options = page.locator('#head'), page.locator('.head_search [role="option"]')
     chosen = page.locator('.chosen_head')
+    expect(head).to_be_visible()
     expect(head).to_have_attribute('role', 'combobox')
     head.press_sequentially('mor')
     expect(options).to_have_text(['Ana Mora ana@ucr.ac.cr', re.compile('Eva Mora')])
     # A text that is not a user stays in the page
     page.click('#save')
     assert page.evaluate('!document.querySelector("#head").validity.valid')
-    assert page.url.endswith('/admin/units/1')
+    assert page.url.endswith('/unit/1#settings')
     expect(page.locator('.head_search [role="listbox"]')).to_be_visible()
     head.press('ArrowDown')
     head.press('ArrowDown')
@@ -95,7 +99,7 @@ def test_search_the_head(page: Page, admin, make_user):
     page.click('#save')
     expect(page.locator('#units .head')).to_have_text('Ana Mora')
     # The field shows the current head, and an empty one leaves the unit without head
-    page.goto('/admin/units/1')
+    page.goto('/unit/1#settings')
     expect(head).to_have_value('ana')
     expect(chosen).to_have_text('Ana Mora')
     head.fill('')
@@ -213,7 +217,7 @@ def test_tree_at_phone_width(page: Page, admin, professor, course_repo):
         unit_id = support.add_unit(app, f'Unidad académica del nivel {level}', unit_id)
     page.set_viewport_size({ 'width': 375, 'height': 800 })
     log_in(page, admin)
-    for url in ('/admin/institutions', '/admin/institutions/1', f'/admin/units/{unit_id}',
+    for url in ('/admin/institutions', '/admin/institutions/1', f'/unit/{unit_id}',
             '/course/CI0112/section/new'):
         if url.startswith('/course'):
             page.context.clear_cookies()

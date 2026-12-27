@@ -10,7 +10,7 @@
 
 {#- The form of the unit, for who may change it #}
 {%- macro unit_form() %}
-        <form method="post" enctype="multipart/form-data">
+        <form method="post"{% if it.unit.id %} action="{{ url_for('edit_unit', unit_id=it.unit.id) }}"{% endif %} enctype="multipart/form-data">
           {{ it.form.hidden_tag() }}
           <fieldset class="unit">
             {{ macros.fieldset_legend(_('Academic unit')) }}
@@ -57,18 +57,20 @@
         </form>
 {%- endmacro %}
 
-{#- The degrees that the unit offers (degree_macros.html), with the forms that change them, and the
-    curriculum of the study plan that the user chose (curriculum_macros.html) #}
+{#- The degrees that the unit offers (degree_macros.html), and the curriculum of the study plan that
+    the user chose (curriculum_macros.html), with the forms that change them for who does it #}
 {%- macro unit_degrees() %}
 {{- degree_macros.degree_table(it.degrees) }}
+{%- if it.can_edit %}
 {{- degree_macros.degree_forms(it.degrees) }}
+{%- endif %}
 {%- if it.curriculum %}
-          <section class="curriculum" id="curriculum" data-search-url="{{ url_for('find_plan_courses', unit_id=it.unit.id) }}" data-units-url="{{ url_for('find_teaching_units', unit_id=it.unit.id) }}" data-prefixes='{{ it.curriculum.prefixes|tojson }}' aria-labelledby="curriculum_title">
+          <section class="curriculum" id="curriculum"{% if it.can_edit %} data-search-url="{{ url_for('find_plan_courses', unit_id=it.unit.id) }}" data-units-url="{{ url_for('find_teaching_units', unit_id=it.unit.id) }}" data-prefixes='{{ it.curriculum.prefixes|tojson }}'{% endif %} aria-labelledby="curriculum_title">
 {#- degrees.js gives it the name that the row of the plan has after a change #}
             <h3 id="curriculum_title">{{ _('Plan %(code)s', code=it.curriculum.plan.code) }} {{ it.curriculum.plan.title }}</h3>
             <output class="move_error field_error"></output>
 {{- curriculum_macros.curriculum(it.curriculum) }}
-            <p class="hint" hidden>{{ _('Press a course to change it. Drag it to move it, or press Shift and an arrow key. A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses, and may be several times.') }} {{ _('The electives are the courses that the student may choose for such a code. Their credits do not count in the total.') }} <span class="arrows_hint">{{ _('A solid arrow goes from a requisite to the course that needs it, and a dashed one from a corequisite.') }}</span></p>
+            <p class="hint" hidden>{% if it.can_edit %}{{ _('Press a course to change it. Drag it to move it, or press Shift and an arrow key. A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses, and may be several times.') }}{% else %}{{ _('A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses.') }}{% endif %} {{ _('The electives are the courses that the student may choose for such a code. Their credits do not count in the total.') }} <span class="arrows_hint">{{ _('A solid arrow goes from a requisite to the course that needs it, and a dashed one from a corequisite.') }}</span></p>
           </section>
 {%- endif %}
 {%- endmacro %}
@@ -79,32 +81,36 @@
 {%- endmacro %}
 
 {%- block main %}
-      {#- A new unit only has its form. The others have a tab for it, only for who may change the
-          unit, another one for its degrees, and another one for its professors, which who heads the
-          unit changes too. The tab is the one of the fragment of the URL (unit-page.js) #}
+      {#- A new unit only has its form. The others have a tab for their degrees and another one for
+          their professors, which are public, and which only who heads the unit, or manages it,
+          changes (UnitViewer), and another one for their form, only for who changes the unit. The
+          tab is the one of the fragment of the URL (unit-page.js), or the form with errors #}
       <main class="academic_unit">
-        <h2>{{ it.title }}</h2>
+        <h2>{% if it.degrees %}{{ unit_macros.unit_logo(logo_unit(it.unit)) }} {% endif %}{{ it.title }}{% if it.degrees %}{{ unit_macros.website_icon(it.unit) }}{% endif %}</h2>
 {%- if it.degrees %}
         <tab-control class="unit_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Academic unit') }}">
-{%-   if it.form %}
-{{- tab_button('settings', _('Settings'), true) }}
-{%-   endif %}
-{{- tab_button('degrees', _('Degrees'), not it.form) }}
+{{- tab_button('degrees', _('Degrees'), not it.shows_settings) }}
 {{- tab_button('professors', _('Professors')) }}
-          </div>
 {%-   if it.form %}
-          <section id="settings" role="tabpanel" aria-labelledby="settings_tab">
+{{- tab_button('settings', _('Settings'), it.shows_settings) }}
+{%-   endif %}
+          </div>
+{%-   set token %}{% if it.can_edit %} data-csrf-token="{{ csrf_token() }}"{% endif %}{% endset %}
+          <section class="degrees" id="degrees" role="tabpanel" aria-labelledby="degrees_tab"{{ token }}{% if it.shows_settings %} hidden{% endif %}>
+{{- unit_degrees() }}
+          </section>
+          <section class="professors" id="professors" role="tabpanel" aria-labelledby="professors_tab"{{ token }} hidden>
+{{- professor_macros.professor_list(it.professors) }}
+{%-   if it.can_edit %}
+{{- professor_macros.professor_form(it.professors) }}
+{%-   endif %}
+          </section>
+{%-   if it.form %}
+          <section id="settings" role="tabpanel" aria-labelledby="settings_tab"{% if not it.shows_settings %} hidden{% endif %}>
 {{- unit_form() }}
           </section>
 {%-   endif %}
-          <section class="degrees" id="degrees" role="tabpanel" aria-labelledby="degrees_tab" data-csrf-token="{{ csrf_token() }}"{% if it.form %} hidden{% endif %}>
-{{- unit_degrees() }}
-          </section>
-          <section class="professors" id="professors" role="tabpanel" aria-labelledby="professors_tab" data-csrf-token="{{ csrf_token() }}" hidden>
-{{- professor_macros.professor_list(it.professors) }}
-{{- professor_macros.professor_form(it.professors) }}
-          </section>
         </tab-control>
 {%- else %}
 {{- unit_form() }}

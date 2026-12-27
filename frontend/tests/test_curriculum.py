@@ -91,7 +91,7 @@ def fields_with_errors(response) -> list:
 def test_page(manager, units, plan_id):
     """ The page of the unit shows the curriculum of the plan of the URL, with the credits of its
     terms and units, and only of its own plans """
-    url = f'/admin/units/{units["ECCI"]}'
+    url = f'/unit/{units["ECCI"]}'
     assert 'plan_grid' not in manager.get(url).text
     page = manager.get(url, query_string={ 'plan': plan_id }).text
     assert re.findall(r'<h4 class="?term_name"?>([^<]*)', page) == ['Term I', 'Term II', 'Term III',
@@ -101,7 +101,7 @@ def test_page(manager, units, plan_id):
     assert '12 credits' in page and 'Escuela de Computación: 12' in page
     assert 'has no courses yet' in manager.get(url, query_string={ 'plan': 2 }).text
     for name, plan in (('EIE', plan_id), ('ECCI', 99), ('ECCI', 'x'), ('ECCI', 2**40)):
-        assert manager.get(f'/admin/units/{units[name]}',
+        assert manager.get(f'/unit/{units[name]}',
             query_string={ 'plan': plan }).status_code == 404
 
 def test_add_course(manager, plan_id, log_events):
@@ -176,7 +176,7 @@ def test_delete_course(manager, plan_id, log_events):
 def test_delete_plan(manager, units, plan_id, log_events):
     """ A plan is deleted with its courses, which the confirmation and the log count """
     support.add_plan_courses(app, 2, COURSES[1:2])
-    page = manager.get(f'/admin/units/{units["ECCI"]}').text
+    page = manager.get(f'/unit/{units["ECCI"]}').text
     assert 'and its 4 courses?' in page and 'and its course?' in page
     assert manager.post(f'/admin/plans/{plan_id}/delete').status_code == 302
     assert support.count(app, PlanCourse) == 1 and list(catalog()) == ['MA-0291']
@@ -271,7 +271,7 @@ def test_requisites_to_review(manager, units, plan_id):
     later term, are only warnings. Two courses may be corequisites of each other """
     support.set_requisites(app, plan_id, { 'MA-0291': ('CI-0110', 'CI-0112'),
         'EF-': ('', 'CI-0110'), 'CI-0110': ('', 'EF-'), 'CI-0112': ('CI-0110, X-1 | X-2', '') })
-    page = manager.get(f'/admin/units/{units["ECCI"]}', query_string={ 'plan': plan_id }).text
+    page = manager.get(f'/unit/{units["ECCI"]}', query_string={ 'plan': plan_id }).text
     assert warnings(page) == ['MA-0291: CI-0110 is not in an earlier term, CI-0112 is in a later'
         ' term', 'CI-0112: X-1 is not in the plan, X-2 is not in the plan']
     assert arrows(page, 'MA-0291') == (['CI-0110'], ['CI-0112'], ['CI-0110', 'CI-0112'])
@@ -339,7 +339,7 @@ def shown(emphasis_id: int | None = None) -> tuple:
 def test_curriculum_of_an_emphasis(manager, units, plan_id, emphases):
     """ The page shows the common courses, or the ones that the students of an emphasis take, with
     their credits, and only the emphases of the plan """
-    url = f'/admin/units/{units["ECCI"]}'
+    url = f'/unit/{units["ECCI"]}'
     pages = [manager.get(url, query_string={ 'plan': plan_id, **emphasis }).text
         for emphasis in ({}, { 'emphasis': emphases[0] }, { 'emphasis': emphases[1] })]
     assert [re.search(r'(\d+) credits', page)[1] for page in pages] == ['12', '16', '15']
@@ -395,7 +395,7 @@ def test_delete_emphasis(manager, units, plan_id, emphases, log_events):
         plan = StudyPlan.find(plan_id)
         next(item for item in plan.courses if item.code == 'MA-0291').emphases = list(plan.emphases)
         db.session.commit()
-    page = manager.get(f'/admin/units/{units["ECCI"]}', query_string={ 'plan': plan_id,
+    page = manager.get(f'/unit/{units["ECCI"]}', query_string={ 'plan': plan_id,
         'emphasis': emphases[0] }).text
     assert 'Delete the emphasis Ciencias and the course that is only in it?' in page
     page = manager.post(f'/admin/plan-emphases/{emphases[0]}/delete')
@@ -455,7 +455,7 @@ def test_electives(manager, units, plan_id, log_events):
             (1, { 'term': [None, 1] })]
     # A plan may have only electives
     support.add_plan_courses(app, 2, [('CI-0148', 'Aprendizaje automático', 4, None)])
-    page = manager.get(f'/admin/units/{units["ECCI"]}', query_string={ 'plan': 2 }).text
+    page = manager.get(f'/unit/{units["ECCI"]}', query_string={ 'plan': 2 }).text
     assert 'CI-0148' in page and '0 credits' in page
 
 def test_moves_in_an_emphasis(manager, emphases):
@@ -482,7 +482,7 @@ def test_requisites_of_the_emphases(manager, units, plan_id, emphases):
         'CI-0135': ('CI-0148', 'CI-0148'), 'CI-0148': ('CI-0112, CI-0135', 'CI-0110') })
     def page(**emphasis) -> str:
         """ Return the page of the plan in the emphasis """
-        return manager.get(f'/admin/units/{units["ECCI"]}', query_string={ 'plan': plan_id,
+        return manager.get(f'/unit/{units["ECCI"]}', query_string={ 'plan': plan_id,
             **emphasis }).text
     assert warnings(page()) == ['CI-0112: CI-0124 is only in some emphases',
         'CI-0148: CI-0135 is only in some emphases']
@@ -537,7 +537,7 @@ def test_shared_courses(manager, plan_id, units):
     assert terms(3) == [['CI-0112']] and catalog()['CI-0112'] == 'Programación I'
     assert manager.post(item_url('CI-0112', plan_id=3), data={ **COURSE, 'code': 'CI-0112',
         'name': 'Programación 1', 'credits': '2', 'term': '1' }).status_code == 200
-    page = manager.get(f'/admin/units/{units["ECCI"]}', query_string={ 'plan': plan_id }).text
+    page = manager.get(f'/unit/{units["ECCI"]}', query_string={ 'plan': plan_id }).text
     assert 'Programación 1' in page and '4 credits' in page
     assert manager.post(item_url('CI-0112', plan_id=3), data={ **COURSE, 'term': '1' }) \
         .status_code == 200
@@ -590,7 +590,7 @@ def test_units_of_the_courses(manager, units, plan_id, log_events):
         .status_code == 200
     assert manager.post(item_url('EF-'), data={ **values, 'code': 'EF-', 'name': 'Deporte',
         'unit_id': units['UCR'] }).status_code == 200
-    page = manager.get(f'/admin/units/{units["ECCI"]}?plan={plan_id}').text
+    page = manager.get(f'/unit/{units["ECCI"]}?plan={plan_id}').text
     legend = re.findall(r'<li data-unit="?(\d+)"?[^>]*>([^<]*)<', page)
     # The unit of the plan goes first, and then the ones with the most credits
     assert legend == [('3', 'Escuela de Computación: 8'), ('6', 'Escuela de Física: 4'),
@@ -662,7 +662,7 @@ def test_search_of_units(client, units, director, plan_id):
     # A whole prefix goes before a part of a name
     assert find('cie') == [units['EF'], units['FC']]
     assert not find('') and not find('ma') and not find('nacional')
-    page = client.get(f'/admin/units/{units["ECCI"]}?plan={plan_id}').text
+    page = client.get(f'/unit/{units["ECCI"]}?plan={plan_id}').text
     prefixes = json.loads(html.unescape(re.search(r"data-prefixes='([^']*)'", page)[1]))
     assert prefixes == { prefix: { 'id': units['EF'], 'name': 'Escuela de Física (EF)' }
         for prefix in ('FS', 'CIE') }

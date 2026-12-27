@@ -34,9 +34,10 @@ def fixture_rows(page: Page, admin) -> Locator:
         'start_year': 2017 }, { 'code': '420706' }])
     support.add_plan_courses(app, 1, COURSES)
     log_in(page, admin)
-    page.goto(f'/admin/units/{unit_id}#degrees')
+    page.goto(f'/unit/{unit_id}#degrees')
     page.click('#plan_1 .name a')
-    expect(page.locator('.plan_term .add button').first).to_be_visible()
+    # The script of the page takes the attribute away once it answers the keys and the mouse
+    expect(page.locator('.plan_term .add button').first).not_to_have_attribute('hidden', '')
     return page.locator('.plan_term:not(.electives)')
 
 def box(page: Page, code: str) -> Locator:
@@ -343,7 +344,7 @@ def test_emphases(page: Page, rows):
         expect(choice.locator('[aria-current]')).to_be_focused()
     add_emphasis('Ciencias')
     add_emphasis('Software')
-    assert page.url.endswith('/admin/units/2?plan=1&emphasis=2#curriculum')
+    assert page.url.endswith('/unit/2?plan=1&emphasis=2#curriculum')
     expect(choice.locator('a')).to_have_text(['Common courses', 'Ciencias', 'Software'])
     # A new course is of the emphasis of the page
     rows.nth(1).locator('.add button').click()
@@ -386,7 +387,7 @@ def test_emphases(page: Page, rows):
     expect(form).to_be_visible()
     form.locator('.delete').click()
     expect(choice.locator('a')).to_have_text(['Common courses', 'Ciencias'])
-    assert page.url.endswith('/admin/units/2?plan=1#curriculum')
+    assert page.url.endswith('/unit/2?plan=1#curriculum')
     assert questions == [
         'Delete the emphasis Software and the course that is only in it?'] * 2
 
@@ -566,7 +567,7 @@ def test_import_at_phone_width(page: Page, rows, scheme):
 
 def test_plan_of_the_url(page: Page, rows):
     """ The address of a curriculum opens its tab again, and a deleted plan leaves none """
-    assert re.search(r'/admin/units/2\?plan=1#curriculum$', page.url)
+    assert re.search(r'/unit/2\?plan=1#curriculum$', page.url)
     page.reload()
     expect(rows).to_have_count(3)
     expect(page.locator('#degrees_tab')).to_have_attribute('aria-selected', 'true')

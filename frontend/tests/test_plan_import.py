@@ -97,7 +97,7 @@ def test_import(manager, units, plan_id, log_events, delimiter):
     assert 'New emphases: Redes, Software.' in page.text
     assert not courses() and not support.count(app, InstitutionCourse)
     page = confirm(manager, page, plan_id)
-    assert page.request.url.endswith(f'/admin/units/{units["ECCI"]}?plan={plan_id}')
+    assert page.request.url.endswith(f'/unit/{units["ECCI"]}?plan={plan_id}')
     assert '7 courses imported.' in page.text and 'import_courses' not in page.text
     assert courses() == EXPECTED
     assert [event['data'] for event in log_events('study_plan')] == [

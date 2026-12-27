@@ -24,27 +24,33 @@ def fixture_unit_id(database) -> int: # pylint: disable=unused-argument
 def open_degrees(page: Page, user, unit_id: int) -> Locator:
     """ Log the user in, open the degrees of the unit, and return the rows of its table """
     log_in(page, user)
-    page.goto(f'/admin/units/{unit_id}#degrees')
+    page.goto(f'/unit/{unit_id}#degrees')
     expect(page.locator('.degrees .add .open_form')).to_be_visible()
     return page.locator('.degrees tbody tr')
 
 def test_tabs_of_the_unit(page: Page, admin, unit_id):
-    """ The page of a unit shows its form, or its degrees with the fragment of the URL,
-    which follows the chosen tab """
+    """ The page of a unit shows its degrees, or the tab of the fragment of the URL, which follows
+    the chosen one """
     log_in(page, admin)
-    page.goto(f'/admin/units/{unit_id}')
-    expect(page.locator('#name')).to_be_visible()
-    expect(page.locator('#degrees')).to_be_hidden()
-    page.click('#degrees_tab')
+    page.goto(f'/unit/{unit_id}')
     expect(page.locator('#degrees .empty')).to_be_visible()
     expect(page.locator('#name')).to_be_hidden()
-    assert page.url.endswith('#degrees')
+    page.click('#settings_tab')
+    expect(page.locator('#name')).to_be_visible()
+    expect(page.locator('#degrees')).to_be_hidden()
+    assert page.url.endswith('#settings')
     page.reload()
-    expect(page.locator('#degrees .empty')).to_be_visible()
-    # The rows of the institution link to the degrees of each unit
-    page.goto('/admin/institutions/1')
-    page.click(f'#unit_{unit_id} a[href$="#degrees"]')
-    expect(page.locator('#degrees .empty')).to_be_visible()
+    expect(page.locator('#name')).to_be_visible()
+    # A form that the server refuses shows again, with its errors
+    page.fill('#name', ' ')
+    page.click('#save')
+    expect(page.locator('#settings .field_error').first).to_be_visible()
+    expect(page.locator('#degrees')).to_be_hidden()
+    # The rows of the institution link to the degrees of each unit, and to its settings
+    for tab, shown in (('degrees', '#degrees .empty'), ('settings', '#name')):
+        page.goto('/admin/institutions/1')
+        page.click(f'#unit_{unit_id} a[href$="#{tab}"]')
+        expect(page.locator(shown)).to_be_visible()
 
 def test_add_degrees_and_plans(page: Page, admin, unit_id):
     """ The forms add a degree and its plans without loading the page again, and the focus goes to

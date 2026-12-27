@@ -2,14 +2,16 @@
     of degrees/curriculum.py), in the page of its academic unit, below its degrees
     (academic_unit.html): a row per term, with a box per course, as wide as its credits, in the
     color of the unit that teaches it (static/js/admin/curriculum.js, css/curriculum.css), and
-    arrows from its requisites (requisite-arrows.js), and another row with the electives. A change
-    answers it again (curriculum.html), in the same emphasis, which the URLs of the changes have #}
+    arrows from its requisites (requisite-arrows.js), and another row with the electives. Only who
+    changes the plan (can_edit) gets the forms and the requisites to review. A change answers it
+    again (curriculum.html), in the same emphasis, which the URLs of the changes have #}
 {% import 'degree_macros.html' as degree_macros with context %}
 {% import 'macros.html' as macros %}
 
-{#- The box of a course, a button that opens its form over it. Its color tells the unit that teaches
-    it, which its title tells too, with its requisites. links are its CourseLinks, whose ids tell the
-    arrows. Narrow pages, and the electives, show the requisites in the box, instead of the arrows.
+{#- The box of a course, a button that opens its form over it, or else a group that only takes the
+    focus, which highlights its arrows, for who does not change the plan. Its color tells the unit
+    that teaches it, which its title tells too, with its requisites. links are its CourseLinks, whose
+    ids tell the arrows. Narrow pages, and the electives, show the requisites in the box, instead of the arrows.
     A course that is not common to all the emphases has a mark, whose title names the ones that have
     it #}
 {%- macro course_box(item, it) %}
@@ -19,17 +21,23 @@
 {%- set needs = [] %}
 {%- if item.requisites %}{% set _ignored = needs.append(_('Requisites: %(courses)s', courses=values.requisites)) %}{% endif %}
 {%- if item.corequisites %}{% set _ignored = needs.append(_('Corequisites: %(courses)s', courses=values.corequisites)) %}{% endif %}
-                <li class="course" id="plan_course_{{ item.id }}" data-unit="{{ item.teaching_unit.id }}" data-credits="{{ item.credits }}" data-requisites="{{ links.requisites|join(' ') }}" data-corequisites="{{ links.corequisites|join(' ') }}" data-late="{{ links.late|join(' ') }}">
-                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ values|tojson }}' title="{{ ([item.name, item.teaching_unit.full_name(), credits] + needs)|join(' · ') }}">
+                <li class="course" id="plan_course_{{ item.id }}" data-unit="{{ item.teaching_unit.id }}" data-credits="{{ item.credits }}" data-requisites="{{ links.requisites|join(' ') }}" data-corequisites="{{ links.corequisites|join(' ') }}" data-late="{{ links.late|join(' ') if it.can_edit }}">
+{%- set title = ([item.name, item.teaching_unit.full_name(), credits] + needs)|join(' · ') %}
+{%- if it.can_edit %}
+                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ values|tojson }}' title="{{ title }}">
+{%- else %}
+                  <div class="box" role="group" tabindex="0" title="{{ title }}">
+{%- endif %}
                     <span class="code">{{ item.code }}</span>
-{%- if links.warnings or item.emphases %}
+{%- set warnings = links.warnings if it.can_edit else [] %}
+{%- if warnings or item.emphases %}
                     <span class="marks">
 {%-   if item.emphases %}
 {%-     set names = _('Only in: %(emphases)s', emphases=item.emphases|join(', ', attribute='name')) %}
                       <span class="only_in material-symbols-outlined" role="img" title="{{ names }}" aria-label="{{ names }}">call_split</span>
 {%-   endif %}
-{%-   if links.warnings %}
-                      <span class="review material-symbols-outlined" role="img" title="{{ links.warnings|join(' · ') }}" aria-label="{{ _('Requisites to review') }}">warning</span>
+{%-   if warnings %}
+                      <span class="review material-symbols-outlined" role="img" title="{{ warnings|join(' · ') }}" aria-label="{{ _('Requisites to review') }}">warning</span>
 {%-   endif %}
                     </span>
 {%- endif %}
@@ -39,7 +47,7 @@
 {#-   A word joiner keeps each code in a line #}
                     <span class="needs">{{ needs|join(' · ')|replace('-', '-\u2060') }}</span>
 {%- endif %}
-                  </button>
+                  {{ '</button>'|safe if it.can_edit else '</div>'|safe }}
                 </li>
 {%- endmacro %}
 
@@ -54,43 +62,47 @@
 {{- course_box(item, it) }}
 {%- endfor %}
               </ul>
+{%- if it.can_edit %}
               <div class="add"><button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="course_form" data-url="{{ url_for('add_plan_course', plan_id=it.plan.id, emphasis=emphasis_id) }}" data-values='{{ {'term': term.number, 'unit_id': it.plan.unit.id, 'unit': it.plan.unit.full_name(), 'emphases': [emphasis_id] if emphasis_id else []}|tojson }}' title="{{ _('Add a course') }}" aria-label="{{ _('Add a course to %(term)s', term=term.name()) }}" hidden>add_circle</button></div>
+{%- endif %}
               <p class="term_credits">{% if term.courses and not is_electives %}{{ ngettext('%(num)d credit', '%(num)d credits', term.credits) }}{% endif %}</p>
             </li>
 {%- endmacro %}
 
 {#- The emphases of the plan, as links that show the curriculum in each one, after the one of the
     courses that all of them share, with the buttons that change the one that shows and add another
-    one #}
+    one for who changes the plan #}
 {%- macro emphasis_links(it) %}
 {%- macro add_button() %}<button type="button" class="open_form button outline confirm small" data-form="emphasis_form" data-url="{{ url_for('add_plan_emphasis', plan_id=it.plan.id) }}" hidden>+ {{ _('Add an emphasis') }}</button>{% endmacro %}
 {%- if not it.emphases %}
+{%-   if it.can_edit %}
             <div class="emphasis_choice">
               <p class="add_emphasis">{{ add_button() }}</p>
             </div>
+{%-   endif %}
 {%- else %}
             <nav class="emphasis_choice" aria-label="{{ _('Emphases') }}">
               <ul>
-                <li><a href="{{ url_for('edit_unit', unit_id=it.plan.unit.id, plan=it.plan.id, _anchor='curriculum') }}"{% if not it.emphasis %} aria-current="true"{% endif %}>{{ _('Common courses') }}</a></li>
+                <li><a href="{{ url_for('get_unit', unit_id=it.plan.unit.id, plan=it.plan.id, _anchor='curriculum') }}"{% if not it.emphasis %} aria-current="true"{% endif %}>{{ _('Common courses') }}</a></li>
 {%-   for emphasis in it.emphases %}
-                <li><a href="{{ url_for('edit_unit', unit_id=it.plan.unit.id, plan=it.plan.id, emphasis=emphasis.id, _anchor='curriculum') }}"{% if emphasis == it.emphasis %} aria-current="true"{% endif %}>{{ emphasis.name }}</a>
-{%-     if emphasis == it.emphasis %}
+                <li><a href="{{ url_for('get_unit', unit_id=it.plan.unit.id, plan=it.plan.id, emphasis=emphasis.id, _anchor='curriculum') }}"{% if emphasis == it.emphasis %} aria-current="true"{% endif %}>{{ emphasis.name }}</a>
+{%-     if emphasis == it.emphasis and it.can_edit %}
 {%-       set lost = emphasis.own_courses()|length %}
                   <button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="emphasis_form" data-url="{{ url_for('edit_plan_emphasis', emphasis_id=emphasis.id) }}" data-delete-url="{{ url_for('delete_plan_emphasis', emphasis_id=emphasis.id) }}" data-delete-question="{{ ngettext('Delete the emphasis %(emphasis)s and the course that is only in it?', 'Delete the emphasis %(emphasis)s and the %(num)d courses that are only in it?', lost, emphasis=emphasis.name) if lost else _('Delete the emphasis %(emphasis)s?', emphasis=emphasis.name) }}" data-values='{{ {'name': emphasis.name}|tojson }}' title="{{ _('Edit') }}" aria-label="{{ _('Edit the emphasis %(emphasis)s', emphasis=emphasis.name) }}" hidden>edit</button>
 {%-     endif %}
                 </li>
 {%-   endfor %}
+{%-   if it.can_edit %}
                 <li class="add_emphasis">{{ add_button() }}</li>
+{%-   endif %}
               </ul>
             </nav>
 {%- endif %}
 {%- endmacro %}
 
-{#- The emphases, the units that teach the courses, the terms and electives, the requisites to
-    review, and the forms of a course, whose terms are the ones of the plan and the next one, and of
-    an emphasis #}
+{#- The emphases, the units that teach the courses, the terms, and the electives #}
 {%- macro curriculum(it) %}
-          <div class="plan_grid" data-plan="{{ it.plan.id }}" data-units="{{ it.unit_ids|join(' ') }}" data-page-url="{{ url_for('edit_unit', unit_id=it.plan.unit.id, plan=it.plan.id, emphasis=it.emphasis and it.emphasis.id, _anchor='curriculum') }}">
+          <div class="plan_grid" data-plan="{{ it.plan.id }}" data-units="{{ it.unit_ids|join(' ') }}" data-page-url="{{ url_for('get_unit', unit_id=it.plan.unit.id, plan=it.plan.id, emphasis=it.emphasis and it.emphasis.id, _anchor='curriculum') }}">
 {{- emphasis_links(it) }}
 {%- if it.has_courses %}
             <ul class="unit_credits">
@@ -102,6 +114,8 @@
               <li class="of_emphasis">{{ _('Only of the emphasis: %(credits)s', credits=it.emphasis_credits) }}</li>
 {%-   endif %}
             </ul>
+{%- elif not it.can_edit %}
+            <p class="empty">{{ _('The plan has no courses yet.') }}</p>
 {%- else %}
             <p class="empty">{{ _('The plan has no courses yet. Add the ones of its first term, or import all of them from a file.') }}</p>
 {%-   call macros.review_form(url_for('import_plan', plan_id=it.plan.id), _('Import courses'), _('File of courses'), 'courses', level=4) %}
@@ -114,8 +128,19 @@
 {%- for term in it.terms %}
 {{- term_row(term, it) }}
 {%- endfor %}
+{%- if it.can_edit or it.electives.courses %}
 {{- term_row(it.electives, it, is_electives=true) }}
+{%- endif %}
             </ol>
+{%- if it.can_edit %}
+{{- curriculum_forms(it) }}
+{%- endif %}
+          </div>
+{%- endmacro %}
+
+{#- The requisites to review, and the forms of a course, whose terms are the ones of the plan and the
+    next one, and of an emphasis, for who changes the plan #}
+{%- macro curriculum_forms(it) %}
 {%- if it.links.values()|selectattr('warnings')|list %}
             <section class="requisite_warnings" aria-labelledby="requisite_warnings_title">
               <h4 id="requisite_warnings_title">{{ _('Requisites to review') }}</h4>
@@ -155,5 +180,4 @@
 {{- degree_macros.form_actions(can_delete=true) }}
               </form>
             </template>
-          </div>
 {%- endmacro %}

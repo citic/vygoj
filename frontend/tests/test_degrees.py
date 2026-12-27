@@ -43,10 +43,10 @@ def fields_with_errors(response) -> list:
 def test_add_degree_and_plans(manager, units, log_events):
     """ A degree and its plans are added to a unit, which answers its table with them, and are
     logged """
-    url = f'/admin/units/{units["ECCI"]}'
+    url = f'/unit/{units["ECCI"]}'
     page = manager.get(url).text
     assert 'offers no degrees' in page and 'unit_tabs' in page
-    response = manager.post(f'{url}/degrees/new', data=DEGREE)
+    response = manager.post(f'/admin/units/{units["ECCI"]}/degrees/new', data=DEGREE)
     assert response.status_code == 200 and '<html' not in response.text
     assert DEGREE['title'] in response.text
     assert "Bachelor's degree" in html.unescape(response.text)
@@ -141,7 +141,7 @@ def test_buttons_wait_for_the_scripts(manager, units):
     """ The buttons of the degrees come hidden, until the script that shows them is ready: the
     ones that delete would not ask first """
     support.add_degree(app, units['ECCI'], plans=[PLAN])
-    page = manager.get(f'/admin/units/{units["ECCI"]}').text
+    page = manager.get(f'/unit/{units["ECCI"]}').text
     table = page[page.index('degree_list'):page.index('</table>', page.index('degree_list'))]
     buttons = [button for button in re.findall('<button[^>]*>', table)
         if 'aria-expanded' not in button]
@@ -152,7 +152,7 @@ def test_delete(manager, units, log_events):
     support.add_degree(app, units['ECCI'], plans=[PLAN, { **PLAN, 'code': '02' },
         { **PLAN, 'code': '03' }])
     response = manager.post('/admin/plans/1/delete')
-    assert response.headers['Location'] == f'/admin/units/{units["ECCI"]}#degrees'
+    assert response.headers['Location'] == f'/unit/{units["ECCI"]}#degrees'
     assert degrees() == { '4207': ['02', '03'] }
     assert manager.post('/admin/degrees/1/delete').status_code == 302
     assert not degrees() and support.count(app, StudyPlan) == 0
@@ -248,11 +248,12 @@ def test_page_of_the_own_unit(client, units, make_user):
         AcademicUnit.find(units['FI']).head_id = director.id
         db.session.commit()
     client.login(director)
-    page = client.get(f'/admin/units/{units["FI"]}').text
+    page = client.get(f'/unit/{units["FI"]}').text
     assert 'Add a degree' in page and 'Add a professor' in page
     assert 'settings_tab' not in page and 'acronym' not in page
-    page = client.get(f'/admin/units/{units["ECCI"]}').text
+    page = client.get(f'/unit/{units["ECCI"]}').text
     assert 'Add a degree' in page and 'settings_tab' in page and 'acronym' in page
-    assert client.get(f'/admin/units/{units["UCR"]}').status_code == 403
+    page = client.get(f'/unit/{units["UCR"]}').text
+    assert 'Add a degree' not in page and 'settings_tab' not in page
     # A new unit has no degrees yet
     assert 'degree' not in client.get(f'/admin/units/{units["FI"]}/new').text

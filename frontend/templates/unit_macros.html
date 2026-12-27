@@ -23,6 +23,11 @@
 {%- endif -%}
 {%- endmacro %}
 
+{#- An icon that opens the website of the unit, or nothing without one #}
+{%- macro website_icon(unit) %}
+{%- if unit.website %} <a class="website material-symbols-outlined" href="{{ unit.website }}" target="_blank" rel="noopener noreferrer" title="{{ _('Website') }}" aria-label="{{ _('Website of %(unit)s', unit=unit.full_name()) }}">language</a>{% endif %}
+{%- endmacro %}
+
 {#- The form that imports units from a file (ImportController), in the page of the institutions and
     in the one of an institution, whose URL is the one of the action. hint tells where the units of
     its first level go, and example names the files of static/examples/ #}
@@ -37,5 +42,5 @@
 {#- The name of a unit in a row of a table, after its logo, with an icon that opens its website #}
 {%- macro unit_name(unit, url=none) %}
 {{- unit_logo(unit) }}{% if url %}<a href="{{ url }}">{{ unit.full_name() }}</a>{% else %}<span class="full_name">{{ unit.full_name() }}</span>{% endif %}
-{%- if unit.website %} <a class="website material-symbols-outlined" href="{{ unit.website }}" target="_blank" rel="noopener noreferrer" title="{{ _('Website') }}" aria-label="{{ _('Website of %(unit)s', unit=unit.full_name()) }}">language</a>{% endif %}
+{{- website_icon(unit) }}
 {%- endmacro %}

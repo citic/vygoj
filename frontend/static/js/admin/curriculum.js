@@ -18,7 +18,8 @@ const KEY_MOVES = {
 // form of its course, and the user moves it to another place by dragging it, or with Shift and the
 // arrow keys. The server answers the whole curriculum again after each change. The boxes are
 // dragged with the events of the pointer, because Firefox does not drag buttons (the draggable
-// attribute)
+// attribute). For who does not change the plan the boxes are not buttons (.open_form), and only
+// highlight their arrows
 export default class Curriculum {
   // The section of the page with the curriculum, HTMLElement, and the form that is open
   section;
@@ -38,9 +39,8 @@ export default class Curriculum {
   constructor(section) {
     this.section = section;
     this.arrows = new RequisiteArrows(section);
-    const { csrfToken } = section.closest('[data-csrf-token]').dataset;
     this.form = new FloatingForm(
-      csrfToken,
+      section.closest('.degrees').dataset.csrfToken,
       (html, button) => this.replace(html, button),
       (form) => this.setupForm(form),
     );
@@ -135,7 +135,8 @@ export default class Curriculum {
 
   // Moves the box of the focus with Shift and the arrow keys. The form of the box has its own keys
   pressKey(event) {
-    const move = event.shiftKey && event.target.matches('.course > .box') && KEY_MOVES[event.key];
+    const move = event.shiftKey && event.target.matches('.course > .open_form')
+      && KEY_MOVES[event.key];
     if (!move) {
       return;
     }
@@ -156,8 +157,8 @@ export default class Curriculum {
   // Starts to drag a box with the mouse or a pen. Touches scroll the page
   press(event) {
     const box = event.target.closest('.course');
-    if (event.button !== 0 || event.pointerType === 'touch' || !event.target.closest('.box')
-      || this.isSaving) {
+    if (event.button !== 0 || event.pointerType === 'touch' || this.isSaving
+      || !event.target.closest('.course > .open_form')) {
       return;
     }
     this.drag = {

@@ -14,7 +14,7 @@ app = conftest.app
 def open_professors(page: Page, user, unit_id: int) -> Locator:
     """ Log the user in, open the professors of the unit, and return the rows of its tables """
     log_in(page, user)
-    page.goto(f'/admin/units/{unit_id}#professors')
+    page.goto(f'/unit/{unit_id}#professors')
     expect(page.locator('.professors .add .open_form')).to_be_visible()
     return page.locator('.professors tbody tr')
 
@@ -172,7 +172,7 @@ def test_professors_of_the_head(page: Page, make_user, professor, units):
     unit_id = support.add_unit(app, 'Escuela de Artes', units['UCR'], head=director, acronym='EA')
     support.add_professor(app, unit_id, professor)
     log_in(page, director)
-    page.goto(f'/admin/units/{unit_id}')
+    page.goto(f'/unit/{unit_id}')
     page.click('#professors_tab')
     assert page.url.endswith('#professors')
     rows = page.locator('.professors tbody tr')

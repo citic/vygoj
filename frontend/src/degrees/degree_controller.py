@@ -13,16 +13,25 @@ from degrees.degree_form import DegreeForm, PlanForm
 from degrees.plan_course import copy_courses, course_counts, delete_unused_courses
 from units.academic_unit import AcademicUnit
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
+from units.unit_viewer import UnitViewer
 
 # The event of the activity log of each kind of row, and the name of its id
 EVENTS = { Degree: ('degree', 'degree_id'), StudyPlan: ('study_plan', 'plan_id') }
 
-def degree_tab(unit: AcademicUnit) -> dict:
-    """ Return what the tab of the degrees of the unit shows (degree_macros.html). Its forms are
-    empty: the script fills them with the values of the row that the user edits """
-    return { 'unit': unit, 'degrees': degrees_of(unit), 'levels': DEGREE_LEVELS,
-        'plan_states': PLAN_STATES, 'course_counts': course_counts(unit),
-        'degree_form': DegreeForm(formdata=None), 'plan_form': PlanForm(formdata=None) }
+def degree_tab(viewer: UnitViewer) -> dict:
+    """ Return what the tab of the degrees of a unit shows (degree_macros.html) to the user or
+    visitor: each degree with the plans that they see, as [(degree, [(plan, state)])], and the forms
+    only for who changes them. The forms are empty: the script fills them with the values of the row
+    that the user edits """
+    unit = viewer.unit
+    tab = { 'unit': unit, 'can_edit': viewer.can_edit, 'levels': DEGREE_LEVELS,
+        'plan_states': PLAN_STATES, 'degrees': [(degree, [(plan, state)
+            for plan, state in degree.plan_rows() if viewer.sees_plan(plan)])
+            for degree in degrees_of(unit)] }
+    if viewer.can_edit:
+        tab.update(course_counts=course_counts(unit), degree_form=DegreeForm(formdata=None),
+            plan_form=PlanForm(formdata=None))
+    return tab
 
 class DegreeController:
     """ Changes the degrees of a unit and their plans """
@@ -110,7 +119,7 @@ class DegreeController:
             changes = changed_values(old_values, values)
             if changes:
                 log_event(event, { 'action': 'update', id_name: item.id, 'changes': changes })
-        return flask.render_template('degrees.html', it=degree_tab(item.unit))
+        return flask.render_template('degrees.html', it=degree_tab(UnitViewer(item.unit)))
 
     @staticmethod
     def delete(items: list, unit: AcademicUnit, message: str):
@@ -124,7 +133,7 @@ class DegreeController:
         for (event, id_name), item_id, values in events:
             log_event(event, { 'action': 'delete', id_name: item_id, **values })
         flask.flash(message, 'warning')
-        return flask.redirect(flask.url_for('edit_unit', unit_id=unit.id, _anchor='degrees'))
+        return flask.redirect(flask.url_for('get_unit', unit_id=unit.id, _anchor='degrees'))
 
     @staticmethod
     def place(item: Degree | StudyPlan) -> dict:

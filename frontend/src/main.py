@@ -626,8 +626,7 @@ def get_avatar(avatar_guid, size):
 
 @app.route('/unit/logo/<logo_guid>.avif')
 def get_unit_logo(logo_guid):
-    """ Browser asked for the logo of an academic unit that somebody sent. Only logged users get
-    it """
+    """ Browser asked for the logo of an academic unit that somebody sent. Visitors get it too """
     return send_logo(logo_guid)
 
 @app.route('/user/session/<int:session_id>/end', methods=['POST'])
@@ -724,7 +723,7 @@ def delete_user(user_id):
     """ Administrator removes a user and their data, but not their activity in the log """
     return UserAdminController.delete_user(user_id)
 
-# The academic units, their professors, and their degrees (/admin/institutions, /admin/units...)
+# The academic units, their professors, and their degrees (/unit/<id>, /admin/units...)
 add_unit_routes(app)
 
 @app.route('/admin/sso/new', methods=['GET', 'POST'])

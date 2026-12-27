@@ -119,16 +119,11 @@ def logo_unit(unit: AcademicUnit | None) -> AcademicUnit | None:
     return next((place for place in reversed(path) if logo_src(place)), None)
 
 def send_logo(logo_guid: str):
-    """ Send the logo of the guid to a logged user. Visitors get 404, as for a logo that does not
-    exist """
+    """ Send the logo of the guid to anybody, since the page of a unit is public """
     unit_id = None
-    if flask.session.get('user') and GUID_PATTERN.fullmatch(logo_guid):
+    if GUID_PATTERN.fullmatch(logo_guid):
         unit_id = db.session.scalar(db.select(AcademicUnit.id).filter_by(logo_guid=logo_guid))
     if unit_id is None:
         flask.abort(404)
-    response = flask.send_from_directory(unit_folder(unit_id), f'{logo_guid}.avif',
+    return flask.send_from_directory(unit_folder(unit_id), f'{logo_guid}.avif',
         mimetype='image/avif', max_age=PICTURE_MAX_AGE)
-    # Only the browser that asked for it keeps it, never a proxy
-    response.cache_control.public = None
-    response.cache_control.private = True
-    return response

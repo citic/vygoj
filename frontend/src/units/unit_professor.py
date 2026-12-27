@@ -111,6 +111,11 @@ class ProfessorRow(typing.NamedTuple):
         """ Return whether every logged user sees their page (profiles/user_access.py) """
         return self.professor.user.status == 'active' and 'professor' in self.professor.user.roles
 
+    def is_public(self) -> bool:
+        """ Return whether who does not manage the unit sees them: neither the suspended accounts,
+        nor who has no full name, since a username is not public """
+        return self.professor.user.status == 'active' and bool(self.professor.user.fullname)
+
     def base_unit(self) -> AcademicUnit:
         """ Return their base unit """
         return base_of(self.places).unit

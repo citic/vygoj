@@ -1,7 +1,8 @@
 // The search above the tables of the professors of an academic unit (professor_macros.html), which
 // filters the rows of both, the current and the former ones, while the user types: a professor
 // matches if they have every word of the search in their name, base unit, appointment, or status,
-// or if the word is their hours per week. A table without rows that match hides
+// or if the word is their hours per week. Who does not change the professors gets neither their
+// hours nor their status. A table without rows that match hides
 import {
   fold, keepWidth, searchWords, setupPageFilter,
 } from '../filter.js';
@@ -28,7 +29,7 @@ export default class ProfessorFilter {
         row,
         text: fold([...row.querySelectorAll('.name, .base_unit, .appointment, .status')]
           .map((cell) => cell.textContent).join(' ')),
-        hours: row.querySelector('.weekly_hours').textContent.trim(),
+        hours: row.querySelector('.weekly_hours')?.textContent.trim(),
       })),
     }));
   }

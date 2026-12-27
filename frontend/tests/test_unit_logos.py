@@ -37,7 +37,7 @@ def fixture_unit_id() -> int:
 def save(client, unit_id: int, content: bytes = None, **fields):
     """ Send the form of the institution, with the picture of the content as its logo """
     files = { 'logo': (io.BytesIO(content), 'logo.png') } if content is not None else {}
-    return send(client, f'/admin/units/{unit_id}', **{ 'name': 'Universidad de Costa Rica',
+    return send(client, f'/unit/{unit_id}', **{ 'name': 'Universidad de Costa Rica',
         'acronym': 'UCR', **files, **fields })
 
 def stored(unit_id: int) -> tuple:
@@ -124,7 +124,7 @@ def test_send_a_logo(manager, unit_id, data_folder, log_events):
     save(manager, unit_id, picture(color='blue'))
     _, second = stored(unit_id)
     assert second != first and logo_files(data_folder) == [f'{unit_id}/{second}.avif']
-    assert 'remove_logo' in manager.get(f'/admin/units/{unit_id}').text
+    assert 'remove_logo' in manager.get(f'/unit/{unit_id}').text
     save(manager, unit_id, remove_logo='y')
     assert stored(unit_id) == (None, None) and not logo_files(data_folder)
     assert [event['data']['changes'] for event in log_events('academic_unit')] == [
@@ -188,24 +188,23 @@ def test_servers_that_are_not_allowed(manager, unit_id, monkeypatch):
     assert save(manager, unit_id, logo_url=LOGO_URL).status_code == 302
     assert stored(unit_id)[0] == LOGO_URL
     save(manager, unit_id)
-    assert 'logo_url' not in manager.get(f'/admin/units/{unit_id}').text
+    assert 'logo_url' not in manager.get(f'/unit/{unit_id}').text
     response = save(manager, unit_id, logo_url=LOGO_URL)
     assert 'No server of images is allowed' in response.text
 
 # Pages --------------------------------------------------------------------------------------------
 
 def test_who_gets_the_logos(manager, unit_id, student):
-    """ Every logged user gets a logo, which only their browser keeps, and visitors do not """
+    """ Everybody gets a logo, also visitors, since the page of a unit is public """
     save(manager, unit_id, picture())
     url = f'/unit/logo/{stored(unit_id)[1]}.avif'
-    manager.login(student)
-    response = manager.get(url)
-    assert response.status_code == 200 and response.mimetype == 'image/avif'
-    assert response.cache_control.private and response.cache_control.max_age == PICTURE_MAX_AGE
-    for wrong in ('0' * 32, 'x', '..%2f..'):
-        assert manager.get(f'/unit/logo/{wrong}.avif').status_code == 404
-    manager.logout()
-    assert manager.get(url).status_code == 404
+    for user in (student, None):
+        manager.login(user) if user else manager.logout() # pylint: disable=expression-not-assigned
+        response = manager.get(url)
+        assert response.status_code == 200 and response.mimetype == 'image/avif'
+        assert response.cache_control.max_age == PICTURE_MAX_AGE
+        for wrong in ('0' * 32, 'x', '..%2f..'):
+            assert manager.get(f'/unit/logo/{wrong}.avif').status_code == 404
 
 @pytest.mark.usefixtures('database')
 def test_units_have_the_nearest_logo(unit_id):

@@ -61,9 +61,9 @@ def test_pages_of_a_head(client, units, dean):
         return { ids[int(number)] for number in re.findall(pattern, page) }
     assert linked(r'id="?unit_(\d+)') == { 'UCR', 'FI', 'ECCI', 'EIE', 'PE', 'FC' }
     assert linked(r'/admin/units/(\d+)/new') == { 'FI', 'ECCI', 'EIE', 'PE' }
-    assert linked(r'/admin/units/(\d+)[" >]') == { 'ECCI', 'EIE', 'PE' }
+    assert linked(r'/unit/(\d+)#settings') == { 'ECCI', 'EIE', 'PE' }
     assert linked(r'/admin/units/(\d+)/delete') == { 'ECCI', 'EIE', 'PE' }
-    assert linked(r'/admin/units/(\d+)#degrees') == { 'FI', 'ECCI', 'EIE', 'PE' }
+    assert linked(r'/unit/(\d+)#degrees') == { 'FI', 'ECCI', 'EIE', 'PE' }
     assert 'calendar_form' not in page and 'import' not in page and '/admin/users' not in page
     assert 'You head FI' in page
 
@@ -73,7 +73,7 @@ def test_manage_the_units_inside(client, units, log_events):
     response = send(client, f'/admin/units/{units["FI"]}/new', name='EII')
     assert response.headers['Location'].startswith(f'/admin/institutions/{units["UCR"]}#')
     send(client, f'/admin/units/{units["ECCI"]}/new', name='Lab', website='https://ucr.ac.cr')
-    send(client, f'/admin/units/{units["PE"]}', name='Program', parent_id=units['ECCI'])
+    send(client, f'/unit/{units["PE"]}', name='Program', parent_id=units['ECCI'])
     client.post(f'/admin/units/{units["EIE"]}/delete')
     assert tree() == ['UCR', ' FC', ' FI', '  ECCI', '   Lab', '   Program', '  EII', 'UNA']
     events = log_events('academic_unit')
@@ -83,10 +83,11 @@ def test_manage_the_units_inside(client, units, log_events):
 @pytest.mark.parametrize('name', ['UCR', 'FI', 'FC', 'UNA'])
 def test_other_units(client, units, name):
     """ A head changes neither their own unit, nor who heads it, nor the units outside it """
+    # The page of every unit is public (test_unit_page.py), without its form
+    page = client.get(f'/unit/{units[name]}')
+    assert page.status_code == 200 and 'settings_tab' not in page.text
+    assert send(client, f'/unit/{units[name]}', name='Mine', head='dean').status_code == 403
     url = f'/admin/units/{units[name]}'
-    # The page of their own unit only has its degrees (test_degrees.py)
-    assert client.get(url).status_code == (200 if name == 'FI' else 403)
-    assert send(client, url, name='Mine', head='dean').status_code == 403
     assert client.post(f'{url}/delete').status_code == 403
     if name != 'FI':
         assert client.get(f'{url}/new').status_code == 403
@@ -102,17 +103,19 @@ def test_actions_of_administrators(client, units, dean):
             ('/admin/institutions/import', { 'text': 'Mine', 'confirm': '1' }),
             (f'{institution}/import', { 'text': 'Mine', 'confirm': '1' }),
             (f'{institution}/calendar', { 'skips_holy_week': 'y' }),
-            (f'/admin/units/{units["UCR"]}', { 'name': 'Mine' })):
+            (f'/unit/{units["UCR"]}', { 'name': 'Mine' })):
         assert client.post(url, data=data).status_code == 403, url
     assert client.get('/admin/institutions/new').status_code == 403
     assert client.get(f'/admin/institutions/{units["UNA"]}').status_code == 403
     assert tree() == TREE
-    assert client.get(f'/admin/units/{units["FC"]}').status_code == 200
+    assert 'settings_tab' in client.get(f'/unit/{units["FC"]}').text
 
 def test_move_only_inside(client, units):
     """ A head moves a unit only to the places that they manage, or to their own unit """
-    url = f'/admin/units/{units["PE"]}'
-    options = client.get(url).text.partition('<select')[2].partition('</select>')[0]
+    url = f'/unit/{units["PE"]}'
+    # The tab of the settings is the last one
+    settings = client.get(url).text.rpartition('settings_tab')[2]
+    options = settings.partition('<select')[2].partition('</select>')[0]
     values = { int(value) for value in re.findall(r'value="?(\d+)', options) }
     assert values == { units['FI'], units['ECCI'], units['EIE'] }
     for name in ('UCR', 'FC', 'UNA'):
@@ -126,9 +129,9 @@ def test_heads_of_several_units(client, units, dean):
     Heading a unit inside their own one takes nothing from them """
     set_head(units['FC'], dean.id)
     set_head(units['ECCI'], dean.id)
-    assert client.get(f'/admin/units/{units["ECCI"]}').status_code == 200
+    assert 'settings_tab' in client.get(f'/unit/{units["ECCI"]}').text
     fields = { 'name': 'PE', 'parent_id': units['FC'] }
-    assert send(client, f'/admin/units/{units["PE"]}', **fields).status_code == 302
+    assert send(client, f'/unit/{units["PE"]}', **fields).status_code == 302
     assert tree() == ['UCR', ' FC', '  PE', ' FI', '  ECCI', '  EIE', 'UNA']
 
 def test_the_unit_gives_the_access(client, units, make_user):
@@ -136,9 +139,10 @@ def test_the_unit_gives_the_access(client, units, make_user):
     staff role alone gives none """
     set_head(units['FI'], None)
     for url in ('/admin/institutions', f'/admin/institutions/{units["UCR"]}',
-            f'/admin/units/{units["ECCI"]}', '/admin/units/heads?q=dean'):
+            '/admin/units/heads?q=dean'):
         assert client.get(url).status_code == 403, url
-    assert send(client, f'/admin/units/{units["ECCI"]}', name='Mine').status_code == 403
+    assert 'settings_tab' not in client.get(f'/unit/{units["ECCI"]}').text
+    assert send(client, f'/unit/{units["ECCI"]}', name='Mine').status_code == 403
     client.login(make_user('eve', roles=('staff',)))
     assert client.get('/admin/institutions').status_code == 403
     assert client.post(f'/admin/units/{units["ECCI"]}/delete').status_code == 403
@@ -148,9 +152,9 @@ def test_visitors_head_nothing(client, units):
     """ Units without head are not the ones of whoever has no user: a visitor manages none """
     client.post('/logout')
     for url in ('/admin/institutions', f'/admin/institutions/{units["UCR"]}',
-            f'/admin/units/{units["ECCI"]}', f'/admin/units/{units["UCR"]}/new',
-            '/admin/units/heads?q=dean'):
+            f'/admin/units/{units["UCR"]}/new', '/admin/units/heads?q=dean'):
         assert client.get(url).status_code == 403, url
+    assert send(client, f'/unit/{units["ECCI"]}', name='Mine').status_code == 403
     assert client.post(f'/admin/units/{units["PE"]}/delete').status_code == 403
     assert send(client, f'/admin/units/{units["UCR"]}/new', name='Mine').status_code == 403
     assert tree() == TREE
@@ -180,12 +184,12 @@ def test_choose_heads(client, units, make_user, log_events):
     is inside their own unit """
     eva = make_user('eva', roles=('professor',))
     fields = { 'name': 'EIE', 'parent_id': units['FI'] }
-    assert send(client, f'/admin/units/{units["EIE"]}', **fields, head='eva').status_code == 302
+    assert send(client, f'/unit/{units["EIE"]}', **fields, head='eva').status_code == 302
     assert roles(eva) == ['professor', 'staff']
     assert [event['user'] for event in log_events('user_update')] == ['dean']
     client.login(eva)
-    assert send(client, f'/admin/units/{units["EIE"]}', **fields).status_code == 403
-    assert send(client, f'/admin/units/{units["PE"]}', name='PE', parent_id=units['EIE'],
+    assert send(client, f'/unit/{units["EIE"]}', **fields).status_code == 403
+    assert send(client, f'/unit/{units["PE"]}', name='PE', parent_id=units['EIE'],
         head='eva').status_code == 302
     assert head_of(units['PE']) == 'eva' and head_of(units['EIE']) == 'eva'
 
@@ -204,7 +208,7 @@ def test_users_that_heads_find(client, units, make_user):
     for text in ('ann', 'ann@', 'ann@ucr.ac.c', 'Ann Mora', '%@ucr.ac.cr', 'sue@ucr.ac.cr'):
         assert not found(client, text)
     assert found(client, 'ANN@ucr.ac.cr') == ['ann@ucr.ac.cr']
-    url, fields = f'/admin/units/{units["PE"]}', { 'name': 'PE', 'parent_id': units['EIE'] }
+    url, fields = f'/unit/{units["PE"]}', { 'name': 'PE', 'parent_id': units['EIE'] }
     # Neither does the form tell who has a username
     response = send(client, url, **fields, head='ann')
     assert response.status_code == 200 and 'Ann Mora' not in response.text
@@ -219,5 +223,5 @@ def test_administrators_who_head_units(client, units, admin):
     set_head(units['PE'], admin.id)
     client.login(admin)
     page = client.get(f'/admin/institutions/{units["UCR"]}').text
-    assert 'calendar_form' in page and f'/admin/units/{units["UCR"]}' in page
-    assert client.get(f'/admin/units/{units["UNA"]}').status_code == 200
+    assert 'calendar_form' in page and f'/unit/{units["UCR"]}' in page
+    assert 'settings_tab' in client.get(f'/unit/{units["UNA"]}').text

@@ -234,6 +234,12 @@
   }
 }
 
+/* The website of the unit beside its name */
+.academic_unit h2 .website {
+  font-size: 1em;
+  vertical-align: middle;
+}
+
 /* The logo of a unit in its form, larger than in the other pages, the current one or the chosen one
    in a canvas (logo-field.js) */
 .academic_unit .logo {
@@ -394,9 +400,33 @@
     grid-template-columns: auto 1fr;
     column-gap: 1rem;
 
-    & > :not(.add, .list_search) {
+    /* The public tables have few columns, and the search needs room for its text */
+    min-width: min(100%, max(36rem, var(--full-width, 0px)));
+
+    & > :not(.add) {
       grid-column: 1 / -1;
     }
+
+    & > .add + .list_search {
+      grid-column: 2;
+    }
+  }
+
+  /* The hours and status of the professor who opens the page, a line each */
+  & .own_data dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.25rem 1rem;
+    margin-block: 0.5rem;
+  }
+
+  & .own_data dt {
+    color: var(--label-color);
+    font-weight: 600;
+  }
+
+  & .own_data dd {
+    margin: 0;
   }
 
   & .professors_table {

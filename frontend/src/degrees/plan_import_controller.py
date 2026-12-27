@@ -21,7 +21,7 @@ class PlanImportController:
         the user confirmed it (confirm=1), with the text of the file that the page showed. Only in a
         plan without courses, so the import never changes nor repeats the ones that it has """
         plan, access = find_for_change(StudyPlan, plan_id)
-        page_url = flask.url_for('edit_unit', unit_id=plan.unit.id, plan=plan.id,
+        page_url = flask.url_for('get_unit', unit_id=plan.unit.id, plan=plan.id,
             _anchor='curriculum')
         try:
             if plan.courses:

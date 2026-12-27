@@ -91,7 +91,7 @@ def test_add_units(manager, log_events):
 def test_edit_unit(manager, units, log_events):
     """ The administrator renames a unit and moves it with the ones inside it, and only what
     changed is logged """
-    url = f'/admin/units/{units["FC"]}'
+    url = f'/unit/{units["FC"]}'
     assert manager.get(url).status_code == 200
     response = send(manager, url, name='Ciencias', acronym='FC', parent_id=units['FI'])
     assert response.status_code == 302
@@ -105,7 +105,7 @@ def test_edit_unit(manager, units, log_events):
 def test_units_never_contain_themselves(manager, units, parent):
     """ A unit does not move into itself, nor the units inside it, nor another institution """
     before = tree()
-    response = send(manager, f'/admin/units/{units["FI"]}', name='Moved',
+    response = send(manager, f'/unit/{units["FI"]}', name='Moved',
         parent_id=units.get(parent, parent))
     assert response.status_code == 200 and tree() == before
 
@@ -118,14 +118,14 @@ def test_invalid_units(manager, units, log_events, fields):
     """ Every field is checked: the names are unique in their parent, whatever their case """
     before = tree()
     assert send(manager, f'/admin/units/{units["UCR"]}/new', **fields).status_code == 200
-    assert send(manager, f'/admin/units/{units["FI"]}', **{ 'parent_id': units['UCR'],
+    assert send(manager, f'/unit/{units["FI"]}', **{ 'parent_id': units['UCR'],
         **fields }).status_code == 200
     assert tree() == before and not log_events('academic_unit')
 
 def test_course_prefixes(manager, units, log_events):
     """ A unit has the prefixes of its courses, each one of a single unit of its institution, which
     the tree shows """
-    url = f'/admin/units/{units["EF"]}'
+    url = f'/unit/{units["EF"]}'
     fields = { 'name': 'Escuela de Física', 'acronym': 'EF', 'parent_id': units['FC'] }
     assert send(manager, url, **fields, course_prefixes=' fs,EF; fs  ñu ').status_code == 302
     assert 'value="FS, EF, ÑU"' in manager.get(url).text
@@ -135,7 +135,7 @@ def test_course_prefixes(manager, units, log_events):
     assert send(manager, url, **fields, course_prefixes='EF, FS').status_code == 302
     assert send(manager, f'/admin/units/{units["UNA"]}/new', name='Física',
         course_prefixes='fs').status_code == 302
-    for path in (f'/admin/units/{units["FI"]}/new', f'/admin/units/{units["UCR"]}'):
+    for path in (f'/admin/units/{units["FI"]}/new', f'/unit/{units["UCR"]}'):
         response = send(manager, path, name='Other', course_prefixes='AA, FS')
         assert response.status_code == 200
         assert 'The prefix FS is the one of Escuela de Física (EF).' in response.text
@@ -163,7 +163,7 @@ def test_levels_of_a_tree(manager):
     assert response.status_code == 200 and f'at most {MAX_LEVELS} levels' in response.text
     outer = support.add_unit(app, 'Outer', ids[0])
     support.add_unit(app, 'Inner', outer)
-    url = f'/admin/units/{outer}'
+    url = f'/unit/{outer}'
     assert send(manager, url, name='Outer', parent_id=ids[-2]).status_code == 200
     assert send(manager, url, name='Outer', parent_id=ids[-3]).status_code == 302
     assert max(name.count(' ', 0, len(name) - len(name.lstrip())) for name in tree()) \
@@ -230,16 +230,16 @@ def test_heads_are_staff(manager, units, make_user, log_events):
     ana = make_user('ana', roles=('professor',), email='ana@ucr.ac.cr')
     bob = make_user('bob')
     fields = { 'name': 'Escuela de Computación', 'acronym': 'ECCI', 'parent_id': units['FI'] }
-    url = f'/admin/units/{units["ECCI"]}'
+    url = f'/unit/{units["ECCI"]}'
     # By their email, whatever its case, or by their username
     assert send(manager, url, **fields, head='ANA@ucr.ac.cr').status_code == 302
     assert roles(ana) == ['professor', 'staff']
-    send(manager, f'/admin/units/{units["UCR"]}', name='UCR', head='ana')
+    send(manager, f'/unit/{units["UCR"]}', name='UCR', head='ana')
     send(manager, url, **fields, head='bob')
     assert roles(ana) == ['professor', 'staff'] and roles(bob) == ['student', 'staff']
-    send(manager, f'/admin/units/{units["UCR"]}', name='UCR')
+    send(manager, f'/unit/{units["UCR"]}', name='UCR')
     assert roles(ana) == ['professor']
-    manager.post(f'{url}/delete')
+    manager.post(f'/admin/units/{units["ECCI"]}/delete')
     assert roles(bob) == ['student']
     assert [event['data'] for event in log_events('user_update')] == [
         { 'username': username, 'changes': { 'roles': [old, new] } } for username, old, new in (
@@ -255,12 +255,12 @@ def test_heads_keep_their_unit_in_other_changes(manager, units, make_user):
     ana = make_user('ana', fullname='Ana Mora')
     unit_id = support.add_unit(app, 'Matemática', units['UCR'], head=ana)
     manager.post(f'/admin/users/{ana.id}/suspend')
-    page = manager.get(f'/admin/units/{unit_id}').text
+    page = manager.get(f'/unit/{unit_id}').text
     assert 'value="ana"' in page.replace('value=ana', 'value="ana"') and 'Ana Mora' in page
     fields = { 'name': 'Matemática', 'parent_id': units['UCR'], 'head': 'ana' }
-    assert send(manager, f'/admin/units/{unit_id}', **fields).status_code == 302
+    assert send(manager, f'/unit/{unit_id}', **fields).status_code == 302
     fields['parent_id'] = units['FC']
-    response = send(manager, f'/admin/units/{units["EF"]}', **{ **fields, 'name': 'Física' })
+    response = send(manager, f'/unit/{units["EF"]}', **{ **fields, 'name': 'Física' })
     assert response.status_code == 200 and 'must log in to VygOJ first' in response.text
 
 def found(client, text: str) -> list:

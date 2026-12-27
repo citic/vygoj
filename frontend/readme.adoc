@@ -498,10 +498,21 @@ Only administrators add and change institutions, import units from a file, and c
 
 To choose a head, administrators find any active user by their name. The heads find the professors and the administrative staff by their names, and any other person only by their whole email.
 
+[[unit_page]]
+==== Page of a unit
+
+Each unit has a public page, whose address, e.g. `https://vygoj.example.com/unit/2`, you may publish in the website of the institution. Anybody opens it, also without an account in VygOJ, and sees:
+
+* The logo of the unit, or else the one of the unit that contains it, its name, and a link to its website.
+* Its degrees, with their study plans and curricula (<<degrees>>). The plans _In preparation_, the ones without a start date, are only seen by who manages the unit and by its professors.
+* Its professors, current and former, with their name, base unit, and appointment (<<unit_professors>>). Users who log in also get a link to the page of each professor. The hours per week and the status of a professor are only seen by who manages the unit, and by the professor themself. Suspended accounts, and the ones without a full name, are not listed.
+
+Administrators, the head of the unit, and the heads of the units that contain it see the buttons that change all of it in the same page. The _Settings_ tab, with the data of the unit, is for administrators and for the heads of the units that contain it.
+
 [[unit_professors]]
 ==== Professors of a unit
 
-The _Professors_ tab of the page of a unit lists who works with it, and below them the former professors. Administrators keep the list, and so do the head of the unit and the heads of the units that contain it.
+The _Professors_ tab of the page of a unit lists who works with it, and below them the former professors. Administrators keep the list, and so do the head of the unit and the heads of the units that contain it. The names, base units, and appointments are public (<<unit_page>>), so tell the professors before you add them.
 
 _+ Add_ adds a professor. Write a part of their name or email and choose them in the list, as the head of a unit. They need an account in VygOJ, and adding them gives them the professor role, so they may publish courses. The pencil changes their data:
 
@@ -524,7 +535,7 @@ The trash can removes a professor from the unit, e.g. one added by mistake. It i
 [[degrees]]
 ==== Degrees and study plans
 
-The mortarboard of a unit opens the degrees (careers) that it offers, e.g. the ones of a school. Administrators find them in a tab of the page of the unit, beside its settings. The head of the unit manages them too, and so do the heads of the units that contain it.
+The mortarboard of a unit opens the degrees (careers) that it offers, e.g. the ones of a school. They are the first tab of its page, which is public (<<unit_page>>). Administrators manage them, and so do the head of the unit and the heads of the units that contain it.
 
 * _+ Add_ adds a degree, with its code (e.g. `4207`), its level (bachelor, licentiate, master, or doctorate), and its title, without the level (e.g. _Computación e Informática_). Two degrees of an institution cannot have the same code.
 * The (+) button of a degree adds a study plan, with its code (e.g. `420705`), the year and term since when it is in force, and an optional title (e.g. _Computación con varios énfasis_).
