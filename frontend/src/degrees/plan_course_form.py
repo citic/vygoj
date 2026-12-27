@@ -8,9 +8,14 @@ from wtforms import validators, widgets
 from degrees.degree import MAX_CODE_LENGTH, StudyPlan
 from degrees.plan_course import (MAX_COURSE_NAME_LENGTH, MAX_CREDITS, InstitutionCourse,
     PlanCourse, is_slot, term_name)
+from degrees.requisites import (MAX_REQUISITES_LENGTH, RequisiteError, all_codes, change_codes,
+    is_requisite_code, parse_requisites, rename_requisite, write_requisites)
 from forms import choices, clean_line
 from units.academic_unit import AcademicUnit
 from units.unit_access import UnitAccess
+
+# Longest text of the fields of the requisites, whose words take more than the signs of the database
+MAX_REQUISITES_TEXT = 2 * MAX_REQUISITES_LENGTH
 
 class PlanCourseForm(flask_wtf.FlaskForm):
     """ The data of a course in a plan. Its ids are not the ones of the forms of the degrees nor of
@@ -26,6 +31,10 @@ class PlanCourseForm(flask_wtf.FlaskForm):
     unit = wtforms.StringField(lazy_gettext('Academic unit that teaches it'), id='course_unit')
     unit_id = wtforms.IntegerField(id='course_unit_id', widget=widgets.HiddenInput(),
         validators=[validators.Optional()])
+    requisites = wtforms.StringField(lazy_gettext('Requisites'), id='course_requisites',
+        filters=[clean_line], validators=[validators.Length(max=MAX_REQUISITES_TEXT)])
+    corequisites = wtforms.StringField(lazy_gettext('Corequisites'), id='course_corequisites',
+        filters=[clean_line], validators=[validators.Length(max=MAX_REQUISITES_TEXT)])
 
     def __init__(self, terms: int, **kwargs):
         """ Make the form of a course in one of the first terms of the plan """
@@ -41,7 +50,10 @@ class PlanCourseForm(flask_wtf.FlaskForm):
     def check(self, plan: StudyPlan, item: PlanCourse, access: UnitAccess):
         """ Add an error to the form if the plan has the course already, if it has no name nor a
         unit of the institution, or if any of both is not the one that the course has in the plans
-        of other units, which the user does not manage """
+        of other units, which the user does not manage. Check its requisites too """
+        for field in (self.requisites, self.corequisites):
+            self.check_requisites(field, plan)
+        self.check_code(plan, item)
         code, name = self.code.data, self.name.data
         unit = AcademicUnit.find(self.unit_id.data)
         if unit is None or unit.institution().id != plan.degree.institution_id:
@@ -61,3 +73,37 @@ class PlanCourseForm(flask_wtf.FlaskForm):
             if unit and unit.id != course.unit_id:
                 self.unit.errors.append(gettext('This course is also in study plans that you do'
                     ' not manage, taught by: %(unit)s', unit=course.unit.full_name()))
+
+    def check_code(self, plan: StudyPlan, item: PlanCourse):
+        """ Add an error to the code if the requisites of the other courses cannot have it """
+        code = self.code.data
+        if not is_requisite_code(code):
+            self.code.errors.append(gettext('A code has no commas, nor "and" or "or" between'
+                ' spaces.'))
+        elif item.id and any(len(rename_requisite(text, item.code, code)) > MAX_REQUISITES_LENGTH
+                for other in plan.courses for text in (other.requisites, other.corequisites)):
+            self.code.errors.append(gettext('The requisites of other courses would be too long with'
+                ' this code.'))
+
+    def check_requisites(self, field: wtforms.StringField, plan: StudyPlan):
+        """ Give the field the text of the requisites that the database keeps, with the codes as the
+        plan writes them, or add an error if it is not a list of codes, or if it has the one of the
+        course itself """
+        codes = { item.code.lower(): item.code for item in plan.courses }
+        try:
+            requisites = change_codes(parse_requisites(field.data),
+                lambda code: codes.get(code.lower(), code))
+        except RequisiteError:
+            requisites = None
+        # Codes with spaces are rare: two of them without a comma are not one
+        if requisites is None or any(len(code) > MAX_CODE_LENGTH or (' ' in code
+                and code.lower() not in codes) for code in all_codes(requisites)):
+            field.errors.append(gettext('Write the codes of the courses with commas, "and", or "or"'
+                ' between them, e.g. CI-0110, CI-0111 or CI-0112.'))
+            return
+        if self.code.data.lower() in map(str.lower, all_codes(requisites)):
+            field.errors.append(gettext('A course does not need itself.'))
+        field.data = write_requisites(requisites)
+        if len(field.data) > MAX_REQUISITES_LENGTH:
+            field.errors.append(gettext('Write up to %(count)d characters.',
+                count=MAX_REQUISITES_LENGTH))

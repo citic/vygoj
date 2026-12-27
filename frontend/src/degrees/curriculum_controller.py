@@ -9,11 +9,13 @@ from flask_babel import gettext
 from activity_log import log_event
 from data_table import fold
 from db import db
+from degrees.course_links import course_links
 from degrees.degree import StudyPlan
 from degrees.degree_change import changed_values, find_for_change, refuse, refuse_form
 from degrees.plan_course import (MAX_COURSE_NAME_LENGTH, MAX_CREDITS, MAX_PLAN_COURSES, MAX_TERMS,
     InstitutionCourse, PlanCourse, PlanTerm, delete_unused_courses, is_slot, plan_terms)
 from degrees.plan_course_form import PlanCourseForm
+from degrees.requisites import rename_requisite
 from forms import clean_line
 from units.academic_unit import MAX_NAME_LENGTH, AcademicUnit
 from units.unit_access import UnitAccess
@@ -25,13 +27,15 @@ MAX_FOUND = 10
 def curriculum_of(plan: StudyPlan) -> dict:
     """ Return what the page shows of the curriculum of the plan (curriculum.html): its terms, and
     an empty one after them, where the user adds courses; the credits of the plan, and the ones of
-    each unit that teaches its courses; and the form of a course, empty """
+    each unit that teaches its courses; the links between its courses (CourseLinks); and the form of
+    a course, empty """
     terms = plan_terms(plan)
     items = [item for term in terms for item in term.courses]
     if len(terms) < MAX_TERMS:
         terms = [*terms, PlanTerm(len(terms) + 1, [])]
     return { 'plan': plan, 'terms': terms, 'credits': sum(item.credits for item in items),
         'has_courses': bool(items), 'unit_credits': unit_credits(plan.unit, items),
+        'links': course_links(terms),
         'max_credits': MAX_CREDITS, 'form': PlanCourseForm(len(terms), formdata=None) }
 
 def unit_credits(own_unit: AcademicUnit, items: list) -> list:
@@ -112,8 +116,11 @@ class CurriculumController:
             item.position = 1 + max((other.position for other in terms[item.term - 1].courses),
                 default=-1)
         item.credits = form.credits.data
+        item.requisites, item.corequisites = form.requisites.data, form.corequisites.data
         CurriculumController.set_course(plan, item, form, access)
         db.session.add(item)
+        if not is_new:
+            CurriculumController.rename_requisites(plan, item, old_values['code'])
         delete_unused_courses(plan.degree.institution_id)
         db.session.commit()
         if is_new:
@@ -147,6 +154,17 @@ class CurriculumController:
                 course.code = code
         item.course = course
         item.slot_code, item.slot_name, item.slot_unit_id = '', '', None
+
+    @staticmethod
+    def rename_requisites(plan: StudyPlan, changed: PlanCourse, old_code: str):
+        """ Give the new code of a course of the plan to the requisites of the others that have the
+        old one, unless another course of the plan has it, e.g. a slot that is several times """
+        others = [item for item in plan.courses if item is not changed]
+        if old_code == changed.code or any(item.code == old_code for item in others):
+            return
+        for item in others:
+            item.requisites = rename_requisite(item.requisites, old_code, changed.code)
+            item.corequisites = rename_requisite(item.corequisites, old_code, changed.code)
 
     @staticmethod
     def answer(plan: StudyPlan):

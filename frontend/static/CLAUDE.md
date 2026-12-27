@@ -208,7 +208,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the pointer or with Shift and the arrow keys. `CourseSearch` (`js/admin/course-search.js`) is the
   `SearchField` of the code, which finds the courses of the institution and fills the form, and
   `TeachingUnit` (`js/admin/teaching-unit.js`) the one of the unit, which the first letters of the
-  code choose (see "Curriculum of a study plan" in `design/readme.adoc`).
+  code choose (see "Curriculum of a study plan" in `design/readme.adoc`). `RequisiteArrows`
+  (`js/admin/requisite-arrows.js`) draws the arrows from the requisites and corequisites of each
+  course, in an SVG image over the boxes, from the ids that they have (`data-requisites`,
+  `data-corequisites`, `data-late`), and highlights the ones of the course under the pointer or
+  with the focus (`data-linked`) (see "Requisites" there).
 - `js/tree-table.js`: `TreeTable`, a table whose rows are a tree (`data-level`), where the titles
   fold the rows inside them and the header all of them, with the folded ones in `localStorage`, and
   its styles, `css/tree-table.css` (`tree_table` class): the contents of a course and the degrees

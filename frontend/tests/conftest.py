@@ -322,6 +322,7 @@ def fixture_site(client, professor, student, admin, course_repo):
     support.add_degree(app, unit_id, plans=[{ 'code': '420705', 'start_year': 2017 }])
     support.add_plan_courses(app, 1, [('CI-0112', 'Programación I', 4, 1),
         ('OPT-', 'Optativo', 3, 3, institution_id)])
+    support.set_requisites(app, 1, { 'CI-0112': ('OPT- | X-1', 'OPT-'), 'OPT-': ('CI-0112', '') })
     section_id = support.add_section(app, unit_ids=[unit_id])
     support.enroll(app, student, section_id)
     with app.app_context():

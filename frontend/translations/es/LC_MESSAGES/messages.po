@@ -40,6 +40,18 @@ msgid "%(browser)s on %(system)s"
 msgstr "%(browser)s en %(system)s"
 
 #, python-format
+msgid "%(code)s is in a later term"
+msgstr "%(code)s está en un ciclo posterior"
+
+#, python-format
+msgid "%(code)s is not in an earlier term"
+msgstr "%(code)s no está en un ciclo anterior"
+
+#, python-format
+msgid "%(code)s is not in the plan"
+msgstr "%(code)s no está en el plan"
+
+#, python-format
 msgid "%(commits)s versions of %(problems)s problems, the last one on %(time)s."
 msgstr "%(commits)s versiones de %(problems)s problemas, la última el %(time)s."
 
@@ -515,8 +527,14 @@ msgstr ""
 "Un período marcado para cada año se repite en los mismos días, a partir "
 "de su primer año."
 
+msgid "A code has no commas, nor \"and\" or \"or\" between spaces."
+msgstr "Una sigla no lleva comas, ni \"y\" u \"o\" entre espacios."
+
 msgid "A component without assessment tasks must weigh nothing."
 msgstr "Un rubro sin actividades evaluativas no debe pesar nada."
+
+msgid "A course does not need itself."
+msgstr "Un curso no puede ser requisito de sí mismo."
 
 #, python-format
 msgid "A degree has at most %(count)d study plans."
@@ -579,6 +597,13 @@ msgstr "Un grupo tiene a lo sumo %(max)s unidades académicas."
 
 msgid "A section number is repeated."
 msgstr "Un número de grupo está repetido."
+
+msgid ""
+"A solid arrow goes from a requisite to the course that needs it, and a "
+"dashed one from a corequisite."
+msgstr ""
+"Una flecha continua va de un requisito al curso que lo pide, y una "
+"punteada, de un correquisito."
 
 #, python-format
 msgid "A study plan has at most %(count)d courses."
@@ -1298,6 +1323,13 @@ msgstr "Copie la rúbrica o la escala de otro grupo para cambiarla."
 
 msgid "Copy the scheme of another section to change it."
 msgstr "Copie el esquema de otro grupo para cambiarlo."
+
+msgid "Corequisites"
+msgstr "Correquisitos"
+
+#, python-format
+msgid "Corequisites: %(courses)s"
+msgstr "Correquisitos: %(courses)s"
 
 msgid "Cost"
 msgstr "Costo"
@@ -3445,6 +3477,16 @@ msgstr "Caso de prueba mío requerido: clic para escribirlo"
 msgid "Required test cases of yours that are missing: %(missing)s of %(required)s"
 msgstr "Casos de prueba tuyos requeridos que faltan: %(missing)s de %(required)s"
 
+msgid "Requisites"
+msgstr "Requisitos"
+
+msgid "Requisites to review"
+msgstr "Requisitos por revisar"
+
+#, python-format
+msgid "Requisites: %(courses)s"
+msgstr "Requisitos: %(courses)s"
+
 msgid "Restore the automatic deadline"
 msgstr "Restaurar la fecha límite automática"
 
@@ -5295,6 +5337,9 @@ msgstr "El repositorio de %(name)s ya no tiene el curso."
 msgid "The requested resource was not found in this site."
 msgstr "El recurso solicitado no se encontró en este sitio."
 
+msgid "The requisites of other courses would be too long with this code."
+msgstr "Con esta sigla, los requisitos de otros cursos quedarían demasiado largos."
+
 msgid "The review of a student saves nothing"
 msgstr "La revisión de un estudiante no guarda nada"
 
@@ -6329,6 +6374,13 @@ msgstr ""
 "Escriba la dirección de una imagen que comience con https:// y esté en "
 "uno de estos servidores: %(hosts)s"
 
+msgid ""
+"Write the codes of the courses with commas, \"and\", or \"or\" between "
+"them, e.g. CI-0110, CI-0111 or CI-0112."
+msgstr ""
+"Escriba las siglas de los cursos separadas por comas, \"y\" u \"o\", p. "
+"ej. CI-0110, CI-0111 o CI-0112."
+
 msgid "Write the name of the component."
 msgstr "Escriba el nombre del rubro."
 
@@ -6358,6 +6410,10 @@ msgstr "Escriba el año del ciclo."
 
 msgid "Write the year."
 msgstr "Escriba el año."
+
+#, python-format
+msgid "Write up to %(count)d characters."
+msgstr "Escriba a lo sumo %(count)d caracteres."
 
 msgid "Wrong"
 msgstr "Incorrecta"
@@ -6746,6 +6802,9 @@ msgstr ""
 "un objeto con los archivos de cada lenguaje, un objeto de nombres y "
 "códigos, nombrados como los archivos de sus soluciones"
 
+msgid "and"
+msgstr "y"
+
 #, python-format
 msgid "by the professor, on %(date)s"
 msgstr "por el docente, el %(date)s"
@@ -6769,6 +6828,9 @@ msgstr "no se pudo conectar con el servidor"
 #, python-format
 msgid "could not connect to the server (%(message)s)"
 msgstr "no se pudo conectar con el servidor (%(message)s)"
+
+msgid "e.g. CI-0110, CI-0111 or CI-0112"
+msgstr "p. ej. CI-0110, CI-0111 o CI-0112"
 
 msgid "e.g. Clarity"
 msgstr "p. ej. Claridad"
@@ -6897,6 +6959,9 @@ msgstr "sin evaluar"
 
 msgid "offline"
 msgstr "sin conexión"
+
+msgid "or"
+msgstr "o"
 
 msgid "or with your VygOJ password"
 msgstr "o con su contraseña de VygOJ"

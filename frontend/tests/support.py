@@ -450,6 +450,14 @@ def add_plan_courses(app: flask.Flask, plan_id: int, courses: list):
                 term=term, position=position, **slot))
         db.session.commit()
 
+def set_requisites(app: flask.Flask, plan_id: int, requisites: dict):
+    """ Give the courses of the study plan their requisites and corequisites, as the database keeps
+    them: { code: (requisites, corequisites) } """
+    with app.app_context():
+        for item in db.session.get(StudyPlan, plan_id).courses:
+            item.requisites, item.corequisites = requisites.get(item.code, ('', ''))
+        db.session.commit()
+
 def enroll(app: flask.Flask, user: TestUser, section_id: int):
     """ Enroll the user in the section, as its enrollment does """
     with app.app_context():

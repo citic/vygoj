@@ -1,5 +1,6 @@
 import FloatingForm from '../floating-form.js';
 import CourseSearch from './course-search.js';
+import RequisiteArrows from './requisite-arrows.js';
 import TeachingUnit from './teaching-unit.js';
 
 // Least credits that the width of a box has, so the name of a course without credits fits
@@ -23,6 +24,9 @@ export default class Curriculum {
 
   form;
 
+  // The arrows between the courses, RequisiteArrows
+  arrows;
+
   // The box that the pointer drags, or null: { box: HTMLElement, x, y: where it was pressed,
   // isMoving: whether it moved enough, place: { term: HTMLElement, position: number } | null }
   drag = null;
@@ -32,6 +36,7 @@ export default class Curriculum {
 
   constructor(section) {
     this.section = section;
+    this.arrows = new RequisiteArrows(section);
     const { csrfToken } = section.closest('[data-csrf-token]').dataset;
     this.form = new FloatingForm(
       csrfToken,
@@ -62,7 +67,8 @@ export default class Curriculum {
   }
 
   // Prepares the curriculum: the widths of the boxes, in the scale of the term with the most
-  // credits, their colors, and the buttons that add courses, which do nothing without this script
+  // credits, their colors, the arrows between them, and the buttons that add courses, which do
+  // nothing without this script
   setup() {
     const widthOf = (box) => Math.max(box.dataset.credits, MIN_WIDTH);
     const totals = [...this.section.querySelectorAll('.plan_term')].map((term) => {
@@ -75,6 +81,7 @@ export default class Curriculum {
     this.section.querySelector('.terms').style.setProperty('--total', Math.max(...totals, 1));
     this.colorUnits();
     this.section.querySelectorAll('.open_form').forEach((button) => { button.hidden = false; });
+    this.arrows.setup();
   }
 
   // Gives each unit that teaches courses a color of the palette of curriculum.css (data-color): the

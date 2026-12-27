@@ -1,19 +1,30 @@
 {#- The curriculum of a study plan (curriculum_of() of degrees/curriculum_controller.py) in the page
     of its academic unit, below its degrees (academic_unit.html): a row per term, with a box per
     course, as wide as its credits, in the color of the unit that teaches it
-    (static/js/admin/curriculum.js, css/curriculum.css). A change
-    answers it again (curriculum.html) #}
+    (static/js/admin/curriculum.js, css/curriculum.css), and arrows from its requisites
+    (requisite-arrows.js). A change answers it again (curriculum.html) #}
 {% import 'degree_macros.html' as degree_macros with context %}
 
 {#- The box of a course, a button that opens its form over it. Its color tells the unit that teaches
-    it, which its title tells too #}
-{%- macro course_box(item) %}
+    it, which its title tells too, with its requisites. links are its CourseLinks, whose ids tell the
+    arrows. Narrow pages show the requisites in the box, instead of the arrows #}
+{%- macro course_box(item, links) %}
 {%- set credits = ngettext('%(num)d credit', '%(num)d credits', item.credits) %}
-                <li class="course" id="plan_course_{{ item.id }}" data-unit="{{ item.teaching_unit.id }}" data-credits="{{ item.credits }}">
-                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ item.form_values()|tojson }}' title="{{ item.name }} · {{ item.teaching_unit.full_name() }} · {{ credits }}">
+{%- set values = item.form_values() %}
+{%- set needs = [] %}
+{%- if item.requisites %}{% set _ignored = needs.append(_('Requisites: %(courses)s', courses=values.requisites)) %}{% endif %}
+{%- if item.corequisites %}{% set _ignored = needs.append(_('Corequisites: %(courses)s', courses=values.corequisites)) %}{% endif %}
+                <li class="course" id="plan_course_{{ item.id }}" data-unit="{{ item.teaching_unit.id }}" data-credits="{{ item.credits }}" data-requisites="{{ links.requisites|join(' ') }}" data-corequisites="{{ links.corequisites|join(' ') }}" data-late="{{ links.late|join(' ') }}">
+                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ values|tojson }}' title="{{ ([item.name, item.teaching_unit.full_name(), credits] + needs)|join(' · ') }}">
                     <span class="code">{{ item.code }}</span>
+{%- if links.warnings %}
+                    <span class="review material-symbols-outlined" role="img" title="{{ links.warnings|join(' · ') }}" aria-label="{{ _('Requisites to review') }}">warning</span>
+{%- endif %}
                     <span class="credits" aria-label="{{ credits }}">{{ item.credits }}</span>
                     <span class="course_name">{{ item.name }}</span>
+{%- if needs %}
+                    <span class="needs">{{ needs|join(' · ') }}</span>
+{%- endif %}
                   </button>
                 </li>
 {%- endmacro %}
@@ -24,7 +35,7 @@
               <h4 class="term_name">{{ term.name() }}</h4>
               <ul class="courses" aria-label="{{ term.name() }}">
 {%- for item in term.courses %}
-{{- course_box(item) }}
+{{- course_box(item, it.links[item.id]) }}
 {%- endfor %}
               </ul>
               <div class="add"><button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="course_form" data-url="{{ url_for('add_plan_course', plan_id=it.plan.id) }}" data-values='{{ {'term': term.number, 'unit_id': it.plan.unit.id, 'unit': it.plan.unit.full_name()}|tojson }}' title="{{ _('Add a course') }}" aria-label="{{ _('Add a course to %(term)s', term=term.name()) }}" hidden>add_circle</button></div>
@@ -32,8 +43,8 @@
             </li>
 {%- endmacro %}
 
-{#- The terms of the plan, the units that teach its courses, and the form of a course, whose terms are the
-    ones of the plan and the next one #}
+{#- The terms of the plan, the units that teach its courses, the requisites to review, and the form
+    of a course, whose terms are the ones of the plan and the next one #}
 {%- macro curriculum(it) %}
           <div class="plan_grid" data-plan="{{ it.plan.id }}" data-own-unit="{{ it.plan.unit.id }}">
 {%- if it.has_courses %}
@@ -51,6 +62,18 @@
 {{- term_row(term, it) }}
 {%- endfor %}
             </ol>
+{%- if it.links.values()|selectattr('warnings')|list %}
+            <section class="requisite_warnings" aria-labelledby="requisite_warnings_title">
+              <h4 id="requisite_warnings_title">{{ _('Requisites to review') }}</h4>
+              <ul>
+{%-   for term in it.terms %}
+{%-     for item in term.courses if it.links[item.id].warnings %}
+                <li><strong>{{ item.code }}</strong>: {{ it.links[item.id].warnings|join(', ') }}</li>
+{%-     endfor %}
+{%-   endfor %}
+              </ul>
+            </section>
+{%- endif %}
             <template id="course_form">
               <form class="floating_form" aria-label="{{ _('Course of the plan') }}">
                 <div class="field search_field code">{{ it.form.code.label }} {{ it.form.code(autocomplete='off', placeholder=_('e.g. MA-0291 or OPT-')) }}</div>
@@ -58,6 +81,8 @@
 {{- degree_macros.floating_field(it.form.term) }}
 {{- degree_macros.floating_field(it.form.name) }}
                 <div class="field search_field unit">{{ it.form.unit.label }} {{ it.form.unit(autocomplete='off', placeholder=_('e.g. School of Mathematics')) }}{{ it.form.unit_id() }}</div>
+{{- degree_macros.floating_field(it.form.requisites, placeholder=_('e.g. CI-0110, CI-0111 or CI-0112')) }}
+{{- degree_macros.floating_field(it.form.corequisites) }}
 {{- degree_macros.form_actions(can_delete=true) }}
               </form>
             </template>

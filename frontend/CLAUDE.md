@@ -802,11 +802,16 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `plan_course.py`: the courses of the plans, their curriculum (see "Curriculum of a study plan"
     in `design/readme.adoc`): `InstitutionCourse` (`institution_courses` table: the code and name
     of a course, and the unit that teaches it, shared by the plans of its institution, not the ones
-    of the judge, `RepoCourse`), `PlanCourse` (`plan_courses`: the credits, term, and position of a
-    course in a plan, or a slot, whose code ends with a hyphen, e.g. `OPT-`, with its own unit), and
+    of the judge, `RepoCourse`), `PlanCourse` (`plan_courses`: the credits, term, position, and
+    requisites of a course in a plan, or a slot, whose code ends with a hyphen, e.g. `OPT-`, with its own unit), and
     `plan_terms()`, the terms of a plan. `PlanCourse.unit` is the unit of the plan, and
     `teaching_unit` the one that teaches the course. After a change that takes a course from a plan call
     `delete_unused_courses()`.
+  - `requisites.py`: the requisites and corequisites of a course of a plan, texts with the codes of
+    the courses (`parse_requisites()`, `write_requisites()`): the database has signs for the words
+    between them, so show them with `shown_requisites()`. `course_links.py`: `course_links()`, the
+    courses of the plan that they join, for the arrows of the curriculum, and the ones to review,
+    which are only warnings (see "Requisites" in `design/readme.adoc`).
   - `plan_course_form.py`: `PlanCourseForm`, with the checks of its fields: only who manages every
     plan that has a course changes its name and unit.
   - `curriculum_controller.py`: `curriculum_of()`, the curriculum that the page of the unit shows

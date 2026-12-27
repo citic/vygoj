@@ -522,10 +522,15 @@ The name of a plan opens its curriculum below the degrees: a row for each term, 
 * Press a box to change its course, or to delete it from the plan.
 * Drag a box to move it to another term, or to another place in its term. With the keyboard, press Shift and an arrow key. On a phone, press the box and choose another term.
 * A code that ends with a hyphen (e.g. `OPT-` or `RP-`) is a course that each student chooses in a group of them, as an elective. It may be several times in a plan.
+* Write the requisites and corequisites of a course by their codes, as the official documents of the plans do: `CI-0130, CI-0131, CI-0132 or CI-0124`. The student needs all the ones between commas, and one of the ones joined by _or_ is enough. If an alternative has several courses, join them with _and_: `MA-1002 and MA-1004 or MA-0232`. The words of Spanish, _y_ and _o_, work too. Leave the field empty, or write `---`, if there are none.
 
-All the plans of an institution share the code, name, and academic unit of a course, so if you correct any of them, it changes in all of them. If one of those plans is of a unit that you do not manage, you cannot change them. The credits and term are of each plan.
+A solid arrow goes from each requisite to the course that needs it, and a dashed one from each corequisite, with two heads if each course is a corequisite of the other one. Put the pointer over a course to highlight its arrows and the courses that they join. The tooltip of a box has its requisites as text, with its alternatives.
 
-On a narrow screen, as the one of a phone, the courses of each term are a list.
+A course may ask for one that the plan does not have, e.g. one of a previous plan. VygOJ keeps it, but marks the course and lists it below the terms, in _Requisites to review_, as the requisites that are not in an earlier term, whose arrows are orange, and the corequisites that are in a later one. They are only warnings. If you change the code of a course, the requisites of the others in the plan change too.
+
+All the plans of an institution share the code, name, and academic unit of a course, so if you correct any of them, it changes in all of them. If one of those plans is of a unit that you do not manage, you cannot change them. The credits, term, and requisites are of each plan.
+
+On a narrow screen, as the one of a phone, the courses of each term are a list, with their requisites as text instead of the arrows.
 
 [[units_logos]]
 ==== Websites and logos

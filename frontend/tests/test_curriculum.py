@@ -109,7 +109,7 @@ def test_add_course(manager, plan_id, log_events):
     manager.post(f'/admin/plans/{plan_id}/courses/new', data=COURSE)
     assert [event['data'] for event in log_events('plan_course')] == [{ 'action': 'add',
         'plan_course_id': 5, 'plan_id': plan_id, **COURSE, 'unit_id': 3, 'credits': 4,
-        'term': 1 }]
+        'term': 1, 'requisites': '', 'corequisites': '' }]
 
 @pytest.mark.parametrize('fields, name', [({ 'code': '' }, 'code'), ({ 'code': 'x' * 17 }, 'code'),
     ({ 'code': 'ci-0112' }, 'code'), ({ 'name': '' }, 'name'), ({ 'name': 'x' * 201 }, 'name'),
@@ -201,6 +201,110 @@ def test_term_names():
     with app.test_request_context():
         assert [term_name(number).split()[1] for number in (1, 4, 8, 9, 10, 14, 19, 20)] == ['I',
             'IV', 'VIII', 'IX', 'X', 'XIV', 'XIX', 'XX']
+
+# Requisites ---------------------------------------------------------------------------------------
+
+def requisites(code: str) -> tuple:
+    """ Return the requisites and corequisites of the course of the plan that the database has """
+    with app.app_context():
+        return next((item.requisites, item.corequisites) for item in StudyPlan.find(1).courses
+            if item.code == code)
+
+def arrows(page: str, code: str) -> tuple:
+    """ Return the codes of the courses of the page that the course names as its requisites,
+    corequisites, and any of them that the plan has too late """
+    boxes = re.findall(r'<li class="?course"? id="?plan_course_(\d+)"?([^>]*)>.*?'
+        r'class="?code"?>([^<]*)', page, re.DOTALL)
+    codes = { item_id: item_code for item_id, _, item_code in boxes }
+    attributes = next(attributes for _, attributes, item_code in boxes if item_code == code)
+    def ids(name: str) -> list:
+        value = re.search(rf'data-{name}(?:="([^"]*)"|=([^\s>]+))?(?=\s|$)', attributes)
+        return ((value[1] or value[2] or '') if value else '').split()
+    return tuple([codes[item_id] for item_id in ids(name)]
+        for name in ('requisites', 'corequisites', 'late'))
+
+def warnings(page: str) -> list:
+    """ Return the requisites to review that the page lists, as texts """
+    section = re.search(r'class="?requisite_warnings.*?</section>', page, re.DOTALL)
+    items = re.findall(r'<li>(.*?)(?:</li>|(?=<li>)|(?=</ul>))', section[0], re.DOTALL) \
+        if section else []
+    return [html.unescape(re.sub('<[^>]*>', '', item)).strip() for item in items]
+
+def test_requisites(manager, plan_id, log_events):
+    """ The requisites are stored with signs instead of words, with the codes as the plan has them,
+    and the page has the ones of the plan for its arrows, and the others as text """
+    response = manager.post(f'/admin/plans/{plan_id}/courses/new', data={ **COURSE,
+        'requisites': 'ma-0291,ci-0112 o CA-0251 y CI-0110', 'corequisites': '---' })
+    assert response.status_code == 200
+    stored = 'MA-0291, CI-0112 | CA-0251 & CI-0110'
+    assert requisites('CI-0113') == (stored, '')
+    assert arrows(response.text, 'CI-0113') == (['MA-0291', 'CI-0112', 'CI-0110'], [], [])
+    assert 'MA-0291, CI-0112 or CA-0251 and CI-0110' in response.text
+    # The alternative that the plan has is enough
+    assert not warnings(response.text)
+    manager.post(item_url('CI-0113'), data={ **COURSE, 'requisites': 'CI-0112',
+        'corequisites': 'OPT-' })
+    assert [event['data'].get('changes', event['data'].get('requisites'))
+        for event in log_events('plan_course')] == [stored,
+            { 'requisites': [stored, 'CI-0112'], 'corequisites': ['', 'OPT-'] }]
+
+@pytest.mark.parametrize('text', ['CI-0110,,CI-0112', 'CI-0110 or', 'and CI-0110',
+    'CI-0110 or, CI-0112', 'CI-0110 CI-0112', 'CI-0110 | | CI-0112', 'x' * 17, 'ci-0113',
+    'CI-0110 or CI-0113', ', '.join(['CI-0110'] * 40), 'CI-0110,' * 5000])
+def test_invalid_requisites(manager, plan_id, log_events, text):
+    """ A text that is not a list of codes, too long, or with the course itself is an error of its
+    field """
+    for name in ('requisites', 'corequisites'):
+        for url in (f'/admin/plans/{plan_id}/courses/new', item_url('CI-0112')):
+            assert fields_with_errors(manager.post(url, data={ **COURSE, name: text })) == [name]
+    assert not log_events('plan_course') and requisites('CI-0112') == ('', '')
+
+def test_requisites_to_review(manager, units, plan_id):
+    """ A requisite that the plan does not have, or not before the course, and a corequisite in a
+    later term, are only warnings. Two courses may be corequisites of each other """
+    support.set_requisites(app, plan_id, { 'MA-0291': ('CI-0110', 'CI-0112'),
+        'EF-': ('', 'CI-0110'), 'CI-0110': ('', 'EF-'), 'CI-0112': ('CI-0110, X-1 | X-2', '') })
+    page = manager.get(f'/admin/units/{units["ECCI"]}', query_string={ 'plan': plan_id }).text
+    assert warnings(page) == ['MA-0291: CI-0110 is not in an earlier term, CI-0112 is in a later'
+        ' term', 'CI-0112: X-1 is not in the plan, X-2 is not in the plan']
+    assert arrows(page, 'MA-0291') == (['CI-0110'], ['CI-0112'], ['CI-0110', 'CI-0112'])
+    assert arrows(page, 'CI-0110') == ([], ['EF-'], [])
+    assert arrows(page, 'CI-0112') == (['CI-0110'], [], [])
+    # A move solves the ones of the terms
+    page = manager.post(item_url('MA-0291', '/move'), data={ 'term': 2, 'position': 0 }).text
+    assert warnings(page) == ['CI-0112: X-1 is not in the plan, X-2 is not in the plan']
+
+def test_requisites_of_a_renamed_course(manager, plan_id):
+    """ The requisites follow the new code of their course, but for the slots that are several
+    times, and keep the one of a deleted course """
+    support.add_plan_courses(app, plan_id, [('OPT-', 'x', 3, 2), ('OPT-', 'x', 3, 2)])
+    support.set_requisites(app, plan_id, { 'CI-0112': ('ci-0110 | X-1, OPT-', 'EF-') })
+    values = { **COURSE, 'term': '1' }
+    assert manager.post(item_url('CI-0110'), data={ **values, 'code': 'CI-0111' }) \
+        .status_code == 200
+    assert manager.post(item_url('EF-'), data={ **values, 'code': 'RP-' }).status_code == 200
+    assert manager.post(item_url('OPT-'), data={ **values, 'code': 'ELE-', 'term': '2' }) \
+        .status_code == 200
+    assert requisites('CI-0112') == ('CI-0111 | X-1, OPT-', 'RP-')
+    page = manager.post(item_url('CI-0111', '/delete')).text
+    assert requisites('CI-0112') == ('CI-0111 | X-1, OPT-', 'RP-')
+    assert 'CI-0111 is not in the plan' in page
+
+def test_codes_that_requisites_cannot_have(manager, plan_id):
+    """ A code cannot be read as several ones, or none, nor make the requisites of the other courses
+    longer than their column """
+    for code in ('A,B', 'A;B', 'A y B', 'A or B', '|', 'o', '---', ',', 'A.'):
+        for url in (f'/admin/plans/{plan_id}/courses/new', item_url('CI-0110')):
+            assert fields_with_errors(manager.post(url, data={ **COURSE, 'code': code })) \
+                == ['code']
+    text = ', '.join(['CI-0110'] * 33)
+    support.set_requisites(app, plan_id, { 'CI-0112': (text, '') })
+    values = { **COURSE, 'term': '1' }
+    assert fields_with_errors(manager.post(item_url('CI-0110'), data={ **values,
+        'code': 'CI-0110-A' })) == ['code']
+    assert requisites('CI-0112') == (text, '')
+    assert manager.post(item_url('CI-0110'), data={ **values, 'code': 'CI-0111' }) \
+        .status_code == 200
 
 # Moves --------------------------------------------------------------------------------------------
 

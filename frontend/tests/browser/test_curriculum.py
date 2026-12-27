@@ -233,6 +233,99 @@ def test_errors_of_the_form(page: Page):
     message = code.evaluate('(field) => field.validationMessage')
     assert message == 'The plan already has this course.'
 
+# Requisites ---------------------------------------------------------------------------------------
+
+def drawn(page: Page) -> list:
+    """ Return the arrows of the page, as (from, to, kind, number of heads), in order """
+    return sorted(map(tuple, page.locator('.arrows > g').evaluate_all("""(arrows) => {
+        const codeOf = (id) => document.querySelector(`#${id} .code`).textContent;
+        return arrows.map(({ dataset, children }) => [codeOf(dataset.from), codeOf(dataset.to),
+            dataset.kind, children.length - 1]);
+    }""")))
+
+def linked(page: Page) -> set:
+    """ Return the codes of the courses that the page marks beside the one of the pointer or the
+    focus """
+    return set(page.locator('.course[data-linked] .code').all_text_contents())
+
+def test_arrows(page: Page, rows):
+    """ The requisites that the form takes are arrows between the boxes, which go around the ones of
+    the terms between them, and stand out with the pointer or the focus """
+    support.set_requisites(app, 1, { 'SR-I': ('EG-I', 'CI-0112'), 'CI-0112': ('', 'SR-I') })
+    page.reload()
+    expect(page.locator('.arrows > g')).to_have_count(2)
+    rows.nth(2).locator('.add button').click()
+    form = page.locator('.curriculum .floating_form')
+    for name, value in (('code', 'CI-0113'), ('name', 'Programación II'), ('credits', '4'),
+            ('requisites', 'ci-0112, EG-I or X-1')):
+        form.locator(f'[name="{name}"]').fill(value)
+    form.locator('[type="submit"]').click()
+    expect(page.locator('.arrows > g')).to_have_count(4)
+    assert drawn(page) == [('CI-0112', 'CI-0113', 'requisites', 1),
+        ('EG-I', 'CI-0113', 'requisites', 1), ('EG-I', 'SR-I', 'requisites', 1),
+        ('SR-I', 'CI-0112', 'corequisites', 2)]
+    # The new box has the focus
+    page.mouse.move(0, 0)
+    expect(box(page, 'CI-0113')).to_be_focused()
+    assert linked(page) == {'CI-0112', 'EG-I'}
+    box(page, 'SR-I').hover()
+    assert linked(page) == {'CI-0112', 'EG-I'}
+    box(page, 'EG-I').hover()
+    assert linked(page) == {'CI-0113', 'SR-I'}
+    expect(page.locator('.arrows > g[data-linked]')).to_have_count(2)
+    box(page, 'MA-0291').hover()
+    assert not linked(page)
+    # No line is over a box, but at its ends
+    page.set_viewport_size({ 'width': 1000, 'height': 800 })
+    page.wait_for_function("""() => {
+        const boxes = [...document.querySelectorAll('.course .box')]
+            .map((box) => box.getBoundingClientRect());
+        const lines = [...document.querySelectorAll('.arrows .line')];
+        return lines.length === 4 && lines.every((line) => {
+            const { x, y } = line.ownerSVGElement.getBoundingClientRect();
+            const length = line.getTotalLength();
+            return Array.from({ length: 200 }, (_, step) => line.getPointAtLength(length * step / 199))
+                .every((point) => !boxes.some(({ left, right, top, bottom }) => x + point.x > left + 1
+                    && x + point.x < right - 1 && y + point.y > top + 1 && y + point.y < bottom - 1));
+        });
+    }""", timeout=5000)
+    box(page, 'CI-0113').click()
+    expect(form.locator('[name="requisites"]')).to_have_value('CI-0112, EG-I or X-1')
+
+def test_requisites_to_review(page: Page, rows):
+    """ A requisite that is too late has a mark in its course until a move solves it. The narrow
+    pages show the requisites as text, without arrows """
+    support.set_requisites(app, 1, { 'SR-I': ('CI-0112', '') })
+    page.reload()
+    expect(page.locator('.arrows > g[data-late]')).to_have_count(1)
+    expect(box(page, 'SR-I').locator('.review')).to_have_attribute('title',
+        'CI-0112 is not in an earlier term')
+    expect(page.locator('.requisite_warnings li')).to_have_text(
+        'SR-I: CI-0112 is not in an earlier term')
+    expect(box(page, 'SR-I').locator('.needs')).to_be_hidden()
+    box(page, 'SR-I').focus()
+    page.keyboard.press('Shift+ArrowDown')
+    expect(rows.nth(2).locator('.code')).to_have_text('SR-I')
+    expect(page.locator('.review, .requisite_warnings')).to_have_count(0)
+    expect(page.locator('.arrows > g:not([data-late])')).to_have_count(1)
+    page.set_viewport_size({ 'width': 360, 'height': 740 })
+    expect(page.locator('.arrows')).to_be_hidden()
+    expect(page.locator('.arrows_hint')).to_be_hidden()
+    expect(box(page, 'SR-I').locator('.needs')).to_have_text('Requisites: CI-0112')
+    page.set_viewport_size({ 'width': 1000, 'height': 740 })
+    expect(page.locator('.arrows > g')).to_have_count(1)
+
+@pytest.mark.browser_errors
+@pytest.mark.usefixtures('rows')
+def test_requisites_that_are_not_codes(page: Page):
+    """ The errors of the requisites show in their field """
+    box(page, 'CI-0112').click()
+    field = page.locator('.curriculum .floating_form [name="requisites"]')
+    field.fill('EG-I or')
+    field.press('Enter')
+    expect(page.locator('.curriculum .floating_form')).to_have_attribute('aria-busy', 'false')
+    assert field.evaluate('(field) => field.validationMessage').startswith('Write the codes')
+
 # Moves --------------------------------------------------------------------------------------------
 
 def test_drag(page: Page, rows):

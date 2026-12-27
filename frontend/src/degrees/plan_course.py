@@ -1,8 +1,8 @@
 """ The courses of the study plans, which make the curriculum of each one: a list of courses by the
 terms when a student who is never behind takes them. The plans of an institution share its courses
 (InstitutionCourse), with their codes, names, and the academic units that teach them, and each plan
-has the credits and term that the course has in it (PlanCourse), so a new plan never changes the
-previous ones. These courses are not the ones that professors offer in the judge
+has the credits, term, and requisites that the course has in it (PlanCourse), so a new plan never
+changes the previous ones. These courses are not the ones that professors offer in the judge
 (courses/repo_course.py). See "Curriculum of a study plan" in design/readme.adoc """
 import dataclasses
 
@@ -11,6 +11,7 @@ from sqlalchemy.orm import joinedload
 
 from db import db, is_id
 from degrees.degree import MAX_CODE_LENGTH, Degree, StudyPlan
+from degrees.requisites import MAX_REQUISITES_LENGTH, shown_requisites
 from units.academic_unit import AcademicUnit
 from units.unit_access import UnitAccess
 
@@ -84,6 +85,10 @@ class PlanCourse(db.Model):
     # The term of the plan, from 1, and the order in it. Positions may have gaps
     term = db.Column(db.Integer, nullable=False)
     position = db.Column(db.Integer, nullable=False)
+    # The courses that the student needs before it, and with it, by their codes, as
+    # write_requisites() writes them. They may name courses that the plan does not have
+    requisites = db.Column(db.String(MAX_REQUISITES_LENGTH), nullable=False, default='')
+    corequisites = db.Column(db.String(MAX_REQUISITES_LENGTH), nullable=False, default='')
     plan = db.relationship(StudyPlan, back_populates='courses')
     course = db.relationship(InstitutionCourse)
     slot_unit = db.relationship(AcademicUnit)
@@ -120,11 +125,15 @@ class PlanCourse(db.Model):
     def values(self) -> dict:
         """ Return the fields of the course for the activity log """
         return { 'code': self.code, 'name': self.name, 'unit_id': self.teaching_unit.id,
-            'credits': self.credits, 'term': self.term }
+            'credits': self.credits, 'term': self.term, 'requisites': self.requisites,
+            'corequisites': self.corequisites }
 
     def form_values(self) -> dict:
-        """ Return the fields of the course for its form, with the name of its unit """
-        return { **self.values(), 'unit': self.teaching_unit.full_name() }
+        """ Return the fields of the course for its form, with the name of its unit, and its
+        requisites in the language of the user """
+        return { **self.values(), 'unit': self.teaching_unit.full_name(),
+            'requisites': shown_requisites(self.requisites),
+            'corequisites': shown_requisites(self.corequisites) }
 
 @dataclasses.dataclass
 class PlanTerm:
