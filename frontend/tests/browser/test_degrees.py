@@ -71,7 +71,7 @@ def test_add_degrees_and_plans(page: Page, admin, unit_id):
         expect(rows).to_have_count(count)
     # The plan without a start is in preparation, and goes first
     expect(rows.locator('.plan .state, .state')).to_have_text(['In preparation', 'In force'])
-    expect(rows.nth(1).locator('.open_form')).to_be_focused()
+    expect(rows.nth(1).locator('.open_form').first).to_be_focused()
     assert page.evaluate('window.isSamePage')
 
 def test_edit_and_cancel(page: Page, admin, unit_id):
@@ -80,7 +80,7 @@ def test_edit_and_cancel(page: Page, admin, unit_id):
     support.add_degree(app, unit_id, plans=PLANS)
     rows = open_degrees(page, admin, unit_id)
     form = page.locator('.floating_form')
-    edit = rows.nth(1).locator('.open_form')
+    edit = rows.nth(1).locator('.open_form').first
     edit.click()
     values = '(form) => Object.fromEntries(new FormData(form))'
     assert form.evaluate(values) == { 'code': '02', 'title': 'Énfasis', 'start_year': '2024',
@@ -176,8 +176,8 @@ def test_forms_fit_in_the_page(page: Page, admin, unit_id, width):
     page.set_viewport_size({ 'width': width, 'height': 700 })
     open_degrees(page, admin, unit_id)
     buttons = page.locator('.degrees .open_form')
-    expect(buttons).to_have_count(5)
-    for index in range(5):
+    expect(buttons).to_have_count(7)
+    for index in range(7):
         buttons.nth(index).click()
         box = page.locator('.floating_form').bounding_box()
         assert box['x'] >= 0 and box['x'] + box['width'] <= width

@@ -11,11 +11,9 @@ from courses.section_invitation import SectionInvitation, log_student
 from courses.section_roster import RosterChange, SectionRoster
 from courses.signature_sheet import SignatureForm, signature_header, signature_rows
 from db import db, is_id
-from table_file import read_table_file
+from table_file import ENCODINGS, read_table_file
 from users import User
 
-# Encodings of the lists: UTF-8, or else the one of the CSV files of Excel in Windows
-ENCODINGS = ('utf-8-sig', 'cp1252')
 # Longest text of the list that the professor writes or pastes, in characters. A file may be longer
 MAX_TEXT_LENGTH = 100_000
 

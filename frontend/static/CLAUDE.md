@@ -331,9 +331,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   links or buttons inside it); `site.css` draws the triangle of the site before the title. The
   course contents use the same triangle (`--arrow-expanded`, `--arrow-collapsed`).
 - `img/`, `icon/`: images and SVG icons. `json/`: static data. `examples/`: files that users
-  download as examples (the users to import in `/admin/users`, the academic units, and the students
-  of a section). Icons of the interface are glyphs of the Material Symbols font (`<span
-  class="material-symbols-outlined">person</span>`), which `base.html` loads in every page with one
+  download as examples (the users to import in `/admin/users`, the academic units, the courses of a
+  study plan, and the students of a section). Icons of the interface are glyphs of the Material
+  Symbols font (`<span class="material-symbols-outlined">person</span>`), which `base.html` loads in every page with one
   subset of the icons that the site uses: two subsets in a page would hide the icons of each other,
   so pages do not load their own. Add new icons to its `icon_names`, in alphabetical order. The user
   link of the header shows the full name of the user (or their username), and their photo or the

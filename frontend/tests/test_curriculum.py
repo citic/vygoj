@@ -15,7 +15,8 @@ from db import db
 from degrees import curriculum_controller
 from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
-from degrees.plan_course import MAX_TERMS, InstitutionCourse, PlanCourse, term_name
+from degrees.plan_course import (COPIED_COLUMNS, MAX_TERMS, InstitutionCourse, PlanCourse,
+    term_name)
 from degrees.plan_emphasis import MAX_EMPHASES, PlanEmphasis
 from units.academic_unit import AcademicUnit
 
@@ -666,6 +667,43 @@ def test_search_of_units(client, units, director, plan_id):
     assert prefixes == { prefix: { 'id': units['EF'], 'name': 'Escuela de Física (EF)' }
         for prefix in ('FS', 'CIE') }
 
+# Copies -------------------------------------------------------------------------------------------
+
+def test_copy_plan(manager, units, plan_id, log_events):
+    """ A copy of a plan has its emphases, courses, slots, requisites, and electives, in the same
+    order, and shares the courses of the institution, but changes apart """
+    support.add_plan_courses(app, plan_id, [('CI-0140', 'Videojuegos', 3, None),
+        ('FS-0210', 'Física', 3, 2, units['EF'])])
+    support.set_requisites(app, plan_id, { 'CI-0112': ('CI-0110', 'MA-0291') })
+    support.add_emphasis(app, plan_id, 'Software', ('CI-0140', 'EF-'))
+    support.add_emphasis(app, plan_id, 'Redes', ('EF-',))
+    response = manager.post(f'/admin/plans/{plan_id}/copy', data={ 'code': '420707',
+        'title': 'Séptimo', 'start_year': '', 'start_term': '' })
+    assert response.status_code == 200 and 'Plan 420707' in response.text
+    def content(copied_id: int) -> tuple:
+        """ Return the courses of the plan, in the order of their ids, and its emphases """
+        with app.app_context():
+            plan = db.session.get(StudyPlan, copied_id)
+            return [{ **item.values(), 'course_id': item.course_id, 'position': item.position,
+                'emphases': [emphasis.name for emphasis in item.emphases] }
+                for item in sorted(plan.courses, key=lambda item: item.id)], \
+                [emphasis.name for emphasis in plan.emphases]
+    assert content(3) == content(plan_id) and len(content(3)[0]) == 6
+    assert content(3)[1] == ['Software', 'Redes']
+    assert log_events('study_plan')[-1]['data'] == { 'action': 'add', 'plan_id': 3,
+        'degree_id': 1, 'code': '420707', 'title': 'Séptimo', 'start_year': None,
+        'start_term': '', 'source_plan_id': plan_id, 'courses': 6 }
+    before = content(plan_id)
+    assert manager.post(item_url('CI-0112', '/delete', 3)).status_code == 200
+    assert manager.post('/admin/plan-emphases/3/delete').status_code == 200
+    assert len(content(3)[0]) == 4 and content(plan_id) == before
+    # No column of the courses is forgotten
+    assert { *COPIED_COLUMNS, 'id', 'plan_id' } == set(PlanCourse.__table__.columns.keys())
+    # An invalid copy adds nothing
+    count = support.count(app, PlanCourse)
+    response = manager.post(f'/admin/plans/{plan_id}/copy', data={ 'code': '420707' })
+    assert fields_with_errors(response) == ['code'] and support.count(app, PlanCourse) == count
+
 # Users --------------------------------------------------------------------------------------------
 
 @pytest.mark.usefixtures('plan_id')
@@ -681,6 +719,7 @@ def test_who_changes_the_courses(client, units, make_user, professor, director):
         ('post', '/admin/plans/1/emphases/new', { 'name': 'Redes' }),
         ('post', '/admin/plan-emphases/1', { 'name': 'Software' }),
         ('post', '/admin/plan-emphases/1/delete', None),
+        ('post', '/admin/plans/1/copy', { 'code': '420707' }),
         ('get', f'/admin/units/{units["ECCI"]}/courses?q=ci', None),
         ('get', f'/admin/units/{units["ECCI"]}/teaching-units?q=ci', None)]
     def statuses() -> set:

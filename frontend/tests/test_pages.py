@@ -204,7 +204,8 @@ def test_not_found_page(client):
 
 def test_pages_after_actions(site):
     """ Pages that show the result of an action: the form of a section with errors, the students
-    added to a section, enrolled, invited, and rejected, and the report of an import """
+    added to a section, enrolled, invited, and rejected, the report of an import, and the review of
+    the courses of a study plan, with and without errors """
     client = site['client']
     client.login(site['professor'])
     response = client.post('/course/CI0112/section/new', data={ 'number': '0' })
@@ -221,6 +222,11 @@ def test_pages_after_actions(site):
         content_type='multipart/form-data')
     assert response.status_code == 200
     check_html(response)
+    for name, state in (('Programación II', 'New'), ('', 'Rejected')):
+        response = client.post('/admin/plans/2/import', data={ 'courses': (io.BytesIO(
+            f'code,name,credits,term\nCI-0113,{name},4,1\n'.encode()), 'plan.csv') })
+        assert response.status_code == 200 and state in response.text
+        check_html(response)
 
 # Static files -------------------------------------------------------------------------------------
 

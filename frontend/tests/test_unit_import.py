@@ -11,9 +11,10 @@ import conftest
 import support
 from test_academic_units import tree
 from db import db
+from table_file import MAX_REVIEWED_SIZE, TableFileError
 from units import unit_import
 from units.academic_unit import MAX_LEVELS, MAX_UNITS, AcademicUnit
-from units.unit_file import MAX_IMPORT_SIZE, UnitFileError, read_units
+from units.unit_file import read_units
 
 app = conftest.app
 OUTLINE = '''Vicerrectoría de Docencia (VD)
@@ -119,7 +120,7 @@ def test_unknown_indentation():
     ('name,parent\n' + 'A,\n' * (MAX_UNITS + 1), '', 'more than 1000 units')])
 def test_files_that_are_not_read(text, filename, error):
     """ Files without units, with too many, and tables without their columns are refused """
-    with app.test_request_context(), pytest.raises(UnitFileError, match=error):
+    with app.test_request_context(), pytest.raises(TableFileError, match=error):
         read_units(text, filename)
 
 @pytest.mark.parametrize('delimiter', [',', ';', '\t'])
@@ -229,7 +230,7 @@ def test_units_of_an_institution_are_bounded(manager, institution_id, monkeypatc
     assert errors(send(manager, 'A\nB\nC\nD', institution_id)) == [
         ('4', 'an institution has at most 4 units')]
 
-@pytest.mark.parametrize('content', [b'', b'\0\1', b'A' * (MAX_IMPORT_SIZE + 1)])
+@pytest.mark.parametrize('content', [b'', b'\0\1', b'A' * (MAX_REVIEWED_SIZE + 1)])
 def test_files_that_are_not_texts(manager, institution_id, content):
     """ Empty files, the ones that are not texts, and the ones that are too large are refused """
     response = send(manager, content, institution_id)

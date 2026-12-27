@@ -434,6 +434,46 @@
               </p>
 {%- endmacro %}
 
+{#- The form that imports the file of a table_file after its review, folded below its title, whose
+    level is the one of its heading. The caller gives the table_file, whose button is review_button #}
+{%- macro review_form(url, title, legend, name, level=3) %}
+        <details class="import_{{ name }}">
+          <summary><h{{ level }}>{{ title }}</h{{ level }}></summary>
+          <form method="post" action="{{ url }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <fieldset class="{{ name }}_file table_file">
+              {{ fieldset_legend(legend) }}
+{{- caller() }}
+            </fieldset>
+          </form>
+        </details>
+{%- endmacro %}
+
+{%- macro review_button() %}
+                <button type="submit" class="button confirm small">{{ _('Review') }}</button>
+{%- endmacro %}
+
+{#- The buttons below the review of a file, which import it, if there is something to import, or go
+    back. The form sends the text of the file again, since the server does not keep it (sent_text()
+    of table_file.py) #}
+{%- macro confirm_form(url, text, back_url, can_import) %}
+{%- if can_import %}
+        <form method="post" action="{{ url }}" enctype="multipart/form-data">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="confirm" value="1">
+          <input type="hidden" name="text" value="{{ text }}">
+          <p class="actions">
+            <button type="submit" class="button confirm">{{ _('Import') }}</button>
+            <a class="button outline reject" href="{{ back_url }}">{{ _('Cancel') }}</a>
+          </p>
+        </form>
+{%- else %}
+        <p class="actions">
+          <a class="button outline reject" href="{{ back_url }}">{{ _('Return') }}</a>
+        </p>
+{%- endif %}
+{%- endmacro %}
+
 {#- What happened with each row of a file or list that the user sent, in a fieldset that is always
     expanded at first, so the result is never missed: the rows are (line, name, result, reason),
     the header is the one of the names, and the results are {result: text} #}

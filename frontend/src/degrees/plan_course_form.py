@@ -54,12 +54,17 @@ class PlanCourseForm(flask_wtf.FlaskForm):
         takes the course as it is """
         return bool(self.name.data) or item.course is course
 
-    def check(self, plan: StudyPlan, item: PlanCourse, access: UnitAccess):
+    def check(self, plan: StudyPlan, item: PlanCourse, access: UnitAccess,
+            codes: dict | None = None):
         """ Add an error to the form if the plan has the course already, if it has no name nor a
         unit of the institution, or if any of both is not the one that the course has in the plans
-        of other units, which the user does not manage. Check its requisites too """
+        of other units, which the user does not manage. Check its requisites too. codes are the ones
+        of the courses that the plan will have, by themselves in lower case, or else the ones that
+        it has """
+        if codes is None:
+            codes = { other.code.lower(): other.code for other in plan.courses }
         for field in (self.requisites, self.corequisites):
-            self.check_requisites(field, plan)
+            self.check_requisites(field, codes)
         self.check_code(plan, item)
         code, name = self.code.data, self.name.data
         unit = AcademicUnit.find(self.unit_id.data)
@@ -71,7 +76,9 @@ class PlanCourseForm(flask_wtf.FlaskForm):
         if course is None:
             if not name:
                 self.name.errors.append(gettext('Write the name of the course.'))
-        elif error := self.repeated_error(plan, item, course):
+        elif error := repeated_error([other for other in plan.courses
+                if other.course_id == course.id and other.id != item.id],
+                [emphasis for emphasis in plan.emphases if emphasis.id in self.emphases.data]):
             self.code.errors.append(error)
         elif self.renames(item, course) and not course.may_change(access):
             if name and name != course.name:
@@ -80,22 +87,6 @@ class PlanCourseForm(flask_wtf.FlaskForm):
             if unit and unit.id != course.unit_id:
                 self.unit.errors.append(gettext('This course is also in study plans that you do'
                     ' not manage, taught by: %(unit)s', unit=course.unit.full_name()))
-
-    def repeated_error(self, plan: StudyPlan, item: PlanCourse, course: InstitutionCourse) -> str:
-        """ Return the error of a course that the plan already has in one of the emphases of the
-        form, or an empty text. The common courses are in all of them """
-        chosen = set(self.emphases.data)
-        for other in plan.courses:
-            if other.course_id != course.id or other.id == item.id:
-                continue
-            if not other.emphases:
-                return gettext('The plan already has this course.')
-            shared = [emphasis for emphasis in other.emphases
-                if not chosen or emphasis.id in chosen]
-            if shared:
-                return gettext('The plan already has this course in the emphasis: %(name)s',
-                    name=shared[0].name)
-        return ''
 
     def check_code(self, plan: StudyPlan, item: PlanCourse):
         """ Add an error to the code if the requisites of the other courses cannot have it """
@@ -108,11 +99,10 @@ class PlanCourseForm(flask_wtf.FlaskForm):
             self.code.errors.append(gettext('The requisites of other courses would be too long with'
                 ' this code.'))
 
-    def check_requisites(self, field: wtforms.StringField, plan: StudyPlan):
+    def check_requisites(self, field: wtforms.StringField, codes: dict):
         """ Give the field the text of the requisites that the database keeps, with the codes as the
         plan writes them, or add an error if it is not a list of codes, or if it has the one of the
         course itself """
-        codes = { item.code.lower(): item.code for item in plan.courses }
         try:
             requisites = change_codes(parse_requisites(field.data),
                 lambda code: codes.get(code.lower(), code))
@@ -130,3 +120,16 @@ class PlanCourseForm(flask_wtf.FlaskForm):
         if len(field.data) > MAX_REQUISITES_LENGTH:
             field.errors.append(gettext('Write up to %(count)d characters.',
                 count=MAX_REQUISITES_LENGTH))
+
+def repeated_error(others: list, emphases: list) -> str:
+    """ Return the error of a course with the given emphases that a plan already has, in others, the
+    PlanCourse of the same course, or an empty text. A course is once in each emphasis, and the
+    common ones, without emphases, are in all of them """
+    for other in others:
+        if not other.emphases:
+            return gettext('The plan already has this course.')
+        shared = [emphasis for emphasis in other.emphases if not emphases or emphasis in emphases]
+        if shared:
+            return gettext('The plan already has this course in the emphasis: %(name)s',
+                name=shared[0].name)
+    return ''

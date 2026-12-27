@@ -42,6 +42,7 @@ from profiles.user_page import UserPageController
 from degrees.curriculum_controller import CurriculumController
 from degrees.degree_controller import DegreeController
 from degrees.emphasis_controller import EmphasisController
+from degrees.plan_import_controller import PlanImportController
 from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
 from resumes.resume_controller import ResumeController
@@ -824,6 +825,18 @@ def add_plan(degree_id):
 def edit_plan(plan_id):
     """ Administrator, or the head of its unit or of one that contains it, changes a study plan """
     return DegreeController.edit_plan(plan_id)
+
+@app.route('/admin/plans/<int:plan_id>/copy', methods=['POST'])
+def copy_plan(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, adds a study plan with
+    the courses of another one """
+    return DegreeController.copy_plan(plan_id)
+
+@app.route('/admin/plans/<int:plan_id>/import', methods=['POST'])
+def import_plan(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, sent a file with the
+    courses of a study plan, or confirmed it """
+    return PlanImportController.import_courses(plan_id)
 
 @app.route('/admin/plans/<int:plan_id>/delete', methods=['POST'])
 def delete_plan(plan_id):

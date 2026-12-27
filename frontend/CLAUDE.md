@@ -711,9 +711,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   finds, links, or creates the user, also the ones invited to a section if the provider does not
   create users, and accepts their invitations), and `SsoAdminController` (provider forms).
 - `src/table_file.py`: `read_table_file()`, the text of a CSV or TSV file that a user sends,
-  bounded, shared by the import of users (`admin.py`), the one of academic units, and the lists of
-  students. Show the field of such a file and what happened with each row with the `table_file` and
-  `table_report` macros of `macros.html`.
+  bounded, shared by the import of users (`admin.py`), the lists of students, and the imports of
+  academic units and of the courses of study plans, which the user reviews before confirming them.
+  These two also share `sent_text()`, the text of the file, or the one that the review sends again,
+  and `read_rows()`, its rows by the names of its columns; use both, with the `review_form` and
+  `confirm_form` macros, for another import of this kind. Show the field of such a file and what
+  happened with each row with the `table_file` and `table_report` macros of `macros.html`.
 - `src/admin.py`: `UserAdminController`, the users page of administrators (`/admin/users`): the
   disk that each user takes (`DISK_SIZE`, the stored sizes of their student repo and professor
   repos, sortable, and `DiskUsage`, its percent and color step from the limit of their role), edit
@@ -791,7 +794,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`PLAN_STATES`) by those starts: never store which one is in force.
   - `degree_form.py`: `DegreeForm` and `PlanForm`, with the checks of their fields. The page of a
     unit has all its forms at once, so each field has an id of its own (`plan_code`).
-  - `degree_controller.py`: `DegreeController`, the changes of the degrees and their plans, for
+  - `degree_controller.py`: `DegreeController`, the changes of the degrees and their plans, also
+    the copy of a plan with its courses (`copy_courses()` of `plan_course.py`: a new column of
+    `PlanCourse` goes to its `COPIED_COLUMNS` too), for
     who may add units to the unit (`UnitAccess.may_add()`), logged as `degree` and
     `study_plan`. A change answers the table again (`templates/degrees.html`), or the
     errors of the fields as JSON with status 400.
@@ -818,6 +823,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     warnings (see "Requisites" in `design/readme.adoc`).
   - `plan_course_form.py`: `PlanCourseForm`, with the checks of its fields: only who manages every
     plan that has a course changes its name and unit, and a course is once in each emphasis.
+  - `plan_import.py`: `PlanImport`, the courses of a CSV or TSV file as a plan without courses would
+    have them, each row checked with `PlanCourseForm`, so a new rule of the form is one of the file
+    too, and a new field of a course needs its column; `plan_import_controller.py`:
+    `PlanImportController`, which shows them first (`templates/plan_import.html`) and stores them
+    when the user confirms (see "Import of a curriculum" in `design/readme.adoc`).
   - `curriculum.py`: `Curriculum`, the courses of a plan in an emphasis, or the common ones, by
     terms, and the electives, as the page of the unit shows them (`view()`,
     `?plan=<id>&emphasis=<id>`, `templates/curriculum_macros.html`), and the answer of the changes

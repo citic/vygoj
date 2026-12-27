@@ -1,4 +1,5 @@
 import FloatingForm from '../floating-form.js';
+import setupTableFile from '../table-file.js';
 import CourseSearch from './course-search.js';
 import RequisiteArrows from './requisite-arrows.js';
 import TeachingUnit from './teaching-unit.js';
@@ -113,6 +114,10 @@ export default class Curriculum {
     const grid = new DOMParser().parseFromString(html, 'text/html').querySelector('.plan_grid');
     this.section.querySelector('.plan_grid').replaceWith(document.adoptNode(grid));
     this.setup();
+    // The import of a plan that has no courses again. admin.js set up the one of the page
+    grid.querySelectorAll('.table_file input[type="file"]').forEach((input) => {
+      setupTableFile(input);
+    });
     window.history.replaceState(null, '', grid.dataset.pageUrl);
     if (term === undefined) {
       grid.querySelector('.emphasis_choice :is(a[aria-current], .add_emphasis button)').focus();

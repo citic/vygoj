@@ -28,7 +28,7 @@ document.addEventListener('submit', (event) => {
   }
 });
 
-// The files with the users or the academic units to import
+// The files with the users, the academic units, or the courses of a study plan to import
 document.querySelectorAll('.table_file input[type="file"]').forEach((input) => {
   setupTableFile(input);
 });

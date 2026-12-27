@@ -43,6 +43,7 @@
                   <td class="start"><span class="state">{{ tab.plan_states[state] }}</span>{% if plan.start_year %} <span class="since">{{ plan.start_name() }}</span>{% endif %}</td>
                   <td class="actions">
 {{- form_button('edit', _('Edit'), _('Edit plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name()), 'plan_form', url_for('edit_plan', plan_id=plan.id), plan.values()) }}
+{{- form_button('content_copy', _('Duplicate'), _('Duplicate plan %(plan)s of %(degree)s, with its courses', plan=plan.code, degree=degree.full_name()), 'plan_form', url_for('copy_plan', plan_id=plan.id), {'title': plan.title}) }}
 {{- delete_button(url_for('delete_plan', plan_id=plan.id), ngettext('Delete plan %(plan)s of %(degree)s and its course?', 'Delete plan %(plan)s of %(degree)s and its %(num)d courses?', courses, plan=plan.code, degree=degree.full_name()) if courses else _('Delete plan %(plan)s of %(degree)s?', plan=plan.code, degree=degree.full_name()), _('Delete plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name())) }}
                   </td>
                 </tr>

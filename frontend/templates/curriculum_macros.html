@@ -5,6 +5,7 @@
     arrows from its requisites (requisite-arrows.js), and another row with the electives. A change
     answers it again (curriculum.html), in the same emphasis, which the URLs of the changes have #}
 {% import 'degree_macros.html' as degree_macros with context %}
+{% import 'macros.html' as macros %}
 
 {#- The box of a course, a button that opens its form over it. Its color tells the unit that teaches
     it, which its title tells too, with its requisites. links are its CourseLinks, whose ids tell the
@@ -102,7 +103,12 @@
 {%-   endif %}
             </ul>
 {%- else %}
-            <p class="empty">{{ _('The plan has no courses yet. Add the ones of its first term.') }}</p>
+            <p class="empty">{{ _('The plan has no courses yet. Add the ones of its first term, or import all of them from a file.') }}</p>
+{%-   call macros.review_form(url_for('import_plan', plan_id=it.plan.id), _('Import courses'), _('File of courses'), 'courses', level=4) %}
+{%-     call macros.table_file('courses_file', 'courses', _('A CSV or TSV file with a row per course and the columns code, name, credits, and term, the number of its term, or nothing for an elective. And optionally unit, the acronym or name of the academic unit that teaches it, or else the letters of the code tell it; requisites and corequisites, the codes of the courses; and emphases, the names of the ones that have it, or nothing if it is common to all of them.'), 'curriculum', required=true) %}
+{{- macros.review_button() }}
+{%-     endcall %}
+{%-   endcall %}
 {%- endif %}
             <ol class="terms">
 {%- for term in it.terms %}

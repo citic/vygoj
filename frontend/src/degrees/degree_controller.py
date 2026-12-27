@@ -11,7 +11,7 @@ from degrees.degree import (DEGREE_LEVELS, MAX_DEGREES, MAX_PLANS, PLAN_STATES, 
     degrees_of)
 from degrees.degree_change import changed_values, find_for_change, refuse, refuse_form
 from degrees.degree_form import DegreeForm, PlanForm
-from degrees.plan_course import course_counts, delete_unused_courses
+from degrees.plan_course import copy_courses, course_counts, delete_unused_courses
 from units.academic_unit import AcademicUnit
 
 # The event of the activity log of each kind of row, and the name of its id
@@ -52,11 +52,23 @@ class DegreeController:
     @staticmethod
     def add_plan(degree_id: int):
         """ Add a study plan to the degree of the given id """
-        degree, _ = find_for_change(Degree, degree_id)
+        return DegreeController.save_new_plan(find_for_change(Degree, degree_id)[0])
+
+    @staticmethod
+    def copy_plan(plan_id: int):
+        """ Add to the degree of the study plan of the given id another one with its courses and
+        emphases, as the next plan of a degree usually starts """
+        source, _ = find_for_change(StudyPlan, plan_id)
+        return DegreeController.save_new_plan(source.degree, source)
+
+    @staticmethod
+    def save_new_plan(degree: Degree, source: StudyPlan | None = None):
+        """ Store a new study plan of the degree, with the data of the form, and with the courses of
+        the source plan, if any """
         if len(degree.plans) >= MAX_PLANS:
             return refuse({ 'code': gettext('A degree has at most %(count)d study plans.',
                 count=MAX_PLANS) })
-        return DegreeController.save(PlanForm(), StudyPlan(degree_id=degree.id))
+        return DegreeController.save(PlanForm(), StudyPlan(degree_id=degree.id), source)
 
     @staticmethod
     def edit_plan(plan_id: int):
@@ -72,9 +84,11 @@ class DegreeController:
                 degree=plan.degree.full_name()))
 
     @staticmethod
-    def save(form: DegreeForm | PlanForm, item: Degree | StudyPlan):
+    def save(form: DegreeForm | PlanForm, item: Degree | StudyPlan,
+            source: StudyPlan | None = None):
         """ Store the data of the form in the degree or plan, new or not, and answer the table of
-        the degrees of the unit, or the errors of the form """
+        the degrees of the unit, or the errors of the form. A new plan takes the courses of the
+        source, if any """
         if form.validate_on_submit():
             form.check(item)
         if form.errors:
@@ -84,11 +98,14 @@ class DegreeController:
         form.populate_obj(item)
         if is_new:
             db.session.add(item)
+        if source:
+            copy_courses(source, item)
         db.session.commit()
         values = item.values()
         if is_new:
+            origin = { 'source_plan_id': source.id, 'courses': len(item.courses) } if source else {}
             log_event(event, { 'action': 'add', id_name: item.id,
-                **DegreeController.place(item), **values })
+                **DegreeController.place(item), **values, **origin })
         else:
             changes = changed_values(old_values, values)
             if changes:

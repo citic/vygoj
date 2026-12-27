@@ -312,14 +312,15 @@ def fixture_units(database) -> dict:
 @pytest.fixture(name='site')
 def fixture_site(client, professor, student, admin, course_repo):
     """ The pages of support.PAGES: the sample course with a section where the student is
-    enrolled, offered by a unit of an institution, a study plan of that unit with courses, a single
-    sign-on provider, and the public résumé of the student. Return the client, the id of the
-    section, and the user of each kind (None for visitors) """
+    enrolled, offered by a unit of an institution, a study plan of that unit with courses, and
+    another one without them, a single sign-on provider, and the public résumé of the student.
+    Return the client, the id of the section, and the user of each kind (None for visitors) """
     assert course_repo
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     unit_id = support.add_unit(app, 'Escuela de Computación', institution_id, head=professor)
     support.add_unit(app, 'Bachillerato en Computación', unit_id)
-    support.add_degree(app, unit_id, plans=[{ 'code': '420705', 'start_year': 2017 }])
+    support.add_degree(app, unit_id, plans=[{ 'code': '420705', 'start_year': 2017 },
+        { 'code': '420706' }])
     support.add_plan_courses(app, 1, [('CI-0112', 'Programación I', 4, 1),
         ('OPT-', 'Optativo', 3, 3, institution_id)])
     support.add_plan_courses(app, 1, [('CI-0148', 'Aprendizaje automático', 4, None)])

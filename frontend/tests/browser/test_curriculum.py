@@ -1,7 +1,7 @@
 """ The curriculum of a study plan in a browser (#246): the boxes of the courses, as wide as their
 credits, the form that floats over them, with the courses found while the user writes, the moves
-with the mouse and the keyboard, the arrows of the requisites, the emphases, the electives, and the
-list of the narrow pages """
+with the mouse and the keyboard, the arrows of the requisites, the emphases, the electives, the
+list of the narrow pages, the copy of a plan, and the import of its courses """
 import re
 
 import pytest
@@ -106,7 +106,7 @@ def test_boxes(page: Page, rows):
 
 def test_rename_the_plan(page: Page, rows):
     """ The curriculum takes the new name of its plan, which stays marked in the table """
-    page.locator('#plan_1 .open_form').click()
+    page.locator('#plan_1 [title="Edit"]').click()
     page.fill('.floating_form [name="title"]', 'Tres énfasis')
     page.click('.floating_form [type="submit"]')
     expect(page.locator('#curriculum_title')).to_have_text('Plan 420705 Tres énfasis')
@@ -499,6 +499,70 @@ def test_narrow_page(page: Page, rows):
     page.mouse.move(180, box(page, 'EG-I').bounding_box()['y'] + 3)
     page.mouse.up()
     expect_terms(page, [['MA-0291', 'EG-I', 'EF-'], ['CI-0112', 'SR-I']])
+
+def test_duplicate_a_plan(page: Page, rows):
+    """ A plan is duplicated with its courses, with another code, and opens from its row """
+    expect(rows).to_have_count(3)
+    page.click('#plan_1 .open_form[data-url$="/copy"]')
+    form = page.locator('.floating_form')
+    expect(form.locator('[name="code"]')).to_be_focused()
+    expect(form.locator('[name="title"]')).to_have_value('Varios énfasis')
+    form.locator('[name="code"]').fill('420707')
+    form.locator('[type="submit"]').click()
+    expect(page.locator('#plan_3 .open_form').first).to_be_focused()
+    expect(page.locator('#plan_3 .state')).to_have_text('In preparation')
+    page.click('#plan_3 .name a')
+    expect(page.locator('#curriculum_title')).to_contain_text('420707')
+    expect(page.locator('.course')).to_have_count(len(COURSES))
+
+def test_import_courses(page: Page, rows):
+    """ A plan without courses imports them from a file, after its review, and the form comes back
+    when the plan has no courses again """
+    page.click('#plan_2 .name a')
+    expect(rows).to_have_count(1)
+    summary, button = (page.locator(f'.import_courses {name}') for name in ('summary',
+        'button[type="submit"]'))
+    summary.click()
+    expect(button).to_be_disabled()
+    file = { 'name': 'plan.csv', 'mimeType': 'text/csv', 'buffer':
+        'code,name,credits,term\nMA-0291,,4,1\nCI-0113,Programación II,4,2\n'.encode() }
+    page.set_input_files('#courses_file', file)
+    button.click()
+    page.wait_for_url('**/admin/plans/2/import')
+    reviewed = page.locator('#courses tbody tr')
+    expect(reviewed.locator('.name')).to_have_text(['Matemática para computación',
+        'Programación II'])
+    expect(reviewed.locator('.import_state')).to_have_text(['Already exists', 'New'])
+    page.click('.plan_import button.confirm')
+    page.wait_for_url('**?plan=2#curriculum')
+    expect(page.locator('.import_courses')).to_have_count(0)
+    assert shown(page) == [['MA-0291'], ['CI-0113'], []]
+    page.on('dialog', lambda dialog: dialog.accept())
+    for code in ('CI-0113', 'MA-0291'):
+        box(page, code).click()
+        page.click('.floating_form .delete')
+        expect(box(page, code)).to_have_count(0)
+    summary.click()
+    expect(button).to_be_disabled()
+    page.set_input_files('#courses_file', file)
+    expect(button).to_be_enabled()
+
+@pytest.mark.parametrize('scheme', ['light', 'dark'])
+def test_import_at_phone_width(page: Page, rows, scheme):
+    """ The review of a file fits the width of a phone: only its table scrolls sideways """
+    page.emulate_media(color_scheme=scheme)
+    page.click('#plan_2 .name a')
+    expect(rows).to_have_count(1)
+    page.set_viewport_size({ 'width': 375, 'height': 800 })
+    page.click('.import_courses summary')
+    page.wait_for_load_state('networkidle')
+    assert page.evaluate('document.documentElement.scrollWidth') <= 375
+    page.set_input_files('#courses_file', { 'name': 'plan.csv', 'mimeType': 'text/csv', 'buffer':
+        b'code,name,credits,term,emphases\nCI-1,Course,4,1,A long name of an emphasis\n' })
+    page.click('.import_courses button[type="submit"]')
+    page.wait_for_url('**/admin/plans/2/import')
+    page.wait_for_load_state('networkidle')
+    assert page.evaluate('document.documentElement.scrollWidth') <= 375
 
 def test_plan_of_the_url(page: Page, rows):
     """ The address of a curriculum opens its tab again, and a deleted plan leaves none """

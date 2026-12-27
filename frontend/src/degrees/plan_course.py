@@ -25,6 +25,9 @@ ELECTIVES = 0
 # End of the code of a slot: a course that each student chooses in a group of them, e.g. OPT-, as
 # the official documents of the plans write them
 SLOT_END = '-'
+# What a course of a plan keeps in a copy of the plan, besides its emphases
+COPIED_COLUMNS = ('course_id', 'slot_code', 'slot_name', 'slot_unit_id', 'credits', 'term',
+    'position', 'requisites', 'corequisites')
 ROMAN_UNITS = ('', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX')
 
 class InstitutionCourse(db.Model):
@@ -167,13 +170,27 @@ def is_slot(code: str) -> bool:
     """ Return whether the code is the one of a slot, e.g. OPT- """
     return code.endswith(SLOT_END)
 
+def roman_number(number: int) -> str:
+    """ Return the number of a term in Roman numerals """
+    tens, units = divmod(number, 10)
+    return 'X' * tens + ROMAN_UNITS[units]
+
 def term_name(number: int) -> str:
     """ Return the name of a term of a plan, from 1, with its number in Roman numerals, as the
     official documents of the plans, e.g. Term IV, or the one of the electives """
     if number == ELECTIVES:
         return gettext('Electives')
-    tens, units = divmod(number, 10)
-    return gettext('Term %(number)s', number='X' * tens + ROMAN_UNITS[units])
+    return gettext('Term %(number)s', number=roman_number(number))
+
+def copy_courses(source: StudyPlan, plan: StudyPlan):
+    """ Give a new plan the emphases and the courses of another one of the same institution, which
+    share the courses of the institution, and change apart from then on. The order of the ids stays,
+    since the one of the emphases, and the colors of the units, follow it """
+    emphases = { emphasis: PlanEmphasis(name=emphasis.name) for emphasis in source.emphases }
+    plan.emphases.extend(emphases.values())
+    for item in sorted(source.courses, key=lambda item: item.id):
+        plan.courses.append(PlanCourse(emphases=[emphases[other] for other in item.emphases],
+            **{ name: getattr(item, name) for name in COPIED_COLUMNS }))
 
 def course_counts(unit: AcademicUnit) -> dict:
     """ Return how many courses the study plans of the unit have, by the id of the plan. The ones

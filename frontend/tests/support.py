@@ -524,7 +524,8 @@ PAGES = {
         '/admin/users/1', '/admin/users?q=role:student',
         '/admin/sso/new', '/admin/sso/ucr', '/admin/institutions', '/admin/institutions/new',
         '/admin/institutions/1', '/admin/units/1', '/admin/units/2', '/admin/units/2/new',
-        '/admin/units/2?plan=1', '/admin/units/1/sections', '/section/{section_id}/delete?unit=2',
+        '/admin/units/2?plan=1', '/admin/units/2?plan=2', '/admin/units/1/sections',
+        '/section/{section_id}/delete?unit=2',
         '/admin/reports', '/course/CI0112',
         '/problem/CI0112/sum'],
 }

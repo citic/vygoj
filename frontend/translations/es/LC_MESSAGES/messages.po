@@ -320,6 +320,12 @@ msgid "%(name)s, section %(number)s"
 msgstr "%(name)s, grupo %(number)s"
 
 #, python-format
+msgid "%(num)d course imported."
+msgid_plural "%(num)d courses imported."
+msgstr[0] "%(num)d curso importado."
+msgstr[1] "%(num)d cursos importados."
+
+#, python-format
 msgid "%(num)d credit"
 msgid_plural "%(num)d credits"
 msgstr[0] "%(num)d crédito"
@@ -527,6 +533,22 @@ msgstr ""
 "Un archivo CSV o TSV en UTF-8 con una fila por usuario y las columnas "
 "username y email, y opcionalmente fullname, password, role, status, "
 "language y font. Elíjalo o suéltelo aquí."
+
+msgid ""
+"A CSV or TSV file with a row per course and the columns code, name, "
+"credits, and term, the number of its term, or nothing for an elective. "
+"And optionally unit, the acronym or name of the academic unit that "
+"teaches it, or else the letters of the code tell it; requisites and "
+"corequisites, the codes of the courses; and emphases, the names of the "
+"ones that have it, or nothing if it is common to all of them."
+msgstr ""
+"Un archivo CSV o TSV con una fila por curso y las columnas code (sigla), "
+"name (nombre), credits (créditos) y term, el número de su ciclo, o nada "
+"si es un optativo. Y opcionalmente unit, las siglas o el nombre de la "
+"unidad académica que lo imparte, que si no se deduce de las letras de la "
+"sigla del curso; requisites y corequisites, las siglas de los cursos que "
+"son requisitos y correquisitos; y emphases, los nombres de los énfasis "
+"que lo tienen, o nada si es común a todos."
 
 #, python-format
 msgid "A break has at most %(count)d days."
@@ -1773,6 +1795,13 @@ msgstr "Arrastre para cambiar el ancho de las columnas"
 msgid "Drag to resize the panel"
 msgstr "Arrastre para cambiar el tamaño del panel"
 
+msgid "Duplicate"
+msgstr "Duplicar"
+
+#, python-format
+msgid "Duplicate plan %(plan)s of %(degree)s, with its courses"
+msgstr "Duplicar el plan %(plan)s de %(degree)s, con sus cursos"
+
 msgid "Duplicate the component"
 msgstr "Duplicar el rubro"
 
@@ -1992,6 +2021,9 @@ msgstr "Los campos marcados con * son obligatorios."
 
 msgid "File"
 msgstr "Archivo"
+
+msgid "File of courses"
+msgstr "Archivo de cursos"
 
 msgid "File of units"
 msgstr "Archivo de unidades"
@@ -2214,11 +2246,18 @@ msgstr ""
 msgid "Import"
 msgstr "Importar"
 
+msgid "Import courses"
+msgstr "Importar cursos"
+
 msgid "Import institutions"
 msgstr "Importar instituciones"
 
 msgid "Import result"
 msgstr "Resultado de la importación"
+
+#, python-format
+msgid "Import the courses of plan %(plan)s of %(degree)s"
+msgstr "Importar los cursos del plan %(plan)s de %(degree)s"
 
 msgid "Import units"
 msgstr "Importar unidades"
@@ -2425,6 +2464,9 @@ msgstr ""
 
 msgid "It has not opened yet."
 msgstr "Todavía no ha abierto."
+
+msgid "It keeps the name and unit of the other plans"
+msgstr "Conserva el nombre y la unidad de los otros planes"
 
 msgid "It offers degrees"
 msgstr "Ofrece carreras"
@@ -2712,6 +2754,10 @@ msgstr "Nueva evaluación de %(concept)s para %(student)s"
 
 msgid "New dates"
 msgstr "Fechas nuevas"
+
+#, python-format
+msgid "New emphases: %(emphases)s."
+msgstr "Énfasis nuevos: %(emphases)s."
 
 msgid "New file"
 msgstr "Nuevo archivo"
@@ -4837,6 +4883,9 @@ msgstr "El archivo %(name)s es muy largo: a lo sumo %(size)s"
 msgid "The file has more than %(count)d units."
 msgstr "El archivo tiene más de %(count)d unidades."
 
+msgid "The file has no courses."
+msgstr "El archivo no tiene cursos."
+
 msgid "The file has no units."
 msgstr "El archivo no tiene unidades."
 
@@ -4864,11 +4913,11 @@ msgstr "El primer nivel de una escala continua empieza en 0."
 
 #, python-format
 msgid ""
-"The first line of the table must have the names of its columns: name and "
-"parent, and optionally %(columns)s."
+"The first line of the table must have the names of its columns: "
+"%(required)s, and optionally %(optional)s."
 msgstr ""
-"La primera línea de la tabla debe tener los nombres de sus columnas: name"
-" y parent, y opcionalmente %(columns)s."
+"La primera línea de la tabla debe tener los nombres de sus columnas: "
+"%(required)s, y opcionalmente %(optional)s."
 
 msgid "The form has a rubric or a scale twice."
 msgstr "El formulario tiene una rúbrica o una escala dos veces."
@@ -5157,6 +5206,9 @@ msgstr "La foto es muy grande: hasta 1 MiB y %(side)d píxeles por lado"
 msgid "The picture is too big: up to 1 MiB and %(side)d pixels per side"
 msgstr "La imagen es demasiado grande: hasta 1 MiB y %(side)d píxeles por lado"
 
+msgid "The plan already has courses, so nothing was imported."
+msgstr "El plan ya tiene cursos, por lo que no se importó nada."
+
 #, python-format
 msgid "The plan already has this course in the emphasis: %(name)s"
 msgstr "El plan ya tiene este curso en el énfasis: %(name)s"
@@ -5164,8 +5216,18 @@ msgstr "El plan ya tiene este curso en el énfasis: %(name)s"
 msgid "The plan already has this course."
 msgstr "El plan ya tiene este curso."
 
-msgid "The plan has no courses yet. Add the ones of its first term."
-msgstr "El plan aún no tiene cursos. Agregue los de su primer ciclo."
+msgid ""
+"The plan has no courses yet. Add the ones of its first term, or import "
+"all of them from a file."
+msgstr ""
+"El plan aún no tiene cursos. Agregue los de su primer ciclo, o impórtelos"
+" todos de un archivo."
+
+#, python-format
+msgid "The plan will have %(num)d course. Review it before importing it."
+msgid_plural "The plan will have %(num)d courses. Review them before importing them."
+msgstr[0] "El plan tendrá %(num)d curso. Revíselo antes de importarlo."
+msgstr[1] "El plan tendrá %(num)d cursos. Revíselos antes de importarlos."
 
 #, python-format
 msgid "The prefix %(prefix)s is the one of %(unit)s."
@@ -5926,6 +5988,13 @@ msgstr "Tutoría"
 
 msgid "Tutoring (individual follow-up)"
 msgstr "Tutoría (seguimiento individual)"
+
+msgid ""
+"Two courses or emphases of the file have the same name, so nothing was "
+"imported."
+msgstr ""
+"Dos cursos o énfasis del archivo tienen el mismo nombre, por lo que no se"
+" importó nada."
 
 msgid "Two months"
 msgstr "Bimestral"
@@ -6735,6 +6804,9 @@ msgstr "Acercar"
 msgid "a date that exists, written YYYY-MM-DD, e.g. \"2026-12-05\""
 msgstr "una fecha que exista, escrita AAAA-MM-DD, p. ej. \"2026-12-05\""
 
+msgid "a line before it has this course with another name or unit"
+msgstr "una línea anterior tiene este curso con otro nombre o unidad"
+
 #, python-brace-format
 msgid ""
 "a list of codes of concepts of the courses that this one requires, alone "
@@ -7018,6 +7090,14 @@ msgstr ""
 msgid "its name has more than %(count)d characters"
 msgstr "su nombre tiene más de %(count)d caracteres"
 
+#, python-format
+msgid ""
+"its term is not a number from 1 to %(count)d, nor empty, as the one of an"
+" elective"
+msgstr ""
+"su ciclo no es un número de 1 a %(count)d, ni está vacío, como el de un "
+"optativo"
+
 msgid "its website is not an address that starts with https://"
 msgstr "su sitio web no es una dirección que inicia con https://"
 
@@ -7030,6 +7110,10 @@ msgstr "nunca"
 #, python-format
 msgid "no unit has the name or acronym %(parent)s"
 msgstr "ninguna unidad tiene el nombre o las siglas %(parent)s"
+
+#, python-format
+msgid "no unit has the name or acronym %(unit)s"
+msgstr "ninguna unidad tiene el nombre o las siglas %(unit)s"
 
 msgid "not assessed in this course"
 msgstr "no se evalúa en este curso"
@@ -7072,6 +7156,14 @@ msgid ""
 msgstr ""
 "varias unidades tienen el nombre o las siglas %(parent)s: escriba uno que"
 " solo tenga la unidad que la contiene"
+
+#, python-format
+msgid ""
+"several units have the name or acronym %(unit)s: write one that only its "
+"unit has"
+msgstr ""
+"varias unidades tienen el nombre o las siglas %(unit)s: escriba uno que "
+"solo tenga su unidad"
 
 msgid "that job is running already"
 msgstr "esa tarea ya se está ejecutando"
@@ -7125,6 +7217,10 @@ msgstr "el juez rechazó la ejecución: %(reason)s"
 #, python-format
 msgid "the list has two student codes for them, %(first)s and %(second)s"
 msgstr "la lista le asigna dos carnés distintos, %(first)s y %(second)s"
+
+#, python-format
+msgid "the name of an emphasis has more than %(count)d characters"
+msgstr "el nombre de un énfasis tiene más de %(count)d caracteres"
 
 msgid "the name of the repository is reserved by the judge: rename the repository"
 msgstr ""
@@ -8411,4 +8507,18 @@ msgstr ""
 #~ "%(unit)s, o una unidad dentro de "
 #~ "ella, ofrece grupos o carreras, por "
 #~ "lo que no se eliminó."
+
+#~ msgid ""
+#~ "The first line of the table must"
+#~ " have the names of its columns: "
+#~ "name and parent, and optionally "
+#~ "%(columns)s."
+#~ msgstr ""
+#~ "La primera línea de la tabla debe"
+#~ " tener los nombres de sus columnas:"
+#~ " name y parent, y opcionalmente "
+#~ "%(columns)s."
+
+#~ msgid "The plan has no courses yet. Add the ones of its first term."
+#~ msgstr "El plan aún no tiene cursos. Agregue los de su primer ciclo."
 

@@ -453,10 +453,10 @@ The file is written in the transaction that stores its guid, and the old one is 
 [[unit_import]]
 === Import of units
 
-An administrator imports the organization of an institution, or several institutions, from a file (`ImportController` in `src/units/import_controller.py`), of up to 200 kB (`MAX_IMPORT_SIZE`) and 1000 units, in UTF-8, or else in Windows-1252, the one of the CSV files of Excel. `read_units()` (`src/units/unit_file.py`) reads both formats into the same entries:
+An administrator imports the organization of an institution, or several institutions, from a file (`ImportController` in `src/units/import_controller.py`), of up to 200 kB (`MAX_REVIEWED_SIZE` of `src/table_file.py`) and 1000 units, in UTF-8, or else in Windows-1252, the one of the CSV files of Excel. `read_units()` (`src/units/unit_file.py`) reads both formats into the same entries:
 
 * *An outline*, a text whose indentation is the hierarchy, because it is how people write it, and what they get from copying it from a document. A tab counts as 4 spaces, and any indentation is valid if a unit that goes back has the one of a unit before it; otherwise, the file is ambiguous, and the line is an error. The acronym is a single word of up to 16 characters (`ACRONYM_PATTERN`), so _Sede de Occidente (San Ramón)_ is a whole name.
-* *A table*, a CSV or TSV file with the unit that contains each one in its `parent` column, by its acronym or else by its name, first among the units of the file and then among the ones of the database. A `parent` that several units have is an error, not a guess. The rows may be in any order, so the units inside themselves are the ones that the walk from the first level never reaches. Its first line has the names of its columns (`COLUMNS`), which also tell a table from an outline, whatever the name of the file.
+* *A table*, a CSV or TSV file with the unit that contains each one in its `parent` column, by its acronym or else by its name, first among the units of the file and then among the ones of the database. A `parent` that several units have is an error, not a guess. The rows may be in any order, so the units inside themselves are the ones that the walk from the first level never reaches. Its first line has the names of its columns (`REQUIRED_COLUMNS` and `OPTIONAL_COLUMNS`, read by `read_rows()` of `src/table_file.py`), which also tell a table from an outline, whatever the name of the file.
 
 `UnitImport` (`src/units/unit_import.py`) compares the entries with the units of the database, by the name and the place, as the index `academic_units_name_key`: the ones that exist do not change, and the others are new, checked with the rules of the form of a unit (names, acronyms, websites, logos, levels, and number of units). The file of an institution finds only its units, and may have the institution itself as its first unit. The file has no heads: they are users, who log in first.
 
@@ -534,6 +534,8 @@ An academic unit offers degrees (careers), named so because a _program_ is the c
 | `/admin/degrees/<id>`, `/admin/degrees/<id>/delete` | Changes a degree, or deletes it with its plans
 | `/admin/degrees/<id>/plans/new` | Adds a plan to the degree
 | `/admin/plans/<id>`, `/admin/plans/<id>/delete` | Changes a plan, or deletes it
+| `/admin/plans/<id>/copy` | Adds to the degree of the plan another one with its courses (<<plan_copy>>)
+| `/admin/plans/<id>/import` | Imports the courses of a plan from a file (<<plan_import>>)
 |===
 
 The degrees are a table whose rows fold, as the contents of a course: both share `TreeTable` (`static/js/tree-table.js`, `static/css/tree-table.css`). The buttons of a row open a form that floats beside them (`FloatingForm` of `static/js/floating-form.js`), from a `<template>` of `templates/degree_macros.html`, with the values of the row (`data-values`). The server checks it with WTForms (`src/degrees/degree_form.py`), and answers one of these:
@@ -586,7 +588,7 @@ The students of a plan may end it in several ways, its emphases, which share mos
 
 * *Emphasis* (`plan_emphases` table, `PlanEmphasis`): a name, unique in the plan without regard to case. Up to 10 in a plan (`MAX_EMPHASES`).
 * *Courses of an emphasis.* The emphases of a course of a plan are rows of `plan_course_emphases` (`PlanCourse.emphases`), and a course without rows is common to all of them, also to the ones that are added later. So a plan without emphases has only common courses.
-* *A course in several places.* A course may have a row of `plan_courses` in one emphasis and another one in others, with another term or other requisites, e.g. compulsory in one of them and an elective in another. The form refuses a course that is already in one of the chosen emphases (`PlanCourseForm.repeated_error()`), under the lock of the units, since the database cannot check it with a constraint.
+* *A course in several places.* A course may have a row of `plan_courses` in one emphasis and another one in others, with another term or other requisites, e.g. compulsory in one of them and an elective in another. The form refuses a course that is already in one of the chosen emphases (`repeated_error()` in `src/degrees/plan_course_form.py`), under the lock of the units, since the database cannot check it with a constraint.
 * *Electives.* The courses that a student may choose for the slots of a plan, e.g. `OPT-`: courses without a term (`term` null), in the order of their codes. Each emphasis has one list of them, whatever the slots that it has. Their credits do not count, because the ones of the slots do.
 * *Deleting an emphasis* deletes the courses that are only in it (`PlanEmphasis.own_courses()`), which the question of the page counts: without emphases, they would become common.
 
@@ -601,6 +603,36 @@ These routes, also `POST`, change the emphases (`src/degrees/emphasis_controller
 | `/admin/plan-emphases/<id>` | Changes its name
 | `/admin/plan-emphases/<id>/delete` | Deletes it with the courses that are only in it, and answers the common courses
 |===
+
+[[plan_copy]]
+==== Copy of a plan
+
+A new plan of a degree usually changes some courses of the previous one. So the button that duplicates a plan opens the form of a new one, with the same title, and `DegreeController.copy_plan()` stores it with the emphases and the courses of the other plan, also its slots, requisites, and electives (`copy_courses()` in `src/degrees/plan_course.py`). The code is another one, since it is unique in the degree, and the start is empty at first, so the copy is in preparation. Both plans share the courses of the institution, as any other plan, and nothing else: a later change of one of them does not reach the other one. The `study_plan` event of the copy tells its origin (`source_plan_id`), and its courses have no event each.
+
+[[plan_import]]
+==== Import of a curriculum
+
+A plan without courses has a form that imports them from a CSV or TSV file, since writing some 50 courses in the forms is tedious (`PlanImportController` in `src/degrees/plan_import_controller.py`). It shares with the import of units the bounds of the file, its encodings, the reading of its rows, and its two steps (`src/table_file.py`, `review_form` and `confirm_form` of `templates/macros.html`): the first request answers the page with the courses that the plan would have (`templates/plan_import.html`), or the errors, and stores nothing, and the second one (`confirm=1`) reads the text again under the lock of the units, and stores all of them in one transaction (<<unit_import>>).
+
+The file has a row per course, or slot, in the order of its term, and the names of the columns in its first line, in any order:
+
+[cols="1,3",options="header"]
+|===
+| Column | Value
+| `code` | The code of the course, or of the slot if it ends with a hyphen
+| `name` | Its name, which may be empty for a course that the institution has, or that a row before has
+| `credits` | From 0 to 40
+| `term` | The number of its term, `4` or `IV`, as the official documents write it, or nothing for an elective
+| `unit` | Optional. The acronym or the name of the unit of the institution that teaches it. Without it, the unit whose prefix starts the code, or else the one of the plan, as the form does
+| `requisites`, `corequisites` | Optional. As in the form (<<requisites>>), with commas or semicolons between them
+| `emphases` | Optional. The names of the emphases that have it, with commas or semicolons between them, or nothing if it is common. The ones that the plan does not have are added to it, in the order of the file
+|===
+
+`PlanImport` (`src/degrees/plan_import.py`) checks each row with the form of a course (`PlanCourseForm`), so both have the same rules and messages, and any error imports nothing. The page tells the unit of each course and the new emphases, because a typo in a name makes another emphasis. These decisions follow:
+
+* *Only a plan without courses.* The slots may be several times in a plan, so a file imported twice could not tell the ones that the plan has from new ones. A file that is corrected later goes to another plan, or the courses change in their forms.
+* *The courses of the institution do not change.* The file may have another name or unit for one that other plans have, which keeps its own ones, and the page marks it: a file with a typo would change those plans.
+* *The requisites are not required to be in the file*, as in the form. The curriculum lists the ones to review after the import.
 
 [[requisites]]
 ==== Requisites
@@ -1480,7 +1512,7 @@ An event is in the files of the month of its `time`. A run has the time when it 
 | `log_download` | An administrator downloaded an archive of the log | `archive`: `log` or `submissions`
 | `academic_unit` | An administrator, or the head of a unit that contains it, added, changed, or deleted an academic unit (<<academic_units>>), or an administrator changed the calendar of an institution | `action`: `add`, `update`, or `delete`; `unit_id`: its id; `source`: `import` if it came from a file (<<unit_import>>); for `add` and `delete`, its `name`, `acronym`, `course_prefixes`, `parent_id` (null for an institution), `head`, the username of its head or null, `website`, `logo_url`, and `logo_guid` (null without them); for `update`, `changes`: the value before and after of each of those fields that changed, as `user_update`. The `action` is `calendar` for the calendar of an institution (<<institution_calendar>>), whose `changes` may have `skips_holy_week`, before and after, and `breaks`, a list of the ones removed and another one of the ones added, each one with its `name`, `first_day`, `last_day`, and `yearly`; a break that changed is in both
 | `degree` | An administrator, or the head of the unit or of one that contains it, added, changed, or deleted a degree (<<degrees>>) | `action`: `add`, `update`, or `delete`; `degree_id`: its id; for `add` and `delete`, its `unit_id`, `code`, `level`, and `title`; for `update`, `changes`: the value before and after of each of those fields that changed, as `user_update`
-| `study_plan` | The same for a study plan of a degree, also for each one deleted with its degree | `action`; `plan_id`: its id; for `add` and `delete`, its `degree_id`, `code`, `title`, `start_year` (null while it is in preparation), and `start_term`; for `delete`, also `courses`, how many courses were deleted with it; for `update`, `changes`
+| `study_plan` | The same for a study plan of a degree, also for each one deleted with its degree | `action`; `plan_id`: its id; for `add` and `delete`, its `degree_id`, `code`, `title`, `start_year` (null while it is in preparation), and `start_term`; for the `add` of a copy (<<plan_copy>>), also `source_plan_id`, the plan that it copies, and `courses`, how many courses it got; for `delete`, also `courses`, how many courses were deleted with it; for `update`, `changes`. The `action` is `import` for the courses that came from a file (<<plan_import>>), which have no `plan_course` event each, with how many `courses` and new `emphases` the plan got
 | `plan_course` | The same for a course of a study plan (<<curriculum>>) | `action`: `add`, `update`, `move`, or `delete`; `plan_course_id`: its id; for `add` and `delete`, its `plan_id`, `code`, `name`, `unit_id` (the unit that teaches it), `credits`, `term` (null for an elective), `requisites`, and `corequisites` (<<requisites>>), and `emphases`, the ids of the ones that have it, none if it is common (<<emphases>>); for `update`, `changes`; for `move`, its `code`, the `position` where it is now in its term, from 0, among the courses of every emphasis (none for an elective), and `changes`, with the `term` if it is another one
 | `plan_emphasis` | The same for an emphasis of a study plan (<<emphases>>) | `action`: `add`, `update`, or `delete`; `emphasis_id`: its id; for `add` and `delete`, its `plan_id` and `name`; for `delete`, also `courses`, how many courses were deleted with it; for `update`, `changes`
 | `sso_provider` | An administrator added, changed, or deleted a single sign-on provider | `action`: `add`, `update`, or `delete`; `provider`: its alias; `status`

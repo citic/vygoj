@@ -122,7 +122,7 @@ def test_limits(manager, units, monkeypatch):
     monkeypatch.setattr(degree_controller, 'MAX_PLANS', 1)
     support.add_degree(app, units['ECCI'], plans=[PLAN])
     for url, fields in ((f'/admin/units/{units["ECCI"]}/degrees/new', DEGREE),
-            ('/admin/degrees/1/plans/new', PLAN)):
+            ('/admin/degrees/1/plans/new', PLAN), ('/admin/plans/1/copy', PLAN)):
         response = manager.post(url, data={ **fields, 'code': 'new' })
         assert fields_with_errors(response) == ['code'] and 'at most 1' in \
             response.json['errors']['code']
@@ -145,7 +145,7 @@ def test_buttons_wait_for_the_scripts(manager, units):
     table = page[page.index('degree_list'):page.index('</table>', page.index('degree_list'))]
     buttons = [button for button in re.findall('<button[^>]*>', table)
         if 'aria-expanded' not in button]
-    assert len(buttons) == 6 and all(' hidden' in button for button in buttons)
+    assert len(buttons) == 7 and all(' hidden' in button for button in buttons)
 
 def test_delete(manager, units, log_events):
     """ A plan is deleted alone, and a degree with its plans, each one logged """

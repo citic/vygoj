@@ -265,6 +265,7 @@ def test_degrees_out_of_range(client, admin, number):
     for url in (f'/admin/units/{number}/degrees/new', f'/admin/degrees/{number}',
             f'/admin/degrees/{number}/delete', f'/admin/degrees/{number}/plans/new',
             f'/admin/plans/{number}', f'/admin/plans/{number}/delete',
+            f'/admin/plans/{number}/copy', f'/admin/plans/{number}/import',
             f'/admin/plans/{number}/courses/new', f'/admin/plan-courses/{number}',
             f'/admin/plan-courses/{number}/move', f'/admin/plan-courses/{number}/delete',
             f'/admin/plans/{number}/emphases/new', f'/admin/plan-emphases/{number}',

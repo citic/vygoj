@@ -1,0 +1,11 @@
+code	name	credits	term	unit	requisites	corequisites	emphases
+EG-	Curso Integrado de Humanidades I	6	1				
+CI-0110	Introducción a la Computación	4	1				
+CI-0111	Estructuras Discretas	4	1				
+CI-0112	Programación I	4	2		CI-0110		
+CI-0113	Programación II	4	3		CI-0111, CI-0112	CI-0114	
+CI-0114	Fundamentos de Arquitectura	4	3		CI-0111		
+CI-0120	Arquitectura de Computadoras	4	4		CI-0114		Ciencias de la Computación, Redes
+CI-0136	Diseño de Software	4	4		CI-0113 or CI-0114		Ingeniería de Software
+OPT-	Optativo	3	4				
+CI-0140	Programación de Videojuegos	3			CI-0113		Ingeniería de Software
