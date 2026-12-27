@@ -153,6 +153,24 @@
   }
 }
 
+/* The sections that a unit offers (unit_sections.html). The table scrolls sideways in narrow
+   pages, and the archived ones are gray */
+.unit_sections {
+  overflow-x: auto;
+
+  & :is(.period, .start, .end, .archive) {
+    white-space: nowrap;
+  }
+
+  & td.students {
+    text-align: end;
+  }
+
+  & .section[data-status="archived"] > td:not(.professor) {
+    color: var(--muted-text);
+  }
+}
+
 /* The units of a file before they are imported (unit_import.html): the new ones stand out from the
    ones that exist */
 .unit_import .unit {

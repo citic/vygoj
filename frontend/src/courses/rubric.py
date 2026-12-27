@@ -397,21 +397,23 @@ def rubric_ids_of_scales(scale_ids) -> set:
     return set(db.session.scalars(db.select(RubricCriterion.rubric_id).where(
         RubricCriterion.scale_id.in_(scale_ids))))
 
-def remove_unused_items(section: CourseSection) -> None:
-    """ Delete the rubrics without name of the section that no component uses anymore, and then
-    its scales without name that no criterion nor component uses, which a change left """
+def remove_unused_items(course_id: int, owner_id: int | None) -> None:
+    """ Delete the rubrics without name of the section of the given id, in the course of the given
+    id, that no component uses anymore, and then its scales without name that no criterion nor
+    component uses, which a change left, or the ones that deleted sections left, without owner """
     used_rubrics = db.select(AssessmentComponent.rubric_id).where(
         AssessmentComponent.rubric_id.is_not(None))
     for rubric in db.session.scalars(db.select(Rubric).where(
-            Rubric.owner_section_id == section.id, Rubric.name.is_(None),
-            Rubric.id.not_in(used_rubrics))).all():
+            Rubric.course_id == course_id, Rubric.owner_section_id == owner_id,
+            Rubric.name.is_(None), Rubric.id.not_in(used_rubrics))).all():
         db.session.delete(rubric)
     db.session.flush()
     # NOT IN is never true for a list with NULL
     used_scales = db.select(AssessmentComponent.scale_id).where(
         AssessmentComponent.scale_id.is_not(None))
-    for scale in db.session.scalars(db.select(Scale).where(Scale.owner_section_id == section.id,
-            Scale.name.is_(None), Scale.id.not_in(db.select(RubricCriterion.scale_id)),
+    for scale in db.session.scalars(db.select(Scale).where(Scale.course_id == course_id,
+            Scale.owner_section_id == owner_id, Scale.name.is_(None),
+            Scale.id.not_in(db.select(RubricCriterion.scale_id)),
             Scale.id.not_in(used_scales))).all():
         db.session.delete(scale)
     db.session.flush()

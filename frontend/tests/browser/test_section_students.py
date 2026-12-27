@@ -66,7 +66,42 @@ def test_add_filter_and_withdraw(page: Page, professor, make_user, course_repo):
     page.locator('.student', has_text='bob@example.com').get_by_role('button').click()
     expect(page.locator(MESSAGES)).to_contain_text('is not a student of the section anymore')
     assert 'grades and solutions are kept' in texts[-1]
-    assert support.count(app, Enrollment) == 0
+    # They stay in the table, without actions
+    expect(page.locator('.student[data-status=withdrawn] .status')).to_contain_text('Withdrawn')
+    expect(page.locator('.student[data-status=withdrawn] .actions button')).to_have_count(0)
+
+def test_hide_who_withdrew(page: Page, professor, make_user, course_repo): # pylint: disable=unused-argument
+    """ The professor hides and shows the students who withdrew, in gray, and the page remembers it.
+    The filter goes on meanwhile """
+    section_id = support.add_section(app)
+    for name in ('ana', 'bob'):
+        support.enroll(app, make_user(name), section_id)
+    with app.app_context():
+        conftest.db.session.scalars(conftest.db.select(Enrollment)
+            .order_by(Enrollment.id.desc())).first().withdraw(by_themselves=True)
+        conftest.db.session.commit()
+    log_in(page, professor)
+    page.goto(f'/section/{section_id}#students')
+    names = page.locator('.student:visible .fullname')
+    button = page.locator('#show_withdrawn')
+    expect(names).to_have_text(['Ana', 'Bob'])
+    expect(button).to_contain_text('Withdrawn (1)')
+    expect(button).to_have_attribute('aria-pressed', 'true')
+    ana, bob = (page.locator('.student', has_text=name).locator('.email')
+        for name in ('Ana', 'Bob'))
+    background = 'cell => getComputedStyle(cell).backgroundColor'
+    assert ana.evaluate(background) != bob.evaluate(background)
+    button.click()
+    expect(names).to_have_text(['Ana'])
+    expect(button).to_have_attribute('aria-pressed', 'false')
+    page.fill('#students_search', 'bob')
+    expect(page.locator('#students_empty')).to_be_visible()
+    page.reload()
+    expect(names).to_have_text(['Ana'])
+    button.click()
+    expect(names).to_have_text(['Ana', 'Bob'])
+    page.reload()
+    expect(names).to_have_text(['Ana', 'Bob'])
 
 def test_sort_by_last_activity(page: Page, professor, make_user, course_repo): # pylint: disable=unused-argument
     """ The professor sorts the students by their last activity, first the ones who are more likely

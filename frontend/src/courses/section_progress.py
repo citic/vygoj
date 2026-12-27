@@ -55,7 +55,8 @@ def has_progress(section: CourseSection) -> bool:
     course """
     return db.session.scalar(db.select(Progress.id)
         .join(Enrollment, Enrollment.user_id == Progress.user_id)
-        .where(Enrollment.section_id == section.id, Progress.course == section.course.name,
+        .where(Enrollment.section_id == section.id, Enrollment.is_active(),
+            Progress.course == section.course.name,
             Progress.section_code == section_code(section)).limit(1)) is not None
 
 def student_rows(students: list, grades: dict) -> list:
@@ -216,5 +217,5 @@ def task_contents(components: list, prefix: str = '', level: int = 1) -> list:
 def section_students(section_id: int) -> list:
     """ Return the users enrolled in the section, sorted by their full name and username """
     return db.session.scalars(db.select(User).join(Enrollment, Enrollment.user_id == User.id)
-        .where(Enrollment.section_id == section_id)
+        .where(Enrollment.section_id == section_id, Enrollment.is_active())
         .order_by(User.fullname, User.username)).all()

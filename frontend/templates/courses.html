@@ -68,8 +68,9 @@
             {#- The sections that the professor offered, in the card of their course, with Offer
                 for more sections while the repo has the course. Each section shows the commit of
                 its course when it was offered or updated: Update (courses.js asks for
-                confirmation) makes it show the last pull, and Edit opens the Settings tab of the
-                page of the section, which the rest of the row opens in its Exercises tab #}
+                confirmation) makes it show the last pull, Edit opens the Settings tab of the
+                page of the section, which the rest of the row opens in its Exercises tab, and
+                Delete the page that deletes or archives it, which asks first #}
 {%- call(entry) macros.course_panel('taught_courses', it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: offer one of your prepared courses.'), it.courses_per_page) %}
 {%- set sections %}
 {%- call(row) macros.section_table(entry, 'taught', it.sections_per_page, taught=true) %}
@@ -81,6 +82,7 @@
                                 <button type="submit" class="small quiet action material-symbols-outlined"{% if current or entry.repo_course.hidden %} disabled{% endif %} title="{{ update_title }}" aria-label="{{ _('Update section %(number)s', number=section.padded_number()) }}">sync</button>
                               </form>
                               <a class="edit button small quiet confirm material-symbols-outlined" href="{{ url_for('get_section', section_id=section.id, _anchor='settings') }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit section %(number)s', number=section.padded_number()) }}">edit</a>
+                              <a class="delete button small quiet danger material-symbols-outlined" href="{{ url_for('get_section_removal', section_id=section.id) }}" title="{{ _('Delete or archive') }}" aria-label="{{ _('Delete or archive section %(number)s', number=section.padded_number()) }}">delete</a>
 {%- endcall %}
 {%- endset %}
 {%- call macros.course_entry(entry, sections=sections) %}
@@ -93,7 +95,14 @@
 {%- endif %}
             {#- The courses where the user is enrolled, each one with the section that they see, the
                 next one, if any, and their progress. Who takes two sections at once has both below
-                the header, with their grades, and Enter chooses which one they see #}
+                the header, with their grades, and Enter chooses which one they see. They withdraw
+                from the ones where they enrolled by themselves, which courses.js confirms #}
+{%- macro withdraw_form(entry, section, self_enrolled) %}
+                        <form class="leave" method="post" action="{{ url_for('leave_section', section_id=section.id) }}" data-confirm="{{ _('Withdraw from section %(number)s of %(name)s? You will not see the course anymore, and it leaves your résumé. Your solutions stay in your student repository, and you get your grades back if you enroll in the section again.', number=section.padded_number(), name=entry.course.name) }}">
+                          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                          <button type="submit" class="small quiet danger material-symbols-outlined"{% if not self_enrolled %} disabled{% endif %} title="{{ _('Withdraw from the course') if self_enrolled else _('Your professor enrolled you: ask them to withdraw you') }}" aria-label="{{ _('Withdraw from section %(number)s of %(name)s', number=section.padded_number(), name=entry.course.name) }}">delete</button>
+                        </form>
+{%- endmacro %}
 {%- call(entry) macros.course_panel('enrolled_courses', it.enrolled_courses, it.selected_list == 'enrolled_courses', _('You are not enrolled in any course yet: enroll in one of the available courses.'), it.courses_per_page) %}
 {%- set sections %}
 {%- if entry.sections %}
@@ -102,10 +111,14 @@
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="small quiet confirm material-symbols-outlined" title="{{ _('Enter') }}" aria-label="{{ _('Enter section %(number)s', number=row.section.padded_number()) }}">chevron_right</button>
                               </form>
+{{- withdraw_form(entry, row.section, row.self_enrolled) }}
 {%- endcall %}
 {%- endif %}
 {%- endset %}
 {%- call macros.course_entry(entry, it.grades[entry.course.name], macros.section_name(entry.shown_section), sections=sections) %}
+{%- if not entry.sections %}
+{{- withdraw_form(entry, entry.shown_section, entry.self_enrolled) }}
+{%- endif %}
                         <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}

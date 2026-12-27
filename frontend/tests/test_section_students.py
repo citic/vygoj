@@ -322,7 +322,8 @@ def test_only_with_manual_enrollment(client, professor, student, section_id):
     assert 'students_file' not in page and 'To add students yourself' in page
     assert add(client, section_id, 'ana@example.com').status_code == 403
     assert client.post(f'/section/{section_id}/student/{student.id}/withdraw').status_code == 302
-    assert not rows(Enrollment) and not rows(SectionInvitation)
+    assert students(client, section_id)[0][-1].startswith('Withdrawn')
+    assert not rows(SectionInvitation)
 
 def test_only_the_professor(client, professor, student, make_user, section_id):
     """ Only the professor of the section adds and withdraws its students, with the CSRF token of
@@ -353,7 +354,8 @@ def test_only_the_professor(client, professor, student, make_user, section_id):
 
 def test_withdraw_a_student(client, professor, make_user, section_id, log_events):
     """ A withdrawn student does not see the course, and gets their grades back when they enroll in
-    the section again. Meanwhile, the code of the section, which names them, is locked """
+    the section again. Meanwhile, the professor sees who withdrew, and the code of the section,
+    which names their solutions, is locked """
     student = make_user('bob@example.com')
     support.enroll(app, student, section_id)
     with app.app_context():
@@ -363,8 +365,10 @@ def test_withdraw_a_student(client, professor, make_user, section_id, log_events
     client.login(professor)
     response = client.post(f'/section/{section_id}/student/{student.id}/withdraw')
     assert response.headers['Location'] == f'/section/{section_id}#students'
-    assert not students(client, section_id)
+    [(_, email, status)] = students(client, section_id)
+    assert email == student.username and status.startswith('Withdrawn: by the professor, on 20')
     assert client.post(f'/section/{section_id}/student/{student.id}/withdraw').status_code == 404
+    assert client.get(f'/section/{section_id}/student/{student.id}').status_code == 404
     assert log_events('section_student')[0]['data'] == { 'section_id': section_id,
         'action': 'withdraw', 'student_user_id': student.id }
     assert 'The section has or had students' in client.get(f'/section/{section_id}').text

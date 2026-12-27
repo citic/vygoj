@@ -96,13 +96,15 @@ class RosterController:
 
     @staticmethod
     def withdraw(section_id: int, user_id: int):
-        """ Withdraw the student from the section. Their grades and solutions stay, by the code of
-        the section, so they get them back if they enroll in it again """
+        """ Withdraw the student from the section, also one who enrolled by themselves. Their grades
+        and solutions stay, by the code of the section, so they get them back if they enroll in it
+        again, and the tab shows them as withdrawn """
         section = SectionController.own_section(section_id)
         user = User.find(user_id)
-        if not user or not Enrollment.exists(section, user.id):
+        enrollment = user and Enrollment.find(section, user.id)
+        if not enrollment:
             flask.abort(404)
-        db.session.execute(db.delete(Enrollment).filter_by(section_id=section.id, user_id=user.id))
+        enrollment.withdraw(by_themselves=False)
         db.session.commit()
         log_student(section, 'withdraw', student_user_id=user.id)
         flask.flash(gettext('%(name)s is not a student of the section anymore.',

@@ -151,6 +151,18 @@
     font-style: italic;
   }
 
+  /* The ones who withdrew, in gray, and the button that hides them, as the one of the columns */
+  & .student[data-status="withdrawn"] > * {
+    background-color: var(--withdrawn-bg);
+    color: var(--muted-text);
+  }
+
+  & #show_withdrawn {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
   & :where(.fullname) a {
     color: inherit;
   }
@@ -611,6 +623,53 @@
   & .actions {
     display: flex;
     gap: 0.5rem;
+  }
+}
+
+/* Page that deletes or archives a section (section_delete.html): its code and place, the progress of
+   the students who have work in it, or only the totals for who manages its units, and the buttons,
+   each one in its form */
+.section_delete {
+  & .section_name {
+    color: var(--muted-text);
+  }
+
+  & .totals {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.25rem 1rem;
+    margin: 0;
+  }
+
+  & .totals dt {
+    font-weight: 600;
+  }
+
+  & .totals dd {
+    margin: 0;
+  }
+
+  & .student_work :is(.grade, .solved) {
+    text-align: end;
+  }
+
+  & .student[data-status="withdrawn"] > :is(.name, .status) {
+    color: var(--muted-text);
+  }
+
+  /* On narrow screens the columns are closer, and the long names go on in more lines */
+  @container page (width < 640px) {
+    & .student_work :is(th, td) {
+      padding-inline: 0.25rem;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  & > .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
   }
 }
 
@@ -1315,7 +1374,7 @@
     padding-inline-start: 0.5rem;
   }
 
-  & :is(.update, .enroll, .enter_section) {
+  & :is(.update, .enroll, .enter_section, .leave) {
     display: flex;
     align-items: center;
     gap: 0.375rem;
@@ -1601,8 +1660,8 @@
     background-color: var(--success);
   }
 
-  /* Actions at the end: Offer, a quiet icon over the link of Enter, and Enter, a light button
-     with the arrow of the pages, on the surface of the page over the banner */
+  /* Actions at the end: Offer or Withdraw, quiet icons over the link of Enter, and Enter, a light
+     button with the arrow of the pages, on the surface of the page over the banner */
   & > header > .actions {
     grid-area: actions;
     display: flex;
@@ -1615,9 +1674,10 @@
     display: none;
   }
 
-  & .offer {
+  & :is(.offer, .leave) {
     position: relative;
     z-index: 1;
+    margin: 0;
   }
 
   /* Enter (above) looks hovered while the pointer is on any part of the header */
@@ -1688,10 +1748,11 @@
     }
 
     /* The actions over a banner stand out from any picture on solid surfaces that a shadow lifts.
-       In the light scheme, Offer is white with a border of the color of its icon, which marks it
-       on white parts too. The dark scheme keeps the buttons of the cards, which stand out from
-       dark banners. The rule of Enter is below, with the one of the header of the course */
-    &:has(> .banner:not([hidden])) .offer {
+       In the light scheme, Offer and Withdraw are white with a border of the color of their icons,
+       which marks them on white parts too. The dark scheme keeps the buttons of the cards, which
+       stand out from dark banners. The rule of Enter is below, with the one of the header of the
+       course */
+    &:has(> .banner:not([hidden])) :is(.offer, .leave button) {
       padding: 0.25rem;
       background-color: Canvas;
       box-shadow:
@@ -1699,7 +1760,7 @@
         0 2px 6px light-dark(rgb(0 0 0 / 25%), transparent);
     }
 
-    &:has(> .banner:not([hidden])) .offer:is(:hover, :focus-visible):not([disabled]) {
+    &:has(> .banner:not([hidden])) :is(.offer, .leave button):is(:hover, :focus-visible):not([disabled]) {
       background-color: color-mix(in srgb, var(--effect) 15%, Canvas);
     }
   }

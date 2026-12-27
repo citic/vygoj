@@ -255,7 +255,8 @@ class SectionForm(flask_wtf.FlaskForm):
             self.end_date.errors.append(gettext('The end date must not be before the start date.'))
             valid = False
         archive, last = self.archive_date.data, end or start
-        if archive and last and archive < last:
+        # A section that was archived before its end (#97) keeps its date
+        if archive and last and archive < last and archive != self.archive_date.object_data:
             self.archive_date.errors.append(
                 gettext('The archive date must not be before the start and end dates.'))
             valid = False
@@ -523,8 +524,8 @@ class SectionController:
         or scale took a name meanwhile """
         try:
             db.session.flush()
-            remove_unused(section)
-            remove_unused_items(section)
+            remove_unused(section.course_id, section.id)
+            remove_unused_items(section.course_id, section.id)
             db.session.commit()
             return True
         except IntegrityError:
@@ -684,7 +685,7 @@ class SectionController:
             log_event('course_enroll_failed', { 'section_id': section.id }, course=name,
                 section_code=section_code(section))
             flask.flash(gettext('The enrollment password is not valid.'), 'error')
-        elif Enrollment.add(section, user_id):
+        elif Enrollment.add(section, user_id, self_enrolled=True):
             enrolled = True
             LoginAttempt.clear(key, address)
             log_event('course_enroll', { 'section_id': section.id }, course=name,

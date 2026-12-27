@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{% import 'unit_macros.html' as unit_macros with context %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+{%- endblock %}
+
+{#- A date of a section, or an empty cell without it #}
+{%- macro date_cell(kind, date) %}
+              <td class="{{ kind }}">{% if date %}<time datetime="{{ date.isoformat() }}">{{ date.isoformat() }}</time>{% endif %}</td>
+{%- endmacro %}
+
+{%- block main %}
+      {#- The sections that a unit offers, for administrators and who heads it or a unit that contains
+          it (units/unit_sections.py). The trash can of each one opens the page that deletes or
+          archives it, which comes back here #}
+      <main class="unit_sections">
+        <h2>{{ it.title }}</h2>
+        {{ macros.list_search(it.sections, _('e.g. course:CI0112'), 'section_table section_pages') }}
+        <table class="data_table" id="section_table">
+          <thead>
+            <tr>
+{{- macros.column_header(it.sections, 'course') }}
+{{- macros.column_header(it.sections, 'number') }}
+{{- macros.column_header(it.sections, 'period') }}
+{{- macros.column_header(it.sections, 'professor') }}
+{{- macros.column_header(it.sections, 'start') }}
+{{- macros.column_header(it.sections, 'end') }}
+{{- macros.column_header(it.sections, 'archive') }}
+              <th scope="col" class="students">{{ _('Students') }}</th>
+              <th scope="col" class="actions">{{ _('Actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+{%- for section in it.sections.rows %}
+{%-   set professor = it.professors[section.course.repo.user_id] %}
+            <tr class="section" data-status="{{ 'archived' if section.is_archived() else 'open' }}">
+              <th scope="row" class="course">{{ section.course.name }}</th>
+              <td class="number">{{ section.padded_number() }}</td>
+              <td class="period">{{ section.period() }}</td>
+              <td class="professor"><a href="{{ url_for('get_user_page', user_id=professor.id) }}">{{ professor.fullname or professor.username }}</a></td>
+{{- date_cell('start', section.start_date) }}
+{{- date_cell('end', section.end_date) }}
+{{- date_cell('archive', section.archive_date) }}
+              <td class="students">{{ it.students.get(section.id, 0) }}</td>
+              <td class="actions"><a class="delete button small quiet danger material-symbols-outlined" href="{{ url_for('get_section_removal', section_id=section.id, unit=it.unit.id) }}" title="{{ _('Delete or archive') }}" aria-label="{{ _('Delete or archive section %(number)s of %(name)s', number=section.padded_number(), name=section.course.name) }}">delete</a></td>
+            </tr>
+{%- endfor %}
+          </tbody>
+        </table>
+{{- macros.list_pages(it.sections, _('No section matches the search.'), 'section_pages') }}
+      </main>
+{%- endblock %}

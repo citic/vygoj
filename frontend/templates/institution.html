@@ -62,7 +62,7 @@
                 <tr class="unit" id="unit_{{ unit.id }}" data-level="{{ row.level }}">
                   <th scope="row" class="name" title="{{ unit.path_name() }}">{{ unit_macros.unit_name(unit) }}</th>
                   <td class="head">{% if unit.head and it.access.is_admin %}<a href="{{ url_for('edit_user', user_id=unit.head.id) }}" title="{{ unit.head.username }}">{{ unit.head.fullname }}</a>{% elif unit.head %}{{ unit.head.fullname }}{% endif %}</td>
-                  <td class="section_count">{{ sections }}</td>
+                  <td class="section_count">{% if sections and it.access.may_add(unit) %}<a href="{{ url_for('get_unit_sections', unit_id=unit.id) }}" title="{{ _('See the sections of %(unit)s', unit=unit.full_name()) }}">{{ sections }}</a>{% else %}{{ sections }}{% endif %}</td>
                   <td class="actions">
 {%-   if row.level < it.max_level and it.access.may_add(unit) %}
                     <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('add_unit', unit_id=unit.id) }}" title="{{ _('Add a unit inside') }}" aria-label="{{ _('Add a unit inside %(unit)s', unit=unit.full_name()) }}">add_circle</a>

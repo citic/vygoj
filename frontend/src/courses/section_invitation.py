@@ -10,7 +10,6 @@ from activity_log import log_event
 from courses.class_list import MAX_CODE_LENGTH, MAX_TYPE_LENGTH
 from courses.course_section import CourseSection, Enrollment, section_code
 from courses.repo_course import now
-from courses.section_calendar import today
 from db import db
 from users import MAX_FULLNAME_LENGTH, MAX_USERNAME_LENGTH, User
 
@@ -48,8 +47,7 @@ class SectionInvitation(db.Model):
         """ Return the invitations to the emails, in lowercase, in the sections that did not end,
         the ones that start first at the beginning """
         return db.session.scalars(db.select(SectionInvitation).join(CourseSection)
-            .where(SectionInvitation.email.in_(emails),
-                db.or_(CourseSection.end_date.is_(None), CourseSection.end_date >= today()))
+            .where(SectionInvitation.email.in_(emails), CourseSection.ongoing_condition())
             .order_by(CourseSection.start_date.nulls_first(), SectionInvitation.id)).all()
 
     @staticmethod
@@ -78,11 +76,12 @@ def accept_invitations(user: User, sso_email: str = None) -> None:
     for invitation_id, section, listed in invitations:
         if user.id == section.course.repo.user_id:
             continue
-        enrolled = Enrollment.exists(section, user.id)
+        enrolled = Enrollment.find(section, user.id)
         # In the transaction of the enrollment, which rolls it back if the user cannot enroll
         SectionInvitation.remove(section.id, emails)
         if enrolled:
-            # E.g. they enrolled themselves meanwhile
+            # E.g. they enrolled themselves meanwhile. Now they are a student of the professor
+            enrolled.self_enrolled = False
             db.session.commit()
         elif Enrollment.add(section, user.id, **listed):
             log_student(section, 'enroll', student_user_id=user.id, invitation_id=invitation_id)

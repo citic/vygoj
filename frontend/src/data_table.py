@@ -87,13 +87,14 @@ class DataTable:
     # Most rows per page that the controls accept
     max_size = MAX_PAGE_SIZE
 
-    def __init__(self, select, columns: list, endpoint: str, default_sort: str):
+    def __init__(self, select, columns: list, endpoint: str, default_sort: str, **place):
         """ Run the select with the search, sort, and page of the request. endpoint is the route
-        of the page, which the links of the controls go to. default_sort sorts the rows that the
-        other keys leave tied, e.g. '-id', the newest first """
+        of the page, which the links of the controls go to, and place the values of the variables
+        of its URL, if any. default_sort sorts the rows that the other keys leave tied, e.g. '-id',
+        the newest first """
         args = flask.request.args
         self.columns = { column.key: column for column in columns }
-        self.endpoint = endpoint
+        self.endpoint, self.place = endpoint, place
         self.query = args.get('q', '')[:MAX_QUERY_LENGTH].strip()
         # Numbers that are not valid, or too long for int(), are None. Others are kept in range,
         # also 0, which shows one row
@@ -171,8 +172,12 @@ class DataTable:
             params['size'] = ''
         if params.get('page') == 1:
             params['page'] = ''
-        return flask.url_for(self.endpoint, **{ name: value for name, value in params.items()
-            if value })
+        return flask.url_for(self.endpoint, **self.place, **{ name: value
+            for name, value in params.items() if value })
+
+    def base_url(self) -> str:
+        """ Return the URL of the page without parameters, where the search form goes """
+        return flask.url_for(self.endpoint, **self.place)
 
     def kept_params(self) -> dict:
         """ Return the sort and pins of the URL that are not the default ones, which the search

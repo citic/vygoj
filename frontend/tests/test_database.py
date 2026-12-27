@@ -318,6 +318,48 @@ def test_enrollments_of_repeated_courses(empty_database):
             f' section_id = ({second}) FROM enrollments')).all()
     assert [tuple(row) for row in rows] == [(course_id, True)]
 
+# Revision before the students who withdraw are kept, and the one of its migration
+BEFORE_WITHDRAWALS = '3d7f0b92c5ae'
+WITHDRAWALS = '5c2e8d1a9f46'
+
+def test_enrollments_of_who_may_withdraw(empty_database):
+    """ The migration that keeps the students who withdraw takes as enrolled by themselves the
+    ones of the sections with self-enrollment without data of a list, and its downgrade deletes
+    the ones who withdrew """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    process = flask_db('upgrade', BEFORE_WITHDRAWALS)
+    assert process.returncode == 0, process.stderr
+    first, second = 'SELECT min(id) FROM course_sections', 'SELECT max(id) FROM course_sections'
+    names = sqlalchemy.text('SELECT username FROM users JOIN enrollments'
+        ' ON enrollments.user_id = users.id WHERE self_enrolled ORDER BY username')
+    with engine.begin() as connection:
+        connection.execute(sqlalchemy.text(
+            f'UPDATE course_sections SET self_enroll = (id = ({first}))'))
+        connection.execute(sqlalchemy.text('INSERT INTO users (username, fullname, roles, status,'
+            " color_scheme, font, language) SELECT name, name, '{student}', 'active', 'default',"
+            " 'anaheim', 'default' FROM unnest(ARRAY['ann', 'bob', 'eva']) AS name"))
+        for username, section, code in (('ann', first, ''), ('bob', first, 'B1'),
+                ('eva', second, '')):
+            connection.execute(sqlalchemy.text('INSERT INTO enrollments (user_id, section_id,'
+                f' enrollment_type, student_code, enrolled_at) SELECT id, ({section}), \'\','
+                ' :code, now() FROM users WHERE username = :username'),
+                { 'code': code, 'username': username })
+    process = flask_db('upgrade', WITHDRAWALS)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        assert connection.scalars(names).all() == ['ann']
+        connection.execute(sqlalchemy.text('UPDATE enrollments SET withdrawn_at = now()'
+            " WHERE user_id = (SELECT id FROM users WHERE username = 'ann')"))
+    process = flask_db('downgrade', BEFORE_WITHDRAWALS)
+    assert process.returncode == 0, process.stderr
+    columns = { column['name'] for column in sqlalchemy.inspect(engine).get_columns('enrollments') }
+    assert not columns & { 'self_enrolled', 'withdrawn_at', 'self_withdrawn' }
+    with engine.connect() as connection:
+        assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM enrollments')) == 2
+
 # Revision before the director role was the one of the administrative staff, and the one of its
 # migration
 BEFORE_STAFF = '2d7c6e90ab4f'

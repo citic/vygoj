@@ -25,6 +25,10 @@ from users import User
 KINDS = ('visits', 'runs', 'saves', 'answers')
 COUNTERS = { 'visit': 'visits', 'run_new': 'runs', 'run_repeated': 'runs', 'run_failed': 'runs',
     'save': 'saves', 'answer': 'answers' }
+# The kinds that are work of the students, which the deletion of a section would lose (#97)
+WORK_KINDS = ('runs', 'saves', 'answers')
+# The place of what is not of a course (DailyActivity.course), nor of a deleted section
+NO_PLACE = ('', '', False)
 MAX_COURSE_LENGTH = 64
 # Rows that rebuild() stores in each statement
 ROWS_PER_INSERT = 1000
@@ -118,7 +122,7 @@ class DailyActivity(db.Model):
         rows = (db.select(DailyActivity.user_id, DailyActivity.week().label('week'),
             sum(getattr(DailyActivity, kind) for kind in KINDS).label('actions'))
             .join(Enrollment, db.and_(Enrollment.user_id == DailyActivity.user_id,
-                Enrollment.section_id == section.id))
+                Enrollment.section_id == section.id, Enrollment.is_active()))
             .where(DailyActivity.of_section(section), DailyActivity.day >= first).subquery())
         actions = db.func.sum(rows.c.actions)
         students = (db.select(rows.c.week, actions.label('actions'), db.func.row_number()
@@ -132,6 +136,61 @@ class DailyActivity(db.Model):
                 .where(students.c.place.in_(middle))):
             medians[week] = medians.get(week, 0) + number * middle.count(place) / 2
         return medians
+
+    @staticmethod
+    def workers(section: CourseSection) -> set:
+        """ Return the ids of the users who ran, saved, or answered something in the section, also
+        what counts there from the other one that they take at once """
+        return set(db.session.scalars(db.select(DailyActivity.user_id)
+            .where(DailyActivity.of_section(section), DailyActivity.has_work(DailyActivity))
+            .distinct()))
+
+    @staticmethod
+    def own_workers(section: CourseSection) -> set:
+        """ Return the ids of the users with work that is only in the section: the days when they
+        did more of a kind there than what the other section that they take at once has of it. Each
+        event that counts in both adds one to the row of the section where the user did it, and one
+        to the shared row of the other one (counted_places()). With work in more sections that day,
+        nobody knows which one has what, so it is of this one """
+        other = db.aliased(DailyActivity)
+        def elsewhere(kind: str):
+            """ Return the number of the kind that the other section has of the same work """
+            same_work = db.case((other.shared != DailyActivity.shared, getattr(other, kind)),
+                else_=0)
+            return db.select(db.case((db.func.count(other.section_code.distinct()) == 1,
+                db.func.sum(same_work)), else_=0)).where(
+                other.user_id == DailyActivity.user_id, other.day == DailyActivity.day,
+                other.course == DailyActivity.course,
+                other.section_code != DailyActivity.section_code, DailyActivity.has_work(other)
+                ).correlate(DailyActivity).scalar_subquery()
+        return set(db.session.scalars(db.select(DailyActivity.user_id)
+            .where(DailyActivity.of_section(section), db.or_(*(getattr(DailyActivity, kind)
+                > elsewhere(kind) for kind in WORK_KINDS))).distinct()))
+
+    @staticmethod
+    def has_work(rows):
+        """ Return the SQL condition of the rows (DailyActivity, or an alias of it) with work """
+        return sum(getattr(rows, kind) for kind in WORK_KINDS) > 0
+
+    @staticmethod
+    def forget_section(section: CourseSection):
+        """ Delete the rows of a section that is being deleted, in the transaction of the request.
+        What the users did there still counts in their totals, out of any course (NO_PLACE) """
+        course, code, shared = NO_PLACE
+        totals = { **{ kind: getattr(DailyActivity, kind) for kind in KINDS },
+            'last_active': DailyActivity.last_active }
+        statement = postgresql.insert(DailyActivity).from_select(
+            ['user_id', 'day', 'course', 'section_code', 'shared', *totals],
+            db.select(DailyActivity.user_id, DailyActivity.day, db.literal(course),
+                db.literal(code), db.literal(shared), *totals.values())
+            .where(DailyActivity.of_section(section), DailyActivity.shared.is_(False)))
+        db.session.execute(statement.on_conflict_do_update(
+            constraint=DailyActivity.__table__.primary_key, set_={
+                **{ kind: getattr(DailyActivity, kind) + statement.excluded[kind]
+                    for kind in KINDS },
+                'last_active': db.func.greatest(DailyActivity.last_active,
+                    statement.excluded.last_active) }))
+        db.session.execute(db.delete(DailyActivity).where(DailyActivity.of_section(section)))
 
 class LastActivity(typing.NamedTuple):
     """ When a user was active for the last time, as the pages show it """
@@ -174,7 +233,7 @@ def counted_places(event: dict) -> list:
     table with rows by visiting courses that do not exist """
     course, code = event.get('course'), event.get('section_code')
     if not is_section(course, code):
-        return [('', '', False)]
+        return [NO_PLACE]
     places = [(course, code, False)]
     other = (event.get('data') or {}).get('shared_section_code')
     if other != code and is_section(course, other):
@@ -215,11 +274,15 @@ def increment(username: str, place: tuple, counter: str, when: datetime.datetime
 def rebuild(events) -> int:
     """ Replace the activity of every user with the one of the events of the log
     (activity_log.read_events()), and return the number of rows. The deleted users are left out,
-    also the ones whose username was given to another user later """
+    also the ones whose username was given to another user later, and what they did in the deleted
+    sections counts out of any course, as forget_section() does """
     totals = {}
     for event in events:
         if event['event'] == 'user_delete':
             totals.pop(event['data'].get('username'), None)
+        elif event['event'] == 'section_delete':
+            for user_rows in totals.values():
+                forget_place(user_rows, event['course'], event['section_code'])
         elif event['event'] in COUNTERS and event['user']:
             add_event(totals.setdefault(event['user'], {}), event)
     user_ids = dict(db.session.execute(db.select(User.username, User.id)).all())
@@ -234,6 +297,18 @@ def rebuild(events) -> int:
         db.session.execute(db.insert(DailyActivity), rows[start:start + ROWS_PER_INSERT])
     db.session.commit()
     return len(rows)
+
+def forget_place(user_rows: dict, course: str, code: str):
+    """ Move the rows of a user (add_event()) in a section that was deleted out of any course,
+    without the shared ones, which count in the other section """
+    for key in [key for key in user_rows if key[1:3] == (course, code)]:
+        values = user_rows.pop(key)
+        if not key[3]:
+            totals = user_rows.setdefault((key[0], *NO_PLACE), { **dict.fromkeys(KINDS, 0),
+                'last_active': values['last_active'] })
+            for kind in KINDS:
+                totals[kind] += values[kind]
+            totals['last_active'] = max(totals['last_active'], values['last_active'])
 
 def event_moment(event: dict) -> datetime.datetime | None:
     """ Return the moment of an event of the log, or None if it has no valid time, e.g. in a log

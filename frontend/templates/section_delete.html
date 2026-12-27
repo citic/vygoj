@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{% import 'activity_macros.html' as activity_macros with context %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/courses.css">
+{%- endblock %}
+
+{#- A button that sends the page to a route of the section, with the unit whose sections the user was
+    seeing, if any. reason tells why it is disabled #}
+{%- macro removal_form(kind, route, text, color, reason=none) %}
+          <form method="post" class="{{ kind }}" action="{{ url_for(route, section_id=it.section.id, unit=it.unit.id if it.unit else none) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="button {{ color }}"{% if reason %} disabled title="{{ reason }}"{% endif %}>{{ text }}</button>
+          </form>
+{%- endmacro %}
+
+{%- block main %}
+{%- set section, work = it.section, it.work %}
+{%- set archived = section.is_archived() %}
+      {#- Asks whether to delete a section or to archive it (SectionRemovalController). Only a
+          section where nobody has work of their own is deleted. Its professor sees what each student
+          did, and the administrators and heads of its units only the totals #}
+      <main class="section_delete">
+        <h2>{{ it.title }}</h2>
+        <p class="section_name"><code>{{ it.section_code }}</code>{% if section.place() %} · {{ section.place() }}{% endif %}</p>
+{%- if work.is_empty() %}
+        <p>{{ _('Nobody has worked in this section, so it can be deleted. This cannot be undone.') }}</p>
+{%-   if work.enrolled or work.invited %}
+        <ul class="message_log">
+{%-     if work.enrolled %}
+          <li class="enrolled" data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ ngettext('%(num)d enrolled student, who has done nothing here, will not see the course anymore.', '%(num)d enrolled students, who have done nothing here, will not see the course anymore.', work.enrolled) }}</p></li>
+{%-     endif %}
+{%-     if work.invited %}
+          <li class="invited" data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ ngettext('%(num)d pending invitation will be lost.', '%(num)d pending invitations will be lost.', work.invited) }}</p></li>
+{%-     endif %}
+        </ul>
+{%-   endif %}
+{%- else %}
+        <p>{{ ngettext('%(num)d student has work in this section, so it cannot be deleted. If you really need to delete it, talk to the administrator.', '%(num)d students have work in this section, so it cannot be deleted. If you really need to delete it, talk to the administrator.', work.worker_ids|length) }}</p>
+{%-   if it.students is none %}
+        <dl class="totals">
+          <dt>{{ _('Enrolled students') }}</dt><dd class="enrolled">{{ work.enrolled }}</dd>
+          <dt>{{ _('Students with work') }}</dt><dd class="workers">{{ work.worker_ids|length }}</dd>
+          <dt>{{ _('Last activity') }}</dt><dd class="last_active">{{ activity_macros.last_active(work.last_active()) }}</dd>
+        </dl>
+{%-   else %}
+        <table class="data_table student_work">
+          <thead>
+            <tr>
+              <th scope="col" class="name">{{ _('Student') }}</th>
+              <th scope="col" class="status">{{ _('Status') }}</th>
+              <th scope="col" class="grade">{{ _('Grade') }}</th>
+              <th scope="col" class="solved" title="{{ _('Problems and pages with a grade') }}">{{ _('Exercises') }}</th>
+              <th scope="col" class="last_active">{{ _('Last activity') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+{%-     for student in it.students %}
+            <tr class="student" data-status="{{ 'enrolled' if student.enrolled else 'withdrawn' }}">
+              <th scope="row" class="name">{{ macros.avatar(student.avatar_guid) }} {% if student.enrolled %}<a href="{{ url_for('get_section_student', section_id=section.id, user_id=student.user_id) }}">{{ student.name }}</a>{% else %}{{ student.name }}{% endif %}</th>
+              <td class="status">{{ _('Enrolled') if student.enrolled else _('Withdrawn') }}</td>
+              <td class="grade">{% if student.grade %}<data value="{{ student.grade.value }}" data-grade-level="{{ student.grade.level }}">{{ student.grade.text }}%</data>{% endif %}</td>
+              <td class="solved">{{ student.solved }}</td>
+              <td class="last_active">{{ activity_macros.last_active(student.last_active) }}</td>
+            </tr>
+{%-     endfor %}
+          </tbody>
+        </table>
+{%-   endif %}
+{%- endif %}
+{%- if archived %}
+        <p class="archive_notice">{{ _('The section is archived since %(date)s: its students can only read it.', date=section.archive_date.isoformat()) }}</p>
+{%- else %}
+        <p class="archive_notice">{{ _('If you archive the section, its students can only read it from today on: they keep their grades and solutions, but they cannot solve anything else, and nobody else enrolls. Its professor can open it again by changing its archive date.') }}</p>
+{%- endif %}
+        <div class="actions">
+{{- removal_form('archive', 'archive_section', _('Archive'), 'reject' if not work.is_empty() else 'outline reject', _('The section is already archived') if archived else none) }}
+{{- removal_form('delete', 'delete_section', _('Delete'), 'danger', none if work.is_empty() else _('The students have work in the section: talk to the administrator')) }}
+          <a class="cancel button outline neutral" href="{{ it.back_url }}">{{ _('Cancel') }}</a>
+        </div>
+      </main>
+{%- endblock %}

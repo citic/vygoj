@@ -174,14 +174,14 @@ class CourseSection(SectionPeriod, OfferedByUnits, db.Model):
     def taught_by(user_id: int, courses: list = None, student_id: int = None) -> list:
         """ Return the sections of the courses of the repos of the user, also of hidden courses, or
         only the ones of the courses of the given names, or where the student of the given id is or
-        was enrolled """
+        was enrolled, but not the ones that they withdrew from """
         query = db.select(CourseSection).join(RepoCourse).join(ProfessorRepo).where(
             ProfessorRepo.user_id == user_id)
         if courses is not None:
             query = query.where(RepoCourse.name.in_(courses))
         if student_id is not None:
             query = query.join(Enrollment, Enrollment.section_id == CourseSection.id).where(
-                Enrollment.user_id == student_id)
+                Enrollment.user_id == student_id, Enrollment.is_active())
         return db.session.scalars(query.order_by(*CourseSection.order())).all()
 
     @staticmethod
@@ -198,10 +198,16 @@ class CourseSection(SectionPeriod, OfferedByUnits, db.Model):
 
     @staticmethod
     def open_condition():
-        """ Return the SQL condition of the sections where users may enroll themselves: with
-        self-enrollment, before their end date and archive date, if any """
+        """ Return the SQL condition of the sections where users may enroll themselves: the ones
+        that did not end, with self-enrollment """
+        return db.and_(CourseSection.self_enroll.is_(True), CourseSection.ongoing_condition())
+
+    @staticmethod
+    def ongoing_condition():
+        """ Return the SQL condition of the sections that did not end (has_ended()): before their
+        end date and archive date, if any """
         date = today()
-        return db.and_(CourseSection.self_enroll.is_(True),
+        return db.and_(
             db.or_(CourseSection.end_date.is_(None), CourseSection.end_date >= date),
             db.or_(CourseSection.archive_date.is_(None), CourseSection.archive_date > date))
 
@@ -234,12 +240,13 @@ class CourseSection(SectionPeriod, OfferedByUnits, db.Model):
         if not ids:
             return {}
         rows = db.session.execute(db.select(Enrollment.section_id, db.func.count())
-            .where(Enrollment.section_id.in_(ids)).group_by(Enrollment.section_id))
+            .where(Enrollment.section_id.in_(ids), Enrollment.is_active())
+            .group_by(Enrollment.section_id))
         return dict(rows.all())
 
     def is_open(self) -> bool:
         """ True if users may enroll themselves in the section now (see open_condition()) """
-        return bool(self.self_enroll and not self.has_ended() and not self.is_archived())
+        return bool(self.self_enroll and not self.has_ended())
 
     def is_indefinite(self) -> bool:
         """ True if the section is of indefinite duration, which students join at any time, also
@@ -249,8 +256,10 @@ class CourseSection(SectionPeriod, OfferedByUnits, db.Model):
     def excludes(self, other: 'CourseSection') -> bool:
         """ True if nobody is a student of both sections of a course: they overlap, and both are
         indefinite, or none is. So a student of an indefinite section may take the one of a term
-        too, but not two of the same kind at once. A section excludes itself """
-        return self.is_indefinite() == other.is_indefinite() and self.overlaps(other)
+        too, but not two of the same kind at once. A section that was closed early excludes only
+        itself, though both share the days before that """
+        return self == other or (self.is_indefinite() == other.is_indefinite()
+            and self.overlaps(other) and not self.closed_early() and not other.closed_early())
 
     def place(self) -> str:
         """ Return the units of the section, its institution, and its campus, e.g. 'ECCI, EIE, UCR,
@@ -288,9 +297,13 @@ def current_section(sections: list) -> CourseSection | None:
     """ Return the current section of the given ones of a course, where a user is enrolled: the
     last one that started, also after its end date, since its students may still solve the final
     exercises until the next one starts, or else the first one that will start, or None without
-    sections. Who takes an indefinite section and another one has two (courses/student_sections.py)
-    """
+    sections. A section that was closed early (#97) does not hide the one where its students went
+    on, of the same kind, which lasts longer, though it did not start later. Who takes an
+    indefinite section and another one has two (courses/student_sections.py) """
     started = [section for section in sections if section.has_started()]
+    started = [section for section in started if not (section.closed_early()
+        and any(other.is_indefinite() == section.is_indefinite() and other.outlasts(section)
+            for other in started))]
     if started:
         return max(started, key=lambda section: (section.start_date or datetime.date.min,
             section.id))
@@ -365,7 +378,9 @@ def repo_commits(repo_id: int) -> list:
 class Enrollment(db.Model):
     """ A student enrolled in a section, kept after the section ends. A user may be enrolled in
     several sections of a course, one after the other, or in an indefinite one and another one at
-    once (find_overlap()) """
+    once (find_overlap()). The row of who withdrew from the section stays, only for its professor,
+    who sees when: they are not a student of it, so every query of the students of a section asks
+    for is_active() """
     __tablename__ = 'enrollments'
     __table_args__ = (db.UniqueConstraint('user_id', 'section_id'),)
     id = db.Column(db.Integer, primary_key=True)
@@ -387,14 +402,35 @@ class Enrollment(db.Model):
     # When the student last chose to see this section instead of the other one of the course that
     # they take at once (courses/student_sections.py), or None if they never did
     entered_at = db.Column(db.DateTime(timezone=True))
+    # Whether the student enrolled by themselves, and then they may withdraw too. Only the professor
+    # withdraws the ones that the professor added, since the institution enrolled them
+    self_enrolled = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
+    # When the student withdrew, or None while they are enrolled, and whether they did it by
+    # themselves, instead of the professor
+    withdrawn_at = db.Column(db.DateTime(timezone=True))
+    self_withdrawn = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
     section = db.relationship(CourseSection)
+
+    @staticmethod
+    def is_active():
+        """ Return the SQL condition of the students of the sections, without the ones who
+        withdrew """
+        return Enrollment.withdrawn_at.is_(None)
+
+    @staticmethod
+    def find(section: CourseSection, user_id: int) -> 'Enrollment | None':
+        """ Return the enrollment of the user in the section, or None if they are not a student of
+        it, or withdrew """
+        return db.session.scalar(db.select(Enrollment).where(Enrollment.is_active())
+            .filter_by(section_id=section.id, user_id=user_id))
 
     @staticmethod
     def of_user(user_id: int, course_id: int = None) -> list:
         """ Return the enrollments of the user with their sections, also the ones that ended, of
         every course or only of the one of the given id, in the order of the sections """
         query = (db.select(Enrollment).join(Enrollment.section).join(CourseSection.course)
-            .options(contains_eager(Enrollment.section)).where(Enrollment.user_id == user_id))
+            .options(contains_eager(Enrollment.section))
+            .where(Enrollment.user_id == user_id, Enrollment.is_active()))
         if course_id is not None:
             query = query.where(CourseSection.course_id == course_id)
         return db.session.scalars(query.order_by(*CourseSection.order())).all()
@@ -408,8 +444,7 @@ class Enrollment(db.Model):
     def exists(section: CourseSection, user_id: int) -> bool:
         """ True if the user is enrolled in the section, also if they take its course again in
         another one now """
-        return db.session.scalar(db.select(Enrollment.id)
-            .filter_by(section_id=section.id, user_id=user_id)) is not None
+        return Enrollment.find(section, user_id) is not None
 
     @staticmethod
     def find_overlap(section: CourseSection, user_id: int) -> CourseSection | None:
@@ -421,20 +456,39 @@ class Enrollment(db.Model):
         return section if section in overlapping else next(iter(overlapping), None)
 
     @staticmethod
-    def add(section: CourseSection, user_id: int, enrollment_type: str = '',
-            student_code: str = '') -> bool:
-        """ Enroll the user in the section, and commit the changes of the session. Return False,
-        after a rollback, if they may not (find_overlap()), also because of another request
-        meanwhile, e.g. a double click: the requests that enroll the same user wait for each other,
-        since the database does not check the periods of the sections """
+    def add(section: CourseSection, user_id: int, **fields) -> bool:
+        """ Enroll the user in the section, with the given fields of the enrollment
+        (self_enrolled, and the ones of the list of the professor), also again after they withdrew,
+        and commit the changes of the session. Return False, after a rollback, if they may not
+        (find_overlap()), also because of another request meanwhile, e.g. a double click: the
+        requests that enroll the same user wait for each other, since the database does not check
+        the periods of the sections, or because somebody deleted the section """
         db.session.execute(db.select(User.id).filter_by(id=user_id)
             .with_for_update(key_share=True))
         if Enrollment.find_overlap(section, user_id):
             db.session.rollback()
             return False
-        db.session.add(Enrollment(user_id=user_id, section_id=section.id,
-            enrollment_type=enrollment_type, student_code=student_code))
+        withdrawn = db.session.scalar(db.select(Enrollment)
+            .filter_by(section_id=section.id, user_id=user_id))
+        if withdrawn is None:
+            db.session.add(Enrollment(user_id=user_id, section_id=section.id, **fields))
+        else:
+            withdrawn.enroll_again(**fields)
         return commit_unique()
+
+    def enroll_again(self, self_enrolled: bool = False, **listed):
+        """ Enroll again the student who withdrew. What the list of the professor told of them
+        stays, unless a new one (listed) tells something else """
+        self.self_enrolled, self.enrolled_at = self_enrolled, now()
+        self.withdrawn_at, self.self_withdrawn, self.entered_at = None, False, None
+        for name, value in listed.items():
+            if value:
+                setattr(self, name, value)
+
+    def withdraw(self, by_themselves: bool):
+        """ Withdraw the student from the section, by themselves or by its professor. Their
+        grades, answers, and solutions stay, by the code of the section """
+        self.withdrawn_at, self.self_withdrawn = now(), by_themselves
 
     @staticmethod
     def course_counts(condition) -> dict:
@@ -443,5 +497,5 @@ class Enrollment(db.Model):
         once """
         rows = db.session.execute(db.select(CourseSection.course_id,
             db.func.count(Enrollment.user_id.distinct())).join(Enrollment)
-            .where(condition).group_by(CourseSection.course_id))
+            .where(condition, Enrollment.is_active()).group_by(CourseSection.course_id))
         return dict(rows.all())

@@ -36,6 +36,10 @@ Monospace:
      paints it in several layers; in the dark one, sunken, darker than the cards, where the fields
      are lighter */
   --readonly-bg: light-dark(color-mix(in srgb, Canvas, var(--neutral-bg) 4%), rgb(20 21 24));
+
+  /* Background of the rows of the students who withdrew from a section. --muted-text keeps a
+     contrast above 4.5:1 on it */
+  --withdrawn-bg: light-dark(rgb(232 232 232), rgb(52 54 58));
   --button-shadow: light-dark(#dadada, black);
 
   /* Shades over the background of buttons under the pointer and pressed (form.css). They darken

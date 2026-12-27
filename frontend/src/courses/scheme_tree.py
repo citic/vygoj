@@ -193,16 +193,18 @@ def lost_grades(graph: SchemeGraph, roots: dict) -> list:
             if component.id in ids and component.id not in kept]
     return lost
 
-def remove_unused(section: CourseSection) -> None:
-    """ Delete the schemes without name of the section that neither a section nor a component
-    uses anymore, which a change left: their tasks have no grades. A deleted scheme may leave its
-    nested ones unused, so it repeats for each level """
+def remove_unused(course_id: int, owner_id: int | None) -> None:
+    """ Delete the schemes without name of the section of the given id, in the course of the given
+    id, that neither a section nor a component uses anymore, which a change left: their tasks have
+    no grades. Without owner, the ones that deleted sections left (#97). A deleted scheme may leave
+    its nested ones unused, so it repeats for each level """
     used_by_sections = db.select(CourseSection.assessment_scheme_id)
     used_by_components = db.select(AssessmentComponent.breakdown_id).where(
         AssessmentComponent.breakdown_id.is_not(None))
     for _ in range(MAX_DEPTH + 1):
         unused = db.session.scalars(db.select(AssessmentScheme).where(
-            AssessmentScheme.owner_section_id == section.id, AssessmentScheme.name.is_(None),
+            AssessmentScheme.course_id == course_id,
+            AssessmentScheme.owner_section_id == owner_id, AssessmentScheme.name.is_(None),
             AssessmentScheme.id.not_in(used_by_sections),
             AssessmentScheme.id.not_in(used_by_components))).all()
         if not unused:

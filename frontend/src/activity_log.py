@@ -76,10 +76,11 @@ EVENTS = ('visit', 'login', 'login_failed', 'login_blocked', 'logout', 'session_
     'resume_edit', 'resume_link', 'user_create', 'user_admin', 'run_new', 'run_repeated',
     'run_rejected', 'run_failed', 'save', 'save_rejected', 'log_download', 'sso_provider',
     'user_update', 'user_suspend', 'user_activate', 'user_delete', 'academic_unit', 'repo_job',
-    'repo_origin', 'professor_repo', 'section_create', 'section_edit', 'section_assistant',
+    'repo_origin', 'professor_repo', 'section_create', 'section_edit', 'section_delete',
+    'section_assistant',
     'section_student', 'section_deadline', 'student_deadline', 'assessment_apply',
-    'section_update', 'course_enroll', 'course_enroll_failed', 'answer', 'answer_rejected', 'info',
-    'concept_assess', 'concept_lookup', 'task_grade', 'start', 'stop')
+    'section_update', 'course_enroll', 'course_enroll_failed', 'course_withdraw', 'answer',
+    'answer_rejected', 'info', 'concept_assess', 'concept_lookup', 'task_grade', 'start', 'stop')
 
 # Letters of the roles of users in the role column, from the lowest to the highest as users.ROLES,
 # which checks that both have the same roles. users.py imports this module, so it cannot be the

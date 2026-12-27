@@ -291,7 +291,7 @@
     column, and results the ids of the elements that show the rows, which site.js replaces with the
     ones of the page of the search while the user types (aria-controls) #}
 {%- macro list_search(table, hint, results) %}
-          <form class="list_search" method="get" action="{{ url_for(table.endpoint) }}" role="search" aria-controls="{{ results }}">
+          <form class="list_search" method="get" action="{{ table.base_url() }}" role="search" aria-controls="{{ results }}">
             <label class="size">{{ _('Show') }}
               <input type="number" name="size" value="{{ table.size }}" min="1" max="{{ table.max_size }}">
               {{ _('records') }}</label>

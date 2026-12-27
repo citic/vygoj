@@ -26,6 +26,7 @@ from courses.material_points import grade_level
 from courses.section_calendar import check_config as check_calendar_config
 from courses.roster_controller import RosterController
 from courses.section_controller import SectionController
+from courses.section_removal import SectionRemovalController
 from courses.section_invitation import accept_invitations
 from courses.section_student import SectionStudentController
 from courses.student_review import ReviewController
@@ -51,6 +52,7 @@ from units.calendar_controller import CalendarController
 from units.head_search import HeadController
 from units.import_controller import ImportController
 from units.unit_controller import UnitController
+from units.unit_sections import UnitSectionController
 from units.unit_logo import logo_src, logo_unit, send_logo
 from units.unit_search import UnitSearchController
 from user_sessions import SessionController, activity_interval
@@ -365,6 +367,22 @@ def update_section(section_id):
     """ The professor of a section makes it show the last version of its course """
     return SectionController.update(section_id)
 
+@app.route('/section/<int:section_id>/delete')
+def get_section_removal(section_id):
+    """ The professor of a section, or who manages the units that offer it, asks to delete it """
+    require_login()
+    return SectionRemovalController.show(section_id)
+
+@app.route('/section/<int:section_id>/delete', methods=['POST'])
+def delete_section(section_id):
+    """ The professor of a section, or who manages the units that offer it, deletes it """
+    return SectionRemovalController.delete(section_id)
+
+@app.route('/section/<int:section_id>/archive', methods=['POST'])
+def archive_section(section_id):
+    """ The professor of a section, or who manages the units that offer it, archives it """
+    return SectionRemovalController.archive(section_id)
+
 @app.route('/section/<int:section_id>/assistant', methods=['POST'])
 def add_section_assistant(section_id):
     """ The professor of a section adds an assistant to it """
@@ -400,6 +418,11 @@ def save_section_deadline(section_id):
 def enroll_section(section_id):
     """ The logged user enrolls in an open section """
     return SectionController.enroll(section_id)
+
+@app.route('/section/<int:section_id>/leave', methods=['POST'])
+def leave_section(section_id):
+    """ The logged user withdraws from a section where they enrolled by themselves """
+    return SectionChoiceController.leave(section_id)
 
 @app.route('/section/<int:section_id>/enter', methods=['POST'])
 def enter_section(section_id):
@@ -759,6 +782,13 @@ def add_unit(unit_id):
     """ Administrator, or the head of the given unit or of one that contains it, asked for the form
     of a new unit inside it, or sent it """
     return UnitController.add_unit(unit_id)
+
+@app.route('/admin/units/<int:unit_id>/sections')
+def get_unit_sections(unit_id):
+    """ Administrator, or the head of the given unit or of one that contains it, asked for the
+    sections that it offers """
+    log_visit()
+    return UnitSectionController.show(unit_id)
 
 @app.route('/admin/units/<int:unit_id>/delete', methods=['POST'])
 def delete_unit(unit_id):

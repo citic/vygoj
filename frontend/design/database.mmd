@@ -221,6 +221,9 @@ erDiagram
         string enrollment_type "of the list of the professor, or empty"
         datetime enrolled_at
         datetime entered_at "last time chosen of two sections at once, or null"
+        bool self_enrolled "by themselves, so they may withdraw"
+        datetime withdrawn_at "null while enrolled"
+        bool self_withdrawn "by themselves, not by the professor"
     }
     section_invitations {
         int id PK

@@ -298,6 +298,26 @@ msgstr[0] "hace %(num)d día"
 msgstr[1] "hace %(num)d días"
 
 #, python-format
+msgid ""
+"%(num)d enrolled student, who has done nothing here, will not see the "
+"course anymore."
+msgid_plural ""
+"%(num)d enrolled students, who have done nothing here, will not see the "
+"course anymore."
+msgstr[0] ""
+"%(num)d estudiante matriculado, que no ha hecho nada aquí, dejará de ver "
+"el curso."
+msgstr[1] ""
+"%(num)d estudiantes matriculados, que no han hecho nada aquí, dejarán de "
+"ver el curso."
+
+#, python-format
+msgid "%(num)d pending invitation will be lost."
+msgid_plural "%(num)d pending invitations will be lost."
+msgstr[0] "Se perderá %(num)d invitación pendiente."
+msgstr[1] "Se perderán %(num)d invitaciones pendientes."
+
+#, python-format
 msgid "%(num)d report"
 msgid_plural "%(num)d reports"
 msgstr[0] "%(num)d reporte"
@@ -314,6 +334,20 @@ msgid "%(num)d student"
 msgid_plural "%(num)d students"
 msgstr[0] "%(num)d estudiante"
 msgstr[1] "%(num)d estudiantes"
+
+#, python-format
+msgid ""
+"%(num)d student has work in this section, so it cannot be deleted. If you"
+" really need to delete it, talk to the administrator."
+msgid_plural ""
+"%(num)d students have work in this section, so it cannot be deleted. If "
+"you really need to delete it, talk to the administrator."
+msgstr[0] ""
+"%(num)d estudiante tiene trabajo en este grupo, por lo que no se puede "
+"eliminar. Si de verdad necesita eliminarlo, hable con el administrador."
+msgstr[1] ""
+"%(num)d estudiantes tienen trabajo en este grupo, por lo que no se puede "
+"eliminar. Si de verdad necesita eliminarlo, hable con el administrador."
 
 #, python-format
 msgid "%(num)d unit imported."
@@ -854,6 +888,9 @@ msgstr "Aplica el concepto para resolver un problema"
 msgid "Apply"
 msgstr "Aplicar"
 
+msgid "Archive"
+msgstr "Archivar"
+
 msgid "Archive date"
 msgstr "Fecha de archivado"
 
@@ -1382,6 +1419,21 @@ msgstr "Eliminar cuenta"
 msgid "Delete my selected test case. The next run saves it"
 msgstr "Borrar mi caso de prueba seleccionado. La próxima ejecución lo guarda"
 
+msgid "Delete or archive"
+msgstr "Eliminar o archivar"
+
+#, python-format
+msgid "Delete or archive section %(number)s"
+msgstr "Eliminar o archivar el grupo %(number)s"
+
+#, python-format
+msgid "Delete or archive section %(number)s of %(name)s"
+msgstr "Eliminar o archivar el grupo %(number)s de %(name)s"
+
+#, python-format
+msgid "Delete section %(number)s of %(name)s"
+msgstr "Eliminar el grupo %(number)s de %(name)s"
+
 #, python-format
 msgid ""
 "Delete the provider %(provider)s? Its users will not be able to log in "
@@ -1637,6 +1689,9 @@ msgstr "Matricularse en el grupo %(number)s"
 
 msgid "Enrolled"
 msgstr "Matriculado"
+
+msgid "Enrolled students"
+msgstr "Estudiantes matriculados"
 
 msgid "Enrollment"
 msgstr "Inscripción"
@@ -1906,6 +1961,17 @@ msgstr "Cómo evaluar: %(criterion)s"
 
 msgid "I trust this computer (it is my personal device)"
 msgstr "Confío en esta computadora (es mi dispositivo personal)"
+
+msgid ""
+"If you archive the section, its students can only read it from today on: "
+"they keep their grades and solutions, but they cannot solve anything "
+"else, and nobody else enrolls. Its professor can open it again by "
+"changing its archive date."
+msgstr ""
+"Si archiva el grupo, a partir de hoy sus estudiantes solo podrán leerlo: "
+"conservan sus calificaciones y soluciones, pero no podrán resolver nada "
+"más, y nadie más se podrá matricular. Su docente puede volver a abrirlo "
+"si cambia la fecha de archivado."
 
 msgid "Import"
 msgstr "Importar"
@@ -2498,6 +2564,13 @@ msgstr ""
 msgid "No user matches the search."
 msgstr "Ningún usuario coincide con la búsqueda."
 
+msgid ""
+"Nobody has worked in this section, so it can be deleted. This cannot be "
+"undone."
+msgstr ""
+"Nadie ha trabajado en este grupo, así que se puede eliminar. Esta acción "
+"no se puede deshacer."
+
 msgid "Nobody sees your résumé in your page: choose with whom you share it"
 msgstr "Nadie ve su currículo en su página: elija con quién compartirlo"
 
@@ -2935,6 +3008,9 @@ msgstr "Enunciado del problema"
 msgid "Problems and pages of the course that cover each concept"
 msgstr "Problemas y páginas del curso que cubren cada concepto"
 
+msgid "Problems and pages with a grade"
+msgstr "Problemas y páginas con calificación"
+
 msgid "Problems of the configuration of this problem"
 msgstr "Problemas de la configuración de este problema"
 
@@ -3371,12 +3447,34 @@ msgid "Section %(number)s of %(name)s already shows the last version."
 msgstr "El grupo %(number)s de %(name)s ya muestra la última versión."
 
 #, python-format
+msgid "Section %(number)s of %(name)s archived: its students can only read it."
+msgstr ""
+"Grupo %(number)s de %(name)s archivado: sus estudiantes solo pueden "
+"leerlo."
+
+#, python-format
+msgid "Section %(number)s of %(name)s deleted."
+msgstr "Grupo %(number)s de %(name)s eliminado."
+
+#, python-format
 msgid "Section %(number)s of %(name)s saved."
 msgstr "Grupo %(number)s de %(name)s guardado."
 
 #, python-format
 msgid "Section %(number)s of %(name)s updated."
 msgstr "Grupo %(number)s de %(name)s actualizado."
+
+#, python-format
+msgid "Section %(number)s of %(name)s was already archived."
+msgstr "El grupo %(number)s de %(name)s ya estaba archivado."
+
+#, python-format
+msgid ""
+"Section %(number)s of %(name)s was not deleted, because its students have"
+" work in it. Archive it instead."
+msgstr ""
+"El grupo %(number)s de %(name)s no se eliminó, porque sus estudiantes "
+"tienen trabajo en él. Mejor archívelo."
 
 msgid "Section number"
 msgstr "Número de grupo"
@@ -3393,6 +3491,14 @@ msgstr "Grupos"
 #, python-format
 msgid "Sections of %(name)s"
 msgstr "Grupos de %(name)s"
+
+#, python-format
+msgid "Sections of %(unit)s"
+msgstr "Grupos de %(unit)s"
+
+#, python-format
+msgid "See the sections of %(unit)s"
+msgstr "Ver los grupos de %(unit)s"
 
 msgid "Self-enrollment"
 msgstr "Autoinscripción"
@@ -3673,6 +3779,9 @@ msgstr ""
 "cambia estas fechas del contenido de %(name)s, también las del contenido "
 "que está dentro de cada uno y no define las suyas. Las fechas límite que "
 "usted definió a mano no cambian."
+
+msgid "Students with work"
+msgstr "Estudiantes con trabajo"
 
 msgid "Submissions"
 msgstr "Envíos"
@@ -5017,6 +5126,15 @@ msgstr ""
 "recinto y número no se pueden cambiar: forman su código, que da nombre a "
 "las carpetas de sus soluciones."
 
+msgid "The section is already archived"
+msgstr "El grupo ya está archivado"
+
+#, python-format
+msgid "The section is archived since %(date)s: its students can only read it."
+msgstr ""
+"El grupo está archivado desde el %(date)s: sus estudiantes solo pueden "
+"leerlo."
+
 #, python-format
 msgid ""
 "The section is archived since %(date)s: its students can read the course "
@@ -5089,6 +5207,9 @@ msgstr ""
 
 msgid "The student has no assessments of this concept in other courses."
 msgstr "El estudiante no tiene evaluaciones de este concepto en otros cursos."
+
+msgid "The students have work in the section: talk to the administrator"
+msgstr "Los estudiantes tienen trabajo en el grupo: hable con el administrador"
 
 msgid "The students of the sections do not see this problem"
 msgstr "Los estudiantes de los grupos no ven este problema"
@@ -5816,8 +5937,34 @@ msgstr ""
 "grupo."
 
 #, python-format
+msgid "Withdraw from section %(number)s of %(name)s"
+msgstr "Retirarse del grupo %(number)s de %(name)s"
+
+#, python-format
+msgid ""
+"Withdraw from section %(number)s of %(name)s? You will not see the course"
+" anymore, and it leaves your résumé. Your solutions stay in your student "
+"repository, and you get your grades back if you enroll in the section "
+"again."
+msgstr ""
+"¿Retirarse del grupo %(number)s de %(name)s? Dejará de ver el curso, y "
+"este saldrá de su currículo. Sus soluciones se conservan en su "
+"repositorio de estudiante, y recuperará sus calificaciones si vuelve a "
+"matricularse en el grupo."
+
+msgid "Withdraw from the course"
+msgstr "Retirarse del curso"
+
+#, python-format
 msgid "Withdraw the invitation of %(email)s?"
 msgstr "¿Retirar la invitación de %(email)s?"
+
+msgid "Withdrawn"
+msgstr "Retirado"
+
+#, python-format
+msgid "Withdrawn (%(num)d)"
+msgstr "Retirados (%(num)d)"
 
 msgid "Word wrap"
 msgstr "Ajuste de línea"
@@ -6037,6 +6184,10 @@ msgstr[1] ""
 msgid "You see section %(number)s: its version of the course and its dates."
 msgstr "Usted ve el grupo %(number)s: su versión del curso y sus fechas."
 
+#, python-format
+msgid "You withdrew from %(name)s, section %(number)s."
+msgstr "Se retiró de %(name)s, grupo %(number)s."
+
 msgid "Your account is suspended. Ask the administrator."
 msgstr "Su cuenta está suspendida. Consulte al administrador."
 
@@ -6076,6 +6227,9 @@ msgstr "Su ejecución anterior aún no ha terminado. Espere su resultado."
 #, python-format
 msgid "Your professor enrolled you in %(name)s, section %(number)s."
 msgstr "Su docente le matriculó en %(name)s, grupo %(number)s."
+
+msgid "Your professor enrolled you: ask them to withdraw you"
+msgstr "Su docente le matriculó: pídale que le retire"
 
 #, python-format
 msgid ""
@@ -6333,6 +6487,14 @@ msgstr ""
 "un objeto con los archivos de cada lenguaje, un objeto de nombres y "
 "códigos, nombrados como los archivos de sus soluciones"
 
+#, python-format
+msgid "by the professor, on %(date)s"
+msgstr "por el docente, el %(date)s"
+
+#, python-format
+msgid "by themselves, on %(date)s"
+msgstr "por su cuenta, el %(date)s"
+
 msgid "concept"
 msgstr "concepto"
 
@@ -6357,6 +6519,9 @@ msgstr "p. ej. Bueno"
 
 msgid "e.g. Quizzes"
 msgstr "p. ej. Quices"
+
+msgid "e.g. course:CI0112"
+msgstr "p. ej. curso:CI0112"
 
 msgid ""
 "e.g. https://sso.ucr.ac.cr/realms/UCR or its /.well-known/openid-"
@@ -6648,6 +6813,9 @@ msgstr "cambió su carné"
 
 msgid "their type of enrollment changed"
 msgstr "cambió su tipo de matrícula"
+
+msgid "they had enrolled by themselves, and now only you withdraw them"
+msgstr "se había matriculado por su cuenta, y ahora solo usted puede retirarle"
 
 msgid "this device"
 msgstr "este dispositivo"

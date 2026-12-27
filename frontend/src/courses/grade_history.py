@@ -158,11 +158,17 @@ def event_grades(event: dict) -> list:
 def rebuild(events) -> int:
     """ Replace the history of the grades with the one of the events of the activity log
     (activity_log.read_events()), and return the number of rows. The deleted users are left out,
-    also the ones whose username was given to another user later, and the deleted components """
+    also the ones whose username was given to another user later, the deleted components, and the
+    grades of a section before its deletion, whose code another one may have later """
     users = {}
     for event in events:
         if event['event'] == 'user_delete':
             users.pop((event.get('data') or {}).get('username'), None)
+            continue
+        if event['event'] == 'section_delete':
+            place = (event['course'], event['section_code'])
+            users = { user: { item: grade for item, grade in grades.items()
+                if item[:2] != place } for user, grades in users.items() }
             continue
         found, moment = event_grades(event), event_moment(event)
         if not found or not moment:

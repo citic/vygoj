@@ -5,9 +5,11 @@ its version of the course, its dates, and their grades and solutions in it. Unti
 see the one of the term, or the indefinite one once the other is archived (#96). See "Two sections
 at once" in design/readme.adoc """
 import flask
+from flask_babel import gettext
 
+from activity_log import log_event
 from db import db
-from courses.course_section import CourseSection, Enrollment, current_section
+from courses.course_section import CourseSection, Enrollment, current_section, section_code
 from courses.repo_course import now
 from courses.section_calendar import time_zone
 from users import User
@@ -80,7 +82,8 @@ class StudentSections:
         return True
 
 class SectionChoiceController:
-    """ The buttons of a student that choose one of the two sections that they take at once """
+    """ The buttons of a student that choose one of the two sections that they take at once, and
+    that withdraw them from a section """
 
     @staticmethod
     def enter(section_id: int):
@@ -93,6 +96,30 @@ class SectionChoiceController:
         if not student or not student.enter(section):
             flask.abort(404)
         return flask.redirect(flask.url_for('get_course', name=section.course.name))
+
+    @staticmethod
+    def leave(section_id: int):
+        """ The logged user withdraws from a section where they enrolled by themselves, whenever
+        they want (#97). The ones that the professor enrolled ask them, since the professor
+        reflects the enrollment of the institution """
+        user_id = User.logged_id()
+        if not user_id:
+            flask.abort(401)
+        section = CourseSection.find(section_id)
+        enrollment = section and Enrollment.find(section, user_id)
+        # The same answer for the sections that do not exist, so nobody finds out which ones do
+        if not enrollment:
+            flask.abort(404)
+        if not enrollment.self_enrolled:
+            flask.abort(403)
+        enrollment.withdraw(by_themselves=True)
+        db.session.commit()
+        name = section.course.name
+        log_event('course_withdraw', { 'section_id': section.id }, course=name,
+            section_code=section_code(section))
+        flask.flash(gettext('You withdrew from %(name)s, section %(number)s.', name=name,
+            number=section.padded_number()), 'success')
+        return flask.redirect(flask.url_for('get_index', _anchor='enrolled_courses'))
 
 def sections_at_once(sections: list) -> list:
     """ Return the sections that a user takes now, of the given ones of a course where they are

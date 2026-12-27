@@ -162,9 +162,20 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     share a day, `excludes()`, the ones that nobody takes at once, both indefinite or none
     (`Enrollment.find_overlap()`, checked by `Enrollment.add()`), and `current_section()`, the last
     one that started. Ask `Enrollment.exists()` whether a user is a student of a section, never
-    `StudentSections`, which leaves out the ones that they took before.
+    `StudentSections`, which leaves out the ones that they took before. The rows of the students who
+    withdrew stay (`withdrawn_at`, #97): every query of the students of a section needs
+    `Enrollment.is_active()` (see "Students who withdraw" in `design/readme.adoc`).
   - `section_period.py`: `SectionPeriod`, the part of `CourseSection` about its dates: whether it
-    started, ended, or is archived (`is_archived()`, #96), and `overlaps()`.
+    started, ended (`last_day()`, its end date or the day before its archive date), is archived
+    (`is_archived()`, #96), or was archived before its end (`closed_early()`, #97), and
+    `overlaps()`.
+  - `section_removal.py`: `SectionRemovalController`, the page that deletes a section without work
+    of its students, or archives it (`/section/<id>/delete`, `/section/<id>/archive`, #97), for its
+    professor, administrators, and who heads a unit that offers it (`find_section()`), who never see
+    who the students are. `section_work.py`: `own_workers()`, who has work that is only in the
+    section, `SectionWork`, what the page shows, and `delete_work()`, the rows kept by its code: a
+    new table with rows by section code goes there too (see "Closing a section" in
+    `design/readme.adoc`).
   - `section_unit.py`: `OfferedByUnits`, the part of `CourseSection` about who offers it: its
     institution (`institution_id`), whose calendar gives the weeks without lessons, and the
     academic units of it that offer the section, in order, the main one first (`unit_ids`, rows of
@@ -178,7 +189,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     that they see (`shown`), which they choose with `enter()` (`POST /section/<id>/enter`,
     `entered_at` of `enrollments`), and the next one. `CourseController.course_view()` takes the
     section of a student from it: never find it in another way (see "Two sections at once" in
-    `design/readme.adoc`).
+    `design/readme.adoc`). `SectionChoiceController` also withdraws the students who enrolled by
+    themselves (`leave()`, `POST /section/<id>/leave`, the `course_withdraw` event).
   - `other_version.py`: `OtherVersion`, the version of a problem or page in the other section of a
     student who takes two at once, where what they solve also counts, or the `obstacle` why it does
     not (its dates there, a missing material or draft, which read the same...).
@@ -210,7 +222,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `lost_grades()`, the components with grades that a change would take out of the tree of a
     section, `sections_using()`, `available_schemes()`, the schemes with a name of the courses of
     a professor, `name_taken()`, and `remove_unused()`, which deletes the schemes without name of
-    a section that a change left unused.
+    a section that a change left unused, or the ones that a deleted section left without owner.
   - `rubric.py`: the scales of levels and the rubrics that grade the tasks of components of
     tasks, a scale as a rubric of one criterion (`Scale.score()`), a rubric by criteria (#229):
     `Rubric` (`rubrics` table) and its `RubricCriterion` rows (`rubric_criteria`: name,
@@ -288,8 +300,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     them.
   - `section_roster.py`: the Students tab of the page of a section
     (`templates/section_students.html`): `SectionRoster`, its students, with their last activity
-    in the section (`daily_activity.py`), and pending invitations,
-    `RosterChange`, which enrolls the students of a list who have an account and invites the others,
+    in the section (`daily_activity.py`), and pending invitations (`rows`), also with the ones who
+    withdrew (`table_rows`), `RosterChange`, which enrolls the students of a list who have an account and invites the others,
     and `has_student_work()`, whether the code of the section is locked. `roster_controller.py`
     (`RosterController`) adds, only with manual enrollment, and withdraws them (the
     `section_student` event), see "Students of a section" in `design/readme.adoc`. The student code
@@ -743,6 +755,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`static/js/admin/head-search.js`, see "Search of the heads" in `design/readme.adoc`). Who is
     not an administrator finds only professors and staff by their names, and the others by their
     whole email: keep it so.
+  - `unit_sections.py`: `UnitSectionController`, the sections that a unit offers
+    (`/admin/units/<id>/sections`, `templates/unit_sections.html`), for administrators and heads, who
+    delete or archive them (`courses/section_removal.py`): never show them who the students are.
   - `unit_search.py`: `UnitSearchController`, the units of an institution that the form of a section
     finds while its professor writes (`static/js/section/section-units.js`), only for professors
     (see "Search of the units of a section" in `design/readme.adoc`).
@@ -837,7 +852,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   (`column:value`), sorted (with pinned columns as the first sort keys), and split in pages in the
   server with the parameters of the URL (`q`, `sort`, `pin`, `page`, `size`), and `Column`, each
   searched or sorted column. Templates show it with the macros `list_search`, `column_header`, and
-  `list_pages` of `macros.html`. The users page of administrators uses it (`USER_COLUMNS`).
+  `list_pages` of `macros.html`. The users page of administrators (`USER_COLUMNS`) and the sections
+  of a unit (`SECTION_COLUMNS`) use it.
 - `src/runs.py`: `Run` model (`runs` table) that limits the code runs of each user: one at a
   time, 5 seconds between them (`MIN_RUN_INTERVAL`), 120 per hour (`MAX_RUNS_PER_HOUR`), and the
   same submission answered with the stored result of the last run in the same section; and the
@@ -869,7 +885,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   (`count_event()`, which `main.py` registers with `add_listener()` of `activity_log.py`), and
   `rebuild()`, which makes it again from the log (`make activity`). A new event that is activity of
   the users needs its column in `COUNTERS`. Read it with the methods of the class, which count the
-  work shared by two sections once. `LastActivity` tells how long ago a user was active.
+  work shared by two sections once, and tell who has work that is only in a section
+  (`own_workers()`). `LastActivity` tells how long ago a user was active.
 - `src/db.py`: SQLAlchemy instance (PostgreSQL, URI in `SQLALCHEMY_DATABASE_URI` of
   `config/config.py`), with the `NAMING_CONVENTION` of the constraints and indexes that the models
   do not name (the names PostgreSQL gives them), and `is_id()`, which the `find()` of the models

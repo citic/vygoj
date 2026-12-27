@@ -20,9 +20,19 @@ class SectionPeriod:
         """ True if the start date of the section, if any, has come, so users may enroll """
         return self.start_date is None or self.start_date <= today()
 
+    def last_day(self) -> datetime.date | None:
+        """ Return the last day of the lessons of the section: its end date, or the day before its
+        archive date if it is archived sooner, e.g. because its professor left it (#97), or None if
+        it never ends """
+        if self.archive_date is None:
+            return self.end_date
+        last_open = self.archive_date - datetime.timedelta(days=1)
+        return last_open if self.end_date is None else min(self.end_date, last_open)
+
     def has_ended(self) -> bool:
         """ True if the last day of the lessons of the section, if any, has passed """
-        return self.end_date is not None and self.end_date < today()
+        last_day = self.last_day()
+        return last_day is not None and last_day < today()
 
     def is_archived(self, moment: datetime.datetime = None) -> bool:
         """ True if the archive date of the section, if any, has come at the given moment (this one
@@ -30,11 +40,20 @@ class SectionPeriod:
         date = local_date(moment) if moment else today()
         return self.archive_date is not None and self.archive_date <= date
 
+    def closed_early(self) -> bool:
+        """ True if the section is archived since before the end of its lessons, or without one, so
+        its students go on in another section of the same dates (#97) """
+        return self.is_archived() and self.last_day() != self.end_date
+
     def overlaps(self, other: 'SectionPeriod') -> bool:
         """ True if the periods of both sections share a day. A period goes from the start date to
-        the end date, the end of the lessons, not to the archive date, which is often months later,
+        the end of the lessons (last_day()), not to the archive date, which is often months later,
         when the students who repeat the course are in their new section. A section without a start
-        date started always, and one without an end date never ends. A section overlaps with
-        itself """
-        return all(first.start_date is None or last.end_date is None
-            or first.start_date <= last.end_date for first, last in ((self, other), (other, self)))
+        date started always, and one that is neither ended nor archived some day never ends """
+        return all(first.start_date is None or last_day is None or first.start_date <= last_day
+            for first, last_day in ((self, other.last_day()), (other, self.last_day())))
+
+    def outlasts(self, other: 'SectionPeriod') -> bool:
+        """ True if the lessons of the section end after the ones of the other one """
+        last_day, other_day = self.last_day(), other.last_day()
+        return other_day is not None and (last_day is None or last_day > other_day)

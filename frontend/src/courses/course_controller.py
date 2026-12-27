@@ -477,15 +477,17 @@ def section_grade(section: CourseSection) -> dict | None:
 def enrolled_entries(user_id: int) -> list:
     """ Return the cards of the courses where the user is enrolled, as section_entries(), each
     one with the version of the section that the course page shows them (shown_section), the two
-    that they take at once with their grade in each one (sections, only when they are two), and the
-    next one (next_section), where they take the course again once it starts, or None """
+    that they take at once with their grade in each one (sections, only when they are two), whether
+    they enrolled by themselves in each one, so they may withdraw (self_enrolled), and the next one
+    (next_section), where they take the course again once it starts, or None """
     courses = { student.shown.course_id: student for student in StudentSections.of_user(user_id) }
     entries = CourseController.section_entries([student.shown for student in courses.values()])
     for entry in entries:
         student = courses[entry['repo_course'].id]
         entry['shown_section'] = student.shown
-        entry['sections'] = [{ 'section': section,
-            'grade': section_grade(section) } for section in student.at_once
-            ] if student.other() else []
+        entry['self_enrolled'] = student.enrollments[student.shown.id].self_enrolled
+        entry['sections'] = [{ 'section': section, 'grade': section_grade(section),
+            'self_enrolled': student.enrollments[section.id].self_enrolled }
+            for section in student.at_once] if student.other() else []
         entry['next_section'] = student.next_section()
     return entries
