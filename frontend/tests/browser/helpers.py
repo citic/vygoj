@@ -1,5 +1,6 @@
 """ Helpers of the tests of the client in a browser: logging users in, waiting for a state of a
-page, the edges and colors of its elements, and the code of the Monaco editors of the pages """
+page, answering its confirmations, the edges and colors of its elements, and the code of the Monaco
+editors of the pages """
 import json
 import time
 
@@ -26,6 +27,19 @@ def wait_for(page: Page, expression: str):
         if time.monotonic() > deadline:
             raise AssertionError(f'{expression} was not true after {TIMEOUT} seconds')
         page.wait_for_timeout(50)
+
+def answer_confirmations(page: Page) -> list:
+    """ Cancel the first confirmation that the page asks for, and accept the next ones. Return the
+    list where their questions are added """
+    questions = []
+    def answer(dialog):
+        questions.append(dialog.message)
+        if len(questions) == 1:
+            dialog.dismiss()
+        else:
+            dialog.accept()
+    page.on('dialog', answer)
+    return questions
 
 def right_edge(element: Locator) -> int:
     """ Return where the element ends in the width of the page, in pixels """

@@ -763,8 +763,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (see "Search of the units of a section" in `design/readme.adoc`).
   - `unit_controller.py`: `UnitController`, the pages of administrators and heads with the
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
-    one and the form of its calendar (`templates/institution.html`), and the form of a unit
-    (`templates/academic_unit.html`), logged as `academic_unit`.
+    one and the form of its calendar (`templates/institution.html`), and the page of a unit
+    (`templates/academic_unit.html`), with its form, logged as `academic_unit`, and its degrees,
+    the only part for who heads it.
   - `unit_file.py`: `read_units()`, the units of the file that an administrator imports, an outline
     by indentation or a table with the parent of each unit, as `UnitEntry`; `unit_import.py`:
     `UnitImport`, those units compared with the ones of the database, which an import never
@@ -779,6 +780,18 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `calendar_controller.py`: `CalendarController.save()` (`POST /admin/institutions/<id>/calendar`),
     which asks first (`templates/calendar_update.html`) when the calendar changes dates of the
     sections (`calendar_changes()` of `src/courses/calendar_changes.py`).
+- `src/degrees/`: package with the degrees (careers) of the academic units (imported as
+  `degrees.degree`...), see "Degrees" in `design/readme.adoc`. Never call them programs, which are
+  the code that the judge runs.
+  - `degree.py`: `Degree` (`degrees` table: the unit that offers it, its institution, code, level,
+    a key of `DEGREE_LEVELS`, and title) and `StudyPlan` (`study_plans` table: code, title, and the
+    year and term when it starts). `plan_rows()` tells the state of each plan
+    (`PLAN_STATES`) by those starts: never store which one is in force.
+  - `degree_form.py`: `DegreeForm` and `PlanForm`, with the checks of their fields.
+  - `degree_controller.py`: `DegreeController`, the changes of the degrees and their plans, for
+    who may add units to the unit (`UnitAccess.may_add()`), logged as `degree` and
+    `study_plan`. A change answers the table again (`templates/degrees.html`), or the
+    errors of the fields as JSON with status 400.
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge

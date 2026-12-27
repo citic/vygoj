@@ -1,5 +1,6 @@
 @import url('site.css');
 @import url('form.css');
+@import url('tree-table.css');
 
 /* Confirmation of the calendar of an institution (calendar_update.html), with the dates that change
    in its sections, and the buttons to save it or to keep editing it */
@@ -229,6 +230,128 @@
 
   & label.remove {
     margin-top: 0.25rem;
+  }
+}
+
+/* The page of a unit: its form and its degrees in tabs, on a line, as the ones of the
+   preferences */
+.unit_tabs > [role="tabpanel"] {
+  padding-top: 0.5rem;
+  border: none;
+  border-top: 1px solid var(--toolbar-border);
+  border-radius: 0;
+}
+
+/* The degrees of a unit with their study plans, in a tree (tree-table.css). The state of
+   each plan has the color of its data-state */
+.degrees {
+  & .tree_table {
+    margin-top: 0.5rem;
+  }
+
+  & .code {
+    font-variant-numeric: tabular-nums;
+  }
+
+  & :is(.level, .start, .actions) {
+    width: 1%;
+
+    /* Small screens break the lines of these narrow columns between words, not inside them */
+    overflow-wrap: normal;
+  }
+
+  & .plan {
+    & .start {
+      color: var(--muted-text);
+    }
+
+    &[data-state="current"] .state {
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    &[data-state="preparation"] .state {
+      color: var(--label-color);
+    }
+
+    & .since {
+      white-space: nowrap;
+    }
+  }
+
+  & td.actions {
+    text-align: end;
+
+    & > .delete_form {
+      display: inline;
+      margin: 0;
+    }
+  }
+
+  /* The form of a row opens below its buttons, and the one of a new degree below its button */
+  & :is(.actions, .add):has(> .floating_form) {
+    position: relative;
+  }
+
+  & .floating_form {
+    inset-block-start: 100%;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    box-sizing: border-box;
+    width: min(30rem, 100cqw - 1rem);
+    padding: 0.75rem;
+    text-align: start;
+    white-space: normal;
+
+    & p {
+      margin: 0;
+    }
+
+    /* The fields of a row line up, though the name of one of them takes two lines */
+    & .field {
+      display: flex;
+      flex-direction: column;
+      justify-content: end;
+      gap: 0.25rem;
+      min-width: 0;
+
+      /* Fields of the same height, as the ones of the fieldsets (form.css) */
+      & :is(input, select) {
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        height: calc(1lh + 16px);
+        padding: 7px;
+        border: 1px solid var(--card-border);
+        border-radius: 0.375rem;
+        font: inherit;
+      }
+    }
+
+    & .level {
+      grid-column: span 2;
+      width: auto;
+    }
+
+    & :is(.title, .actions) {
+      grid-column: 1 / -1;
+      width: auto;
+    }
+
+    & .actions {
+      display: flex;
+      gap: 0.5rem;
+    }
+  }
+
+  & .add > .floating_form {
+    inset-inline: 0 auto;
+  }
+
+  @container page (width >= 640px) {
+    & :is(.level, .start, td.actions) {
+      white-space: nowrap;
+    }
   }
 }
 

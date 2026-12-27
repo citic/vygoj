@@ -1,9 +1,11 @@
 """ Pages where administrators manage the academic units (units/academic_unit.py), and the heads of
 the units the ones inside theirs (units/unit_access.py): the list of the institutions, the page of
 an institution, with the tree of its units and the form of its calendar, only for administrators
-(units/calendar_controller.py stores it), and the form of a unit, with the user who heads it. A
-change of the heads changes who has the staff role. A unit is deleted with the ones inside it,
-unless one of them offers sections. See "Academic units" in design/readme.adoc """
+(units/calendar_controller.py stores it), and the page of a unit, with its form, which has the
+user who heads it, and the degrees that it offers (degrees/degree_controller.py changes
+them). A change of the heads changes who has the staff role. A unit is deleted with the ones
+inside it, unless one of them offers sections or degrees. See "Academic units" in
+design/readme.adoc """
 
 import collections
 
@@ -16,6 +18,8 @@ from courses.course_section import unit_section_counts
 from courses.section_calendar import next_holy_week
 from db import db
 from forms import choices
+from degrees.degree import units_with_degrees
+from degrees.degree_controller import degree_tab
 from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, log_staff, unit_choices,
     unit_tree, unit_trees, update_staff)
 from units.calendar_form import CalendarForm
@@ -69,11 +73,10 @@ class UnitController:
             # The units that the user heads here, for the note about what they manage
             'headed': [row.unit for row in rows if access.heads(row.unit)],
             'sections': sections,
-            # How many units each one has inside it, which are deleted with it, and the units that
-            # offer sections or contain one that does, which are not deleted
+            # How many units each one has inside it, which are deleted with it, and why some units
+            # are not deleted
             'inside': collections.Counter(unit.id for row in rows for unit in row.unit.path()[:-1]),
-            'offering': { unit.id for row in rows if sections.get(row.unit.id)
-                for unit in row.unit.path() },
+            'obstacles': UnitController.delete_obstacles(rows, sections),
             # The last level takes no units inside it
             'max_level': MAX_LEVELS - 1,
             'calendar_form': calendar_form,
@@ -82,6 +85,23 @@ class UnitController:
             'holy_week': [format_date(day, 'medium') for day in next_holy_week()],
             'breadcrumbs': [UnitController.institutions_link()],
         })
+
+    @staticmethod
+    def delete_obstacles(rows: list, sections: dict) -> dict:
+        """ Return why the units of the rows (unit_tree()) that cannot be deleted are not, by their
+        ids: they offer sections, counted by unit id in the given dictionary, or degrees,
+        or they contain a unit that does """
+        reasons = {}
+        for offering, own, inside in (
+                (sections, gettext('It offers sections'),
+                    gettext('A unit inside it offers sections')),
+                (units_with_degrees(), gettext('It offers degrees'),
+                    gettext('A unit inside it offers degrees'))):
+            for unit in [row.unit for row in rows if row.unit.id in offering]:
+                reasons.setdefault(unit.id, own)
+                for container in unit.path()[:-1]:
+                    reasons.setdefault(container.id, inside)
+        return reasons
 
     @staticmethod
     def add_unit(parent_id: int = None):
@@ -108,9 +128,13 @@ class UnitController:
 
     @staticmethod
     def edit_unit(unit_id: int):
-        """ Show the form of the unit of the given id, and store its changes """
+        """ Show the page of the unit of the given id, with its form, and store its changes. Who
+        heads the unit does not change it, so they only see the degrees that it offers """
         access = UnitController.find_access()
         unit = UnitController.find_unit(unit_id)
+        if flask.request.method == 'GET' and not access.manages(unit):
+            access.require(access.may_add(unit))
+            return UnitController.render(None, unit.full_name(), unit.parent or unit, unit, access)
         access.require(access.manages(unit))
         # Not from the unit itself, whose head is a user and not their username
         form = UnitForm(data=unit.values())
@@ -135,7 +159,8 @@ class UnitController:
     @staticmethod
     def delete_unit(unit_id: int):
         """ Delete the unit of the given id with the ones inside it, unless one of them offers
-        sections, and go back to its institution, or to the list of institutions if it was one """
+        sections or degrees, and go back to its institution, or to the list of institutions
+        if it was one """
         access = UnitAccess.for_change()
         unit = UnitController.find_unit(unit_id)
         access.require(access.manages(unit))
@@ -151,10 +176,10 @@ class UnitController:
             changes = update_staff(heads)
             db.session.commit()
         except IntegrityError:
-            # The foreign key of its sections, also of one offered meanwhile
+            # The foreign keys of its sections and degrees, also of one offered meanwhile
             db.session.rollback()
-            flask.flash(gettext('%(unit)s, or a unit inside it, offers sections, so it was not'
-                ' deleted.', unit=name), 'error')
+            flask.flash(gettext('%(unit)s, or a unit inside it, offers sections or degrees,'
+                ' so it was not deleted.', unit=name), 'error')
             return flask.redirect(page)
         delete_unit_folders(values)
         for deleted_id, fields in values.items():
@@ -253,10 +278,11 @@ class UnitController:
             _anchor=f'unit_{unit.id}'))
 
     @staticmethod
-    def render(form: UnitForm, title: str, place: AcademicUnit | None, unit: AcademicUnit,
+    def render(form: UnitForm | None, title: str, place: AcademicUnit | None, unit: AcademicUnit,
             access: UnitAccess):
-        """ Show the form of the unit with the given title. place is a unit of its institution, or
-        None for a new institution """
+        """ Show the page of the unit with the given title: its form, or None for who may not
+        change it, and the degrees that it offers, unless it is new. place is a unit of its
+        institution, or None for a new institution """
         institution = place and place.institution()
         breadcrumbs = [UnitController.institutions_link()]
         if institution is not None:
@@ -270,7 +296,8 @@ class UnitController:
             'media_hosts': flask.current_app.config['MEDIA_HOSTS'],
             'logo_side': LOGO_SIDE,
             # The user of the head field, whose name the page shows
-            'head': form.chosen_head(unit, access),
+            'head': form and form.chosen_head(unit, access),
+            'degrees': degree_tab(unit) if unit.id else None,
             'access': access,
             'breadcrumbs': breadcrumbs,
             'back_url': breadcrumbs[-1]['href'],

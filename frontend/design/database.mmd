@@ -18,6 +18,8 @@ erDiagram
     academic_units ||--o{ academic_units : "contains"
     users ||--o{ academic_units : "heads"
     academic_units ||--o{ lesson_breaks : "has no lessons in"
+    academic_units ||--o{ degrees : "offers"
+    degrees ||--o{ study_plans : "has"
     course_sections ||--o{ enrollments : "has students"
     course_sections ||--o{ section_invitations : "invites"
     course_sections ||--o{ section_deadlines : "sets by hand"
@@ -155,6 +157,22 @@ erDiagram
         date first_day
         date last_day
         bool yearly
+    }
+    degrees {
+        int id PK
+        int unit_id FK
+        int institution_id FK "the one of the unit"
+        string code "unique in the institution"
+        string level "bachelor, licentiate, master, or doctorate"
+        string title
+    }
+    study_plans {
+        int id PK
+        int degree_id FK
+        string code "unique in the degree"
+        string title "empty if none"
+        int start_year "empty in preparation"
+        string start_term "I, II, III, or empty"
     }
     course_sections {
         int id PK

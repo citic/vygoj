@@ -1,0 +1,156 @@
+""" Degrees (careers) and their study plans. An academic unit offers any number of degrees, e.g. a
+bachelor in computing, each one with the code that identifies it in its institution. The courses of
+a degree change with the years, so it has a study plan for each selection of courses. Only one of
+them is in force: the last one that started, which replaces the one before it little by little. A
+plan without a start is in preparation. They are not called programs, which are the code that the
+judge runs. See "Degrees" in design/readme.adoc """
+import datetime
+
+from flask_babel import lazy_gettext
+from sqlalchemy.orm import selectinload
+
+from courses.section_calendar import today
+from data_table import fold
+from db import db, is_id
+from units.academic_unit import AcademicUnit
+
+# Longest code of a degree and of a plan, and longest title of both, the sizes of their columns
+MAX_CODE_LENGTH = 16
+MAX_TITLE_LENGTH = 200
+# Most degrees of a unit, and most study plans of a degree
+MAX_DEGREES = 50
+MAX_PLANS = 30
+# Levels of the degrees, from the first one that a student gets, as {value: name}
+DEGREE_LEVELS = {
+    'bachelor': lazy_gettext("Bachelor's degree"),
+    'licentiate': lazy_gettext('Licentiate degree'),
+    'master': lazy_gettext("Master's degree"),
+    'doctorate': lazy_gettext('Doctorate'),
+}
+# Range of the years when the plans start. There are plans older than the judge
+MIN_START_YEAR, MAX_START_YEAR = 1900, 2100
+# Month when each term of a year starts, only to know which plan is in force. Institutions start
+# their terms on different days, which VygOJ does not know, so it is an approximation
+TERM_MONTHS = { '': 1, 'I': 1, 'II': 7, 'III': 9 }
+# States of the plans of a degree, as {value: name}
+PLAN_STATES = {
+    'preparation': lazy_gettext('In preparation'),
+    'upcoming': lazy_gettext('Upcoming'),
+    'current': lazy_gettext('In force'),
+    'former': lazy_gettext('Former'),
+}
+
+class Degree(db.Model):
+    """ A career that an academic unit offers """
+    __tablename__ = 'degrees'
+    __table_args__ = (
+        db.CheckConstraint("code <> ''", name='degrees_code_check'),
+        db.CheckConstraint("title <> ''", name='degrees_title_check'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    # The unit that offers it. A unit with degrees is not deleted
+    unit_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), nullable=False, index=True)
+    # The institution of the unit, where the code is unique. A unit never moves to another one
+    institution_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), nullable=False)
+    # Its code in the institution, e.g. 4207
+    code = db.Column(db.String(MAX_CODE_LENGTH), nullable=False)
+    # A key of DEGREE_LEVELS
+    level = db.Column(db.String(16), nullable=False)
+    # Its name without the level, e.g. Computación e Informática
+    title = db.Column(db.String(MAX_TITLE_LENGTH), nullable=False)
+    unit = db.relationship(AcademicUnit, foreign_keys=[unit_id])
+    # The database deletes the plans with the degree
+    plans = db.relationship('StudyPlan', back_populates='degree', cascade='all, delete-orphan',
+        passive_deletes=True)
+
+    @staticmethod
+    def find(degree_id: int) -> 'Degree | None':
+        """ Return the degree of the given id, or None """
+        return db.session.get(Degree, degree_id) if is_id(degree_id) else None
+
+    def full_name(self) -> str:
+        """ Return the code and the title of the degree """
+        return f'{self.code} {self.title}'
+
+    def values(self) -> dict:
+        """ Return the fields of the degree for its form and the activity log """
+        return { 'code': self.code, 'level': self.level, 'title': self.title }
+
+    def plan_rows(self) -> list:
+        """ Return the plans of the degree with their states, as [(plan, state)], a key of
+        PLAN_STATES each: first the ones in preparation, and then from the last one that starts to
+        the oldest one """
+        started = [plan for plan in self.plans if plan.has_started()]
+        current = max(started, key=lambda plan: (plan.start_date(), plan.id), default=None)
+        def state(plan: 'StudyPlan') -> str:
+            if plan.start_date() is None:
+                return 'preparation'
+            if not plan.has_started():
+                return 'upcoming'
+            return 'current' if plan is current else 'former'
+        plans = sorted(self.plans, key=lambda plan: (plan.start_date() or datetime.date.max,
+            plan.id), reverse=True)
+        return [(plan, state(plan)) for plan in plans]
+
+class StudyPlan(db.Model):
+    """ A selection of courses for a degree """
+    __tablename__ = 'study_plans'
+    __table_args__ = (
+        db.CheckConstraint("code <> ''", name='study_plans_code_check'),
+        db.CheckConstraint("start_year IS NOT NULL OR start_term = ''",
+            name='study_plans_start_term_check'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    degree_id = db.Column(db.Integer, db.ForeignKey('degrees.id', ondelete='CASCADE'),
+        nullable=False)
+    # Its code, unique in the degree without regard to case, e.g. 420705
+    code = db.Column(db.String(MAX_CODE_LENGTH), nullable=False)
+    # Its name, or empty if its code is enough, e.g. Bachillerato en Computación con varios énfasis
+    title = db.Column(db.String(MAX_TITLE_LENGTH), nullable=False, default='')
+    # Year and term (one of TERMS of courses/course_section.py, or empty) from which it is in
+    # force, or None and empty while it is in preparation
+    start_year = db.Column(db.Integer)
+    start_term = db.Column(db.String(3), nullable=False, default='')
+    degree = db.relationship(Degree, back_populates='plans')
+
+    @staticmethod
+    def find(plan_id: int) -> 'StudyPlan | None':
+        """ Return the plan of the given id, or None """
+        return db.session.get(StudyPlan, plan_id) if is_id(plan_id) else None
+
+    def start_date(self) -> datetime.date | None:
+        """ Return the day when the plan starts, estimated from its term (TERM_MONTHS), or None if
+        it is in preparation """
+        return self.start_year and datetime.date(self.start_year, TERM_MONTHS[self.start_term], 1)
+
+    def has_started(self) -> bool:
+        """ Return whether the plan is, or was, in force """
+        start_date = self.start_date()
+        return start_date is not None and start_date <= today()
+
+    def start_name(self) -> str:
+        """ Return the year and term when the plan starts, as the ones of a section, e.g. 2024-I,
+        or an empty text while it is in preparation """
+        return '-'.join(str(part) for part in (self.start_year, self.start_term) if part)
+
+    def values(self) -> dict:
+        """ Return the fields of the plan for its form and the activity log """
+        return { 'code': self.code, 'title': self.title, 'start_year': self.start_year,
+            'start_term': self.start_term }
+
+db.Index('degrees_code_key', Degree.institution_id,
+    db.func.lower(Degree.code), unique=True)
+db.Index('study_plans_code_key', StudyPlan.degree_id, db.func.lower(StudyPlan.code), unique=True)
+
+def degrees_of(unit: AcademicUnit) -> list:
+    """ Return the degrees that the unit offers, by their levels and titles """
+    degrees = db.session.scalars(db.select(Degree)
+        .where(Degree.unit_id == unit.id)
+        .options(selectinload(Degree.plans))).all()
+    levels = list(DEGREE_LEVELS)
+    return sorted(degrees, key=lambda degree: (levels.index(degree.level),
+        fold(degree.title), degree.code))
+
+def units_with_degrees() -> set:
+    """ Return the ids of the units that offer degrees, which are not deleted """
+    return set(db.session.scalars(db.select(Degree.unit_id).distinct()))

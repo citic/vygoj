@@ -107,6 +107,20 @@ class TabControl extends HTMLElement {
     }
   }
 
+  // Keeps the selected tab in the fragment of the URL: selects the one of its element, now and when
+  // the fragment changes, and writes there the one that the user chooses, so a reload shows it
+  followFragment() {
+    const show = () => this.showTarget(window.location.hash.slice(1));
+    show();
+    window.addEventListener('hashchange', show);
+    this.addEventListener('change', ({ target }) => {
+      // The change events of the fields of the panels bubble to the tab control too
+      if (target === this) {
+        window.history.replaceState(null, '', `#${this.panelOf(this.selectedIndex).id}`);
+      }
+    });
+  }
+
   // Selects the tab at the index and tells the page with a change event
   select(index) {
     this.selectedIndex = index;

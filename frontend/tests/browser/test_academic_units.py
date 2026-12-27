@@ -9,7 +9,7 @@ from playwright.sync_api import Page, expect
 import conftest
 import support
 from test_material_dates import DATES, commit_dates
-from browser.helpers import log_in, right_edge
+from browser.helpers import answer_confirmations, log_in, right_edge
 from db import db
 from units.institution_calendar import LessonBreak
 
@@ -32,24 +32,20 @@ def test_institution_and_its_units(page: Page, admin, make_user):
         page.fill('#name', name)
         page.click('#save')
         expect(rows).to_have_count(parent + 2)
-    # Each level is indented more than the one that contains it
+    # Each level is indented more than the one that contains it, once the styles are loaded
+    page.wait_for_load_state()
     starts = rows.locator('.name').evaluate_all(
         'cells => cells.map((cell) => parseFloat(getComputedStyle(cell).paddingInlineStart))')
     assert starts[0] < starts[1] < starts[2]
-    rows.nth(2).locator('a[href*="/admin/units/"]:not([href$="/new"])').click()
+    rows.nth(2).locator('a[href*="/admin/units/"]:not([href$="/new"], [href$="#degrees"])').click()
     page.locator('#head').press_sequentially('mora')
     page.locator('[role="option"]').click()
     page.click('#save')
     expect(rows.nth(2).locator('.head')).to_have_text('Ana Mora')
-    # A unit is deleted with the ones inside it, after a confirmation that tells how many they are
-    questions = []
-    def answer(dialog):
-        questions.append(dialog.message)
-        if len(questions) == 1:
-            dialog.dismiss()
-        else:
-            dialog.accept()
-    page.on('dialog', answer)
+    # A unit is deleted with the ones inside it, after a confirmation that tells how many they are,
+    # which needs the scripts of the page
+    page.wait_for_load_state()
+    questions = answer_confirmations(page)
     rows.nth(1).locator('button.danger').click()
     expect(rows).to_have_count(3)
     rows.nth(2).locator('button.danger').click()
@@ -117,8 +113,8 @@ def test_units_of_a_head(page: Page, make_user):
     page.click('#institutions a')
     rows = page.locator('#units tbody tr')
     expect(rows).to_have_count(2)
-    expect(page.locator('#units .actions a')).to_have_count(1)
-    page.click(f'#unit_{faculty_id} .actions a')
+    expect(page.locator('#units .actions a')).to_have_count(2)
+    page.click(f'#unit_{faculty_id} .actions a[href$="/new"]')
     page.fill('#name', 'Escuela de Computación')
     page.locator('#head').press_sequentially('mora')
     options = page.locator('.head_search [role="option"]')
@@ -129,7 +125,7 @@ def test_units_of_a_head(page: Page, make_user):
     page.click('#save')
     expect(rows).to_have_count(3)
     expect(rows.nth(2).locator('.head')).to_have_text('Ann Mora')
-    expect(rows.nth(2).locator('.actions a')).to_have_count(2)
+    expect(rows.nth(2).locator('.actions a')).to_have_count(3)
     expect(rows.nth(2).locator('button.danger')).to_be_enabled()
 
 def test_filter_the_units(page: Page, admin, make_user, course_repo):

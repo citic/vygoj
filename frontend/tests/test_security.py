@@ -257,6 +257,15 @@ def test_academic_units_out_of_range(client, admin, number):
     assert client.post(f'/admin/units/{number}/delete').status_code == 404
     assert client.post(f'/admin/institutions/{number}/calendar').status_code == 404
 
+@pytest.mark.parametrize('number', TOO_LARGE_IDS)
+def test_degrees_out_of_range(client, admin, number):
+    """ Degrees and study plans with identifiers larger than the column are not found """
+    client.login(admin)
+    for url in (f'/admin/units/{number}/degrees/new', f'/admin/degrees/{number}',
+            f'/admin/degrees/{number}/delete', f'/admin/degrees/{number}/plans/new',
+            f'/admin/plans/{number}', f'/admin/plans/{number}/delete'):
+        assert client.post(url).status_code == 404, url
+
 # Files of course repos ----------------------------------------------------------------------------
 
 @pytest.fixture(name='enrolled')

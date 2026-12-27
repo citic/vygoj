@@ -51,15 +51,7 @@ document.querySelectorAll('.user_preferences .sessions time').forEach((time) => 
 // reload shows it
 const tabs = document.querySelector('.preference_tabs');
 if (tabs) {
-  const showTab = () => tabs.showTarget(window.location.hash.slice(1));
-  showTab();
-  window.addEventListener('hashchange', showTab);
-  tabs.addEventListener('change', ({ target }) => {
-    // The change events of the fields of the panels bubble to the tabs too
-    if (target === tabs) {
-      window.history.replaceState(null, '', `#${tabs.panelOf(tabs.selectedIndex).id}`);
-    }
-  });
+  tabs.followFragment();
   new UnsavedForms(tabs.querySelectorAll('#settings_form, #resume_form'), tabs.dataset.unsaved)
     .start();
 }

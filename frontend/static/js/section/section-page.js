@@ -12,26 +12,8 @@ import ProgressTable from './progress-table.js';
 // the header of the course, open their pages in the same tab. The update of the section to the last
 // version of its course, which cannot be undone from the page, asks first, as the home page does
 
-const tabControl = document.querySelector('.section_page .section_tabs');
-
-// Selects the tab of the fragment of the URL, also of something inside it (#assistants)
-function selectFragment() {
-  tabControl.showTarget(window.location.hash.slice(1));
-}
-
-// Writes the selected tab in the URL
-function keepTab({ target, currentTarget }) {
-  // The change events of the fields of the panels bubble to the tab control too
-  if (target === currentTarget) {
-    window.history.replaceState(null, '', `#${tabControl.panelOf(tabControl.selectedIndex).id}`);
-  }
-}
-
-if (tabControl) {
-  selectFragment();
-  window.addEventListener('hashchange', selectFragment);
-  tabControl.addEventListener('change', keepTab);
-}
+// The fragment may also be of something inside a tab (#assistants)
+document.querySelector('.section_page .section_tabs')?.followFragment();
 
 // The page of a section without the tab of the fragment shows the one that its server selects. The
 // handler only completes the link, so the browser also opens it in another tab or window

@@ -23,6 +23,7 @@ from courses.concept_map import ConceptMap, load_concept_map
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse, parse_courses, sync_courses
 from db import db
+from degrees.degree import Degree, StudyPlan
 from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
@@ -415,6 +416,18 @@ def add_unit(app: flask.Flask, name: str, parent_id: int = None, head: TestUser 
             update_staff([db.session.get(User, head.id)])
         db.session.commit()
         return unit.id
+
+def add_degree(app: flask.Flask, unit_id: int, plans: list = (), **fields) -> int:
+    """ Add a degree to the academic unit of the given id, with the plans of the given
+    fields, and return its id """
+    with app.app_context():
+        degree = Degree(**{ 'unit_id': unit_id, 'code': '4207', 'level': 'bachelor',
+            'institution_id': AcademicUnit.find(unit_id).institution().id,
+            'title': 'Computación e Informática', **fields },
+            plans=[StudyPlan(**plan) for plan in plans])
+        db.session.add(degree)
+        db.session.commit()
+        return degree.id
 
 def enroll(app: flask.Flask, user: TestUser, section_id: int):
     """ Enroll the user in the section, as its enrollment does """

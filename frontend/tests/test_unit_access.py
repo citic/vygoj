@@ -63,6 +63,7 @@ def test_pages_of_a_head(client, units, dean):
     assert linked(r'/admin/units/(\d+)/new') == { 'FI', 'ECCI', 'EIE', 'PE' }
     assert linked(r'/admin/units/(\d+)[" >]') == { 'ECCI', 'EIE', 'PE' }
     assert linked(r'/admin/units/(\d+)/delete') == { 'ECCI', 'EIE', 'PE' }
+    assert linked(r'/admin/units/(\d+)#degrees') == { 'FI', 'ECCI', 'EIE', 'PE' }
     assert 'calendar_form' not in page and 'import' not in page and '/admin/users' not in page
     assert 'You head FI' in page
 
@@ -83,7 +84,8 @@ def test_manage_the_units_inside(client, units, log_events):
 def test_other_units(client, units, name):
     """ A head changes neither their own unit, nor who heads it, nor the units outside it """
     url = f'/admin/units/{units[name]}'
-    assert client.get(url).status_code == 403
+    # The page of their own unit only has its degrees (test_degrees.py)
+    assert client.get(url).status_code == (200 if name == 'FI' else 403)
     assert send(client, url, name='Mine', head='dean').status_code == 403
     assert client.post(f'{url}/delete').status_code == 403
     if name != 'FI':

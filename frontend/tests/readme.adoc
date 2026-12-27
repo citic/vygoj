@@ -103,7 +103,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | The `DATA_FOLDER` of the test, used by every test.
 |===
 
-`support.add_section()`, `support.enroll()`, and `support.add_unit()` add sections, enrollments, and academic units without the forms, the `units` fixture is the tree of an institution, and another one without units, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
+`support.add_section()`, `support.enroll()`, `support.add_unit()`, and `support.add_degree()` add sections, enrollments, academic units, and degrees with their study plans without the forms, the `units` fixture is the tree of an institution, and another one without units, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
 
 A test fails if a request raised an exception that Flask answered with HTTP 500, unless the test is marked `server_errors`, because a page that fails must not go unnoticed when the test only checks a part of it.
 
@@ -172,6 +172,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 
 | `test_unit_access.py`
 | What the heads of the units may do (#236): the actions that their pages show, the units inside theirs that they add, change, move, and delete, and the ones that they do not, the access that they lose with the unit, visitors, and the users that they find to head a unit.
+
+| `test_degrees.py`
+| The degrees of the academic units and their study plans (#246): the forms that add, change, and delete them, with their errors, unique codes, and limits, the plan that is in force by the dates, the units that are not deleted because of their degrees, who manages them, the page of the own unit of a head, and the events of the log.
 
 | `test_unit_import.py`
 | The import of academic units: the outlines and tables that are read, with their acronyms and indentations, and the files that are not, the errors of their units, which import nothing, the ones that exist, which do not change, the confirmation, and the example files.
@@ -405,6 +408,9 @@ The tests of the client are in `browser/` (<<browser>>):
 | `browser/test_academic_units.py`
 | The pages of the academic units: adding and deleting them with its confirmation, the search of a head with the mouse and the keyboard, the units that a head manages, the filter of the tree and its place above the table, the import of a file, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
 
+| `browser/test_degrees.py`
+| The degrees in the page of a unit (#246): its tabs, the forms that float over the table, with the values of their rows, the keyboard, the focus, the errors of the server and of the network, and a phone, the degrees that fold, which the browser remembers, the confirmations, and the page of the head of the unit.
+
 | `browser/test_section_units.py`
 | The field of the academic units of a section: the ones found while the professor writes, chosen with the keyboard and the mouse, and removed, the ones of each institution, a text that is not a unit, a search that fails, the most units, and the values that the browser remembers, which are not trusted.
 
@@ -445,7 +451,7 @@ The tests of `browser/` drive a headless browser with Playwright, so they check 
 * *Pages*: each test gets a new page in a new context of the browser (the `page` fixture of pytest-playwright), without cookies nor storage, whose relative URLs go to the server (`page.goto('/user')`). The fake backend is online for `/status`, and there are no language servers, so the editor suggests only the words of the code.
 * *CDNs*: Monaco, MathJax, Mermaid, highlight.js, and the fonts come from esm.sh, jsDelivr, cdnjs, and Google Fonts. The tests keep their files in the cache of pytest (`.pytest_cache/d/cdn`), so they do not download them again, and work offline once; files older than a day are downloaded again, so the tests follow the new versions of the CDNs. `pytest --cache-clear` empties it.
 * *Errors*: a test fails if its page wrote an error in the console of the browser: an exception of a script, a resource that failed, or one that the CSP blocked. A test that makes the page fail on purpose is marked `browser_errors`, and may check the errors with the `page_errors` fixture.
-* *Helpers* (`browser/helpers.py`): `log_in(page, user)` logs a user in with the login form; `editor_code()`, `set_editor_code()`, and `wait_for_code()` read, write, and wait for the code of a Monaco editor by its id (`code_editor`, `active_test_input`...); `right_edge(element)` returns where an element ends, and `backgrounds(cells)` the background colors of several ones; and `wait_for(page, expression)` waits for a JavaScript expression. `Page.wait_for_function()` does not work in the pages: it evaluates its expression with `eval()`, which their CSP forbids.
+* *Helpers* (`browser/helpers.py`): `log_in(page, user)` logs a user in with the login form; `answer_confirmations(page)` cancels the first confirmation of the page, accepts the next ones, and returns their questions; `editor_code()`, `set_editor_code()`, and `wait_for_code()` read, write, and wait for the code of a Monaco editor by its id (`code_editor`, `active_test_input`...); `right_edge(element)` returns where an element ends, and `backgrounds(cells)` the background colors of several ones; and `wait_for(page, expression)` waits for a JavaScript expression. `Page.wait_for_function()` does not work in the pages: it evaluates its expression with `eval()`, which their CSP forbids.
 
 Options of pytest-playwright go in `ARGS`, e.g. to watch the browser, or to keep a trace of the failures in `test-results/` (ignored by git), which `playwright show-trace` opens:
 

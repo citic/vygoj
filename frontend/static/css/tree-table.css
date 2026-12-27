@@ -1,0 +1,133 @@
+/* Tables whose rows are a tree of a few levels, indented by their level, where the title of each
+   row that contains others is a button that folds them (tree-table.js): the contents of a course
+   (.contents of courses.css) and the degrees of an academic unit with their study plans
+   (.degrees of admin.css). The name of each row is its first cell, .name, a th in the ones
+   that contain others and a td in the rest. The script sets --depth, the levels of each row */
+.tree_table {
+  --indent: 1.25rem;
+
+  /* The table text is a little bigger than the body text to be as tall as the arrows of the
+     titles. --font-scale of site.css makes it smaller for fonts bigger than Anaheim */
+  --font-size: calc(1.1rem * var(--font-scale, 1));
+  --arrow-size: 1.7rem;
+
+  width: 100%;
+  font-size: var(--font-size);
+  margin-top: 1.5rem;
+
+  /* The borders of collapsed cells would not stay with the headers at the top of the window */
+  border-collapse: separate;
+  border-spacing: 0;
+
+  & :is(th, td) {
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid rgb(128 128 128 / 25%);
+    text-align: start;
+
+    /* Long names like scient_notation_hw wrap on small screens */
+    overflow-wrap: anywhere;
+  }
+
+  /* The headers stay at the top of the window while the page scrolls, and the total row at its
+     bottom, as the ones of the tables of progress and concepts. The cells of each one stick
+     together, because the lines of cells that stick on their own would have gaps between them */
+  & :is(thead, tfoot) {
+    position: sticky;
+    z-index: 2;
+  }
+
+  & thead {
+    top: var(--sticky-top, 0);
+  }
+
+  & tfoot {
+    bottom: var(--sticky-bottom, 0);
+  }
+
+  /* The keyboard focus scrolls the page until its link is out of the headers and the total row */
+  & tbody :is(a, button) {
+    scroll-margin-block: 3.5rem;
+  }
+
+  & thead th {
+    border-bottom: 2px solid var(--bg-color);
+    background-color: Canvas;
+    color: var(--bg-color);
+    font-size: 1em;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  /* Titles as big as the table text, in its color and without the marks of the headings of the
+     site; only the top level is a little bigger */
+  & :is(h2, h3, h4, h5, h6) {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: 1em;
+    font-weight: 600;
+    letter-spacing: normal;
+    text-transform: none;
+    color: inherit;
+  }
+
+  & h3 {
+    font-size: 1.05em;
+  }
+
+  & tbody tr:has(> th.name) {
+    background-color: rgb(128 128 128 / 8%);
+  }
+
+  /* The titles are buttons that fold their rows, and the one of the header folds all of them; the
+     arrow shows the state. They are the buttons of the headers (th), not the ones of the cells */
+  & th button,
+  & th button:hover {
+    all: unset;
+    cursor: pointer;
+  }
+
+  & th :is(button, a):focus-visible {
+    outline: 2px solid var(--bg-color);
+  }
+
+  /* Triangle of the site (site.css) in a box of fixed size so the title does not move when it
+     changes. Its size comes from the table, so every title, small or big, has the same one */
+  & th button[aria-expanded]::before {
+    content: '';
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    font-size: var(--arrow-size);
+    vertical-align: middle;
+    background-color: gray;
+    mask: var(--arrow-expanded) center / contain no-repeat;
+  }
+
+  & th button[aria-expanded="false"]::before {
+    mask-image: var(--arrow-collapsed);
+  }
+
+  & tbody .name {
+    padding-inline-start: calc(0.75rem + var(--depth, 0) * var(--indent));
+  }
+
+  /* The names without a title line up with the ones after an arrow */
+  & tbody td.name {
+    padding-inline-start: calc(0.75rem + var(--depth, 0) * var(--indent) + var(--arrow-size));
+  }
+}
+
+/* Small screens: thinner cells leave room for the names */
+@container page (width <= 640px) {
+  .tree_table {
+    --indent: 0.75rem;
+    --font-size: calc(1rem * var(--font-scale, 1));
+    --arrow-size: 1.6rem;
+
+    & :is(th, td) {
+      padding-inline: 0.25rem;
+    }
+  }
+}

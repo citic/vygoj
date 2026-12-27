@@ -62,7 +62,7 @@
 {%- macro deadline_editor() %}
 {%- set shift_title = _('The contents that close after this one shift the same days, and open those days later or earlier too. The ones that closed stay.') %}
           <template id="deadline_editor">
-            <form class="deadline_editor">
+            <form class="deadline_editor floating_form">
               <input type="date" name="date" min="2000-01-01" max="2100-12-31" aria-label="{{ _('Date of the deadline') }}">
               <input type="time" name="time" aria-label="{{ _('Time of the deadline') }}">
               <label class="shift_others" title="{{ shift_title }}{% if it.review %} {{ _('Only for this student, and never before the dates of the section.') }}{% endif %}"><input type="checkbox" name="shift"> {{ _('Shift the next deadlines') }}</label>
@@ -189,7 +189,7 @@
             </form>
           </div>
 {{- notice }}
-          <table class="contents" data-course="{{ it.course.name }}"{% if show_dates %} data-dates="{{ 'plan' if has_plan and not has_dates else 'section' }}"{% endif %}{% if edits_deadlines %} data-deadline-url="{{ it.review.deadline_url() if it.review else url_for('save_section_deadline', section_id=it.section.id) }}" data-csrf-token="{{ csrf_token() }}"{% endif %}{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
+          <table class="contents tree_table" data-course="{{ it.course.name }}"{% if show_dates %} data-dates="{{ 'plan' if has_plan and not has_dates else 'section' }}"{% endif %}{% if edits_deadlines %} data-deadline-url="{{ it.review.deadline_url() if it.review else url_for('save_section_deadline', section_id=it.section.id) }}" data-csrf-token="{{ csrf_token() }}"{% endif %}{% if it.last_problem %} data-last-problem="{{ it.last_problem }}"{% endif %}>
             <thead>
               <tr>
                 <th scope="col" class="name"><button type="button" id="toggle_all" aria-expanded="true">{{ _('Contents') }}</button></th>

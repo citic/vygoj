@@ -39,6 +39,7 @@ from problems.problem_controller import (ProblemController, lang_server_http_url
     lang_server_status_url, user_tests)
 from problems.problem_info import ProblemInfoController
 from profiles.user_page import UserPageController
+from degrees.degree_controller import DegreeController
 from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
 from resumes.resume_controller import ResumeController
@@ -773,8 +774,8 @@ def find_heads():
 
 @app.route('/admin/units/<int:unit_id>', methods=['GET', 'POST'])
 def edit_unit(unit_id):
-    """ Administrator, or the head of a unit that contains it, asked for the form of an academic
-    unit, or sent it """
+    """ Administrator, or the head of a unit that contains it, asked for the page of an academic
+    unit, or sent its form. The head of the unit asked for its degrees """
     return UnitController.edit_unit(unit_id)
 
 @app.route('/admin/units/<int:unit_id>/new', methods=['GET', 'POST'])
@@ -794,6 +795,38 @@ def get_unit_sections(unit_id):
 def delete_unit(unit_id):
     """ Administrator, or the head of a unit that contains it, removes an academic unit """
     return UnitController.delete_unit(unit_id)
+
+@app.route('/admin/units/<int:unit_id>/degrees/new', methods=['POST'])
+def add_degree(unit_id):
+    """ Administrator, or the head of the given unit or of one that contains it, adds a degree to
+    it """
+    return DegreeController.add_degree(unit_id)
+
+@app.route('/admin/degrees/<int:degree_id>', methods=['POST'])
+def edit_degree(degree_id):
+    """ Administrator, or the head of its unit or of one that contains it, changes a degree """
+    return DegreeController.edit_degree(degree_id)
+
+@app.route('/admin/degrees/<int:degree_id>/delete', methods=['POST'])
+def delete_degree(degree_id):
+    """ Administrator, or the head of its unit or of one that contains it, deletes a degree """
+    return DegreeController.delete_degree(degree_id)
+
+@app.route('/admin/degrees/<int:degree_id>/plans/new', methods=['POST'])
+def add_plan(degree_id):
+    """ Administrator, or the head of its unit or of one that contains it, adds a study plan to a
+    degree """
+    return DegreeController.add_plan(degree_id)
+
+@app.route('/admin/plans/<int:plan_id>', methods=['POST'])
+def edit_plan(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, changes a study plan """
+    return DegreeController.edit_plan(plan_id)
+
+@app.route('/admin/plans/<int:plan_id>/delete', methods=['POST'])
+def delete_plan(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, deletes a study plan """
+    return DegreeController.delete_plan(plan_id)
 
 @app.route('/admin/sso/new', methods=['GET', 'POST'])
 def add_sso_provider():

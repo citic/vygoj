@@ -458,3 +458,31 @@ button:active:not([disabled]),
     color: var(--muted-text);
   }
 }
+
+/* A form that floats over the page, at the end of the element that contains it, whose script gives
+   it the position (relative) and removes it: the dates of a material (deadline-editor.js), and the
+   forms of the rows of a table (floating-form.js). It goes over the total row of the tables, which
+   sticks to the bottom of the window, and the footer of the site. The script sets --shift where it
+   would leave the page */
+.floating_form {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: 31;
+  display: grid;
+  gap: 0.375rem;
+  width: max-content;
+  padding: 0.375rem;
+  translate: var(--shift, 0);
+  border: 1px solid var(--card-border);
+  border-radius: 0.5rem;
+  background-color: Canvas;
+  box-shadow: 0 2px 8px var(--button-shadow);
+  color: CanvasText;
+  font-size: 0.9em;
+  font-weight: normal;
+
+  &[aria-busy="true"] {
+    opacity: 0.6;
+  }
+}

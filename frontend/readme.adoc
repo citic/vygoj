@@ -475,8 +475,9 @@ Each unit has these actions:
 | Action | Effect
 
 | Add (+) | Adds a unit inside it
+| Degrees (mortarboard) | Opens the careers that the unit offers, with their study plans (<<degrees>>)
 | Edit (pencil) | Changes its name, its acronym, the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
-| Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections, it cannot be deleted: its button is disabled, and tells why
+| Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections or degrees, it cannot be deleted: its button is disabled, and tells why
 |===
 
 The _Head_ of a unit is the person in charge of it, whatever the institution calls the position: director, dean, chair, or coordinator. It is optional. Write a part of their name or email, and choose them in the list of registered users that the form shows, the professors and the administrative staff first. Any active user may head a unit, and the same person may head several ones. If the list does not have the person, they have no account in VygOJ: ask them to log in first, and then choose them. Heads get the administrative staff role at once, and lose it when they no longer head any unit.
@@ -488,14 +489,27 @@ You do not have to keep all the units of a large institution. Choose the heads o
 
 Heads have an _Academic units_ link in the _Administration_ section of the home page, which lists their institution. Its page shows the whole tree, with the buttons of the units that they manage:
 
-* In the unit that they head, only _Add_ (+). They change neither its data nor who heads it: an administrator does it, or the head of a unit that contains it.
-* In the units inside it, at any level, all the actions: add, edit, move inside their own unit, choose the head, and delete.
+* In the unit that they head, _Add_ (+) and _Degrees_ (<<degrees>>). They change neither its data nor who heads it: an administrator does it, or the head of a unit that contains it.
+* In the units inside it, at any level, all the actions: add, edit, move inside their own unit, choose the head, delete, and manage their degrees.
 
 Heads also close the sections of professors who left. The number of sections of a unit that they head, or of one inside it, is a link to the list of those sections, with their professors, dates, and number of students. The trash can of each one deletes it if nobody has worked in it, or else archives it (<<section_closing>>). Heads see how many students worked in a section, but neither who they are nor their grades.
 
 Only administrators add and change institutions, import units from a file, and change the calendar of an institution. When you choose another head for a unit, the previous one loses the access at once.
 
 To choose a head, administrators find any active user by their name. The heads find the professors and the administrative staff by their names, and any other person only by their whole email.
+
+[[degrees]]
+==== Degrees and study plans
+
+The mortarboard of a unit opens the degrees (careers) that it offers, e.g. the ones of a school. Administrators find them in a tab of the page of the unit, beside its settings. The head of the unit manages them too, and so do the heads of the units that contain it.
+
+* _+ Add_ adds a degree, with its code (e.g. `4207`), its level (bachelor, licentiate, master, or doctorate), and its title, without the level (e.g. _Computación e Informática_). Two degrees of an institution cannot have the same code.
+* The (+) button of a degree adds a study plan, with its code (e.g. `420705`), the year and term since when it is in force, and an optional title (e.g. _Computación con varios énfasis_).
+* The pencil changes a degree or a plan, and the trash can deletes it after a confirmation. A degree is deleted with its plans.
+
+A small form opens beside the button: _Save_ or the Enter key saves it, and _Cancel_ or the Escape key drops it. The title of a degree folds its plans, and the browser remembers it.
+
+VygOJ tells the state of each plan by its start: the last plan that started is _In force_, the ones before it are _Former_, and one that starts later is _Upcoming_. Leave the year empty while a plan is _In preparation_. You do not have to change the previous plan when a new one starts.
 
 [[units_logos]]
 ==== Websites and logos

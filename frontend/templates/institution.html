@@ -8,8 +8,8 @@
 {%- endblock %}
 
 {#- The button that deletes the unit and the ones inside it, a POST with the CSRF token, confirmed by
-    admin.js, which tells how many they are. A unit that offers sections, or that contains one that
-    does, is not deleted, and its button tells why #}
+    admin.js, which tells how many they are. A unit that offers sections or degrees, or that
+    contains one that does, is not deleted, and its button tells why #}
 {%- macro delete_button(unit, inside, reason) %}
                     <form method="post" action="{{ url_for('delete_unit', unit_id=unit.id) }}" data-confirm="{{ ngettext('Delete %(unit)s and the unit inside it?', 'Delete %(unit)s and the %(num)d units inside it?', inside, unit=unit.full_name()) if inside else _('Delete %(unit)s?', unit=unit.full_name()) }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -33,7 +33,7 @@
         <details open>
           <summary><h3>{{ _('Academic units') }}</h3></summary>
 {%- if it.headed %}
-          <p class="hint" id="headed_units">{{ _('You head %(units)s: you may add units inside, change the ones that are there, and choose their heads.', units=it.headed|map(attribute='name')|join(', ')) }}</p>
+          <p class="hint" id="headed_units">{{ _('You head %(units)s: you may add units inside, change the ones that are there, choose their heads, and manage the degrees of all of them.', units=it.headed|map(attribute='name')|join(', ')) }}</p>
 {%- endif %}
           {#- The tree of the units: the institution first, and each unit followed by the ones inside
               it, with its name indented by its level (data-level, admin.css). Each one has the
@@ -67,9 +67,12 @@
 {%-   if row.level < it.max_level and it.access.may_add(unit) %}
                     <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('add_unit', unit_id=unit.id) }}" title="{{ _('Add a unit inside') }}" aria-label="{{ _('Add a unit inside %(unit)s', unit=unit.full_name()) }}">add_circle</a>
 {%-   endif %}
+{%-   if it.access.may_add(unit) %}
+                    <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('edit_unit', unit_id=unit.id, _anchor='degrees') }}" title="{{ _('Degrees') }}" aria-label="{{ _('Degrees of %(unit)s', unit=unit.full_name()) }}">school</a>
+{%-   endif %}
 {%-   if it.access.manages(unit) %}
                     <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('edit_unit', unit_id=unit.id) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit %(unit)s', unit=unit.full_name()) }}">edit</a>
-{{- delete_button(unit, it.inside[unit.id], _('It offers sections') if sections else _('A unit inside it offers sections') if unit.id in it.offering else none) }}
+{{- delete_button(unit, it.inside[unit.id], it.obstacles.get(unit.id)) }}
 {%-   endif %}
                   </td>
                 </tr>

@@ -1,0 +1,4 @@
+{#- The degrees of a unit after a change, which static/js/admin/degrees.js puts in its
+    page in the place of the previous ones (DegreeController) #}
+{% import 'degree_macros.html' as degree_macros with context %}
+{{ degree_macros.degree_table(it) }}

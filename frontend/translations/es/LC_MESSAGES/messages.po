@@ -60,6 +60,10 @@ msgid "%(criterion)s of task %(number)d of %(component)s"
 msgstr "%(criterion)s de la actividad %(number)d de %(component)s"
 
 #, python-format
+msgid "%(degree)s deleted."
+msgstr "Se eliminó %(degree)s."
+
+#, python-format
 msgid "%(earned)s/%(total)s points"
 msgstr "%(earned)s/%(total)s puntos"
 
@@ -450,10 +454,12 @@ msgid "%(unit)s saved."
 msgstr "%(unit)s se guardó."
 
 #, python-format
-msgid "%(unit)s, or a unit inside it, offers sections, so it was not deleted."
+msgid ""
+"%(unit)s, or a unit inside it, offers sections or degrees, so it was not "
+"deleted."
 msgstr ""
-"%(unit)s, o una unidad dentro de ella, ofrece grupos, por lo que no se "
-"eliminó."
+"%(unit)s, o una unidad dentro de ella, ofrece grupos o carreras, por lo "
+"que no se eliminó."
 
 msgid "(No institution)"
 msgstr "(Sin institución)"
@@ -505,6 +511,10 @@ msgstr ""
 
 msgid "A component without assessment tasks must weigh nothing."
 msgstr "Un rubro sin actividades evaluativas no debe pesar nada."
+
+#, python-format
+msgid "A degree has at most %(count)d study plans."
+msgstr "Una carrera tiene a lo sumo %(count)d planes de estudio."
 
 #, python-format
 msgid "A name has at most %(max)d characters."
@@ -590,8 +600,15 @@ msgstr ""
 "uso. No confíe en una computadora compartida, p. ej. en un laboratorio: "
 "ahí, la sesión se cierra después de %(minutes)d minutos sin actividad."
 
+msgid "A unit inside it offers degrees"
+msgstr "Una unidad dentro de ella ofrece carreras"
+
 msgid "A unit inside it offers sections"
 msgstr "Una unidad dentro de ella ofrece grupos"
+
+#, python-format
+msgid "A unit offers at most %(count)d degrees."
+msgstr "Una unidad ofrece a lo sumo %(count)d carreras."
 
 msgid "Academic record"
 msgstr "Registro académico"
@@ -676,8 +693,18 @@ msgstr "Agregar un criterio debajo"
 msgid "Add a deadline"
 msgstr "Agregar una fecha límite"
 
+msgid "Add a degree"
+msgstr "Agregar una carrera"
+
 msgid "Add a level below"
 msgstr "Agregar un nivel debajo"
+
+msgid "Add a study plan"
+msgstr "Agregar un plan de estudios"
+
+#, python-format
+msgid "Add a study plan to %(degree)s"
+msgstr "Agregar un plan de estudios a %(degree)s"
 
 msgid "Add a test case"
 msgstr "Agregar un caso de prueba"
@@ -821,11 +848,17 @@ msgstr "Otro rubro tiene este nombre."
 msgid "Another criterion has this name."
 msgstr "Otro criterio tiene este nombre."
 
+msgid "Another degree of the institution has this code."
+msgstr "Otra carrera de la institución tiene este código."
+
 msgid "Another institution has this name."
 msgstr "Otra institución tiene este nombre."
 
 msgid "Another level has this name."
 msgstr "Otro nivel tiene este nombre."
+
+msgid "Another plan of the degree has this code."
+msgstr "Otro plan de la carrera tiene este código."
 
 msgid "Another provider has this alias"
 msgstr "Otro proveedor tiene este alias"
@@ -981,6 +1014,9 @@ msgstr "Promedio de los estudiantes que intentaron cada ejercicio"
 
 msgid "Average time"
 msgstr "Tiempo promedio"
+
+msgid "Bachelor's degree"
+msgstr "Bachillerato"
 
 msgid "Backend"
 msgstr "Backend"
@@ -1388,8 +1424,41 @@ msgstr "Fecha límite"
 msgid "Default"
 msgstr "Predeterminado"
 
+msgid "Degree"
+msgstr "Carrera"
+
+msgid "Degree level"
+msgstr "Grado"
+
+msgid "Degree level or state"
+msgstr "Grado o estado"
+
+msgid "Degrees"
+msgstr "Carreras"
+
+msgid "Degrees and study plans"
+msgstr "Carreras y planes de estudio"
+
+#, python-format
+msgid "Degrees of %(unit)s"
+msgstr "Carreras de %(unit)s"
+
 msgid "Delete"
 msgstr "Eliminar"
+
+#, python-format
+msgid "Delete %(degree)s"
+msgstr "Eliminar %(degree)s"
+
+#, python-format
+msgid "Delete %(degree)s and its study plan?"
+msgid_plural "Delete %(degree)s and its %(num)d study plans?"
+msgstr[0] "¿Eliminar %(degree)s y su plan de estudios?"
+msgstr[1] "¿Eliminar %(degree)s y sus %(num)d planes de estudio?"
+
+#, python-format
+msgid "Delete %(degree)s?"
+msgstr "¿Eliminar %(degree)s?"
 
 #, python-format
 msgid "Delete %(provider)s"
@@ -1429,6 +1498,14 @@ msgstr "Eliminar o archivar el grupo %(number)s"
 #, python-format
 msgid "Delete or archive section %(number)s of %(name)s"
 msgstr "Eliminar o archivar el grupo %(number)s de %(name)s"
+
+#, python-format
+msgid "Delete plan %(plan)s of %(degree)s"
+msgstr "Eliminar el plan %(plan)s de %(degree)s"
+
+#, python-format
+msgid "Delete plan %(plan)s of %(degree)s?"
+msgstr "¿Eliminar el plan %(plan)s de %(degree)s?"
 
 #, python-format
 msgid "Delete section %(number)s of %(name)s"
@@ -1534,6 +1611,9 @@ msgstr ""
 msgid "Do you want to revert to the initial code?"
 msgstr "¿Desea volver al código inicial?"
 
+msgid "Doctorate"
+msgstr "Doctorado"
+
 msgid "Does not achieve it yet"
 msgstr "Aún no lo logra"
 
@@ -1619,6 +1699,10 @@ msgid "Edit"
 msgstr "Editar"
 
 #, python-format
+msgid "Edit %(degree)s"
+msgstr "Editar %(degree)s"
+
+#, python-format
 msgid "Edit %(provider)s"
 msgstr "Editar %(provider)s"
 
@@ -1629,6 +1713,10 @@ msgstr "Editar %(unit)s"
 #, python-format
 msgid "Edit %(username)s"
 msgstr "Editar a %(username)s"
+
+#, python-format
+msgid "Edit plan %(plan)s of %(degree)s"
+msgstr "Editar el plan %(plan)s de %(degree)s"
 
 #, python-format
 msgid "Edit section %(number)s"
@@ -1805,6 +1893,9 @@ msgstr "Tipografía"
 
 msgid "Formal education"
 msgstr "Educación formal"
+
+msgid "Former"
+msgstr "Anterior"
 
 msgid "Four months"
 msgstr "Cuatrimestral"
@@ -2091,6 +2182,15 @@ msgstr ""
 msgid "In all VygOJ"
 msgstr "En todo VygOJ"
 
+msgid "In force"
+msgstr "Vigente"
+
+msgid "In force since"
+msgstr "Vigente desde"
+
+msgid "In preparation"
+msgstr "En preparación"
+
 msgid "In progress"
 msgstr "En curso"
 
@@ -2179,6 +2279,9 @@ msgstr ""
 msgid "It has not opened yet."
 msgstr "Todavía no ha abierto."
 
+msgid "It offers degrees"
+msgstr "Ofrece carreras"
+
 msgid "It offers sections"
 msgstr "Ofrece grupos"
 
@@ -2232,6 +2335,9 @@ msgstr "Último día"
 msgid "Layout"
 msgstr "Distribución"
 
+msgid "Leave it empty while the plan is in preparation"
+msgstr "Déjelo vacío mientras el plan está en preparación"
+
 msgid "Leave the form? The changes will be lost."
 msgstr "¿Salir del formulario? Se perderán los cambios."
 
@@ -2259,6 +2365,9 @@ msgstr "Nivel de la actividad %(number)d de %(component)s"
 
 msgid "Levels"
 msgstr "Niveles"
+
+msgid "Licentiate degree"
+msgstr "Licenciatura"
 
 msgid "Light mode"
 msgstr "Modo claro"
@@ -2332,6 +2441,9 @@ msgstr ""
 
 msgid "Manual enrollment by the professor"
 msgstr "Inscripción manual por el docente"
+
+msgid "Master's degree"
+msgstr "Maestría"
 
 msgid "Mastery of the concepts"
 msgstr "Dominio de los conceptos"
@@ -2736,6 +2848,9 @@ msgstr "Abre en %(time)s"
 msgid "Opens now"
 msgstr "Abre ahora"
 
+msgid "Optional"
+msgstr "Opcional"
+
 msgid "Optional, e.g. for an indefinite section."
 msgstr "Opcional, p. ej. para un grupo indefinido."
 
@@ -2961,6 +3076,14 @@ msgstr "Fijar %(column)s"
 
 msgid "Place of the panel"
 msgstr "Lugar del panel"
+
+#, python-format
+msgid "Plan %(code)s"
+msgstr "Plan %(code)s"
+
+#, python-format
+msgid "Plan %(plan)s of %(degree)s deleted."
+msgstr "Se eliminó el plan %(plan)s de %(degree)s."
 
 msgid "Plan of the course"
 msgstr "Plan del curso"
@@ -3783,6 +3906,9 @@ msgstr ""
 msgid "Students with work"
 msgstr "Estudiantes con trabajo"
 
+msgid "Study plan"
+msgstr "Plan de estudios"
+
 msgid "Submissions"
 msgstr "Envíos"
 
@@ -4011,6 +4137,9 @@ msgstr "El navegador no puede leer este archivo como imagen"
 
 msgid "The catalog of the course gives the exercises and what each one weighs."
 msgstr "El catálogo del curso define los ejercicios y cuánto pesa cada uno."
+
+msgid "The change could not be saved. Reload the page and try again."
+msgstr "No se pudo guardar el cambio. Recargue la página e inténtelo de nuevo."
 
 #, python-format
 msgid ""
@@ -5258,6 +5387,9 @@ msgstr ""
 msgid "The unit is already in the list."
 msgstr "La unidad ya está en la lista."
 
+msgid "The unit offers no degrees. Add the ones that it is in charge of."
+msgstr "La unidad no ofrece carreras. Agregue las que tiene a cargo."
+
 msgid "The unit that contains it. The units inside it move with it."
 msgstr ""
 "La unidad que la contiene. Las unidades que tiene dentro se mueven con "
@@ -5605,6 +5737,9 @@ msgstr "Soltar %(column)s"
 
 msgid "Unsaved changes"
 msgstr "Cambios sin guardar"
+
+msgid "Upcoming"
+msgstr "Próximo"
 
 msgid "Update"
 msgstr "Actualizar"
@@ -6098,6 +6233,9 @@ msgstr "Escriba el título."
 msgid "Write the weeks of the section."
 msgstr "Escriba las semanas del grupo."
 
+msgid "Write the year of the term."
+msgstr "Escriba el año del ciclo."
+
 msgid "Write the year."
 msgstr "Escriba el año."
 
@@ -6165,10 +6303,11 @@ msgstr ""
 #, python-format
 msgid ""
 "You head %(units)s: you may add units inside, change the ones that are "
-"there, and choose their heads."
+"there, choose their heads, and manage the degrees of all of them."
 msgstr ""
 "Usted está a cargo de %(units)s: puede agregar unidades dentro, cambiar "
-"las que ya están ahí y escoger quién está a cargo de ellas."
+"las que ya están ahí, escoger quién está a cargo de ellas y administrar "
+"las carreras de todas."
 
 #, python-format
 msgid "You reached %(runs)d runs in an hour. Try again in %(num)d minute."
@@ -7976,4 +8115,20 @@ msgstr ""
 
 #~ msgid "Assessments of the student"
 #~ msgstr "Evaluaciones del estudiante"
+
+#~ msgid "%(unit)s, or a unit inside it, offers sections, so it was not deleted."
+#~ msgstr ""
+#~ "%(unit)s, o una unidad dentro de "
+#~ "ella, ofrece grupos, por lo que no"
+#~ " se eliminó."
+
+#~ msgid ""
+#~ "You head %(units)s: you may add "
+#~ "units inside, change the ones that "
+#~ "are there, and choose their heads."
+#~ msgstr ""
+#~ "Usted está a cargo de %(units)s: "
+#~ "puede agregar unidades dentro, cambiar "
+#~ "las que ya están ahí y escoger "
+#~ "quién está a cargo de ellas."
 

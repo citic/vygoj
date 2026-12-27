@@ -1,0 +1,109 @@
+{#- The degrees of an academic unit, with the study plans of each one (degree_tab() of
+    degrees/degree_controller.py), in the page of the unit (academic_unit.html). A change answers
+    the table again (degrees.html), which static/js/admin/degrees.js puts in the
+    place of the previous one #}
+{% import 'macros.html' as macros %}
+
+{#- A button that opens a form over its row (floating-form.js): form is the id of its template, url
+    where it is sent, and values the ones of the row, none to add another one. Without scripts it
+    would do nothing, so it comes hidden #}
+{%- macro form_button(icon, title, label, form, url, values=none) %}
+                    <button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="{{ form }}" data-url="{{ url }}"{% if values %} data-values='{{ values|tojson }}'{% endif %} title="{{ title }}" aria-label="{{ label }}" hidden>{{ icon }}</button>
+{%- endmacro %}
+
+{#- The button that deletes a degree or a plan, a POST confirmed by admin.js. It comes hidden too,
+    because it would delete without asking before the script is ready #}
+{%- macro delete_button(url, question, label) %}
+                    <form class="delete_form" method="post" action="{{ url }}" data-confirm="{{ question }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ _('Delete') }}" aria-label="{{ label }}" hidden>delete</button>
+                    </form>
+{%- endmacro %}
+
+{#- The row of a degree, whose title folds the ones of its plans #}
+{%- macro degree_row(degree, tab) %}
+{%- set name, plans = degree.full_name(), degree.plans|length %}
+                <tr class="degree" id="degree_{{ degree.id }}" data-level="1">
+                  <th scope="row" class="name"><button type="button" aria-expanded="true"><span class="code">{{ degree.code }}</span> {{ degree.title }}</button></th>
+                  <td class="level">{{ tab.levels[degree.level] }}</td>
+                  <td class="actions">
+{{- form_button('add_circle', _('Add a study plan'), _('Add a study plan to %(degree)s', degree=name), 'plan_form', url_for('add_plan', degree_id=degree.id)) }}
+{{- form_button('edit', _('Edit'), _('Edit %(degree)s', degree=name), 'degree_form', url_for('edit_degree', degree_id=degree.id), degree.values()) }}
+{{- delete_button(url_for('delete_degree', degree_id=degree.id), ngettext('Delete %(degree)s and its study plan?', 'Delete %(degree)s and its %(num)d study plans?', plans, degree=name) if plans else _('Delete %(degree)s?', degree=name), _('Delete %(degree)s', degree=name)) }}
+                  </td>
+                </tr>
+{%- endmacro %}
+
+{#- The row of a study plan of the degree, with its state (PLAN_STATES) and when it starts #}
+{%- macro plan_row(plan, state, degree, tab) %}
+{%- set name = _('Plan %(code)s', code=plan.code) %}
+                <tr class="plan" id="plan_{{ plan.id }}" data-level="2" data-state="{{ state }}">
+                  <td class="name"><span class="code">{{ name }}</span>{% if plan.title %} {{ plan.title }}{% endif %}</td>
+                  <td class="start"><span class="state">{{ tab.plan_states[state] }}</span>{% if plan.start_year %} <span class="since">{{ plan.start_name() }}</span>{% endif %}</td>
+                  <td class="actions">
+{{- form_button('edit', _('Edit'), _('Edit plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name()), 'plan_form', url_for('edit_plan', plan_id=plan.id), plan.values()) }}
+{{- delete_button(url_for('delete_plan', plan_id=plan.id), _('Delete plan %(plan)s of %(degree)s?', plan=plan.code, degree=degree.full_name()), _('Delete plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name())) }}
+                  </td>
+                </tr>
+{%- endmacro %}
+
+{#- The table of the degrees, with the button that adds one #}
+{%- macro degree_table(tab) %}
+          <div class="degree_list" data-key="unit/{{ tab.unit.id }}/degrees">
+            <p class="add"><button type="button" class="open_form button outline confirm small" data-form="degree_form" data-url="{{ url_for('add_degree', unit_id=tab.unit.id) }}" aria-label="{{ _('Add a degree') }}" hidden>+ {{ _('Add') }}</button></p>
+{%- if tab.degrees %}
+            <table class="tree_table">
+              <thead>
+                <tr>
+                  <th scope="col" class="name"><button type="button" aria-expanded="true">{{ _('Degrees and study plans') }}</button></th>
+                  <th scope="col" class="level">{{ _('Degree level or state') }}</th>
+                  <th scope="col" class="actions">{{ _('Actions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%-   for degree in tab.degrees %}
+{{- degree_row(degree, tab) }}
+{%-     for plan, state in degree.plan_rows() %}
+{{- plan_row(plan, state, degree, tab) }}
+{%-     endfor %}
+{%-   endfor %}
+              </tbody>
+            </table>
+{%- else %}
+            <p class="empty">{{ _('The unit offers no degrees. Add the ones that it is in charge of.') }}</p>
+{%- endif %}
+          </div>
+{%- endmacro %}
+
+{#- A field of a floating form, with its label #}
+{%- macro floating_field(field) %}
+              <p class="field {{ field.name }}">{{ field.label }} {{ field(**kwargs) }}</p>
+{%- endmacro %}
+
+{%- macro form_actions() %}
+              <p class="actions">
+                <button type="submit" class="button small confirm">{{ _('Save') }}</button>
+                <button type="button" class="cancel button small outline reject">{{ _('Cancel') }}</button>
+              </p>
+{%- endmacro %}
+
+{#- The forms of a degree and of a plan, which the buttons of the table open #}
+{%- macro degree_forms(tab) %}
+          <template id="degree_form">
+            <form class="floating_form" aria-label="{{ _('Degree') }}">
+{{- floating_field(tab.degree_form.code) }}
+{{- floating_field(tab.degree_form.level) }}
+{{- floating_field(tab.degree_form.title) }}
+{{- form_actions() }}
+            </form>
+          </template>
+          <template id="plan_form">
+            <form class="floating_form" aria-label="{{ _('Study plan') }}">
+{{- floating_field(tab.plan_form.code) }}
+{{- floating_field(tab.plan_form.start_year, placeholder=_('Year'), title=_('Leave it empty while the plan is in preparation')) }}
+{{- floating_field(tab.plan_form.start_term) }}
+{{- floating_field(tab.plan_form.title, placeholder=_('Optional')) }}
+{{- form_actions() }}
+            </form>
+          </template>
+{%- endmacro %}

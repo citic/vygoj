@@ -7,6 +7,7 @@ import {
   gradeLevel, gradeText, someAttempted, weightedProgress,
 } from '../progress.js';
 import TableColumns from '../table-columns.js';
+import TreeTable from '../tree-table.js';
 import DeadlineEditor from './deadline-editor.js';
 
 // Fields of the search of the contents that look only in the concepts, e.g. concept:loop, in
@@ -35,10 +36,6 @@ const DATE_VIEWS = {
   left: { name: _('Time left'), elements: 'td.deadline time' },
 };
 
-// The titles of the sections of the contents, which collapse them. Their rows may have other
-// buttons, as the one that changes their deadline
-const SECTION_BUTTONS = '[data-type="section"] .name button';
-
 // Whether a click on a link opens it in another tab or window, which stays to the browser
 export function opensElsewhere(event) {
   return event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
@@ -65,6 +62,9 @@ export default class ContentsTable {
   // The table, HTMLTableElement
   table;
 
+  // The sections of the contents, which fold their rows, TreeTable
+  tree;
+
   // The texts of each row of the contents that the search looks in, folded: its number and title,
   // and the code, name, and synonyms of each of its concepts, Map of HTMLTableRowElement to
   // { title: string, concepts: string[][] }
@@ -79,8 +79,9 @@ export default class ContentsTable {
   constructor(table) {
     this.table = table;
     this.form = document.getElementById('contents_search');
+    this.tree = new TreeTable(table, this.key('collapsed'));
     this.showProgress();
-    this.restore();
+    this.tree.restore();
     this.setupColumns();
     this.setupDateViews();
     this.setupDates();
@@ -111,8 +112,6 @@ export default class ContentsTable {
       while (open.at(-1).level >= level) {
         open.pop();
       }
-      // Indentation of the row, the same for level 6 and deeper as their titles stay <h6>
-      row.style.setProperty('--depth', Math.min(level, 6) - 3);
       const element = row.querySelector('.progress');
       if (row.dataset.type === 'section') {
         const section = {
@@ -348,7 +347,7 @@ export default class ContentsTable {
   filter() {
     const terms = this.terms();
     const rows = this.rows();
-    const buttons = this.table.querySelectorAll(SECTION_BUTTONS);
+    const buttons = this.tree.buttons();
     // The X is shown while there is a search, so a hidden X means that this search is new
     const clearLink = this.form.querySelector('.clear');
     if (clearLink.hidden || terms.length === 0) {
@@ -358,7 +357,7 @@ export default class ContentsTable {
     document.getElementById('contents_empty').hidden = true;
     if (terms.length === 0) {
       rows.forEach((row) => { row.hidden = false; });
-      this.restore();
+      this.tree.restore();
       return;
     }
     const hasTerm = this.matcher();
@@ -388,49 +387,34 @@ export default class ContentsTable {
       }
     });
     document.getElementById('contents_empty').hidden = found;
-    this.showToggleAll();
+    this.tree.showToggleAll();
   }
 
-  // Clicking a section title hides or shows every row inside that section
-  toggle({ target }) {
-    const button = target.closest(SECTION_BUTTONS);
+  // Clicking a section title hides or shows every row inside that section. During a search, only
+  // its rows of the search
+  toggle(event) {
+    const button = TreeTable.titleOf(event);
     if (!button) {
       return;
     }
-    const expanded = button.getAttribute('aria-expanded') === 'false';
     if (this.terms().length) {
-      // During a search, the section shows or hides only its rows of the search
-      button.setAttribute('aria-expanded', expanded);
+      button.setAttribute('aria-expanded', !TreeTable.isExpanded(button));
       this.filter();
     } else {
-      ContentsTable.expand(button, expanded);
-      this.save();
+      this.tree.toggle(button);
     }
   }
 
   // Clicking the Contents title collapses every section when one at least is expanded,
   // otherwise expands them all
   toggleAll() {
-    const buttons = this.table.querySelectorAll('[data-type="section"][data-level="3"] .name button');
-    const expanded = ![...buttons].some((button) => button.getAttribute('aria-expanded') === 'true');
     if (this.terms().length) {
-      buttons.forEach((button) => button.setAttribute('aria-expanded', expanded));
+      const expanded = this.tree.expandsAll();
+      this.tree.buttons(true)
+        .forEach((button) => button.setAttribute('aria-expanded', expanded));
       this.filter();
     } else {
-      buttons.forEach((button) => ContentsTable.expand(button, expanded));
-      this.save();
-    }
-  }
-
-  static expand(button, expanded) {
-    const header = button.closest('tr');
-    const level = Number(header.dataset.level);
-    button.setAttribute('aria-expanded', expanded);
-    for (let row = header.nextElementSibling; row && Number(row.dataset.level) > level;
-      row = row.nextElementSibling) {
-      row.hidden = !expanded;
-      // The button of the title of a section, never the information button of a problem
-      row.querySelector('th.name button')?.setAttribute('aria-expanded', expanded);
+      this.tree.toggleAll();
     }
   }
 
@@ -446,47 +430,8 @@ export default class ContentsTable {
       return;
     }
     const row = cell.closest('tr');
-    // Sections before the row with a lower level contain it. Expanding the outermost collapsed
-    // one shows every row inside it
-    let level = Number(row.dataset.level);
-    let collapsed = null;
-    for (let header = row.previousElementSibling; header && level > 3;
-      header = header.previousElementSibling) {
-      if (Number(header.dataset.level) < level) {
-        level = Number(header.dataset.level);
-        const button = header.querySelector('button');
-        if (button.getAttribute('aria-expanded') === 'false') {
-          collapsed = button;
-        }
-      }
-    }
-    if (collapsed) {
-      ContentsTable.expand(collapsed, true);
-      this.save();
-    }
+    this.tree.reveal(row);
     row.scrollIntoView({ block: 'center' });
-  }
-
-  // The titles of the collapsed sections are kept in localStorage, one per line, by course
-  save() {
-    const collapsed = this.table.querySelectorAll('[data-type="section"] [aria-expanded="false"]');
-    const titles = [...collapsed].map((button) => button.textContent);
-    window.localStorage.setItem(this.key('collapsed'), titles.join('\n'));
-    this.showToggleAll();
-  }
-
-  // The Contents title shows its arrow expanded while any section is expanded
-  showToggleAll() {
-    const expanded = this.table.querySelector('[data-type="section"] [aria-expanded="true"]') !== null;
-    document.getElementById('toggle_all').setAttribute('aria-expanded', expanded);
-  }
-
-  restore() {
-    const titles = (window.localStorage.getItem(this.key('collapsed')) ?? '').split('\n');
-    const buttons = [...this.table.querySelectorAll(SECTION_BUTTONS)];
-    buttons.filter((button) => titles.includes(button.textContent))
-      .forEach((button) => ContentsTable.expand(button, false));
-    this.save();
   }
 
   // The key of a value of this course in localStorage or sessionStorage

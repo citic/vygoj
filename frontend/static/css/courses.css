@@ -1,5 +1,6 @@
 @import url('site.css');
 @import url('form.css');
+@import url('tree-table.css');
 
 /* The separator at an edge of the header of a column, its end or its start (data-edge), which the
    pointer drags and the arrows move (column-resizer.js), marked while it is under the pointer,
@@ -2098,88 +2099,17 @@
 
 /* Contents of the course: a row for each section, problem, or page, with its deadline, points,
    and progress, and the total row, in the course page and in the page of a student for the
-   professor of their section. contents-table.js sets --depth and --progress, and data-graded on
-   the progress cells. The user sets the widths of the concepts and of the bar of the progress
-   (--concepts-width and --bar-width), and hides columns (table-columns.js) */
+   professor of their section. Its rows fold as the ones of every tree (tree-table.css).
+   contents-table.js sets --progress, and data-graded on the progress cells. The user sets the
+   widths of the concepts and of the bar of the progress (--concepts-width and --bar-width), and
+   hides columns (table-columns.js) */
 :is(.course, .student_page) .contents {
-  --indent: 1.25rem;
-
-  /* The table text is a little bigger than the body text to be as tall as the arrows of the
-     section titles. --font-scale of site.css makes it smaller for fonts bigger than Anaheim */
-  --font-size: calc(1.1rem * var(--font-scale, 1));
-  --arrow-size: 1.7rem;
-
   /* The icon of the problems, a building block of two studs, drawn as the triangles of the site
      (site.css) with the lines of the icons of Material Symbols, which have none */
   --building-block: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 9h18v11H3zM5.5 9V5h5v4M13.5 9V5h5v4' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
 
   /* The color of the name and icon of a material, the one of a problem unless its row sets another */
   --material-color: var(--label-color);
-
-  width: 100%;
-  font-size: var(--font-size);
-  margin-top: 1.5rem;
-
-  /* The borders of collapsed cells would not stay with the headers at the top of the window */
-  border-collapse: separate;
-  border-spacing: 0;
-
-  & :is(th, td) {
-    padding: 0.5rem 0.75rem;
-    border-bottom: 1px solid rgb(128 128 128 / 25%);
-    text-align: start;
-
-    /* Long problem names like scient_notation_hw wrap on small screens */
-    overflow-wrap: anywhere;
-  }
-
-  /* The headers stay at the top of the window while the page scrolls, and the total row at its
-     bottom, as the ones of the tables of progress and concepts. The cells of each one stick
-     together, because the lines of cells that stick on their own would have gaps between them */
-  & :is(thead, tfoot) {
-    position: sticky;
-    z-index: 2;
-  }
-
-  & thead {
-    top: var(--sticky-top, 0);
-  }
-
-  & tfoot {
-    bottom: var(--sticky-bottom, 0);
-  }
-
-  /* The keyboard focus scrolls the page until its link is out of the headers and the total row */
-  & tbody :is(a, button) {
-    scroll-margin-block: 3.5rem;
-  }
-
-  & thead th {
-    border-bottom: 2px solid var(--bg-color);
-    background-color: Canvas;
-    color: var(--bg-color);
-    font-size: 1em;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
-  /* Section titles as big as the table text, in its color and without the marks of the headings
-     of the site; only the top level is a little bigger */
-  & :is(h2, h3, h4, h5, h6) {
-    margin: 0;
-    padding: 0;
-    border: none;
-    background: none;
-    font-size: 1em;
-    font-weight: 600;
-    letter-spacing: normal;
-    text-transform: none;
-    color: inherit;
-  }
-
-  & h3 {
-    font-size: 1.05em;
-  }
 
   /* The concepts that the concept map of the course lacks keep their color (site.css) */
   & tbody a:not([data-lacking]) {
@@ -2188,40 +2118,6 @@
 
   & tbody a:hover {
     text-decoration: underline;
-  }
-
-  & tr[data-type="section"] {
-    background-color: rgb(128 128 128 / 8%);
-  }
-
-  /* Section titles are buttons that fold their rows, and the Contents title folds all of them;
-     the arrow shows the state. They are the buttons of the headers (th), not the information
-     buttons of the problems */
-  & th button,
-  & th button:hover {
-    all: unset;
-    cursor: pointer;
-  }
-
-  & th :is(button, a):focus-visible {
-    outline: 2px solid var(--bg-color);
-  }
-
-  /* Triangle of the site (site.css) in a box of fixed size so the title does not move when it
-     changes. Its size comes from the table, so every title, small or big, has the same one */
-  & th button[aria-expanded]::before {
-    content: '';
-    display: inline-block;
-    width: 1em;
-    height: 1em;
-    font-size: var(--arrow-size);
-    vertical-align: middle;
-    background-color: gray;
-    mask: var(--arrow-expanded) center / contain no-repeat;
-  }
-
-  & th button[aria-expanded="false"]::before {
-    mask-image: var(--arrow-collapsed);
   }
 
   /* The name of a problem or page and its icon have the color of its kind */
@@ -2388,34 +2284,14 @@
      over the total row, which sticks to the bottom of the window, and the footer of the site: the
      ones of its deadline, with the box that shifts the next ones and the button of the automatic one
      below them, and the ones of its opening, in a fieldset that collapses, without the frame of the
-     ones of the forms (form.css) nor a box, so its fields take the columns of the others.
-     deadline-editor.js sets --shift where they would leave the page */
+     ones of the forms (form.css) nor a box, so its fields take the columns of the others. They
+     float as every .floating_form (form.css) */
   & td.deadline:has(> .deadline_editor) {
     position: relative;
   }
 
   & .deadline_editor {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    z-index: 31;
-    display: grid;
     grid-template-columns: 1fr auto;
-    gap: 0.375rem;
-    width: max-content;
-    padding: 0.375rem;
-    translate: var(--shift, 0);
-    border: 1px solid var(--card-border);
-    border-radius: 0.5rem;
-    background-color: Canvas;
-    box-shadow: 0 2px 8px var(--button-shadow);
-    color: CanvasText;
-    font-size: 0.9em;
-    font-weight: normal;
-
-    &[aria-busy="true"] {
-      opacity: 0.6;
-    }
 
     /* The fields of both dates are as high, in the fieldset and out of it */
     & :is([type="date"], [type="time"]) {
@@ -2555,16 +2431,6 @@
     vertical-align: middle;
     background: linear-gradient(to right, var(--success) var(--progress), rgb(128 128 128 / 20%) 0);
   }
-
-  /* Indent the name of each row by its depth in the course */
-  & tbody .name {
-    padding-inline-start: calc(0.75rem + var(--depth, 0) * var(--indent));
-  }
-
-  /* The icons of the problems and pages are in this space */
-  & tbody td.name {
-    padding-inline-start: calc(0.75rem + var(--depth, 0) * var(--indent) + var(--arrow-size));
-  }
 }
 
 /* The logos of the institution and of the unit are side by side in wide screens, and one over the
@@ -2690,14 +2556,6 @@
   }
 
   :is(.course, .student_page) .contents {
-    --indent: 0.75rem;
-    --font-size: calc(1rem * var(--font-scale, 1));
-    --arrow-size: 1.6rem;
-
-    & :is(th, td) {
-      padding-inline: 0.25rem;
-    }
-
     & td.progress[data-graded="true"]::before {
       display: none;
     }

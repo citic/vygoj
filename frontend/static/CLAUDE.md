@@ -195,6 +195,18 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `SearchField` that finds its head among the registered users, and `LogoField` (`logo-field.js`), its
   logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address
   that the user writes, shown before the form is sent.
+- `js/admin/unit-page.js`: the page of an academic unit, with its form and its degrees in
+  tabs, by the fragment of the URL (`#degrees`). `Degrees` (`js/admin/degrees.js`) is the table of
+  the degrees and their study plans (`templates/degree_macros.html`), which the server answers again
+  after each change.
+- `js/tree-table.js`: `TreeTable`, a table whose rows are a tree (`data-level`), where the titles
+  fold the rows inside them and the header all of them, with the folded ones in `localStorage`, and
+  its styles, `css/tree-table.css` (`tree_table` class): the contents of a course and the degrees
+  of a unit. Use both for another table of this kind.
+- `js/floating-form.js`: `FloatingForm`, a small form that floats beside the button that opens it,
+  from a `<template>`, and shows in its fields the errors that the server answers. Use it, with the
+  `floating_form` class of `form.css`, to change a row of a table without another page. The
+  `DeadlineEditor` below shares only the class, because it saves itself.
 - `js/user/avatar-editor.js`: `AvatarEditor`, the photo of the user in their preferences
   (`user.html`): it shows the chosen file in a canvas, where the user drags it, moves it with the
   arrow keys, and zooms it, and puts that square, reduced, in the place of the file when the form
@@ -209,8 +221,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   signature sheets of a section (`signature_sheet.html`, `css/signatures.css`), whose main element
   has the `printable` class of `css/printable.css`, with the rules of the paper (`@media print`)
   that they share.
-- `js/course/contents-table.js`: `ContentsTable`, the table of the contents of a course
-  (`templates/contents_macros.html`), in the course page and in the Exercises tab of the page of a
+- `js/course/contents-table.js`: `ContentsTable`, the table of the contents of a course, a
+  `TreeTable` (`templates/contents_macros.html`), in the course page and in the Exercises tab of the page of a
   student (`section/student-exercises.js`). It shows the progress of the course in the total row and
   after the title of their column (the header of the page shows the grade of the section, from the
   server), switches the deadlines between the dates of the section, the plan of the course, only for
@@ -394,7 +406,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`panelOf()`), which the tab control shows while the others are `hidden`: the lists of courses
   of the home page (`courses.js`) and the tabs of the page of a section (`section-page.js`).
   `showTarget()` selects the tab that contains the element of the fragment of the URL, and
-  scrolls to it (`#assistants`, `#sharing`). Its styles are in `site.css`.
+  scrolls to it (`#assistants`, `#sharing`), and `followFragment()` keeps the selected tab in that
+  fragment, for the pages whose tabs have an address. Its styles are in `site.css`.
   `problem.html` shows the test cases as its tabs, and `problem.js` adds the ones of the user
   after them, with the purple border of `--user-test`, and the buttons of the required ones that
   are missing next to the tab list (`missing_tests`), outside it: a tab list has only tabs.
@@ -457,8 +470,9 @@ behavior of a page, doing what the user does.
   sanitized or escaped, as the page itself: `question-form.js` parses the question that the server
   answers with `DOMParser` (which runs no scripts, and the CSP blocks inline ones) and moves its
   element into the page, `side-panel.js` the fragments of URLs of this site, such as
-  `problem_info.html`, `deadline-editor.js` the cells of `deadline_cells.html`, and
-  `student-concepts.js` the notes of `concept_suggestions.html`. Never build such HTML in the
+  `problem_info.html`, `deadline-editor.js` the cells of `deadline_cells.html`,
+  `student-concepts.js` the notes of `concept_suggestions.html`, and `degrees.js` the table
+  of `degrees.html`. Never build such HTML in the
   client, and never parse other answers this way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.

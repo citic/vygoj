@@ -1,12 +1,13 @@
 {% import 'macros.html' as macros %}
+{% import 'degree_macros.html' as degree_macros with context %}
 {% import 'unit_macros.html' as unit_macros with context %}
 {% extends 'base.html' %}
 {%- block styles %}
     <link rel="stylesheet" href="/css/admin.css">
 {%- endblock %}
-{%- block main %}
-      <main class="academic_unit">
-        <h2>{{ it.title }}</h2>
+
+{#- The form of the unit, for who may change it #}
+{%- macro unit_form() %}
         <form method="post" enctype="multipart/form-data">
           {{ it.form.hidden_tag() }}
           <fieldset class="unit">
@@ -51,9 +52,49 @@
             <a class="button outline reject" href="{{ it.back_url }}">{{ _('Cancel') }}</a>
           </p>
         </form>
+{%- endmacro %}
+
+{#- The degrees that the unit offers (degree_macros.html), with the forms that change them #}
+{%- macro unit_degrees() %}
+{{- degree_macros.degree_table(it.degrees) }}
+{{- degree_macros.degree_forms(it.degrees) }}
+{%- endmacro %}
+
+{%- block main %}
+      {#- A new unit only has its form, and who heads the unit, who does not change it, sees only its
+          degrees. The others have a tab for each one, the one of the fragment of the URL
+          (unit-page.js) #}
+      <main class="academic_unit">
+        <h2>{{ it.title }}</h2>
+{%- if it.form and it.degrees %}
+        <tab-control class="unit_tabs">
+          <div class="tabs" role="tablist" aria-label="{{ _('Academic unit') }}">
+            <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="true">{{ _('Settings') }}</button>
+            <button type="button" id="degrees_tab" role="tab" aria-controls="degrees" aria-selected="false">{{ _('Degrees') }}</button>
+          </div>
+          <section id="settings" role="tabpanel" aria-labelledby="settings_tab">
+{{- unit_form() }}
+          </section>
+          <section class="degrees" id="degrees" role="tabpanel" aria-labelledby="degrees_tab" data-csrf-token="{{ csrf_token() }}" hidden>
+{{- unit_degrees() }}
+          </section>
+        </tab-control>
+{%- elif it.form %}
+{{- unit_form() }}
+{%- else %}
+        <section class="degrees" id="degrees" data-csrf-token="{{ csrf_token() }}">
+          <h3>{{ _('Degrees') }}</h3>
+{{- unit_degrees() }}
+        </section>
+{%- endif %}
       </main>
 {%- endblock %}
 {%- block scripts %}
   {{ super() }}
+{%- if it.form %}
     <script src="/js/admin/unit-form.js" type="module" async></script>
+{%- endif %}
+{%- if it.degrees %}
+    <script src="/js/admin/unit-page.js" type="module" async></script>
+{%- endif %}
 {%- endblock %}
