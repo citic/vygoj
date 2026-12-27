@@ -1,0 +1,4 @@
+{#- The professors of a unit after a change, which static/js/admin/professors.js puts in its page in
+    the place of the previous ones (ProfessorController) #}
+{% import 'professor_macros.html' as professor_macros with context %}
+{{ professor_macros.professor_list(it) }}

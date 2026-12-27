@@ -18,6 +18,8 @@ erDiagram
     academic_units ||--o{ academic_units : "contains"
     users ||--o{ academic_units : "heads"
     academic_units ||--o{ lesson_breaks : "has no lessons in"
+    academic_units ||--o{ unit_professors : "has"
+    users ||--o{ unit_professors : "works as"
     academic_units ||--o{ degrees : "offers"
     degrees ||--o{ study_plans : "has"
     study_plans ||--o{ plan_courses : "has"
@@ -165,6 +167,16 @@ erDiagram
         date first_day
         date last_day
         bool yearly
+    }
+    unit_professors {
+        int id PK
+        int unit_id FK
+        int institution_id FK "the one of the unit"
+        int user_id FK "once in each unit"
+        bool is_base "true in one of their units of the institution"
+        string appointment "interim, continuous, or tenured"
+        int weekly_hours
+        string status "active, on_leave, sabbatical, sick_leave, retired, or inactive"
     }
     degrees {
         int id PK

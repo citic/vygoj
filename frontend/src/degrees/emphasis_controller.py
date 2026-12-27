@@ -7,9 +7,9 @@ from activity_log import log_event
 from db import db
 from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
-from degrees.degree_change import changed_values, find_for_change, refuse, refuse_form
 from degrees.plan_course import delete_unused_courses
 from degrees.plan_emphasis import MAX_EMPHASES, EmphasisForm, PlanEmphasis
+from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 
 class EmphasisController:
     """ Changes the emphases of a study plan """

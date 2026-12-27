@@ -2,10 +2,10 @@
 the units the ones inside theirs (units/unit_access.py): the list of the institutions, the page of
 an institution, with the tree of its units and the form of its calendar, only for administrators
 (units/calendar_controller.py stores it), and the page of a unit, with its form, which has the
-user who heads it, and the degrees that it offers (degrees/degree_controller.py changes
-them). A change of the heads changes who has the staff role. A unit is deleted with the ones
-inside it, unless one of them offers sections or degrees. See "Academic units" in
-design/readme.adoc """
+user who heads it, the degrees that it offers (degrees/degree_controller.py changes them), and its
+professors (units/professor_controller.py). A change of the heads changes who has the staff role. A
+unit is deleted with the ones inside it, unless one of them offers sections or degrees, or has
+professors. See "Academic units" in design/readme.adoc """
 
 import collections
 
@@ -26,9 +26,11 @@ from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, log_staff, pr
     unit_choices, unit_tree, unit_trees, update_staff)
 from units.calendar_form import CalendarForm
 from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
+from units.professor_controller import professor_tab
 from units.unit_access import UnitAccess
 from units.unit_form import UnitForm
 from units.unit_logo import LOGO_SIDE, delete_logo, delete_unit_folders, store_logo
+from units.unit_professor import units_with_professors
 from users import User
 
 class UnitController:
@@ -91,8 +93,8 @@ class UnitController:
     @staticmethod
     def delete_obstacles(rows: list, sections: dict) -> dict:
         """ Return why the units of the rows (unit_tree()) that cannot be deleted are not, by their
-        ids: they offer sections, counted by unit id in the given dictionary, or degrees, or teach
-        courses of study plans, or they contain a unit that does """
+        ids: they offer sections, counted by unit id in the given dictionary, or degrees, teach
+        courses of study plans, or have professors, or they contain a unit that does """
         reasons = {}
         for offering, own, inside in (
                 (sections, gettext('It offers sections'),
@@ -100,7 +102,9 @@ class UnitController:
                 (units_with_degrees(), gettext('It offers degrees'),
                     gettext('A unit inside it offers degrees')),
                 (units_with_courses(), gettext('It teaches courses of study plans'),
-                    gettext('A unit inside it teaches courses of study plans'))):
+                    gettext('A unit inside it teaches courses of study plans')),
+                (units_with_professors(), gettext('It has professors'),
+                    gettext('A unit inside it has professors'))):
             for unit in [row.unit for row in rows if row.unit.id in offering]:
                 reasons.setdefault(unit.id, own)
                 for container in unit.path()[:-1]:
@@ -133,7 +137,7 @@ class UnitController:
     @staticmethod
     def edit_unit(unit_id: int):
         """ Show the page of the unit of the given id, with its form, and store its changes. Who
-        heads the unit does not change it, so they only see the degrees that it offers """
+        heads the unit does not change it, so they only see its degrees and professors """
         access = UnitController.find_access()
         unit = UnitController.find_unit(unit_id)
         if flask.request.method == 'GET' and not access.manages(unit):
@@ -163,8 +167,8 @@ class UnitController:
     @staticmethod
     def delete_unit(unit_id: int):
         """ Delete the unit of the given id with the ones inside it, unless one of them offers
-        sections or degrees, or teaches courses of study plans, and go back to its institution, or
-        to the list of institutions if it was one """
+        sections or degrees, teaches courses of study plans, or has professors, and go back to its
+        institution, or to the list of institutions if it was one """
         access = UnitAccess.for_change()
         unit = UnitController.find_unit(unit_id)
         access.require(access.manages(unit))
@@ -180,10 +184,12 @@ class UnitController:
             changes = update_staff(heads)
             db.session.commit()
         except IntegrityError:
-            # The foreign keys of its sections, degrees, and courses, also of one added meanwhile
+            # The foreign keys of its sections, degrees, courses, and professors, also of one added
+            # meanwhile
             db.session.rollback()
-            flask.flash(gettext('%(unit)s, or a unit inside it, offers sections or degrees, or'
-                ' teaches courses of study plans, so it was not deleted.', unit=name), 'error')
+            flask.flash(gettext('%(unit)s, or a unit inside it, offers sections or degrees,'
+                ' teaches courses of study plans, or has professors, so it was not deleted.',
+                unit=name), 'error')
             return flask.redirect(page)
         delete_unit_folders(values)
         for deleted_id, fields in values.items():
@@ -287,7 +293,7 @@ class UnitController:
     def render(form: UnitForm | None, title: str, place: AcademicUnit | None, unit: AcademicUnit,
             access: UnitAccess):
         """ Show the page of the unit with the given title: its form, or None for who may not
-        change it, and the degrees that it offers, unless it is new. place is a unit of its
+        change it, and its degrees and professors, unless it is new. place is a unit of its
         institution, or None for a new institution """
         institution = place and place.institution()
         breadcrumbs = [UnitController.institutions_link()]
@@ -304,6 +310,7 @@ class UnitController:
             # The user of the head field, whose name the page shows
             'head': form and form.chosen_head(unit, access),
             'degrees': degree_tab(unit) if unit.id else None,
+            'professors': professor_tab(unit) if unit.id else None,
             'curriculum': UnitController.chosen_curriculum(unit),
             'access': access,
             'breadcrumbs': breadcrumbs,

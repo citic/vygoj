@@ -8,7 +8,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 
 ## Layout
 
-- `src/main.py`: Flask app, security headers (Talisman CSP), config, database setup, routes.
+- `src/main.py`: Flask app, security headers (Talisman CSP), config, database setup, routes, but
+  the ones of the academic units (`src/units/unit_routes.py`).
 - `src/settings.py`: `load_settings()` loads `config/defaults.py` and then `config/config.py` (or
   the file of `VYGOJ_CONFIG`), for `main.py` and for `src/gunicorn_conf.py`. The checks of the
   settings raise `SettingsError`, which stops the frontend with only its message
@@ -760,7 +761,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `templates/unit_macros.html` (see "Logos of the units" in `design/readme.adoc`).
   - `unit_form.py`: `UnitForm`, the form of a unit, with the checks of its fields.
   - `head_search.py`: `find_head()`, the active user of a username or email, and `HeadController`,
-    the users that the head field of that form finds while the user writes
+    the users that the head field of that form, and the one of a professor, find while the user writes
     (`static/js/admin/head-search.js`, see "Search of the heads" in `design/readme.adoc`). Who is
     not an administrator finds only professors and staff by their names, and the others by their
     whole email: keep it so.
@@ -774,8 +775,22 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `unit_controller.py`: `UnitController`, the pages of administrators and heads with the
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
     one and the form of its calendar (`templates/institution.html`), and the page of a unit
-    (`templates/academic_unit.html`), with its form, logged as `academic_unit`, and its degrees,
-    the only part for who heads it.
+    (`templates/academic_unit.html`), with its form, logged as `academic_unit`, and its degrees
+    and its professors, the only parts for who heads it.
+  - `unit_routes.py`: the routes of the pages and changes of the units, their professors, and their
+    degrees, which `main.py` adds to the application (`add_unit_routes()`). Put the new ones there.
+  - `unit_change.py`: what the changes of the professors, degrees, plans, and their courses share:
+    `find_for_change()`, which locks the units and stops who does not manage the item, the
+    answers with errors (`refuse()`, `refuse_form()`), and the question that the user must accept
+    first (`ask()`, status 409). Every request that changes them starts with `find_for_change()`.
+  - `unit_professor.py`: `UnitProfessor` (`unit_professors` table), the professors of each unit
+    (#248), with their appointment, hours, status, and base unit, exactly one in each institution.
+    `ProfessorRow` tells the status that the pages show: who is active but teaches no section is
+    inactive, which is computed each time: never store it. The status may be health data: never log
+    it, nor show it to others. `professor_form.py`: `ProfessorForm`. `professor_controller.py`:
+    `ProfessorController`, their changes, logged as `unit_professor`, which answer the tables again
+    (`templates/professor_macros.html`), and the search of the users to add, who get the role of
+    professor (see "Professors of the units" in `design/readme.adoc`).
   - `unit_file.py`: `read_units()`, the units of the file that an administrator imports, an outline
     by indentation or a table with the parent of each unit, as `UnitEntry`; `unit_import.py`:
     `UnitImport`, those units compared with the ones of the database, which an import never
@@ -804,11 +819,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `PlanCourse` goes to its `COPIED_COLUMNS` too), for
     who may add units to the unit (`UnitAccess.may_add()`), logged as `degree` and
     `study_plan`. A change answers the table again (`templates/degrees.html`), or the
-    errors of the fields as JSON with status 400.
-  - `degree_change.py`: what the changes of the degrees, plans, and their courses share:
-    `find_for_change()`, which locks the units and stops who does not manage the item, and the
-    answers with errors (`refuse()`, `refuse_form()`). Every request that changes them starts with
-    it.
+    errors of the fields as JSON with status 400 (`units/unit_change.py`).
   - `plan_course.py`: the courses of the plans, their curriculum (see "Curriculum of a study plan"
     in `design/readme.adoc`): `InstitutionCourse` (`institution_courses` table: the code and name
     of a course, and the unit that teaches it, shared by the plans of its institution, not the ones
@@ -1046,7 +1057,8 @@ backend and the engine image (see the root `CLAUDE.md`).
 
 - Python style is in the root `CLAUDE.md`. Section banners in this layer look like
   `# Courses ------...` padded to 100 columns.
-- Controllers are classes with `@staticmethod` handlers called from routes in `main.py`. Keep
+- Controllers are classes with `@staticmethod` handlers called from routes in `main.py` (or in
+  `units/unit_routes.py`). Keep
   routes thin and put logic in the controllers.
 - Every change of a `db.Model` (tables, columns, types, constraints, indexes) comes with its
   migration in the same change: run `make database`, then `make migration MSG="..."`, and review

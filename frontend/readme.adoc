@@ -477,7 +477,7 @@ Each unit has these actions:
 | Add (+) | Adds a unit inside it
 | Degrees (mortarboard) | Opens the careers that the unit offers, with their study plans (<<degrees>>)
 | Edit (pencil) | Changes its name, its acronym, its _Course prefixes_, the letters that start the codes of the courses that it teaches (e.g. `MA`, or `EG, SR`), which the curricula use (<<curriculum>>), the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
-| Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections or degrees, or teaches courses of a study plan, it cannot be deleted: its button is disabled, and tells why
+| Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections or degrees, teaches courses of a study plan, or has professors, it cannot be deleted: its button is disabled, and tells why
 |===
 
 The _Head_ of a unit is the person in charge of it, whatever the institution calls the position: director, dean, chair, or coordinator. It is optional. Write a part of their name or email, and choose them in the list of registered users that the form shows, the professors and the administrative staff first. Any active user may head a unit, and the same person may head several ones. If the list does not have the person, they have no account in VygOJ: ask them to log in first, and then choose them. Heads get the administrative staff role at once, and lose it when they no longer head any unit.
@@ -489,14 +489,35 @@ You do not have to keep all the units of a large institution. Choose the heads o
 
 Heads have an _Academic units_ link in the _Administration_ section of the home page, which lists their institution. Its page shows the whole tree, with the buttons of the units that they manage:
 
-* In the unit that they head, _Add_ (+) and _Degrees_ (<<degrees>>). They change neither its data nor who heads it: an administrator does it, or the head of a unit that contains it.
-* In the units inside it, at any level, all the actions: add, edit, move inside their own unit, choose the head, delete, and manage their degrees.
+* In the unit that they head, _Add_ (+) and _Degrees_ (<<degrees>>), whose page also has its professors (<<unit_professors>>). They change neither its data nor who heads it: an administrator does it, or the head of a unit that contains it.
+* In the units inside it, at any level, all the actions: add, edit, move inside their own unit, choose the head, delete, and manage their degrees and professors.
 
 Heads also close the sections of professors who left. The number of sections of a unit that they head, or of one inside it, is a link to the list of those sections, with their professors, dates, and number of students. The trash can of each one deletes it if nobody has worked in it, or else archives it (<<section_closing>>). Heads see how many students worked in a section, but neither who they are nor their grades.
 
 Only administrators add and change institutions, import units from a file, and change the calendar of an institution. When you choose another head for a unit, the previous one loses the access at once.
 
 To choose a head, administrators find any active user by their name. The heads find the professors and the administrative staff by their names, and any other person only by their whole email.
+
+[[unit_professors]]
+==== Professors of a unit
+
+The _Professors_ tab of the page of a unit lists who works with it, and below them the former professors. Administrators keep the list, and so do the head of the unit and the heads of the units that contain it.
+
+_+ Add_ adds a professor. Write a part of their name or email and choose them in the list, as the head of a unit. They need an account in VygOJ, and adding them gives them the professor role, so they may publish courses. The pencil changes their data:
+
+[cols="1,4",options="header"]
+|===
+| Field | Meaning
+
+| Appointment | _Interim_, _Continuous_, or _Tenured_
+| Hours per week | The hours that they work with this unit, from 0 to 60. A full time has 40
+| Status | _Active_, _On leave_, _On sabbatical_, _On sick leave_, _Retired_, or _Inactive_. The last two move them to the former professors
+| It is their base unit | A professor may work with several units of an institution, and one of them is their base unit. The first one is the base unit until you mark this box in another one. If they work in the current one, VygOJ asks you before the change
+|===
+
+An active professor who teaches no section of the unit, nor of the units inside it, now or later, shows as _Inactive_, _without sections_, among the former ones. You do not have to do anything: they return to the current ones when they have a section.
+
+The trash can removes a professor from the unit, e.g. one added by mistake. It is better to mark as _Retired_ or _Inactive_ the ones who left, so the unit remembers them. If you remove a professor from their base unit, another of their units takes its place, and the confirmation tells which one. They keep the professor role, which only administrators take away.
 
 [[degrees]]
 ==== Degrees and study plans

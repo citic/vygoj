@@ -76,8 +76,8 @@ EVENTS = ('visit', 'login', 'login_failed', 'login_blocked', 'logout', 'session_
     'resume_edit', 'resume_link', 'user_create', 'user_admin', 'run_new', 'run_repeated',
     'run_rejected', 'run_failed', 'save', 'save_rejected', 'log_download', 'sso_provider',
     'user_update', 'user_suspend', 'user_activate', 'user_delete', 'academic_unit',
-    'degree', 'study_plan', 'plan_course', 'plan_emphasis', 'repo_job', 'repo_origin',
-    'professor_repo',
+    'unit_professor', 'degree', 'study_plan', 'plan_course', 'plan_emphasis', 'repo_job',
+    'repo_origin', 'professor_repo',
     'section_create', 'section_edit', 'section_delete', 'section_assistant', 'section_student',
     'section_deadline', 'student_deadline', 'assessment_apply', 'section_update', 'course_enroll',
     'course_enroll_failed', 'course_withdraw', 'answer', 'answer_rejected', 'info',
@@ -144,6 +144,12 @@ def role_letters(roles) -> str:
     for a professor who is also an administrator, or NO_ROLES if they have none. Unknown roles are
     left out """
     return ''.join(letter for role, letter in ROLE_LETTERS.items() if role in roles) or NO_ROLES
+
+def log_visit():
+    """ Log the visit to a page of data tables, unless a script of the page asked for it (fetch()
+    sends Sec-Fetch-Dest: empty), such as a search while the user types, which is not a visit """
+    if flask.request.headers.get('Sec-Fetch-Dest') != 'empty':
+        log_event('visit')
 
 def log_run(event: str, run_data: dict, result_json: str = None, when: datetime.datetime = None,
         **cells):

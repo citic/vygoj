@@ -1,7 +1,8 @@
 """ The search of the user who heads an academic unit, while somebody who manages the unit writes
 their name or email in its form (static/js/admin/head-search.js). Heads are registered users, so a
 person without account logs in first. Only administrators find any user by their name: the list of
-users is not for the heads of the units. See "Search of the heads" in design/readme.adoc """
+users is not for the heads of the units. The professors of a unit are found in the same way
+(units/professor_controller.py). See "Search of the heads" in design/readme.adoc """
 import flask
 
 from admin import with_role
@@ -59,20 +60,32 @@ def head_text(user: User, access: UnitAccess) -> str:
     is_usual = 'professor' in user.roles or HEAD_ROLE in user.roles
     return user.username if access.is_admin or is_usual else user.email
 
+def found_users(access: UnitAccess) -> tuple:
+    """ Return the users that the text of the URL (?q=...) finds, at most MAX_HEADS, and whether
+    there are others """
+    text = clean_line(flask.request.args.get('q', ''))[:MAX_USERNAME_LENGTH]
+    users = search_heads(text, access) if len(text) >= MIN_SEARCH_LENGTH else []
+    return users[:MAX_HEADS], len(users) > MAX_HEADS
+
+def user_view(user: User, access: UnitAccess) -> dict:
+    """ Return a user that a search found, as {head, fullname, email}, where head is the text of
+    the field for that user """
+    return { 'head': head_text(user, access), 'fullname': user.fullname, 'email': user.email or '' }
+
+def answer_users(users: list, more: bool):
+    """ Answer the users of a search (user_view()) as JSON: {users, more}, where more tells whether
+    there are others """
+    response = flask.jsonify(more=more, users=users)
+    # Personal data that the browser must not keep
+    response.headers['Cache-Control'] = 'no-store'
+    return response
+
 class HeadController:
     """ Answers the searches of the head field of the form of a unit """
 
     @staticmethod
     def find_heads():
-        """ Answer the users that the text of the URL (?q=...) finds, as JSON: {users: [{head,
-        fullname, email}], more}, where head is the text of the field for that user, and more tells
-        whether there are others """
+        """ Answer the users that the text of the URL finds (found_users(), answer_users()) """
         access = UnitAccess()
-        text = clean_line(flask.request.args.get('q', ''))[:MAX_USERNAME_LENGTH]
-        users = search_heads(text, access) if len(text) >= MIN_SEARCH_LENGTH else []
-        response = flask.jsonify(more=len(users) > MAX_HEADS, users=[{
-            'head': head_text(user, access), 'fullname': user.fullname,
-            'email': user.email or '' } for user in users[:MAX_HEADS]])
-        # Personal data that the browser must not keep
-        response.headers['Cache-Control'] = 'no-store'
-        return response
+        users, more = found_users(access)
+        return answer_users([user_view(user, access) for user in users], more)

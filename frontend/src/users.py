@@ -112,7 +112,8 @@ EMAIL_PATTERN = r'[^@\s]+@[^@\s]+\.[^@\s]+$'
 # position, and nobody else (update_staff() of units/academic_unit.py). The role only tells it in
 # the pages: what they may do depends on the units that they head (units/unit_access.py), never on
 # the role.
-# TODO(EliuAV): the staff name professors and assign them courses, administrators do not
+# Who heads a unit also names its professors, who get their role (units/professor_controller.py).
+# TODO(EliuAV): the staff assign them courses too, administrators do not
 ROLES = {
     'student': lazy_gettext('Student'),
     'assistant': lazy_gettext('Assistant'),

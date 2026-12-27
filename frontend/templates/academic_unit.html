@@ -1,6 +1,7 @@
 {% import 'macros.html' as macros %}
 {% import 'curriculum_macros.html' as curriculum_macros with context %}
 {% import 'degree_macros.html' as degree_macros with context %}
+{% import 'professor_macros.html' as professor_macros with context %}
 {% import 'unit_macros.html' as unit_macros with context %}
 {% extends 'base.html' %}
 {%- block styles %}
@@ -72,32 +73,41 @@
 {%- endif %}
 {%- endmacro %}
 
+{#- The button of a tab, whose panel has the given id #}
+{%- macro tab_button(panel, name, selected=false) %}
+            <button type="button" id="{{ panel }}_tab" role="tab" aria-controls="{{ panel }}" aria-selected="{{ 'true' if selected else 'false' }}">{{ name }}</button>
+{%- endmacro %}
+
 {%- block main %}
-      {#- A new unit only has its form, and who heads the unit, who does not change it, sees only its
-          degrees. The others have a tab for each one, the one of the fragment of the URL
-          (unit-page.js) #}
+      {#- A new unit only has its form. The others have a tab for it, only for who may change the
+          unit, another one for its degrees, and another one for its professors, which who heads the
+          unit changes too. The tab is the one of the fragment of the URL (unit-page.js) #}
       <main class="academic_unit">
         <h2>{{ it.title }}</h2>
-{%- if it.form and it.degrees %}
+{%- if it.degrees %}
         <tab-control class="unit_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Academic unit') }}">
-            <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="true">{{ _('Settings') }}</button>
-            <button type="button" id="degrees_tab" role="tab" aria-controls="degrees" aria-selected="false">{{ _('Degrees') }}</button>
+{%-   if it.form %}
+{{- tab_button('settings', _('Settings'), true) }}
+{%-   endif %}
+{{- tab_button('degrees', _('Degrees'), not it.form) }}
+{{- tab_button('professors', _('Professors')) }}
           </div>
+{%-   if it.form %}
           <section id="settings" role="tabpanel" aria-labelledby="settings_tab">
 {{- unit_form() }}
           </section>
-          <section class="degrees" id="degrees" role="tabpanel" aria-labelledby="degrees_tab" data-csrf-token="{{ csrf_token() }}" hidden>
+{%-   endif %}
+          <section class="degrees" id="degrees" role="tabpanel" aria-labelledby="degrees_tab" data-csrf-token="{{ csrf_token() }}"{% if it.form %} hidden{% endif %}>
 {{- unit_degrees() }}
           </section>
+          <section class="professors" id="professors" role="tabpanel" aria-labelledby="professors_tab" data-csrf-token="{{ csrf_token() }}" hidden>
+{{- professor_macros.professor_list(it.professors) }}
+{{- professor_macros.professor_form(it.professors) }}
+          </section>
         </tab-control>
-{%- elif it.form %}
-{{- unit_form() }}
 {%- else %}
-        <section class="degrees" id="degrees" data-csrf-token="{{ csrf_token() }}">
-          <h3>{{ _('Degrees') }}</h3>
-{{- unit_degrees() }}
-        </section>
+{{- unit_form() }}
 {%- endif %}
       </main>
 {%- endblock %}

@@ -9,10 +9,10 @@ from activity_log import log_event
 from db import db
 from degrees.degree import (DEGREE_LEVELS, MAX_DEGREES, MAX_PLANS, PLAN_STATES, Degree, StudyPlan,
     degrees_of)
-from degrees.degree_change import changed_values, find_for_change, refuse, refuse_form
 from degrees.degree_form import DegreeForm, PlanForm
 from degrees.plan_course import copy_courses, course_counts, delete_unused_courses
 from units.academic_unit import AcademicUnit
+from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 
 # The event of the activity log of each kind of row, and the name of its id
 EVENTS = { Degree: ('degree', 'degree_id'), StudyPlan: ('study_plan', 'plan_id') }

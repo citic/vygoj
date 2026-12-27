@@ -4,7 +4,8 @@
 // its data-values (JSON), or else the ones of the template. An array checks a group of checkboxes.
 // It is sent to the data-url of the button when the user presses Save or Enter, while Escape and
 // its Cancel button drop it. The server answers with status 400 the errors of the fields, by their
-// names, which show in them, or else an HTML fragment, which the page takes (onSaved)
+// names, which show in them, with status 409 a question, which the user must accept to send the
+// form again, or else an HTML fragment, which the page takes (onSaved)
 import _ from './i18n.js';
 
 // Milliseconds to wait for the answer of a save, which fails after them
@@ -139,25 +140,36 @@ export default class FloatingForm {
     }
   }
 
-  // Sends the form to the URL, once, and gives the answer to the page, or shows its errors
-  async send(url = this.button.dataset.url) {
+  // Sends the form to the URL, once, and gives the answer to the page, or shows its errors. If the
+  // server asks something, the form is sent again once the user accepts it, with the values that
+  // tell what they accepted, { name: value }
+  async send(url = this.button.dataset.url, accepted = {}) {
     const { form, button } = this;
     if (form.ariaBusy === 'true') {
       return;
     }
     form.ariaBusy = 'true';
-    const { html, errors } = await this.request(url, new FormData(form));
+    const data = new FormData(form);
+    Object.entries(accepted).forEach(([name, value]) => data.set(name, value));
+    const { html, errors, confirm } = await this.request(url, data);
     form.ariaBusy = 'false';
     if (errors) {
       this.showErrors(errors);
+      return;
+    }
+    if (confirm) {
+      // eslint-disable-next-line no-alert -- as the buttons that delete (confirm.js)
+      if (window.confirm(confirm.question)) {
+        await this.send(url, confirm.values);
+      }
       return;
     }
     this.close();
     this.onSaved(html, button);
   }
 
-  // Sends the data (FormData) to the URL, and returns the answer of the server, { html: string } or
-  // { errors: { name: string } }
+  // Sends the data (FormData) to the URL, and returns the answer of the server, { html: string },
+  // { errors: { name: string } }, or { confirm: { question: string, values: { name: value } } }
   async request(url, body) {
     try {
       const response = await fetch(url, {
@@ -173,6 +185,12 @@ export default class FloatingForm {
         const { errors } = await response.json();
         if (errors) {
           return { errors };
+        }
+      }
+      if (response.status === 409) {
+        const { confirm } = await response.json();
+        if (confirm) {
+          return { confirm };
         }
       }
     } catch (error) {

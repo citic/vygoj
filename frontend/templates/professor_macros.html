@@ -1,0 +1,88 @@
+{#- The professors of an academic unit (professor_tab() of units/professor_controller.py), in the page
+    of the unit (academic_unit.html): the current ones, and the former ones in another table. A
+    change answers both again (unit_professors.html), which static/js/admin/professors.js puts in
+    the place of the previous ones #}
+{% import 'degree_macros.html' as degree_macros with context %}
+
+{#- The row of a professor (ProfessorRow), with the name of their base unit, and the buttons that
+    change and remove them. Who is active but teaches no section shows as inactive, with the reason #}
+{%- macro professor_row(row, tab) %}
+{%- set professor, base = row.professor, row.base_unit() %}
+{%- set user = professor.user %}
+{%- set name, next_base = user.fullname or user.username, row.next_base() %}
+{%- set question = _('Remove %(name)s from the professors of %(unit)s?', name=name, unit=tab.unit.short_name()) %}
+{%- if next_base %}{% set question = question ~ ' ' ~ _('Their base unit will be %(unit)s.', unit=next_base.short_name()) %}{% endif %}
+                <tr class="professor" id="professor_{{ professor.id }}" data-status="{{ row.status() }}">
+                  <th scope="row" class="name">{% if row.has_page() %}<a href="{{ url_for('get_user_page', user_id=user.id) }}">{{ name }}</a>{% else %}{{ name }}{% endif %}</th>
+                  <td class="base_unit"{% if base == tab.unit %} data-current{% endif %} title="{{ base.full_name() }}">{{ base.short_name() }}</td>
+                  <td class="appointment">{{ tab.appointments[professor.appointment] }}</td>
+                  <td class="weekly_hours">{{ professor.weekly_hours }}</td>
+                  <td class="status"><span class="state">{{ tab.statuses[row.status()] }}</span>{% if row.is_idle() %} <span class="reason">{{ _('without sections') }}</span>{% endif %}</td>
+                  <td class="actions">
+                    <button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="professor_form" data-url="{{ url_for('edit_professor', professor_id=professor.id) }}" data-values='{{ professor.form_values()|tojson }}' data-name="{{ name }}" data-base='{{ row.base_view()|tojson }}' title="{{ _('Edit') }}" aria-label="{{ _('Edit %(name)s', name=name) }}" hidden>edit</button>
+{{- degree_macros.delete_button(url_for('delete_professor', professor_id=professor.id), question, _('Remove %(name)s', name=name)) }}
+                  </td>
+                </tr>
+{%- endmacro %}
+
+{#- A table of professors, whose title is its caption #}
+{%- macro professor_table(rows, caption, tab) %}
+            <table class="data_table professors_table">
+              <caption>{{ caption }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">{{ _('Name') }}</th>
+                  <th scope="col">{{ _('Base unit') }}</th>
+                  <th scope="col">{{ _('Appointment') }}</th>
+                  <th scope="col" class="weekly_hours">{{ _('Hours per week') }}</th>
+                  <th scope="col" class="status">{{ _('Status') }}</th>
+                  <th scope="col" class="actions">{{ _('Actions') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%- for row in rows %}
+{{- professor_row(row, tab) }}
+{%- endfor %}
+              </tbody>
+            </table>
+{%- endmacro %}
+
+{#- Both tables, with the button that adds a professor #}
+{%- macro professor_list(tab) %}
+          <div class="professor_list">
+            <p class="add"><button type="button" class="open_form button outline confirm small" data-form="professor_form" data-url="{{ url_for('add_professor', unit_id=tab.unit.id) }}" aria-label="{{ _('Add a professor') }}" hidden>+ {{ _('Add') }}</button></p>
+{%- if tab.current %}
+{{- professor_table(tab.current, _('Professors'), tab) }}
+{%- else %}
+            <p class="empty">{{ _('The unit has no professors with sections. Add the ones who work with it.') if not tab.former else _('No professor of the unit is active now.') }}</p>
+{%- endif %}
+{%- if tab.former %}
+{{- professor_table(tab.former, _('Former professors'), tab) }}
+{%- endif %}
+            <p class="hint">{{ _('An active professor who teaches no section of the unit, neither now nor soon, is listed as inactive among the former ones until they have one.') }}</p>
+          </div>
+{%- endmacro %}
+
+{#- The form of a professor, which the buttons of the tables open. The one of a new professor finds
+    them among the registered users while the user writes (professor-search.js), and the one of
+    another has their name in the place of that field. Its script tells below the checkbox which is
+    their base unit #}
+{%- macro professor_form(tab) %}
+          <template id="professor_form">
+            <form class="floating_form" aria-label="{{ _('Professor') }}">
+              <div class="field user head_search search_field" data-url="{{ url_for('find_professors', unit_id=tab.unit.id) }}">
+                {{ tab.form.user.label }}
+                {{ tab.form.user(autocomplete='off', placeholder=_('Name or email'), required=true) }}
+                <output class="chosen_head" for="{{ tab.form.user.id }}"></output>
+              </div>
+{{- degree_macros.floating_field(tab.form.appointment) }}
+{{- degree_macros.floating_field(tab.form.weekly_hours, min=0, max=tab.max_hours) }}
+{{- degree_macros.floating_field(tab.form.status) }}
+              <p class="is_base">
+                <label>{{ tab.form.is_base(**{'aria-describedby': 'professor_base_hint'}) }} {{ tab.form.is_base.label.text }}</label>
+                <small class="hint" id="professor_base_hint"></small>
+              </p>
+{{- degree_macros.form_actions() }}
+            </form>
+          </template>
+{%- endmacro %}

@@ -39,10 +39,6 @@ from problems.problem_controller import (ProblemController, lang_server_http_url
     lang_server_status_url, user_tests)
 from problems.problem_info import ProblemInfoController
 from profiles.user_page import UserPageController
-from degrees.curriculum_controller import CurriculumController
-from degrees.degree_controller import DegreeController
-from degrees.emphasis_controller import EmphasisController
-from degrees.plan_import_controller import PlanImportController
 from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
 from resumes.resume_controller import ResumeController
@@ -52,17 +48,13 @@ from settings import (SettingsError, config_file as settings_file, load_settings
 from sso import SsoAdminController, SsoController, SsoProvider
 from users import (DEFAULT_FONT, FONTS, ROLES, TRANSLATIONS_FOLDER, User, UserForm,
     client_translations, font_url, log_out, refresh_session, require_login, select_language)
-from units.calendar_controller import CalendarController
-from units.head_search import HeadController
-from units.import_controller import ImportController
-from units.unit_controller import UnitController
-from units.unit_sections import UnitSectionController
 from units.unit_logo import logo_src, logo_unit, send_logo
+from units.unit_routes import add_unit_routes
 from units.unit_search import UnitSearchController
 from user_sessions import SessionController, activity_interval
 from user_sessions import check_config as check_session_config
 from db import db
-from activity_log import LogController, add_listener, log_event
+from activity_log import LogController, add_listener, log_event, log_visit
 from daily_activity import count_event
 
 # Web application ---------------------------------------------------------------------------------
@@ -303,12 +295,6 @@ add_listener(count_event)
 def check_session():
     """ Log out users that an administrator suspended or deleted after they logged in """
     refresh_session()
-
-def log_visit():
-    """ Log the visit to a page of data tables, unless a script of the page asked for it (fetch()
-    sends Sec-Fetch-Dest: empty), such as a search while the user types, which is not a visit """
-    if flask.request.headers.get('Sec-Fetch-Dest') != 'empty':
-        log_event('visit')
 
 def log_course_visit(course: str, material: str, kind: str):
     """ Log the visit to a page of a course: the course itself, or a problem or page of it (the
@@ -738,163 +724,8 @@ def delete_user(user_id):
     """ Administrator removes a user and their data, but not their activity in the log """
     return UserAdminController.delete_user(user_id)
 
-@app.route('/admin/institutions')
-def get_institutions():
-    """ Administrator, or the head of a unit, asked for the list of institutions """
-    log_visit()
-    return UnitController.get_institutions()
-
-@app.route('/admin/institutions/new', methods=['GET', 'POST'])
-def add_institution():
-    """ Administrator asked for the form of a new institution, or sent it """
-    return UnitController.add_unit()
-
-@app.route('/admin/institutions/import', methods=['POST'])
-def import_institutions():
-    """ Administrator sent a file with institutions and their units, or confirmed it """
-    return ImportController.import_units()
-
-@app.route('/admin/institutions/<int:unit_id>/import', methods=['POST'])
-def import_units(unit_id):
-    """ Administrator sent a file with the units of an institution, or confirmed it """
-    return ImportController.import_units(unit_id)
-
-@app.route('/admin/institutions/<int:unit_id>')
-def get_institution(unit_id):
-    """ Administrator, or the head of a unit, asked for the units of an institution """
-    log_visit()
-    return UnitController.get_institution(unit_id)
-
-@app.route('/admin/institutions/<int:unit_id>/calendar', methods=['POST'])
-def save_calendar(unit_id):
-    """ Administrator sent the form of the calendar of an institution, or confirmed it """
-    return CalendarController.save(unit_id)
-
-@app.route('/admin/units/heads')
-def find_heads():
-    """ The form of an academic unit asked for the users that may head it """
-    return HeadController.find_heads()
-
-@app.route('/admin/units/<int:unit_id>', methods=['GET', 'POST'])
-def edit_unit(unit_id):
-    """ Administrator, or the head of a unit that contains it, asked for the page of an academic
-    unit, or sent its form. The head of the unit asked for its degrees """
-    return UnitController.edit_unit(unit_id)
-
-@app.route('/admin/units/<int:unit_id>/new', methods=['GET', 'POST'])
-def add_unit(unit_id):
-    """ Administrator, or the head of the given unit or of one that contains it, asked for the form
-    of a new unit inside it, or sent it """
-    return UnitController.add_unit(unit_id)
-
-@app.route('/admin/units/<int:unit_id>/sections')
-def get_unit_sections(unit_id):
-    """ Administrator, or the head of the given unit or of one that contains it, asked for the
-    sections that it offers """
-    log_visit()
-    return UnitSectionController.show(unit_id)
-
-@app.route('/admin/units/<int:unit_id>/delete', methods=['POST'])
-def delete_unit(unit_id):
-    """ Administrator, or the head of a unit that contains it, removes an academic unit """
-    return UnitController.delete_unit(unit_id)
-
-@app.route('/admin/units/<int:unit_id>/degrees/new', methods=['POST'])
-def add_degree(unit_id):
-    """ Administrator, or the head of the given unit or of one that contains it, adds a degree to
-    it """
-    return DegreeController.add_degree(unit_id)
-
-@app.route('/admin/degrees/<int:degree_id>', methods=['POST'])
-def edit_degree(degree_id):
-    """ Administrator, or the head of its unit or of one that contains it, changes a degree """
-    return DegreeController.edit_degree(degree_id)
-
-@app.route('/admin/degrees/<int:degree_id>/delete', methods=['POST'])
-def delete_degree(degree_id):
-    """ Administrator, or the head of its unit or of one that contains it, deletes a degree """
-    return DegreeController.delete_degree(degree_id)
-
-@app.route('/admin/degrees/<int:degree_id>/plans/new', methods=['POST'])
-def add_plan(degree_id):
-    """ Administrator, or the head of its unit or of one that contains it, adds a study plan to a
-    degree """
-    return DegreeController.add_plan(degree_id)
-
-@app.route('/admin/plans/<int:plan_id>', methods=['POST'])
-def edit_plan(plan_id):
-    """ Administrator, or the head of its unit or of one that contains it, changes a study plan """
-    return DegreeController.edit_plan(plan_id)
-
-@app.route('/admin/plans/<int:plan_id>/copy', methods=['POST'])
-def copy_plan(plan_id):
-    """ Administrator, or the head of its unit or of one that contains it, adds a study plan with
-    the courses of another one """
-    return DegreeController.copy_plan(plan_id)
-
-@app.route('/admin/plans/<int:plan_id>/import', methods=['POST'])
-def import_plan(plan_id):
-    """ Administrator, or the head of its unit or of one that contains it, sent a file with the
-    courses of a study plan, or confirmed it """
-    return PlanImportController.import_courses(plan_id)
-
-@app.route('/admin/plans/<int:plan_id>/delete', methods=['POST'])
-def delete_plan(plan_id):
-    """ Administrator, or the head of its unit or of one that contains it, deletes a study plan """
-    return DegreeController.delete_plan(plan_id)
-
-@app.route('/admin/units/<int:unit_id>/courses')
-def find_plan_courses(unit_id):
-    """ The form of a course of a study plan asked for the courses of the institution that have the
-    text that the user writes """
-    return CurriculumController.find_courses(unit_id)
-
-@app.route('/admin/units/<int:unit_id>/teaching-units')
-def find_teaching_units(unit_id):
-    """ The form of a course of a study plan asked for the units that may teach it """
-    return CurriculumController.find_units(unit_id)
-
-@app.route('/admin/plans/<int:plan_id>/courses/new', methods=['POST'])
-def add_plan_course(plan_id):
-    """ Administrator, or the head of its unit or of one that contains it, adds a course to a study
-    plan """
-    return CurriculumController.add_course(plan_id)
-
-@app.route('/admin/plan-courses/<int:item_id>', methods=['POST'])
-def edit_plan_course(item_id):
-    """ Administrator, or the head of its unit or of one that contains it, changes a course of a
-    study plan """
-    return CurriculumController.edit_course(item_id)
-
-@app.route('/admin/plan-courses/<int:item_id>/move', methods=['POST'])
-def move_plan_course(item_id):
-    """ Administrator, or the head of its unit or of one that contains it, moves a course of a study
-    plan to another place """
-    return CurriculumController.move_course(item_id)
-
-@app.route('/admin/plan-courses/<int:item_id>/delete', methods=['POST'])
-def delete_plan_course(item_id):
-    """ Administrator, or the head of its unit or of one that contains it, deletes a course from a
-    study plan """
-    return CurriculumController.delete_course(item_id)
-
-@app.route('/admin/plans/<int:plan_id>/emphases/new', methods=['POST'])
-def add_plan_emphasis(plan_id):
-    """ Administrator, or the head of its unit or of one that contains it, adds an emphasis to a
-    study plan """
-    return EmphasisController.add_emphasis(plan_id)
-
-@app.route('/admin/plan-emphases/<int:emphasis_id>', methods=['POST'])
-def edit_plan_emphasis(emphasis_id):
-    """ Administrator, or the head of its unit or of one that contains it, changes the name of an
-    emphasis of a study plan """
-    return EmphasisController.edit_emphasis(emphasis_id)
-
-@app.route('/admin/plan-emphases/<int:emphasis_id>/delete', methods=['POST'])
-def delete_plan_emphasis(emphasis_id):
-    """ Administrator, or the head of its unit or of one that contains it, deletes an emphasis of a
-    study plan, with the courses that are only in it """
-    return EmphasisController.delete_emphasis(emphasis_id)
+# The academic units, their professors, and their degrees (/admin/institutions, /admin/units...)
+add_unit_routes(app)
 
 @app.route('/admin/sso/new', methods=['GET', 'POST'])
 def add_sso_provider():

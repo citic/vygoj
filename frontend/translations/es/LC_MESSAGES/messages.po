@@ -294,8 +294,8 @@ msgstr ""
 "%(file)s: los estudiantes no ven este problema, porque sus lenguajes "
 "(%(languages)s) y los del curso (%(course_languages)s) no tienen ninguno "
 "en común. Si sus casos de prueba funcionan en un lenguaje del curso, "
-"agréguelo al archivo del problema, o si no, ponga languages en la entrada "
-"del problema en el archivo de configuración del curso"
+"agréguelo al archivo del problema, o si no, ponga languages en la entrada"
+" del problema en el archivo de configuración del curso"
 
 #, python-format
 msgid "%(jobs)s running"
@@ -304,6 +304,14 @@ msgstr "%(jobs)s en ejecución"
 #, python-format
 msgid "%(month)s-%(day)s"
 msgstr "%(day)s-%(month)s"
+
+#, python-format
+msgid ""
+"%(name)s is already among the professors of the unit, maybe the former "
+"ones."
+msgstr ""
+"%(name)s ya está entre los docentes de la unidad, quizá entre los "
+"anteriores."
 
 #, python-format
 msgid "%(name)s is already an assistant of the section."
@@ -497,11 +505,11 @@ msgstr "%(unit)s se guardó."
 
 #, python-format
 msgid ""
-"%(unit)s, or a unit inside it, offers sections or degrees, or teaches "
-"courses of study plans, so it was not deleted."
+"%(unit)s, or a unit inside it, offers sections or degrees, teaches "
+"courses of study plans, or has professors, so it was not deleted."
 msgstr ""
-"No se eliminó %(unit)s, porque esa unidad u otra dentro de ella ofrece "
-"grupos o carreras, o imparte cursos de planes de estudio."
+"%(unit)s, o una unidad dentro de ella, ofrece grupos o carreras, imparte "
+"cursos de planes de estudio, o tiene docentes, por lo que no se eliminó."
 
 msgid "(No institution)"
 msgstr "(Sin institución)"
@@ -683,6 +691,13 @@ msgstr ""
 msgid "A unit has at most %(count)d prefixes."
 msgstr "Una unidad tiene como máximo %(count)d siglas."
 
+#, python-format
+msgid "A unit has at most %(count)d professors."
+msgstr "Una unidad tiene a lo sumo %(count)d docentes."
+
+msgid "A unit inside it has professors"
+msgstr "Una unidad dentro de ella tiene docentes"
+
 msgid "A unit inside it offers degrees"
 msgstr "Una unidad dentro de ella ofrece carreras"
 
@@ -795,6 +810,9 @@ msgstr "Agregar una carrera"
 msgid "Add a level below"
 msgstr "Agregar un nivel debajo"
 
+msgid "Add a professor"
+msgstr "Agregar docente"
+
 msgid "Add a study plan"
 msgstr "Agregar un plan de estudios"
 
@@ -898,6 +916,14 @@ msgstr ""
 
 msgid "An academic unit was deleted. Choose the units again."
 msgstr "Una unidad académica fue eliminada. Escoja las unidades de nuevo."
+
+msgid ""
+"An active professor who teaches no section of the unit, neither now nor "
+"soon, is listed as inactive among the former ones until they have one."
+msgstr ""
+"Un docente activo que no imparte grupos de la unidad, ni ahora ni "
+"próximamente, aparece como inactivo entre los anteriores hasta que tenga "
+"uno."
 
 msgid ""
 "An administrator hid your résumé, so nobody else sees it, neither with "
@@ -1023,6 +1049,9 @@ msgstr "Aplica el concepto para resolver un problema"
 msgid "Apply"
 msgstr "Aplicar"
 
+msgid "Appointment"
+msgstr "Nombramiento"
+
 msgid "Archive"
 msgstr "Archivar"
 
@@ -1125,6 +1154,9 @@ msgstr "Backend"
 
 msgid "Backends"
 msgstr "Backends"
+
+msgid "Base unit"
+msgstr "Unidad base"
 
 msgid "Breakdown"
 msgstr "Desglose"
@@ -1356,6 +1388,9 @@ msgstr "Conexión"
 msgid "Contents"
 msgstr "Contenido"
 
+msgid "Continuous"
+msgstr "Continuo"
+
 msgid "Continuous scale"
 msgstr "Escala continua"
 
@@ -1503,6 +1538,10 @@ msgstr "Criterio"
 
 msgid "Currency"
 msgstr "Moneda"
+
+#, python-format
+msgid "Current base unit: %(unit)s"
+msgstr "Unidad base actual: %(unit)s"
 
 msgid "Current code"
 msgstr "Código actual"
@@ -1872,6 +1911,10 @@ msgid "Edit %(degree)s"
 msgstr "Editar %(degree)s"
 
 #, python-format
+msgid "Edit %(name)s"
+msgstr "Editar a %(name)s"
+
+#, python-format
 msgid "Edit %(provider)s"
 msgstr "Editar %(provider)s"
 
@@ -2082,6 +2125,9 @@ msgstr "Educación formal"
 msgid "Former"
 msgstr "Anterior"
 
+msgid "Former professors"
+msgstr "Docentes anteriores"
+
 msgid "Four months"
 msgstr "Cuatrimestral"
 
@@ -2211,6 +2257,9 @@ msgstr "Semana Santa"
 
 msgid "Home"
 msgstr "Inicio"
+
+msgid "Hours per week"
+msgstr "Horas por semana"
 
 msgid ""
 "How long ago each student opened the course, or solved something in it, "
@@ -2386,6 +2435,9 @@ msgstr "En preparación"
 msgid "In progress"
 msgstr "En curso"
 
+msgid "Inactive"
+msgstr "Inactivo"
+
 msgid "Include"
 msgstr "Incluir"
 
@@ -2437,6 +2489,9 @@ msgstr "Docentes"
 msgid "Intensive or short"
 msgstr "Intensivo o corto"
 
+msgid "Interim"
+msgstr "Interino"
+
 msgid "Invalid user or password"
 msgstr "Usuario o contraseña inválidos"
 
@@ -2470,6 +2525,15 @@ msgstr ""
 
 msgid "It has not opened yet."
 msgstr "Todavía no ha abierto."
+
+msgid "It has professors"
+msgstr "Tiene docentes"
+
+msgid "It is their base unit"
+msgstr "Es su unidad base"
+
+msgid "It is their only unit."
+msgstr "Es su única unidad."
 
 msgid "It keeps the name and unit of the other plans"
 msgstr "Conserva el nombre y la unidad de los otros planes"
@@ -2738,6 +2802,9 @@ msgstr "Nombre de la escala"
 msgid "Name of the scheme"
 msgstr "Nombre del esquema"
 
+msgid "Name or email"
+msgstr "Nombre o correo"
+
 msgid "Names in uppercase"
 msgstr "Nombres en mayúscula"
 
@@ -2836,6 +2903,9 @@ msgstr "Sin conexión a la red"
 
 msgid "No prepared courses yet: clone a professor repository with courses."
 msgstr "Aún no hay cursos preparados: clone un repositorio de docente con cursos."
+
+msgid "No professor of the unit is active now."
+msgstr "Ningún docente de la unidad está activo ahora."
 
 msgid ""
 "No registered user has this name or email. A person without an account "
@@ -2991,6 +3061,15 @@ msgstr "Ofrecer %(name)s en un grupo nuevo"
 #, python-format
 msgid "Offer %(name)s in new sections"
 msgstr "Ofrecer %(name)s en grupos nuevos"
+
+msgid "On leave"
+msgstr "Con permiso"
+
+msgid "On sabbatical"
+msgstr "En sabático"
+
+msgid "On sick leave"
+msgstr "Con incapacidad"
 
 msgid "On the bottom"
 msgstr "Abajo"
@@ -3534,6 +3613,10 @@ msgstr ""
 " grupo."
 
 #, python-format
+msgid "Remove %(name)s from the professors of %(unit)s?"
+msgstr "¿Quitar a %(name)s de los docentes de %(unit)s?"
+
+#, python-format
 msgid "Remove %(unit)s"
 msgstr "Quitar %(unit)s"
 
@@ -3628,6 +3711,9 @@ msgstr "Resultados de la encuesta anónima"
 
 msgid "Results of the survey"
 msgstr "Resultados de la encuesta"
+
+msgid "Retired"
+msgstr "Jubilado"
 
 msgid "Return"
 msgstr "Volver"
@@ -4211,6 +4297,9 @@ msgstr "Cantidad"
 msgid "Tasks of %(component)s"
 msgstr "Actividades de %(component)s"
 
+msgid "Tenured"
+msgstr "En propiedad"
+
 msgid "Term"
 msgstr "Ciclo lectivo"
 
@@ -4375,6 +4464,10 @@ msgid ""
 msgstr ""
 "El banco de preguntas %(bank)s: se ignoró la opción anonymous, que solo "
 "aceptan las encuestas, p. ej. [questions%%survey%%anonymous]"
+
+#, python-format
+msgid "The base unit of %(name)s is %(base)s. Change it to %(unit)s?"
+msgstr "La unidad base de %(name)s es %(base)s. ¿Cambiarla a %(unit)s?"
 
 #, python-format
 msgid "The best %(counted)d of its %(count)d tasks count."
@@ -5649,8 +5742,8 @@ msgid ""
 "The students of the sections do not see this problem, because its "
 "languages and the ones of the course have none in common"
 msgstr ""
-"Los estudiantes de los grupos no ven este problema, porque sus lenguajes y "
-"los del curso no tienen ninguno en común"
+"Los estudiantes de los grupos no ven este problema, porque sus lenguajes "
+"y los del curso no tienen ninguno en común"
 
 msgid "The table cannot be read, e.g. because its quotes are not closed."
 msgstr ""
@@ -5693,6 +5786,11 @@ msgstr ""
 "Los totales de una encuesta anónima se muestran a partir de %(count)s "
 "respuestas, así nunca revelan lo que respondió un estudiante."
 
+msgid "The unit has no professors with sections. Add the ones who work with it."
+msgstr ""
+"La unidad no tiene docentes con grupos. Agregue a quienes trabajan en "
+"ella."
+
 msgid "The unit is already in the list."
 msgstr "La unidad ya está en la lista."
 
@@ -5720,6 +5818,9 @@ msgid ""
 msgstr ""
 "Las unidades del primer nivel van dentro de esta institución, que también"
 " puede ser la primera unidad del archivo."
+
+msgid "The user was deleted meanwhile."
+msgstr "Entretanto se eliminó la cuenta de esta persona."
 
 msgid ""
 "The users who help you in the section. Their résumé shows it, if they "
@@ -5812,6 +5913,10 @@ msgid ""
 msgstr ""
 "El zip de su historial de soluciones está listo hasta %(time)s, o hasta "
 "que guarde una versión nueva. Luego se elimina y debe generarlo de nuevo."
+
+#, python-format
+msgid "Their base unit will be %(unit)s."
+msgstr "Su unidad base será %(unit)s."
 
 msgid "There are no SSO providers. Users log in with their password."
 msgstr "No hay proveedores de SSO. Los usuarios ingresan con su contraseña."
@@ -5972,8 +6077,8 @@ msgstr[0] ""
 "Esta versión de %(name)s tiene un problema sin lenguajes en común con el "
 "curso, que los estudiantes no ven: %(problems)s."
 msgstr[1] ""
-"Esta versión de %(name)s tiene %(num)s problemas sin lenguajes en común con"
-" el curso, que los estudiantes no ven: %(problems)s."
+"Esta versión de %(name)s tiene %(num)s problemas sin lenguajes en común "
+"con el curso, que los estudiantes no ven: %(problems)s."
 
 msgid "Time left"
 msgstr "Tiempo restante"
@@ -5993,6 +6098,9 @@ msgid ""
 msgstr ""
 "Para agregar estudiantes usted mismo, marque «Inscripción manual por el "
 "docente» en la configuración del grupo."
+
+msgid "To change it, mark it in the other unit."
+msgstr "Para cambiarla, márquela en la otra unidad."
 
 msgid "Too many failed attempts. Try again later."
 msgstr "Demasiados intentos fallidos. Intente más tarde."
@@ -7383,6 +7491,9 @@ msgstr "espere un minuto después de la última solicitud e intente de nuevo"
 msgid "will be enrolled when they log in"
 msgstr "se matriculará cuando ingrese"
 
+msgid "without sections"
+msgstr "sin grupos"
+
 msgid "yesterday"
 msgstr "ayer"
 
@@ -8571,3 +8682,13 @@ msgstr ""
 #~ " así que tiene los del curso: "
 #~ "%(languages)s"
 
+#~ msgid ""
+#~ "%(unit)s, or a unit inside it, "
+#~ "offers sections or degrees, or teaches"
+#~ " courses of study plans, so it "
+#~ "was not deleted."
+#~ msgstr ""
+#~ "No se eliminó %(unit)s, porque esa "
+#~ "unidad u otra dentro de ella "
+#~ "ofrece grupos o carreras, o imparte "
+#~ "cursos de planes de estudio."

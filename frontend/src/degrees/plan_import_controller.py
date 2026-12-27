@@ -7,9 +7,9 @@ from sqlalchemy.exc import IntegrityError
 
 from db import db
 from degrees.degree import StudyPlan
-from degrees.degree_change import find_for_change
 from degrees.plan_import import PlanImport, read_courses
 from table_file import TableFileError, is_confirmed, sent_text
+from units.unit_change import find_for_change
 from units.unit_controller import UnitController
 
 class PlanImportController:

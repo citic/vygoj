@@ -615,7 +615,7 @@ def test_units_with_courses_are_not_deleted(manager, units, plan_id):
     assert page.count('A unit inside it teaches courses of study plans') == 1
     for name in ('EF', 'FC', 'EIE'):
         manager.post(f'/admin/units/{units[name]}/delete')
-        assert 'teaches courses of study plans, so it was not deleted' in manager.flashes()[-1][1]
+        assert 'teaches courses of study plans' in manager.flashes()[-1][1]
     for code in ('FS-0100', 'RP-'):
         manager.post(item_url(code, '/delete', plan_id))
     for name in ('FC', 'EIE'):

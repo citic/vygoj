@@ -10,7 +10,6 @@ from data_table import fold
 from db import db
 from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
-from degrees.degree_change import changed_values, find_for_change, refuse, refuse_form
 from degrees.plan_course import (ELECTIVES, MAX_COURSE_NAME_LENGTH, MAX_PLAN_COURSES,
     InstitutionCourse, PlanCourse, delete_unused_courses, is_slot)
 from degrees.plan_course_form import PlanCourseForm
@@ -18,6 +17,7 @@ from degrees.requisites import rename_requisite
 from forms import clean_line
 from units.academic_unit import MAX_NAME_LENGTH, AcademicUnit
 from units.unit_access import UnitAccess
+from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_search import search_units, units_json
 
 # Most courses that a search answers

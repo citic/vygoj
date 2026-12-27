@@ -25,7 +25,7 @@ def open_degrees(page: Page, user, unit_id: int) -> Locator:
     """ Log the user in, open the degrees of the unit, and return the rows of its table """
     log_in(page, user)
     page.goto(f'/admin/units/{unit_id}#degrees')
-    expect(page.locator('.add .open_form')).to_be_visible()
+    expect(page.locator('.degrees .add .open_form')).to_be_visible()
     return page.locator('.degrees tbody tr')
 
 def test_tabs_of_the_unit(page: Page, admin, unit_id):
@@ -52,7 +52,7 @@ def test_add_degrees_and_plans(page: Page, admin, unit_id):
     rows = open_degrees(page, admin, unit_id)
     page.evaluate('window.isSamePage = true')
     form = page.locator('.floating_form')
-    page.click('.add .open_form')
+    page.click('.degrees .add .open_form')
     expect(form.locator('[name="code"]')).to_be_focused()
     form.locator('[name="code"]').fill('4207')
     form.locator('[name="level"]').select_option('licentiate')
@@ -142,7 +142,7 @@ def test_fold_degrees(page: Page, admin, unit_id):
     rows.first.locator('.name button').click()
     expect(plans).to_have_count(2)
     page.reload()
-    expect(page.locator('.add .open_form')).to_be_visible()
+    expect(page.locator('.degrees .add .open_form')).to_be_visible()
     expect(plans).to_have_count(2)
     rows.first.locator('[data-form="plan_form"]').click()
     page.fill('.floating_form [name="code"]', '03')
@@ -195,7 +195,8 @@ def test_degrees_of_the_head(page: Page, make_user, unit_id):
     page.goto('/admin/institutions/1')
     page.click(f'#unit_{unit_id} a[href$="#degrees"]')
     expect(page.locator('.degrees tbody tr')).to_have_count(3)
-    expect(page.locator('[role="tab"], #name')).to_have_count(0)
+    expect(page.locator('[role="tab"]')).to_have_text(['Degrees', 'Professors'])
+    expect(page.locator('#name')).to_have_count(0)
     page.locator('.degrees .plan .danger').first.wait_for()
     page.locator('.degrees .plan .open_form').first.click()
     page.fill('.floating_form [name="title"]', 'Plan nuevo')

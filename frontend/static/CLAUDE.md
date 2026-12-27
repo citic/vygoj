@@ -195,16 +195,19 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the logo of a unit.
 - `js/search-field.js`: `SearchField`, the combobox of a text field that lists what the server finds
   while the user writes, with the `search_field` class of `form.css` in its container. `HeadSearch`,
-  `CourseSearch`, `TeachingUnit`, and `SectionUnits` (below) extend it: extend it too for another field of this
-  kind.
+  `ProfessorSearch`, `CourseSearch`, `TeachingUnit`, and `SectionUnits` (below) extend it: extend it
+  too for another field of this kind.
 - `js/admin/unit-form.js`: the form of an academic unit, with `HeadSearch` (`head-search.js`), the
   `SearchField` that finds its head among the registered users, and `LogoField` (`logo-field.js`), its
   logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address
   that the user writes, shown before the form is sent.
-- `js/admin/unit-page.js`: the page of an academic unit, with its form and its degrees in
-  tabs, by the fragment of the URL (`#degrees`). `Degrees` (`js/admin/degrees.js`) is the table of
-  the degrees and their study plans (`templates/degree_macros.html`), which the server answers again
-  after each change.
+- `js/admin/unit-page.js`: the page of an academic unit, with its form, its degrees, and its
+  professors in tabs, by the fragment of the URL (`#degrees`, `#professors`). `Degrees`
+  (`js/admin/degrees.js`) is the table of the degrees and their study plans
+  (`templates/degree_macros.html`), and `Professors` (`js/admin/professors.js`) the two tables of
+  the professors (`templates/professor_macros.html`), which the server answers again after each
+  change. `ProfessorSearch` (`js/admin/professor-search.js`) is the `HeadSearch` of a new professor,
+  which also tells their base unit to the form.
 - `js/admin/curriculum.js`: `Curriculum`, the curriculum of a study plan in that page
   (`templates/curriculum_macros.html`, `css/curriculum.css`), which the server answers again after
   each change: the boxes of the courses, whose widths it gives to the styles from their credits
@@ -224,7 +227,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   its styles, `css/tree-table.css` (`tree_table` class): the contents of a course and the degrees
   of a unit. Use both for another table of this kind.
 - `js/floating-form.js`: `FloatingForm`, a small form that floats beside the button that opens it,
-  from a `<template>`, and shows in its fields the errors that the server answers. Its `.delete`
+  from a `<template>`, and shows in its fields the errors that the server answers, or asks the
+  question that it answers with status 409 before sending the form again. Its `.delete`
   button, if it has one, deletes what the form changes, after asking (`data-delete-url` and
   `data-delete-question` of the button that opened it). Use it, with the `floating_form` class of
   `form.css`, to change a row of a table without another page. The

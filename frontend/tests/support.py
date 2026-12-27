@@ -31,6 +31,7 @@ from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
 from reports import BACKEND_LIMITS
 from units.academic_unit import AcademicUnit, update_staff
+from units.unit_professor import UnitProfessor, units_of
 from user_sessions import UserSession, now
 from users import User, password_stamp
 
@@ -418,6 +419,19 @@ def add_unit(app: flask.Flask, name: str, parent_id: int = None, head: TestUser 
             update_staff([db.session.get(User, head.id)])
         db.session.commit()
         return unit.id
+
+def add_professor(app: flask.Flask, unit_id: int, user: TestUser, **fields) -> int:
+    """ Add the user to the professors of the academic unit of the given id, which is their base one
+    if they have no other in the institution, and return the id of their row """
+    with app.app_context():
+        institution = AcademicUnit.find(unit_id).institution()
+        professor = UnitProfessor(**{ 'unit_id': unit_id, 'user_id': user.id,
+            'institution_id': institution.id, 'appointment': 'tenured', 'weekly_hours': 40,
+            'status': 'active', 'is_base': not units_of([user.id], institution)[user.id],
+            **fields })
+        db.session.add(professor)
+        db.session.commit()
+        return professor.id
 
 def add_degree(app: flask.Flask, unit_id: int, plans: list = (), **fields) -> int:
     """ Add a degree to the academic unit of the given id, with the plans of the given

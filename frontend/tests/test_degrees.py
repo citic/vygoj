@@ -241,17 +241,18 @@ def test_who_manages_the_degrees(client, units, make_user, professor):
     assert degrees() == { 'FC': ['01'], 'FI2': [], 'ECCI2': [] }
 
 def test_page_of_the_own_unit(client, units, make_user):
-    """ Who heads a unit opens its page with its degrees, without its form, which has the page of
-    the units inside it """
+    """ Who heads a unit opens its page with its degrees and its professors, without its form, which
+    has the page of the units inside it """
     director = make_user('director')
     with app.app_context():
         AcademicUnit.find(units['FI']).head_id = director.id
         db.session.commit()
     client.login(director)
     page = client.get(f'/admin/units/{units["FI"]}').text
-    assert 'Add a degree' in page and 'unit_tabs' not in page and 'acronym' not in page
+    assert 'Add a degree' in page and 'Add a professor' in page
+    assert 'settings_tab' not in page and 'acronym' not in page
     page = client.get(f'/admin/units/{units["ECCI"]}').text
-    assert 'Add a degree' in page and 'unit_tabs' in page and 'acronym' in page
+    assert 'Add a degree' in page and 'settings_tab' in page and 'acronym' in page
     assert client.get(f'/admin/units/{units["UCR"]}').status_code == 403
     # A new unit has no degrees yet
     assert 'degree' not in client.get(f'/admin/units/{units["FI"]}/new').text

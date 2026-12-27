@@ -91,7 +91,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | An open section of the sample course, of indefinite duration, and the one of a term, where `student` is enrolled at once (`support.OPEN_SECTION`, `support.TERM_SECTION`, and their codes): the ids of both.
 
 | `site`
-| The users of each kind, the sample course with a section where the student is enrolled, offered by a unit of an institution, and a single sign-on provider: what the pages of `support.PAGES` need, which `test_pages.py` and `browser/test_scripts.py` open for each kind of user.
+| The users of each kind, the sample course with a section where the student is enrolled, offered by a unit of an institution, with a professor and a former one, and a single sign-on provider: what the pages of `support.PAGES` need, which `test_pages.py` and `browser/test_scripts.py` open for each kind of user.
 
 | `backend`
 | The fake backend (`support.FakeBackend`). Its `submissions` are the bodies that the frontend sent, parsed, and its `requests` the requests of runs with their address, headers, timeout, whether the answer is streamed, and the body as bytes, also the refused ones. Its `answer` is a function that receives a submission and returns the `ExecutionResult` as a dictionary, a text (any answer of a broken backend), or a tuple of an HTTP status and a text (e.g. `(400, 'Invalid test case')`, a rejection), or raises an exception (e.g. `requests.ConnectionError` for a backend that broke while judging the run). By default every test case passes. It also answers the status of each backend (`requests.get()`) with its `slots` (8), the capacity of the judge, and the `limits` of its runs, the ones of the settings of the tests with the names of `reports.BACKEND_LIMITS`, changed by its `limits` dictionary (a value of `None` leaves a limit out); the backends whose URIs are in its `busy` set have all their slots taken, and answer every run with 503, and the ones in its `down` set refuse the connections of runs and status requests, with the error that `support.refused_connection(uri)` makes. `support.fake_response(status, text)` makes a response without a connection for the tests that replace `requests.post()` or `requests.get()` themselves.
@@ -103,7 +103,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | The `DATA_FOLDER` of the test, used by every test.
 |===
 
-`support.add_section()`, `support.enroll()`, `support.add_unit()`, `support.add_degree()`, `support.add_plan_courses()`, `support.set_requisites()`, and `support.add_emphasis()` add sections, enrollments, academic units, degrees with their study plans, and the courses of a plan with their requisites and emphases without the forms, the `units` fixture is the tree of an institution, and another one without units, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
+`support.add_section()`, `support.enroll()`, `support.add_unit()`, `support.add_professor()`, `support.add_degree()`, `support.add_plan_courses()`, `support.set_requisites()`, and `support.add_emphasis()` add sections, enrollments, academic units, their professors, degrees with their study plans, and the courses of a plan with their requisites and emphases without the forms, the `units` fixture is the tree of an institution, and another one without units, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
 
 A test fails if a request raised an exception that Flask answered with HTTP 500, unless the test is marked `server_errors`, because a page that fails must not go unnoticed when the test only checks a part of it.
 
@@ -172,6 +172,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 
 | `test_unit_access.py`
 | What the heads of the units may do (#236): the actions that their pages show, the units inside theirs that they add, change, move, and delete, and the ones that they do not, the access that they lose with the unit, visitors, and the users that they find to head a unit.
+
+| `test_unit_professors.py`
+| The professors of the academic units (#248): the forms that add, change, and remove them, with their errors and limit, the role that they get, their base unit, which only moves after a question, the ones who show as inactive because they teach no section, the units that are not deleted because of their professors, who manages them, the search of the users, and the events of the log, without their status.
 
 | `test_degrees.py`
 | The degrees of the academic units and their study plans (#246): the forms that add, change, and delete them, with their errors, unique codes, and limits, the plan that is in force by the dates, the units that are not deleted because of their degrees, who manages them, the page of the own unit of a head, and the events of the log.
@@ -419,6 +422,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_academic_units.py`
 | The pages of the academic units: adding and deleting them with its confirmation, the search of a head with the mouse and the keyboard, the units that a head manages, the filter of the tree and its place above the table, the import of a file, the calendar of an institution, and the deepest tree and its forms in the width of a phone.
+
+| `browser/test_unit_professors.py`
+| The professors in the page of a unit (#248): the form that finds the user while somebody writes and tells their base unit, the values of the rows, the errors of the server, the question before the base unit moves, the confirmation that removes them, the forms and tables in a phone, and the page of the head of the unit.
 
 | `browser/test_degrees.py`
 | The degrees in the page of a unit (#246): its tabs, the forms that float over the table, with the values of their rows, the keyboard, the focus, the errors of the server and of the network, and a phone, the degrees that fold, which the browser remembers, the confirmations, and the page of the head of the unit.

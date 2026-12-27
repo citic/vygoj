@@ -177,12 +177,13 @@ def test_logout_is_not_a_get(client, student):
 ADMIN_PAGES = ['/admin/users', '/admin/users/1', '/admin/sso/new', '/admin/sso/ucr',
     '/admin/log', '/admin/submissions', '/admin/institutions', '/admin/institutions/new',
     '/admin/institutions/1', '/admin/units/1', '/admin/units/1/new',
-    '/admin/units/heads']
+    '/admin/units/heads', '/admin/units/1/professors']
 ADMIN_ACTIONS = ['/admin/users/import', '/admin/users/1', '/admin/users/1/suspend',
     '/admin/users/1/activate', '/admin/users/1/delete', '/admin/sso/new', '/admin/sso/ucr',
     '/admin/sso/ucr/delete', '/admin/institutions/new', '/admin/units/1', '/admin/units/1/new',
     '/admin/units/1/delete', '/admin/institutions/1/calendar', '/admin/institutions/import',
-    '/admin/institutions/1/import']
+    '/admin/institutions/1/import', '/admin/units/1/professors/new', '/admin/unit-professors/1',
+    '/admin/unit-professors/1/delete']
 
 @pytest.mark.parametrize('role', [None, 'student', 'professor', 'staff', 'assistant'])
 def test_admin_routes_need_an_administrator(client, make_user, role, log_events):
@@ -198,7 +199,7 @@ def test_admin_routes_need_an_administrator(client, make_user, role, log_events)
         assert client.post(url, data={ 'fullname': 'Hacker', 'roles': 'admin' }).status_code \
             == 403, url
     assert not log_events('user_update', 'user_delete', 'user_suspend', 'log_download',
-        'academic_unit')
+        'academic_unit', 'unit_professor')
 
 def test_professor_routes(client, student):
     """ Professor repos are only for professors, and the routes of the repos of users need a
@@ -249,12 +250,16 @@ def test_users_out_of_range(client, admin, number):
 
 @pytest.mark.parametrize('number', TOO_LARGE_IDS)
 def test_academic_units_out_of_range(client, admin, number):
-    """ Academic units with identifiers larger than the column are not found """
+    """ Academic units, and their professors, with identifiers larger than the column are not
+    found """
     client.login(admin)
     for url in (f'/admin/institutions/{number}', f'/admin/units/{number}',
-            f'/admin/units/{number}/new'):
+            f'/admin/units/{number}/new', f'/admin/units/{number}/professors'):
         assert client.get(url).status_code == 404, url
     assert client.post(f'/admin/units/{number}/delete').status_code == 404
+    for url in (f'/admin/units/{number}/professors/new', f'/admin/unit-professors/{number}',
+            f'/admin/unit-professors/{number}/delete'):
+        assert client.post(url).status_code == 404, url
     assert client.post(f'/admin/institutions/{number}/calendar').status_code == 404
 
 @pytest.mark.parametrize('number', TOO_LARGE_IDS)
