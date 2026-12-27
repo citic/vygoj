@@ -526,9 +526,18 @@ The name of a plan opens its curriculum below the degrees: a row for each term, 
 
 A solid arrow goes from each requisite to the course that needs it, and a dashed one from each corequisite, with two heads if each course is a corequisite of the other one. Put the pointer over a course to highlight its arrows and the courses that they join. The tooltip of a box has its requisites as text, with its alternatives.
 
-A course may ask for one that the plan does not have, e.g. one of a previous plan. VygOJ keeps it, but marks the course and lists it below the terms, in _Requisites to review_, as the requisites that are not in an earlier term, whose arrows are orange, and the corequisites that are in a later one. They are only warnings. If you change the code of a course, the requisites of the others in the plan change too.
+A course may ask for one that the plan does not have, e.g. one of a previous plan. VygOJ keeps it, but marks the course and lists it below the terms, in _Requisites to review_, as the requisites that are not in an earlier term, whose arrows are orange, the corequisites that are in a later one, and the ones that the emphasis does not have. They are only warnings. If you change the code of a course, the requisites of the others in the plan change too.
 
-All the plans of an institution share the code, name, and academic unit of a course, so if you correct any of them, it changes in all of them. If one of those plans is of a unit that you do not manage, you cannot change them. The credits, term, and requisites are of each plan.
+The electives are the courses that the student may choose for those codes. They are below the terms, in the order of their codes, with their requisites as text, and their credits do not count in the ones of the plan. To add one, use the (+) button of _Electives_, drag a course there, or choose _Electives_ in the _Term_ of its form.
+
+If the plan has emphases, e.g. _Software Engineering_, press _Add an emphasis_ above the terms and write its name. The names of the emphases are links that show the courses that their students take, with their credits and electives, and _Common courses_ shows only the ones that all of them share:
+
+* A course that you add while an emphasis shows is only of that emphasis, and one that you add in _Common courses_ is of all of them. To change it, mark its _Emphases_ in the form of the course, or none if it is common.
+* A mark in the box, whose tooltip names the emphases, tells the courses that are not common.
+* A course may be in different terms in each emphasis, or in a term of one of them and an elective of another. Add it once for each case, with its emphases.
+* The pencil beside the name of an emphasis changes or deletes it. The courses that are only in it are deleted too, after asking.
+
+All the plans of an institution share the code, name, and academic unit of a course, so if you correct any of them, it changes in all of them. If one of those plans is of a unit that you do not manage, you cannot change them. The credits, term, requisites, and emphases are of each plan.
 
 On a narrow screen, as the one of a phone, the courses of each term are a list, with their requisites as text instead of the arrows.
 

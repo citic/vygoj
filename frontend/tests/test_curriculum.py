@@ -1,7 +1,8 @@
 """ The curriculum of the study plans (#246): the courses that the forms add, change, move, and
 delete, the ones that the plans of an institution share, the units that teach them, the slots,
-which repeat, who may change them, the searches of courses and units, and the events of the log.
-See "Curriculum of a study plan" in design/readme.adoc """
+which repeat, their requisites, the emphases and the electives, who may change them, the searches of
+courses and units, and the events of the log. See "Curriculum of a study plan" in
+design/readme.adoc """
 import html
 import json
 import re
@@ -12,8 +13,10 @@ import conftest
 import support
 from db import db
 from degrees import curriculum_controller
+from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
-from degrees.plan_course import MAX_TERMS, InstitutionCourse, PlanCourse, plan_terms, term_name
+from degrees.plan_course import MAX_TERMS, InstitutionCourse, PlanCourse, term_name
+from degrees.plan_emphasis import MAX_EMPHASES, PlanEmphasis
 from units.academic_unit import AcademicUnit
 
 app = conftest.app
@@ -57,7 +60,7 @@ def terms(plan_id: int = 1) -> list:
     """ Return the codes of the courses of each term of the plan """
     with app.app_context():
         return [[item.code for item in term.courses]
-            for term in plan_terms(StudyPlan.find(plan_id))]
+            for term in Curriculum(StudyPlan.find(plan_id)).terms]
 
 def catalog() -> dict:
     """ Return the names of the courses of the institutions, by their codes """
@@ -90,8 +93,10 @@ def test_page(manager, units, plan_id):
     url = f'/admin/units/{units["ECCI"]}'
     assert 'plan_grid' not in manager.get(url).text
     page = manager.get(url, query_string={ 'plan': plan_id }).text
-    assert re.findall(r'<h4 class="?term_name"?>([^<]*)', page) == ['Term I', 'Term II', 'Term III']
-    assert re.findall(r'class="?term_credits"?>([^<]*)', page) == ['8 credits', '4 credits', '']
+    assert re.findall(r'<h4 class="?term_name"?>([^<]*)', page) == ['Term I', 'Term II', 'Term III',
+        'Electives']
+    assert re.findall(r'class="?term_credits"?>([^<]*)', page) == ['8 credits', '4 credits', '',
+        '']
     assert '12 credits' in page and 'Escuela de Computación: 12' in page
     assert 'has no courses yet' in manager.get(url, query_string={ 'plan': 2 }).text
     for name, plan in (('EIE', plan_id), ('ECCI', 99), ('ECCI', 'x'), ('ECCI', 2**40)):
@@ -109,7 +114,7 @@ def test_add_course(manager, plan_id, log_events):
     manager.post(f'/admin/plans/{plan_id}/courses/new', data=COURSE)
     assert [event['data'] for event in log_events('plan_course')] == [{ 'action': 'add',
         'plan_course_id': 5, 'plan_id': plan_id, **COURSE, 'unit_id': 3, 'credits': 4,
-        'term': 1, 'requisites': '', 'corequisites': '' }]
+        'term': 1, 'requisites': '', 'corequisites': '', 'emphases': [] }]
 
 @pytest.mark.parametrize('fields, name', [({ 'code': '' }, 'code'), ({ 'code': 'x' * 17 }, 'code'),
     ({ 'code': 'ci-0112' }, 'code'), ({ 'name': '' }, 'name'), ({ 'name': 'x' * 201 }, 'name'),
@@ -118,8 +123,9 @@ def test_add_course(manager, plan_id, log_events):
     ({ 'credits': '9' * 5000 }, 'credits'), ({ 'unit_id': '' }, 'unit'),
     ({ 'unit_id': '999' }, 'unit'), ({ 'unit_id': '7' }, 'unit'), ({ 'unit_id': '9' * 20 },
     'unit'), ({ 'unit_id': 'x' }, 'unit_id'), ({ 'code': 'OPT-', 'unit_id': '' }, 'unit'),
-    ({ 'term': '0' }, 'term'),
-    ({ 'term': '4' }, 'term'), ({ 'term': 'x' }, 'term')])
+    ({ 'term': '-1' }, 'term'),
+    ({ 'term': '4' }, 'term'), ({ 'term': 'x' }, 'term'),
+    ({ 'emphases': ['1'] }, 'emphases'), ({ 'emphases': ['x'] }, 'emphases')])
 def test_invalid_courses(manager, plan_id, log_events, fields, name):
     """ Every field is checked, also when a course changes. A plan has a course once, a course goes
     to the next term at most, and a unit of its institution teaches it (7 is another one) """
@@ -306,6 +312,186 @@ def test_codes_that_requisites_cannot_have(manager, plan_id):
     assert manager.post(item_url('CI-0110'), data={ **values, 'code': 'CI-0111' }) \
         .status_code == 200
 
+# Emphases and electives ---------------------------------------------------------------------------
+
+@pytest.fixture(name='emphases')
+def fixture_emphases(plan_id) -> list:
+    """ The ids of two emphases of the plan. The second term has a course of each one after the
+    common one: CI-0124 in the first, and CI-0135 in the second """
+    support.add_plan_courses(app, plan_id, [('CI-0124', 'Computabilidad', 4, 2),
+        ('CI-0135', 'Interacción', 3, 2)])
+    with app.app_context():
+        for position, item in enumerate(StudyPlan.find(plan_id).courses):
+            item.position = position
+        db.session.commit()
+    return [support.add_emphasis(app, plan_id, 'Ciencias', ('CI-0124',)),
+        support.add_emphasis(app, plan_id, 'Software', ('CI-0135',))]
+
+def shown(emphasis_id: int | None = None) -> tuple:
+    """ Return the codes of the courses of each term that the curriculum of the plan shows in the
+    emphasis, or the common ones, and the ones of its electives """
+    with app.app_context():
+        curriculum = Curriculum(StudyPlan.find(1), PlanEmphasis.find(emphasis_id))
+        return ([[item.code for item in term.courses] for term in curriculum.terms],
+            [item.code for item in curriculum.electives])
+
+def test_curriculum_of_an_emphasis(manager, units, plan_id, emphases):
+    """ The page shows the common courses, or the ones that the students of an emphasis take, with
+    their credits, and only the emphases of the plan """
+    url = f'/admin/units/{units["ECCI"]}'
+    pages = [manager.get(url, query_string={ 'plan': plan_id, **emphasis }).text
+        for emphasis in ({}, { 'emphasis': emphases[0] }, { 'emphasis': emphases[1] })]
+    assert [re.search(r'(\d+) credits', page)[1] for page in pages] == ['12', '16', '15']
+    assert ['CI-0124' in page for page in pages] == [False, True, False]
+    assert 'Only in: Software' in pages[2] and 'Only in' not in pages[0]
+    common = [['EF-', 'MA-0291', 'CI-0110'], ['CI-0112']]
+    assert shown() == (common, [])
+    assert shown(emphases[1]) == ([common[0], ['CI-0112', 'CI-0135']], [])
+    support.add_emphasis(app, 2, 'De otro plan')
+    for emphasis in (3, 99, 'x', '', 2**40):
+        assert manager.get(url, query_string={ 'plan': plan_id, 'emphasis': emphasis }) \
+            .status_code == 404
+        # Nothing changes before the error
+        for action in ('/delete', '/move', ''):
+            assert manager.post(item_url('CI-0110', action), query_string={ 'emphasis': emphasis },
+                data={ **COURSE, 'position': 0 }).status_code == 404
+    assert shown() == (common, [])
+
+def test_change_emphases(manager, plan_id, log_events):
+    """ An emphasis is added without courses of its own, and its name changes """
+    url = f'/admin/plans/{plan_id}/emphases/new'
+    page = manager.post(url, data={ 'name': ' Ingeniería  de Software ' })
+    assert page.status_code == 200 and 'Ingeniería de Software' in page.text
+    assert shown(1) == shown()
+    manager.post('/admin/plan-emphases/1', data={ 'name': 'Software' })
+    manager.post('/admin/plan-emphases/1', data={ 'name': 'Software' })
+    manager.post(url, data={ 'name': 'Ciencias' })
+    for name in ('', 'x' * 101, 'SOFTWARE'):
+        assert fields_with_errors(manager.post(url, data={ 'name': name })) == ['name']
+        assert fields_with_errors(manager.post('/admin/plan-emphases/2', data={ 'name': name })) \
+            == ['name']
+    # Another plan may have it
+    assert manager.post('/admin/plans/2/emphases/new', data={ 'name': 'Software' }) \
+        .status_code == 200
+    assert [event['data'] for event in log_events('plan_emphasis')] == [
+        { 'action': 'add', 'emphasis_id': 1, 'plan_id': plan_id, 'name': 'Ingeniería de Software' },
+        { 'action': 'update', 'emphasis_id': 1,
+            'changes': { 'name': ['Ingeniería de Software', 'Software'] } },
+        { 'action': 'add', 'emphasis_id': 2, 'plan_id': plan_id, 'name': 'Ciencias' },
+        { 'action': 'add', 'emphasis_id': 3, 'plan_id': 2, 'name': 'Software' }]
+
+def test_limit_of_emphases(manager, plan_id):
+    """ A plan has a limit of emphases """
+    for number in range(MAX_EMPHASES):
+        support.add_emphasis(app, plan_id, f'E{number}')
+    assert fields_with_errors(manager.post(f'/admin/plans/{plan_id}/emphases/new',
+        data={ 'name': 'x' })) == ['name']
+
+def test_delete_emphasis(manager, units, plan_id, emphases, log_events):
+    """ An emphasis is deleted with the courses that are only in it, which the page counts, and
+    the ones that it shares stay in the others """
+    with app.app_context():
+        plan = StudyPlan.find(plan_id)
+        next(item for item in plan.courses if item.code == 'MA-0291').emphases = list(plan.emphases)
+        db.session.commit()
+    page = manager.get(f'/admin/units/{units["ECCI"]}', query_string={ 'plan': plan_id,
+        'emphasis': emphases[0] }).text
+    assert 'Delete the emphasis Ciencias and the course that is only in it?' in page
+    page = manager.post(f'/admin/plan-emphases/{emphases[0]}/delete')
+    assert page.status_code == 200 and 'Ciencias' not in page.text
+    assert 'CI-0124' not in catalog() and catalog()['MA-0291']
+    assert shown() == ([['EF-', 'CI-0110'], ['CI-0112']], [])
+    assert shown(emphases[1]) == ([['EF-', 'MA-0291', 'CI-0110'], ['CI-0112', 'CI-0135']], [])
+    event, = log_events('plan_emphasis')
+    assert event['data'] == { 'action': 'delete', 'emphasis_id': emphases[0], 'plan_id': plan_id,
+        'name': 'Ciencias', 'courses': 1 }
+    assert manager.post(f'/admin/plans/{plan_id}/delete').status_code == 302
+    assert support.count(app, PlanEmphasis) == 0 and support.count(app, PlanCourse) == 0
+
+def test_courses_of_several_emphases(manager, plan_id, emphases, log_events):
+    """ A course may be again in the plan, with another term, only in emphases that do not have
+    it """
+    first, second = emphases
+    add = f'/admin/plans/{plan_id}/courses/new'
+    values = { **COURSE, 'code': 'CI-0124', 'name': '', 'term': '0' }
+    for chosen in ([], [first], [first, second]):
+        response = manager.post(add, data={ **values, 'emphases': chosen })
+        assert fields_with_errors(response) == ['code']
+        assert 'Ciencias' in response.json['errors']['code']
+    response = manager.post(add, query_string={ 'emphasis': second }, data={ **values,
+        'emphases': [second] })
+    assert response.status_code == 200 and 'CI-0135' in response.text
+    assert shown(second)[1] == ['CI-0124'] and shown(first)[0][1] == ['CI-0112', 'CI-0124']
+    assert shown()[1] == []
+    # A common course is in all of them
+    assert fields_with_errors(manager.post(add, data={ **values, 'code': 'CI-0110',
+        'emphases': [first] })) == ['code']
+    assert fields_with_errors(manager.post(item_url('CI-0124'), data={ **values, 'term': '2',
+        'emphases': [] })) == ['code']
+    assert manager.post(item_url('CI-0135'), data={ **values, 'code': 'CI-0135', 'term': '2',
+        'credits': '3', 'emphases': [first, second] }).status_code == 200
+    assert shown(first)[0][1] == ['CI-0112', 'CI-0124', 'CI-0135']
+    events = [event['data'] for event in log_events('plan_course')]
+    assert events[0]['term'] is None and events[0]['emphases'] == [second]
+    assert events[1]['changes'] == { 'emphases': [[second], [first, second]] }
+
+def test_electives(manager, units, plan_id, log_events):
+    """ The electives have no term nor count in the credits of the plan, and are in the order of
+    their codes """
+    page = manager.post(f'/admin/plans/{plan_id}/courses/new', data={ **COURSE, 'term': '0' }).text
+    assert '12 credits' in page and 'Escuela de Computación: 12' in page
+    for _ in range(2):
+        assert manager.post(item_url('CI-0110', '/move'), data={ 'term': 0, 'position': 5 }) \
+            .status_code == 200
+    assert shown() == ([['EF-', 'MA-0291'], ['CI-0112']], ['CI-0110', 'CI-0113'])
+    manager.post(item_url('CI-0113', '/move'), data={ 'term': 1, 'position': 1 })
+    assert shown() == ([['EF-', 'CI-0113', 'MA-0291'], ['CI-0112']], ['CI-0110'])
+    manager.post(item_url('CI-0110'), data={ **COURSE, 'code': 'CI-0110', 'name': 'x',
+        'term': '1' })
+    assert shown() == ([['EF-', 'CI-0113', 'MA-0291', 'CI-0110'], ['CI-0112']], [])
+    assert [(event['data'].get('position'), event['data']['changes'])
+        for event in log_events('plan_course')[1:3]] == [(None, { 'term': [1, None] }),
+            (1, { 'term': [None, 1] })]
+    # A plan may have only electives
+    support.add_plan_courses(app, 2, [('CI-0148', 'Aprendizaje automático', 4, None)])
+    page = manager.get(f'/admin/units/{units["ECCI"]}', query_string={ 'plan': 2 }).text
+    assert 'CI-0148' in page and '0 credits' in page
+
+def test_moves_in_an_emphasis(manager, emphases):
+    """ A place is the one among the courses that the user sees, and the ones of other emphases
+    keep their order """
+    first, second = emphases
+    def move(code: str, position: int, emphasis_id: int) -> list:
+        """ Move the course in the second term, and return the codes of all its courses """
+        assert manager.post(item_url(code, '/move'), query_string={ 'emphasis': emphasis_id },
+            data={ 'term': 2, 'position': position }).status_code == 200
+        with app.app_context():
+            items = Curriculum(StudyPlan.find(1)).plan_items
+            return [item.code for item in items if item.term == 2]
+    assert move('CI-0135', 0, second) == ['CI-0135', 'CI-0112', 'CI-0124']
+    assert move('CI-0112', 1, first) == ['CI-0135', 'CI-0124', 'CI-0112']
+    assert move('MA-0291', 1, second) == ['CI-0135', 'CI-0124', 'MA-0291', 'CI-0112']
+    assert move('MA-0291', 9, first) == ['CI-0135', 'CI-0124', 'CI-0112', 'MA-0291']
+
+def test_requisites_of_the_emphases(manager, units, plan_id, emphases):
+    """ The requisites of a course are the ones that its emphasis has, with the ones to review. An
+    elective has no term, so it only needs that the emphasis has them """
+    support.add_plan_courses(app, plan_id, [('CI-0148', 'Aprendizaje automático', 4, None)])
+    support.set_requisites(app, plan_id, { 'CI-0112': ('CI-0124', ''),
+        'CI-0135': ('CI-0148', 'CI-0148'), 'CI-0148': ('CI-0112, CI-0135', 'CI-0110') })
+    def page(**emphasis) -> str:
+        """ Return the page of the plan in the emphasis """
+        return manager.get(f'/admin/units/{units["ECCI"]}', query_string={ 'plan': plan_id,
+            **emphasis }).text
+    assert warnings(page()) == ['CI-0112: CI-0124 is only in some emphases',
+        'CI-0148: CI-0135 is only in some emphases']
+    assert warnings(page(emphasis=emphases[0])) == ['CI-0112: CI-0124 is not in an earlier term',
+        'CI-0148: CI-0135 is not in this emphasis']
+    second = page(emphasis=emphases[1])
+    assert warnings(second) == ['CI-0112: CI-0124 is not in this emphasis',
+        'CI-0135: CI-0148 is an elective, CI-0148 is an elective']
+    assert arrows(second, 'CI-0148') == (['CI-0112', 'CI-0135'], ['CI-0110'], [])
+
 # Moves --------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize('code, place, expected', [
@@ -328,7 +514,7 @@ def test_move(manager, log_events, code, place, expected):
     assert event['data']['action'] == 'move' and event['data']['code'] == code
 
 @pytest.mark.parametrize('data', [{}, { 'term': 1 }, { 'position': 1 },
-    { 'term': 0, 'position': 0 }, { 'term': 4, 'position': 0 }, { 'term': 1, 'position': -1 },
+    { 'term': -1, 'position': 0 }, { 'term': 4, 'position': 0 }, { 'term': 1, 'position': -1 },
     { 'term': 'x', 'position': 0 }])
 @pytest.mark.usefixtures('plan_id')
 def test_invalid_moves(manager, data):
@@ -484,12 +670,17 @@ def test_search_of_units(client, units, director, plan_id):
 
 @pytest.mark.usefixtures('plan_id')
 def test_who_changes_the_courses(client, units, make_user, professor, director):
-    """ Only who manages the degrees of the unit changes and finds courses """
+    """ Only who manages the degrees of the unit changes its courses and emphases, and finds
+    courses """
+    support.add_emphasis(app, 1, 'Ingeniería de Software')
     before = terms()
     requests = [('post', '/admin/plans/1/courses/new', COURSE),
         ('post', item_url('CI-0110'), { **COURSE, 'code': 'CI-0110', 'term': '1' }),
         ('post', item_url('CI-0112', '/move'), { 'term': 1, 'position': 0 }),
         ('post', item_url('EF-', '/delete'), None),
+        ('post', '/admin/plans/1/emphases/new', { 'name': 'Redes' }),
+        ('post', '/admin/plan-emphases/1', { 'name': 'Software' }),
+        ('post', '/admin/plan-emphases/1/delete', None),
         ('get', f'/admin/units/{units["ECCI"]}/courses?q=ci', None),
         ('get', f'/admin/units/{units["ECCI"]}/teaching-units?q=ci', None)]
     def statuses() -> set:

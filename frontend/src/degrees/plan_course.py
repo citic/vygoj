@@ -1,16 +1,16 @@
 """ The courses of the study plans, which make the curriculum of each one: a list of courses by the
 terms when a student who is never behind takes them. The plans of an institution share its courses
 (InstitutionCourse), with their codes, names, and the academic units that teach them, and each plan
-has the credits, term, and requisites that the course has in it (PlanCourse), so a new plan never
-changes the previous ones. These courses are not the ones that professors offer in the judge
-(courses/repo_course.py). See "Curriculum of a study plan" in design/readme.adoc """
+has the credits, term, requisites, and emphases that the course has in it (PlanCourse), so a new
+plan never changes the previous ones. These courses are not the ones that professors offer in the
+judge (courses/repo_course.py). See "Curriculum of a study plan" in design/readme.adoc """
 import dataclasses
 
 from flask_babel import gettext
-from sqlalchemy.orm import joinedload
 
 from db import db, is_id
 from degrees.degree import MAX_CODE_LENGTH, Degree, StudyPlan
+from degrees.plan_emphasis import PlanEmphasis, plan_course_emphases
 from degrees.requisites import MAX_REQUISITES_LENGTH, shown_requisites
 from units.academic_unit import AcademicUnit
 from units.unit_access import UnitAccess
@@ -20,6 +20,8 @@ MAX_COURSE_NAME_LENGTH = 200
 MAX_PLAN_COURSES = 200
 MAX_TERMS = 20
 MAX_CREDITS = 40
+# The number that the page and its requests give to the list of electives, which have no term
+ELECTIVES = 0
 # End of the code of a slot: a course that each student chooses in a group of them, e.g. OPT-, as
 # the official documents of the plans write them
 SLOT_END = '-'
@@ -59,11 +61,11 @@ class InstitutionCourse(db.Model):
 
 class PlanCourse(db.Model):
     """ A course in a study plan, or a slot, a course that each student chooses in a group of them
-    (e.g. OPT-), which has no course of the institution, and may be several times in a plan """
+    (e.g. OPT-), which has no course of the institution, and may be several times in a plan. A
+    course is once in each emphasis, so it may be again in the plan, with other values, in others
+    """
     __tablename__ = 'plan_courses'
     __table_args__ = (
-        # A plan has a course once. The slots have no course, and never are the same one
-        db.UniqueConstraint('plan_id', 'course_id'),
         db.CheckConstraint("(course_id IS NULL) = (slot_code <> '')",
             name='plan_courses_slot_code_check'),
         db.CheckConstraint("(slot_code <> '') = (slot_name <> '')",
@@ -75,15 +77,16 @@ class PlanCourse(db.Model):
     )
     id = db.Column(db.Integer, primary_key=True)
     plan_id = db.Column(db.Integer, db.ForeignKey('study_plans.id', ondelete='CASCADE'),
-        nullable=False)
+        nullable=False, index=True)
     course_id = db.Column(db.Integer, db.ForeignKey('institution_courses.id'), index=True)
     # The code, name, and unit of a slot, empty for a course
     slot_code = db.Column(db.String(MAX_CODE_LENGTH), nullable=False, default='')
     slot_name = db.Column(db.String(MAX_COURSE_NAME_LENGTH), nullable=False, default='')
     slot_unit_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), index=True)
     credits = db.Column(db.Integer, nullable=False)
-    # The term of the plan, from 1, and the order in it. Positions may have gaps
-    term = db.Column(db.Integer, nullable=False)
+    # The term of the plan, from 1, and the order in it. Positions may have gaps. An elective, which
+    # the student may choose for a slot, has no term
+    term = db.Column(db.Integer)
     position = db.Column(db.Integer, nullable=False)
     # The courses that the student needs before it, and with it, by their codes, as
     # write_requisites() writes them. They may name courses that the plan does not have
@@ -92,6 +95,9 @@ class PlanCourse(db.Model):
     plan = db.relationship(StudyPlan, back_populates='courses')
     course = db.relationship(InstitutionCourse)
     slot_unit = db.relationship(AcademicUnit)
+    # The emphases that have it, or none if it is common to all the ones of the plan
+    emphases = db.relationship(PlanEmphasis, secondary=plan_course_emphases,
+        order_by=PlanEmphasis.id)
 
     @staticmethod
     def find(item_id: int) -> 'PlanCourse | None':
@@ -122,22 +128,29 @@ class PlanCourse(db.Model):
         """ Return the code and the name of the course """
         return f'{self.code} {self.name}'
 
+    def is_in(self, emphasis: PlanEmphasis | None) -> bool:
+        """ Return whether the students of the emphasis have the course, or the ones of every
+        emphasis with None """
+        return not self.emphases or emphasis in self.emphases
+
     def values(self) -> dict:
         """ Return the fields of the course for the activity log """
         return { 'code': self.code, 'name': self.name, 'unit_id': self.teaching_unit.id,
             'credits': self.credits, 'term': self.term, 'requisites': self.requisites,
-            'corequisites': self.corequisites }
+            'corequisites': self.corequisites,
+            'emphases': [emphasis.id for emphasis in self.emphases] }
 
     def form_values(self) -> dict:
         """ Return the fields of the course for its form, with the name of its unit, and its
         requisites in the language of the user """
         return { **self.values(), 'unit': self.teaching_unit.full_name(),
+            'term': self.term or ELECTIVES,
             'requisites': shown_requisites(self.requisites),
             'corequisites': shown_requisites(self.corequisites) }
 
 @dataclasses.dataclass
 class PlanTerm:
-    """ A term of a plan, with its courses in order """
+    """ A term of a plan, or its electives (ELECTIVES), with their courses in order """
     number: int
     courses: list
 
@@ -156,21 +169,11 @@ def is_slot(code: str) -> bool:
 
 def term_name(number: int) -> str:
     """ Return the name of a term of a plan, from 1, with its number in Roman numerals, as the
-    official documents of the plans, e.g. Term IV """
+    official documents of the plans, e.g. Term IV, or the one of the electives """
+    if number == ELECTIVES:
+        return gettext('Electives')
     tens, units = divmod(number, 10)
     return gettext('Term %(number)s', number='X' * tens + ROMAN_UNITS[units])
-
-def plan_terms(plan: StudyPlan) -> list:
-    """ Return the terms of the plan (PlanTerm), from the first one to the last one with courses,
-    also the ones without courses between them """
-    items = db.session.scalars(db.select(PlanCourse).where(PlanCourse.plan_id == plan.id)
-        .options(joinedload(PlanCourse.course).joinedload(InstitutionCourse.unit),
-            joinedload(PlanCourse.slot_unit))
-        .order_by(PlanCourse.term, PlanCourse.position, PlanCourse.id)).all()
-    terms = [PlanTerm(number, []) for number in range(1, items[-1].term + 1 if items else 1)]
-    for item in items:
-        terms[item.term - 1].courses.append(item)
-    return terms
 
 def course_counts(unit: AcademicUnit) -> dict:
     """ Return how many courses the study plans of the unit have, by the id of the plan. The ones

@@ -2,8 +2,9 @@
 // requisite and corequisite to the course that needs it, which the boxes tell by their ids
 // (data-requisites and data-corequisites). They go from term to term through the gaps between the
 // boxes, so no box covers them, and the ones of the course under the pointer, or with the focus,
-// stand out. The narrow pages, which list the courses, show the requisites as text instead
-// (curriculum.css). See "Requisites" in design/readme.adoc
+// stand out. The electives, whose many requisites would cover the page with arrows, and the narrow
+// pages, which list the courses, show them as text instead (curriculum.css). See "Requisites" in
+// design/readme.adoc
 
 const SVG = 'http://www.w3.org/2000/svg';
 // Pixels of the head of an arrow, from its tip, and half of its width
@@ -51,43 +52,44 @@ export default class RequisiteArrows {
     this.observer.observe(this.grid);
   }
 
-  // Returns the arrows of the plan, { from, to: HTMLElement, kind: string, isMutual, isLate:
-  // boolean }[]. Two corequisites of each other share an arrow with two heads
-  arrows() {
-    const arrows = new Map();
+  // Returns the links between the courses, { from, to: HTMLElement, kind: string, isMutual, isLate:
+  // boolean }[]. Two corequisites of each other share a link, whose arrow has two heads
+  links() {
+    const links = new Map();
     this.grid.querySelectorAll('.course').forEach((to) => {
       const late = to.dataset.late.split(' ');
       ['requisites', 'corequisites'].forEach((kind) => {
         to.dataset[kind].split(' ').filter(Boolean).forEach((id) => {
           const from = document.getElementById(`plan_course_${id}`);
-          const other = arrows.get(`${kind} ${to.id} ${from?.id}`);
+          const other = links.get(`${kind} ${to.id} ${from?.id}`);
           if (other && kind === 'corequisites') {
             other.isMutual = true;
           } else if (from) {
-            arrows.set(`${kind} ${from.id} ${to.id}`, {
+            links.set(`${kind} ${from.id} ${to.id}`, {
               from, to, kind, isMutual: false, isLate: late.includes(id),
             });
           }
         });
       });
     });
-    return [...arrows.values()];
+    return [...links.values()];
   }
 
-  // Draws the arrows in the places of the boxes
+  // Draws the arrows of the links between courses of the terms in the places of their boxes
   draw() {
     this.image.replaceChildren();
     if (getComputedStyle(this.image).display === 'none') {
       return;
     }
     const origin = this.grid.getBoundingClientRect();
-    const rows = [...this.grid.querySelectorAll('.courses')]
+    const rows = [...this.grid.querySelectorAll('.plan_term:not(.electives) > .courses')]
       .map((row) => RequisiteArrows.measure(row, origin));
     const boxes = new Map(rows.flatMap(({ courses }, index) => courses
       .map((course) => [course.element, { ...course, row: index }])));
     this.lanes = new Map();
-    const arrows = this.arrows()
-      .map((arrow) => ({ ...arrow, start: boxes.get(arrow.from), end: boxes.get(arrow.to) }));
+    const arrows = this.links()
+      .map((link) => ({ ...link, start: boxes.get(link.from), end: boxes.get(link.to) }))
+      .filter(({ start, end }) => start && end);
     RequisiteArrows.spread(arrows);
     arrows.forEach((arrow) => this.image.append(this.drawArrow(arrow, rows)));
     this.highlight();
@@ -223,7 +225,7 @@ export default class RequisiteArrows {
   }
 
   // Marks the arrows of the course under the pointer, or else the one with the focus, and the
-  // courses at their other ends (data-linked: its requisites, or the ones that need it)
+  // courses that it is linked to (data-linked: its requisites, or the ones that need it)
   highlight() {
     const course = this.grid.querySelector('.course:hover')
       ?? document.activeElement?.closest('.course');
@@ -234,13 +236,11 @@ export default class RequisiteArrows {
     if (!course || !this.grid.contains(course)) {
       return;
     }
+    this.links().filter(({ from, to }) => from === course || to === course)
+      .forEach(({ from, to }) => { (from === course ? to : from).dataset.linked = ''; });
     const arrows = [...this.image.children]
       .filter(({ dataset }) => [dataset.from, dataset.to].includes(course.id));
-    arrows.forEach((arrow) => {
-      const { from, to } = arrow.dataset;
-      arrow.dataset.linked = '';
-      document.getElementById(from === course.id ? to : from).dataset.linked = '';
-    });
+    arrows.forEach((arrow) => { arrow.dataset.linked = ''; });
     if (arrows.length > 0) {
       this.image.dataset.active = '';
       // Over the other ones

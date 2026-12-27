@@ -19,49 +19,65 @@ class CourseLinks:
     # Texts of the warnings, in the language of the user
     warnings: list
 
-def course_links(terms: list) -> dict:
-    """ Return the CourseLinks of each course of the terms (PlanTerm), by its id. A slot that is
-    several times in the plan is the first one of them """
-    courses = {}
-    for term in terms:
-        for item in term.courses:
-            courses.setdefault(item.code.lower(), item)
-    return { item.id: links_of(item, courses) for term in terms for item in term.courses }
+class LinkFinder:
+    """ Finds the links between the courses that a curriculum shows (degrees/curriculum.py): the
+    ones of an emphasis of a plan, or the ones that are common to all of them """
 
-def links_of(item: PlanCourse, courses: dict) -> CourseLinks:
-    """ Return the links of the course of the plan with the ones of the given dictionary, by their
-    codes in lower case """
-    requisites, corequisites = (parse_requisites(text)
-        for text in (item.requisites, item.corequisites))
-    links = CourseLinks(ids_of(requisites, courses), ids_of(corequisites, courses), [], [])
-    # A requisite is taken before the course, and a corequisite with it at the latest
-    for code, course in courses_to_review(requisites, courses, item.term - 1):
-        links.warnings.append(missing_text(code) if course is None
-            else gettext('%(code)s is not in an earlier term', code=course.code))
-        links.late.extend([course.id] if course else [])
-    for code, course in courses_to_review(corequisites, courses, item.term):
-        links.warnings.append(missing_text(code) if course is None
-            else gettext('%(code)s is in a later term', code=course.code))
-        links.late.extend([course.id] if course else [])
-    return links
+    def __init__(self, curriculum):
+        self.emphasis = curriculum.emphasis
+        self.items = curriculum.items
+        # The courses by their codes in lower case. A slot that is several times in the plan is the
+        # first one of them
+        self.courses = {}
+        for item in [*(item for term in curriculum.terms for item in term.courses),
+                *curriculum.electives]:
+            self.courses.setdefault(item.code.lower(), item)
+        # The codes of every emphasis
+        self.plan_codes = { item.code.lower() for item in curriculum.plan_items }
 
-def missing_text(code: str) -> str:
-    """ Return the warning of a course that the plan does not have """
-    return gettext('%(code)s is not in the plan', code=code)
+    def all_links(self) -> dict:
+        """ Return the CourseLinks of each course, by its id """
+        return { item.id: self.links_of(item) for item in self.items }
 
-def courses_to_review(requisites: list, courses: dict, last_term: int) -> list:
-    """ Return the requisites that the plan does not have until the given term, as [(code, course)],
-    with None as the course if the plan does not have it at all. One of the alternatives of a
-    requisite is enough """
-    def is_on_time(code: str) -> bool:
-        course = courses.get(code.lower())
-        return course is not None and course.term <= last_term
-    codes = [code for alternatives in requisites
-        if not any(all(map(is_on_time, codes)) for codes in alternatives)
-        for code in all_codes([alternatives]) if not is_on_time(code)]
-    return [(code, courses.get(code.lower())) for code in dict.fromkeys(codes)]
+    def links_of(self, item: PlanCourse) -> CourseLinks:
+        """ Return the links of a course. A requisite is taken before it, and a corequisite with it
+        at the latest. An elective has no term, so it only needs that the plan has them """
+        requisites, corequisites = (parse_requisites(text)
+            for text in (item.requisites, item.corequisites))
+        links = CourseLinks(self.ids_of(requisites), self.ids_of(corequisites), [], [])
+        for code in self.codes_to_review(requisites, item.term and item.term - 1):
+            self.warn(links, code, gettext('%(code)s is not in an earlier term', code=code))
+        for code in self.codes_to_review(corequisites, item.term):
+            self.warn(links, code, gettext('%(code)s is in a later term', code=code))
+        return links
 
-def ids_of(requisites: list, courses: dict) -> list:
-    """ Return the ids of the courses of the plan that the requisites name, each one once """
-    return list(dict.fromkeys(courses[code.lower()].id for code in all_codes(requisites)
-        if code.lower() in courses))
+    def codes_to_review(self, requisites: list, last_term: int | None) -> list:
+        """ Return the codes of the requisites that the curriculum does not have until the given
+        term, or at all with None. One of the alternatives of a requisite is enough """
+        def is_on_time(code: str) -> bool:
+            course = self.courses.get(code.lower())
+            return course is not None and (last_term is None
+                or course.term is not None and course.term <= last_term)
+        return list(dict.fromkeys(code for alternatives in requisites
+            if not any(all(map(is_on_time, codes)) for codes in alternatives)
+            for code in all_codes([alternatives]) if not is_on_time(code)))
+
+    def warn(self, links: CourseLinks, code: str, late_text: str):
+        """ Add to the links the warning of a code to review, with the text of a course that is too
+        late, or with the reason why the curriculum does not have it in any term """
+        course = self.courses.get(code.lower())
+        if course is not None:
+            links.late.append(course.id)
+        if course is not None and course.term is None:
+            late_text = gettext('%(code)s is an elective', code=code)
+        elif course is None and code.lower() not in self.plan_codes:
+            late_text = gettext('%(code)s is not in the plan', code=code)
+        elif course is None:
+            late_text = gettext('%(code)s is not in this emphasis', code=code) if self.emphasis \
+                else gettext('%(code)s is only in some emphases', code=code)
+        links.warnings.append(late_text)
+
+    def ids_of(self, requisites: list) -> list:
+        """ Return the ids of the courses that the requisites name, each one once """
+        return list(dict.fromkeys(self.courses[code.lower()].id
+            for code in all_codes(requisites) if code.lower() in self.courses))

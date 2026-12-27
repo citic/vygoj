@@ -21,6 +21,9 @@ erDiagram
     academic_units ||--o{ degrees : "offers"
     degrees ||--o{ study_plans : "has"
     study_plans ||--o{ plan_courses : "has"
+    study_plans ||--o{ plan_emphases : "has"
+    plan_courses ||--o{ plan_course_emphases : "is only in"
+    plan_emphases ||--o{ plan_course_emphases : "has"
     institution_courses |o--o{ plan_courses : "is in"
     academic_units ||--o{ institution_courses : "teaches"
     academic_units |o--o{ plan_courses : "teaches the slot"
@@ -189,15 +192,24 @@ erDiagram
     plan_courses {
         int id PK
         int plan_id FK
-        int course_id FK "unique in the plan, null for a slot"
+        int course_id FK "null for a slot"
         string slot_code "e.g. OPT-, empty for a course"
         string slot_name "empty for a course"
         int slot_unit_id FK "that teaches it, null for a course"
         int credits
-        int term "from 1"
+        int term "from 1, null for an elective"
         int position "in its term"
         string requisites "e.g. CI-0110, CI-0111 | CI-0112"
         string corequisites
+    }
+    plan_emphases {
+        int id PK
+        int plan_id FK
+        string name "unique in the plan"
+    }
+    plan_course_emphases {
+        int plan_course_id PK, FK "without rows, the course is common"
+        int emphasis_id PK, FK
     }
     course_sections {
         int id PK

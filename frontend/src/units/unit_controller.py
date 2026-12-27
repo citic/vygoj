@@ -18,7 +18,7 @@ from courses.course_section import unit_section_counts
 from courses.section_calendar import next_holy_week
 from db import db
 from forms import choices
-from degrees.curriculum_controller import curriculum_of
+from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan, units_with_degrees
 from degrees.degree_controller import degree_tab
 from degrees.plan_course import units_with_courses
@@ -313,15 +313,16 @@ class UnitController:
     @staticmethod
     def chosen_curriculum(unit: AcademicUnit) -> dict | None:
         """ Return the curriculum of the study plan of the unit that the URL chooses (?plan=<id>),
-        with the units that teach the courses with each prefix, or None without one. Stop the
-        request with 404 if the unit has no such plan """
+        in one of its emphases or in the common courses (Curriculum.chosen()), with the units that
+        teach the courses with each prefix, or None without one. Stop the request with 404 if the
+        unit has no such plan """
         if not unit.id or 'plan' not in flask.request.args:
             return None
         plan = StudyPlan.find(flask.request.args.get('plan', type=int))
         if plan is None or plan.degree.unit_id != unit.id:
             flask.abort(404)
         units = prefix_units(unit.institution())
-        return { **curriculum_of(plan), 'prefixes': { prefix: { 'id': teaching_unit.id,
+        return { **Curriculum.chosen(plan).view(), 'prefixes': { prefix: { 'id': teaching_unit.id,
             'name': teaching_unit.full_name() } for prefix, teaching_unit in units.items() } }
 
     @staticmethod

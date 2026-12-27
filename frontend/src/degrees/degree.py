@@ -115,6 +115,9 @@ class StudyPlan(db.Model):
     # Its courses (degrees/plan_course.py), which the database deletes with it
     courses = db.relationship('PlanCourse', back_populates='plan', cascade='all, delete-orphan',
         passive_deletes=True)
+    # Its emphases (degrees/plan_emphasis.py), in the order in which they were added
+    emphases = db.relationship('PlanEmphasis', back_populates='plan', order_by='PlanEmphasis.id',
+        cascade='all, delete-orphan', passive_deletes=True)
 
     @staticmethod
     def find(plan_id: int) -> 'StudyPlan | None':

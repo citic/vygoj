@@ -1,10 +1,10 @@
 // A form that floats over the page beside the button that opens it, e.g. the ones of the degrees
 // of an academic unit (admin/degrees.js), as the dates of a material (course/deadline-editor.js).
 // The form comes from a template, whose id is the data-form of the button, and takes the values of
-// its data-values (JSON), or else the ones of the template. It is sent to the data-url of the
-// button when the user presses Save or Enter, while Escape and its Cancel button drop it. The
-// server answers with status 400 the errors of the fields, by their names, which show in them, or
-// else an HTML fragment, which the page takes (onSaved)
+// its data-values (JSON), or else the ones of the template. An array checks a group of checkboxes.
+// It is sent to the data-url of the button when the user presses Save or Enter, while Escape and
+// its Cancel button drop it. The server answers with status 400 the errors of the fields, by their
+// names, which show in them, or else an HTML fragment, which the page takes (onSaved)
 import _ from './i18n.js';
 
 // Milliseconds to wait for the answer of a save, which fails after them
@@ -48,9 +48,8 @@ export default class FloatingForm {
     this.form = document.importNode(template.content, true).querySelector('form');
     this.button = button;
     button.setAttribute('aria-expanded', true);
-    Object.entries(JSON.parse(button.dataset.values ?? '{}')).forEach(([name, value]) => {
-      this.form.elements[name].value = value ?? '';
-    });
+    Object.entries(JSON.parse(button.dataset.values ?? '{}'))
+      .forEach(([name, value]) => this.setValue(name, value));
     this.form.addEventListener('submit', (event) => {
       event.preventDefault();
       this.send();
@@ -73,6 +72,17 @@ export default class FloatingForm {
     this.place();
     this.form.elements[0].focus();
     this.form.scrollIntoView({ block: 'nearest' });
+  }
+
+  // Shows a value in its field, or the values of an array in a group of checkboxes, which a form
+  // may not have
+  setValue(name, value) {
+    if (Array.isArray(value)) {
+      this.form.querySelectorAll(`[type="checkbox"][name="${CSS.escape(name)}"]`)
+        .forEach((box) => { box.checked = value.map(String).includes(box.value); });
+    } else {
+      this.form.elements[name].value = value ?? '';
+    }
   }
 
   // The button of the form that deletes what it edits, if it has one, sends the data-delete-url of

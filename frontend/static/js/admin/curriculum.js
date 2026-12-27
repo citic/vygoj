@@ -47,6 +47,10 @@ export default class Curriculum {
 
   // Makes the fields of the code and unit of the form of a course find them in the server
   setupForm(form) {
+    // The one of an emphasis has only its name
+    if (!form.elements.code) {
+      return;
+    }
     const { searchUrl, unitsUrl, prefixes } = this.section.dataset;
     const unit = new TeachingUnit(form, unitsUrl, JSON.parse(prefixes));
     unit.start();
@@ -71,44 +75,49 @@ export default class Curriculum {
   // nothing without this script
   setup() {
     const widthOf = (box) => Math.max(box.dataset.credits, MIN_WIDTH);
-    const totals = [...this.section.querySelectorAll('.plan_term')].map((term) => {
-      const widths = [...term.querySelectorAll('.course')].map((box) => {
-        box.style.setProperty('--width', widthOf(box));
-        return widthOf(box);
-      });
-      return widths.reduce((sum, width) => sum + width, 0);
-    });
+    this.section.querySelectorAll('.course')
+      .forEach((box) => box.style.setProperty('--width', widthOf(box)));
+    // The electives take several lines
+    const totals = this.terms().map((term) => [...term.querySelectorAll('.course')]
+      .reduce((sum, box) => sum + widthOf(box), 0));
     this.section.querySelector('.terms').style.setProperty('--total', Math.max(...totals, 1));
     this.colorUnits();
     this.section.querySelectorAll('.open_form').forEach((button) => { button.hidden = false; });
     this.arrows.setup();
   }
 
-  // Gives each unit that teaches courses a color of the palette of curriculum.css (data-color): the
-  // first one to the unit of the plan, and the next ones to the others, in the order in which they
-  // entered the plan (the ids of their courses), so moving or adding courses does not change them.
-  // The units after the last color stay in gray
+  // Returns the rows of the terms, HTMLElement[], without the one of the electives
+  terms() {
+    return [...this.section.querySelectorAll('.plan_term:not(.electives)')];
+  }
+
+  // Gives each unit that teaches courses a color of the palette of curriculum.css (data-color), in
+  // the order of the server: the first one to the unit of the plan, and the next ones to the
+  // others, in the order in which they entered the plan, so moving or adding courses does not
+  // change them, nor does another emphasis. The units after the last color stay in gray
   colorUnits() {
-    const idOf = ({ id }) => Number(id.replace('plan_course_', ''));
-    const courses = [...this.section.querySelectorAll('.course')]
-      .sort((one, other) => idOf(one) - idOf(other));
-    const { ownUnit } = this.section.querySelector('.plan_grid').dataset;
-    const units = [...new Set([ownUnit, ...courses.map(({ dataset }) => dataset.unit)])];
+    const units = this.section.querySelector('.plan_grid').dataset.units.split(' ');
     this.section.querySelectorAll('[data-unit]').forEach((element) => {
       element.dataset.color = units.indexOf(element.dataset.unit);
     });
   }
 
   // Puts the curriculum that the server answered in the place of the current one, and gives the
-  // focus to the box that changed or is new, or else to the button that added or the first one
+  // focus to the box that changed or is new, or else to the button that added or the first one, or
+  // to the emphasis that shows after a change of the emphases. The address of the page follows it
   replace(html, button) {
     const ids = [...this.section.querySelectorAll('.course')].map((box) => box.id);
     const { id } = button.parentElement;
-    const { term } = button.closest('.plan_term').dataset;
+    const term = button.closest('.plan_term')?.dataset.term;
     // The parser runs no scripts, and the server wrote the fragment with a template
     const grid = new DOMParser().parseFromString(html, 'text/html').querySelector('.plan_grid');
     this.section.querySelector('.plan_grid').replaceWith(document.adoptNode(grid));
     this.setup();
+    window.history.replaceState(null, '', grid.dataset.pageUrl);
+    if (term === undefined) {
+      grid.querySelector('.emphasis_choice :is(a[aria-current], .add_emphasis button)').focus();
+      return;
+    }
     const added = [...this.section.querySelectorAll('.course')]
       .find((box) => !ids.includes(box.id));
     const box = added ?? (id && document.getElementById(id));
@@ -129,8 +138,10 @@ export default class Curriculum {
     const box = event.target.parentElement;
     const [terms, places] = move;
     const boxes = [...box.parentElement.children];
-    const row = box.closest('.plan_term');
-    const term = [row.previousElementSibling, row, row.nextElementSibling][terms + 1];
+    // The electives have no order, and only their form takes them to a term
+    const rows = this.terms();
+    const index = rows.indexOf(box.closest('.plan_term'));
+    const term = index < 0 ? null : rows[index + terms];
     const position = boxes.indexOf(box) + places;
     if (term && position >= 0 && position < boxes.length) {
       this.move(box, { term, position });
@@ -182,7 +193,7 @@ export default class Curriculum {
     drag.place = this.placeAt(clientX, clientY);
     if (drag.place) {
       const { term, position } = drag.place;
-      const others = Curriculum.others(term, drag.box);
+      const others = term.matches('.electives') ? [] : Curriculum.others(term, drag.box);
       if (position < others.length) {
         others[position].dataset.drop = 'before';
       } else {
@@ -197,12 +208,16 @@ export default class Curriculum {
   }
 
   // Returns the place at the point of the window, before the first box whose middle is after it, or
-  // null out of the terms. The list of narrow pages has the boxes one below the other
+  // null out of the terms. The list of narrow pages has the boxes one below the other, and the
+  // electives are in the order of their codes, so they have no places
   placeAt(x, y) {
     const term = document.elementsFromPoint(x, y).map((element) => element.closest('.plan_term'))
       .find((element) => element && this.section.contains(element));
     if (!term) {
       return null;
+    }
+    if (term.matches('.electives')) {
+      return { term, position: 0 };
     }
     const isList = getComputedStyle(term.querySelector('.courses')).flexDirection === 'column';
     const others = Curriculum.others(term, this.drag.box);
@@ -241,8 +256,8 @@ export default class Curriculum {
 
   // Asks the server to move the box to the position of the term, unless it is there
   async move(box, { term, position }) {
-    const isThere = box.closest('.plan_term') === term
-      && [...box.parentElement.children].indexOf(box) === position;
+    const isThere = box.closest('.plan_term') === term && (term.matches('.electives')
+      || [...box.parentElement.children].indexOf(box) === position);
     if (this.isSaving || isThere) {
       return;
     }

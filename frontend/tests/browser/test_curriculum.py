@@ -1,6 +1,7 @@
 """ The curriculum of a study plan in a browser (#246): the boxes of the courses, as wide as their
 credits, the form that floats over them, with the courses found while the user writes, the moves
-with the mouse and the keyboard, and the list of the narrow pages """
+with the mouse and the keyboard, the arrows of the requisites, the emphases, the electives, and the
+list of the narrow pages """
 import re
 
 import pytest
@@ -10,8 +11,8 @@ import conftest
 import support
 from browser.helpers import answer_confirmations, log_in
 from db import db
+from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
-from degrees.plan_course import plan_terms
 
 app = conftest.app
 
@@ -36,7 +37,7 @@ def fixture_rows(page: Page, admin) -> Locator:
     page.goto(f'/admin/units/{unit_id}#degrees')
     page.click('#plan_1 .name a')
     expect(page.locator('.plan_term .add button').first).to_be_visible()
-    return page.locator('.plan_term')
+    return page.locator('.plan_term:not(.electives)')
 
 def box(page: Page, code: str) -> Locator:
     """ Return the button of the box of the course """
@@ -44,14 +45,14 @@ def box(page: Page, code: str) -> Locator:
 
 def shown(page: Page) -> list:
     """ Return the codes of the courses of each term that the page shows """
-    return page.locator('.plan_term').evaluate_all('''(terms) => terms.map((term) =>
+    return page.locator('.plan_term:not(.electives)').evaluate_all('''(terms) => terms.map((term) =>
         [...term.querySelectorAll('.course .code')].map((code) => code.textContent))''')
 
 def stored() -> list:
     """ Return the codes of the courses of each term of the plan in the database """
     with app.app_context():
         return [[item.code for item in term.courses]
-            for term in plan_terms(db.session.get(StudyPlan, 1))]
+            for term in Curriculum(db.session.get(StudyPlan, 1)).terms]
 
 def expect_terms(page: Page, expected: list):
     """ Wait until the page shows the courses of the terms, without the empty one at the end, and
@@ -311,7 +312,7 @@ def test_requisites_to_review(page: Page, rows):
     page.set_viewport_size({ 'width': 360, 'height': 740 })
     expect(page.locator('.arrows')).to_be_hidden()
     expect(page.locator('.arrows_hint')).to_be_hidden()
-    expect(box(page, 'SR-I').locator('.needs')).to_have_text('Requisites: CI-0112')
+    expect(box(page, 'SR-I').locator('.needs')).to_have_text('Requisites: CI-\u20600112')
     page.set_viewport_size({ 'width': 1000, 'height': 740 })
     expect(page.locator('.arrows > g')).to_have_count(1)
 
@@ -325,6 +326,100 @@ def test_requisites_that_are_not_codes(page: Page):
     field.press('Enter')
     expect(page.locator('.curriculum .floating_form')).to_have_attribute('aria-busy', 'false')
     assert field.evaluate('(field) => field.validationMessage').startswith('Write the codes')
+
+# Emphases and electives ---------------------------------------------------------------------------
+
+def test_emphases(page: Page, rows):
+    """ The emphases are links above the terms, which show their courses with the common ones. The
+    changes keep the emphasis that the page shows, also in its address """
+    questions = answer_confirmations(page)
+    choice, form = page.locator('.emphasis_choice'), page.locator('.curriculum .floating_form')
+    def add_emphasis(name: str):
+        """ Add an emphasis to the plan, which the page shows then """
+        choice.locator('.add_emphasis button').click()
+        form.locator('[name="name"]').fill(name)
+        form.locator('[type="submit"]').click()
+        expect(choice.locator('[aria-current]')).to_have_text(name)
+        expect(choice.locator('[aria-current]')).to_be_focused()
+    add_emphasis('Ciencias')
+    add_emphasis('Software')
+    assert page.url.endswith('/admin/units/2?plan=1&emphasis=2#curriculum')
+    expect(choice.locator('a')).to_have_text(['Common courses', 'Ciencias', 'Software'])
+    # A new course is of the emphasis of the page
+    rows.nth(1).locator('.add button').click()
+    boxes = form.locator('[name="emphases"]')
+    assert [option.is_checked() for option in boxes.all()] == [False, True]
+    for name, value in (('code', 'CI-0135'), ('name', 'Interacción'), ('credits', '4')):
+        form.locator(f'[name="{name}"]').fill(value)
+    form.locator('[type="submit"]').click()
+    expect(box(page, 'CI-0135')).to_be_focused()
+    expect(box(page, 'CI-0135').locator('.only_in')).to_have_attribute('title',
+        'Only in: Software')
+    expect(rows.nth(1).locator('.term_credits')).to_have_text('10 credits')
+    # The colors of the units are the same in every emphasis
+    colors = page.locator('.course').evaluate_all('(items) => items.map((i) => i.dataset.color)')
+    choice.get_by_text('Ciencias').click()
+    page.wait_for_url('**&emphasis=1#curriculum')
+    expect(box(page, 'CI-0112')).to_be_visible()
+    expect(box(page, 'CI-0135')).to_have_count(0)
+    choice.get_by_text('Common courses').click()
+    page.wait_for_url('**?plan=1#curriculum')
+    expect(rows.nth(1).locator('.term_credits')).to_have_text('6 credits')
+    assert page.locator('.course').evaluate_all(
+        '(items) => items.map((i) => i.dataset.color)') == colors[:-1]
+    # A course leaves the common ones when it gets an emphasis
+    box(page, 'SR-I').click()
+    boxes.first.check()
+    form.locator('[type="submit"]').click()
+    expect(box(page, 'SR-I')).to_have_count(0)
+    choice.get_by_text('Software').click()
+    page.wait_for_url('**&emphasis=2#curriculum')
+    choice.locator('[aria-label="Edit the emphasis Software"]').click()
+    expect(form.locator('[name="name"]')).to_have_value('Software')
+    form.locator('.delete').click()
+    expect(form).to_be_visible()
+    form.locator('.delete').click()
+    expect(choice.locator('a')).to_have_text(['Common courses', 'Ciencias'])
+    assert page.url.endswith('/admin/units/2?plan=1#curriculum')
+    assert questions == [
+        'Delete the emphasis Software and the course that is only in it?'] * 2
+
+@pytest.mark.usefixtures('rows')
+def test_electives(page: Page):
+    """ A box dropped in the electives has no term. They are in the order of their codes, below the
+    terms, with their requisites as text, and without arrows, though they stand out """
+    support.set_requisites(app, 1, { 'MA-0291': ('CI-0112', ''), 'CI-0112': ('EG-I', '') })
+    page.reload()
+    page.wait_for_load_state()
+    electives = page.locator('.electives')
+    for code in ('MA-0291', 'EF-'):
+        drag(page, box(page, code), electives.locator('.courses'), 0.9)
+        expect(page.locator('.electives > .courses[data-drop]')).to_be_visible()
+        page.mouse.up()
+        expect(electives.locator('.code').first).to_have_text(code)
+    expect(electives.locator('.code')).to_have_text(['EF-', 'MA-0291'])
+    expect(electives.locator('.needs')).to_have_text('Requisites: CI-\u20600112')
+    expect(electives.locator('.needs')).to_be_visible()
+    expect(page.locator('.unit_credits .total')).to_have_text('12 credits')
+    expect(page.locator('.arrows > g')).to_have_count(1)
+    box(page, 'MA-0291').hover()
+    assert linked(page) == {'CI-0112'}
+    box(page, 'CI-0112').hover()
+    assert linked(page) == {'EG-I', 'MA-0291'}
+    # The keyboard moves the boxes of the terms. The form takes an elective to one of them
+    box(page, 'EF-').focus()
+    for key in ('ArrowUp', 'ArrowRight', 'ArrowDown'):
+        page.keyboard.press(f'Shift+{key}')
+    expect(electives.locator('.code')).to_have_text(['EF-', 'MA-0291'])
+    page.keyboard.press('Enter')
+    term = page.locator('.curriculum .floating_form [name="term"]')
+    expect(term).to_have_value('0')
+    term.select_option('2')
+    page.click('.curriculum .floating_form [type="submit"]')
+    expect(electives.locator('.code')).to_have_text(['MA-0291'])
+    drag(page, box(page, 'MA-0291'), box(page, 'EG-I'), 0.2)
+    page.mouse.up()
+    expect_terms(page, [['MA-0291', 'EG-I'], ['CI-0112', 'SR-I', 'EF-']])
 
 # Moves --------------------------------------------------------------------------------------------
 

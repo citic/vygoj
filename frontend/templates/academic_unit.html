@@ -67,7 +67,7 @@
             <h3 id="curriculum_title">{{ _('Plan %(code)s', code=it.curriculum.plan.code) }} {{ it.curriculum.plan.title }}</h3>
             <output class="move_error field_error"></output>
 {{- curriculum_macros.curriculum(it.curriculum) }}
-            <p class="hint" hidden>{{ _('Press a course to change it. Drag it to move it, or press Shift and an arrow key. A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses, and may be several times.') }} <span class="arrows_hint">{{ _('A solid arrow goes from a requisite to the course that needs it, and a dashed one from a corequisite.') }}</span></p>
+            <p class="hint" hidden>{{ _('Press a course to change it. Drag it to move it, or press Shift and an arrow key. A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses, and may be several times.') }} {{ _('The electives are the courses that the student may choose for such a code. Their credits do not count in the total.') }} <span class="arrows_hint">{{ _('A solid arrow goes from a requisite to the course that needs it, and a dashed one from a corequisite.') }}</span></p>
           </section>
 {%- endif %}
 {%- endmacro %}

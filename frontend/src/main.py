@@ -41,6 +41,7 @@ from problems.problem_info import ProblemInfoController
 from profiles.user_page import UserPageController
 from degrees.curriculum_controller import CurriculumController
 from degrees.degree_controller import DegreeController
+from degrees.emphasis_controller import EmphasisController
 from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
 from resumes.resume_controller import ResumeController
@@ -863,6 +864,24 @@ def delete_plan_course(item_id):
     """ Administrator, or the head of its unit or of one that contains it, deletes a course from a
     study plan """
     return CurriculumController.delete_course(item_id)
+
+@app.route('/admin/plans/<int:plan_id>/emphases/new', methods=['POST'])
+def add_plan_emphasis(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, adds an emphasis to a
+    study plan """
+    return EmphasisController.add_emphasis(plan_id)
+
+@app.route('/admin/plan-emphases/<int:emphasis_id>', methods=['POST'])
+def edit_plan_emphasis(emphasis_id):
+    """ Administrator, or the head of its unit or of one that contains it, changes the name of an
+    emphasis of a study plan """
+    return EmphasisController.edit_emphasis(emphasis_id)
+
+@app.route('/admin/plan-emphases/<int:emphasis_id>/delete', methods=['POST'])
+def delete_plan_emphasis(emphasis_id):
+    """ Administrator, or the head of its unit or of one that contains it, deletes an emphasis of a
+    study plan, with the courses that are only in it """
+    return EmphasisController.delete_emphasis(emphasis_id)
 
 @app.route('/admin/sso/new', methods=['GET', 'POST'])
 def add_sso_provider():

@@ -802,22 +802,30 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `plan_course.py`: the courses of the plans, their curriculum (see "Curriculum of a study plan"
     in `design/readme.adoc`): `InstitutionCourse` (`institution_courses` table: the code and name
     of a course, and the unit that teaches it, shared by the plans of its institution, not the ones
-    of the judge, `RepoCourse`), `PlanCourse` (`plan_courses`: the credits, term, position, and
-    requisites of a course in a plan, or a slot, whose code ends with a hyphen, e.g. `OPT-`, with its own unit), and
-    `plan_terms()`, the terms of a plan. `PlanCourse.unit` is the unit of the plan, and
-    `teaching_unit` the one that teaches the course. After a change that takes a course from a plan call
-    `delete_unused_courses()`.
+    of the judge, `RepoCourse`), and `PlanCourse` (`plan_courses`: the credits, term, position,
+    requisites, and emphases of a course in a plan, or a slot, whose code ends with a hyphen, e.g.
+    `OPT-`, with its own unit; an elective has no term). `PlanCourse.unit` is the unit of the plan,
+    and `teaching_unit` the one that teaches the course. After a change that takes a course from a
+    plan call `delete_unused_courses()`.
+  - `plan_emphasis.py`: `PlanEmphasis` (`plan_emphases` table), an emphasis of a plan, and its form.
+    A course without emphases is common to all of them, so delete the ones that are only in an
+    emphasis (`own_courses()`) with it. `emphasis_controller.py`: `EmphasisController`, their
+    changes, logged as `plan_emphasis` (see "Emphases and electives" in `design/readme.adoc`).
   - `requisites.py`: the requisites and corequisites of a course of a plan, texts with the codes of
     the courses (`parse_requisites()`, `write_requisites()`): the database has signs for the words
-    between them, so show them with `shown_requisites()`. `course_links.py`: `course_links()`, the
-    courses of the plan that they join, for the arrows of the curriculum, and the ones to review,
-    which are only warnings (see "Requisites" in `design/readme.adoc`).
+    between them, so show them with `shown_requisites()`. `course_links.py`: `LinkFinder`, the
+    courses of a curriculum that they join, for its arrows, and the ones to review, which are only
+    warnings (see "Requisites" in `design/readme.adoc`).
   - `plan_course_form.py`: `PlanCourseForm`, with the checks of its fields: only who manages every
-    plan that has a course changes its name and unit.
-  - `curriculum_controller.py`: `curriculum_of()`, the curriculum that the page of the unit shows
-    (`?plan=<id>`, `templates/curriculum_macros.html`), and `CurriculumController`, its changes,
-    logged as `plan_course`, which answer it again (`templates/curriculum.html`), and the searches
-    of the courses of the institution and of the units that teach them.
+    plan that has a course changes its name and unit, and a course is once in each emphasis.
+  - `curriculum.py`: `Curriculum`, the courses of a plan in an emphasis, or the common ones, by
+    terms, and the electives, as the page of the unit shows them (`view()`,
+    `?plan=<id>&emphasis=<id>`, `templates/curriculum_macros.html`), and the answer of the changes
+    (`answer()`, `templates/curriculum.html`). `Curriculum.chosen()` takes the emphasis of the URL:
+    call it before a change, since it stops the request if the plan does not have it.
+  - `curriculum_controller.py`: `CurriculumController`, the changes of the courses of a plan,
+    logged as `plan_course`, which answer its curriculum, and the searches of the courses of the
+    institution and of the units that teach them.
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge

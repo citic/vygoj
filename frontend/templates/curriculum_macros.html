@@ -1,52 +1,96 @@
-{#- The curriculum of a study plan (curriculum_of() of degrees/curriculum_controller.py) in the page
-    of its academic unit, below its degrees (academic_unit.html): a row per term, with a box per
-    course, as wide as its credits, in the color of the unit that teaches it
-    (static/js/admin/curriculum.js, css/curriculum.css), and arrows from its requisites
-    (requisite-arrows.js). A change answers it again (curriculum.html) #}
+{#- The curriculum of a study plan in one of its emphases, or its common courses (Curriculum.view()
+    of degrees/curriculum.py), in the page of its academic unit, below its degrees
+    (academic_unit.html): a row per term, with a box per course, as wide as its credits, in the
+    color of the unit that teaches it (static/js/admin/curriculum.js, css/curriculum.css), and
+    arrows from its requisites (requisite-arrows.js), and another row with the electives. A change
+    answers it again (curriculum.html), in the same emphasis, which the URLs of the changes have #}
 {% import 'degree_macros.html' as degree_macros with context %}
 
 {#- The box of a course, a button that opens its form over it. Its color tells the unit that teaches
     it, which its title tells too, with its requisites. links are its CourseLinks, whose ids tell the
-    arrows. Narrow pages show the requisites in the box, instead of the arrows #}
-{%- macro course_box(item, links) %}
+    arrows. Narrow pages, and the electives, show the requisites in the box, instead of the arrows.
+    A course that is not common to all the emphases has a mark, whose title names the ones that have
+    it #}
+{%- macro course_box(item, it) %}
+{%- set links, emphasis_id = it.links[item.id], it.emphasis and it.emphasis.id %}
 {%- set credits = ngettext('%(num)d credit', '%(num)d credits', item.credits) %}
 {%- set values = item.form_values() %}
 {%- set needs = [] %}
 {%- if item.requisites %}{% set _ignored = needs.append(_('Requisites: %(courses)s', courses=values.requisites)) %}{% endif %}
 {%- if item.corequisites %}{% set _ignored = needs.append(_('Corequisites: %(courses)s', courses=values.corequisites)) %}{% endif %}
                 <li class="course" id="plan_course_{{ item.id }}" data-unit="{{ item.teaching_unit.id }}" data-credits="{{ item.credits }}" data-requisites="{{ links.requisites|join(' ') }}" data-corequisites="{{ links.corequisites|join(' ') }}" data-late="{{ links.late|join(' ') }}">
-                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ values|tojson }}' title="{{ ([item.name, item.teaching_unit.full_name(), credits] + needs)|join(' · ') }}">
+                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ values|tojson }}' title="{{ ([item.name, item.teaching_unit.full_name(), credits] + needs)|join(' · ') }}">
                     <span class="code">{{ item.code }}</span>
-{%- if links.warnings %}
-                    <span class="review material-symbols-outlined" role="img" title="{{ links.warnings|join(' · ') }}" aria-label="{{ _('Requisites to review') }}">warning</span>
+{%- if links.warnings or item.emphases %}
+                    <span class="marks">
+{%-   if item.emphases %}
+{%-     set names = _('Only in: %(emphases)s', emphases=item.emphases|join(', ', attribute='name')) %}
+                      <span class="only_in material-symbols-outlined" role="img" title="{{ names }}" aria-label="{{ names }}">call_split</span>
+{%-   endif %}
+{%-   if links.warnings %}
+                      <span class="review material-symbols-outlined" role="img" title="{{ links.warnings|join(' · ') }}" aria-label="{{ _('Requisites to review') }}">warning</span>
+{%-   endif %}
+                    </span>
 {%- endif %}
                     <span class="credits" aria-label="{{ credits }}">{{ item.credits }}</span>
                     <span class="course_name">{{ item.name }}</span>
 {%- if needs %}
-                    <span class="needs">{{ needs|join(' · ') }}</span>
+{#-   A word joiner keeps each code in a line #}
+                    <span class="needs">{{ needs|join(' · ')|replace('-', '-\u2060') }}</span>
 {%- endif %}
                   </button>
                 </li>
 {%- endmacro %}
 
-{#- A term with its courses, the button that adds one, and its credits #}
-{%- macro term_row(term, it) %}
-            <li class="plan_term" data-term="{{ term.number }}">
+{#- A term with its courses, the button that adds one, which goes to the emphasis that the page
+    shows, and its credits, or the electives, whose credits are not of the plan #}
+{%- macro term_row(term, it, is_electives=false) %}
+{%- set emphasis_id = it.emphasis and it.emphasis.id %}
+            <li class="plan_term{% if is_electives %} electives{% endif %}" data-term="{{ term.number }}">
               <h4 class="term_name">{{ term.name() }}</h4>
               <ul class="courses" aria-label="{{ term.name() }}">
 {%- for item in term.courses %}
-{{- course_box(item, it.links[item.id]) }}
+{{- course_box(item, it) }}
 {%- endfor %}
               </ul>
-              <div class="add"><button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="course_form" data-url="{{ url_for('add_plan_course', plan_id=it.plan.id) }}" data-values='{{ {'term': term.number, 'unit_id': it.plan.unit.id, 'unit': it.plan.unit.full_name()}|tojson }}' title="{{ _('Add a course') }}" aria-label="{{ _('Add a course to %(term)s', term=term.name()) }}" hidden>add_circle</button></div>
-              <p class="term_credits">{% if term.courses %}{{ ngettext('%(num)d credit', '%(num)d credits', term.credits) }}{% endif %}</p>
+              <div class="add"><button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="course_form" data-url="{{ url_for('add_plan_course', plan_id=it.plan.id, emphasis=emphasis_id) }}" data-values='{{ {'term': term.number, 'unit_id': it.plan.unit.id, 'unit': it.plan.unit.full_name(), 'emphases': [emphasis_id] if emphasis_id else []}|tojson }}' title="{{ _('Add a course') }}" aria-label="{{ _('Add a course to %(term)s', term=term.name()) }}" hidden>add_circle</button></div>
+              <p class="term_credits">{% if term.courses and not is_electives %}{{ ngettext('%(num)d credit', '%(num)d credits', term.credits) }}{% endif %}</p>
             </li>
 {%- endmacro %}
 
-{#- The terms of the plan, the units that teach its courses, the requisites to review, and the form
-    of a course, whose terms are the ones of the plan and the next one #}
+{#- The emphases of the plan, as links that show the curriculum in each one, after the one of the
+    courses that all of them share, with the buttons that change the one that shows and add another
+    one #}
+{%- macro emphasis_links(it) %}
+{%- macro add_button() %}<button type="button" class="open_form button outline confirm small" data-form="emphasis_form" data-url="{{ url_for('add_plan_emphasis', plan_id=it.plan.id) }}" hidden>+ {{ _('Add an emphasis') }}</button>{% endmacro %}
+{%- if not it.emphases %}
+            <div class="emphasis_choice">
+              <p class="add_emphasis">{{ add_button() }}</p>
+            </div>
+{%- else %}
+            <nav class="emphasis_choice" aria-label="{{ _('Emphases') }}">
+              <ul>
+                <li><a href="{{ url_for('edit_unit', unit_id=it.plan.unit.id, plan=it.plan.id, _anchor='curriculum') }}"{% if not it.emphasis %} aria-current="true"{% endif %}>{{ _('Common courses') }}</a></li>
+{%-   for emphasis in it.emphases %}
+                <li><a href="{{ url_for('edit_unit', unit_id=it.plan.unit.id, plan=it.plan.id, emphasis=emphasis.id, _anchor='curriculum') }}"{% if emphasis == it.emphasis %} aria-current="true"{% endif %}>{{ emphasis.name }}</a>
+{%-     if emphasis == it.emphasis %}
+{%-       set lost = emphasis.own_courses()|length %}
+                  <button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="emphasis_form" data-url="{{ url_for('edit_plan_emphasis', emphasis_id=emphasis.id) }}" data-delete-url="{{ url_for('delete_plan_emphasis', emphasis_id=emphasis.id) }}" data-delete-question="{{ ngettext('Delete the emphasis %(emphasis)s and the course that is only in it?', 'Delete the emphasis %(emphasis)s and the %(num)d courses that are only in it?', lost, emphasis=emphasis.name) if lost else _('Delete the emphasis %(emphasis)s?', emphasis=emphasis.name) }}" data-values='{{ {'name': emphasis.name}|tojson }}' title="{{ _('Edit') }}" aria-label="{{ _('Edit the emphasis %(emphasis)s', emphasis=emphasis.name) }}" hidden>edit</button>
+{%-     endif %}
+                </li>
+{%-   endfor %}
+                <li class="add_emphasis">{{ add_button() }}</li>
+              </ul>
+            </nav>
+{%- endif %}
+{%- endmacro %}
+
+{#- The emphases, the units that teach the courses, the terms and electives, the requisites to
+    review, and the forms of a course, whose terms are the ones of the plan and the next one, and of
+    an emphasis #}
 {%- macro curriculum(it) %}
-          <div class="plan_grid" data-plan="{{ it.plan.id }}" data-own-unit="{{ it.plan.unit.id }}">
+          <div class="plan_grid" data-plan="{{ it.plan.id }}" data-units="{{ it.unit_ids|join(' ') }}" data-page-url="{{ url_for('edit_unit', unit_id=it.plan.unit.id, plan=it.plan.id, emphasis=it.emphasis and it.emphasis.id, _anchor='curriculum') }}">
+{{- emphasis_links(it) }}
 {%- if it.has_courses %}
             <ul class="unit_credits">
               <li class="total">{{ ngettext('%(num)d credit', '%(num)d credits', it.credits) }}</li>
@@ -61,12 +105,13 @@
 {%- for term in it.terms %}
 {{- term_row(term, it) }}
 {%- endfor %}
+{{- term_row(it.electives, it, is_electives=true) }}
             </ol>
 {%- if it.links.values()|selectattr('warnings')|list %}
             <section class="requisite_warnings" aria-labelledby="requisite_warnings_title">
               <h4 id="requisite_warnings_title">{{ _('Requisites to review') }}</h4>
               <ul>
-{%-   for term in it.terms %}
+{%-   for term in it.terms + [it.electives] %}
 {%-     for item in term.courses if it.links[item.id].warnings %}
                 <li><strong>{{ item.code }}</strong>: {{ it.links[item.id].warnings|join(', ') }}</li>
 {%-     endfor %}
@@ -83,6 +128,21 @@
                 <div class="field search_field unit">{{ it.form.unit.label }} {{ it.form.unit(autocomplete='off', placeholder=_('e.g. School of Mathematics')) }}{{ it.form.unit_id() }}</div>
 {{- degree_macros.floating_field(it.form.requisites, placeholder=_('e.g. CI-0110, CI-0111 or CI-0112')) }}
 {{- degree_macros.floating_field(it.form.corequisites) }}
+{%- if it.emphases %}
+                <div class="field emphases" role="group" aria-labelledby="course_emphases_label">
+                  <span id="course_emphases_label">{{ it.form.emphases.label.text }}</span>
+{%-   for option in it.form.emphases %}
+                  <label>{{ option }} {{ option.label.text }}</label>
+{%-   endfor %}
+                  <small class="hint">{{ _('Choose none if the course is common to all of them') }}</small>
+                </div>
+{%- endif %}
+{{- degree_macros.form_actions(can_delete=true) }}
+              </form>
+            </template>
+            <template id="emphasis_form">
+              <form class="floating_form" aria-label="{{ _('Emphasis') }}">
+{{- degree_macros.floating_field(it.emphasis_form.name, placeholder=_('e.g. Software Engineering')) }}
 {{- degree_macros.form_actions(can_delete=true) }}
               </form>
             </template>

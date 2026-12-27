@@ -25,6 +25,7 @@ from courses.repo_course import RepoCourse, parse_courses, sync_courses
 from db import db
 from degrees.degree import Degree, StudyPlan
 from degrees.plan_course import InstitutionCourse, PlanCourse, is_slot
+from degrees.plan_emphasis import PlanEmphasis
 from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
@@ -450,6 +451,19 @@ def add_plan_courses(app: flask.Flask, plan_id: int, courses: list):
                 term=term, position=position, **slot))
         db.session.commit()
 
+def add_emphasis(app: flask.Flask, plan_id: int, name: str, courses: tuple = ()) -> int:
+    """ Add an emphasis to the study plan, with the courses of the plan that have the given codes,
+    which are only in it and in the others that have them, and return its id """
+    with app.app_context():
+        plan = db.session.get(StudyPlan, plan_id)
+        emphasis = PlanEmphasis(name=name)
+        plan.emphases.append(emphasis)
+        for item in plan.courses:
+            if item.code in courses:
+                item.emphases.append(emphasis)
+        db.session.commit()
+        return emphasis.id
+
 def set_requisites(app: flask.Flask, plan_id: int, requisites: dict):
     """ Give the courses of the study plan their requisites and corequisites, as the database keeps
     them: { code: (requisites, corequisites) } """
@@ -504,7 +518,7 @@ PAGES = {
         '/section/{section_id}/student/{student_id}/page/cursors',
         # The professor heads the unit 2, inside the institution 1, and manages the unit 3
         '/admin/institutions', '/admin/institutions/1', '/admin/units/2/new', '/admin/units/3',
-        '/admin/units/2/sections', '/admin/units/2?plan=1'],
+        '/admin/units/2/sections', '/admin/units/2?plan=1', '/admin/units/2?plan=1&emphasis=1'],
     'admin': ['/', '/user', '/user/{professor_id}', '/user/{student_id}',
         '/user/{student_id}/resume', '/admin/users',
         '/admin/users/1', '/admin/users?q=role:student',

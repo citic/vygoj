@@ -6,8 +6,8 @@ from flask_babel import gettext, lazy_gettext
 from wtforms import validators, widgets
 
 from degrees.degree import MAX_CODE_LENGTH, StudyPlan
-from degrees.plan_course import (MAX_COURSE_NAME_LENGTH, MAX_CREDITS, InstitutionCourse,
-    PlanCourse, is_slot, term_name)
+from degrees.plan_course import (ELECTIVES, MAX_COURSE_NAME_LENGTH, MAX_CREDITS,
+    InstitutionCourse, PlanCourse, is_slot, term_name)
 from degrees.requisites import (MAX_REQUISITES_LENGTH, RequisiteError, all_codes, change_codes,
     is_requisite_code, parse_requisites, rename_requisite, write_requisites)
 from forms import choices, clean_line
@@ -36,10 +36,17 @@ class PlanCourseForm(flask_wtf.FlaskForm):
     corequisites = wtforms.StringField(lazy_gettext('Corequisites'), id='course_corequisites',
         filters=[clean_line], validators=[validators.Length(max=MAX_REQUISITES_TEXT)])
 
-    def __init__(self, terms: int, **kwargs):
-        """ Make the form of a course in one of the first terms of the plan """
+    # The emphases that have the course, or none if it is common to all of them
+    emphases = wtforms.SelectMultipleField(lazy_gettext('Emphases'), id='course_emphases',
+        coerce=int, option_widget=widgets.CheckboxInput())
+
+    def __init__(self, plan: StudyPlan, terms: int, **kwargs):
+        """ Make the form of a course in one of the first terms of the plan, or an elective """
         super().__init__(**kwargs)
-        self.term.choices = choices((number, term_name(number)) for number in range(1, terms + 1))
+        self.term.choices = choices((number, term_name(number))
+            for number in [*range(1, terms + 1), ELECTIVES])
+        self.emphases.choices = choices((emphasis.id, emphasis.name)
+            for emphasis in plan.emphases)
 
     def renames(self, item: PlanCourse, course: InstitutionCourse) -> bool:
         """ Return whether the name and unit of the form are for the course, which has its code. A
@@ -64,8 +71,8 @@ class PlanCourseForm(flask_wtf.FlaskForm):
         if course is None:
             if not name:
                 self.name.errors.append(gettext('Write the name of the course.'))
-        elif any(other.course_id == course.id and other.id != item.id for other in plan.courses):
-            self.code.errors.append(gettext('The plan already has this course.'))
+        elif error := self.repeated_error(plan, item, course):
+            self.code.errors.append(error)
         elif self.renames(item, course) and not course.may_change(access):
             if name and name != course.name:
                 self.name.errors.append(gettext('This course is also in study plans that you do'
@@ -73,6 +80,22 @@ class PlanCourseForm(flask_wtf.FlaskForm):
             if unit and unit.id != course.unit_id:
                 self.unit.errors.append(gettext('This course is also in study plans that you do'
                     ' not manage, taught by: %(unit)s', unit=course.unit.full_name()))
+
+    def repeated_error(self, plan: StudyPlan, item: PlanCourse, course: InstitutionCourse) -> str:
+        """ Return the error of a course that the plan already has in one of the emphases of the
+        form, or an empty text. The common courses are in all of them """
+        chosen = set(self.emphases.data)
+        for other in plan.courses:
+            if other.course_id != course.id or other.id == item.id:
+                continue
+            if not other.emphases:
+                return gettext('The plan already has this course.')
+            shared = [emphasis for emphasis in other.emphases
+                if not chosen or emphasis.id in chosen]
+            if shared:
+                return gettext('The plan already has this course in the emphasis: %(name)s',
+                    name=shared[0].name)
+        return ''
 
     def check_code(self, plan: StudyPlan, item: PlanCourse):
         """ Add an error to the code if the requisites of the other courses cannot have it """

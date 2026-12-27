@@ -1,19 +1,18 @@
-""" The curriculum of a study plan (degrees/plan_course.py) in the page of its academic unit, and
-the requests that add, change, move, and delete its courses, for administrators and who heads the
-unit, or a unit that contains it. See "Curriculum of a study plan" in design/readme.adoc """
-import collections
-
+""" The requests that add, change, move, and delete the courses of a study plan
+(degrees/plan_course.py), for administrators and who heads its unit, or a unit that contains it.
+They answer its curriculum (degrees/curriculum.py), in the emphasis that their URL chooses. See
+"Curriculum of a study plan" in design/readme.adoc """
 import flask
 from flask_babel import gettext
 
 from activity_log import log_event
 from data_table import fold
 from db import db
-from degrees.course_links import course_links
+from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
 from degrees.degree_change import changed_values, find_for_change, refuse, refuse_form
-from degrees.plan_course import (MAX_COURSE_NAME_LENGTH, MAX_CREDITS, MAX_PLAN_COURSES, MAX_TERMS,
-    InstitutionCourse, PlanCourse, PlanTerm, delete_unused_courses, is_slot, plan_terms)
+from degrees.plan_course import (ELECTIVES, MAX_COURSE_NAME_LENGTH, MAX_PLAN_COURSES,
+    InstitutionCourse, PlanCourse, delete_unused_courses, is_slot)
 from degrees.plan_course_form import PlanCourseForm
 from degrees.requisites import rename_requisite
 from forms import clean_line
@@ -23,29 +22,6 @@ from units.unit_search import search_units, units_json
 
 # Most courses that a search answers
 MAX_FOUND = 10
-
-def curriculum_of(plan: StudyPlan) -> dict:
-    """ Return what the page shows of the curriculum of the plan (curriculum.html): its terms, and
-    an empty one after them, where the user adds courses; the credits of the plan, and the ones of
-    each unit that teaches its courses; the links between its courses (CourseLinks); and the form of
-    a course, empty """
-    terms = plan_terms(plan)
-    items = [item for term in terms for item in term.courses]
-    if len(terms) < MAX_TERMS:
-        terms = [*terms, PlanTerm(len(terms) + 1, [])]
-    return { 'plan': plan, 'terms': terms, 'credits': sum(item.credits for item in items),
-        'has_courses': bool(items), 'unit_credits': unit_credits(plan.unit, items),
-        'links': course_links(terms),
-        'max_credits': MAX_CREDITS, 'form': PlanCourseForm(len(terms), formdata=None) }
-
-def unit_credits(own_unit: AcademicUnit, items: list) -> list:
-    """ Return the units that teach the courses of a plan with their credits, as [(unit, credits)]:
-    first the one of the plan, and then from the one with the most credits """
-    credits_of = collections.Counter()
-    for item in items:
-        credits_of[item.teaching_unit] += item.credits
-    return sorted(credits_of.items(), key=lambda pair: (pair[0] is not own_unit, -pair[1],
-        fold(pair[0].name)))
 
 class CurriculumController:
     """ Changes the courses of a study plan. Each change answers the whole curriculum again """
@@ -68,53 +44,73 @@ class CurriculumController:
     @staticmethod
     def move_course(item_id: int):
         """ Move the course of the given id to a term and a position in it (from 0), where the
-        user dropped it """
+        user dropped it, or to the electives, which are in the order of their codes """
         item, _ = find_for_change(PlanCourse, item_id)
-        terms = curriculum_of(item.plan)['terms']
+        curriculum = Curriculum.chosen(item.plan)
         term, position = (flask.request.form.get(name, type=int) for name in ('term', 'position'))
-        if term is None or position is None or not 0 < term <= len(terms) or position < 0:
+        if term is None or position is None or not 0 <= term <= curriculum.term_count \
+                or position < 0:
             flask.abort(400)
         old_values = item.values()
-        courses = [other for other in terms[term - 1].courses if other is not item]
-        old_order = terms[term - 1].courses
-        courses.insert(position, item)
-        item.term = term
-        for index, other in enumerate(courses):
-            other.position = index
+        if term == ELECTIVES:
+            has_moved, place = item.term is not None, {}
+            item.term, item.position = None, 0
+        else:
+            has_moved, index = CurriculumController.place(curriculum, item, term, position)
+            place = { 'position': index }
         db.session.commit()
-        if courses != old_order:
+        if has_moved:
             log_event('plan_course', { 'action': 'move', 'plan_course_id': item.id,
-                'code': item.code, 'position': courses.index(item),
-                'changes': changed_values(old_values, item.values()) })
-        return CurriculumController.answer(item.plan)
+                'code': item.code, **place, 'changes': changed_values(old_values, item.values()) })
+        return Curriculum(item.plan, curriculum.emphasis).answer()
+
+    @staticmethod
+    def place(curriculum: Curriculum, item: PlanCourse, term: int, position: int) -> tuple:
+        """ Put the course in the position of the term among the courses that the curriculum shows,
+        and give their places to all the ones of the term, also the ones of other emphases. Return
+        whether something changed, and the position of the course among all of them """
+        old_order = [other for other in curriculum.plan_items if other.term == term]
+        courses = [other for other in old_order if other is not item]
+        shown = [other for other in courses if other in curriculum.items]
+        # Before the one that the user sees after it, or else after the last one that they see
+        index = courses.index(shown[position]) if position < len(shown) \
+            else courses.index(shown[-1]) + 1 if shown else len(courses)
+        courses.insert(index, item)
+        item.term = term
+        for number, other in enumerate(courses):
+            other.position = number
+        return courses != old_order, index
 
     @staticmethod
     def delete_course(item_id: int):
         """ Delete the course of the given id from its plan """
         item, _ = find_for_change(PlanCourse, item_id)
-        plan, values = item.plan, item.values()
+        curriculum, plan, values = Curriculum.chosen(item.plan), item.plan, item.values()
         db.session.delete(item)
         delete_unused_courses(plan.degree.institution_id)
         db.session.commit()
         log_event('plan_course', { 'action': 'delete', 'plan_course_id': item_id,
             'plan_id': plan.id, **values })
-        return CurriculumController.answer(plan)
+        return Curriculum(plan, curriculum.emphasis).answer()
 
     @staticmethod
     def save(plan: StudyPlan, item: PlanCourse, access: UnitAccess):
         """ Store the data of the form in the course of the plan, new or not, and answer the
         curriculum, or the errors of the form """
-        terms = curriculum_of(plan)['terms']
-        form = PlanCourseForm(len(terms))
+        curriculum = Curriculum.chosen(plan)
+        form = PlanCourseForm(plan, curriculum.term_count)
         if form.validate_on_submit():
             form.check(plan, item, access)
         if form.errors:
             return refuse_form(form)
         is_new, old_values = item.id is None, None if item.id is None else item.values()
-        if item.term != form.term.data:
-            item.term = form.term.data
-            item.position = 1 + max((other.position for other in terms[item.term - 1].courses),
-                default=-1)
+        term = form.term.data or None
+        if is_new or item.term != term:
+            item.position = 1 + max((other.position for other in plan.courses
+                if other is not item and other.term == term), default=-1)
+            item.term = term
+        item.emphases = [emphasis for emphasis in plan.emphases
+            if emphasis.id in form.emphases.data]
         item.credits = form.credits.data
         item.requisites, item.corequisites = form.requisites.data, form.corequisites.data
         CurriculumController.set_course(plan, item, form, access)
@@ -129,7 +125,7 @@ class CurriculumController:
         elif changes := changed_values(old_values, item.values()):
             log_event('plan_course', { 'action': 'update', 'plan_course_id': item.id,
                 'changes': changes })
-        return CurriculumController.answer(plan)
+        return Curriculum(plan, curriculum.emphasis).answer()
 
     @staticmethod
     def set_course(plan: StudyPlan, item: PlanCourse, form: PlanCourseForm, access: UnitAccess):
@@ -165,11 +161,6 @@ class CurriculumController:
         for item in others:
             item.requisites = rename_requisite(item.requisites, old_code, changed.code)
             item.corequisites = rename_requisite(item.corequisites, old_code, changed.code)
-
-    @staticmethod
-    def answer(plan: StudyPlan):
-        """ Answer the curriculum of the plan, which takes the place of the one of the page """
-        return flask.render_template('curriculum.html', it=curriculum_of(plan))
 
     @staticmethod
     def find_courses(unit_id: int):

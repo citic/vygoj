@@ -426,6 +426,42 @@ def test_courses_get_the_units_that_teach_them(empty_database):
         assert connection.scalars(sqlalchemy.text('SELECT kind FROM plan_courses ORDER BY id')) \
             .all() == ['own', 'own', 'service', 'own', 'service']
 
+# Revision before the emphases and electives of the study plans
+BEFORE_EMPHASES = 'e7a2f90b6d38'
+
+def test_downgrade_of_the_emphases(empty_database):
+    """ The downgrade of the emphases deletes what the previous schema cannot have: the electives,
+    and the courses that are again in a plan """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        for statement in (
+                """INSERT INTO academic_units (id, name, skips_holy_week, course_prefixes)
+                    VALUES (1, 'UCR', false, '{}')""",
+                """INSERT INTO degrees (id, unit_id, institution_id, code, level, title) VALUES
+                    (1, 1, 1, '4207', 'bachelor', 'x')""",
+                """INSERT INTO study_plans (id, degree_id, code, title, start_term) VALUES
+                    (1, 1, '1', '', ''), (2, 1, '2', '', '')""",
+                """INSERT INTO institution_courses (id, institution_id, code, name, unit_id) VALUES
+                    (1, 1, 'CI-0110', 'x', 1), (2, 1, 'CI-0124', 'x', 1)""",
+                """INSERT INTO plan_courses (id, plan_id, course_id, slot_code, slot_name,
+                    slot_unit_id, credits, term, position, requisites, corequisites) VALUES
+                    (1, 1, 1, '', '', NULL, 4, NULL, 0, '', ''),
+                    (2, 1, 2, '', '', NULL, 4, 5, 0, '', ''),
+                    (3, 1, 2, '', '', NULL, 4, 6, 0, '', ''),
+                    (4, 2, 2, '', '', NULL, 4, 1, 0, '', ''),
+                    (5, 1, NULL, 'OPT-', 'x', 1, 4, 1, 0, '', ''),
+                    (6, 1, NULL, 'OPT-', 'x', 1, 4, 1, 1, '', '')""",
+                "INSERT INTO plan_emphases (id, plan_id, name) VALUES (1, 1, 'x'), (2, 1, 'y')",
+                "INSERT INTO plan_course_emphases VALUES (2, 1), (3, 2)"):
+            connection.execute(sqlalchemy.text(statement))
+    process = flask_db('downgrade', BEFORE_EMPHASES)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalars(sqlalchemy.text('SELECT id FROM plan_courses ORDER BY id')) \
+            .all() == [2, 4, 5, 6]
+
 def test_upgrade_of_an_updated_database(empty_database):
     """ A database that is up to date does not change """
     flask_db, _ = empty_database

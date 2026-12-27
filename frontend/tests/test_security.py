@@ -266,7 +266,9 @@ def test_degrees_out_of_range(client, admin, number):
             f'/admin/degrees/{number}/delete', f'/admin/degrees/{number}/plans/new',
             f'/admin/plans/{number}', f'/admin/plans/{number}/delete',
             f'/admin/plans/{number}/courses/new', f'/admin/plan-courses/{number}',
-            f'/admin/plan-courses/{number}/move', f'/admin/plan-courses/{number}/delete'):
+            f'/admin/plan-courses/{number}/move', f'/admin/plan-courses/{number}/delete',
+            f'/admin/plans/{number}/emphases/new', f'/admin/plan-emphases/{number}',
+            f'/admin/plan-emphases/{number}/delete'):
         assert client.post(url).status_code == 404, url
 
 # Files of course repos ----------------------------------------------------------------------------

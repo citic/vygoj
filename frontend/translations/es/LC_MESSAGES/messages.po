@@ -40,6 +40,10 @@ msgid "%(browser)s on %(system)s"
 msgstr "%(browser)s en %(system)s"
 
 #, python-format
+msgid "%(code)s is an elective"
+msgstr "%(code)s es optativo"
+
+#, python-format
 msgid "%(code)s is in a later term"
 msgstr "%(code)s está en un ciclo posterior"
 
@@ -50,6 +54,14 @@ msgstr "%(code)s no está en un ciclo anterior"
 #, python-format
 msgid "%(code)s is not in the plan"
 msgstr "%(code)s no está en el plan"
+
+#, python-format
+msgid "%(code)s is not in this emphasis"
+msgstr "%(code)s no está en este énfasis"
+
+#, python-format
+msgid "%(code)s is only in some emphases"
+msgstr "%(code)s está solo en algunos énfasis"
 
 #, python-format
 msgid "%(commits)s versions of %(problems)s problems, the last one on %(time)s."
@@ -609,6 +621,10 @@ msgstr ""
 msgid "A study plan has at most %(count)d courses."
 msgstr "Un plan de estudios tiene a lo sumo %(count)d cursos."
 
+#, python-format
+msgid "A study plan has at most %(count)d emphases."
+msgstr "Un plan de estudios tiene a lo sumo %(count)d énfasis."
+
 msgid ""
 "A text with a unit per line, whose indentation tells the unit that "
 "contains it, and its acronym at the end, in parentheses or after a colon."
@@ -771,6 +787,9 @@ msgstr "Agregar una unidad dentro"
 msgid "Add a unit inside %(unit)s"
 msgstr "Agregar una unidad dentro de %(unit)s"
 
+msgid "Add an emphasis"
+msgstr "Agregar un énfasis"
+
 msgid "Add institution"
 msgstr "Agregar institución"
 
@@ -902,6 +921,9 @@ msgstr "Otro criterio tiene este nombre."
 
 msgid "Another degree of the institution has this code."
 msgstr "Otra carrera de la institución tiene este código."
+
+msgid "Another emphasis of the plan has this name."
+msgstr "Otro énfasis del plan tiene este nombre."
 
 msgid "Another institution has this name."
 msgstr "Otra institución tiene este nombre."
@@ -1207,6 +1229,9 @@ msgstr "Elija al menos un método de inscripción."
 msgid "Choose at most %(max)d academic units."
 msgstr "Escoja a lo sumo %(max)d unidades académicas."
 
+msgid "Choose none if the course is common to all of them"
+msgstr "No marque ninguno si el curso es común a todos"
+
 msgid "Choose the photo again: it was not saved, because the form has errors"
 msgstr "Elija la foto de nuevo: no se guardó porque el formulario tiene errores"
 
@@ -1266,6 +1291,9 @@ msgstr "Columnas"
 
 msgid "Command line arguments"
 msgstr "Argumentos de la línea de comandos"
+
+msgid "Common courses"
+msgstr "Cursos comunes"
 
 msgid "Component"
 msgstr "Rubro"
@@ -1596,6 +1624,20 @@ msgid "Delete section %(number)s of %(name)s"
 msgstr "Eliminar el grupo %(number)s de %(name)s"
 
 #, python-format
+msgid "Delete the emphasis %(emphasis)s and the course that is only in it?"
+msgid_plural ""
+"Delete the emphasis %(emphasis)s and the %(num)d courses that are only in"
+" it?"
+msgstr[0] "¿Eliminar el énfasis %(emphasis)s y el curso que solo está en él?"
+msgstr[1] ""
+"¿Eliminar el énfasis %(emphasis)s y los %(num)d cursos que solo están en "
+"él?"
+
+#, python-format
+msgid "Delete the emphasis %(emphasis)s?"
+msgstr "¿Eliminar el énfasis %(emphasis)s?"
+
+#, python-format
 msgid ""
 "Delete the provider %(provider)s? Its users will not be able to log in "
 "with it."
@@ -1814,8 +1856,15 @@ msgstr "Editar el plan %(plan)s de %(degree)s"
 msgid "Edit section %(number)s"
 msgstr "Editar el grupo %(number)s"
 
+#, python-format
+msgid "Edit the emphasis %(emphasis)s"
+msgstr "Editar el énfasis %(emphasis)s"
+
 msgid "Edit the user"
 msgstr "Editar el usuario"
+
+msgid "Electives"
+msgstr "Optativos"
 
 msgid "Email"
 msgstr "Correo"
@@ -1825,6 +1874,12 @@ msgstr "Claim del correo"
 
 msgid "Emails"
 msgstr "Correos electrónicos"
+
+msgid "Emphases"
+msgstr "Énfasis"
+
+msgid "Emphasis"
+msgstr "Énfasis"
 
 msgid "End"
 msgstr "Fin"
@@ -2620,6 +2675,9 @@ msgstr "Nombre"
 msgid "Name and surnames"
 msgstr "Nombre y apellidos"
 
+msgid "Name of the emphasis"
+msgstr "Nombre del énfasis"
+
 msgid "Name of the new file"
 msgstr "Nombre del nuevo archivo"
 
@@ -2899,6 +2957,10 @@ msgstr "Solo borradores cubren este concepto, y los estudiantes no los ven"
 
 msgid "Only for this student, and never before the dates of the section."
 msgstr "Solo para este estudiante, y nunca antes de las fechas del grupo."
+
+#, python-format
+msgid "Only in: %(emphases)s"
+msgstr "Solo en: %(emphases)s"
 
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
@@ -4720,6 +4782,13 @@ msgstr ""
 msgid "The disk of the data folder has %(free)s free."
 msgstr "El disco de la carpeta de datos tiene %(free)s libres."
 
+msgid ""
+"The electives are the courses that the student may choose for such a "
+"code. Their credits do not count in the total."
+msgstr ""
+"Los optativos son los cursos que el estudiante puede escoger para una de "
+"esas siglas. Sus créditos no cuentan en el total."
+
 msgid "The end date must not be before the start date."
 msgstr "La fecha de finalización no puede ser anterior a la de inicio."
 
@@ -5083,6 +5152,10 @@ msgstr "La foto es muy grande: hasta 1 MiB y %(side)d píxeles por lado"
 #, python-format
 msgid "The picture is too big: up to 1 MiB and %(side)d pixels per side"
 msgstr "La imagen es demasiado grande: hasta 1 MiB y %(side)d píxeles por lado"
+
+#, python-format
+msgid "The plan already has this course in the emphasis: %(name)s"
+msgstr "El plan ya tiene este curso en el énfasis: %(name)s"
 
 msgid "The plan already has this course."
 msgstr "El plan ya tiene este curso."
@@ -6846,6 +6919,9 @@ msgstr "p. ej. Quices"
 
 msgid "e.g. School of Mathematics"
 msgstr "p. ej. Escuela de Matemática"
+
+msgid "e.g. Software Engineering"
+msgstr "p. ej. Ingeniería de Software"
 
 msgid "e.g. course:CI0112"
 msgstr "p. ej. curso:CI0112"
