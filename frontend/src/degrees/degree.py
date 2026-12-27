@@ -112,11 +112,19 @@ class StudyPlan(db.Model):
     start_year = db.Column(db.Integer)
     start_term = db.Column(db.String(3), nullable=False, default='')
     degree = db.relationship(Degree, back_populates='plans')
+    # Its courses (degrees/plan_course.py), which the database deletes with it
+    courses = db.relationship('PlanCourse', back_populates='plan', cascade='all, delete-orphan',
+        passive_deletes=True)
 
     @staticmethod
     def find(plan_id: int) -> 'StudyPlan | None':
         """ Return the plan of the given id, or None """
         return db.session.get(StudyPlan, plan_id) if is_id(plan_id) else None
+
+    @property
+    def unit(self) -> AcademicUnit:
+        """ The unit that offers the degree of the plan """
+        return self.degree.unit
 
     def start_date(self) -> datetime.date | None:
         """ Return the day when the plan starts, estimated from its term (TERM_MONTHS), or None if

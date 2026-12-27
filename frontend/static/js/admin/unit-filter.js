@@ -1,9 +1,9 @@
 // The search above the tree of the units of an institution (institution.html), which filters its
 // rows while the user types: a unit matches if it has every word of the search in its name, its
-// acronym, or the name of its head, or if the word is its number of sections. The units that
-// contain it show too, in gray (data-context, admin.css), since the indentation tells nothing
-// without them. The ones inside it do not: otherwise a search of the institution would show every
-// unit
+// acronym, its prefixes, or the name of its head, or if the word is its number of sections. The
+// units that contain it show too, in gray (data-context, admin.css), since the indentation tells
+// nothing without them. The ones inside it do not: otherwise a search of the institution would
+// show every unit
 import {
   fold, keepWidth, searchWords, setupPageFilter,
 } from '../filter.js';
@@ -21,7 +21,7 @@ class UnitFilter {
     this.units = [...this.table.querySelectorAll('.unit')].map((row) => ({
       row,
       level: Number(row.dataset.level),
-      text: fold([...row.querySelectorAll('.full_name, .head')]
+      text: fold([...row.querySelectorAll('.full_name, .course_prefixes, .head')]
         .map((element) => element.textContent).join(' ')),
       sections: row.querySelector('.section_count').textContent.trim(),
     }));

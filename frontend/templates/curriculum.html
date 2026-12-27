@@ -1,0 +1,4 @@
+{#- The curriculum of a study plan after a change, which static/js/admin/curriculum.js puts in its
+    page in the place of the previous one (CurriculumController) #}
+{% import 'curriculum_macros.html' as curriculum_macros with context %}
+{{ curriculum_macros.curriculum(it) }}

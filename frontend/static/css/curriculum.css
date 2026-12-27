@@ -1,0 +1,272 @@
+/* The curriculum of a study plan (curriculum_macros.html), in the page of its academic unit: a row
+   per term with a box per course, as wide as its credits, in the color of the unit that teaches
+   it. curriculum.js sets --width, the credits of each box, and --total, the ones of the term with
+   the most of them, so the widest term takes the whole row. Narrow pages list the courses
+   instead */
+.curriculum {
+  --gap: 0.5rem;
+
+  /* The palette of the units that teach the courses (Curriculum.colorUnits()): the turquoise of the
+     site for the unit of the plan, blue, amber, violet, magenta, and olive for the other ones, and
+     gray for the ones after them. None is the red, orange, or green of the grades. Any two of them
+     are told apart with every kind of color blindness, and have a contrast above 3:1 with the page:
+     check that again before changing one. The boxes have a faint tint of them, where the text keeps
+     its contrast */
+  & [data-unit] { --unit-color: light-dark(#64748b, #94a3b8); }
+  & [data-color="0"] { --unit-color: light-dark(#1ba39d, #0ca39a); }
+  & [data-color="1"] { --unit-color: light-dark(#0549b4, #2160b3); }
+  & [data-color="2"] { --unit-color: light-dark(#c28408, #be8927); }
+  & [data-color="3"] { --unit-color: light-dark(#9375e5, #9474ff); }
+  & [data-color="4"] { --unit-color: light-dark(#980472, #b12f76); }
+  & [data-color="5"] { --unit-color: light-dark(#585f08, #5c6804); }
+
+  margin-top: 2rem;
+
+  & :is(ul, ol) {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* The credits of the plan and of each unit, which tell the colors of the boxes */
+  & .unit_credits {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.25rem;
+    margin-bottom: 1rem;
+
+    & .total {
+      font-weight: 600;
+    }
+
+    & [data-unit]::before {
+      content: '';
+      display: inline-block;
+      width: 0.85em;
+      height: 0.85em;
+      margin-inline-end: 0.4em;
+      border-radius: 0.2em;
+      background-color: var(--unit-color);
+      vertical-align: -0.05em;
+    }
+  }
+
+  & .terms {
+    display: grid;
+    gap: 1rem;
+  }
+
+  & .plan_term {
+    display: grid;
+    grid-template-columns: 5rem 1fr 2.25rem 5rem;
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  & .term_name {
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--label-color);
+    font-size: 1em;
+    font-weight: 600;
+  }
+
+  & .term_credits {
+    margin: 0;
+    color: var(--muted-text);
+    text-align: end;
+  }
+
+  & .add {
+    position: relative;
+  }
+
+  & .courses {
+    display: flex;
+    gap: var(--gap);
+    min-width: 0;
+    min-height: 4.5rem;
+    border-radius: 0.5rem;
+
+    /* The place of the courses of a term without them */
+    &:not(:has(.course)) {
+      outline: 1px dashed var(--card-border);
+      outline-offset: -1px;
+    }
+  }
+
+  & .course {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    width: calc((100% + var(--gap)) * var(--width, 1) / var(--total, 6) - var(--gap));
+    min-width: 0;
+  }
+
+  /* The box: the code and the credits in a line, and the name of the course below */
+  & .box {
+    display: grid;
+    grid-template: auto 1fr / 1fr auto;
+    gap: 0.1rem 0.25rem;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0.4rem 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--unit-color) 45%, transparent);
+    border-inline-start: 4px solid var(--unit-color);
+    border-radius: 0.375rem;
+    background-color: color-mix(in srgb, var(--unit-color) 12%, Canvas);
+    color: CanvasText;
+    font: inherit;
+    font-size: 0.85em;
+    line-height: 1.25;
+    text-align: start;
+    cursor: grab;
+
+    &:is(:hover, [aria-expanded="true"]) {
+      background-color: color-mix(in srgb, var(--unit-color) 22%, Canvas);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--unit-color);
+      outline-offset: 1px;
+    }
+
+    & .code {
+      min-width: 0;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    & .credits {
+      color: var(--muted-text);
+    }
+
+    & .course_name {
+      grid-column: 1 / -1;
+      hyphens: auto;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /* The box that the pointer drags, and the mark of the place where it would go */
+  & .course[data-dragged] {
+    z-index: 5;
+    translate: var(--x, 0) var(--y, 0);
+    opacity: 0.8;
+    pointer-events: none;
+
+    & .box {
+      cursor: grabbing;
+    }
+  }
+
+  & .course[data-drop]::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: calc(var(--gap) / -2 - 2px);
+    width: 4px;
+    border-radius: 2px;
+    background-color: var(--confirm-bg);
+  }
+
+  & .course[data-drop="after"]::before {
+    inset-inline: auto calc(var(--gap) / -2 - 2px);
+  }
+
+  & .courses[data-drop] {
+    outline: 2px solid var(--confirm-bg);
+  }
+
+  /* The form of a course (.degrees .floating_form of admin.css), whose name takes a row, and the
+     list of the courses found, which would leave a narrow field */
+  & .floating_form {
+    & .search_field {
+      margin: 0;
+
+      & > label {
+        font-weight: inherit;
+      }
+
+      & [role="listbox"] {
+        inset-block-start: 100%;
+        inset-inline-end: auto;
+        width: min(24rem, 100cqw - 3rem);
+      }
+    }
+
+    & :is(.name, .unit) {
+      grid-column: 1 / -1;
+      width: auto;
+    }
+
+    & .delete {
+      margin-inline-start: auto;
+    }
+  }
+
+  & .hint {
+    margin-top: 1rem;
+  }
+}
+
+/* Narrow pages list the courses of each term, one below the other, under its name and credits */
+@container page (width < 800px) {
+  .curriculum {
+    & .plan_term {
+      grid-template: auto auto / 1fr auto auto;
+    }
+
+    & .term_credits {
+      grid-area: 1 / 2;
+    }
+
+    & .add {
+      grid-area: 1 / 3;
+    }
+
+    & .courses {
+      flex-direction: column;
+      grid-column: 1 / -1;
+      gap: 0.25rem;
+      min-height: 0;
+
+      &:not(:has(.course)) {
+        min-height: 1.5rem;
+      }
+    }
+
+    & .course {
+      width: 100%;
+    }
+
+    & .box {
+      grid-template: auto / 5.5rem 1fr auto;
+      gap: 0.5rem;
+
+      & .course_name {
+        grid-area: 1 / 2;
+      }
+    }
+
+    /* The mark of the place is above or below the box */
+    & .course[data-drop]::before {
+      inset: calc(var(--gap) / -2) 0 auto;
+      width: auto;
+      height: 4px;
+    }
+
+    & .course[data-drop="after"]::before {
+      inset: auto 0 calc(var(--gap) / -2);
+    }
+
+    & .add > .floating_form {
+      inset-inline: auto 0;
+    }
+  }
+}

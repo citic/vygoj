@@ -25,6 +25,10 @@ export default class Degrees {
 
   start() {
     this.section.addEventListener('click', (event) => {
+      // The curriculum of a plan, in the same section, has its own buttons (curriculum.js)
+      if (!event.target.closest('.degree_list')) {
+        return;
+      }
       const button = event.target.closest('.open_form');
       const title = TreeTable.titleOf(event);
       if (button) {
@@ -48,9 +52,19 @@ export default class Degrees {
       this.tree = new TreeTable(table, `${key}/collapsed`);
       this.tree.restore();
     }
-    this.section.querySelectorAll('.open_form, .delete_form button').forEach((button) => {
-      button.hidden = false;
-    });
+    this.section.querySelectorAll('.degree_list :is(.open_form, .delete_form button)')
+      .forEach((button) => { button.hidden = false; });
+    this.markPlan();
+  }
+
+  // Marks the study plan whose curriculum the page shows, which takes the name of its row
+  markPlan() {
+    const id = this.section.querySelector('.plan_grid')?.dataset.plan;
+    const link = id && this.section.querySelector(`#plan_${CSS.escape(id)} .name a`);
+    if (link) {
+      link.setAttribute('aria-current', 'true');
+      document.getElementById('curriculum_title').textContent = link.textContent;
+    }
   }
 
   // The ids of the rows of the table, string[]

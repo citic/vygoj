@@ -50,6 +50,7 @@
               <thead>
                 <tr>
                   <th scope="col">{{ _('Name') }}</th>
+                  <th scope="col" class="course_prefixes" title="{{ _('The letters that start the codes of its courses') }}">{{ _('Course prefixes') }}</th>
                   <th scope="col">{{ _('Head') }}</th>
                   <th scope="col" class="section_count">{{ _('Sections') }}</th>
                   <th scope="col" class="actions">{{ _('Actions') }}</th>
@@ -61,6 +62,7 @@
 {%-   set sections = it.sections.get(unit.id, 0) %}
                 <tr class="unit" id="unit_{{ unit.id }}" data-level="{{ row.level }}">
                   <th scope="row" class="name" title="{{ unit.path_name() }}">{{ unit_macros.unit_name(unit) }}</th>
+                  <td class="course_prefixes">{{ unit.course_prefixes|join(', ') }}</td>
                   <td class="head">{% if unit.head and it.access.is_admin %}<a href="{{ url_for('edit_user', user_id=unit.head.id) }}" title="{{ unit.head.username }}">{{ unit.head.fullname }}</a>{% elif unit.head %}{{ unit.head.fullname }}{% endif %}</td>
                   <td class="section_count">{% if sections and it.access.may_add(unit) %}<a href="{{ url_for('get_unit_sections', unit_id=unit.id) }}" title="{{ _('See the sections of %(unit)s', unit=unit.full_name()) }}">{{ sections }}</a>{% else %}{{ sections }}{% endif %}</td>
                   <td class="actions">

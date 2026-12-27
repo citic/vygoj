@@ -1,0 +1,190 @@
+""" The courses of the study plans, which make the curriculum of each one: a list of courses by the
+terms when a student who is never behind takes them. The plans of an institution share its courses
+(InstitutionCourse), with their codes, names, and the academic units that teach them, and each plan
+has the credits and term that the course has in it (PlanCourse), so a new plan never changes the
+previous ones. These courses are not the ones that professors offer in the judge
+(courses/repo_course.py). See "Curriculum of a study plan" in design/readme.adoc """
+import dataclasses
+
+from flask_babel import gettext
+from sqlalchemy.orm import joinedload
+
+from db import db, is_id
+from degrees.degree import MAX_CODE_LENGTH, Degree, StudyPlan
+from units.academic_unit import AcademicUnit
+from units.unit_access import UnitAccess
+
+MAX_COURSE_NAME_LENGTH = 200
+# Most courses, terms, and credits of a course of a plan
+MAX_PLAN_COURSES = 200
+MAX_TERMS = 20
+MAX_CREDITS = 40
+# End of the code of a slot: a course that each student chooses in a group of them, e.g. OPT-, as
+# the official documents of the plans write them
+SLOT_END = '-'
+ROMAN_UNITS = ('', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX')
+
+class InstitutionCourse(db.Model):
+    """ A course of an institution, in one or several of its study plans. The ones that no plan has
+    are deleted (delete_unused_courses()) """
+    __tablename__ = 'institution_courses'
+    __table_args__ = (
+        db.CheckConstraint("code <> ''", name='institution_courses_code_check'),
+        db.CheckConstraint("name <> ''", name='institution_courses_name_check'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    institution_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), nullable=False)
+    # Its code, unique in the institution without regard to case, e.g. CI-0112
+    code = db.Column(db.String(MAX_CODE_LENGTH), nullable=False)
+    name = db.Column(db.String(MAX_COURSE_NAME_LENGTH), nullable=False)
+    # The unit of the institution that teaches it, which is not deleted while a plan has the course
+    unit_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), nullable=False, index=True)
+    unit = db.relationship(AcademicUnit, foreign_keys=[unit_id])
+
+    @staticmethod
+    def with_code(institution_id: int, code: str) -> 'InstitutionCourse | None':
+        """ Return the course of the institution with the code, or None """
+        return db.session.scalar(db.select(InstitutionCourse).where(
+            InstitutionCourse.institution_id == institution_id,
+            db.func.lower(InstitutionCourse.code) == db.func.lower(code)))
+
+    def may_change(self, access: UnitAccess) -> bool:
+        """ Return whether the user may change the code, name, and unit of the course, which change
+        in every plan that has it: they manage all of those plans """
+        units = db.session.scalars(db.select(AcademicUnit).where(AcademicUnit.id.in_(
+            db.select(Degree.unit_id).join(StudyPlan).join(PlanCourse)
+                .where(PlanCourse.course_id == self.id))))
+        return all(map(access.may_add, units))
+
+class PlanCourse(db.Model):
+    """ A course in a study plan, or a slot, a course that each student chooses in a group of them
+    (e.g. OPT-), which has no course of the institution, and may be several times in a plan """
+    __tablename__ = 'plan_courses'
+    __table_args__ = (
+        # A plan has a course once. The slots have no course, and never are the same one
+        db.UniqueConstraint('plan_id', 'course_id'),
+        db.CheckConstraint("(course_id IS NULL) = (slot_code <> '')",
+            name='plan_courses_slot_code_check'),
+        db.CheckConstraint("(slot_code <> '') = (slot_name <> '')",
+            name='plan_courses_slot_name_check'),
+        db.CheckConstraint("(slot_code <> '') = (slot_unit_id IS NOT NULL)",
+            name='plan_courses_slot_unit_id_check'),
+        db.CheckConstraint('credits >= 0', name='plan_courses_credits_check'),
+        db.CheckConstraint('term > 0', name='plan_courses_term_check'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    plan_id = db.Column(db.Integer, db.ForeignKey('study_plans.id', ondelete='CASCADE'),
+        nullable=False)
+    course_id = db.Column(db.Integer, db.ForeignKey('institution_courses.id'), index=True)
+    # The code, name, and unit of a slot, empty for a course
+    slot_code = db.Column(db.String(MAX_CODE_LENGTH), nullable=False, default='')
+    slot_name = db.Column(db.String(MAX_COURSE_NAME_LENGTH), nullable=False, default='')
+    slot_unit_id = db.Column(db.Integer, db.ForeignKey('academic_units.id'), index=True)
+    credits = db.Column(db.Integer, nullable=False)
+    # The term of the plan, from 1, and the order in it. Positions may have gaps
+    term = db.Column(db.Integer, nullable=False)
+    position = db.Column(db.Integer, nullable=False)
+    plan = db.relationship(StudyPlan, back_populates='courses')
+    course = db.relationship(InstitutionCourse)
+    slot_unit = db.relationship(AcademicUnit)
+
+    @staticmethod
+    def find(item_id: int) -> 'PlanCourse | None':
+        """ Return the course of a plan of the given id, or None """
+        return db.session.get(PlanCourse, item_id) if is_id(item_id) else None
+
+    @property
+    def unit(self) -> AcademicUnit:
+        """ The unit that offers the degree of the plan, whose managers change the course """
+        return self.plan.unit
+
+    @property
+    def teaching_unit(self) -> AcademicUnit:
+        """ The unit that teaches the course or slot """
+        return self.course.unit if self.course else self.slot_unit
+
+    @property
+    def code(self) -> str:
+        """ The code of the course or slot """
+        return self.course.code if self.course else self.slot_code
+
+    @property
+    def name(self) -> str:
+        """ The name of the course or slot """
+        return self.course.name if self.course else self.slot_name
+
+    def full_name(self) -> str:
+        """ Return the code and the name of the course """
+        return f'{self.code} {self.name}'
+
+    def values(self) -> dict:
+        """ Return the fields of the course for the activity log """
+        return { 'code': self.code, 'name': self.name, 'unit_id': self.teaching_unit.id,
+            'credits': self.credits, 'term': self.term }
+
+    def form_values(self) -> dict:
+        """ Return the fields of the course for its form, with the name of its unit """
+        return { **self.values(), 'unit': self.teaching_unit.full_name() }
+
+@dataclasses.dataclass
+class PlanTerm:
+    """ A term of a plan, with its courses in order """
+    number: int
+    courses: list
+
+    @property
+    def credits(self) -> int:
+        """ The credits of the courses of the term """
+        return sum(item.credits for item in self.courses)
+
+    def name(self) -> str:
+        """ Return the name of the term, e.g. Term IV """
+        return term_name(self.number)
+
+def is_slot(code: str) -> bool:
+    """ Return whether the code is the one of a slot, e.g. OPT- """
+    return code.endswith(SLOT_END)
+
+def term_name(number: int) -> str:
+    """ Return the name of a term of a plan, from 1, with its number in Roman numerals, as the
+    official documents of the plans, e.g. Term IV """
+    tens, units = divmod(number, 10)
+    return gettext('Term %(number)s', number='X' * tens + ROMAN_UNITS[units])
+
+def plan_terms(plan: StudyPlan) -> list:
+    """ Return the terms of the plan (PlanTerm), from the first one to the last one with courses,
+    also the ones without courses between them """
+    items = db.session.scalars(db.select(PlanCourse).where(PlanCourse.plan_id == plan.id)
+        .options(joinedload(PlanCourse.course).joinedload(InstitutionCourse.unit),
+            joinedload(PlanCourse.slot_unit))
+        .order_by(PlanCourse.term, PlanCourse.position, PlanCourse.id)).all()
+    terms = [PlanTerm(number, []) for number in range(1, items[-1].term + 1 if items else 1)]
+    for item in items:
+        terms[item.term - 1].courses.append(item)
+    return terms
+
+def course_counts(unit: AcademicUnit) -> dict:
+    """ Return how many courses the study plans of the unit have, by the id of the plan. The ones
+    without courses are left out """
+    return dict(db.session.execute(db.select(PlanCourse.plan_id, db.func.count())
+        .join(StudyPlan).join(Degree).where(Degree.unit_id == unit.id)
+        .group_by(PlanCourse.plan_id)).all())
+
+def units_with_courses() -> set:
+    """ Return the ids of the units that teach courses or slots of study plans, which are not
+    deleted """
+    return { *db.session.scalars(db.select(InstitutionCourse.unit_id).distinct()),
+        *db.session.scalars(db.select(PlanCourse.slot_unit_id).distinct()
+            .where(PlanCourse.slot_unit_id.is_not(None))) }
+
+def delete_unused_courses(institution_id: int):
+    """ Delete the courses of the institution that no plan has, after a change that takes one from a
+    plan, so a code with a typo does not stay """
+    db.session.flush()
+    db.session.execute(db.delete(InstitutionCourse).where(
+        InstitutionCourse.institution_id == institution_id,
+        ~db.exists().where(PlanCourse.course_id == InstitutionCourse.id))
+        .execution_options(synchronize_session=False))
+
+db.Index('institution_courses_code_key', InstitutionCourse.institution_id,
+    db.func.lower(InstitutionCourse.code), unique=True)

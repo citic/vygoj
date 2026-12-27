@@ -296,6 +296,12 @@ msgid "%(name)s, section %(number)s"
 msgstr "%(name)s, grupo %(number)s"
 
 #, python-format
+msgid "%(num)d credit"
+msgid_plural "%(num)d credits"
+msgstr[0] "%(num)d crédito"
+msgstr[1] "%(num)d créditos"
+
+#, python-format
 msgid "%(num)d day ago"
 msgid_plural "%(num)d days ago"
 msgstr[0] "hace %(num)d día"
@@ -455,11 +461,11 @@ msgstr "%(unit)s se guardó."
 
 #, python-format
 msgid ""
-"%(unit)s, or a unit inside it, offers sections or degrees, so it was not "
-"deleted."
+"%(unit)s, or a unit inside it, offers sections or degrees, or teaches "
+"courses of study plans, so it was not deleted."
 msgstr ""
-"%(unit)s, o una unidad dentro de ella, ofrece grupos o carreras, por lo "
-"que no se eliminó."
+"No se eliminó %(unit)s, porque esa unidad u otra dentro de ella ofrece "
+"grupos o carreras, o imparte cursos de planes de estudio."
 
 msgid "(No institution)"
 msgstr "(Sin institución)"
@@ -574,6 +580,10 @@ msgstr "Un grupo tiene a lo sumo %(max)s unidades académicas."
 msgid "A section number is repeated."
 msgstr "Un número de grupo está repetido."
 
+#, python-format
+msgid "A study plan has at most %(count)d courses."
+msgstr "Un plan de estudios tiene a lo sumo %(count)d cursos."
+
 msgid ""
 "A text with a unit per line, whose indentation tells the unit that "
 "contains it, and its acronym at the end, in parentheses or after a colon."
@@ -600,11 +610,18 @@ msgstr ""
 "uso. No confíe en una computadora compartida, p. ej. en un laboratorio: "
 "ahí, la sesión se cierra después de %(minutes)d minutos sin actividad."
 
+#, python-format
+msgid "A unit has at most %(count)d prefixes."
+msgstr "Una unidad tiene como máximo %(count)d siglas."
+
 msgid "A unit inside it offers degrees"
 msgstr "Una unidad dentro de ella ofrece carreras"
 
 msgid "A unit inside it offers sections"
 msgstr "Una unidad dentro de ella ofrece grupos"
+
+msgid "A unit inside it teaches courses of study plans"
+msgstr "Una unidad dentro de ella imparte cursos de planes de estudio"
 
 #, python-format
 msgid "A unit offers at most %(count)d degrees."
@@ -615,6 +632,9 @@ msgstr "Registro académico"
 
 msgid "Academic unit"
 msgstr "Unidad académica"
+
+msgid "Academic unit that teaches it"
+msgstr "Unidad académica que lo imparte"
 
 msgid "Academic units"
 msgstr "Unidades académicas"
@@ -686,6 +706,13 @@ msgstr "Agregar proveedor de SSO"
 
 msgid "Add a component below"
 msgstr "Agregar un rubro debajo"
+
+msgid "Add a course"
+msgstr "Agregar un curso"
+
+#, python-format
+msgid "Add a course to %(term)s"
+msgstr "Agregar un curso al %(term)s"
 
 msgid "Add a criterion below"
 msgstr "Agregar un criterio debajo"
@@ -1139,6 +1166,9 @@ msgstr "Elija una escala de la lista."
 msgid "Choose a unit in the list, or empty the text"
 msgstr "Escoja una unidad de la lista, o borre el texto"
 
+msgid "Choose an academic unit in the list."
+msgstr "Escoja una unidad académica de la lista."
+
 msgid "Choose an answer for each item."
 msgstr "Elija una respuesta para cada ítem."
 
@@ -1332,11 +1362,23 @@ msgstr[1] "Curso %(name)s ofrecido en los grupos %(numbers)s."
 msgid "Course assistant"
 msgstr "Asistente de curso"
 
+msgid "Course code"
+msgstr "Sigla"
+
 msgid "Course contents"
 msgstr "Contenidos"
 
+msgid "Course of the plan"
+msgstr "Curso del plan"
+
+msgid "Course prefixes"
+msgstr "Siglas de sus cursos"
+
 msgid "Courses"
 msgstr "Cursos"
+
+msgid "Courses found"
+msgstr "Cursos encontrados"
 
 msgid "Courses taken"
 msgstr "Cursos matriculados"
@@ -1447,6 +1489,10 @@ msgid "Delete"
 msgstr "Eliminar"
 
 #, python-format
+msgid "Delete %(course)s from the plan?"
+msgstr "¿Eliminar %(course)s del plan?"
+
+#, python-format
 msgid "Delete %(degree)s"
 msgstr "Eliminar %(degree)s"
 
@@ -1502,6 +1548,12 @@ msgstr "Eliminar o archivar el grupo %(number)s de %(name)s"
 #, python-format
 msgid "Delete plan %(plan)s of %(degree)s"
 msgstr "Eliminar el plan %(plan)s de %(degree)s"
+
+#, python-format
+msgid "Delete plan %(plan)s of %(degree)s and its course?"
+msgid_plural "Delete plan %(plan)s of %(degree)s and its %(num)d courses?"
+msgstr[0] "¿Eliminar el plan %(plan)s de %(degree)s y su curso?"
+msgstr[1] "¿Eliminar el plan %(plan)s de %(degree)s y sus %(num)d cursos?"
 
 #, python-format
 msgid "Delete plan %(plan)s of %(degree)s?"
@@ -1679,6 +1731,14 @@ msgid ""
 msgstr ""
 "Cada uno necesita su salida o su error esperados, y una entrada distinta "
 "de los casos de prueba visibles y de tus otros casos"
+
+#, python-format
+msgid ""
+"Each prefix has from %(min)d to %(max)d letters. Write a comma between "
+"them."
+msgstr ""
+"Cada sigla tiene de %(min)d a %(max)d letras. Escriba una coma entre "
+"ellas."
 
 msgid ""
 "Each task or concept of the components that use the rubric is graded with"
@@ -2288,6 +2348,9 @@ msgstr "Ofrece grupos"
 #, python-format
 msgid "It takes %(size)s of its %(limit)s."
 msgstr "Ocupa %(size)s de sus %(limit)s."
+
+msgid "It teaches courses of study plans"
+msgstr "Imparte cursos de planes de estudio"
 
 #, python-format
 msgid "It took %(seconds)s s"
@@ -2922,6 +2985,15 @@ msgid "Optional. The address of its website, which starts with https://"
 msgstr "Opcional. La dirección de su sitio web, que comienza con https://"
 
 msgid ""
+"Optional. The letters that start the codes of the courses that it "
+"teaches, e.g. MA, or EG, SR. A study plan knows the unit of a course by "
+"them."
+msgstr ""
+"Opcional. Las letras con que inician las siglas de los cursos que "
+"imparte, p. ej. MA, o EG, SR. Con ellas, la malla curricular sabe cuál "
+"unidad imparte un curso."
+
+msgid ""
 "Optional. The person who directs or coordinates the unit, who joins the "
 "administrative staff. Write their name or email, and choose them. A "
 "person without an account must log in to VygOJ first."
@@ -3112,6 +3184,15 @@ msgstr "Presione Ejecutar para validar su solución"
 
 msgid "Press Run to run your solution with your input"
 msgstr "Presione Ejecutar para correr su solución con su entrada"
+
+msgid ""
+"Press a course to change it. Drag it to move it, or press Shift and an "
+"arrow key. A code that ends with a hyphen, e.g. OPT-, is a course that "
+"each student chooses, and may be several times."
+msgstr ""
+"Presione un curso para cambiarlo. Arrástrelo para moverlo, o presione "
+"Mayúscula y una flecha. Una sigla que termina en guion, p. ej. OPT-, es "
+"un curso que cada estudiante escoge, y puede estar varias veces."
 
 msgid "Previous"
 msgstr "Anterior"
@@ -3619,6 +3700,9 @@ msgstr "Grupos de %(name)s"
 msgid "Sections of %(unit)s"
 msgstr "Grupos de %(unit)s"
 
+msgid "See the curriculum of the plan"
+msgstr "Ver la malla curricular del plan"
+
 #, python-format
 msgid "See the sections of %(unit)s"
 msgstr "Ver los grupos de %(unit)s"
@@ -3966,6 +4050,10 @@ msgstr "Actividades de %(component)s"
 
 msgid "Term"
 msgstr "Ciclo lectivo"
+
+#, python-format
+msgid "Term %(number)s"
+msgstr "%(number)s ciclo"
 
 #, python-format
 msgid "Test case %(number)d"
@@ -4845,6 +4933,9 @@ msgstr ""
 "Las lecciones terminaron el %(end)s. Puede resolver lo que siga abierto "
 "hasta que el grupo se archive el %(date)s."
 
+msgid "The letters that start the codes of its courses"
+msgstr "Las letras con que inician las siglas de sus cursos"
+
 msgid ""
 "The levels from the lowest one, each with its value, which goes up from a"
 " level to the next one, and its descriptor, which tells what a student "
@@ -4950,6 +5041,16 @@ msgstr "La foto es muy grande: hasta 1 MiB y %(side)d píxeles por lado"
 #, python-format
 msgid "The picture is too big: up to 1 MiB and %(side)d pixels per side"
 msgstr "La imagen es demasiado grande: hasta 1 MiB y %(side)d píxeles por lado"
+
+msgid "The plan already has this course."
+msgstr "El plan ya tiene este curso."
+
+msgid "The plan has no courses yet. Add the ones of its first term."
+msgstr "El plan aún no tiene cursos. Agregue los de su primer ciclo."
+
+#, python-format
+msgid "The prefix %(prefix)s is the one of %(unit)s."
+msgstr "La sigla %(prefix)s es de %(unit)s."
 
 #, python-format
 msgid "The problem has more than %(count)s test cases, so nobody can run it"
@@ -5563,6 +5664,22 @@ msgstr ""
 "institución, también las del contenido que está dentro de cada uno y no "
 "define las suyas. Las fechas límite que los docentes definieron a mano no"
 " cambian."
+
+#, python-format
+msgid ""
+"This course is also in study plans that you do not manage, taught by: "
+"%(unit)s"
+msgstr ""
+"Este curso también está en planes de estudio que usted no administra, "
+"impartido por: %(unit)s"
+
+#, python-format
+msgid ""
+"This course is also in study plans that you do not manage, with the name:"
+" %(name)s"
+msgstr ""
+"Este curso también está en planes de estudio que usted no administra, con"
+" el nombre: %(name)s"
 
 msgid "This field is required."
 msgstr "Este campo es obligatorio."
@@ -6215,6 +6332,9 @@ msgstr ""
 msgid "Write the name of the component."
 msgstr "Escriba el nombre del rubro."
 
+msgid "Write the name of the course."
+msgstr "Escriba el nombre del curso."
+
 msgid "Write the name of the criterion."
 msgstr "Escriba el nombre del criterio."
 
@@ -6656,8 +6776,14 @@ msgstr "p. ej. Claridad"
 msgid "e.g. Good"
 msgstr "p. ej. Bueno"
 
+msgid "e.g. MA-0291 or OPT-"
+msgstr "p. ej. MA-0291 u OPT-"
+
 msgid "e.g. Quizzes"
 msgstr "p. ej. Quices"
+
+msgid "e.g. School of Mathematics"
+msgstr "p. ej. Escuela de Matemática"
 
 msgid "e.g. course:CI0112"
 msgstr "p. ej. curso:CI0112"
@@ -8131,4 +8257,13 @@ msgstr ""
 #~ "puede agregar unidades dentro, cambiar "
 #~ "las que ya están ahí y escoger "
 #~ "quién está a cargo de ellas."
+
+#~ msgid ""
+#~ "%(unit)s, or a unit inside it, "
+#~ "offers sections or degrees, so it "
+#~ "was not deleted."
+#~ msgstr ""
+#~ "%(unit)s, o una unidad dentro de "
+#~ "ella, ofrece grupos o carreras, por "
+#~ "lo que no se eliminó."
 

@@ -20,6 +20,10 @@ erDiagram
     academic_units ||--o{ lesson_breaks : "has no lessons in"
     academic_units ||--o{ degrees : "offers"
     degrees ||--o{ study_plans : "has"
+    study_plans ||--o{ plan_courses : "has"
+    institution_courses |o--o{ plan_courses : "is in"
+    academic_units ||--o{ institution_courses : "teaches"
+    academic_units |o--o{ plan_courses : "teaches the slot"
     course_sections ||--o{ enrollments : "has students"
     course_sections ||--o{ section_invitations : "invites"
     course_sections ||--o{ section_deadlines : "sets by hand"
@@ -144,6 +148,7 @@ erDiagram
         int parent_id FK "empty for an institution"
         string name "unique in its parent"
         string acronym "empty if none"
+        array course_prefixes "letters that start the codes of its courses"
         int head_id FK "empty if none"
         string website "empty if none"
         string logo_url "empty if none"
@@ -173,6 +178,24 @@ erDiagram
         string title "empty if none"
         int start_year "empty in preparation"
         string start_term "I, II, III, or empty"
+    }
+    institution_courses {
+        int id PK
+        int institution_id FK "an academic unit without parent"
+        string code "unique in the institution"
+        string name
+        int unit_id FK "that teaches it"
+    }
+    plan_courses {
+        int id PK
+        int plan_id FK
+        int course_id FK "unique in the plan, null for a slot"
+        string slot_code "e.g. OPT-, empty for a course"
+        string slot_name "empty for a course"
+        int slot_unit_id FK "that teaches it, null for a course"
+        int credits
+        int term "from 1"
+        int position "in its term"
     }
     course_sections {
         int id PK

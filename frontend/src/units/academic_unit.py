@@ -22,6 +22,9 @@ MAX_ACRONYM_LENGTH = 16
 # Longest addresses of its website and of its logo in another server, the sizes of their columns
 MAX_WEBSITE_LENGTH = 200
 MAX_LOGO_URL_LENGTH = 255
+# Fewest and most letters of a prefix of the codes of its courses, and most prefixes of a unit
+MIN_PREFIX_LENGTH, MAX_PREFIX_LENGTH = 2, 4
+MAX_PREFIXES = 10
 # Most levels of the units of an institution, counting the institution, which bound the walks from
 # a unit to its institution, and most units of an institution
 MAX_LEVELS = 8
@@ -50,6 +53,10 @@ class AcademicUnit(db.Model):
     name = db.Column(db.String(MAX_NAME_LENGTH), nullable=False)
     # Its short name, e.g. ECCI, or None
     acronym = db.Column(db.String(MAX_ACRONYM_LENGTH))
+    # The letters that start the codes of the courses that it teaches, e.g. MA of MA-0291, in upper
+    # case. A prefix is only of one unit of the institution (prefix_units())
+    course_prefixes = db.Column(db.ARRAY(db.String(MAX_PREFIX_LENGTH)), nullable=False,
+        default=list)
     # The user who directs or coordinates it, if any. The unit stays without head when its user is
     # deleted
     head_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), index=True)
@@ -102,7 +109,8 @@ class AcademicUnit(db.Model):
 
     def values(self) -> dict:
         """ Return the fields of the unit for the activity log, with its head by their username """
-        return { 'name': self.name, 'acronym': self.acronym, 'parent_id': self.parent_id,
+        return { 'name': self.name, 'acronym': self.acronym,
+            'course_prefixes': self.course_prefixes, 'parent_id': self.parent_id,
             'head': self.head and self.head.username, 'website': self.website,
             'logo_url': self.logo_url, 'logo_guid': self.logo_guid }
 
@@ -141,6 +149,12 @@ def unit_trees() -> list:
 def unit_tree(institution: AcademicUnit) -> list:
     """ Return the units of the given institution, as unit_trees() does """
     return next(rows for rows in unit_trees() if rows[0].unit.id == institution.id)
+
+def prefix_units(institution: AcademicUnit) -> dict:
+    """ Return the units of the institution, also itself, by the prefixes of the codes of the
+    courses that they teach, as {prefix: unit} """
+    return { prefix: row.unit for row in unit_tree(institution)
+        for prefix in row.unit.course_prefixes }
 
 def unit_choices(rows: list) -> list:
     """ Return the options of a list of units from their rows (UnitRow), as (id, name), with the

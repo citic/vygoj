@@ -384,6 +384,48 @@ def test_directors_become_staff(empty_database):
         with engine.connect() as connection:
             assert connection.scalars(roles).all() == [['professor', name, 'admin'], ['student']]
 
+# Revision before the units that teach the courses of the study plans, and the one of its migration
+BEFORE_TEACHING_UNITS = '3b7e9a52c4d1'
+TEACHING_UNITS = 'c5e08d17b9a4'
+
+def test_courses_get_the_units_that_teach_them(empty_database):
+    """ The migration gives each course and slot of a study plan the unit of the plan, and its
+    downgrade tells the ones of other units by their kind """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_TEACHING_UNITS)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        for statement in (
+                """INSERT INTO academic_units (id, name, parent_id, skips_holy_week) VALUES
+                    (1, 'UCR', NULL, false), (2, 'ECCI', 1, false), (3, 'EIE', 1, false)""",
+                """INSERT INTO degrees (id, unit_id, institution_id, code, level, title) VALUES
+                    (1, 2, 1, '4207', 'bachelor', 'x'), (2, 3, 1, '4208', 'bachelor', 'x')""",
+                """INSERT INTO study_plans (id, degree_id, code, title, start_term) VALUES
+                    (1, 1, '1', '', ''), (2, 2, '1', '', '')""",
+                """INSERT INTO institution_courses (id, institution_id, code, name) VALUES
+                    (1, 1, 'CI-0110', 'x'), (2, 1, 'MA-0291', 'x'), (3, 1, 'IE-0117', 'x')""",
+                """INSERT INTO plan_courses (plan_id, course_id, slot_code, slot_name, credits,
+                    kind, term, position) VALUES (1, 1, '', '', 4, 'own', 1, 0),
+                    (1, 2, '', '', 4, 'mathematics', 1, 1), (2, 2, '', '', 4, 'service', 1, 0),
+                    (2, 3, '', '', 4, 'own', 1, 1), (2, NULL, 'OPT-', 'x', 4, 'elective', 1, 2)"""):
+            connection.execute(sqlalchemy.text(statement))
+    process = flask_db('upgrade', TEACHING_UNITS)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        assert connection.scalars(sqlalchemy.text(
+            'SELECT unit_id FROM institution_courses ORDER BY id')).all() == [2, 2, 3]
+        assert connection.scalars(sqlalchemy.text(
+            'SELECT slot_unit_id FROM plan_courses ORDER BY id')).all() == [None] * 4 + [3]
+        assert connection.scalar(sqlalchemy.text(
+            'SELECT course_prefixes FROM academic_units WHERE id = 2')) == []
+        connection.execute(sqlalchemy.text('UPDATE plan_courses SET slot_unit_id = 1'
+            " WHERE slot_code <> ''"))
+    process = flask_db('downgrade', BEFORE_TEACHING_UNITS)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalars(sqlalchemy.text('SELECT kind FROM plan_courses ORDER BY id')) \
+            .all() == ['own', 'own', 'service', 'own', 'service']
+
 def test_upgrade_of_an_updated_database(empty_database):
     """ A database that is up to date does not change """
     flask_db, _ = empty_database

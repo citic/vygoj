@@ -1,0 +1,65 @@
+{#- The curriculum of a study plan (curriculum_of() of degrees/curriculum_controller.py) in the page
+    of its academic unit, below its degrees (academic_unit.html): a row per term, with a box per
+    course, as wide as its credits, in the color of the unit that teaches it
+    (static/js/admin/curriculum.js, css/curriculum.css). A change
+    answers it again (curriculum.html) #}
+{% import 'degree_macros.html' as degree_macros with context %}
+
+{#- The box of a course, a button that opens its form over it. Its color tells the unit that teaches
+    it, which its title tells too #}
+{%- macro course_box(item) %}
+{%- set credits = ngettext('%(num)d credit', '%(num)d credits', item.credits) %}
+                <li class="course" id="plan_course_{{ item.id }}" data-unit="{{ item.teaching_unit.id }}" data-credits="{{ item.credits }}">
+                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ item.form_values()|tojson }}' title="{{ item.name }} · {{ item.teaching_unit.full_name() }} · {{ credits }}">
+                    <span class="code">{{ item.code }}</span>
+                    <span class="credits" aria-label="{{ credits }}">{{ item.credits }}</span>
+                    <span class="course_name">{{ item.name }}</span>
+                  </button>
+                </li>
+{%- endmacro %}
+
+{#- A term with its courses, the button that adds one, and its credits #}
+{%- macro term_row(term, it) %}
+            <li class="plan_term" data-term="{{ term.number }}">
+              <h4 class="term_name">{{ term.name() }}</h4>
+              <ul class="courses" aria-label="{{ term.name() }}">
+{%- for item in term.courses %}
+{{- course_box(item) }}
+{%- endfor %}
+              </ul>
+              <div class="add"><button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="course_form" data-url="{{ url_for('add_plan_course', plan_id=it.plan.id) }}" data-values='{{ {'term': term.number, 'unit_id': it.plan.unit.id, 'unit': it.plan.unit.full_name()}|tojson }}' title="{{ _('Add a course') }}" aria-label="{{ _('Add a course to %(term)s', term=term.name()) }}" hidden>add_circle</button></div>
+              <p class="term_credits">{% if term.courses %}{{ ngettext('%(num)d credit', '%(num)d credits', term.credits) }}{% endif %}</p>
+            </li>
+{%- endmacro %}
+
+{#- The terms of the plan, the units that teach its courses, and the form of a course, whose terms are the
+    ones of the plan and the next one #}
+{%- macro curriculum(it) %}
+          <div class="plan_grid" data-plan="{{ it.plan.id }}" data-own-unit="{{ it.plan.unit.id }}">
+{%- if it.has_courses %}
+            <ul class="unit_credits">
+              <li class="total">{{ ngettext('%(num)d credit', '%(num)d credits', it.credits) }}</li>
+{%-   for unit, credits in it.unit_credits %}
+              <li data-unit="{{ unit.id }}" title="{{ unit.path_name() }}">{{ unit.name }}: {{ credits }}</li>
+{%-   endfor %}
+            </ul>
+{%- else %}
+            <p class="empty">{{ _('The plan has no courses yet. Add the ones of its first term.') }}</p>
+{%- endif %}
+            <ol class="terms">
+{%- for term in it.terms %}
+{{- term_row(term, it) }}
+{%- endfor %}
+            </ol>
+            <template id="course_form">
+              <form class="floating_form" aria-label="{{ _('Course of the plan') }}">
+                <div class="field search_field code">{{ it.form.code.label }} {{ it.form.code(autocomplete='off', placeholder=_('e.g. MA-0291 or OPT-')) }}</div>
+{{- degree_macros.floating_field(it.form.credits, min=0, max=it.max_credits) }}
+{{- degree_macros.floating_field(it.form.term) }}
+{{- degree_macros.floating_field(it.form.name) }}
+                <div class="field search_field unit">{{ it.form.unit.label }} {{ it.form.unit(autocomplete='off', placeholder=_('e.g. School of Mathematics')) }}{{ it.form.unit_id() }}</div>
+{{- degree_macros.form_actions(can_delete=true) }}
+              </form>
+            </template>
+          </div>
+{%- endmacro %}

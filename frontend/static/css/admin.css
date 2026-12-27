@@ -1,6 +1,7 @@
 @import url('site.css');
 @import url('form.css');
 @import url('tree-table.css');
+@import url('curriculum.css');
 
 /* Confirmation of the calendar of an institution (calendar_update.html), with the dates that change
    in its sections, and the buttons to save it or to keep editing it */
@@ -79,7 +80,7 @@
    MAX_LEVELS - 1 of src/units/academic_unit.py; templates have no style attributes, so each level
    is a rule). The actions are quiet icon buttons (form.css), on one line. The unit of the URL
    (#unit_5), the last one saved, stands out. On narrow screens the levels are closer, the actions
-   wrap, and the number of sections is left out, so a deep tree fits. While a search filters the
+   wrap, and the prefixes and number of sections are left out, so a deep tree fits. While a search filters the
    tree (unit-filter.js), the units that do not match, which only tell where the others are
    (data-context), are gray */
 .academic_units {
@@ -94,7 +95,7 @@
     text-align: end;
   }
 
-  & .section_count {
+  & :is(.course_prefixes, .section_count) {
     display: none;
   }
 
@@ -130,7 +131,7 @@
       text-decoration: underline;
     }
 
-    &[data-context] :is(.name, .head, .section_count, .head a) {
+    &[data-context] :is(.name, .course_prefixes, .head, .section_count, .head a) {
       color: var(--muted-text);
     }
 
@@ -144,7 +145,7 @@
     --indent: 1.25rem;
     --cell-padding: 0.75rem;
 
-    & .section_count {
+    & :is(.course_prefixes, .section_count) {
       display: table-cell;
     }
 
@@ -251,6 +252,11 @@
 
   & .code {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* The study plan whose curriculum is below */
+  & .name a[aria-current] {
+    font-weight: 600;
   }
 
   & :is(.level, .start, .actions) {

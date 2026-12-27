@@ -24,6 +24,7 @@ from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse, parse_courses, sync_courses
 from db import db
 from degrees.degree import Degree, StudyPlan
+from degrees.plan_course import InstitutionCourse, PlanCourse, is_slot
 from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
@@ -429,6 +430,26 @@ def add_degree(app: flask.Flask, unit_id: int, plans: list = (), **fields) -> in
         db.session.commit()
         return degree.id
 
+def add_plan_courses(app: flask.Flask, plan_id: int, courses: list):
+    """ Add courses to the study plan of the given id, as tuples (code, name, credits, term) or
+    (code, name, credits, term, unit id), taught by the unit of the plan without one, in the order
+    of each term """
+    with app.app_context():
+        degree = StudyPlan.find(plan_id).degree
+        institution_id = degree.institution_id
+        for position, (code, name, course_credits, term, *unit_id) in enumerate(courses):
+            unit_id = unit_id[0] if unit_id else degree.unit_id
+            course = InstitutionCourse.with_code(institution_id, code)
+            if course is None and not is_slot(code):
+                course = InstitutionCourse(institution_id=institution_id, code=code, name=name,
+                    unit_id=unit_id)
+                db.session.add(course)
+            slot = {} if course else { 'slot_code': code, 'slot_name': name,
+                'slot_unit_id': unit_id }
+            db.session.add(PlanCourse(plan_id=plan_id, course=course, credits=course_credits,
+                term=term, position=position, **slot))
+        db.session.commit()
+
 def enroll(app: flask.Flask, user: TestUser, section_id: int):
     """ Enroll the user in the section, as its enrollment does """
     with app.app_context():
@@ -475,13 +496,13 @@ PAGES = {
         '/section/{section_id}/student/{student_id}/page/cursors',
         # The professor heads the unit 2, inside the institution 1, and manages the unit 3
         '/admin/institutions', '/admin/institutions/1', '/admin/units/2/new', '/admin/units/3',
-        '/admin/units/2/sections'],
+        '/admin/units/2/sections', '/admin/units/2?plan=1'],
     'admin': ['/', '/user', '/user/{professor_id}', '/user/{student_id}',
         '/user/{student_id}/resume', '/admin/users',
         '/admin/users/1', '/admin/users?q=role:student',
         '/admin/sso/new', '/admin/sso/ucr', '/admin/institutions', '/admin/institutions/new',
         '/admin/institutions/1', '/admin/units/1', '/admin/units/2', '/admin/units/2/new',
-        '/admin/units/1/sections', '/section/{section_id}/delete?unit=2',
+        '/admin/units/2?plan=1', '/admin/units/1/sections', '/section/{section_id}/delete?unit=2',
         '/admin/reports', '/course/CI0112',
         '/problem/CI0112/sum'],
 }

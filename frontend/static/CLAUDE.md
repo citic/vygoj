@@ -189,8 +189,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   checked, and `canvasFile()`, the one that a canvas shows as a file, for the photo of an avatar and
   the logo of a unit.
 - `js/search-field.js`: `SearchField`, the combobox of a text field that lists what the server finds
-  while the user writes, with the `search_field` class of `form.css` in its container. `HeadSearch`
-  and `SectionUnits` (below) extend it: extend it too for another field of this kind.
+  while the user writes, with the `search_field` class of `form.css` in its container. `HeadSearch`,
+  `CourseSearch`, `TeachingUnit`, and `SectionUnits` (below) extend it: extend it too for another field of this
+  kind.
 - `js/admin/unit-form.js`: the form of an academic unit, with `HeadSearch` (`head-search.js`), the
   `SearchField` that finds its head among the registered users, and `LogoField` (`logo-field.js`), its
   logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address
@@ -199,13 +200,24 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   tabs, by the fragment of the URL (`#degrees`). `Degrees` (`js/admin/degrees.js`) is the table of
   the degrees and their study plans (`templates/degree_macros.html`), which the server answers again
   after each change.
+- `js/admin/curriculum.js`: `Curriculum`, the curriculum of a study plan in that page
+  (`templates/curriculum_macros.html`, `css/curriculum.css`), which the server answers again after
+  each change: the boxes of the courses, whose widths it gives to the styles from their credits
+  (`--width`, `--total`), and their colors from the units that teach them (`data-color`, the palette
+  of `curriculum.css`), their forms (`FloatingForm`), and their moves, dragged with the events of
+  the pointer or with Shift and the arrow keys. `CourseSearch` (`js/admin/course-search.js`) is the
+  `SearchField` of the code, which finds the courses of the institution and fills the form, and
+  `TeachingUnit` (`js/admin/teaching-unit.js`) the one of the unit, which the first letters of the
+  code choose (see "Curriculum of a study plan" in `design/readme.adoc`).
 - `js/tree-table.js`: `TreeTable`, a table whose rows are a tree (`data-level`), where the titles
   fold the rows inside them and the header all of them, with the folded ones in `localStorage`, and
   its styles, `css/tree-table.css` (`tree_table` class): the contents of a course and the degrees
   of a unit. Use both for another table of this kind.
 - `js/floating-form.js`: `FloatingForm`, a small form that floats beside the button that opens it,
-  from a `<template>`, and shows in its fields the errors that the server answers. Use it, with the
-  `floating_form` class of `form.css`, to change a row of a table without another page. The
+  from a `<template>`, and shows in its fields the errors that the server answers. Its `.delete`
+  button, if it has one, deletes what the form changes, after asking (`data-delete-url` and
+  `data-delete-question` of the button that opened it). Use it, with the `floating_form` class of
+  `form.css`, to change a row of a table without another page. The
   `DeadlineEditor` below shares only the class, because it saves itself.
 - `js/user/avatar-editor.js`: `AvatarEditor`, the photo of the user in their preferences
   (`user.html`): it shows the chosen file in a canvas, where the user drags it, moves it with the
@@ -471,8 +483,8 @@ behavior of a page, doing what the user does.
   answers with `DOMParser` (which runs no scripts, and the CSP blocks inline ones) and moves its
   element into the page, `side-panel.js` the fragments of URLs of this site, such as
   `problem_info.html`, `deadline-editor.js` the cells of `deadline_cells.html`,
-  `student-concepts.js` the notes of `concept_suggestions.html`, and `degrees.js` the table
-  of `degrees.html`. Never build such HTML in the
+  `student-concepts.js` the notes of `concept_suggestions.html`, `degrees.js` the table
+  of `degrees.html`, and `curriculum.js` the one of `curriculum.html`. Never build such HTML in the
   client, and never parse other answers this way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.

@@ -24,9 +24,13 @@ export default class FloatingForm {
 
   onSaved;
 
-  constructor(csrfToken, onSaved) {
+  // Prepares each form that opens, a function that takes the HTMLFormElement
+  onOpened;
+
+  constructor(csrfToken, onSaved, onOpened = () => {}) {
     this.csrfToken = csrfToken;
     this.onSaved = onSaved;
+    this.onOpened = onOpened;
   }
 
   // Opens the form of the button beside it, in the place of the one that is open, or closes it if
@@ -52,7 +56,8 @@ export default class FloatingForm {
       this.send();
     });
     this.form.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
+      // Unless a field took the key, e.g. to hide its list (search-field.js)
+      if (event.key === 'Escape' && !event.defaultPrevented) {
         // The side panel closes with Escape too
         event.stopPropagation();
         this.close(true);
@@ -62,10 +67,30 @@ export default class FloatingForm {
     this.form.addEventListener('input', () => this.showErrors({}));
     this.form.querySelector('[type="submit"]').addEventListener('click', () => this.showErrors({}));
     this.form.querySelector('.cancel').addEventListener('click', () => this.close(true));
+    this.setupDelete();
     button.parentElement.append(this.form);
+    this.onOpened(this.form);
     this.place();
     this.form.elements[0].focus();
     this.form.scrollIntoView({ block: 'nearest' });
+  }
+
+  // The button of the form that deletes what it edits, if it has one, sends the data-delete-url of
+  // the button that opened it, after asking its data-delete-question. A form that adds has neither
+  setupDelete() {
+    const { deleteUrl, deleteQuestion } = this.button.dataset;
+    const button = this.form.querySelector('.delete');
+    if (!deleteUrl) {
+      button?.remove();
+      return;
+    }
+    button.addEventListener('click', () => {
+      // eslint-disable-next-line no-alert -- as the other buttons that delete (admin.js)
+      if (window.confirm(deleteQuestion)) {
+        this.showErrors({});
+        this.send(deleteUrl);
+      }
+    });
   }
 
   // Moves the form into the window, if a side of it is out
@@ -104,14 +129,14 @@ export default class FloatingForm {
     }
   }
 
-  // Sends the form, once, and gives the answer to the page, or shows its errors
-  async send() {
+  // Sends the form to the URL, once, and gives the answer to the page, or shows its errors
+  async send(url = this.button.dataset.url) {
     const { form, button } = this;
     if (form.ariaBusy === 'true') {
       return;
     }
     form.ariaBusy = 'true';
-    const { html, errors } = await this.request();
+    const { html, errors } = await this.request(url, new FormData(form));
     form.ariaBusy = 'false';
     if (errors) {
       this.showErrors(errors);
@@ -121,13 +146,14 @@ export default class FloatingForm {
     this.onSaved(html, button);
   }
 
-  // Returns the answer of the server, { html: string } or { errors: { name: string } }
-  async request() {
+  // Sends the data (FormData) to the URL, and returns the answer of the server, { html: string } or
+  // { errors: { name: string } }
+  async request(url, body) {
     try {
-      const response = await fetch(this.button.dataset.url, {
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'X-CSRFToken': this.csrfToken },
-        body: new FormData(this.form),
+        body,
         signal: AbortSignal.timeout(SAVE_TIMEOUT),
       });
       if (response.ok) {

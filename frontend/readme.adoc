@@ -464,9 +464,9 @@ The _Import users_ section adds many users at once from a CSV or TSV file in UTF
 Professors offer their courses on behalf of an institution, such as a university, and of one or several of the academic units that it is made of, such as a faculty, a school, a department, or a program. Administrators, with the help of the heads of the units (<<units_delegation>>), keep the institutions and their units in the _Institutions_ page of the _Administration_ section of the home page:
 
 . _+ Add_ adds an institution, with its name (e.g. _Universidad de Costa Rica_) and its optional acronym (e.g. _UCR_), which the lists of sections show instead of the name.
-. The name of an institution opens its page, with its units as a tree: each unit is followed by the ones inside it, indented, with its head and the number of sections that it offers. A section that several units offer counts in each of them, but once in the total of the institution, its first row.
+. The name of an institution opens its page, with its units as a tree: each unit is followed by the ones inside it, indented, with the prefixes of its courses, its head, and the number of sections that it offers. A section that several units offer counts in each of them, but once in the total of the institution, its first row.
 . The (+) button of a unit adds another one inside it, e.g. a school in a faculty. An institution has up to 8 levels, itself included, and up to 1000 units.
-. The filter above the tree finds units while you type, by their name, acronym, head, or number of sections, e.g. `ecci`, `ana mora`, or `0` for the units that offer no sections. The units that contain the ones found show too, in gray, to tell where they are.
+. The filter above the tree finds units while you type, by their name, acronym, prefixes, head, or number of sections, e.g. `ecci`, `ana mora`, or `0` for the units that offer no sections. The units that contain the ones found show too, in gray, to tell where they are.
 
 Each unit has these actions:
 
@@ -476,8 +476,8 @@ Each unit has these actions:
 
 | Add (+) | Adds a unit inside it
 | Degrees (mortarboard) | Opens the careers that the unit offers, with their study plans (<<degrees>>)
-| Edit (pencil) | Changes its name, its acronym, the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
-| Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections or degrees, it cannot be deleted: its button is disabled, and tells why
+| Edit (pencil) | Changes its name, its acronym, its _Course prefixes_, the letters that start the codes of the courses that it teaches (e.g. `MA`, or `EG, SR`), which the curricula use (<<curriculum>>), the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
+| Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections or degrees, or teaches courses of a study plan, it cannot be deleted: its button is disabled, and tells why
 |===
 
 The _Head_ of a unit is the person in charge of it, whatever the institution calls the position: director, dean, chair, or coordinator. It is optional. Write a part of their name or email, and choose them in the list of registered users that the form shows, the professors and the administrative staff first. Any active user may head a unit, and the same person may head several ones. If the list does not have the person, they have no account in VygOJ: ask them to log in first, and then choose them. Heads get the administrative staff role at once, and lose it when they no longer head any unit.
@@ -510,6 +510,22 @@ The mortarboard of a unit opens the degrees (careers) that it offers, e.g. the o
 A small form opens beside the button: _Save_ or the Enter key saves it, and _Cancel_ or the Escape key drops it. The title of a degree folds its plans, and the browser remembers it.
 
 VygOJ tells the state of each plan by its start: the last plan that started is _In force_, the ones before it are _Former_, and one that starts later is _Upcoming_. Leave the year empty while a plan is _In preparation_. You do not have to change the previous plan when a new one starts.
+
+[[curriculum]]
+===== Curriculum of a study plan
+
+The name of a plan opens its curriculum below the degrees: a row for each term, with a box for each course, as wide as its credits. The color of a box tells the academic unit that teaches the course. Above the rows are the credits of the plan and the ones of each unit, with its color, and beside each row the ones of its term.
+
+* The (+) button of a term adds a course to it, with its code (e.g. `CI-0112`), credits, name, and the academic unit that teaches it. After the last term there is always an empty one, to continue the plan.
+* While you write the code or a word of the name in _Course code_, a list shows the courses that other plans of the institution have. Choose one, and VygOJ fills the form.
+* The academic unit is the one of the plan, but the code changes it: `MA-0291` chooses the unit that has `MA` in its _Course prefixes_ (<<academic_units>>). To choose another one, write a part of its name, acronym, or prefix, and choose it in the list. An administrator, or the head of a unit that contains it, writes the prefixes of a unit once, in its settings.
+* Press a box to change its course, or to delete it from the plan.
+* Drag a box to move it to another term, or to another place in its term. With the keyboard, press Shift and an arrow key. On a phone, press the box and choose another term.
+* A code that ends with a hyphen (e.g. `OPT-` or `RP-`) is a course that each student chooses in a group of them, as an elective. It may be several times in a plan.
+
+All the plans of an institution share the code, name, and academic unit of a course, so if you correct any of them, it changes in all of them. If one of those plans is of a unit that you do not manage, you cannot change them. The credits and term are of each plan.
+
+On a narrow screen, as the one of a phone, the courses of each term are a list.
 
 [[units_logos]]
 ==== Websites and logos

@@ -1,0 +1,401 @@
+""" The curriculum of the study plans (#246): the courses that the forms add, change, move, and
+delete, the ones that the plans of an institution share, the units that teach them, the slots,
+which repeat, who may change them, the searches of courses and units, and the events of the log.
+See "Curriculum of a study plan" in design/readme.adoc """
+import html
+import json
+import re
+
+import pytest
+
+import conftest
+import support
+from db import db
+from degrees import curriculum_controller
+from degrees.degree import StudyPlan
+from degrees.plan_course import MAX_TERMS, InstitutionCourse, PlanCourse, plan_terms, term_name
+from units.academic_unit import AcademicUnit
+
+app = conftest.app
+
+# As the plan of computing: two terms, a course without credits, and a slot
+COURSES = [('EF-', 'Actividad deportiva', 0, 1),
+    ('MA-0291', 'Matemática para computación', 4, 1),
+    ('CI-0110', 'Introducción a la computación', 4, 1), ('CI-0112', 'Programación I', 4, 2)]
+# Taught by the school of the plan, whose id is 3 in the units fixture
+COURSE = { 'code': 'CI-0113', 'name': 'Programación II', 'unit_id': '3', 'credits': '4',
+    'term': '3' }
+
+@pytest.fixture(name='plan_id')
+def fixture_plan_id(units) -> int:
+    """ A study plan of a school with courses in two terms, whose id is 1 as the one of its
+    degree """
+    support.add_degree(app, units['ECCI'], plans=[{ 'code': '420705' }, { 'code': '420706' }])
+    support.add_plan_courses(app, 1, COURSES)
+    return 1
+
+@pytest.fixture(name='manager')
+def fixture_manager(client, admin):
+    """ The administrator logged in """
+    client.login(admin)
+    return client
+
+@pytest.fixture(name='director')
+def fixture_director(make_user, units):
+    """ The head of the school """
+    return make_head(make_user, units['ECCI'], 'director')
+
+def make_head(make_user, unit_id: int, username: str) -> support.TestUser:
+    """ Return a new user who heads the unit """
+    user = make_user(username)
+    with app.app_context():
+        AcademicUnit.find(unit_id).head_id = user.id
+        db.session.commit()
+    return user
+
+def terms(plan_id: int = 1) -> list:
+    """ Return the codes of the courses of each term of the plan """
+    with app.app_context():
+        return [[item.code for item in term.courses]
+            for term in plan_terms(StudyPlan.find(plan_id))]
+
+def catalog() -> dict:
+    """ Return the names of the courses of the institutions, by their codes """
+    with app.app_context():
+        return { course.code: course.name
+            for course in db.session.scalars(db.select(InstitutionCourse)) }
+
+def item_url(code: str, action: str = '', plan_id: int = 1) -> str:
+    """ Return the URL that changes the first course of the plan with the code """
+    with app.app_context():
+        item = next(item for item in StudyPlan.find(plan_id).courses if item.code == code)
+        return f'/admin/plan-courses/{item.id}{action}'
+
+def unit_of(code: str, plan_id: int = 1) -> int:
+    """ Return the id of the unit that teaches the course of the plan with the code """
+    with app.app_context():
+        return next(item.teaching_unit.id for item in StudyPlan.find(plan_id).courses
+            if item.code == code)
+
+def fields_with_errors(response) -> list:
+    """ Return the names of the fields that a refused form has errors in """
+    assert response.status_code == 400
+    return sorted(response.json['errors'])
+
+# Courses ------------------------------------------------------------------------------------------
+
+def test_page(manager, units, plan_id):
+    """ The page of the unit shows the curriculum of the plan of the URL, with the credits of its
+    terms and units, and only of its own plans """
+    url = f'/admin/units/{units["ECCI"]}'
+    assert 'plan_grid' not in manager.get(url).text
+    page = manager.get(url, query_string={ 'plan': plan_id }).text
+    assert re.findall(r'<h4 class="?term_name"?>([^<]*)', page) == ['Term I', 'Term II', 'Term III']
+    assert re.findall(r'class="?term_credits"?>([^<]*)', page) == ['8 credits', '4 credits', '']
+    assert '12 credits' in page and 'Escuela de Computación: 12' in page
+    assert 'has no courses yet' in manager.get(url, query_string={ 'plan': 2 }).text
+    for name, plan in (('EIE', plan_id), ('ECCI', 99), ('ECCI', 'x'), ('ECCI', 2**40)):
+        assert manager.get(f'/admin/units/{units[name]}',
+            query_string={ 'plan': plan }).status_code == 404
+
+def test_add_course(manager, plan_id, log_events):
+    """ A course goes at the end of its term, and the institution keeps its code and name """
+    response = manager.post(f'/admin/plans/{plan_id}/courses/new', data={ **COURSE, 'term': '1',
+        'name': ' Programación  II ' })
+    assert response.status_code == 200 and '<html' not in response.text
+    assert 'Programación II' in response.text
+    assert terms() == [['EF-', 'MA-0291', 'CI-0110', 'CI-0113'], ['CI-0112']]
+    assert catalog()['CI-0113'] == 'Programación II' and 'EF-' not in catalog()
+    manager.post(f'/admin/plans/{plan_id}/courses/new', data=COURSE)
+    assert [event['data'] for event in log_events('plan_course')] == [{ 'action': 'add',
+        'plan_course_id': 5, 'plan_id': plan_id, **COURSE, 'unit_id': 3, 'credits': 4,
+        'term': 1 }]
+
+@pytest.mark.parametrize('fields, name', [({ 'code': '' }, 'code'), ({ 'code': 'x' * 17 }, 'code'),
+    ({ 'code': 'ci-0112' }, 'code'), ({ 'name': '' }, 'name'), ({ 'name': 'x' * 201 }, 'name'),
+    ({ 'code': 'OPT-', 'name': '' }, 'name'), ({ 'credits': '' }, 'credits'),
+    ({ 'credits': '-1' }, 'credits'), ({ 'credits': '41' }, 'credits'),
+    ({ 'credits': '9' * 5000 }, 'credits'), ({ 'unit_id': '' }, 'unit'),
+    ({ 'unit_id': '999' }, 'unit'), ({ 'unit_id': '7' }, 'unit'), ({ 'unit_id': '9' * 20 },
+    'unit'), ({ 'unit_id': 'x' }, 'unit_id'), ({ 'code': 'OPT-', 'unit_id': '' }, 'unit'),
+    ({ 'term': '0' }, 'term'),
+    ({ 'term': '4' }, 'term'), ({ 'term': 'x' }, 'term')])
+def test_invalid_courses(manager, plan_id, log_events, fields, name):
+    """ Every field is checked, also when a course changes. A plan has a course once, a course goes
+    to the next term at most, and a unit of its institution teaches it (7 is another one) """
+    before = terms(), catalog()
+    for url in (f'/admin/plans/{plan_id}/courses/new', item_url('CI-0110')):
+        assert fields_with_errors(manager.post(url, data={ **COURSE, **fields })) == [name]
+    assert (terms(), catalog()) == before and not log_events('plan_course')
+
+def test_slots(manager, plan_id):
+    """ A code that ends with a hyphen is a slot, which may be several times in a plan, with other
+    names, and becomes a course with another code, and the other way """
+    for name in ('Optativo', 'Optativo', 'Repertorio'):
+        assert manager.post(f'/admin/plans/{plan_id}/courses/new', data={ **COURSE,
+            'code': 'OPT-', 'name': name }).status_code == 200
+    assert terms()[2] == ['OPT-'] * 3 and 'OPT-' not in catalog()
+    assert manager.post(item_url('OPT-'), data=COURSE).status_code == 200
+    assert manager.post(item_url('CI-0112'), data={ **COURSE, 'code': 'RP-', 'term': '2' }) \
+        .status_code == 200
+    assert terms()[1:] == [['RP-'], ['CI-0113', 'OPT-', 'OPT-']]
+    assert 'CI-0112' not in catalog() and 'CI-0113' in catalog()
+
+@pytest.mark.usefixtures('plan_id')
+def test_edit_course(manager, log_events):
+    """ Only what changed is logged. A course that changes its term goes to its end, and one that
+    does not keeps its place """
+    values = { 'code': 'MA-0291', 'name': 'Matemática para computación', 'credits': '5',
+        'unit_id': '3', 'term': '1' }
+    for _ in range(2):
+        assert manager.post(item_url('MA-0291'), data=values).status_code == 200
+    assert terms()[0] == ['EF-', 'MA-0291', 'CI-0110']
+    manager.post(item_url('MA-0291'), data={ **values, 'term': '2' })
+    assert terms() == [['EF-', 'CI-0110'], ['CI-0112', 'MA-0291']]
+    assert [event['data']['changes'] for event in log_events('plan_course')] == [
+        { 'credits': [4, 5] }, { 'term': [1, 2] }]
+
+def test_delete_course(manager, plan_id, log_events):
+    """ A course that no plan has leaves the institution too """
+    support.add_plan_courses(app, 2, COURSES[:2])
+    for code in ('EF-', 'MA-0291', 'CI-0112'):
+        assert manager.post(item_url(code, '/delete')).status_code == 200
+    assert terms() == [['CI-0110']] and terms(2) == [['EF-', 'MA-0291']]
+    assert sorted(catalog()) == ['CI-0110', 'MA-0291']
+    assert [event['data']['code'] for event in log_events('plan_course')] == ['EF-', 'MA-0291',
+        'CI-0112']
+    assert plan_id == log_events('plan_course')[0]['data']['plan_id']
+
+def test_delete_plan(manager, units, plan_id, log_events):
+    """ A plan is deleted with its courses, which the confirmation and the log count """
+    support.add_plan_courses(app, 2, COURSES[1:2])
+    page = manager.get(f'/admin/units/{units["ECCI"]}').text
+    assert 'and its 4 courses?' in page and 'and its course?' in page
+    assert manager.post(f'/admin/plans/{plan_id}/delete').status_code == 302
+    assert support.count(app, PlanCourse) == 1 and list(catalog()) == ['MA-0291']
+    assert manager.post('/admin/degrees/1/delete').status_code == 302
+    assert support.count(app, PlanCourse) == 0 and not catalog()
+    assert [event['data']['courses'] for event in log_events('study_plan')] == [4, 1]
+
+def test_limits(manager, plan_id, monkeypatch):
+    """ A plan has a limit of courses and of terms """
+    monkeypatch.setattr(curriculum_controller, 'MAX_PLAN_COURSES', len(COURSES))
+    response = manager.post(f'/admin/plans/{plan_id}/courses/new', data=COURSE)
+    assert fields_with_errors(response) == ['code']
+    support.add_plan_courses(app, 2, [(f'C{number}', 'x', 1, number)
+        for number in range(1, MAX_TERMS + 1)])
+    monkeypatch.undo()
+    for term, status in ((MAX_TERMS, 200), (MAX_TERMS + 1, 400)):
+        assert manager.post('/admin/plans/2/courses/new', data={ **COURSE, 'code': f'N{term}',
+            'term': term }).status_code == status
+
+def test_texts_are_escaped(manager, plan_id):
+    """ The names are texts, never HTML, also in the values for the form """
+    response = manager.post(f'/admin/plans/{plan_id}/courses/new', data={ **COURSE,
+        'name': '<b>\'"</b>' })
+    assert response.status_code == 200 and '<b>' not in response.text
+
+@pytest.mark.usefixtures('database')
+def test_term_names():
+    """ The terms have Roman numerals """
+    with app.test_request_context():
+        assert [term_name(number).split()[1] for number in (1, 4, 8, 9, 10, 14, 19, 20)] == ['I',
+            'IV', 'VIII', 'IX', 'X', 'XIV', 'XIX', 'XX']
+
+# Moves --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize('code, place, expected', [
+    ('EF-', (1, 2), [['MA-0291', 'CI-0110', 'EF-'], ['CI-0112']]),
+    ('CI-0110', (1, 0), [['CI-0110', 'EF-', 'MA-0291'], ['CI-0112']]),
+    ('CI-0110', (2, 0), [['EF-', 'MA-0291'], ['CI-0110', 'CI-0112']]),
+    ('CI-0110', (2, 999), [['EF-', 'MA-0291'], ['CI-0112', 'CI-0110']]),
+    ('CI-0110', (3, 0), [['EF-', 'MA-0291'], ['CI-0112'], ['CI-0110']]),
+    ('CI-0112', (1, 1), [['EF-', 'CI-0112', 'MA-0291', 'CI-0110']])])
+@pytest.mark.usefixtures('plan_id')
+def test_move(manager, log_events, code, place, expected):
+    """ A course moves to a place of any term, also of the next one, which is empty """
+    data = { 'term': place[0], 'position': place[1] }
+    assert manager.post(item_url(code, '/move'), data=data).status_code == 200
+    assert terms() == expected
+    # Moving it to its place again changes nothing
+    assert manager.post(item_url(code, '/move'), data=data).status_code == 200
+    assert terms() == expected
+    event, = log_events('plan_course')
+    assert event['data']['action'] == 'move' and event['data']['code'] == code
+
+@pytest.mark.parametrize('data', [{}, { 'term': 1 }, { 'position': 1 },
+    { 'term': 0, 'position': 0 }, { 'term': 4, 'position': 0 }, { 'term': 1, 'position': -1 },
+    { 'term': 'x', 'position': 0 }])
+@pytest.mark.usefixtures('plan_id')
+def test_invalid_moves(manager, data):
+    """ A course moves only to a term of its plan, or to the next one """
+    before = terms()
+    assert manager.post(item_url('CI-0110', '/move'), data=data).status_code == 400
+    assert terms() == before
+
+# Courses of the institution -----------------------------------------------------------------------
+
+def test_shared_courses(manager, plan_id, units):
+    """ The plans of an institution share their courses by the code, whatever its case, so a name
+    changes in all of them. Each plan has its own credits, and a new code is another course """
+    support.add_degree(app, units['EIE'], code='4208', plans=[{ 'code': '1' }])
+    add = '/admin/plans/3/courses/new'
+    # The name may be left out, since the institution has it
+    assert manager.post(add, data={ **COURSE, 'code': 'ci-0112', 'name': '', 'credits': '2',
+        'term': '1' }).status_code == 200
+    assert terms(3) == [['CI-0112']] and catalog()['CI-0112'] == 'Programación I'
+    assert manager.post(item_url('CI-0112', plan_id=3), data={ **COURSE, 'code': 'CI-0112',
+        'name': 'Programación 1', 'credits': '2', 'term': '1' }).status_code == 200
+    page = manager.get(f'/admin/units/{units["ECCI"]}', query_string={ 'plan': plan_id }).text
+    assert 'Programación 1' in page and '4 credits' in page
+    assert manager.post(item_url('CI-0112', plan_id=3), data={ **COURSE, 'term': '1' }) \
+        .status_code == 200
+    assert terms(3) == [['CI-0113']] and terms()[1] == ['CI-0112']
+    # Another institution has its own courses
+    support.add_degree(app, units['UNA'], plans=[{ 'code': '1' }])
+    assert manager.post('/admin/plans/4/courses/new', data={ **COURSE, 'name': 'Otro',
+        'term': '1', 'unit_id': units['UNA'] }).status_code == 200
+    with app.app_context():
+        assert db.session.scalar(db.select(db.func.count()).where(
+            InstitutionCourse.code == 'CI-0113')) == 2
+
+@pytest.mark.usefixtures('plan_id')
+def test_change_case_of_a_code(manager):
+    """ The form of a course fixes the case of the letters of its code """
+    assert manager.post(item_url('CI-0112'), data={ **COURSE, 'code': 'Ci-0112',
+        'name': 'Programación I', 'term': '2' }).status_code == 200
+    assert terms()[1] == ['Ci-0112'] and 'CI-0112' not in catalog()
+
+def test_names_of_other_units(client, units, make_user, director, plan_id):
+    """ Who does not manage every plan that has a course adds it, but changes neither its name nor
+    its unit """
+    support.add_degree(app, units['EIE'], code='4208', plans=[{ 'code': '1' }])
+    support.add_plan_courses(app, 3, [('IE-0117', 'Programación bajo plataformas', 3, 1)])
+    client.login(director)
+    data = { **COURSE, 'code': 'IE-0117', 'name': 'Otro nombre', 'unit_id': units['EIE'] }
+    response = client.post(f'/admin/plans/{plan_id}/courses/new', data=data)
+    assert fields_with_errors(response) == ['name']
+    assert 'Programación bajo plataformas' in response.json['errors']['name']
+    response = client.post(f'/admin/plans/{plan_id}/courses/new', data={ **data,
+        'name': 'Programación bajo plataformas', 'unit_id': units['ECCI'] })
+    assert fields_with_errors(response) == ['unit']
+    assert 'Escuela de Eléctrica (EIE)' in response.json['errors']['unit']
+    assert client.post(f'/admin/plans/{plan_id}/courses/new', data={ **data, 'name': '' }) \
+        .status_code == 200
+    assert client.post(item_url('IE-0117'), data=data).status_code == 400
+    assert catalog()['IE-0117'] == 'Programación bajo plataformas'
+    # The head of the faculty, which contains both schools, manages both plans
+    client.login(make_head(make_user, units['FI'], 'dean'))
+    assert client.post(item_url('IE-0117'), data=data).status_code == 200
+    assert catalog()['IE-0117'] == 'Otro nombre'
+
+def test_units_of_the_courses(manager, units, plan_id, log_events):
+    """ Any unit of the institution teaches a course, also the institution, in all the plans that
+    have it, while each slot has its own one. A code alone takes the course as it is """
+    support.add_plan_courses(app, 2, [('MA-0291', '', 3, 1)])
+    values = { 'code': 'MA-0291', 'name': 'Matemática para computación', 'credits': '4',
+        'term': '1' }
+    assert manager.post(item_url('MA-0291'), data={ **values, 'unit_id': units['EF'] }) \
+        .status_code == 200
+    assert manager.post(item_url('EF-'), data={ **values, 'code': 'EF-', 'name': 'Deporte',
+        'unit_id': units['UCR'] }).status_code == 200
+    page = manager.get(f'/admin/units/{units["ECCI"]}?plan={plan_id}').text
+    legend = re.findall(r'<li data-unit="?(\d+)"?[^>]*>([^<]*)<', page)
+    # The unit of the plan goes first, and then the ones with the most credits
+    assert legend == [('3', 'Escuela de Computación: 8'), ('6', 'Escuela de Física: 4'),
+        ('1', 'Universidad de Costa Rica: 4')]
+    assert unit_of('MA-0291', 2) == units['EF']
+    assert [event['data']['changes'] for event in log_events('plan_course')] == [
+        { 'unit_id': [3, 6] }, { 'name': ['Actividad deportiva', 'Deporte'], 'unit_id': [3, 1],
+            'credits': [0, 4] }]
+    manager.post(item_url('MA-0291', '/delete', plan_id))
+    assert manager.post(f'/admin/plans/{plan_id}/courses/new', data={ **COURSE,
+        'code': 'ma-0291', 'name': '' }).status_code == 200
+    assert unit_of('MA-0291') == units['EF']
+
+def test_units_with_courses_are_not_deleted(manager, units, plan_id):
+    """ A unit that teaches a course of a plan of another one is not deleted, nor the ones that
+    contain it, until the plan leaves the course """
+    support.add_plan_courses(app, 1, [('FS-0100', 'Física general', 3, 2, units['EF']),
+        ('RP-', 'Repertorio', 3, 2, units['EIE'])])
+    page = manager.get(f'/admin/institutions/{units["UCR"]}').text
+    assert page.count('It teaches courses of study plans') == 2
+    # Its institution has another reason, the degrees
+    assert page.count('A unit inside it teaches courses of study plans') == 1
+    for name in ('EF', 'FC', 'EIE'):
+        manager.post(f'/admin/units/{units[name]}/delete')
+        assert 'teaches courses of study plans, so it was not deleted' in manager.flashes()[-1][1]
+    for code in ('FS-0100', 'RP-'):
+        manager.post(item_url(code, '/delete', plan_id))
+    for name in ('FC', 'EIE'):
+        manager.post(f'/admin/units/{units[name]}/delete')
+    assert support.count(app, AcademicUnit) == 4
+
+def test_search(client, units, director, plan_id):
+    """ The form finds the courses of the institution by their codes and names, without accents,
+    with their units, and the credits of their last plan """
+    support.add_degree(app, units['EIE'], code='4208', plans=[{ 'code': '1' }])
+    support.add_plan_courses(app, 3, [('IE-0117', 'Programación bajo plataformas', 3, 1),
+        ('MA-0291', '', 5, 1)])
+    support.add_degree(app, units['UNA'], plans=[{ 'code': '1' }])
+    support.add_plan_courses(app, 4, [('X-1', 'Programación de otra parte', 3, 1)])
+    client.login(director)
+    def find(text: str) -> list:
+        """ Return the values of the courses found, as tuples """
+        response = client.get(f'/admin/units/{units["ECCI"]}/courses', query_string={ 'q': text })
+        assert response.status_code == 200 and response.json['more'] is False
+        return [tuple(course[name] for name in ('code', 'credits', 'unit_id'))
+            for course in response.json['courses']]
+    assert find('PROGRAMACION') == [('CI-0112', 4, units['ECCI']), ('IE-0117', 3, units['EIE'])]
+    assert find('ma-02') == [('MA-0291', 5, units['ECCI'])]
+    assert find('programacion ie') == [('IE-0117', 3, units['EIE'])]
+    assert not find('') and not find('nothing') and not find('deportiva')
+    assert plan_id
+
+def test_search_of_units(client, units, director, plan_id):
+    """ The form finds the units of the institution, also itself, by their names, acronyms, and
+    prefixes, and the page has the units of the prefixes, which choose the one of a new course """
+    with app.app_context():
+        AcademicUnit.find(units['EF']).course_prefixes = ['FS', 'CIE']
+        AcademicUnit.find(units['UNA']).course_prefixes = ['MA']
+        db.session.commit()
+    client.login(director)
+    def find(text: str) -> list:
+        """ Return the ids of the units found """
+        response = client.get(f'/admin/units/{units["ECCI"]}/teaching-units',
+            query_string={ 'q': text })
+        assert response.status_code == 200 and response.json['more'] is False
+        return [unit['id'] for unit in response.json['units']]
+    assert find('fisica') == find('fs') == find('EF') == [units['EF']]
+    assert find('escuela elec') == [units['EIE']] and find('costa') == [units['UCR']]
+    # A whole prefix goes before a part of a name
+    assert find('cie') == [units['EF'], units['FC']]
+    assert not find('') and not find('ma') and not find('nacional')
+    page = client.get(f'/admin/units/{units["ECCI"]}?plan={plan_id}').text
+    prefixes = json.loads(html.unescape(re.search(r"data-prefixes='([^']*)'", page)[1]))
+    assert prefixes == { prefix: { 'id': units['EF'], 'name': 'Escuela de Física (EF)' }
+        for prefix in ('FS', 'CIE') }
+
+# Users --------------------------------------------------------------------------------------------
+
+@pytest.mark.usefixtures('plan_id')
+def test_who_changes_the_courses(client, units, make_user, professor, director):
+    """ Only who manages the degrees of the unit changes and finds courses """
+    before = terms()
+    requests = [('post', '/admin/plans/1/courses/new', COURSE),
+        ('post', item_url('CI-0110'), { **COURSE, 'code': 'CI-0110', 'term': '1' }),
+        ('post', item_url('CI-0112', '/move'), { 'term': 1, 'position': 0 }),
+        ('post', item_url('EF-', '/delete'), None),
+        ('get', f'/admin/units/{units["ECCI"]}/courses?q=ci', None),
+        ('get', f'/admin/units/{units["ECCI"]}/teaching-units?q=ci', None)]
+    def statuses() -> set:
+        """ Return the statuses of the answers """
+        return { getattr(client, method)(url, data=data).status_code
+            for method, url, data in requests }
+    assert statuses() == { 403 }
+    for user in (professor, make_head(make_user, units['EIE'], 'other')):
+        client.login(user)
+        assert statuses() == { 403 }
+    assert terms() == before
+    client.login(director)
+    assert statuses() == { 200 } and terms() != before

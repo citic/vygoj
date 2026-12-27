@@ -80,7 +80,8 @@ def test_add_units(manager, log_events):
     response = send(manager, '/admin/units/1/new', name='Informática')
     assert response.headers['Location'] == '/admin/institutions/1#unit_2'
     assert tree() == ['UNA', ' Informática']
-    empty = { 'head': None, 'website': None, 'logo_url': None, 'logo_guid': None }
+    empty = { 'course_prefixes': [], 'head': None, 'website': None, 'logo_url': None,
+        'logo_guid': None }
     assert [event['data'] for event in log_events('academic_unit')] == [
         { 'action': 'add', 'unit_id': 1, 'name': 'Universidad Nacional', 'acronym': 'UNA',
             'parent_id': None, **empty },
@@ -110,7 +111,9 @@ def test_units_never_contain_themselves(manager, units, parent):
 
 @pytest.mark.parametrize('fields', [{ 'name': '' }, { 'name': '   ' }, { 'name': 'x' * 129 },
     { 'acronym': 'x' * 17 }, { 'head': 'nobody' }, { 'head': 'x' * 129 },
-    { 'name': 'facultad de CIENCIAS' }])
+    { 'name': 'facultad de CIENCIAS' }, { 'course_prefixes': 'M' }, { 'course_prefixes': 'MATEM' },
+    { 'course_prefixes': 'M1' }, { 'course_prefixes': 'MA-' }, { 'course_prefixes': ', '.join(
+    f'A{letter}' for letter in 'ABCDEFGHIJK') }])
 def test_invalid_units(manager, units, log_events, fields):
     """ Every field is checked: the names are unique in their parent, whatever their case """
     before = tree()
@@ -118,6 +121,28 @@ def test_invalid_units(manager, units, log_events, fields):
     assert send(manager, f'/admin/units/{units["FI"]}', **{ 'parent_id': units['UCR'],
         **fields }).status_code == 200
     assert tree() == before and not log_events('academic_unit')
+
+def test_course_prefixes(manager, units, log_events):
+    """ A unit has the prefixes of its courses, each one of a single unit of its institution, which
+    the tree shows """
+    url = f'/admin/units/{units["EF"]}'
+    fields = { 'name': 'Escuela de Física', 'acronym': 'EF', 'parent_id': units['FC'] }
+    assert send(manager, url, **fields, course_prefixes=' fs,EF; fs  ñu ').status_code == 302
+    assert 'value="FS, EF, ÑU"' in manager.get(url).text
+    page = manager.get(f'/admin/institutions/{units["UCR"]}')
+    assert support.cells(page, 'course_prefixes') == ['', '', 'FS, EF, ÑU', '', '', '']
+    # Its own ones are not taken, and the ones of another institution do not matter
+    assert send(manager, url, **fields, course_prefixes='EF, FS').status_code == 302
+    assert send(manager, f'/admin/units/{units["UNA"]}/new', name='Física',
+        course_prefixes='fs').status_code == 302
+    for path in (f'/admin/units/{units["FI"]}/new', f'/admin/units/{units["UCR"]}'):
+        response = send(manager, path, name='Other', course_prefixes='AA, FS')
+        assert response.status_code == 200
+        assert 'The prefix FS is the one of Escuela de Física (EF).' in response.text
+    assert send(manager, url, **fields, course_prefixes='').status_code == 302
+    assert [event['data']['changes']['course_prefixes'] for event in log_events('academic_unit')
+        if event['data']['action'] == 'update'] == [[[], ['FS', 'EF', 'ÑU']],
+        [['FS', 'EF', 'ÑU'], ['EF', 'FS']], [['EF', 'FS'], []]]
 
 def test_names_in_other_places(manager, units):
     """ Units of several parents may have the same name, but not two institutions """

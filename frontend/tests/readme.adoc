@@ -103,7 +103,7 @@ The tests send requests to the Flask application with its test client, in the sa
 | The `DATA_FOLDER` of the test, used by every test.
 |===
 
-`support.add_section()`, `support.enroll()`, `support.add_unit()`, and `support.add_degree()` add sections, enrollments, academic units, and degrees with their study plans without the forms, the `units` fixture is the tree of an institution, and another one without units, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
+`support.add_section()`, `support.enroll()`, `support.add_unit()`, `support.add_degree()`, and `support.add_plan_courses()` add sections, enrollments, academic units, degrees with their study plans, and the courses of a plan without the forms, the `units` fixture is the tree of an institution, and another one without units, `support.cells()` reads the cells of the tables of a page, and `support.course_lists()` the lists of courses of the home page.
 
 A test fails if a request raised an exception that Flask answered with HTTP 500, unless the test is marked `server_errors`, because a page that fails must not go unnoticed when the test only checks a part of it.
 
@@ -165,7 +165,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The users page (search, sort, pins, and pages), the form of a user, suspending and deleting users with their data, the import of users, the forms of single sign-on providers, and the Reports page with its tile.
 
 | `test_academic_units.py`
-| The institutions and their academic units: the lists and the tree, the forms that add, change, move, and delete units, with their errors and limits, the heads, the search that finds them, and the staff role that they get and lose, and the events of the log.
+| The institutions and their academic units: the lists and the tree, the forms that add, change, move, and delete units, with their errors and limits, the prefixes of their courses, the heads, the search that finds them, and the staff role that they get and lose, and the events of the log.
 
 | `test_section_units.py`
 | The institution and the academic units that offer a section: the form that adds, removes, and sorts them, with its errors, the ones deleted meanwhile, the lists of sections and the header of a course, how they are counted, and the search that finds them, only for professors.
@@ -175,6 +175,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 
 | `test_degrees.py`
 | The degrees of the academic units and their study plans (#246): the forms that add, change, and delete them, with their errors, unique codes, and limits, the plan that is in force by the dates, the units that are not deleted because of their degrees, who manages them, the page of the own unit of a head, and the events of the log.
+
+| `test_curriculum.py`
+| The curriculum of the study plans (#246): the courses that are added, changed, moved, and deleted, with their errors and limits, the slots, which repeat, the names and units that the plans of an institution share, and who changes them, the units that are not deleted because they teach courses, the courses that no plan has, which are deleted, the searches of courses and units, who manages the curriculum, and the events of the log.
 
 | `test_unit_import.py`
 | The import of academic units: the outlines and tables that are read, with their acronyms and indentations, and the files that are not, the errors of their units, which import nothing, the ones that exist, which do not change, the confirmation, and the example files.
@@ -410,6 +413,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_degrees.py`
 | The degrees in the page of a unit (#246): its tabs, the forms that float over the table, with the values of their rows, the keyboard, the focus, the errors of the server and of the network, and a phone, the degrees that fold, which the browser remembers, the confirmations, and the page of the head of the unit.
+
+| `browser/test_curriculum.py`
+| The curriculum of a study plan in the page of a unit (#246): the widths and colors of its boxes, the form that adds, changes, and deletes a course, with the courses and units found while the user writes, and the unit that the code chooses, the boxes dragged with the mouse and moved with the keyboard, the moves that fail, and the list of a phone.
 
 | `browser/test_section_units.py`
 | The field of the academic units of a section: the ones found while the professor writes, chosen with the keyboard and the mouse, and removed, the ones of each institution, a text that is not a unit, a search that fails, the most units, and the values that the browser remembers, which are not trusted.

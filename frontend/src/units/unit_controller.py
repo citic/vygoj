@@ -18,10 +18,12 @@ from courses.course_section import unit_section_counts
 from courses.section_calendar import next_holy_week
 from db import db
 from forms import choices
-from degrees.degree import units_with_degrees
+from degrees.curriculum_controller import curriculum_of
+from degrees.degree import StudyPlan, units_with_degrees
 from degrees.degree_controller import degree_tab
-from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, log_staff, unit_choices,
-    unit_tree, unit_trees, update_staff)
+from degrees.plan_course import units_with_courses
+from units.academic_unit import (MAX_LEVELS, AcademicUnit, branch, log_staff, prefix_units,
+    unit_choices, unit_tree, unit_trees, update_staff)
 from units.calendar_form import CalendarForm
 from units.institution_calendar import MAX_BREAKS, InstitutionCalendar
 from units.unit_access import UnitAccess
@@ -89,14 +91,16 @@ class UnitController:
     @staticmethod
     def delete_obstacles(rows: list, sections: dict) -> dict:
         """ Return why the units of the rows (unit_tree()) that cannot be deleted are not, by their
-        ids: they offer sections, counted by unit id in the given dictionary, or degrees,
-        or they contain a unit that does """
+        ids: they offer sections, counted by unit id in the given dictionary, or degrees, or teach
+        courses of study plans, or they contain a unit that does """
         reasons = {}
         for offering, own, inside in (
                 (sections, gettext('It offers sections'),
                     gettext('A unit inside it offers sections')),
                 (units_with_degrees(), gettext('It offers degrees'),
-                    gettext('A unit inside it offers degrees'))):
+                    gettext('A unit inside it offers degrees')),
+                (units_with_courses(), gettext('It teaches courses of study plans'),
+                    gettext('A unit inside it teaches courses of study plans'))):
             for unit in [row.unit for row in rows if row.unit.id in offering]:
                 reasons.setdefault(unit.id, own)
                 for container in unit.path()[:-1]:
@@ -159,8 +163,8 @@ class UnitController:
     @staticmethod
     def delete_unit(unit_id: int):
         """ Delete the unit of the given id with the ones inside it, unless one of them offers
-        sections or degrees, and go back to its institution, or to the list of institutions
-        if it was one """
+        sections or degrees, or teaches courses of study plans, and go back to its institution, or
+        to the list of institutions if it was one """
         access = UnitAccess.for_change()
         unit = UnitController.find_unit(unit_id)
         access.require(access.manages(unit))
@@ -176,10 +180,10 @@ class UnitController:
             changes = update_staff(heads)
             db.session.commit()
         except IntegrityError:
-            # The foreign keys of its sections and degrees, also of one offered meanwhile
+            # The foreign keys of its sections, degrees, and courses, also of one added meanwhile
             db.session.rollback()
-            flask.flash(gettext('%(unit)s, or a unit inside it, offers sections or degrees,'
-                ' so it was not deleted.', unit=name), 'error')
+            flask.flash(gettext('%(unit)s, or a unit inside it, offers sections or degrees, or'
+                ' teaches courses of study plans, so it was not deleted.', unit=name), 'error')
             return flask.redirect(page)
         delete_unit_folders(values)
         for deleted_id, fields in values.items():
@@ -231,6 +235,7 @@ class UnitController:
         the logo, adding their errors to the form. Return the head and the new logo (make_logo()),
         None without them """
         form.check_name(unit)
+        form.check_prefixes(unit)
         return form.read_head(unit, access), form.read_logo(unit)
 
     @staticmethod
@@ -241,6 +246,7 @@ class UnitController:
         heads = sorted({ user for user in (unit.head, head) if user is not None },
             key=lambda user: user.id)
         unit.name, unit.acronym = form.name.data, form.acronym.data
+        unit.course_prefixes = form.course_prefixes.data or []
         if 'parent_id' in form:
             unit.parent_id = form.parent_id.data
         unit.head, unit.website = head, form.website.data
@@ -298,10 +304,25 @@ class UnitController:
             # The user of the head field, whose name the page shows
             'head': form and form.chosen_head(unit, access),
             'degrees': degree_tab(unit) if unit.id else None,
+            'curriculum': UnitController.chosen_curriculum(unit),
             'access': access,
             'breadcrumbs': breadcrumbs,
             'back_url': breadcrumbs[-1]['href'],
         })
+
+    @staticmethod
+    def chosen_curriculum(unit: AcademicUnit) -> dict | None:
+        """ Return the curriculum of the study plan of the unit that the URL chooses (?plan=<id>),
+        with the units that teach the courses with each prefix, or None without one. Stop the
+        request with 404 if the unit has no such plan """
+        if not unit.id or 'plan' not in flask.request.args:
+            return None
+        plan = StudyPlan.find(flask.request.args.get('plan', type=int))
+        if plan is None or plan.degree.unit_id != unit.id:
+            flask.abort(404)
+        units = prefix_units(unit.institution())
+        return { **curriculum_of(plan), 'prefixes': { prefix: { 'id': teaching_unit.id,
+            'name': teaching_unit.full_name() } for prefix, teaching_unit in units.items() } }
 
     @staticmethod
     def institutions_link() -> dict:

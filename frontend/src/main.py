@@ -39,6 +39,7 @@ from problems.problem_controller import (ProblemController, lang_server_http_url
     lang_server_status_url, user_tests)
 from problems.problem_info import ProblemInfoController
 from profiles.user_page import UserPageController
+from degrees.curriculum_controller import CurriculumController
 from degrees.degree_controller import DegreeController
 from repos.repo_controller import RepoController
 from repos.repo_jobs import check_config as check_repo_config
@@ -827,6 +828,41 @@ def edit_plan(plan_id):
 def delete_plan(plan_id):
     """ Administrator, or the head of its unit or of one that contains it, deletes a study plan """
     return DegreeController.delete_plan(plan_id)
+
+@app.route('/admin/units/<int:unit_id>/courses')
+def find_plan_courses(unit_id):
+    """ The form of a course of a study plan asked for the courses of the institution that have the
+    text that the user writes """
+    return CurriculumController.find_courses(unit_id)
+
+@app.route('/admin/units/<int:unit_id>/teaching-units')
+def find_teaching_units(unit_id):
+    """ The form of a course of a study plan asked for the units that may teach it """
+    return CurriculumController.find_units(unit_id)
+
+@app.route('/admin/plans/<int:plan_id>/courses/new', methods=['POST'])
+def add_plan_course(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, adds a course to a study
+    plan """
+    return CurriculumController.add_course(plan_id)
+
+@app.route('/admin/plan-courses/<int:item_id>', methods=['POST'])
+def edit_plan_course(item_id):
+    """ Administrator, or the head of its unit or of one that contains it, changes a course of a
+    study plan """
+    return CurriculumController.edit_course(item_id)
+
+@app.route('/admin/plan-courses/<int:item_id>/move', methods=['POST'])
+def move_plan_course(item_id):
+    """ Administrator, or the head of its unit or of one that contains it, moves a course of a study
+    plan to another place """
+    return CurriculumController.move_course(item_id)
+
+@app.route('/admin/plan-courses/<int:item_id>/delete', methods=['POST'])
+def delete_plan_course(item_id):
+    """ Administrator, or the head of its unit or of one that contains it, deletes a course from a
+    study plan """
+    return CurriculumController.delete_course(item_id)
 
 @app.route('/admin/sso/new', methods=['GET', 'POST'])
 def add_sso_provider():

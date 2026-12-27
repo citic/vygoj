@@ -1,4 +1,5 @@
 {% import 'macros.html' as macros %}
+{% import 'curriculum_macros.html' as curriculum_macros with context %}
 {% import 'degree_macros.html' as degree_macros with context %}
 {% import 'unit_macros.html' as unit_macros with context %}
 {% extends 'base.html' %}
@@ -14,6 +15,7 @@
             {{ macros.fieldset_legend(_('Academic unit')) }}
             {{ macros.form_field(it.form.name, _('e.g. the name of a university, faculty, school, or department')) }}
             {{ macros.form_field(it.form.acronym, _('Optional. Short name that the lists of sections show, e.g. UCR')) }}
+            {{ macros.form_field(it.form.course_prefixes, _('Optional. The letters that start the codes of the courses that it teaches, e.g. MA, or EG, SR. A study plan knows the unit of a course by them.'), autocomplete='off') }}
 {%- if 'parent_id' in it.form %}
             {{ macros.form_field(it.form.parent_id, _('The unit that contains it. The units inside it move with it.')) }}
 {%- endif %}
@@ -54,10 +56,20 @@
         </form>
 {%- endmacro %}
 
-{#- The degrees that the unit offers (degree_macros.html), with the forms that change them #}
+{#- The degrees that the unit offers (degree_macros.html), with the forms that change them, and the
+    curriculum of the study plan that the user chose (curriculum_macros.html) #}
 {%- macro unit_degrees() %}
 {{- degree_macros.degree_table(it.degrees) }}
 {{- degree_macros.degree_forms(it.degrees) }}
+{%- if it.curriculum %}
+          <section class="curriculum" id="curriculum" data-search-url="{{ url_for('find_plan_courses', unit_id=it.unit.id) }}" data-units-url="{{ url_for('find_teaching_units', unit_id=it.unit.id) }}" data-prefixes='{{ it.curriculum.prefixes|tojson }}' aria-labelledby="curriculum_title">
+{#- degrees.js gives it the name that the row of the plan has after a change #}
+            <h3 id="curriculum_title">{{ _('Plan %(code)s', code=it.curriculum.plan.code) }} {{ it.curriculum.plan.title }}</h3>
+            <output class="move_error field_error"></output>
+{{- curriculum_macros.curriculum(it.curriculum) }}
+            <p class="hint" hidden>{{ _('Press a course to change it. Drag it to move it, or press Shift and an arrow key. A code that ends with a hyphen, e.g. OPT-, is a course that each student chooses, and may be several times.') }}</p>
+          </section>
+{%- endif %}
 {%- endmacro %}
 
 {%- block main %}

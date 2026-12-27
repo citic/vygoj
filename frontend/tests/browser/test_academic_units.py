@@ -50,6 +50,7 @@ def test_institution_and_its_units(page: Page, admin, make_user):
     expect(rows).to_have_count(3)
     rows.nth(2).locator('button.danger').click()
     expect(rows).to_have_count(2)
+    page.wait_for_load_state()
     rows.nth(1).locator('button.danger').click()
     expect(rows).to_have_count(1)
     assert questions == ['Delete Facultad de Ingeniería and the unit inside it?',

@@ -733,8 +733,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
 - `src/units/`: package with the academic units (imported as `units.academic_unit`...), see
   "Academic units" in `design/readme.adoc`.
   - `academic_unit.py`: `AcademicUnit` (`academic_units` table: name, acronym, the unit that
-    contains it, `parent_id`, none for an institution, the user who heads it, `head_id`, its
-    website, and its logo), the
+    contains it, `parent_id`, none for an institution, the user who heads it, `head_id`, the
+    prefixes of the codes of its courses, `course_prefixes`, each one of a single unit of the
+    institution, `prefix_units()`, its website, and its logo), the
     trees of the institutions in order (`unit_trees()`), at most `MAX_LEVELS` levels and
     `MAX_UNITS` units each, `lock_units()`, which every request that changes the units or the
     staff role calls first, and `update_staff()`, which gives the staff role to the
@@ -760,7 +761,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     delete or archive them (`courses/section_removal.py`): never show them who the students are.
   - `unit_search.py`: `UnitSearchController`, the units of an institution that the form of a section
     finds while its professor writes (`static/js/section/section-units.js`), only for professors
-    (see "Search of the units of a section" in `design/readme.adoc`).
+    (see "Search of the units of a section" in `design/readme.adoc`). The form of a course of a
+    study plan shares `search_units()`.
   - `unit_controller.py`: `UnitController`, the pages of administrators and heads with the
     institutions (`/admin/institutions`, `templates/institutions.html`), the tree of the units of
     one and the form of its calendar (`templates/institution.html`), and the page of a unit
@@ -787,11 +789,30 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     a key of `DEGREE_LEVELS`, and title) and `StudyPlan` (`study_plans` table: code, title, and the
     year and term when it starts). `plan_rows()` tells the state of each plan
     (`PLAN_STATES`) by those starts: never store which one is in force.
-  - `degree_form.py`: `DegreeForm` and `PlanForm`, with the checks of their fields.
+  - `degree_form.py`: `DegreeForm` and `PlanForm`, with the checks of their fields. The page of a
+    unit has all its forms at once, so each field has an id of its own (`plan_code`).
   - `degree_controller.py`: `DegreeController`, the changes of the degrees and their plans, for
     who may add units to the unit (`UnitAccess.may_add()`), logged as `degree` and
     `study_plan`. A change answers the table again (`templates/degrees.html`), or the
     errors of the fields as JSON with status 400.
+  - `degree_change.py`: what the changes of the degrees, plans, and their courses share:
+    `find_for_change()`, which locks the units and stops who does not manage the item, and the
+    answers with errors (`refuse()`, `refuse_form()`). Every request that changes them starts with
+    it.
+  - `plan_course.py`: the courses of the plans, their curriculum (see "Curriculum of a study plan"
+    in `design/readme.adoc`): `InstitutionCourse` (`institution_courses` table: the code and name
+    of a course, and the unit that teaches it, shared by the plans of its institution, not the ones
+    of the judge, `RepoCourse`), `PlanCourse` (`plan_courses`: the credits, term, and position of a
+    course in a plan, or a slot, whose code ends with a hyphen, e.g. `OPT-`, with its own unit), and
+    `plan_terms()`, the terms of a plan. `PlanCourse.unit` is the unit of the plan, and
+    `teaching_unit` the one that teaches the course. After a change that takes a course from a plan call
+    `delete_unused_courses()`.
+  - `plan_course_form.py`: `PlanCourseForm`, with the checks of its fields: only who manages every
+    plan that has a course changes its name and unit.
+  - `curriculum_controller.py`: `curriculum_of()`, the curriculum that the page of the unit shows
+    (`?plan=<id>`, `templates/curriculum_macros.html`), and `CurriculumController`, its changes,
+    logged as `plan_course`, which answer it again (`templates/curriculum.html`), and the searches
+    of the courses of the institution and of the units that teach them.
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge

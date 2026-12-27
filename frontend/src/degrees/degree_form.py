@@ -11,47 +11,48 @@ from degrees.degree import (DEGREE_LEVELS, MAX_CODE_LENGTH, MAX_START_YEAR, MAX_
     MIN_START_YEAR, Degree, StudyPlan)
 from forms import choices, clean_line
 
-class CodeForm(flask_wtf.FlaskForm):
-    """ The code of a degree or of a plan, unique in its place. Sizes are the ones of the
-    columns """
-    code = wtforms.StringField(lazy_gettext('Code'), filters=[clean_line],
+def code_field(field_id: str) -> wtforms.StringField:
+    """ Return the field of the code of a degree or plan, whose size is the one of the column """
+    return wtforms.StringField(lazy_gettext('Code'), id=field_id, filters=[clean_line],
         validators=[validators.DataRequired(), validators.Length(max=MAX_CODE_LENGTH)])
 
-    def has_same_code(self, item: Degree | StudyPlan, place) -> bool:
-        """ Return whether another row of the table of the item has the code, among the ones of the
-        given SQL condition, without regard to case """
-        model = type(item)
-        same_code = db.select(model.id).where(place,
-            db.func.lower(model.code) == db.func.lower(self.code.data))
-        if item.id is not None:
-            same_code = same_code.where(model.id != item.id)
-        return db.session.scalar(same_code.limit(1)) is not None
+def is_code_taken(code: str, item: Degree | StudyPlan, place) -> bool:
+    """ Return whether another row of the table of the item has the code, among the ones of the
+    given SQL condition, without regard to case """
+    model = type(item)
+    same_code = db.select(model.id).where(place,
+        db.func.lower(model.code) == db.func.lower(code))
+    if item.id is not None:
+        same_code = same_code.where(model.id != item.id)
+    return db.session.scalar(same_code.limit(1)) is not None
 
-class DegreeForm(CodeForm):
-    """ The data of a degree """
-    level = wtforms.SelectField(lazy_gettext('Degree level'),
+class DegreeForm(flask_wtf.FlaskForm):
+    """ The data of a degree. Its ids are not the ones of the other forms of the page """
+    code = code_field('degree_code')
+    level = wtforms.SelectField(lazy_gettext('Degree level'), id='degree_level',
         choices=choices(DEGREE_LEVELS.items()))
-    title = wtforms.StringField(lazy_gettext('Title'), filters=[clean_line],
+    title = wtforms.StringField(lazy_gettext('Title'), id='degree_title', filters=[clean_line],
         validators=[validators.DataRequired(), validators.Length(max=MAX_TITLE_LENGTH)])
 
     def check(self, degree: Degree):
         """ Add an error to the form if another degree of the institution has the code """
-        if self.has_same_code(degree, Degree.institution_id == degree.institution_id):
+        if is_code_taken(self.code.data, degree, Degree.institution_id == degree.institution_id):
             self.code.errors.append(gettext('Another degree of the institution has this code.'))
 
-class PlanForm(CodeForm):
-    """ The data of a study plan """
-    title = wtforms.StringField(lazy_gettext('Title'), filters=[clean_line],
+class PlanForm(flask_wtf.FlaskForm):
+    """ The data of a study plan. Its ids are not the ones of the other forms of the page """
+    code = code_field('plan_code')
+    title = wtforms.StringField(lazy_gettext('Title'), id='plan_title', filters=[clean_line],
         validators=[validators.Length(max=MAX_TITLE_LENGTH)])
-    start_year = wtforms.IntegerField(lazy_gettext('In force since'),
+    start_year = wtforms.IntegerField(lazy_gettext('In force since'), id='plan_start_year',
         validators=[validators.Optional(), validators.NumberRange(MIN_START_YEAR, MAX_START_YEAR)])
-    start_term = wtforms.SelectField(lazy_gettext('Term'), default='',
+    start_term = wtforms.SelectField(lazy_gettext('Term'), id='plan_start_term', default='',
         choices=choices([('', lazy_gettext('No term')), *((term, term) for term in TERMS)]))
 
     def check(self, plan: StudyPlan):
         """ Add an error to the form if another plan of the degree has the code, or if it has a
         term without its year """
-        if self.has_same_code(plan, StudyPlan.degree_id == plan.degree_id):
+        if is_code_taken(self.code.data, plan, StudyPlan.degree_id == plan.degree_id):
             self.code.errors.append(gettext('Another plan of the degree has this code.'))
         if self.start_term.data and self.start_year.data is None:
             self.start_year.errors.append(gettext('Write the year of the term.'))
