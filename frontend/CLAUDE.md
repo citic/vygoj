@@ -564,6 +564,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     draft, and its concepts, without loading it: only its configuration file and the names of its
     test files (`choose_test_files()`, shared with the load), from the files of the version of the
     course shared by its problems (`points_tree()`, three git processes for the whole course).
+    `is_kept_from_students()` tells whether the students see a loaded problem: ask it instead of
+    `vyg.Problem.is_draft()`, since a problem without languages in common with its course
+    (`has_language_conflict()`) is kept from them as a draft.
     `choose_solution_tests()` sets the effective test cases that students must and may write
     (`min_solution_tests`, `max_solution_tests`) and their points, which `grade()` and
     `solution_test_credit()` of `problem_controller.py` count (mirrored by `requiredTests()` of
@@ -571,8 +574,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `problem_config.py`: `ProblemConfig(ConfigFile)`, the file of a problem folder: checked fields
     of `vyg.Problem`, also its information (`INFO_FIELDS` and `INFO_TEST_FIELDS`: authors,
     concepts, dates, times, and the difficulty and description of test cases, which the backend
-    never gets), settings of the test cases of files, and languages, combined with the ones of
-    the course by `ProblemLoader.choose_languages()`, and `check_defaults()`, the same checks of
+    never gets), settings of the test cases of files, and languages, which restrict the ones of
+    the problem, every language of VygOJ by default, combined with the ones of the course by
+    `ProblemLoader.choose_languages()` (#210, see "Languages of a problem" in
+    `design/readme.adoc`), and `check_defaults()`, the same checks of
     the fields that courses and sections set for their problems (`vyg.INHERITED_FIELDS`, which
     `vyg.Problem` takes under its own, and `tests.default`, which `ProblemConfig` puts under the
     one of its file). The problem page shows the warnings (`Material.get_warnings()`, also the

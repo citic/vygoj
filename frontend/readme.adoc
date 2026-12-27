@@ -891,7 +891,7 @@ authors: [Ada Lovelace]     # information of the problem, for its panel
 concepts: [thread, mutual_exclusion]   # codes of the concept map of the course
 creation_date: "2026-12-05"
 recommended_time: 1h 30m 0s
-languages: [c, cpp]         # by extension or name, in any case
+languages: [c, cpp]         # only these ones, by extension or name, in any case
 max_duration: 2.0            # seconds of each test case
 tools: [helgrind, lint]     # a list or a text: "helgrind lint"
 tests:
@@ -902,6 +902,13 @@ min_solution_tests: 2         # test cases that each student must write
 ----
 
 Each test case is worth 1 point unless the configuration file sets others: `default` for every test case, and the number of a test case for its own, which has priority. A problem is worth the sum of the points of its test cases, which the contents of the course show in a column, and the summary of the course shows the points that the student earned of its total, below their progress. Each run grades the problem with the percentage of its points that the passed test cases earned, and the progress of a section and of the course is the average of the grades of their problems and pages, weighed by their points unless the course gives them other weights (<<weights>>), so it is the percentage of the points that the student earned (pages weigh the points of their questions, <<page_questions>>). The problem page shows its grade next to the Run button after the first run of the student, as the course page shows it, in the color of its level (<<professor_repos>>). Problems without test cases are not graded. Hidden test cases are not shown to students, but their points count.
+
+Students solve a problem in any language of VygOJ (Alecci, C, C++, Java, or Python), unless you restrict them with `languages`:
+
+* In the entry of a course in its configuration file, or of one of its sections or problems, when you teach specific languages, e.g. `languages: [java]`.
+* In the configuration file of the problem, when its test cases only work in some languages, e.g. they have the rounding of floating-point numbers of a solution in Java, so students do not get frustrated with a test case that they cannot pass in others.
+
+If both restrict them, the problem has the languages in common. If they have none, students do not see the problem, as a draft, and only you are told why: in the page of the problem, with the mark _No common language_ in the contents of the course, and in a message when you offer or update a section. To fix it, add a language of the course to the problem if its test cases work in it, or set the `languages` of the problem in its entry in the configuration file of the course. A name that is not a language of VygOJ, e.g. a typo, restricts nothing, and the page of the problem tells you.
 
 While you write a problem, add `status: draft` to its configuration file, or to its entry in the configuration file of the course. Only you, as the professor of the course, and the administrators see a draft, with the mark _Draft_ in the contents of the course, and you may run it to test it. Students neither see it nor can they open or run it, and it has no points nor weight in the course. The other problems keep their numbers, so students may see that one is missing, e.g. 3.1 and then 3.3. When the problem is ready, remove its `status`, pull the repository, and update your sections. When you offer or update a section, a message lists the drafts of the version that it takes. If students already solved a problem that becomes a draft, their grades are kept, but they do not count until it stops being one. Write `draft` exactly so: another value is skipped, with a warning in the page of the problem, and students see the problem.
 

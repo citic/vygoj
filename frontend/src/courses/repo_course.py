@@ -21,7 +21,7 @@ from courses.concept_map import (LANGUAGE_PATTERN, MAX_LANGUAGES, CourseName,
     load_concept_map)
 from db import db
 from problems.problem_config import (ENTRY_FIELDS, check_defaults, check_entry_fields,
-    entry_label)
+    check_languages, entry_label)
 from repos.professor_repo import ProfessorRepo
 from repos.student_repo import NAME_PATTERN
 
@@ -105,10 +105,11 @@ def check_course_defaults(contents: dict) -> list:
     """ Check the fields that the entries of a course of the catalog and of its sections set for
     the problems inside them (check_defaults() of problems/problem_config.py), the time unit and
     duration of the course, the dates of its materials, the weights of its problems and pages, and
-    the status of its problems (check_entry_fields()), and the media_url of all of them
-    (check_media_url()), removing the invalid ones from the entries. Return their warnings as
-    (path, code, parameters), where path has the positions of the entry in the contents of the
-    entries that have it, e.g. (0, 2) for the third entry of the first section of the course """
+    the status of its problems (check_entry_fields()), the languages of the course, its sections,
+    and its problems (check_languages()), and the media_url of all of them (check_media_url()),
+    removing the invalid ones from the entries. Return their warnings as (path, code, parameters),
+    where path has the positions of the entry in the contents of the entries that have it, e.g.
+    (0, 2) for the third entry of the first section of the course """
     warnings = []
     # Walked without recursion, so a deep catalog never runs out of stack. Each entry goes after the
     # one that contains it, with its media_url
@@ -127,6 +128,8 @@ def check_course_defaults(contents: dict) -> list:
             # The course goes before its materials, so its time_unit is already checked for them
             warnings += [(path, code, params) for code, params
                 in check_entry_fields(entry, material_type, contents.get('time_unit'))]
+        if material_type in ('course', 'section', 'problem'):
+            warnings += [(path, code, params) for code, params in check_languages(entry)]
         children = entry.get('contents')
         if isinstance(children, list):
             pending += [(path + (index,), child, media_url)

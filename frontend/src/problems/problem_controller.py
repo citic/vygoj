@@ -32,7 +32,8 @@ from repos.student_repo import (NAME_PATTERN, RUN_ACTION, SAVE_ACTION, StudentRe
     solution_folder)
 from limits import Limits
 from problems.problem_config import MAX_DESCRIPTION_LENGTH
-from problems.problem_loader import BLOCKING_WARNINGS, ProblemLoader
+from problems.problem_loader import (BLOCKING_WARNINGS, ProblemLoader, has_language_conflict,
+    is_kept_from_students)
 from problems.problem_version import problem_version
 from problems.submission import (backend_problem, backend_solution, described_solution,
     graded_problem, shared_languages)
@@ -113,6 +114,9 @@ class ProblemController:
             'chosen_section': chosen,
             'chosen_version': version,
             'problem': problem,
+            # Whether the students do not see it because its languages are not the ones of the
+            # course, so the page tells it as in a draft
+            'language_conflict': has_language_conflict(problem),
             'review': review,
             # Its dates, and whether the user only reads it
             **access.page_view(),
@@ -632,15 +636,16 @@ def fetch_problem_version(course_name: str, problem_name: str, attempt: Attempt 
 def load_problem(problem: vyg.Problem, section_code: str) -> vyg.Problem:
     """ Return the problem of a course with its files loaded for the users of the section of the
     given code, or abort with 503 if git fails, or with 404 if it is a draft that they do not see
-    (hides_drafts()), as if it did not exist. Every route of a problem loads it here, also the ones
-    of the review of a student, so none shows nor runs a draft """
+    (hides_drafts()), or a problem without languages of the course, which is kept from them as a
+    draft (is_kept_from_students()), as if it did not exist. Every route of a problem loads it
+    here, also the ones of the review of a student, so none shows nor runs a draft """
     try:
         loaded = ProblemLoader.load(problem)
     except GitError:
         app.logger.exception('could not load the problem %s of %s', problem.name,
             problem.get_course().name)
         flask.abort(503)
-    if loaded.is_draft() and hides_drafts(section_code):
+    if is_kept_from_students(loaded) and hides_drafts(section_code):
         flask.abort(404)
     return loaded
 

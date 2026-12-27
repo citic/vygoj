@@ -8,8 +8,8 @@ from flask_babel import get_locale
 from courses.course_section import CourseSection
 from courses.material_concepts import contents_concepts
 from courses.material_dates import CourseDates
-from courses.material_points import (concepts_of, drafts_of, earned_points, media_of, points_of,
-    total_points, weights_of)
+from courses.material_points import (concepts_of, drafts_of, earned_points,
+    language_conflicts_of, media_of, points_of, total_points, weights_of)
 from data_table import MAX_QUERY_LENGTH
 
 def contents_view(dates: CourseDates, section: CourseSection | None, grades: dict,
@@ -17,7 +17,8 @@ def contents_view(dates: CourseDates, section: CourseSection | None, grades: dic
     """ Return what the table takes from the it of its page: the version of the course of the dates,
     the section that shows it, or None, the grades of the user in its materials ({name: grade}), and
     whether the drafts are left out, as the students see it. If checked, the concepts that the map
-    of the course lacks are marked, for its professor """
+    of the course lacks are marked, and so are the problems whose languages are not the ones of the
+    course, for its professor """
     course = dates.course
     values = dates.values
     points, drafts = points_of(values), drafts_of(values)
@@ -31,6 +32,8 @@ def contents_view(dates: CourseDates, section: CourseSection | None, grades: dic
         # for a student, or mark them, for the professor and administrators
         'drafts': drafts,
         'hide_drafts': hide_drafts,
+        # The drafts whose mark tells that their languages are not the ones of the course
+        'language_conflicts': language_conflicts_of(values) if checked else frozenset(),
         # The search of the contents that the URL asks for (?q=), e.g. concept:loop from the
         # links of the concepts, which contents-table.js applies
         'query': flask.request.args.get('q', '')[:MAX_QUERY_LENGTH].strip(),

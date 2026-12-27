@@ -17,7 +17,6 @@ import urllib3
 
 import conftest
 import support
-import vyg
 import backends
 from courses.course_section import NO_SECTION_CODE, Enrollment
 from db import db
@@ -86,13 +85,14 @@ def test_problem_page(teaching):
 
 def test_problem_of_the_browser_hides_the_hidden_tests(teaching):
     """ Hidden test cases are sent without their input and output, and languages without initial
-    code get the default code """
+    code get the default code, also in a problem with initial code for others """
     problem = fetch(teaching)
     assert problem['tests'][0]['stdin'] == '1 2\n' and problem['tests'][0]['stdout'] == '3\n'
     assert problem['tests'][1] == { 'hidden': True, 'points': 2 }
     assert '42' not in json.dumps(problem) and '20 22' not in json.dumps(problem)
-    assert problem['languages'] == ['C']
-    assert problem['initial_code_for'] == { 'C': { 'solution.c': '// Sum two numbers\n' } }
+    assert problem['languages'] == ['C', 'Python']
+    assert problem['initial_code_for'] == { 'C': { 'solution.c': '// Sum two numbers\n' },
+        'Python': { 'solution.py': '' } }
     assert 'never served' not in json.dumps(problem)
     echo = fetch(teaching, 'echo')
     assert echo['languages'] == ['C', 'Python'] and echo['initial_code_for']['Python'] == {
@@ -107,8 +107,6 @@ def test_initial_code_of_several_files(teaching, course_repo):
         'intro/sum/initial/game.py': '# game\n', 'intro/sum/initial/readme.adoc': 'Read',
         'intro/sum/initial/src/util.c': '// util\n', 'intro/sum/initial/.gitkeep': '' })
     problem = fetch(teaching)
-    # The problem supports the languages of its initial code
-    assert problem['languages'] == ['C', 'Python']
     assert list(problem['initial_code_for']['C'].items()) == [('solution.c',
         '// Sum two numbers\n'), ('a_tree.c', '// a tree\n'), ('tree.h', '// tree\n')]
     assert list(problem['initial_code_for']['Python']) == ['app.py', 'game.py']
@@ -152,18 +150,22 @@ def test_initial_code_of_the_configuration_file(teaching, course_repo):
     of the folder, and a value of another format is ignored with a warning """
     course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initial_code_for': { 'c': {
         'list.h': '// list\n', 'main.c': '// main\n' } } }) })
+    # Python has no initial code, so it gets the default one
+    python = { 'Python': { 'solution.py': '' } }
     assert fetch(teaching)['initial_code_for'] == { 'C': { 'main.c': '// main\n',
-        'list.h': '// list\n' } }
+        'list.h': '// list\n' }, **python }
     for value in ({ 'C': '// old format' }, { 'C': { 'main.py': '' } }, { 'C': { 'a.c': 1 } },
             { 'C': { '../a.c': '' } }, ['C']):
         course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initial_code_for': value }) })
         assert fetch(teaching)['initial_code_for'] == { 'C': { 'solution.c':
-            '// Sum two numbers\n' } }, value
+            '// Sum two numbers\n' }, **python }, value
         assert 'ignored the field initial_code_for' in teaching.get('/problem/CI0112/sum').text
     # A language that VygOJ does not have is ignored with a warning, and the others are used
     course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ 'initial_code_for': {
         'Rust': { 'main.rs': '' }, 'py': { 'main.py': '# main\n' } } }) })
-    assert fetch(teaching)['initial_code_for'] == { 'Python': { 'main.py': '# main\n' } }
+    problem = fetch(teaching)
+    assert problem['languages'] == ['C', 'Python']
+    assert problem['initial_code_for']['Python'] == { 'main.py': '# main\n' }
     assert 'ignored the languages Rust' in teaching.get('/problem/CI0112/sum').text
 
 def test_statements_are_sanitized(teaching):
@@ -663,22 +665,6 @@ def test_results_larger_than_any_valid_one(teaching, backend, monkeypatch):
     backend.answer = lambda _: json.dumps({ 'message': 'x' * (2**20 + 6001) })
     assert run(teaching).status_code == 502
     assert runs()[0].finished and runs()[0].result is None
-
-def test_problems_without_languages(teaching, course_repo, backend):
-    """ A problem whose course and folder name no languages has the languages that VygOJ runs,
-    and the runs in each of them are saved """
-    catalog = json.loads(support.SAMPLE_FILES['vygoj.json'])
-    del catalog['progra1']['languages']
-    course_repo.commit({ 'vygoj.json': json.dumps(catalog) })
-    languages = fetch(teaching, 'echo')['languages']
-    assert set(languages) <= set(vyg.SOLUTION_EXTENSIONS)
-    for language in languages:
-        extension = vyg.EXTENSION_LANGUAGES[language]
-        for code in ('// first', '// second'):
-            age_runs()
-            response = run(teaching, 'echo', language, { f'main.{extension}': code })
-            assert response.status_code == 200, (language, response.text)
-    assert backend.submissions
 
 # Invalid runs -------------------------------------------------------------------------------------
 

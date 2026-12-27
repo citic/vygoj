@@ -39,10 +39,16 @@
           <summary><h2{{ macros.content_lang(it.problem.get_course()) }}>{{ title }}</h2></summary>
 {{- macros.material_dates(it.dates) }}
 {{- macros.other_section(it.other) }}
-{%- if it.problem.is_draft() %}
-          {#- Only the professor of the course and administrators see the page of a draft #}
+{%- if it.problem.is_draft() or it.language_conflict and not it.warnings %}
+          {#- Only the professor of the course and administrators see the page of a draft, or of a
+              problem whose languages are not the ones of the course, which the warnings below tell
+              the professor #}
           <ul class="message_log draft_notice">
+{%-   if it.problem.is_draft() %}
             <li data-category="info"><span class="icon" role="img" aria-label="{{ _('Information') }}" title="{{ _('Information') }}">info</span><p>{{ _('This problem is a draft: the students of the sections do not see it, nor can they run it, until its status is removed from its configuration.') }}</p></li>
+{%-   else %}
+            <li data-category="info"><span class="icon" role="img" aria-label="{{ _('Information') }}" title="{{ _('Information') }}">info</span><p>{{ _('The students of the sections do not see this problem') }}.</p></li>
+{%-   endif %}
           </ul>
 {%- endif %}
 {%- if it.warnings %}

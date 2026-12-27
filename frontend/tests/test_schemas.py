@@ -240,10 +240,11 @@ def test_integer_ranges(text):
 
 @pytest.mark.parametrize('field', ['authors', 'concepts', 'creation_date', 'languages'])
 def test_required_fields(field):
-    """ The authors, concepts, creation date, and languages of a problem are required """
+    """ The authors, concepts, and creation date of a problem are required, but not its languages:
+    without them, the problem does not restrict the ones of the course """
     problem = valid_problem()
     del problem[field]
-    assert not VALIDATOR.is_valid(problem)
+    assert VALIDATOR.is_valid(problem) == (field == 'languages')
 
 def test_fields_of_courses():
     """ Courses, sections, and the entries of problems in the catalog set the fields that problems

@@ -256,7 +256,7 @@ ENTRY_FIELDS = {
         'credits': ('credits', _credits) },
     'section': DATE_FIELDS,
     'problem': { **DATE_FIELDS, **{ field: PROBLEM_FIELDS[field]
-        for field in ('weight', 'status') } },
+        for field in ('weight', 'status', 'languages') } },
     'page': { **DATE_FIELDS, 'weight': PROBLEM_FIELDS['weight'] },
 }
 
@@ -336,6 +336,35 @@ def check_entry_fields(entry: dict, material_type: str, time_unit: str | None) -
                 'field': field, 'kind': kind}))
     return warnings
 
+def check_languages(entry: dict) -> list:
+    """ Check the languages of the entry of a course, section, or problem in the catalog, which
+    restrict the ones of its problems. Remove a value that is not a list of texts, which
+    check_entry_fields() did before in a problem. Return its warnings as (code, parameters), one at
+    most: the names that VygOJ does not have are ignored (vyg.Material), and a typo that enables
+    every language should not go unnoticed """
+    if 'languages' not in entry:
+        return []
+    kind, check = PROBLEM_FIELDS['languages']
+    try:
+        unknown = unknown_languages(check(entry['languages']))
+    except ValueError:
+        del entry['languages']
+        return [('invalid_default', {'material': entry_label(entry), 'field': 'languages',
+            'kind': kind})]
+    return [('unknown_entry_languages', {'material': entry_label(entry),
+        'languages': join_names(unknown)})] if unknown else []
+
+def unknown_languages(names: list) -> list:
+    """ Return the names that are not the ones of the languages of VygOJ, e.g. a typo """
+    return [name for name in names if name not in vyg.EXTENSION_LANGUAGES]
+
+def join_names(names: list) -> str:
+    """ Return the names of a file separated by commas, for a warning: up to MAX_INFO_ITEMS, and
+    MAX_INFO_TEXT_LENGTH characters of each one, so a file with thousands of them does not fill the
+    page of the professor """
+    shown = [name[:MAX_INFO_TEXT_LENGTH] for name in names[:MAX_INFO_ITEMS]]
+    return ', '.join(shown + ['...'] * (len(names) > MAX_INFO_ITEMS))
+
 def check_defaults(entry: dict) -> list:
     """ Check the fields that the entry of a course or section in the catalog sets for the
     problems inside it, as the configuration file of a problem checks its own: replace each one with
@@ -406,8 +435,8 @@ class ProblemConfig(ConfigFile):
         self.test_numbers = {}
         # Keys of test_settings that have a test case found by test_fields()
         self.used_keys = set()
-        # Languages that the problem supports, which the problem loader combines with the ones of
-        # the course, or empty if the file has none
+        # Languages to which the file restricts the problem, which the problem loader combines with
+        # the ones of the course, or empty if it does not restrict them
         self.languages = []
         # Names of the fields of test cases that VygOJ does not have, each one once, in the order of
         # the file: the keys of a dictionary, as a set does not keep the order
@@ -439,18 +468,16 @@ class ProblemConfig(ConfigFile):
 
     def warn_unknown_fields(self, code: str, names: list):
         """ Keep a warning of the code with the names of the fields that VygOJ does not have, if
-        any: one for all of them, up to MAX_INFO_ITEMS, so a file with thousands of them does not
-        fill the page of the professor """
+        any: one for all of them (join_names()) """
         if names:
-            shown = [name[:MAX_INFO_TEXT_LENGTH] for name in names[:MAX_INFO_ITEMS]]
-            self.warn(code, fields=', '.join(shown + ['...'] * (len(names) > MAX_INFO_ITEMS)))
+            self.warn(code, fields=join_names(names))
 
     def known_languages(self, names: list) -> list:
         """ Return the names that are languages of VygOJ, with a warning for the others, e.g. a
         typo, which would break the problem page """
-        unknown = [name for name in names if name not in vyg.EXTENSION_LANGUAGES]
+        unknown = unknown_languages(names)
         if unknown:
-            self.warn('unknown_languages', languages=', '.join(unknown))
+            self.warn('unknown_languages', languages=join_names(unknown))
         return [name for name in names if name in vyg.EXTENSION_LANGUAGES]
 
     def check(self, kind: tuple, value, **params):

@@ -31,12 +31,16 @@ class MaterialValue(typing.NamedTuple):
     points: int | float
     # What its grade weighs in the grade of the exercises, never negative
     weight: int | float
-    # Whether it is a problem that its authors have not finished, which students do not see
+    # Whether it is a problem that students do not see: its authors have not finished it, or its
+    # languages and the ones of the course have none in common (language_conflict)
     draft: bool = False
     # The codes of the concepts that it cites, once each, as its authors wrote them
     concepts: tuple = ()
     # What a page plays (page_media()): 'video', 'audio', or '' for the other ones and for problems
     media: str = ''
+    # Whether it is a draft because of its languages (has_language_conflict() of
+    # problems/problem_loader.py), which only the professor of the course is told
+    language_conflict: bool = False
 
 # Values of the materials of each loaded course, as {course: {material name: MaterialValue}}. A
 # course that the cache of courses drops loses its values too
@@ -80,14 +84,24 @@ def weights_of(values: dict) -> dict:
     return { name: value.weight for name, value in values.items() }
 
 def drafts_of(values: dict) -> set:
-    """ Return the names of the problems of the values ({name: MaterialValue}) that are drafts """
+    """ Return the names of the problems of the values ({name: MaterialValue}) that are drafts, also
+    the ones of language_conflicts_of(), which the students do not see either """
     return { name for name, value in values.items() if value.draft }
 
+def language_conflicts_of(values: dict) -> set:
+    """ Return the names of the problems of the values ({name: MaterialValue}) that are drafts
+    because their languages and the ones of the course have none in common """
+    return { name for name, value in values.items() if value.language_conflict }
+
+def problem_values(course: vyg.Course) -> dict:
+    """ Return the values of the problems of the course, as {name: MaterialValue}, in the order of
+    the course page. Its pages are not loaded, which would convert them """
+    return course_values(course, [material for _, material in list_materials(course.contents)
+        if isinstance(material, vyg.Problem)])
+
 def course_drafts(course: vyg.Course) -> set:
-    """ Return the names of the problems of the course that are drafts. Its pages are not loaded,
-    which would convert them """
-    return drafts_of(course_values(course, [material for _, material
-        in list_materials(course.contents) if isinstance(material, vyg.Problem)]))
+    """ Return the names of the problems of the course that are drafts """
+    return drafts_of(problem_values(course))
 
 def concepts_of(values: dict, hidden: set = frozenset()) -> dict:
     """ Return the codes of the concepts of the materials of the values ({name: MaterialValue}) as
@@ -114,14 +128,16 @@ def find_values(course: vyg.Course, materials: list) -> dict:
         else page_value(material) for material in materials }
 
 def material_value(points: int | float, weight: int | float | None,
-        draft: bool = False, concepts: list = ()) -> MaterialValue:
+        draft: bool = False, concepts: list = (),
+        language_conflict: bool = False) -> MaterialValue:
     """ Return the value of a material with the given points (normal_points()), weight, and codes
     of concepts: without weight (None), it weighs its points, and without points, e.g. a problem
     without test cases or a page without questions, it has nothing to grade, so it weighs nothing.
-    Neither does a draft, whose points do not count until its authors finish it """
+    Neither does a draft, whose points do not count until its authors finish it, nor a problem
+    without languages of the course, which is a draft too """
     concepts = tuple(concepts)
-    if draft:
-        return MaterialValue(0, 0, True, concepts)
+    if draft or language_conflict:
+        return MaterialValue(0, 0, True, concepts, language_conflict=language_conflict)
     points = normal_points(points)
     if points <= 0:
         return MaterialValue(points, 0, concepts=concepts)

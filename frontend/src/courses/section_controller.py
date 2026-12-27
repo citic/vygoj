@@ -28,10 +28,9 @@ from courses.rubric import (Rubric, Scale, item_name_taken, remove_unused_items,
     sections_using_items)
 from courses.rubric_form import rubric_key, scale_key
 from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
-from courses.course_contents import list_materials
 from courses.course_controller import CourseController
 from courses.material_dates import CourseDates, date_changes
-from courses.material_points import course_drafts
+from courses.material_points import drafts_of, language_conflicts_of, problem_values
 from courses.period_changes import PeriodChanges, period_changes
 from courses.repo_course import MAX_REPORTED_NAMES, RepoCourse
 from courses.section_assistant import SectionAssistant
@@ -125,6 +124,10 @@ def taken_name_error(name: str, ref: str) -> str | None:
     elif name_taken(name, int(ref[1:]) if ref[:1] == 's' and ref[1:].isdigit() else None):
         return gettext('Another assessment scheme has this name.')
     return None
+
+def reported_names(names: list) -> str:
+    """ Return the names of the problems for a message, up to MAX_REPORTED_NAMES """
+    return ', '.join(names[:MAX_REPORTED_NAMES]) + ', …' * (len(names) > MAX_REPORTED_NAMES)
 
 def padded_numbers(numbers: list) -> str:
     """ Return the numbers of sections with 3 digits, separated by spaces, e.g. 003 005 """
@@ -607,23 +610,29 @@ class SectionController:
 
     @staticmethod
     def tell_drafts(repo_course: RepoCourse):
-        """ Tell the professor the problems of the last version of the course that are drafts, up
-        to MAX_REPORTED_NAMES, after a section takes that version: its students do not see them """
+        """ Tell the professor the problems of the last version of the course that are drafts, and
+        the ones whose languages are not the ones of the course, up to MAX_REPORTED_NAMES of each,
+        after a section takes that version: its students do not see them """
         course = CourseController.load_course(repo_course)
         if course is None:
             return
-        drafts = course_drafts(course)
+        values = problem_values(course)
+        conflicts = language_conflicts_of(values)
+        drafts = drafts_of(values) - conflicts
         # In the order of the course page
-        names = [material.name for _, material in list_materials(course.contents)
-            if material.name in drafts]
+        names = [name for name in values if name in drafts]
         if names:
-            shown = ', '.join(names[:MAX_REPORTED_NAMES])
-            if len(names) > MAX_REPORTED_NAMES:
-                shown += ', …'
             flask.flash(ngettext('This version of %(name)s has a problem that is a draft, which the'
                 ' students do not see: %(problems)s.', 'This version of %(name)s has %(num)s'
                 ' problems that are drafts, which the students do not see: %(problems)s.',
-                len(names), name=repo_course.name, problems=shown), 'warning')
+                len(names), name=repo_course.name, problems=reported_names(names)), 'warning')
+        names = [name for name in values if name in conflicts]
+        if names:
+            flask.flash(ngettext('This version of %(name)s has a problem without languages in'
+                ' common with the course, which the students do not see: %(problems)s.', 'This'
+                ' version of %(name)s has %(num)s problems without languages in common with the'
+                ' course, which the students do not see: %(problems)s.',
+                len(names), name=repo_course.name, problems=reported_names(names)), 'warning')
 
     @staticmethod
     def back_url(section: CourseSection, to_page: bool) -> str:

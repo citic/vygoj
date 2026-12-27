@@ -5,7 +5,7 @@
   "description": "Configuration file of the folder of a programming problem in a course repo: vygoj.json, vygoj.yaml, info.json, or info.yaml. The judge uses its fields, and ignores the metadata, which other tools use. See tools/schemas/readme.adoc.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["authors", "concepts", "creation_date", "languages"],
+  "required": ["authors", "concepts", "creation_date"],
   "properties": {
     "title": {
       "description": "Title of the problem, shown instead of the heading of its statement.",
@@ -16,7 +16,7 @@
       "type": "string"
     },
     "languages": {
-      "description": "Languages that the problem supports, by extension or name. The judge combines them with the ones of the course. citic/vygoj#210 will make them the languages in which the problem was tested.",
+      "description": "Languages to which the problem is restricted, by extension or name, e.g. when its test cases depend on them. Left out, the problem takes the ones of the course, or every language of VygOJ. If the course restricts them too, the problem gets the ones in common, and students do not see it without any.",
       "type": "array",
       "items": { "$ref": "#/$defs/language" }
     },

@@ -278,9 +278,9 @@ def test_runs_that_the_last_version_judges_in_another_way(client, professor, sec
 def test_runs_in_some_languages(client, professor, course_repo):
     """ A problem that the last version judges the same only in some languages changes the grade of
     the professor in them """
-    course_repo.commit({ 'intro/sum/initial/app.py': '# app\n' })
     section_id = support.add_section(app)
-    course_repo.commit({}, ('intro/sum/initial/app.py',))
+    config = json.loads(support.SAMPLE_FILES['intro/sum/vygoj.json'])
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps({ **config, 'languages': ['c'] }) })
     client.login(professor)
     text, _ = notice(client, f'{PROBLEM_URL}?section={section_id}')
     assert text == (f'{SEES} {EARLIER} Your runs here change your grade only in these languages, '

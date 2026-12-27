@@ -109,7 +109,8 @@
     by their weights in the progress: the ones that the course gives, which a column shows only in
     a course with some (show_weights), or else their
     points. The rows of drafts have no points nor progress, and a mark for the professor and
-    administrators; students do not get them, but the other rows keep their numbers. The materials
+    administrators, which tells the professor the ones that are drafts because their languages are
+    not the ones of the course (language_conflicts); students do not get them, but the other rows keep their numbers. The materials
     that students may not open now, by their dates, have no link for them, but their professor
     opens their review. The
     progress cell of each problem and page has its name, where Return to the course scrolls #}
@@ -139,7 +140,9 @@
       {%- elif item.type in ['problem', 'page'] -%}
 {{- material_icon(item, label, unopened=false) -}}
                 <a href="{{ it.review.url(item) if it.review else with_section(item.build_url(), it.chosen_section) }}">{{ label }}</a>
-        {%- if draft %}
+        {%- if item.name in it.language_conflicts %}
+                <small class="draft" title="{{ _('The students of the sections do not see this problem, because its languages and the ones of the course have none in common') }}">{{ _('No common language') }}</small>
+        {%- elif draft %}
                 <small class="draft" title="{{ _('The students of the sections do not see this problem') }}">{{ _('Draft') }}</small>
         {%- endif -%}
       {%- else -%}

@@ -148,8 +148,11 @@ WARNING_TEXTS = {
     'nested_items': lazy_gettext('The question %(question)s was left out: an item of its '
         'matrix has a list inside it: start all of its items with the same mark, e.g. -, ., or '
         '1., 2., 3., since AsciiDoc nests the items of another mark in the item before them'),
-    'no_common_language': lazy_gettext('%(file)s: none of the languages of the problem is a '
-        'language of the course, so it has the ones of the course: %(languages)s'),
+    'no_common_language': lazy_gettext('%(file)s: the students do not see this problem, because '
+        'its languages (%(languages)s) and the ones of the course (%(course_languages)s) have none '
+        'in common. If its test cases work in a language of the course, add it to the file of the '
+        'problem, or else set languages in the entry of the problem in the configuration file of '
+        'the course'),
     'no_items': lazy_gettext('The question %(question)s was left out: it has nothing to '
         'answer, e.g. a list of options that start with ( ) or (x), or a field such as '
         'number:[8] or text:[rewind]'),
@@ -254,6 +257,8 @@ WARNING_TEXTS = {
         'the course: add it to the map, or fix its code'),
     'unknown_concept_map_field': lazy_gettext('The concept map: ignored the field %(field)s '
         'of %(place)s, which it does not have: check its spelling and its indentation'),
+    'unknown_entry_languages': lazy_gettext('The configuration file of the course: ignored the '
+        'languages %(languages)s of %(material)s, which VygOJ does not have'),
     'unknown_field_attribute': lazy_gettext('The question %(question)s: ignored '
         '%(name)s=%(value)s of a field: write the texts that have commas or = between quotes, '
         'e.g. text:["x=1"]'),

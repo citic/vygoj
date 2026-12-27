@@ -39,7 +39,7 @@
       "uniqueItems": true
     },
     "languages": {
-      "description": "Languages of the problems inside, by extension or name: a problem gets the ones that it supports, or else these ones. Materials without languages take the ones of the material that contains them.",
+      "description": "Languages to which the course or section restricts the problems inside, by extension or name: a problem that restricts its languages too gets the ones in common. Materials without languages take the ones of the material that contains them, and all of them without any, every language of VygOJ.",
       "type": "array",
       "items": { "$ref": "problem.schema.json#/$defs/language" }
     },
@@ -223,7 +223,7 @@
         },
         "description": { "description": "Description of the section.", "type": "string" },
         "languages": {
-          "description": "Languages of the problems inside, by extension or name: a problem gets the ones that it supports, or else these ones. Materials without languages take the ones of the material that contains them.",
+          "description": "Languages to which the course or section restricts the problems inside, by extension or name: a problem that restricts its languages too gets the ones in common. Materials without languages take the ones of the material that contains them, and all of them without any, every language of VygOJ.",
           "type": "array",
           "items": { "$ref": "problem.schema.json#/$defs/language" }
         },
@@ -267,7 +267,7 @@
           "type": "string"
         },
         "languages": {
-          "description": "Languages of the problem, by extension or name, instead of the ones of its sections and course: the problem gets the ones that it supports too, or else these ones.",
+          "description": "Languages of the problem, by extension or name, instead of the ones of its sections and course: if its configuration file restricts them too, the problem gets the ones in common.",
           "type": "array",
           "items": { "$ref": "problem.schema.json#/$defs/language" }
         },

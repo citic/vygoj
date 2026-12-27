@@ -35,6 +35,10 @@ BLOCKING_WARNINGS = ('invalid_name', 'too_many_tests', 'tests_too_big', 'long_ar
     'initial_code_too_big', 'long_initial_code', 'too_many_initial_files',
     'too_many_initial_entries')
 
+# Warning about a problem whose configuration file and course restrict it to languages that have
+# none in common, which keeps it from the students (is_kept_from_students())
+LANGUAGE_CONFLICT = 'no_common_language'
+
 # Folder of a problem with its initial code: the files that start the solutions of each language
 INITIAL_FOLDER = 'initial'
 # Folder of a problem with the files of its test cases: input<number>.txt, output<number>.txt, and
@@ -96,6 +100,17 @@ def main_file(problem: vyg.Problem, language: str, files: dict) -> str:
         'main': default_name})
     return candidates[0]
 
+def has_language_conflict(problem: vyg.Problem) -> bool:
+    """ True if the languages of the loaded problem and the ones of its course have none in common
+    (ProblemLoader.choose_languages()) """
+    return any(code == LANGUAGE_CONFLICT for code, _ in problem.get_warnings())
+
+def is_kept_from_students(problem: vyg.Problem) -> bool:
+    """ True if the students of the sections do not see the loaded problem: it is a draft, or its
+    languages are not the ones of the course, so it is as a draft until its professor fixes them.
+    Ask it instead of vyg.Problem.is_draft() whether they see it """
+    return problem.is_draft() or has_language_conflict(problem)
+
 class ProblemLoader:
     """ Fills a vyg.Problem with the files of its folder in the version of its course: the
     configuration file (config_file.py), the statement in HTML, Asciidoc, or Markdown, the initial
@@ -121,13 +136,14 @@ class ProblemLoader:
         folder = None
         if path is not None:
             folder = MaterialFolder(problem, course_tree(problem.get_course()), path)
-            # The languages that the course sets, or that it inherits from its sections
-            course_languages = list(problem.languages)
             config = ProblemLoader.load_config(problem, folder)
             ProblemLoader.load_problem_statement(problem, folder)
             ProblemLoader.load_initial_code(problem, folder)
             ProblemLoader.load_test_cases(problem, folder, config)
-            ProblemLoader.choose_languages(problem, course_languages, config)
+            ProblemLoader.choose_languages(problem, config)
+            # The keys of initial_code_for are written by hand too, so the professor is told the
+            # ones that are not languages of VygOJ. The others do not restrict the languages
+            config.known_languages(list(problem.initial_code_for))
             ProblemLoader.choose_solution_tests(problem, config, bool(problem.tests))
             for code, params in config.warnings:
                 problem.add_warning(code, params)
@@ -271,7 +287,7 @@ class ProblemLoader:
         default_code = ProblemLoader.default_code()
         ordered = {}
         for language, files in problem.initial_code_for.items():
-            # The languages that VygOJ does not have were warned by choose_languages()
+            # The languages that VygOJ does not have were warned by load_folder()
             if language not in vyg.EXTENSION_LANGUAGES:
                 continue
             main = main_file(problem, language, files)
@@ -287,22 +303,22 @@ class ProblemLoader:
         problem.initial_code_for = ordered
 
     @staticmethod
-    def choose_languages(problem: vyg.Problem, course_languages: list, config: ProblemConfig):
-        """ Set the languages of the problem: the ones of the course that the problem supports
-        too, or else the ones of the course, with a warning if the problem set others. The problem
-        supports the languages of its configuration file, or else the ones of its initial code.
-        Without languages in the course nor in the problem, every language of VygOJ is enabled """
-        # The keys of initial_code_for are written by hand too, so only languages of VygOJ count,
-        # with a warning for the others
-        problem_languages = (config.languages
-            or config.known_languages(list(problem.initial_code_for)))
+    def choose_languages(problem: vyg.Problem, config: ProblemConfig):
+        """ Set the languages of the problem: every language of VygOJ, but the ones that its
+        course (the problem has the languages of its entry in the catalog, which it may inherit
+        from its sections and course) or its configuration file leave out, each of which restricts
+        them only if it has some. If both have some and none in common, it has the ones of its
+        file, so its professor may run it, and a warning that keeps it from the students
+        (is_kept_from_students()): its test cases may fail in the languages of the course """
+        course_languages = problem.languages
         if not course_languages:
-            problem.languages = problem_languages or list(vyg.LANGUAGE_EXTENSIONS.values())
-            return
-        common = [language for language in course_languages if language in problem_languages]
-        problem.languages = common or course_languages
-        if config.languages and not common:
-            config.warn('no_common_language', languages=', '.join(course_languages))
+            problem.languages = config.languages or list(vyg.LANGUAGE_EXTENSIONS.values())
+        elif config.languages:
+            common = [language for language in course_languages if language in config.languages]
+            problem.languages = common or config.languages
+            if not common:
+                config.warn(LANGUAGE_CONFLICT, languages=', '.join(config.languages),
+                    course_languages=', '.join(course_languages))
 
     @staticmethod
     @functools.cache
@@ -337,8 +353,9 @@ class ProblemLoader:
     def summary(problem: vyg.Problem, tree: GitTree = None) -> tuple:
         """ Return the points of the problem of a course, the sum of the points of its test cases,
         its weight, or None if neither its configuration file nor its entry in the catalog has
-        one, whether it is a draft, and the codes of its concepts, the ones of its entry and of
-        its configuration file, as load() loads them, without loading it: only its
+        one, whether it is a draft, the codes of its concepts, the ones of its entry and of
+        its configuration file, and whether its languages and the ones of its course have none in
+        common (has_language_conflict()), as load() loads them, without loading it: only its
         configuration file is read, and the names and sizes of the files of its tests folder, from
         the given files of the version of its course (points_tree()), or else from new ones. The
         problem is not changed. Raise GitError if git fails, or ValueError if its course has no
@@ -346,7 +363,7 @@ class ProblemLoader:
         loaded = MaterialCache.get(problem)
         if loaded:
             return (loaded.calculate_total_points(), loaded.weight, loaded.is_draft(),
-                loaded.concepts)
+                loaded.concepts, has_language_conflict(loaded))
         # The copy gets the fields of the configuration file and the warnings, as load() does
         parent = problem.get_parent()
         copied = copy.deepcopy(problem, {id(parent): parent})
@@ -354,15 +371,18 @@ class ProblemLoader:
         copied.concepts = []
         path = material_path(copied)
         if path is None:
-            return 0, None, copied.is_draft(), catalog_concepts
+            return 0, None, copied.is_draft(), catalog_concepts, False
         folder = MaterialFolder(copied, tree or course_tree(copied.get_course()), path)
         config = ProblemLoader.load_config(copied, folder)
         tests = [] if copied.tests else ProblemLoader.choose_test_files(copied, folder, config)
         ProblemLoader.choose_solution_tests(copied, config, bool(copied.tests or tests))
+        ProblemLoader.choose_languages(copied, config)
+        for code, params in config.warnings:
+            copied.add_warning(code, params)
         points = copied.calculate_total_points() + sum(settings.get('points', DEFAULT_TEST_POINTS)
             for settings, _ in tests)
         return (points, copied.weight, copied.is_draft(),
-            unique_concepts(catalog_concepts, copied.concepts))
+            unique_concepts(catalog_concepts, copied.concepts), has_language_conflict(copied))
 
     @staticmethod
     def choose_solution_tests(problem: vyg.Problem, config: ProblemConfig, has_tests: bool):

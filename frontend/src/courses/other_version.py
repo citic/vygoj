@@ -14,6 +14,7 @@ from courses.material_dates import ShownTime
 from courses.repo_course import RepoCourse
 from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
+from problems.problem_loader import is_kept_from_students
 from repos.git_repo import GitError
 from users import User
 
@@ -114,4 +115,4 @@ def find_version(material: vyg.Material, section: CourseSection, load) -> vyg.Ma
     if not found or not isinstance(found, type(material)):
         return None
     loaded = load(found)
-    return None if isinstance(loaded, vyg.Problem) and loaded.is_draft() else loaded
+    return None if isinstance(loaded, vyg.Problem) and is_kept_from_students(loaded) else loaded
