@@ -107,7 +107,7 @@ DEF_MAX_RUN_DURATION = {
 # Seconds of a whole submission: compiling and running all its test cases one after the other
 # (max_total_duration), the ones of the problem and then the ones of the student. Test cases that do
 # not fit are not run. Students wait for the answer up to the max_total_duration of the problem plus
-# 55 seconds at most, and 15 more for each other backend in BACKENDS, and a slot of a backend is
+# 55 seconds at most, and 5 more for each other backend in BACKENDS, and a slot of a backend is
 # busy meanwhile. DEF_MAX_TOTAL_DURATION must be greater than 0
 ABS_MIN_TOTAL_DURATION = 0
 ABS_MAX_TOTAL_DURATION = 60

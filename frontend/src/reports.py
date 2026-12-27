@@ -23,7 +23,7 @@ from flask_babel import force_locale, gettext, lazy_gettext
 
 import vyg
 from activity_log import event_log, log_event
-from backends import Backends
+from backends import Backends, status_text
 from limits import Limits
 from repos.disk_space import DiskReport
 from server_marker import ServerMarker
@@ -48,9 +48,8 @@ BACKEND_LIMITS = {
 REPORTS_FOLDER = 'reports'
 START_REPORT = 'start.json'
 MAX_REPORT_BYTES = 2**20
-# Characters of the version and the commit of a backend that are kept: its status is untrusted. And
-# the ones of the cells of the last event of the activity log, which a failure may have cut
-MAX_VERSION_LENGTH = 64
+# Characters of the cells of the last event of the activity log that are kept: a failure may have
+# cut them
 MAX_CELL_LENGTH = 64
 # Cells of the last event of the activity log in the report of an abnormal stop, which the
 # administrators look for in the log, and the value of the ones that are not known
@@ -177,13 +176,9 @@ class StartCheck:
     def check(uri: str) -> dict:
         """ Return the check of the backend at the URI: its version and commit, and its reports """
         status = Backends.ask_status(uri)
-        backend = {'uri': uri, 'online': status is not None, 'version': '', 'commit': '',
+        return {'uri': uri, 'online': status is not None,
+            'version': status_text(status, 'version'), 'commit': status_text(status, 'commit'),
             'limits': StartCheck.reported_limits(status), 'reports': StartCheck.compare(status)}
-        for field in ('version', 'commit'):
-            value = status.get(field) if status else None
-            if isinstance(value, str):
-                backend[field] = value[:MAX_VERSION_LENGTH]
-        return backend
 
     @staticmethod
     def reported_limits(status: dict | None) -> dict:

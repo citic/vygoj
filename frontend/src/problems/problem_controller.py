@@ -13,6 +13,8 @@ from werkzeug.exceptions import HTTPException
 
 import vyg
 from activity_log import append_code, log_event, log_run, role_letters
+from backend_sampler import BackendSampler
+from backend_samples import BackendSample
 from backends import Backends, read_bounded
 from browser_storage import draft_key
 from content.document import CONTENT_SCRIPTS
@@ -337,7 +339,7 @@ class ProblemController:
             log_run('run_repeated', run_data, repeated, arrived, **log_cells)
             return ProblemController.json_response(repeated)
         try:
-            run.start(Backends.capacity())
+            run.start(BackendSample.capacity())
         except RunRejected as rejection:
             # The log keeps the reasons in English, whatever the language of the user
             with force_locale('en'):
@@ -520,8 +522,8 @@ class ProblemController:
     def run_solution(submission: dict, context: dict) -> str:
         """ Compile the solution of the submission, {problem, solution} as backend_problem() and
         backend_solution() return them, and run it against all test cases of the problem, followed
-        by the ones of the solution, in the first backend of Backends.run_order() that is reached
-        and has a free slot. The context goes to the log of the backend (see run_context()).
+        by the ones of the solution, in the first backend of BackendSample.run_order() that is
+        reached and has a free slot. The context goes to the log of the backend (see run_context()).
         Return the ExecutionResult in JSON, as the backend answered it. Raise BackendRejected if
         the backend did not accept the run, JudgeBusy if every backend that was reached had all
         its slots taken, and RequestException if it failed or no backend was reached """
@@ -532,7 +534,7 @@ class ProblemController:
         timeout = Limits.backend_timeout(submission['problem'])
         busy = False
         unreached = None
-        for backend in Backends.run_order():
+        for backend in BackendSample.run_order():
             try:
                 response = Backends.post_run(backend, body, timeout)
             except requests.exceptions.RequestException as error:
@@ -542,11 +544,10 @@ class ProblemController:
                     raise
                 # The error has the internal address of the backend: logged, not shown
                 app.logger.warning('a run could not reach a backend: %s', error)
-                Backends.mark_down(backend)
+                BackendSampler.report_down(backend)
                 unreached = error
                 continue
             with response:
-                Backends.mark_up(backend)
                 if response.status_code == 503:
                     # Every slot of the backend is taken, at once: another one may have one free
                     busy = True

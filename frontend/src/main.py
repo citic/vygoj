@@ -14,7 +14,8 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import vyg
 from admin import UserAdminController
 from avatars import avatar_url
-from backends import Backends
+from backend_sampler import BackendSampler
+from backend_samples import BackendSample
 from browser_storage import storage_owner
 from content.media_urls import check_config as check_media_config, csp_sources
 from courses.assistant_controller import AssistantController
@@ -298,6 +299,12 @@ add_listener(count_event)
 def check_session():
     """ Log out users that an administrator suspended or deleted after they logged in """
     refresh_session()
+
+@app.before_request
+def start_sampler():
+    """ Take the samples of the backends from the first request of this process. manage.py and its
+    jobs import this module too, and they must not take them """
+    BackendSampler.start(app)
 
 def log_course_visit(course: str, material: str, kind: str):
     """ Log the visit to a page of a course: the course itself, or a problem or page of it (the
@@ -764,12 +771,10 @@ def get_reports():
 
 @app.route('/status', methods=['GET'])
 def get_status():
-    """ Client JS asked for backend status, propagate it """
-    # TODO(jhc): summarize status of all available backends
-    status = Backends.ask_status(app.config['BACKENDS'][0])
-    if status is None:
-        return flask.jsonify({ 'status': 'offline', 'error': 'backend not available' }), 504
-    return status
+    """ Client JS asked for the status of the judge: the summary of its backends, without their
+    addresses nor their limits, since visitors without session get it too """
+    summary = BackendSample.summary()
+    return summary, 200 if summary['status'] == 'online' else 504
 
 @app.route('/translations/<language>.json')
 def get_translations(language):

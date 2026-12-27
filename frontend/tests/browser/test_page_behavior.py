@@ -20,6 +20,7 @@ from test_page_questions import FIELDS, QUIZ, commit_page
 from test_problem_defaults import weighted_catalog
 from browser.helpers import backgrounds, log_in, wait_for
 from browser.test_section_progress import taught_section
+from backend_samples import BackendSample
 from courses.course_section import CourseSection
 from courses.repo_course import parse_courses
 from courses.section_calendar import SectionCalendar
@@ -48,6 +49,31 @@ def test_login_and_logout(page: Page, student):
     page.wait_for_url('**/')
     page.goto('/user')
     expect(page.locator('#login_button')).to_be_visible()
+
+def test_status_of_the_judge(page: Page, student, backend, monkeypatch):
+    """ The icon of the connection opens the versions of the processes. The row of the backends has
+    their version and their runs together, and while one of them answers the judge is online """
+    uris = ['http://backend1.invalid:9090', 'http://backend2.invalid:9090']
+    monkeypatch.setitem(app.config, 'BACKENDS', uris)
+    backend.busy = { uris[1] }
+    log_in(page, student)
+    row = page.locator('#backend_version')
+    page.locator('#backend_status button').click()
+    expect(row.locator('.version')).to_have_text('test')
+    expect(row.locator('.state')).to_have_text('8 of 16 running')
+    backend.down = { uris[0] }
+    with app.app_context():
+        BackendSample.take(0)
+    page.reload()
+    expect(page.locator('#backend_online')).to_be_visible()
+    page.locator('#backend_status button').click()
+    expect(row.locator('.state')).to_have_text('8 of 8 running')
+    page.route('**/status', lambda route: route.fulfill(json={ 'status': 'online', 'version': '',
+        'commit': '', 'version_count': 2, 'jobs': 0, 'slots': 16 }))
+    page.reload()
+    page.locator('#backend_status button').click()
+    expect(row.locator('.version')).to_have_text('2 versions')
+    expect(row.locator('.state')).to_be_empty()
 
 def test_ending_another_session(page: Page, browser, browser_context_args, student):
     """ The preferences list the sessions of the user, with their times in the time of the

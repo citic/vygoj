@@ -95,7 +95,7 @@ The settings `*_RUN_DURATION`, `*_TOTAL_DURATION`, and `*_OUTPUT_SIZE` limit the
 
 The backends have the upper ends of these ranges in their `config.py` (`MAX_RUN_DURATION`, `MAX_TOTAL_DURATION`, and `MAX_SHOWN_OUTPUT_SIZE`, see the link:../backend/readme.adoc#limits[backend]), and lower the values above them, so raise them in the backends too (<<reports>>).
 
-A run takes up to the `max_total_duration` of its problem: the test cases of the student run after the ones of the problem, in the time that remains. Students wait for its answer up to that time plus 55 seconds, and 15 more for each other backend in `BACKENDS`, and the backend judges no other run in its place meanwhile.
+A run takes up to the `max_total_duration` of its problem: the test cases of the student run after the ones of the problem, in the time that remains. Students wait for its answer up to that time plus 55 seconds, and 5 more for each other backend in `BACKENDS`, and the backend judges no other run in its place meanwhile.
 
 [[run_limits]]
 Other settings limit the runs of each user, so a user or a robot cannot take the backends from the others (see <<user_limits>>):
@@ -194,7 +194,7 @@ make stop                             # a server started with make server
 
 While the frontend is stopped, the site is not available. Users stay logged in after it starts again.
 
-A stop or a restart waits for the runs in progress to end, so the students get their results, up to the time that the frontend writes in its log when it starts (115 seconds with one backend and the default limits, and 15 more for each other backend), and then logs the `stop` event in the activity log. The service waits up to 300 seconds (`TimeoutStopSec` of `vygoj-frontend.service`): with many backends or a larger `ABS_MAX_TOTAL_DURATION`, raise it above the time of the log. A frontend that stops otherwise, e.g. killed or out of memory, loses the runs in progress, and the Reports page tells it after the next start (<<reports>>).
+A stop or a restart waits for the runs in progress to end, so the students get their results, up to the time that the frontend writes in its log when it starts (115 seconds with one backend and the default limits, and 5 more for each other backend), and then logs the `stop` event in the activity log. The service waits up to 300 seconds (`TimeoutStopSec` of `vygoj-frontend.service`): with many backends or a larger `ABS_MAX_TOTAL_DURATION`, raise it above the time of the log. A frontend that stops otherwise, e.g. killed or out of memory, loses the runs in progress, and the Reports page tells it after the next start (<<reports>>).
 
 
 [[updating]]

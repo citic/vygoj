@@ -37,15 +37,19 @@ export function formatBytes(bytes) {
   return unit === 0 ? `${value} ${units[0]}` : `${value.toFixed(1)} ${units[unit]}`;
 }
 
+// The status of the judge, the summary of all its backends (summary() of backend_samples.py)
 class BackendStatus {
   constructor() {
-    // The status of the backend: 'online', 'offline', 'maintenance'
+    // 'online' if at least one backend answers, or 'offline'
     this.status = 'offline';
-    // The version of the backend software, e.g. '0.1.0', and its commit, e.g. 'ce271b1 2026-11-23'
+    // The version of the backends, e.g. '0.1.0', and its commit, e.g. 'ce271b1 2026-11-23', if all
+    // of them have the same ones, and how many different ones they have
     this.version = '';
     this.commit = '';
-    // The number of submissions running in the backend in the last update
+    this.version_count = 0;
+    // The submissions that the backends run, and how many they may run at the same time
     this.jobs = 0;
+    this.slots = 0;
     // workers?: Queue[];
   }
 }
@@ -289,8 +293,8 @@ class Site {
   }
 
   // The versions table of the footer has the rows of the frontend, written by the server, of the
-  // backend, from its last status, and of the language server of the user, if any, which is asked
-  // for its status each time that the table opens
+  // backends, from their last status, and of the language server of the user, if any, which is
+  // asked for its status each time that the table opens
   setupVersions() {
     const versions = document.getElementById('versions');
     versions.addEventListener('toggle', (event) => {
@@ -300,11 +304,14 @@ class Site {
     });
   }
 
-  // Show the version of the backend of the last status, and the submissions running in it
+  // Show the version of the backends of the last status, or how many versions they have, and the
+  // submissions running in them
   showBackendVersion() {
-    const { jobs } = this.backendStatus;
-    const state = Number.isInteger(jobs) && jobs > 0 ? _('%(jobs)s running', { jobs }) : '';
-    showVersion(document.getElementById('backend_version'), this.backendStatus, state);
+    const { jobs, slots, version_count: count } = this.backendStatus;
+    const version = count > 1 ? _('%(count)s versions', { count }) : this.backendStatus.version;
+    const state = jobs > 0 ? _('%(jobs)s of %(slots)s running', { jobs, slots }) : '';
+    const row = document.getElementById('backend_version');
+    showVersion(row, { ...this.backendStatus, version }, state);
   }
 
   // eslint-disable-next-line class-methods-use-this

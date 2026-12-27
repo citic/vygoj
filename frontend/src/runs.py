@@ -124,7 +124,7 @@ class Run(db.Model):
     def start(self, capacity: int):
         """ Store this new run of a user in a problem of a course, in their section, from now, or
         raise RunRejected if a limit does not allow it now. capacity: the runs that the backends
-        judge at the same time (Backends.capacity()) """
+        judge at the same time (BackendSample.capacity()) """
         # Lock the row of the user until the commit, so two requests of the same user sent at the
         # same time (e.g. by a robot) are checked one after the other, and both cannot pass
         db.session.execute(db.select(User.id).filter_by(id=self.user_id).with_for_update())

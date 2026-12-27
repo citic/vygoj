@@ -17,7 +17,7 @@ import urllib3
 
 import conftest
 import support
-import backends
+from backend_samples import BackendSample
 from courses.course_section import NO_SECTION_CODE, Enrollment
 from db import db
 from content.material_cache import MaterialCache
@@ -488,6 +488,11 @@ def add_runs(user_id: int, *times: tuple):
             for ago, took in times)
         db.session.commit()
 
+def take_sample():
+    """ Take a sample of the backends now, as the thread of the server does """
+    with app.app_context():
+        assert BackendSample.take(0)
+
 def test_busy_judge(teaching, student, backend, monkeypatch, log_events):
     """ A run that finds every slot of the backends taken (the capacity that they tell in their
     status) waits, and it is logged in English. Stale runs do not count, and without the status of
@@ -500,8 +505,8 @@ def test_busy_judge(teaching, student, backend, monkeypatch, log_events):
         'solutions of other users. Try again in 5 seconds.')
     assert not backend.submissions
     with monkeypatch.context() as patch:
-        patch.setattr(backends, '_known_slots', {})
         patch.setattr(backend, 'slots', 'many')
+        take_sample()
         assert run(teaching).status_code == 200
     age_runs(200)
     response = run(teaching, files={ 'solution.c': 'int main() { return 1; }' })
@@ -546,9 +551,9 @@ def test_busy_backends(teaching, backend, monkeypatch, log_events):
     assert runs()[-1].finished and len(backend.submissions) == 1
 
 def test_backends_down(teaching, backend, monkeypatch, log_events):
-    """ A run that cannot reach a backend goes to another one, and for a minute the worker tries
-    that backend last. A run that reached no backend fails, and one that found the others busy
-    waits. A backend that answers a run is asked for its status again (#196) """
+    """ A run that cannot reach a backend goes to another one, and the next runs try that backend
+    last until a sample finds it up. A run that reached no backend fails, and one that found the
+    others busy waits (#196) """
     uris = ['http://backend1.invalid:9090', 'http://backend2.invalid:9090']
     monkeypatch.setitem(app.config, 'BACKENDS', uris)
     backend.down = { uris[0] }
@@ -568,11 +573,14 @@ def test_backends_down(teaching, backend, monkeypatch, log_events):
     response = run(teaching, files=other_code)
     assert response.status_code == 502 and '.invalid' not in response.text
     assert len(backend.requests) == 5 and log_events('run_failed')[-1]['data'].get('reason') is None
+    # The run marked both backends down, so the pages know it without another sample
+    assert teaching.get('/status').status_code == 504
     backend.down = set()
     age_runs()
     assert run(teaching, files=other_code).status_code == 200
-    assert backends.Backends.known_slots(backend.requests[-1]['uri'].removesuffix('/run')) is None
     assert len(backend.submissions) == 2
+    take_sample()
+    assert teaching.get('/status').status_code == 200
 
 def test_runs_that_reached_a_backend_are_not_sent_again(teaching, backend, monkeypatch):
     """ A run whose connection broke after it reached a backend may be running there, and could
@@ -977,8 +985,7 @@ def test_language_server_key(teaching, monkeypatch):
         'language': 'C' }).get_json() == {}
 
 def test_backend_status(client, monkeypatch):
-    """ The status of the backend is relayed, and a stopped backend is reported without its
-    address """
+    """ A stopped backend is reported without its address """
     def get(*_, **__):
         raise requests.exceptions.ConnectionError('http://10.0.0.5:9090 refused')
     monkeypatch.setattr('backends.requests.get', get)

@@ -63,6 +63,15 @@ erDiagram
         bool shows_record "academic record"
         bool hidden "by an administrator"
     }
+    backend_samples {
+        datetime taken PK "one time for all the backends"
+        string uri PK "address in BACKENDS"
+        bool online "answered its status"
+        string version
+        string commit
+        int jobs "runs that it judged"
+        int slots "runs that it judges at the same time"
+    }
     daily_activity {
         int user_id PK "and FK"
         date day PK "in the time zone of the sections"

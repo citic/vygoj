@@ -158,11 +158,12 @@ class Limits:
     @staticmethod
     def backend_search() -> float:
         """ Return the longest time in seconds that the frontend takes to find the backend that
-        judges a run, before it starts. For each backend of BACKENDS: its status, which each worker
-        asks for at most once a minute (Backends.slots()), and the connection of the run, which
-        goes on to the next backend if it fails. Backends that answer take far less """
-        return len(app.config['BACKENDS']) * (BACKEND_CONNECT_TIMEOUT + BACKEND_STATUS_TIMEOUT
-            + BACKEND_CONNECT_TIMEOUT)
+        judges a run, before it starts: the status of every backend of BACKENDS, asked at the same
+        time, only when there is no recent sample of them (BackendSample.current()), and the
+        connection of the run to each one, which goes on to the next backend if it fails. Backends
+        that answer take far less """
+        return (BACKEND_CONNECT_TIMEOUT + BACKEND_STATUS_TIMEOUT
+            + len(app.config['BACKENDS']) * BACKEND_CONNECT_TIMEOUT)
 
     @staticmethod
     def backend_wait(total_duration: float) -> float:

@@ -6,7 +6,6 @@ import math
 import os
 import socket
 import threading
-import time
 
 import pytest
 import requests
@@ -15,7 +14,6 @@ import urllib3
 import conftest
 import support
 import vyg
-import backends
 from admin import DiskUsage
 from backends import Backends
 from config_file import MAX_SIZE, ConfigError, parse
@@ -110,63 +108,6 @@ def test_role_letters():
     assert activity_log.role_letters(['hacker']) == '-'
 
 # Backends -----------------------------------------------------------------------------------------
-
-def fake_statuses(monkeypatch, status, uris: int = 2) -> list:
-    """ Make the given number of backends answer the status, or raise it if it is an exception.
-    Return the list of the URIs that were asked for their status """
-    asked = []
-    def get(uri: str, timeout, stream: bool):
-        assert timeout and stream
-        asked.append(uri)
-        if isinstance(status, Exception):
-            raise status
-        return support.fake_response(200, json.dumps(status))
-    monkeypatch.setattr(backends.requests, 'get', get)
-    monkeypatch.setitem(conftest.app.config, 'BACKENDS',
-        [f'http://backend{number}.invalid:9090' for number in range(uris)])
-    return asked
-
-@pytest.mark.parametrize('status, slots', [
-    ({ 'status': 'online', 'jobs': 3, 'slots': 8 }, 8), ({ 'slots': 1024 }, 1024),
-    ({ 'slots': 0 }, 0), ({ 'slots': 1025 }, 0), ({ 'slots': -1 }, 0), ({ 'slots': True }, 0),
-    ({ 'slots': '8' }, 0), ({ 'slots': 8.5 }, 0), ({}, 0), ([8], 0), ('x' * 2**16, 0),
-    (requests.exceptions.ConnectionError('refused'), 0),
-])
-def test_backends_capacity(monkeypatch, status, slots: int):
-    """ The capacity of the judge is the sum of the slots that the backends tell in their status,
-    which must be integers from 0 to 1024. A backend that does not answer, or answers something
-    else or too large, has none """
-    asked = fake_statuses(monkeypatch, status)
-    assert Backends.capacity() == 2 * slots and len(asked) == 2
-
-def test_backends_status_is_kept_a_minute(monkeypatch):
-    """ Each worker asks each backend for its status at most once a minute, also when it did not
-    answer """
-    asked = fake_statuses(monkeypatch, requests.exceptions.ConnectTimeout('timed out'), uris=1)
-    assert Backends.capacity() == Backends.capacity() == 0 and len(asked) == 1
-    asked = fake_statuses(monkeypatch, { 'slots': 4 }, uris=1)
-    assert Backends.capacity() == 0 and not asked
-    uri = conftest.app.config['BACKENDS'][0]
-    backends._known_slots[uri] = (time.monotonic() - 61, 0) # pylint: disable=protected-access
-    assert Backends.capacity() == 4 and len(asked) == 1
-
-def test_backends_run_order(monkeypatch):
-    """ Each run tries every backend once, in a random order, and the ones that did not answer
-    in the last minute at the end. A backend that answers a run is not tried last anymore """
-    fake_statuses(monkeypatch, {}, uris=5)
-    uris = conftest.app.config['BACKENDS']
-    orders = { tuple(Backends.run_order()) for _ in range(50) }
-    assert all(sorted(order) == uris for order in orders) and len(orders) > 1
-    Backends.mark_down(uris[1])
-    Backends.mark_down(uris[3])
-    orders = { tuple(Backends.run_order()) for _ in range(50) }
-    assert all(sorted(order[-2:]) == [uris[1], uris[3]] for order in orders) and len(orders) > 1
-    Backends.mark_up(uris[3])
-    assert all(Backends.run_order()[-1] == uris[1] for _ in range(20))
-    assert Backends.known_slots(uris[3]) is None
-    backends._known_slots[uris[1]] = (time.monotonic() - 61, 0) # pylint: disable=protected-access
-    assert Backends.known_slots(uris[1]) is None
-    assert { Backends.run_order()[-1] for _ in range(50) } == set(uris)
 
 def test_backends_never_reached():
     """ Only the errors of connecting tell that a run did not reach a backend, so it can go to

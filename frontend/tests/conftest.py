@@ -78,6 +78,9 @@ from resumes.resume import Resume
 
 app = main.app
 app.test_client_class = support.Client
+# The tests take the samples of the backends when they need them (the first request that needs one
+# takes it), without the thread that takes them in the servers
+app.before_request_funcs[None].remove(main.start_sampler)
 
 # The tests of the client in a browser (browser/) need Playwright, which make test installs
 try:
@@ -193,7 +196,6 @@ def fixture_data_folder(tmp_path, monkeypatch, request, caplog):
     CourseController.all_courses.clear()
     MaterialCache.clear()
     sso._clients.clear() # pylint: disable=protected-access
-    backends._known_slots.clear() # pylint: disable=protected-access
     problem_version.last_commit.cache_clear()
     users.logged_users.clear()
     if not request.node.get_closest_marker('server_errors'):

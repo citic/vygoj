@@ -85,9 +85,9 @@ def test_shown_output_size_with_expected_parts():
 
 def test_limits_timeouts(monkeypatch):
     """ The browser waits longer than the frontend waits for the backend in any language of the
-    problem, which waits longer than the backend takes, after finding the backend: 15 seconds at
-    most for each one, to ask for its status and connect. A problem always has a total time, also
-    when its professor wrote a negative one """
+    problem, which waits longer than the backend takes, after finding the backend: 10 seconds at
+    most to ask all of them for their status, and 5 to connect to each one. A problem always has a
+    total time, also when its professor wrote a negative one """
     assert Limits.backend_timeout({ 'max_total_duration': 30 }) == (5, 60)
     assert Limits.max_backend_wait() == 15 + 60 + 30
     problem = vyg.Problem({ 'languages': ['C', 'Python'], 'max_total_duration': -1 }, None)
@@ -99,7 +99,7 @@ def test_limits_timeouts(monkeypatch):
     assert Limits.client_run_timeout(problem) == 15 + 50 + 30 + 10
     assert Limits.client_run_timeout(vyg.Problem({}, None)) == Limits.max_backend_wait() + 10
     monkeypatch.setitem(conftest.app.config, 'BACKENDS', ['http://b1.invalid', 'http://b2.invalid'])
-    assert Limits.client_run_timeout(problem) == 2 * 15 + 50 + 30 + 10
+    assert Limits.client_run_timeout(problem) == 20 + 50 + 30 + 10
 
 @pytest.mark.parametrize('changes', [
     { 'ABS_MIN_RUN_DURATION': 5, 'ABS_MAX_RUN_DURATION': 1 },

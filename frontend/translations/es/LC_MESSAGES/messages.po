@@ -72,6 +72,10 @@ msgid "%(component)s, task %(number)s"
 msgstr "%(component)s, actividad %(number)s"
 
 #, python-format
+msgid "%(count)s versions"
+msgstr "%(count)s versiones"
+
+#, python-format
 msgid "%(course)s, section %(number)s"
 msgstr "%(course)s, grupo %(number)s"
 
@@ -298,8 +302,8 @@ msgstr ""
 " del problema en el archivo de configuración del curso"
 
 #, python-format
-msgid "%(jobs)s running"
-msgstr "%(jobs)s en ejecución"
+msgid "%(jobs)s of %(slots)s running"
+msgstr "%(jobs)s de %(slots)s en ejecución"
 
 #, python-format
 msgid "%(month)s-%(day)s"
@@ -8745,3 +8749,7 @@ msgstr ""
 #~ "La unidad no tiene docentes con "
 #~ "grupos. Agregue a quienes trabajan en"
 #~ " ella."
+
+#~ msgid "%(jobs)s running"
+#~ msgstr "%(jobs)s en ejecución"
+
