@@ -11,8 +11,8 @@
                     <button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="{{ form }}" data-url="{{ url }}"{% if values %} data-values='{{ values|tojson }}'{% endif %} title="{{ title }}" aria-label="{{ label }}" hidden>{{ icon }}</button>
 {%- endmacro %}
 
-{#- The button that deletes a degree or a plan, a POST confirmed by admin.js. It comes hidden too,
-    because it would delete without asking before the script is ready #}
+{#- The button that deletes a degree or a plan, a POST confirmed by confirm.js. It comes hidden too,
+    because without scripts it would delete without asking #}
 {%- macro delete_button(url, question, label) %}
                     <form class="delete_form" method="post" action="{{ url }}" data-confirm="{{ question }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

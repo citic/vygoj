@@ -67,7 +67,7 @@
 {%- endcall %}
             {#- The sections that the professor offered, in the card of their course, with Offer
                 for more sections while the repo has the course. Each section shows the commit of
-                its course when it was offered or updated: Update (courses.js asks for
+                its course when it was offered or updated: Update (confirm.js asks for
                 confirmation) makes it show the last pull, Edit opens the Settings tab of the
                 page of the section, which the rest of the row opens in its Exercises tab, and
                 Delete the page that deletes or archives it, which asks first #}
@@ -96,7 +96,7 @@
             {#- The courses where the user is enrolled, each one with the section that they see, the
                 next one, if any, and their progress. Who takes two sections at once has both below
                 the header, with their grades, and Enter chooses which one they see. They withdraw
-                from the ones where they enrolled by themselves, which courses.js confirms #}
+                from the ones where they enrolled by themselves, which confirm.js confirms #}
 {%- macro withdraw_form(entry, section, self_enrolled) %}
                         <form class="leave" method="post" action="{{ url_for('leave_section', section_id=section.id) }}" data-confirm="{{ _('Withdraw from section %(number)s of %(name)s? You will not see the course anymore, and it leaves your résumé. Your solutions stay in your student repository, and you get your grades back if you enroll in the section again.', number=section.padded_number(), name=entry.course.name) }}">
                           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

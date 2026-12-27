@@ -496,20 +496,13 @@ class AssessmentFormManager {
   }
 }
 
-// Shows the scheme of the list of the schemes with a name when the professor chooses it, and asks
-// before a section uses another scheme
+// Shows the scheme of the list of the schemes with a name when the professor chooses it
 function setUpSchemeChoice() {
   const choice = document.querySelector('#scheme_choice');
   if (choice) {
     choice.querySelector('.show_scheme').hidden = true;
     choice.elements.scheme.addEventListener('change', () => choice.requestSubmit());
   }
-  document.querySelector('#scheme_use')?.addEventListener('submit', (event) => {
-    // eslint-disable-next-line no-alert -- a native dialog is enough for a rare action
-    if (!window.confirm(event.submitter?.dataset.confirm ?? '')) {
-      event.preventDefault();
-    }
-  });
 }
 
 const form = document.querySelector('#assessment_form');

@@ -8,7 +8,7 @@
 {%- endblock %}
 
 {#- The button that deletes the unit and the ones inside it, a POST with the CSRF token, confirmed by
-    admin.js, which tells how many they are. A unit that offers sections or degrees, or that
+    confirm.js, which tells how many they are. A unit that offers sections or degrees, or that
     contains one that does, is not deleted, and its button tells why #}
 {%- macro delete_button(unit, inside, reason) %}
                     <form method="post" action="{{ url_for('delete_unit', unit_id=unit.id) }}" data-confirm="{{ ngettext('Delete %(unit)s and the unit inside it?', 'Delete %(unit)s and the %(num)d units inside it?', inside, unit=unit.full_name()) if inside else _('Delete %(unit)s?', unit=unit.full_name()) }}">

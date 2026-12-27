@@ -17,19 +17,6 @@ document.querySelector('#settings form')?.addEventListener('change', ({ target }
   }
 });
 
-// The buttons that end sessions, and the ones that change or disable the public link of the résumé,
-// ask first, with the text of their data-confirm. They are in fieldsets of the preferences and of
-// the résumé, but belong to forms of their own (their form attribute)
-document.querySelectorAll('#session_form, #link_form').forEach((form) => {
-  form.addEventListener('submit', (event) => {
-    const text = event.submitter?.dataset.confirm;
-    // eslint-disable-next-line no-alert -- a native dialog is enough to confirm a rare action
-    if (text && !window.confirm(text)) {
-      event.preventDefault();
-    }
-  });
-});
-
 // The public link of the résumé, if any, with a button that copies it
 const link = document.getElementById('resume_link');
 if (link) {

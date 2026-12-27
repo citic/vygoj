@@ -2,17 +2,7 @@ import '../components/tab-control.js';
 import { searchWords, setupPageFilter } from '../filter.js';
 import PagedList from '../paged-list.js';
 
-// Lists of courses of the home page. Actions that cannot be undone from the page, such as updating
-// a section to the last version of its course, ask for confirmation first with the text of the
-// data-confirm attribute of their form
-document.querySelectorAll('.courses form[data-confirm]').forEach((form) => {
-  form.addEventListener('submit', (event) => {
-    // eslint-disable-next-line no-alert -- a native dialog is enough for a rare action
-    if (!window.confirm(form.dataset.confirm)) {
-      event.preventDefault();
-    }
-  });
-});
+// Lists of courses of the home page
 
 // The password of a section that has one stays hidden until the user presses Enroll the first
 // time, so the rows stay compact: that click shows the field instead of sending the form. It is

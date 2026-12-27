@@ -7,7 +7,7 @@
 
 {#- The button that updates the section to the last pull of its course, when the repo has a newer
     one than the version that its students see: the commit of the last pull when the section was
-    offered or updated. It asks first (section-page.js), and comes back to the page (return_to) #}
+    offered or updated. It asks first (confirm.js), and comes back to the page (return_to) #}
 {%- macro section_update() %}
 {%- if it.section.commit != it.course.commit and not it.course.hidden %}
                   <form class="update" method="post" action="{{ url_for('update_section', section_id=it.section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=it.section.padded_number(), name=it.course.name) }}">

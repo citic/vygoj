@@ -12,6 +12,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `data-storage-owner` of `<html>`), before any other script reads it: a classic script in the
   head of the pages of logged users, so it runs before their modules (see "Data in the browser"
   in `design/readme.adoc`).
+- `js/confirm.js`: asks before a form is sent, with the text of the `data-confirm` attribute of its
+  pressed button, of the form, or of its chosen option. It is the other classic script in the head
+  of those pages, so a button pressed while the modules load asks too: write `data-confirm` in the
+  template, and never ask with a listener of a module (see "Confirmations" in
+  `design/readme.adoc`).
 - `js/session-activity.js`: imported by `site.js`, it tells the server that the user is active in
   a page of a logged user (keys, clicks, the wheel, touches), at most every
   `data-activity-interval` seconds of the `#session_ended` notice of `base.html`, so a session
@@ -171,7 +176,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`section/student-concepts.js`) (see "Assessment of concepts" in `design/readme.adoc`).
 - `js/table-file.js`: `setupTableFile()`, the field of a CSV, TSV, or text file (`table_file` of
   `macros.html`): its fieldset takes a dropped file, and its button is enabled when there is one.
-- `js/admin/`: `admin.js`, the confirmations of the pages of administrators,
+- `js/admin/`: `admin.js`, the files that the pages of administrators import,
   `institution-calendar.js`, the rows of the breaks of the calendar of an institution, and
   `unit-filter.js` (`UnitFilter`), the search that filters the tree of its units, with the ones that
   contain the units found in gray (`data-context`) (see "Filter of the units" in
@@ -277,8 +282,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `list_search` form above them and the `list_pages` navigation below them (`site.css`, macros
   of `macros.html`). `ListSearch` of `site.js` searches while the user types: it fetches the
   page of the search and replaces the elements of the results (the ids of the `aria-controls` of
-  the form), so scripts that set up those elements listen in the `document` (e.g. the
-  confirmations of `admin.js`). A `list_search` without `action` filters the rows of the page
+  the form), so scripts that set up those elements listen in the `document` (e.g.
+  `confirm.js`). A `list_search` without `action` filters the rows of the page
   instead, with `setupPageFilter()`, `searchWords()`, and `fold()` of `js/filter.js`, for lists
   that the page has whole: the contents of a course (`contents-table.js`), the lists of courses of
   the home page (one search at the right of their tabs, `course_search` of `macros.html`), and the

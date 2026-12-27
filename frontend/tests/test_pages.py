@@ -188,6 +188,19 @@ def test_divs_and_spans_are_named(site):
             response = client.get(url)
             assert not unnamed_elements(response), url
 
+def test_confirmations_are_ready_before_the_buttons(site):
+    """ The pages with actions that ask first load the script that asks in their head, as a classic
+    script, which runs before the page shows any button. A module would run later """
+    client, asking = site['client'], 0
+    for role in ('student', 'professor', 'admin'):
+        client.login(site[role])
+        for url in support.page_urls(site, role):
+            head, _, body = client.get(url).text.partition('<body')
+            if 'data-confirm' in body:
+                asking += 1
+                assert re.search(r'<script src="?/js/confirm\.js"?></script>', head), url
+    assert asking
+
 def test_forms_use_no_deprecated_features(site):
     """ The forms do not use features that the next versions of WTForms remove (#183):
     pytest.ini turns their DeprecationWarning into errors, which fail the requests """

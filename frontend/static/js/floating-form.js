@@ -95,7 +95,7 @@ export default class FloatingForm {
       return;
     }
     button.addEventListener('click', () => {
-      // eslint-disable-next-line no-alert -- as the other buttons that delete (admin.js)
+      // eslint-disable-next-line no-alert -- as the other buttons that delete (confirm.js)
       if (window.confirm(deleteQuestion)) {
         this.showErrors({});
         this.send(deleteUrl);

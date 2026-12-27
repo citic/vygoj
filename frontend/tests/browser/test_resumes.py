@@ -256,6 +256,8 @@ def test_disable_the_link_of_a_form_with_errors(page: Page, student):
     page.fill('#phones-0', 'call me')
     page.click(SAVE)
     expect(page.locator('.phones .field_error')).to_be_visible()
+    # The server shows the tab, and the script that asks about the changes, this button
+    expect(page.locator('.copy_link')).to_be_visible()
     page.click('.link_actions [value=disable]')
     expect(page.locator('#resume_link')).to_have_count(0)
     assert len(texts) == 2 and 'not saved' in texts[1]

@@ -27,7 +27,7 @@
                 <td class="status">{{ it.statuses[provider.status] }}</td>
                 <td class="actions">
                   <a class="button small quiet confirm material-symbols-outlined" href="{{ url_for('edit_sso_provider', alias=provider.alias) }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit %(provider)s', provider=provider.name) }}">edit</a>
-                  {#- Deleting changes data, so it is a POST with the CSRF token, confirmed by admin.js #}
+                  {#- Deleting changes data, so it is a POST with the CSRF token, confirmed by confirm.js #}
                   <form method="post" action="{{ url_for('delete_sso_provider', alias=provider.alias) }}" data-confirm="{{ _('Delete the provider %(provider)s? Its users will not be able to log in with it.', provider=provider.name) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ _('Delete') }}" aria-label="{{ _('Delete %(provider)s', provider=provider.name) }}">delete</button>
@@ -63,8 +63,8 @@
           {{ macros.list_search(it.users, _('e.g. role:professor'), 'user_count user_table user_pages') }}
           {#- The page of users that the search asks for, with the providers that each user logged in
               with, and the disk that they take. Suspending, activating, and deleting change data,
-              so they are POSTs with the CSRF token, confirmed by admin.js. Administrators do not
-              suspend nor delete themselves. The actions keep the search, sort, and page
+              so they are POSTs with the CSRF token, confirmed by confirm.js. Administrators do
+              not suspend nor delete themselves. The actions keep the search, sort, and page
               (it.params), so they go back to the same users #}
           <table class="data_table" id="user_table">
             <thead>

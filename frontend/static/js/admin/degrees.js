@@ -4,7 +4,7 @@ import TreeTable from '../tree-table.js';
 // The degrees of an academic unit with their study plans (degree_macros.html), as a table
 // whose degrees fold their plans. The buttons of the rows, and the one that adds a degree, open
 // the forms of a degree or of a plan over them, and the server answers the table again after a
-// change. The buttons that delete ask first, as every form of these pages (admin.js)
+// change. The buttons that delete ask first, as the other forms with data-confirm (confirm.js)
 export default class Degrees {
   // The section of the page with the degrees, HTMLElement
   section;
@@ -43,7 +43,7 @@ export default class Degrees {
   }
 
   // Prepares the table: folds the degrees that the user had folded, and shows the buttons, which
-  // without the scripts of the page do nothing, or delete without asking
+  // without scripts do nothing, or delete without asking
   setup() {
     const table = this.section.querySelector('.tree_table');
     this.tree = null;

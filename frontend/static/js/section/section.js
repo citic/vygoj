@@ -178,17 +178,11 @@ class SectionFormManager {
     };
     cancel.addEventListener('click', askToLeave);
     // The forms of the assistants, below this one, and of the Students tab load the page again,
-    // which loses its changes. The ones that remove an assistant or a student ask that too, once
+    // which loses its changes. The ones that remove an assistant or a student ask that later
+    // (confirm.js), only if the professor accepts to lose the changes
     const forms = ':is(.assistants, .section_students) form[method="post"]';
     document.querySelectorAll(forms).forEach((form) => {
-      form.addEventListener('submit', (event) => {
-        askToLeave(event);
-        const question = form.dataset.confirm;
-        // eslint-disable-next-line no-alert -- a native dialog is enough for a rare action
-        if (!event.defaultPrevented && question && !window.confirm(question)) {
-          event.preventDefault();
-        }
-      });
+      form.addEventListener('submit', askToLeave);
     });
   }
 
