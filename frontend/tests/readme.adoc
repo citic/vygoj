@@ -189,7 +189,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The degrees of the academic units and their study plans (#246): the forms that add, change, and delete them, with their errors, unique codes, and limits, the plan that is in force by the dates, the plans that are not deleted because of their offers, and the units because of their degrees, who manages them, the page of the own unit of a head, and the events of the log.
 
 | `test_offers.py`
-| The offers of courses of the study plans (#249): the forms that add, change, publish, and delete them, with their errors and limits, the next term that they suggest, the courses that an offer has, who sees the ones in preparation and who changes them, and the events of the log.
+| The offers of courses of the study plans (#249): the forms that add, change, copy, publish, and delete them, with their errors and limits, the next term that they suggest, the sections that a copy takes, also of the courses that several plans share, the courses that an offer has, who sees the ones in preparation and who changes them, and the events of the log.
 
 | `test_offered_sections.py`
 | The sections of the offers, which no professor opened (#249): the forms that add, change, and delete them, with their errors and limits, what they take from the unit and the offer, the courses that several plans share, the ones that leave their plan, the offers deleted with sections, the tabs of the courses in the curriculum of the plan, in each emphasis, the neighbors, corequisites, and lessons of the schedule of the week, also the ones that other units published, who sees and changes them, the names that are not public, the search of professors, the pages and lists of sections that never show them, and the events of the log.
@@ -454,7 +454,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The degrees in the page of a unit (#246): its tabs, the forms that float over the table, with the values of their rows, the keyboard, the focus, the errors of the server and of the network, and a phone, the degrees that fold, which the browser remembers, the confirmations, and the page of the head of the unit.
 
 | `browser/test_offers.py`
-| The offers of courses in the page of a unit (#249): the form that floats over the table, with the values of the rows, the focus, and the errors of the server, the confirmations that publish and delete an offer, the courses of the chosen one, whose title follows its row, the plans that fold, and the table and its forms in a phone.
+| The offers of courses in the page of a unit (#249): the form that floats over the table, with the values of the rows, the focus, and the errors of the server, the copy of an offer, the confirmations that publish and delete an offer, the courses of the chosen one, whose title follows its row, the plans that fold, and the table and its forms in a phone.
 
 | `browser/test_offered_sections.py`
 | The sections of an offer in the page of a unit (#249): the form that adds and changes them, with the professors that it finds, up to 5, and the errors of the server, the courses that fold their sections, the confirmation that deletes one, and the table and its forms in a phone.

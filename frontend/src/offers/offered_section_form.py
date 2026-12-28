@@ -5,14 +5,13 @@ import wtforms
 from flask_babel import gettext, lazy_gettext
 from wtforms import validators
 
-from admin import with_role
 from courses.course_section import MAX_NUMBER, MIN_NUMBER, CourseSection, taken_numbers
 from courses.offered_section import MAX_ROOM_LENGTH, MAX_SECTION_PROFESSORS, VIRTUALITIES
 from courses.section_schedule import MAX_SCHEDULE_LENGTH, ScheduleError, parse_schedule
 from courses.section_roster import has_student_work
 from db import db
 from forms import IdsField, choices, clean_line
-from users import User
+from offers.professor_search import active_professors
 
 class OfferedSectionForm(flask_wtf.FlaskForm):
     """ What the unit decides of a section. Its ids are not the ones of the other forms of the
@@ -81,9 +80,7 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
             return [gettext('A section has at most %(max)d professors.',
                 max=MAX_SECTION_PROFESSORS)]
         new_ids = set(user_ids) - set(current_ids)
-        found = db.session.scalar(db.select(db.func.count()).select_from(User).where(
-            User.id.in_(new_ids), User.status == 'active', with_role('professor')))
-        if len(set(user_ids)) != len(user_ids) or found != len(new_ids):
+        if len(set(user_ids)) != len(user_ids) or active_professors(new_ids) != new_ids:
             return [gettext('A professor is repeated, or no longer is one. Choose them again.')]
         return []
 

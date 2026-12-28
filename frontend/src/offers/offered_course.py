@@ -5,6 +5,7 @@ share has its sections once, so the offers of those plans in the term show the s
 import dataclasses
 import itertools
 
+from flask import current_app as app
 from flask_babel import gettext
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -60,6 +61,18 @@ def taught_courses(plan: StudyPlan) -> dict:
         if term not in offered.terms:
             offered.terms.append(term)
     return courses
+
+def new_section(offer: PlanOffer, course_id: int) -> CourseSection:
+    """ Return a new section of the course of the institution of the given id for the offer, with
+    the institution, unit, and campus of the unit, and the dates of the offer. The unit decides the
+    rest """
+    unit, (campus, campus_code) = offer.unit, offer.unit.own_campus()
+    return CourseSection(offer_id=offer.id, offered_course_id=course_id, year=offer.year,
+        term=offer.term, campus=campus, campus_code=campus_code,
+        institution_id=unit.institution().id, modality='regular',
+        # An institution that offers degrees by itself is not one of its units
+        unit_ids=[unit.id] if unit.parent_id is not None else [],
+        currency=app.config['SECTION_CURRENCIES'][0], **offer.section_dates())
 
 def offer_sections(offer: PlanOffer, course_ids) -> list:
     """ Return the sections of the offer, and the ones of the courses of the given ids that other

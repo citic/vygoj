@@ -744,11 +744,23 @@ Before each term, an academic unit decides which courses of its study plans it t
 | Route | Change
 | `/admin/plans/<id>/offers/new` | Adds an offer to the study plan, in preparation. Its form suggests the next first or second term (`next_term()`)
 | `/admin/offers/<id>` | Changes the offer
+| `/admin/offers/<id>/copy` | Adds another offer to its study plan, in preparation, with its sections (<<offer_copy>>)
 | `/admin/offers/<id>/publish` | Publishes the offer (`published=1`), or takes it back to its preparation (`published=0`), and goes back to its page
 | `/admin/offers/<id>/delete` | Deletes the offer, and goes back to the page of the unit
 |===
 
 The table (`templates/offer_macros.html`, `Offers` in `static/js/admin/offers.js`), its floating form (`OfferForm` in `src/offers/offer_form.py`), its errors, and the lock of the units work as the ones of the degrees (<<degrees>>): a change answers the table again (`templates/offers.html`). The buttons that publish and delete are forms of the page that ask first, so they also come hidden until the scripts are ready. Each change is a `plan_offer` event of the activity log (<<activity_log>>).
+
+[[offer_copy]]
+=== Copy of an offer
+
+The sections of a term are usually like the ones of the same term of the previous year. So the button that duplicates an offer opens the form of a new one, which suggests that term of the next year, with the same duration and weeks, and `OfferController.copy_offer()` stores it, in preparation, with the sections of the other one (`OfferCopy` in `src/offers/offer_copy.py`):
+
+* Each copy has what the unit decided of the section: its course, number, professors, lessons, room, and level of virtuality. It takes the dates of the new offer, and the campus and the unit of today (`new_section()`), as any new section, and no professor has opened it. The copy leaves out the professors who no longer have that role or an active account.
+* The sections of a course that two plans share are in the offers of both, but only one of them stores each section. The copy takes them from any of the two, if the unit made them. Then the copy of the other offer finds that the course has sections in the term, and leaves them as they are, so nothing is repeated, nor does a section that was deleted come back.
+* The sections that another unit made, and the ones of the courses that left the plan, are not copied.
+
+The answer tells below the table how many sections it copied, and the courses that kept the ones that they had. Afterwards, each offer changes apart. The `plan_offer` event of the copy tells its origin (`source_offer_id`), and its sections have no event each.
 
 [[offered_sections]]
 === Sections of an offer
@@ -1689,7 +1701,7 @@ An event is in the files of the month of its `time`. A run has the time when it 
 | `study_plan` | The same for a study plan of a degree, also for each one deleted with its degree | `action`; `plan_id`: its id; for `add` and `delete`, its `degree_id`, `code`, `title`, `start_year` (null while it is in preparation), and `start_term`; for the `add` of a copy (<<plan_copy>>), also `source_plan_id`, the plan that it copies, and `courses`, how many courses it got; for `delete`, also `courses`, how many courses were deleted with it; for `update`, `changes`. The `action` is `import` for the courses that came from a file (<<plan_import>>), which have no `plan_course` event each, with how many `courses` and new `emphases` the plan got
 | `plan_course` | The same for a course of a study plan (<<curriculum>>) | `action`: `add`, `update`, `move`, or `delete`; `plan_course_id`: its id; for `add` and `delete`, its `plan_id`, `code`, `name`, `unit_id` (the unit that teaches it), `credits`, `term` (null for an elective), `requisites`, and `corequisites` (<<requisites>>), and `emphases`, the ids of the ones that have it, none if it is common (<<emphases>>); for `update`, `changes`; for `move`, its `code`, the `position` where it is now in its term, from 0, among the courses of every emphasis (none for an elective), and `changes`, with the `term` if it is another one
 | `plan_emphasis` | The same for an emphasis of a study plan (<<emphases>>) | `action`: `add`, `update`, or `delete`; `emphasis_id`: its id; for `add` and `delete`, its `plan_id` and `name`; for `delete`, also `courses`, how many courses were deleted with it; for `update`, `changes`
-| `plan_offer` | The same for an offer of courses of a study plan (<<offers>>) | `action`: `add`, `update`, `publish`, `unpublish`, or `delete`; `offer_id`: its id; for `add` and `delete`, its `plan_id`, `year`, `term`, `start_date` (null if it is not known yet), `duration`, and `weeks` (null without them), and for `delete` also `sections`, how many were deleted with it, without the ones that stay with their professors; for `update`, `changes`
+| `plan_offer` | The same for an offer of courses of a study plan (<<offers>>) | `action`: `add`, `update`, `publish`, `unpublish`, or `delete`; `offer_id`: its id; for `add` and `delete`, its `plan_id`, `year`, `term`, `start_date` (null if it is not known yet), `duration`, and `weeks` (null without them), for the `add` of a copy also `source_offer_id`, the offer that it copies, and `sections`, how many it copied, and for `delete` also `sections`, how many were deleted with it, without the ones that stay with their professors; for `update`, `changes`
 | `offered_section` | The same for a section of an offer (<<offered_sections>>) | `action`: `add`, `update`, or `delete`; `section_id`: its id; `course_code`: the code of its course in the institution; for `add` and `delete`, its `offer_id`, `number`, `professor_user_ids`, `lessons`, a list of `[day, start, end]` with the days from 1, Monday, e.g. `[[1, "09:00", "12:00"]]`, `room`, and `virtuality`; for `update`, `changes`; `detached_section_id`, only if the section that a professor opened left the offer with the change: its id, which for `update` is another one than `section_id`, the one that takes its place (<<assigned_sections>>)
 | `sso_provider` | An administrator added, changed, or deleted a single sign-on provider | `action`: `add`, `update`, or `delete`; `provider`: its alias; `status`
 | `repo_job` | A user started a job of their student repo (<<repositories>>), or a clone or pull of a professor repo (<<professor_repos>>) | `kind`: `solutions`, `history`, `push`, or `pull`; `repo_id`: the id of the professor repo of a `pull`

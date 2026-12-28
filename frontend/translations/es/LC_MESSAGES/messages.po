@@ -409,6 +409,12 @@ msgstr[0] "%(num)d grupo"
 msgstr[1] "%(num)d grupos"
 
 #, python-format
+msgid "%(num)d section copied from %(source)s to %(offer)s."
+msgid_plural "%(num)d sections copied from %(source)s to %(offer)s."
+msgstr[0] "Se copió %(num)d grupo de %(source)s a %(offer)s."
+msgstr[1] "Se copiaron %(num)d grupos de %(source)s a %(offer)s."
+
+#, python-format
 msgid "%(num)d section to offer"
 msgid_plural "%(num)d sections to offer"
 msgstr[0] "%(num)d grupo por ofrecer"
@@ -2019,6 +2025,14 @@ msgstr "Arrastre para cambiar el tamaño del panel"
 
 msgid "Duplicate"
 msgstr "Duplicar"
+
+#, python-format
+msgid ""
+"Duplicate offer %(offer)s of plan %(plan)s in another term, with its "
+"sections"
+msgstr ""
+"Duplicar la oferta %(offer)s del plan %(plan)s en otro ciclo, con sus "
+"grupos"
 
 #, python-format
 msgid "Duplicate plan %(plan)s of %(degree)s, with its courses"
@@ -5750,6 +5764,13 @@ msgstr ""
 msgid "The new password is too short"
 msgstr "La nueva contraseña es demasiado corta"
 
+msgid ""
+"The offer could not be saved, because something changed meanwhile. Reload"
+" the page and try again."
+msgstr ""
+"No se pudo guardar la oferta, porque algo cambió mientras tanto. Recargue"
+" la página e inténtelo de nuevo."
+
 msgid "The offer has sections, so its year and term do not change."
 msgstr "La oferta tiene grupos, así que su año y ciclo no cambian."
 
@@ -6497,6 +6518,14 @@ msgstr ""
 
 msgid "These contents would be closed for the students of the section:"
 msgstr "Estos contenidos quedarían cerrados para los estudiantes del grupo:"
+
+#, python-format
+msgid ""
+"These courses already had sections in the term, so theirs were not "
+"copied: %(courses)s."
+msgstr ""
+"Estos cursos ya tenían grupos en el ciclo, así que no se copiaron los "
+"suyos: %(courses)s."
 
 #, python-format
 msgid ""

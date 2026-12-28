@@ -600,6 +600,7 @@ The _Course offer_ tab of the page of a unit has the courses that it teaches eac
 * The term of an offer, e.g. `2027-I`, opens below the table the courses of the plan that the unit, or the units inside it, teach. Courses of other units, e.g. the ones of mathematics, are in the offers of those units.
 * A new offer is _In preparation_: only who manages the unit and its professors see it. The button with an arrow up publishes it, and then everybody sees it, also without an account in VygOJ. A published offer has in its place the button that takes it back to its preparation.
 * The pencil changes an offer, and the trash can deletes it with its sections, after a confirmation, but the ones that their professors already offered stay with them. An offer that has sections keeps its year and term.
+* The button with two sheets duplicates an offer in another term, with its sections, their professors, schedules, rooms, and levels of virtuality, e.g. to prepare the offer of a term from the one of the previous year. The copy is in preparation, and changes apart. If another plan shares some of its courses, and these already have sections in that term, they keep them, and VygOJ tells you which ones. The professors who no longer are ones in VygOJ are not copied.
 
 Below the table, the chosen offer has the sections (groups) of each course, which the title of the course folds:
 

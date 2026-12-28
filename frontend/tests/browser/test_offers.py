@@ -1,6 +1,6 @@
 """ The offers of courses of an academic unit in a browser (#249): the forms that float over the
-table to add and change them, the plans that fold their offers, the confirmations that publish and
-delete them, and the courses of the chosen one """
+table to add, change, and copy them, the plans that fold their offers, the confirmations that
+publish and delete them, and the courses of the chosen one """
 import datetime
 
 import pytest
@@ -48,7 +48,7 @@ def test_add_and_edit_offers(page: Page, admin, unit_id):
     expect(form).to_have_count(0)
     expect(rows.nth(1).locator('.name')).to_have_text('2027-II')
     expect(rows.nth(1).locator('.state')).to_have_text('In preparation')
-    edit = rows.nth(1).locator('[data-form="offer_form"]')
+    edit = rows.nth(1).get_by_role('button', name='Edit offer')
     expect(edit).to_be_focused()
     edit.click()
     expect(form.locator('[name="start_date"]')).to_have_value('2027-08-09')
@@ -57,6 +57,25 @@ def test_add_and_edit_offers(page: Page, admin, unit_id):
     form.locator('[type="submit"]').click()
     expect(rows.nth(1).locator('.name')).to_have_text('2027-I')
     assert page.evaluate('window.isSamePage')
+
+def test_copy_an_offer(page: Page, admin, unit_id):
+    """ The button that duplicates an offer suggests the same term of the next year, and tells what
+    it copied. The new offer has its sections """
+    support.add_offer(app, 1, start_date=datetime.date(2027, 3, 8), weeks=16)
+    support.add_offered_section(app, 1, 'CI-0112', (), 'L 9-12', number=2)
+    rows = open_offers(page, admin, unit_id)
+    rows.nth(1).get_by_role('button', name='Duplicate offer 2027-I').click()
+    form = page.locator('.floating_form')
+    for name, value in (('year', '2028'), ('term', 'I'), ('start_date', ''), ('weeks', '16')):
+        expect(form.locator(f'[name="{name}"]')).to_have_value(value)
+    form.locator('[type="submit"]').click()
+    expect(rows).to_have_count(3)
+    expect(page.locator('.offer_list [role="status"]')).to_have_text(
+        '1 section copied from 2027-I to 2028-I.')
+    expect(rows.nth(1).locator('.name')).to_have_text('2028-I')
+    expect(rows.nth(1).locator('.open_form').first).to_be_focused()
+    rows.nth(1).locator('.name a').click()
+    expect(page.locator('.offered_section .schedule')).to_have_text('Mon 9:00-12:00')
 
 def test_publish_and_delete(page: Page, admin, unit_id):
     """ Publishing and deleting an offer ask first, and come back to the tab of the offers """
@@ -88,7 +107,7 @@ def test_courses_of_the_chosen_offer(page: Page, admin, unit_id):
     expect(link).to_have_attribute('aria-current', 'true')
     title = page.locator('#offered_courses_title .term')
     expect(title).to_have_text('2027-I')
-    rows.nth(1).locator('[data-form="offer_form"]').click()
+    rows.nth(1).get_by_role('button', name='Edit offer').click()
     page.locator('.floating_form [name="term"]').select_option('III')
     page.locator('.floating_form [type="submit"]').click()
     expect(title).to_have_text('2027-III')
@@ -107,7 +126,7 @@ def test_forms_fit_in_the_page(page: Page, admin, unit_id, width):
     page.set_viewport_size({ 'width': width, 'height': 700 })
     rows = open_offers(page, admin, unit_id)
     expect(rows.nth(1).locator('.lessons')).to_be_visible(visible=width > 640)
-    check_forms_fit(page, page.locator('.offer_list .open_form'), 2)
+    check_forms_fit(page, page.locator('.offer_list .open_form'), 3)
 
 def test_offers_fit_a_phone(page: Page, student, unit_id):
     """ Who does not manage the unit sees the published offers without buttons, also in the width of

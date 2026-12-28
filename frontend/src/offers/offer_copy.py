@@ -1,0 +1,60 @@
+""" The copy of the sections of an offer of courses (offers/plan_offer.py) to the offer of another
+term, since the ones of a term are usually like the ones of a year before. See "Copy of an offer" in
+design/readme.adoc """
+from flask_babel import gettext, ngettext
+
+from db import db
+from offers.offered_course import new_section, offer_sections, taught_courses
+from offers.plan_offer import PlanOffer
+from offers.professor_search import active_professors
+
+class OfferCopy:
+    """ The sections of an offer that a new one of the same study plan takes """
+    # The sections to copy
+    sections: list
+    # The codes of the courses that already have sections in the term of the new offer, in the one
+    # of another plan, and take none
+    kept_codes: list
+
+    def __init__(self, source: PlanOffer, offer: PlanOffer):
+        """ Find the sections of the source, given the new offer with its term, not stored yet. They
+        are the ones that the unit made, also in the offer of another plan that shares the course,
+        of the courses that the unit still teaches in the plan """
+        self.source, self.offer = source, offer
+        courses = taught_courses(offer.plan)
+        ids = list(courses)
+        busy_ids = { section.offered_course_id for section in offer_sections(offer, ids) }
+        sections = [section for section in offer_sections(source, ids)
+            if section.offered_course_id in courses and section.unit.id == offer.unit.id]
+        # The new ones have the campus that the unit has now, so two sections with the same number
+        # in different campuses, if the unit moved between them, would be the same one
+        unique = { (section.offered_course_id, section.number): section
+            for section in reversed(sections) if section.offered_course_id not in busy_ids }
+        self.sections = list(reversed(unique.values()))
+        copied_ids = { section.offered_course_id for section in sections }
+        self.kept_codes = [offered.course.code for course_id, offered in courses.items()
+            if course_id in busy_ids & copied_ids]
+
+    def add(self):
+        """ Add the copies to the new offer, stored but not committed, for their professors to open.
+        They have what the unit decided of each section, but the professors who no longer are """
+        professor_ids = active_professors({ user_id for section in self.sections
+            for user_id in section.professor_ids })
+        for section in self.sections:
+            copy = new_section(self.offer, section.offered_course_id)
+            copy.number, copy.virtuality = section.number, section.virtuality
+            copy.room, copy.lesson_times = section.room, section.lesson_times
+            copy.professor_ids = [user_id for user_id in section.professor_ids
+                if user_id in professor_ids]
+            db.session.add(copy)
+
+    def message(self) -> str:
+        """ Return what was copied, for the page """
+        count = len(self.sections)
+        text = ngettext('%(num)d section copied from %(source)s to %(offer)s.',
+            '%(num)d sections copied from %(source)s to %(offer)s.', count,
+            source=self.source.term_name(), offer=self.offer.term_name())
+        if self.kept_codes:
+            text += ' ' + gettext('These courses already had sections in the term, so theirs were'
+                ' not copied: %(courses)s.', courses=', '.join(self.kept_codes))
+        return text

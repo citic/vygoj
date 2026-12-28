@@ -9,15 +9,16 @@ from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
 from courses.section_schedule import day_names
-from db import db
+from db import commit_unique, db
 from degrees.curriculum import Curriculum
 from degrees.degree import PLAN_STATES, StudyPlan, degrees_of
 from degrees.plan_course import delete_unused_courses
+from offers.offer_copy import OfferCopy
 from offers.offer_form import OfferForm
 from offers.offered_course import offered_courses, taught_courses
 from offers.offered_section_form import OfferedSectionForm, form_values
-from offers.plan_offer import (MAX_OFFERS, OFFER_DURATIONS, OFFER_STATES, PlanOffer, next_term,
-    offers_of)
+from offers.plan_offer import (MAX_OFFER_SECTIONS, MAX_OFFERS, OFFER_DURATIONS, OFFER_STATES,
+    PlanOffer, next_term, offers_of)
 from offers.professor_search import professor_view
 from offers.week_schedule import week_schedule
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
@@ -90,7 +91,19 @@ class OfferController:
     @staticmethod
     def add_offer(plan_id: int):
         """ Add an offer to the study plan of the given id, in preparation """
-        plan, _ = find_for_change(StudyPlan, plan_id)
+        return OfferController.save_new_offer(find_for_change(StudyPlan, plan_id)[0])
+
+    @staticmethod
+    def copy_offer(offer_id: int):
+        """ Add to the study plan of the offer of the given id another one, in preparation, with its
+        sections, as the offer of a term usually starts """
+        source, _ = find_for_change(PlanOffer, offer_id)
+        return OfferController.save_new_offer(source.plan, source)
+
+    @staticmethod
+    def save_new_offer(plan: StudyPlan, source: PlanOffer | None = None):
+        """ Store a new offer of the study plan, with the data of the form, and with the sections of
+        the source, if any """
         count = db.session.scalar(db.select(db.func.count()).select_from(PlanOffer)
             .where(PlanOffer.plan_id == plan.id))
         if count >= MAX_OFFERS:
@@ -99,7 +112,7 @@ class OfferController:
         if plan.start_date() is None:
             return refuse({ 'term': gettext('The plan is in preparation. Write since when it is in'
                 ' force before offering its courses.') })
-        return OfferController.save(PlanOffer(plan=plan, plan_id=plan.id))
+        return OfferController.save(PlanOffer(plan=plan, plan_id=plan.id), source)
 
     @staticmethod
     def edit_offer(offer_id: int):
@@ -107,9 +120,10 @@ class OfferController:
         return OfferController.save(find_for_change(PlanOffer, offer_id)[0])
 
     @staticmethod
-    def save(offer: PlanOffer):
+    def save(offer: PlanOffer, source: PlanOffer | None = None):
         """ Store the data of the form in the offer, new or not, and answer the table of the offers
-        of the unit, or the errors of the form """
+        of the unit, or the errors of the form. A new offer takes the sections of the source, if
+        any """
         form = OfferForm()
         if form.validate_on_submit():
             form.check(offer)
@@ -117,17 +131,29 @@ class OfferController:
             return refuse_form(form)
         is_new, old_values = offer.id is None, offer.values()
         form.populate_obj(offer)
+        copy = OfferCopy(source, offer) if source else None
+        if copy and len(copy.sections) > MAX_OFFER_SECTIONS:
+            return refuse({ 'term': gettext('An offer has at most %(count)d sections.',
+                count=MAX_OFFER_SECTIONS) })
         db.session.add(offer)
         # Its sections follow it, until a professor opens them
         db.session.flush()
         db.session.execute(db.update(CourseSection).values(offer.section_dates())
             .where(CourseSection.offer_id == offer.id, CourseSection.course_id.is_(None)))
-        db.session.commit()
+        if copy:
+            copy.add()
+        if not commit_unique():
+            # The units are locked, but not the users, e.g. a professor of a copied section
+            return refuse({ 'term': gettext('The offer could not be saved, because something'
+                ' changed meanwhile. Reload the page and try again.') })
         if is_new:
-            OfferController.log(offer, 'add', plan_id=offer.plan_id, **offer.values())
+            origin = { 'source_offer_id': source.id, 'sections': len(copy.sections) } \
+                if copy else {}
+            OfferController.log(offer, 'add', plan_id=offer.plan_id, **offer.values(), **origin)
         elif changes := changed_values(old_values, offer.values()):
             OfferController.log(offer, 'update', changes=changes)
-        return flask.render_template('offers.html', it=offer_tab(UnitViewer(offer.unit)))
+        return flask.render_template('offers.html', it=offer_tab(UnitViewer(offer.unit)),
+            message=copy and copy.message())
 
     @staticmethod
     def publish_offer(offer_id: int):

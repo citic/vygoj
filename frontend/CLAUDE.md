@@ -883,10 +883,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     plan with offers is never deleted. `offer_form.py`: `OfferForm`.
   - `offer_controller.py`: `OfferController`, the changes of the offers, logged as `plan_offer`,
     which answer the table again (`templates/offers.html`), and what the _Offer_ tab of the page of
-    a unit shows (`offer_tab()`, `chosen_offer()`, `offer_view()`).
+    a unit shows (`offer_tab()`, `chosen_offer()`, `offer_view()`). `offer_copy.py`: `OfferCopy`, the
+    sections of an offer that its copy in another term takes.
   - `offered_course.py`: `OfferedCourse`, a course of an offer with its sections
     (`offered_courses()`): the ones that the unit itself teaches (`taught_courses()`), and the ones
-    that left the plan with sections. `OfferedSection.find()` finds a section of an offer.
+    that left the plan with sections. `OfferedSection.find()` finds a section of an offer, and
+    `new_section()` makes one with what it takes from the unit and the offer.
   - `offered_section_controller.py`: `OfferedSectionController`, the changes of the sections, logged
     as `offered_section`, which answer again their two views, a table and the curriculum of the plan
     (`templates/offered_sections.html`, `templates/offered_section_macros.html`), with

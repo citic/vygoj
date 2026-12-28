@@ -26,6 +26,11 @@ def search_professors(text: str, unit: AcademicUnit) -> list:
         .where(User.status == 'active', with_role('professor'), has_words(text))
         .order_by(rank, fold_sql(User.fullname), User.id).limit(MAX_HEADS + 1)).all()
 
+def active_professors(user_ids) -> set:
+    """ Return the ids of the given users who may teach a section """
+    return { *db.session.scalars(db.select(User.id).where(User.id.in_(user_ids),
+        User.status == 'active', with_role('professor'))) }
+
 def professor_view(user: User) -> dict:
     """ Return a professor for the list of the form, as {id, name, place}, where place tells them
     from others of the same name """

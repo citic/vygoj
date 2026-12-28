@@ -243,6 +243,12 @@ def edit_offer(offer_id):
     """ Administrator, or the head of its unit or of one that contains it, changes an offer """
     return OfferController.edit_offer(offer_id)
 
+@route('/admin/offers/<int:offer_id>/copy', methods=['POST'])
+def copy_offer(offer_id):
+    """ Administrator, or the head of its unit or of one that contains it, copies an offer with its
+    sections to another term """
+    return OfferController.copy_offer(offer_id)
+
 @route('/admin/offers/<int:offer_id>/publish', methods=['POST'])
 def publish_offer(offer_id):
     """ Administrator, or the head of its unit or of one that contains it, publishes an offer, or

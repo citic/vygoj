@@ -4,7 +4,6 @@ contains it. They come from the courses of an offer, which may show sections of 
 answer them again, in the emphasis of the plan that their URL chooses (?emphasis=<id>). See
 "Sections of an offer" in design/readme.adoc """
 import flask
-from flask import current_app as app
 from flask_babel import gettext
 
 from activity_log import log_event
@@ -14,7 +13,8 @@ from db import commit_unique, db
 from degrees.curriculum import chosen_emphasis
 from degrees.plan_course import delete_unused_courses
 from offers.offer_controller import offer_view
-from offers.offered_course import OfferedSection, offered_courses, taught_courses
+from offers.offered_course import (OfferedSection, new_section, offered_courses,
+    taught_courses)
 from offers.offered_section_form import OfferedSectionForm
 from offers.plan_offer import MAX_OFFER_SECTIONS, PlanOffer
 from units.unit_change import ask, changed_values, find_for_change, refuse, refuse_form
@@ -25,11 +25,9 @@ class OfferedSectionController:
 
     @staticmethod
     def add_section(offer_id: int, course_id: int):
-        """ Add a section of the course of the institution of the given id to the offer. It has the
-        institution, unit, and campus of the unit, and the dates of the offer """
+        """ Add a section of the course of the institution of the given id to the offer """
         offer, _ = find_for_change(PlanOffer, offer_id)
-        offered = taught_courses(offer.plan).get(course_id)
-        if offered is None:
+        if course_id not in taught_courses(offer.plan):
             flask.abort(404)
         # A wrong one stops the request before the change
         chosen_emphasis(offer.plan)
@@ -38,14 +36,7 @@ class OfferedSectionController:
         if count >= MAX_OFFER_SECTIONS:
             return refuse({ 'number': gettext('An offer has at most %(count)d sections.',
                 count=MAX_OFFER_SECTIONS) })
-        unit, (campus, campus_code) = offer.unit, offer.unit.own_campus()
-        section = CourseSection(offer_id=offer.id, offered_course_id=offered.course.id,
-            year=offer.year, term=offer.term, campus=campus, campus_code=campus_code,
-            institution_id=unit.institution().id, modality='regular',
-            # An institution that offers degrees by itself is not one of its units
-            unit_ids=[unit.id] if unit.parent_id is not None else [],
-            currency=app.config['SECTION_CURRENCIES'][0], **offer.section_dates())
-        return OfferedSectionController.save(section, offer)
+        return OfferedSectionController.save(new_section(offer, course_id), offer)
 
     @staticmethod
     def edit_section(offer_id: int, section_id: int):

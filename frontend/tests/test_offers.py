@@ -1,7 +1,7 @@
 """ The offers of courses of the study plans of the academic units (#249): the forms that add,
-change, publish, and delete them, with their errors and limits, the courses that they have, who sees
-the ones in preparation, who manages them, and the events of the log. See "Offers of courses" in
-design/readme.adoc """
+change, copy, publish, and delete them, with their errors and limits, the courses that they have,
+who sees the ones in preparation, who manages them, and the events of the log. See "Offers of
+courses" in design/readme.adoc """
 import datetime
 import html
 import re
@@ -10,10 +10,13 @@ import pytest
 
 import conftest
 import support
+from courses.course_section import CourseSection
 from db import db
+from degrees.plan_course import PlanCourse
 from offers import offer_controller, plan_offer
 from offers.plan_offer import PlanOffer, next_term
 from units.academic_unit import AcademicUnit
+from users import User
 
 app = conftest.app
 
@@ -138,6 +141,104 @@ def test_next_term(monkeypatch, date: tuple, term: tuple):
     monkeypatch.setattr(plan_offer, 'today', lambda: datetime.date(*date))
     assert next_term() == { 'year': term[0], 'term': term[1] }
 
+# Copy ---------------------------------------------------------------------------------------------
+
+def copied(offer_id: int) -> list:
+    """ Return what the unit decided of the sections of the offer, in order """
+    # The texts of the schedules are in the language of a request
+    with app.test_request_context():
+        return [(section.offered_course.code, section.number, section.professor_ids,
+            section.schedule(), section.room, section.virtuality) for section in db.session.scalars(
+            db.select(CourseSection).filter_by(offer_id=offer_id).order_by(CourseSection.id))]
+
+def test_copy_offer(manager, units, unit_url, people, log_events):
+    """ The copy of an offer has its sections, with what the unit decided, but the professors who
+    no longer are, and the dates of its form. Both change apart """
+    support.add_offer(app, 1, start_date=datetime.date(2027, 3, 8), weeks=16)
+    for code, number, names, schedule in (('CI-0112', 1, ('ann', 'eve'), 'L 9-12, J 10-12'),
+            ('CI-0112', 5, (), ''), ('CI-0148', 1, ('eve',), 'S 8-12')):
+        support.add_offered_section(app, 1, code, [people[name] for name in names], schedule,
+            number=number, room='Aula 102', virtuality='low')
+    with app.app_context():
+        db.session.get(User, people['eve'].id).status = 'suspended'
+        AcademicUnit.find(units['ECCI']).campus_code = 21
+        db.session.commit()
+    before = copied(1)
+    page = html.unescape(manager.get(unit_url).text)
+    assert '{"duration": "semester", "term": "I", "weeks": 16, "year": 2028}' in page
+    data = { **OFFER, 'year': '2028', 'start_date': '2028-03-06', 'weeks': '15' }
+    response = manager.post('/admin/offers/1/copy', data=data)
+    assert response.status_code == 200 and rows(response.text) == ['offers_of_plan_1', 'offer_2',
+        'offer_1']
+    assert '3 sections copied from 2027-I to 2028-I.' in response.text
+    assert offers() == [(1, '2027-I', 'published'), (1, '2028-I', 'preparation')]
+    assert copied(1) == before and copied(2) == [
+        ('CI-0112', 1, [people['ann'].id], 'Mon 9:00-12:00, Thu 10:00-12:00', 'Aula 102', 'low'),
+        ('CI-0148', 1, [], 'Sat 8:00-12:00', 'Aula 102', 'low'),
+        ('CI-0112', 5, [], '', 'Aula 102', 'low')]
+    with app.app_context():
+        section = db.session.get(CourseSection, 4)
+        assert (section.period(), section.start_date, section.weeks, section.campus_code) == \
+            ('2028-I', datetime.date(2028, 3, 6), 15, 21)
+        assert (section.unit_ids, section.course_id) == ([units['ECCI']], None)
+    assert [event['data'] for event in log_events('plan_offer')] == [{ 'action': 'add',
+        'offer_id': 2, 'plan_id': 1, 'year': 2028, 'term': 'I', 'start_date': '2028-03-06',
+        'duration': 'semester', 'weeks': 15, 'source_offer_id': 1, 'sections': 3 }]
+    assert manager.post('/admin/offers/2/delete').status_code == 302
+    assert copied(1) == before
+
+def test_copy_shared_courses(manager, units, unit_url):
+    """ The sections of a course that two plans share are copied with the first of their offers, and
+    the course keeps the ones that it has in the term. The ones that other units offer, and the ones
+    of the courses that left the plan, are not copied """
+    assert unit_url
+    support.add_degree(app, units['ECCI'], plans=[{ 'code': '09', 'start_year': 2010 }], code='900')
+    support.add_plan_courses(app, 3, [('CI-0112', 'Programación I', 4, 1),
+        ('CI-0200', 'Redes', 4, 2)])
+    support.add_degree(app, units['FI'], plans=[{ 'code': '10', 'start_year': 2010 }], code='901')
+    support.add_plan_courses(app, 4, [('CI-0112', 'Programación I', 4, 1)])
+    for plan_id in (1, 3, 4):
+        support.add_offer(app, plan_id)
+    for offer_id, code, number in ((1, 'CI-0112', 1), (1, 'CI-0127', 1), (1, 'CI-0148', 1),
+            (2, 'CI-0200', 1), (3, 'CI-0112', 9)):
+        support.add_offered_section(app, offer_id, code, number=number)
+    with app.app_context():
+        db.session.delete(db.session.scalar(db.select(PlanCourse).filter(
+            PlanCourse.course.has(code='CI-0148'))))
+        db.session.commit()
+    data = { **OFFER, 'term': 'II', 'start_date': '' }
+    response = manager.post('/admin/offers/2/copy', data=data)
+    assert '2 sections copied' in response.text and 'already had' not in response.text
+    assert [section[:2] for section in copied(4)] == [('CI-0112', 1), ('CI-0200', 1)]
+    response = manager.post('/admin/offers/1/copy', data=data)
+    assert '1 section copied' in response.text
+    assert 'theirs were not copied: CI-0112.' in response.text
+    assert [section[:2] for section in copied(5)] == [('CI-0127', 1)]
+
+@pytest.mark.usefixtures('unit_url')
+def test_refused_copies(manager, monkeypatch, log_events):
+    """ A copy goes to a term without an offer of the plan, and has the limits of any other offer.
+    An error copies nothing """
+    support.add_offer(app, 1)
+    for number in (1, 2):
+        support.add_offered_section(app, 1, 'CI-0112', number=number)
+    data = { **OFFER, 'term': 'II' }
+    url = '/admin/offers/1/copy'
+    assert manager.post(url, data=OFFER).json['errors'].keys() == { 'term' }
+    assert manager.post(url, data={ **data, 'weeks': 'x' }).json['errors'].keys() == { 'weeks' }
+    assert manager.post('/admin/offers/9/copy', data=data).status_code == 404
+    monkeypatch.setattr(offer_controller, 'MAX_OFFER_SECTIONS', 1)
+    assert manager.post(url, data=data).json['errors']['term'] == \
+        'An offer has at most 1 sections.'
+    monkeypatch.undo()
+    monkeypatch.setattr(offer_controller, 'commit_unique', lambda: db.session.rollback() or False)
+    assert manager.post(url, data=data).json['errors']['term'].startswith('The offer could not')
+    monkeypatch.undo()
+    monkeypatch.setattr(offer_controller, 'MAX_OFFERS', 1)
+    assert manager.post(url, data=data).json['errors'].keys() == { 'term' }
+    assert len(offers()) == 1 and support.count(app, CourseSection) == 2
+    assert log_events('plan_offer') == []
+
 # States -------------------------------------------------------------------------------------------
 
 def test_publish(manager, unit_url, log_events):
@@ -223,6 +324,7 @@ def test_who_sees_and_changes_offers(client, units, unit_url, people, name, sees
     assert client.get(f'/unit/{units["FC"]}?offer=1').status_code == 404
     before = offers()
     for url, data in ((ADD_URL, { **OFFER, 'term': 'III' }), ('/admin/offers/1', OFFER),
+            ('/admin/offers/1/copy', { **OFFER, 'year': '2028', 'start_date': '' }),
             ('/admin/offers/2/publish', { 'published': '1' }), ('/admin/offers/1/delete', {})):
         response = client.post(url, data=data)
         if changes:
