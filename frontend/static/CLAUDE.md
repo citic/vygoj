@@ -200,6 +200,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   while the user writes, with the `search_field` class of `form.css` in its container. `HeadSearch`,
   `ProfessorSearch`, `CourseSearch`, `TeachingUnit`, and `SectionUnits` (below) extend it: extend it
   too for another field of this kind.
+- `js/admin/monitor.js`: the monitor of the backends (`monitor.html`), which replaces its part that
+  changes (`monitor_state.html`) at the rate of its field, and keeps its open table and its focus
+  (see "Monitor of the backends" in `design/readme.adoc`).
 - `js/admin/unit-form.js`: the form of an academic unit, with `HeadSearch` (`head-search.js`), the
   `SearchField` that finds its head among the registered users, and `LogoField` (`logo-field.js`), its
   logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address

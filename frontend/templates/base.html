@@ -142,11 +142,15 @@
 {%- if session.user %}
         {#- The load of the judge in the last hour, a column per minute, which load-chart.js draws
             from the status of the judge. Its height is the scale of the colors: blue without load,
-            and red when the backends are full #}
+            and red when the backends are full. It takes the administrators to the monitor #}
+{%-   set is_admin = 'admin' in session.user.roles %}
+{%-   if is_admin %}
+        <a class="load_link" href="{{ url_for('get_monitor') }}">
+{%-   endif %}
         <svg id="load_chart" class="load_chart" viewBox="0 0 60 20" width="60" height="20" role="img" aria-labelledby="load_chart_title">
           <title id="load_chart_title">{{ _('Load of the judge in the last hour') }}</title>
           <defs>
-            <linearGradient id="load_scale" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="0">
+            <linearGradient id="load_scale" class="load_scale" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="0">
               <stop class="idle" offset="0"></stop>
               <stop class="busy" offset="0.5"></stop>
               <stop class="full" offset="1"></stop>
@@ -154,6 +158,9 @@
           </defs>
           <path fill="url(#load_scale)"></path>
         </svg>
+{%-   if is_admin %}
+        </a>
+{%-   endif %}
 {%- endif %}
         VygOJ
       </span>

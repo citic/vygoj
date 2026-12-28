@@ -14,6 +14,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 import vyg
 from admin import UserAdminController
 from avatars import avatar_url
+from backend_monitor import MonitorController
 from backend_sampler import BackendSampler
 from backend_samples import BackendSample
 from browser_storage import storage_owner
@@ -767,6 +768,17 @@ def get_reports():
     """ Administrator asked for the reports: the check of the backends and the disk """
     log_visit()
     return ReportController.show()
+
+@app.route('/admin/monitor')
+def get_monitor():
+    """ Administrator asked for the monitor of the backends: their load and the runs in progress """
+    log_visit()
+    return MonitorController.show()
+
+@app.route('/admin/monitor/state')
+def get_monitor_state():
+    """ The page of the monitor refreshes itself: its part that changes, with a new sample """
+    return MonitorController.show_state()
 
 # Misc --------------------------------------------------------------------------------------------
 

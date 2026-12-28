@@ -123,6 +123,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_backend_samples.py`
 | The samples of the backends: that one process takes each one and asks every backend at the same time, when they are due, what the status of the judge and the runs read from the last one, the load of the last hour, the connections of the database that reading them takes, and the thread that takes them, which the tests of the other modules do not run.
 
+| `test_backend_monitor.py`
+| The monitor of the backends for the administrators: who may open it, the last sample of each backend, when a refresh takes a new one, that the refreshes do not keep the session active, the runs in progress, and the columns, times, and shape of the charts of each period.
+
 | `test_integer_ranges.py`
 | Integer ranges (`"2,4,10:15,20:"`) and their bounds, and the keys of `tests` in the configuration file of a problem: the order in which they apply, and the warnings of invalid and unused keys.
 
@@ -470,6 +473,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_confirmations.py`
 | The questions before the actions that delete or change something, pressed while the scripts of the page are still loading, refused and accepted: the public link of a résumé, deleting a user, the status of a user, only when it changes, and withdrawing a student.
+
+| `browser/test_backend_monitor.py`
+| The monitor of the backends: the link of the chart of the footer, _Refresh now_, the rate of the refreshes and its limits, what a refresh keeps in the page, and the refreshes that fail or whose session ended.
 
 | `browser/test_page_behavior.py`
 | The login and logout, the end of another session of the user from the preferences, the trust of the computer of the session, the notice of a session that ended for lack of activity with the link to log in again, the search while typing of the users page, the filters of the contents of a course and of the lists of courses, the links between problems, pages, and their course, the videos, audio, images, and subtitles of a statement with files of a media server (the browser applies the CSP, and the test answers for the server), the answers to the questions of a page without leaving it, also in fields of numbers and texts, the matrices laid out as tables or lists by the width of the page, the confirmation before suspending a user, the progress of the course in the total row of its contents and after the title of their column, the form of a section (weeks, dates, numbers, methods of enrollment, the password, and the values remembered), the tabs of the page of a section in the URL (Settings and Assessment), the enrollment with a password, and the Repositories section.

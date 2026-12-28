@@ -302,6 +302,10 @@ msgstr ""
 " del problema en el archivo de configuración del curso"
 
 #, python-format
+msgid "%(jobs)s of %(slots)s"
+msgstr "%(jobs)s de %(slots)s"
+
+#, python-format
 msgid "%(jobs)s of %(slots)s running"
 msgstr "%(jobs)s de %(slots)s en ejecución"
 
@@ -380,6 +384,12 @@ msgid "%(num)d report"
 msgid_plural "%(num)d reports"
 msgstr[0] "%(num)d reporte"
 msgstr[1] "%(num)d reportes"
+
+#, python-format
+msgid "%(num)d sample without answer"
+msgid_plural "%(num)d samples without answer"
+msgstr[0] "%(num)d muestra sin respuesta"
+msgstr[1] "%(num)d muestras sin respuesta"
 
 #, python-format
 msgid "%(num)d section"
@@ -514,6 +524,10 @@ msgid ""
 msgstr ""
 "%(unit)s, o una unidad dentro de ella, ofrece grupos o carreras, imparte "
 "cursos de planes de estudio, o tiene docentes, por lo que no se eliminó."
+
+#, python-format
+msgid "%(used)s of %(total)s"
+msgstr "%(used)s de %(total)s"
 
 msgid "(No institution)"
 msgstr "(Sin institución)"
@@ -1126,11 +1140,18 @@ msgid_plural "Authors"
 msgstr[0] "Autor"
 msgstr[1] "Autores"
 
+msgid "Available"
+msgstr "Disponible"
+
 msgid "Available courses"
 msgstr "Cursos disponibles"
 
 msgid "Average"
 msgstr "Promedio"
+
+#, python-format
+msgid "Average load: %(load)s, highest: %(peak)s"
+msgstr "Carga promedio: %(load)s, máxima: %(peak)s"
 
 #, python-format
 msgid "Average of %(num)d student"
@@ -2611,6 +2632,19 @@ msgstr "Última actividad:"
 msgid "Last day"
 msgstr "Último día"
 
+msgid "Last hour"
+msgstr "Última hora"
+
+msgid "Last month"
+msgstr "Último mes"
+
+#, python-format
+msgid "Last sample: %(time)s"
+msgstr "Última muestra: %(time)s"
+
+msgid "Last week"
+msgstr "Última semana"
+
 msgid "Layout"
 msgstr "Distribución"
 
@@ -2656,6 +2690,9 @@ msgstr "Línea"
 
 msgid "Lists of courses"
 msgstr "Listas de cursos"
+
+msgid "Load"
+msgstr "Carga"
 
 msgid "Load of the judge in the last hour"
 msgstr "Carga del juez en la última hora"
@@ -2750,6 +2787,9 @@ msgstr "Mediación"
 msgid "Medium"
 msgstr "Media"
 
+msgid "Memory"
+msgstr "Memoria"
+
 msgid "Minimum"
 msgstr "Mínimo"
 
@@ -2761,6 +2801,12 @@ msgstr "Modalidad"
 
 msgid "Modality of study"
 msgstr "Modalidad de estudio"
+
+msgid "Monitor"
+msgstr "Monitor"
+
+msgid "Monitor of the backends"
+msgstr "Monitor de los backends"
 
 msgid "Monthly"
 msgstr "Mensual"
@@ -2900,6 +2946,9 @@ msgstr "Ningún usuario activo tiene este nombre de usuario o correo."
 msgid "No activity yet."
 msgstr "Aún no hay actividad."
 
+msgid "No answer"
+msgstr "Sin respuesta"
+
 #, python-format
 msgid "No answer from %(down)s of %(count)s backends"
 msgstr "Sin respuesta de %(down)s de %(count)s backends"
@@ -2954,6 +3003,15 @@ msgstr ""
 
 msgid "No reports"
 msgstr "Sin reportes"
+
+msgid "No run is in progress."
+msgstr "No hay ejecuciones en curso."
+
+msgid "No sample of the backends could be taken. Try again later."
+msgstr "No se pudo tomar una muestra de los backends. Intente más tarde."
+
+msgid "No samples"
+msgstr "Sin muestras"
 
 msgid "No section matches the search."
 msgstr "Ningún grupo coincide con la búsqueda."
@@ -3130,6 +3188,10 @@ msgstr "Solo en: %(emphases)s"
 #, python-format
 msgid "Only of the emphasis: %(credits)s"
 msgstr "Solo del énfasis: %(credits)s"
+
+#, python-format
+msgid "Only the %(count)s oldest ones are shown."
+msgstr "Se muestran solo las %(count)s más antiguas."
 
 msgid "Only the best tasks of each student count; empty: all of them"
 msgstr "Solo cuentan las mejores actividades de cada estudiante; vacío: todas"
@@ -3489,6 +3551,9 @@ msgstr "Problemas de la configuración de este problema"
 msgid "Problems of the file of this page"
 msgstr "Problemas del archivo de esta página"
 
+msgid "Processors"
+msgstr "Procesadores"
+
 msgid "Professor"
 msgstr "Docente"
 
@@ -3623,6 +3688,12 @@ msgstr "Rehacer"
 
 msgid "Reference"
 msgstr "Referencia"
+
+msgid "Refresh every"
+msgstr "Refrescar cada"
+
+msgid "Refresh now"
+msgstr "Refrescar ahora"
 
 msgid "Regular"
 msgstr "Regular"
@@ -3807,6 +3878,9 @@ msgstr "Ejecutando"
 msgid "Runs"
 msgstr "Ejecuciones"
 
+msgid "Runs in progress"
+msgstr "Ejecuciones en curso"
+
 msgid "Résumé"
 msgstr "Currículo"
 
@@ -3915,6 +3989,9 @@ msgstr "Buscar en el contenido, p. ej. 2.3 o concepto:ciclo"
 
 msgid "Sec"
 msgstr "Gr"
+
+msgid "Seconds"
+msgstr "Segundos"
 
 msgid "Section"
 msgstr "Grupo"
@@ -5280,6 +5357,14 @@ msgstr ""
 " máximo de %(count)d estudiantes. Guarde como CSV los libros de una hoja "
 "de cálculo."
 
+msgid ""
+"The load of a backend is the larger of two percentages: its runs in "
+"progress, of the ones that it judges at the same time, and the use of its"
+" processors."
+msgstr ""
+"La carga de un backend es el mayor de dos porcentajes: sus ejecuciones en"
+" curso, de las que juzga al mismo tiempo, y el uso de sus procesadores."
+
 msgid "The logo could not be saved. Try again later."
 msgstr "No se pudo guardar el logotipo. Inténtelo de nuevo más tarde."
 
@@ -5341,6 +5426,9 @@ msgid "The other sessions ended. Their browsers will have to log in again."
 msgstr ""
 "Las otras sesiones se cerraron. Sus navegadores tendrán que ingresar de "
 "nuevo."
+
+msgid "The page could not be refreshed. Its data are not up to date."
+msgstr "No se pudo refrescar la página. Sus datos no están al día."
 
 msgid "The panel could not be loaded. Try again later."
 msgstr "No se pudo cargar el panel. Intente de nuevo más tarde."
@@ -6130,6 +6218,9 @@ msgstr[1] ""
 "Esta versión de %(name)s tiene %(num)s problemas sin lenguajes en común "
 "con el curso, que los estudiantes no ven: %(problems)s."
 
+msgid "Time"
+msgstr "Hora"
+
 msgid "Time left"
 msgstr "Tiempo restante"
 
@@ -6273,6 +6364,9 @@ msgstr "Use hasta 32 letras minúsculas, dígitos y guiones"
 #, python-format
 msgid "Used by: %(names)s"
 msgstr "Se usa en: %(names)s"
+
+msgid "User"
+msgstr "Usuario"
 
 #, python-format
 msgid "User %(id)d: %(username)s"
@@ -7340,6 +7434,9 @@ msgstr "actualidad"
 
 msgid "records"
 msgstr "registros"
+
+msgid "seconds"
+msgstr "segundos"
 
 #, python-format
 msgid "section %(number)s"

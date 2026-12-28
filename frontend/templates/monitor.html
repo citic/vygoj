@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+    <link rel="stylesheet" href="/css/charts.css">
+{%- endblock %}
+{%- block main %}
+      <main class="monitor">
+        <h2>{{ _('Monitor of the backends') }}</h2>
+        {#- The period of the charts, and how often the page refreshes itself, only while it is open:
+            the rate has no name, so it is not sent, and the browser does not remember it. The
+            button takes a new sample now, or loads the page again without scripts #}
+        <form id="monitor_form" class="monitor_controls" action="{{ url_for('get_monitor') }}" data-state-url="{{ url_for('get_monitor_state') }}">
+          <label>{{ _('Period') }}
+            <select name="period">
+{%- for name, period in it.periods.items() %}
+              <option value="{{ name }}"{% if name == it.period %} selected{% endif %}>{{ period.name }}</option>
+{%- endfor %}
+            </select>
+          </label>
+          <label>{{ _('Refresh every') }}
+            <input type="number" id="refresh_rate" min="{{ it.min_refresh }}" max="{{ it.max_refresh }}" step="1" value="{{ it.refresh_rate }}" required autocomplete="off">
+            {{ _('seconds') }}
+          </label>
+          <button type="submit" class="button outline neutral"><span class="symbol material-symbols-outlined" aria-hidden="true">sync</span>{{ _('Refresh now') }}</button>
+        </form>
+        <p id="monitor_error" class="monitor_error" role="alert" hidden></p>
+        <div id="monitor_state">
+{%- include 'monitor_state.html' %}
+        </div>
+      </main>
+{%- endblock %}
+{%- block scripts %}
+  {{ super() }}
+    <script src="/js/admin/monitor.js" type="module" async></script>
+{%- endblock %}

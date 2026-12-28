@@ -150,6 +150,11 @@ class Run(db.Model):
         return datetime.timedelta(seconds=Limits.max_backend_wait() + STALE_RUN_GRACE)
 
     @staticmethod
+    def in_progress(now: datetime.datetime):
+        """ Return the condition of the runs that are running at the moment now """
+        return db.and_(Run.finished.is_(None), Run.started > now - Run.stale_age())
+
+    @staticmethod
     def check_limits(user_id: int, now: datetime.datetime):
         """ Raise RunRejected if the user cannot run code now """
         recent = db.select(Run).filter(Run.user_id == user_id, Run.started > now - RUNS_WINDOW)
@@ -182,7 +187,7 @@ class Run(db.Model):
         if not capacity:
             return
         running = db.session.scalar(db.select(db.func.count()).select_from(Run).filter(
-            Run.finished.is_(None), Run.started > now - Run.stale_age()))
+            Run.in_progress(now)))
         if running >= capacity:
             raise JudgeBusy()
         if running * 100 < capacity * app.config['FAIR_SHARE_LOAD']:

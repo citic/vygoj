@@ -1,0 +1,120 @@
+{#- The part of the monitor of the backends that changes (backend_monitor.py), in its page
+    (monitor.html), which asks for it alone in each refresh #}
+{%- import 'chart_macros.html' as charts with context %}
+{%- set history = it.history %}
+        <p class="sample_time">{% if it.taken %}{{ _('Last sample: %(time)s', time=it.taken) }}{% else %}{{ _('No sample of the backends could be taken. Try again later.') }}{% endif %}</p>
+{%- if it.samples %}
+        <div class="table_scroll">
+          <table id="backend_table" class="data_table">
+            <thead>
+              <tr>
+                <th scope="col">{{ _('Backend') }}</th>
+                <th scope="col">{{ _('State') }}</th>
+                <th scope="col">{{ _('Version') }}</th>
+                <th scope="col" class="count">{{ _('Runs') }}</th>
+                <th scope="col" class="count">{{ _('Processors') }}</th>
+                <th scope="col" class="count">{{ _('Memory') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+{%-   for sample in it.samples %}
+              <tr class="backend" data-status="{{ 'online' if sample.online else 'offline' }}">
+                <th scope="row" class="uri"><code>{{ sample.uri }}</code></th>
+                <td class="availability"><span class="symbol material-symbols-outlined" aria-hidden="true">{{ 'check_circle' if sample.online else 'error' }}</span>{{ _('Available') if sample.online else _('No answer') }}</td>
+                <td class="version">{{ sample.version or '—' }}{% if sample.commit %} <small class="commit">{{ sample.commit }}</small>{% endif %}</td>
+                <td class="count jobs">{% if sample.online %}{{ _('%(jobs)s of %(slots)s', jobs=sample.jobs, slots=sample.slots) }}{% else %}—{% endif %}</td>
+                <td class="count cpu">{% if sample.cpu is not none %}{{ sample.cpu|round|int }}%{% else %}—{% endif %}</td>
+                <td class="count memory">{% if sample.memory_total %}{{ _('%(used)s of %(total)s', used=sample.memory_used|filesizeformat(true), total=sample.memory_total|filesizeformat(true)) }}{% else %}—{% endif %}</td>
+              </tr>
+{%-   endfor %}
+            </tbody>
+          </table>
+        </div>
+{%- endif %}
+        <h3>{{ _('Load') }}</h3>
+        <p class="hint">{{ _('The load of a backend is the larger of two percentages: its runs in progress, of the ones that it judges at the same time, and the use of its processors.') }}</p>
+{#- A chart per backend, as the one of the footer: columns from blue to red as high as the load, over
+    an almost black background, and a mark below the ones with samples that it did not answer #}
+{%- for chart in history.charts %}
+{%-   set area = chart.area() %}
+{%-   set scale = 'load_scale_' ~ loop.index %}
+{%-   set load, missed = chart.summary() %}
+        <figure class="chart_figure load_history">
+          <figcaption><code>{{ chart.uri }}</code></figcaption>
+          <svg class="week_chart" viewBox="0 0 {{ area.width }} {{ area.height }}" role="img" aria-label="{{ [chart.uri, load, missed]|select|join('. ') }}">
+            <defs>
+              <linearGradient id="{{ scale }}" class="load_scale" gradientUnits="userSpaceOnUse" x1="0" y1="{{ area.bottom }}" x2="0" y2="{{ area.top }}">
+                <stop class="idle" offset="0"></stop>
+                <stop class="busy" offset="0.5"></stop>
+                <stop class="full" offset="1"></stop>
+              </linearGradient>
+            </defs>
+            <rect class="plot" x="{{ area.left }}" y="{{ area.top }}" width="{{ area.right - area.left }}" height="{{ area.bottom - area.top }}"></rect>
+{{- charts.axes(chart) }}
+            <path d="{{ chart.path() }}" fill="url(#{{ scale }})"></path>
+{%-   for x in chart.missed() %}
+            <rect class="missed" x="{{ x }}" y="{{ area.bottom + 2 }}" width="{{ chart.slot|round(1) }}" height="4"></rect>
+{%-   endfor %}
+{%-   for x, text in chart.slots() %}
+            <g class="slot"><title>{{ text }}</title><rect fill="transparent" x="{{ x }}" y="{{ area.top }}" width="{{ chart.slot|round(1) }}" height="{{ area.bottom - area.top + 6 }}"></rect></g>
+{%-   endfor %}
+          </svg>
+          <p class="hint">{{ load }}{% if missed %} <span class="missed_mark">{{ missed }}</span>{% endif %}</p>
+        </figure>
+{%- endfor %}
+        <details id="load_numbers" class="chart_table">
+          <summary>{{ _('Show the numbers') }}</summary>
+          <table class="data_table">
+            <thead>
+              <tr>
+                <th scope="col">{{ _('Time') }}</th>
+{%- for chart in history.charts %}
+                <th scope="col" class="count"><code>{{ chart.uri }}</code></th>
+{%- endfor %}
+              </tr>
+            </thead>
+            <tbody>
+{%- for time, loads in history.steps() %}
+              <tr>
+                <th scope="row">{{ time }}</th>
+{%-   for load in loads %}
+                <td class="count">{% if load is not none %}{{ load|round|int }}%{% else %}—{% endif %}</td>
+{%-   endfor %}
+              </tr>
+{%- endfor %}
+            </tbody>
+          </table>
+        </details>
+        <h3>{{ _('Runs in progress') }} <span id="run_count" class="run_count">({{ it.run_count }})</span></h3>
+{%- if it.runs %}
+        <div class="table_scroll">
+          <table id="run_table" class="data_table">
+            <thead>
+              <tr>
+                <th scope="col">{{ _('User') }}</th>
+                <th scope="col">{{ _('Course') }}</th>
+                <th scope="col">{{ _('Problem') }}</th>
+                <th scope="col">{{ _('Start') }}</th>
+                <th scope="col" class="count">{{ _('Seconds') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+{%-   for row in it.runs %}
+{%-     set run = row.run %}
+              <tr>
+                <th scope="row"><a href="{{ url_for('get_user_page', user_id=row.user.id) }}" title="{{ row.user.username }}">{{ row.user.fullname or row.user.username }}</a></th>
+                <td><a href="{{ url_for('get_course', name=run.course) }}">{{ run.course }}</a></td>
+                <td><a href="{{ url_for('get_problem', course=run.course, problem=run.problem) }}">{{ run.problem }}</a></td>
+                <td>{{ row.started }}</td>
+                <td class="count">{{ row.seconds }}</td>
+              </tr>
+{%-   endfor %}
+            </tbody>
+          </table>
+        </div>
+{%-   if it.run_count > it.runs|length %}
+        <p class="hint">{{ _('Only the %(count)s oldest ones are shown.', count=it.runs|length) }}</p>
+{%-   endif %}
+{%- else %}
+        <p class="hint">{{ _('No run is in progress.') }}</p>
+{%- endif %}

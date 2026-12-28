@@ -675,7 +675,7 @@
 /* Reports of the administrators: the backends checked when the frontend started, whose addresses
    have no spaces and break anywhere to fit narrow screens, with the commit of their version muted,
    and the address of the ones that did not answer in red */
-.reports {
+:is(.reports, .monitor) {
   & .backend .uri {
     overflow-wrap: anywhere;
   }
@@ -686,5 +686,83 @@
 
   & .backend[data-status="offline"] .uri {
     color: var(--error-text);
+  }
+}
+
+/* Monitor of the backends (monitor.html): its controls in a row, the table of the last sample, a chart
+   of the load per backend, and the runs in progress */
+.monitor {
+  & .monitor_controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1.5rem;
+  }
+
+  & #refresh_rate {
+    width: 5rem;
+  }
+
+  & .monitor_controls select {
+    padding: 7px;
+    border: 1px solid var(--card-border);
+    border-radius: 0.375rem;
+    font: inherit;
+  }
+
+  & .monitor_controls .symbol {
+    margin-inline-end: 0.35rem;
+    font-size: 1.25rem;
+    vertical-align: middle;
+  }
+
+  & .monitor_error {
+    color: var(--error-text);
+  }
+
+  & .sample_time {
+    color: var(--muted-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .table_scroll,
+  & .chart_table {
+    overflow-x: auto;
+  }
+
+  & .count {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* The addresses keep their letters in the header of the table */
+  & th code {
+    text-transform: none;
+  }
+
+  & .run_count {
+    color: var(--muted-text);
+    font-weight: normal;
+  }
+
+  & .availability {
+    white-space: nowrap;
+  }
+
+  & .availability .symbol {
+    margin-inline-end: 0.25rem;
+    color: var(--grade-complete);
+    font-size: 1.1rem;
+    vertical-align: middle;
+  }
+
+  & .backend[data-status="offline"] :is(.availability, .availability .symbol) {
+    color: var(--error-text);
+  }
+
+  & .chart_table > summary {
+    width: fit-content;
+    color: var(--label-color);
+    cursor: pointer;
   }
 }

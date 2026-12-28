@@ -23,8 +23,9 @@ ACTIVITY_RESOLUTION = datetime.timedelta(minutes=1)
 # Characters of the user agent of a browser that are kept, which tell its browser and system
 MAX_USER_AGENT_LENGTH = 256
 # Endpoints that the pages ask for by themselves, which are not activity of the user: the status of
-# the backends, which every page asks for every minute, would keep a forgotten session active
-PASSIVE_ENDPOINTS = ('get_status',)
+# the backends, which every page asks for every minute, and the refreshes of the monitor of the
+# administrators would keep a forgotten session active
+PASSIVE_ENDPOINTS = ('get_status', 'get_monitor_state')
 # Longest time between two signals of the activity of the user in a page (session-activity.js),
 # which is also at most a third of SESSION_IDLE_MINUTES
 MAX_ACTIVITY_INTERVAL = datetime.timedelta(minutes=5)
