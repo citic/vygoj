@@ -50,7 +50,7 @@
                   <td class="actions">
 {{- publish_button(offer, names) }}
 {{- degree_macros.form_button('edit', _('Edit'), _('Edit offer %(offer)s of plan %(plan)s', **names), 'offer_form', url_for('edit_offer', offer_id=offer.id), offer.values()) }}
-{{- degree_macros.delete_button(url_for('delete_offer', offer_id=offer.id), _('Delete offer %(offer)s of plan %(plan)s with its sections?', **names), _('Delete offer %(offer)s of plan %(plan)s', **names)) }}
+{{- degree_macros.delete_button(url_for('delete_offer', offer_id=offer.id), _('Delete offer %(offer)s of plan %(plan)s with its sections? The ones that their professors already offered stay with them.', **names), _('Delete offer %(offer)s of plan %(plan)s', **names)) }}
                   </td>
 {%- endif %}
                 </tr>
@@ -127,11 +127,12 @@
 {%- endmacro %}
 
 {#- The row of a section, with the buttons that change and delete it, unless it is of the offer of
-    another unit #}
+    another unit. Who manages the unit also sees the course of the professor who opened it #}
 {%- macro offered_section_row(section, course, it) %}
 {%- set names = {'number': section.padded_number(), 'name': course.code} %}
                 <tr class="offered_section" id="offered_section_{{ section.id }}" data-level="2">
-                  <td class="name"><span class="code">{{ names.number }}</span></td>
+                  <td class="name"><span class="code">{{ names.number }}</span>
+{%- if it.can_edit and section.course %} <small class="opened_course" title="{{ _('Its professor offered it with the course %(name)s', name=section.course.name) }}">{{ section.course.name }}</small>{% endif %}</td>
                   <td class="section_professors">{{ professor_names(section, it) }}</td>
                   <td class="schedule">{% for lesson in section.lesson_texts() %}<span class="lesson">{{ lesson }}{{ ',' if not loop.last }}</span>{{ ' ' if not loop.last }}{% endfor %}</td>
                   <td class="room">{{ section.room }}</td>
@@ -140,7 +141,8 @@
                   <td class="actions">
 {%-   if section.id in it.changeable %}
                     <button type="button" class="open_form small quiet confirm material-symbols-outlined" data-form="offered_section_form" data-url="{{ url_for('edit_offered_section', offer_id=it.offer.id, section_id=section.id) }}" data-values='{{ it.changeable[section.id]['values']|tojson }}' data-professors='{{ it.changeable[section.id].professors|tojson }}' title="{{ _('Edit') }}" aria-label="{{ _('Edit section %(number)s of %(name)s', **names) }}" hidden>edit</button>
-{{- degree_macros.delete_button(url_for('delete_offered_section', offer_id=it.offer.id, section_id=section.id), _('Delete section %(number)s of %(name)s?', **names), _('Delete section %(number)s of %(name)s', **names)) }}
+{%- set question = _('Delete section %(number)s of %(name)s from the offer? Its professor already offered it, and keeps it with its students.', **names) if section.course else _('Delete section %(number)s of %(name)s?', **names) %}
+{{- degree_macros.delete_button(url_for('delete_offered_section', offer_id=it.offer.id, section_id=section.id), question, _('Delete section %(number)s of %(name)s', **names)) }}
 {%-   endif %}
                   </td>
 {%- endif %}

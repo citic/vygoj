@@ -6,9 +6,10 @@ from flask_babel import gettext, lazy_gettext
 from wtforms import validators
 
 from admin import with_role
-from courses.course_section import MAX_NUMBER, MIN_NUMBER, CourseSection
+from courses.course_section import MAX_NUMBER, MIN_NUMBER, CourseSection, taken_numbers
 from courses.offered_section import MAX_ROOM_LENGTH, MAX_SECTION_PROFESSORS, VIRTUALITIES
 from courses.section_schedule import MAX_SCHEDULE_LENGTH, ScheduleError, parse_schedule
+from courses.section_roster import has_student_work
 from db import db
 from forms import IdsField, choices, clean_line
 from users import User
@@ -43,9 +44,16 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
             raise validators.ValidationError(gettext('Write the days and times of the lessons, e.g.'
                 ' Mon 9:00-12:00, Thu 10:00-12:00, without lessons at once.')) from error
 
+    def removes_opener(self, section: CourseSection) -> bool:
+        """ Return whether the professor who opened the section, if any, is not among the ones of
+        the form. The section leaves the offer with them then """
+        return (section.course_id is not None
+            and section.course.repo.user_id not in self.professor_ids.data)
+
     def check(self, section: CourseSection):
-        """ Add an error to the form if another section of the course has the number in the term, or
-        if its professors are not users with that role. The ones that the section has may stay """
+        """ Add an error to the form if another section of the course has the number in the term, if
+        the section that a professor opened has students, whose solutions its number names, or if
+        its professors are not users with that role. The ones that the section has may stay """
         same_number = db.select(CourseSection.id).where(
             CourseSection.offered_course_id == section.offered_course_id,
             CourseSection.year == section.year, CourseSection.term == section.term,
@@ -55,6 +63,14 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
             same_number = same_number.where(CourseSection.id != section.id)
         if db.session.scalar(same_number.limit(1)) is not None:
             self.number.errors.append(gettext('The course has another section with this number.'))
+        elif (section.course_id is not None and self.number.data != section.number
+                and not self.removes_opener(section)):
+            if has_student_work(section):
+                self.number.errors.append(gettext('The section has or had students, so its number'
+                    ' does not change.'))
+            elif taken_numbers(section.course_id, section, [self.number.data]):
+                self.number.errors.append(gettext('The course %(name)s has another section with'
+                    ' this number.', name=section.course.name))
         # A tuple while it has no errors
         self.professor_ids.errors = self.professor_errors(section.professor_ids)
 

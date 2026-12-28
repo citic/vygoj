@@ -1314,3 +1314,8 @@ pre {
   margin-top: 0;
   padding: 0.5em;
 }
+
+/* The lines of the schedule of a section break between its lessons */
+.lesson {
+  white-space: nowrap;
+}

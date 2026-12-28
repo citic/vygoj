@@ -181,7 +181,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     academic unit that made it (#249): its offer, course in the institution, virtuality, room,
     lessons, and professors. A section that no professor opened has no course of a repo
     (`course_id` is null) and is only in the offer: `CourseSection.find()` never returns it, and a
-    query of sections that does not join a `RepoCourse` must leave it out. `section_schedule.py`:
+    query of sections that does not join a `RepoCourse` must leave it out. Once opened, the unit
+    still decides its `UNIT_FIELDS`, read only in the form of the professor, and nothing of the
+    offer deletes it: it leaves the offer (`leave_offer()`, `replace_in_offer()`, which adds
+    another one to open in its place). `section_schedule.py`:
     the lessons (`section_lessons` table), `parse_schedule()`, which reads the text that people
     write (`K-V 17-18:50` is Tuesday and Friday), and `write_schedule()`.
   - `section_unit.py`: `OfferedByUnits`, the part of `CourseSection` about who offers it: its
@@ -887,6 +890,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     as `offered_section`, which answer their table again (`templates/offered_sections.html`), with
     `OfferedSectionForm` (`offered_section_form.py`) and the search of their professors
     (`professor_search.py`). See "Sections of an offer" in `design/readme.adoc`.
+  - `assigned_sections.py`: the sections of the published offers that a professor may open
+    (`assigned_courses()`, for their home page), and the professors who teach them
+    (`assigned_professors()`). `assigned_section_controller.py`: `AssignedSectionController`, the
+    pages where a professor chooses a course and opens the section with the form of
+    `SectionController` (`/section/<id>/offer`). See "Opening a section of an offer" in
+    `design/readme.adoc`.
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge

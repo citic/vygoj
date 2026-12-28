@@ -28,7 +28,7 @@ class OfferForm(flask_wtf.FlaskForm):
         """ Add an error to the form if the plan has another offer in the term, if the offer changes
         its term and has sections, whose numbers may be of others there, or if the start date is in
         another year, which is a typing error. The first term of a year may start at the end of the
-        previous one """
+        previous one, and the third one at the beginning of the next one """
         same_term = db.select(PlanOffer.id).where(PlanOffer.plan_id == offer.plan_id,
             PlanOffer.year == self.year.data, PlanOffer.term == self.term.data)
         has_sections = False
@@ -42,5 +42,6 @@ class OfferForm(flask_wtf.FlaskForm):
             self.term.errors.append(gettext('The offer has sections, so its year and term do not'
                 ' change.'))
         start_date = self.start_date.data
-        if start_date and not self.year.data - 1 <= start_date.year <= self.year.data:
+        last_year = self.year.data + (self.term.data == TERMS[-1])
+        if start_date and not self.year.data - 1 <= start_date.year <= last_year:
             self.start_date.errors.append(gettext('Write a date of the year of the offer.'))

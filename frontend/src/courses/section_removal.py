@@ -51,7 +51,7 @@ class SectionRemovalController:
         shown. The solutions stay in the repos of the students """
         section, _ = SectionRemovalController.find_section(section_id, change=True)
         # Who enrolls meanwhile waits for it, and then finds no section
-        db.session.execute(db.select(CourseSection.id).filter_by(id=section.id).with_for_update())
+        CourseSection.lock(section.id)
         unit = SectionRemovalController.origin_unit(section)
         back_url = SectionRemovalController.back_url(unit)
         repo_course, commit, code = section.course, section.commit, section_code(section)
@@ -65,6 +65,8 @@ class SectionRemovalController:
                 unit=unit and unit.id))
         data = { 'section_id': section.id, **section.values(), 'commit': commit,
             'students': work.enrolled, 'invitations': work.invited }
+        # The offer of a unit keeps the section, for another professor, or the same one, to open it
+        offered = section.replace_in_offer() if section.offer_id is not None else None
         delete_work(section)
         course_id = section.course_id
         db.session.execute(db.delete(CourseSection).filter_by(id=section.id))
@@ -74,6 +76,8 @@ class SectionRemovalController:
         remove_unused_items(course_id, None)
         db.session.commit()
         SectionController.release(repo_course, commit)
+        if offered is not None:
+            data.update(offer_id=offered.offer_id, offered_section_id=offered.id)
         log_event('section_delete', data, course=name, section_code=code)
         flask.flash(gettext('Section %(number)s of %(name)s deleted.', number=number, name=name),
             'success')

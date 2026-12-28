@@ -19,6 +19,7 @@ from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
 from courses.student_tasks import StudentTasks
 from profiles.progress_charts import mastery_chart
+from offers.assigned_sections import assigned_courses
 from repos.disk_space import DiskReport
 from repos.git_repo import COMMIT_PATTERN, GitError, user_folder
 from repos.professor_repo import CloneError, CourseRepo
@@ -217,10 +218,11 @@ class CourseController:
         user = flask.session.get('user')
         user_id = User.logged_id()
         professor = bool(user_id) and has_role('professor')
-        prepared = taught = enrolled = available = []
+        prepared = assigned = taught = enrolled = available = []
         if user_id:
             if professor:
                 prepared = CourseController.prepared_entries(RepoCourse.prepared_by(user_id))
+                assigned = assigned_courses(user_id)
                 taught = CourseController.section_entries(CourseSection.taught_by(user_id),
                     main_card=True)
             enrolled = enrolled_entries(user_id)
@@ -236,8 +238,10 @@ class CourseController:
             ],
             # Cards of the courses of the repos of the professor, None for other users
             'prepared_courses': prepared if professor else None,
-            # Cards of the courses with the sections that the professor teaches, None for others
+            # Cards of the courses with the sections that the professor teaches, None for others,
+            # and before them the ones that their units assigned to them and they did not open yet
             'taught_courses': taught if professor else None,
+            'assigned_courses': assigned,
             # Cards of the courses where the user is enrolled, each one with the section that they
             # see, the two that they take at once, and the next one, if any
             'enrolled_courses': enrolled,
@@ -249,8 +253,8 @@ class CourseController:
             'available_courses': available,
             # The id of the list of courses whose tab is selected: the first one with courses. The
             # script of the page selects another one if the URL or the browser tells it
-            'selected_list': next((name for name, entries in lists.items() if entries),
-                'enrolled_courses'),
+            'selected_list': next((name for name, entries in lists.items()
+                if entries or name == 'taught_courses' and assigned), 'enrolled_courses'),
             'courses_per_page': COURSES_PER_PAGE,
             'sections_per_page': SECTIONS_PER_PAGE,
             # The student repos near full and the free space of the disk, which administrators are

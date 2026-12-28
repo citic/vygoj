@@ -56,6 +56,9 @@
 {%- endif %}
 {%- if statistics is not none %}
                         <li class="statistics">{{ statistics }}</li>
+{%-   if entry.shown_section and entry.shown_section.has_schedule %}
+                        <li class="schedule">{{ section_schedule(entry.shown_section) }}</li>
+{%-   endif %}
 {%-   if entry.next_section %}
                         <li class="next_section">{{ _('From %(date)s', date=entry.next_section.start_date.isoformat()) }}: {{ section_name(entry.next_section) }}</li>
 {%-   endif %}
@@ -91,11 +94,67 @@
 {{ _('Section %(number)s (%(period)s)', number=section.padded_number(), period=section.period()) if section.period() else _('Section %(number)s', number=section.padded_number()) }}{% if section.place() %}, {{ section.place() }}{% endif %}
 {%- endmacro %}
 
+{#- When, where, and how the lessons of a section are, if the unit that offers it told so
+    (has_schedule), e.g. Mon 9:00-12:00, Thu 10:00-12:00 · Lab 102 · In person #}
+{%- macro section_schedule(section) -%}
+{%- set dot = joiner(' · ') -%}
+{%- if section.lessons %}{{ dot() }}{% for lesson in section.lesson_texts() %}<span class="lesson">{{ lesson }}{{ ',' if not loop.last }}</span>{{ ' ' if not loop.last }}{% endfor %}{% endif -%}
+{%- if section.room %}{{ dot() }}{{ section.room }}{% endif -%}
+{%- if section.virtuality %}{{ dot() }}{{ SECTION_VIRTUALITIES[section.virtuality] }}{% endif -%}
+{%- endmacro %}
+
+{#- The academic units that offer a section, its institution, and its campus, in a table #}
+{%- macro section_place(section) -%}
+{% for unit in section.offering_units() %}<span class="unit" title="{{ unit.path_name() }}">{{ unit.short_name() }}</span>{% if section.campus or not loop.last %}, {% endif %}{% endfor %}{{ section.campus }}
+{%- endmacro %}
+
+{#- Card of a course of an institution whose sections an academic unit assigned to the professor in
+    an offer, and nobody opened yet (assigned_courses()), before the ones that they teach: a row per
+    section, with Offer, which opens the page where they choose one of their courses for it #}
+{%- macro assigned_entry(entry) %}
+{%- set course, unit = entry.offered_course, entry.sections[0].unit %}
+                  <article class="course_item assigned">
+                    <header>
+                      <img class="picture" src="/img/logo2.svg" alt="" width="64" height="60">
+                      <h3><span class="code">{{ course.code }}</span> <span class="course_title">{{ course.name }}</span></h3>
+                      <p class="description">{{ _('%(unit)s assigned you these sections. Offer each one with one of your prepared courses, so your students can enroll in it.', unit=unit.full_name()) }}</p>
+                      <ul class="facts">
+                        <li class="section_count">{{ ngettext('%(num)d section to offer', '%(num)d sections to offer', entry.sections|length) }}</li>
+                      </ul>
+                    </header>
+                    <section class="sections" aria-label="{{ _('Sections of %(name)s', name=course.code) }}">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col" class="number">{{ _('Section') }}</th>
+                            <th scope="col" class="period">{{ _('Period') }}</th>
+                            <th scope="col" class="campus">{{ _('Institution and campus') }}</th>
+                            <th scope="col" class="schedule">{{ _('Schedule') }}</th>
+                            <th scope="col" class="actions">{{ _('Actions') }}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+{%- for section in entry.sections %}
+                          <tr>
+                            <th scope="row" class="number">{{ section.padded_number() }}</th>
+                            <td class="period">{{ section.period() }}</td>
+                            <td class="campus">{{ section_place(section) }}</td>
+                            <td class="schedule">{{ section_schedule(section) }}</td>
+                            <td class="actions"><a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('choose_section_course', section_id=section.id) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer section %(number)s of %(name)s', number=section.padded_number(), name=course.code) }}">add_circle</a></td>
+                          </tr>
+{%- endfor %}
+                        </tbody>
+                      </table>
+                    </section>
+                  </article>
+{%- endmacro %}
+
 {#- Sections of a course in its card in the lists of the home page: a row per section with its
     data, and its actions from the call block, which receives the row (the section and its number
     of students), as quiet icon buttons. taught adds the columns of its professor: students and
     the version of the course (the commit that the section shows), and makes its number a link to
-    the page of the section, which covers the row, so any part of it but the actions opens it.
+    the page of the section, which covers the row, so any part of it but the actions opens it. The
+    schedule has a column only if a unit told the one of a section.
     enrolled has the grade of a student in each section instead of its cost. On
     narrow cards each row is a few lines of its data. Beyond page_size sections, a search above
     them keeps the ones that match it, page_size at a time, with the pages below them
@@ -103,6 +162,7 @@
     unique #}
 {%- macro section_table(entry, name, page_size, taught=false, enrolled=false) %}
 {%- set paged = entry.sections|length > page_size %}
+{%- set scheduled = entry.sections|selectattr('section.has_schedule')|first is defined %}
                     <section class="sections" aria-label="{{ _('Sections of %(name)s', name=entry.course.name) }}">
 {%- if paged %}
                       <form class="list_search" role="search" hidden>
@@ -115,6 +175,9 @@
                             <th scope="col" class="number">{{ _('Section') }}</th>
                             <th scope="col" class="period">{{ _('Period') }}</th>
                             <th scope="col" class="campus">{{ _('Institution and campus') }}</th>
+{%- if scheduled %}
+                            <th scope="col" class="schedule">{{ _('Schedule') }}</th>
+{%- endif %}
                             <th scope="col" class="modality">{{ _('Modality') }}</th>
                             <th scope="col" class="duration">{{ _('Duration') }}</th>
                             <th scope="col" class="dates">{{ _('Dates') }}</th>
@@ -140,7 +203,10 @@
                             <th scope="row" class="number">{{ section.padded_number() }}</th>
 {%- endif %}
                             <td class="period">{{ section.period() }}</td>
-                            <td class="campus">{% for unit in section.offering_units() %}<span class="unit" title="{{ unit.path_name() }}">{{ unit.short_name() }}</span>{% if section.campus or not loop.last %}, {% endif %}{% endfor %}{{ section.campus }}</td>
+                            <td class="campus">{{ section_place(section) }}</td>
+{%- if scheduled %}
+                            <td class="schedule">{{ section_schedule(section) }}</td>
+{%- endif %}
                             <td class="modality">{{ SECTION_MODALITIES[section.modality][0] }}</td>
                             <td class="duration">{{ SECTION_DURATIONS[section.duration] }}{% if section.weeks %} <span class="weeks">({{ ngettext('%(num)d week', '%(num)d weeks', section.weeks) }})</span>{% endif %}</td>
                             <td class="dates">

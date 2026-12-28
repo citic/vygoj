@@ -22,7 +22,7 @@ import datetime
 import hmac
 
 from flask_babel import lazy_gettext
-from sqlalchemy.orm import contains_eager
+from sqlalchemy.orm import contains_eager, selectinload
 
 from db import commit_unique, db, is_id
 from courses.assessment_scheme import AssessmentScheme
@@ -160,6 +160,22 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         if self.assessment_scheme is not None and self.assessment_scheme.id is None:
             self.assessment_scheme.owner_section = self
 
+    def open_with(self, course: RepoCourse, scheme: AssessmentScheme):
+        """ Give the section of an offer the course of the professor who opens it, in the version of
+        the last pull of its repo, and a new assessment scheme of its own """
+        self.course_id, self.commit = course.id, course.commit
+        self.assessment_scheme = scheme
+        scheme.owner_section = self
+
+    @staticmethod
+    def lock(section_id: int):
+        """ Make the other requests that lock the section wait until this one ends, e.g. a professor
+        opens it while its unit deletes it. Call it before reading the section, but after locking
+        the units (UnitAccess.for_change()), if the request does, always in the same order """
+        if is_id(section_id):
+            db.session.execute(db.select(CourseSection.id).filter_by(id=section_id)
+                .with_for_update())
+
     @staticmethod
     def find(section_id: int) -> 'CourseSection | None':
         """ Return the section of the given id, or None. Ids out of the range of the column are
@@ -188,8 +204,8 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         """ Return the sections of the courses of the repos of the user, also of hidden courses, or
         only the ones of the courses of the given names, or where the student of the given id is or
         was enrolled, but not the ones that they withdrew from """
-        query = db.select(CourseSection).join(RepoCourse).join(ProfessorRepo).where(
-            ProfessorRepo.user_id == user_id)
+        query = db.select(CourseSection).options(selectinload(CourseSection.lessons)).join(
+            RepoCourse).join(ProfessorRepo).where(ProfessorRepo.user_id == user_id)
         if courses is not None:
             query = query.where(RepoCourse.name.in_(courses))
         if student_id is not None:
@@ -205,7 +221,8 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         for section in Enrollment.sections_of(user_id):
             enrolled[section.course_id].append(section)
         open_sections = db.session.scalars(db.select(CourseSection).join(RepoCourse)
-            .where(CourseSection.open_condition()).order_by(*CourseSection.order())).all()
+            .options(selectinload(CourseSection.lessons)).where(CourseSection.open_condition())
+            .order_by(*CourseSection.order())).all()
         return [section for section in open_sections
             if not any(section.excludes(other) for other in enrolled[section.course_id])]
 
@@ -373,11 +390,11 @@ def with_section(url: str, section: CourseSection | None) -> str:
     section """
     return f'{url}?section={section.id}' if section else url
 
-def taken_numbers(section: CourseSection, numbers: list) -> list:
-    """ Return the numbers of the given ones that other sections of the course of the section have
-    in its year, term, and campus code, which would give them the same code """
+def taken_numbers(course_id: int, section: CourseSection, numbers: list) -> list:
+    """ Return the numbers of the given ones that the sections of the course of the given id have in
+    the year, term, and campus code of the section, which would give them the same code """
     return db.session.scalars(db.select(CourseSection.number).where(
-        CourseSection.course_id == section.course_id, CourseSection.year == section.year,
+        CourseSection.course_id == course_id, CourseSection.year == section.year,
         CourseSection.term == section.term, CourseSection.campus_code == section.campus_code,
         CourseSection.number.in_(numbers)).order_by(CourseSection.number)).all()
 
@@ -445,7 +462,7 @@ class Enrollment(db.Model):
         """ Return the enrollments of the user with their sections, also the ones that ended, of
         every course or only of the one of the given id, in the order of the sections """
         query = (db.select(Enrollment).join(Enrollment.section).join(CourseSection.course)
-            .options(contains_eager(Enrollment.section))
+            .options(contains_eager(Enrollment.section).selectinload(CourseSection.lessons))
             .where(Enrollment.user_id == user_id, Enrollment.is_active()))
         if course_id is not None:
             query = query.where(CourseSection.course_id == course_id)

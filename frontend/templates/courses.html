@@ -48,7 +48,7 @@
             <div class="tabs" role="tablist" aria-label="{{ _('Lists of courses') }}">
 {%- if it.prepared_courses is not none %}
 {{- macros.course_tab('prepared_courses', _('My prepared courses'), it.prepared_courses, it.selected_list == 'prepared_courses') }}
-{{- macros.course_tab('taught_courses', _('My taught sections'), it.taught_courses, it.selected_list == 'taught_courses') }}
+{{- macros.course_tab('taught_courses', _('My taught sections'), it.assigned_courses + it.taught_courses, it.selected_list == 'taught_courses') }}
 {%- endif %}
 {{- macros.course_tab('enrolled_courses', _('My enrolled courses'), it.enrolled_courses, it.selected_list == 'enrolled_courses') }}
 {%- if it.available_courses %}
@@ -70,8 +70,12 @@
                 its course when it was offered or updated: Update (confirm.js asks for
                 confirmation) makes it show the last pull, Edit opens the Settings tab of the
                 page of the section, which the rest of the row opens in its Exercises tab, and
-                Delete the page that deletes or archives it, which asks first #}
-{%- call(entry) macros.course_panel('taught_courses', it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: offer one of your prepared courses.'), it.courses_per_page) %}
+                Delete the page that deletes or archives it, which asks first. Before them, the
+                sections that the units assigned to the professor, to offer them #}
+{%- call(entry) macros.course_panel('taught_courses', it.assigned_courses + it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: offer one of your prepared courses.'), it.courses_per_page) %}
+{%- if entry.offered_course %}
+{{- macros.assigned_entry(entry) }}
+{%- else %}
 {%- set sections %}
 {%- call(row) macros.section_table(entry, 'taught', it.sections_per_page, taught=true) %}
 {%- set section = row.section %}
@@ -91,6 +95,7 @@
 {%-   endif %}
                         <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
+{%- endif %}
 {%- endcall %}
 {%- endif %}
             {#- The courses where the user is enrolled, each one with the section that they see, the

@@ -25,6 +25,7 @@ from courses.course_section import DURATIONS, MODALITIES, with_section
 from courses.deadline_controller import DeadlineController
 from courses.instructor import course_instructors
 from courses.material_points import grade_level
+from courses.offered_section import VIRTUALITIES
 from courses.section_calendar import check_config as check_calendar_config
 from courses.roster_controller import RosterController
 from courses.section_controller import SectionController
@@ -34,6 +35,7 @@ from courses.section_student import SectionStudentController
 from courses.student_review import ReviewController
 from courses.student_sections import SectionChoiceController
 from limits import Limits
+from offers.assigned_section_controller import AssignedSectionController
 from pages.page_controller import PageController
 from pages.page_info import PageInfoController
 from reports import ReportController
@@ -74,8 +76,10 @@ app = flask.Flask(__name__, template_folder=template_path,
 # Every page uses the font chosen by the user, base.html loads it with these names
 app.jinja_env.globals.update(FONTS=FONTS, DEFAULT_FONT=DEFAULT_FONT, font_url=font_url,
     ROLES=ROLES)
-# The lists of sections of the home page show the names of their durations and modalities
-app.jinja_env.globals.update(SECTION_DURATIONS=DURATIONS, SECTION_MODALITIES=MODALITIES)
+# The lists of sections of the home page show the names of their durations, modalities, and levels
+# of virtuality
+app.jinja_env.globals.update(SECTION_DURATIONS=DURATIONS, SECTION_MODALITIES=MODALITIES,
+    SECTION_VIRTUALITIES=VIRTUALITIES)
 # The links between a course and its problems and pages keep the section that its professor chose
 app.jinja_env.globals.update(with_section=with_section)
 # Grades and progress take the color of their level (data-grade-level of site.css)
@@ -337,6 +341,18 @@ def offer_course(name):
     """ The professor of a prepared course offers it in a new section """
     require_login()
     return SectionController.create(name)
+
+@app.route('/section/<int:section_id>/offer')
+def choose_section_course(section_id):
+    """ A professor chooses the course for a section that an academic unit assigned to them """
+    require_login()
+    return AssignedSectionController.choose(section_id)
+
+@app.route('/section/<int:section_id>/offer/<name>', methods=['GET', 'POST'])
+def offer_assigned_section(section_id, name):
+    """ A professor offers a prepared course in a section that a unit assigned to them """
+    require_login()
+    return AssignedSectionController.offer(section_id, name)
 
 @app.route('/section/<int:section_id>', methods=['GET', 'POST'])
 def get_section(section_id):

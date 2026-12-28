@@ -74,7 +74,7 @@ def test_publish_and_delete(page: Page, admin, unit_id):
     expect(rows).to_have_count(1)
     expect(page.locator('#offer')).to_be_visible()
     assert len(questions) == 3 and questions[0].startswith('Publish offer 2027-I of plan 01?')
-    assert questions[2] == 'Delete offer 2027-I of plan 01 with its sections?'
+    assert questions[2].startswith('Delete offer 2027-I of plan 01 with its sections?')
 
 def test_courses_of_the_chosen_offer(page: Page, admin, unit_id):
     """ The term of an offer opens its courses below the table, whose title follows its row, and a

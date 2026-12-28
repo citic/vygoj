@@ -19,6 +19,10 @@ VIRTUALITIES = {
     'in_person': lazy_gettext('In person'),
 }
 MAX_ROOM_LENGTH = 100
+# Fields of a section of an offer that the unit decides, with its professors and lessons, which are
+# not columns. The form of the professor who opens it never changes the ones that it has
+UNIT_FIELDS = ('offer_id', 'offered_course_id', 'year', 'term', 'institution_id', 'unit_ids',
+    'campus', 'campus_code', 'number', 'virtuality', 'room', 'currency')
 # Most professors of a section
 MAX_SECTION_PROFESSORS = 5
 
@@ -102,6 +106,11 @@ class OfferedInTerm:
         self.lessons = [lessons.get((day, start, end)) or SectionLesson(day=day, start_time=start,
             end_time=end) for day, start, end in times]
 
+    @property
+    def has_schedule(self) -> bool:
+        """ Whether the unit told when, where, or how the lessons are, for the pages """
+        return bool(self.lessons or self.room or self.virtuality)
+
     def lesson_texts(self) -> list:
         """ Return the text of each lesson of the section in the language of the user """
         return write_lessons(self.lesson_times)
@@ -109,3 +118,22 @@ class OfferedInTerm:
     def schedule(self) -> str:
         """ Return the schedule of the section in the language of the user """
         return write_schedule(self.lesson_times)
+
+    def leave_offer(self):
+        """ Take the section, which a professor opened, out of its offer. It stays with them and its
+        students, with the schedule and room that these ones know """
+        self.offer = self.offered_course = None
+        self.professor_ids = []
+
+    def replace_in_offer(self) -> 'OfferedInTerm':
+        """ Take the section, which a professor opened, out of its offer, and return the one that
+        takes its place there, with what the unit decided, for its professors to open """
+        section = type(self)(**{ name: getattr(self, name) for name in UNIT_FIELDS },
+            modality='regular', **self.offer.section_dates())
+        section.professor_ids = self.professor_ids
+        section.lesson_times = self.lesson_times
+        self.leave_offer()
+        # Two sections of an offer never share their number, not even for a moment
+        db.session.flush()
+        db.session.add(section)
+        return section

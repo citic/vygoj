@@ -527,7 +527,7 @@ _+ Add_ adds a professor. Write a part of their name or email and choose them in
 | It is their base unit | A professor may work with several units of an institution, and one of them is their base unit. The first one is the base unit until you mark this box in another one. If they work in the current one, VygOJ asks you before the change
 |===
 
-An active professor who teaches no section of the unit, nor of the units inside it, now or later, shows as _Inactive_, _without sections_, among the former ones. You do not have to do anything: they return to the current ones when they have a section.
+An active professor who teaches no section of the unit, nor of the units inside it, now or later, shows as _Inactive_, _without sections_, among the former ones. The sections that a published offer assigns to them count (<<offers>>). You do not have to do anything: they return to the current ones when they have a section.
 
 The filter above the tables finds the professors of both while you type, by their name, base unit, appointment, hours per week, or status, e.g. `ana mora`, `tenured`, or `40`.
 
@@ -599,19 +599,19 @@ The _Course offer_ tab of the page of a unit has the courses that it teaches eac
 * The (+) button of a plan adds the offer of a term, with its year and term. The day when the lessons start and their number of weeks are optional. A plan has one offer in each term.
 * The term of an offer, e.g. `2027-I`, opens below the table the courses of the plan that the unit, or the units inside it, teach. Courses of other units, e.g. the ones of mathematics, are in the offers of those units.
 * A new offer is _In preparation_: only who manages the unit and its professors see it. The button with an arrow up publishes it, and then everybody sees it, also without an account in VygOJ. A published offer has in its place the button that takes it back to its preparation.
-* The pencil changes an offer, and the trash can deletes it with its sections, after a confirmation. An offer that has sections keeps its year and term.
+* The pencil changes an offer, and the trash can deletes it with its sections, after a confirmation, but the ones that their professors already offered stay with them. An offer that has sections keeps its year and term.
 
 Below the table, the chosen offer has the sections (groups) of each course, which the title of the course folds:
 
 * The (+) button of a course adds a section, with the next free number. The pencil of a section changes it, and its trash can deletes it.
-* _Professors_: write a part of the name or the email of a professor, and choose them among the ones found, the ones of the unit first. A section has up to 5, or none while they are not known, _To be assigned_. They need an account of VygOJ with the role of professor.
+* _Professors_: write a part of the name or the email of a professor, and choose them among the ones found, the ones of the unit first. A section has up to 5, or none while they are not known, _To be assigned_. They need an account of VygOJ with the role of professor. Once the offer is published, they find the section in their home page, and one of them offers it with a course.
 * _Schedule_: write the days and hours of the lessons, e.g. `Mon 9:00-12:00, Thu 10:00-12:00`. The days may be whole names, their first letters, or, as in Costa Rica, the letters `L K M J V S D`, where `K` is Tuesday, and the days with the same hours may go together: `K-V 17-18:50` is a lesson on Tuesday and another one on Friday, not the days between them. The page shows the schedule in the language of each user.
 * _Room_ is a text, e.g. `Lab 102`, and the _Level of virtuality_ tells the students how much of the course is in person. VygOJ does nothing else with them.
 * The section takes the institution and the campus of the unit, and the dates of the offer.
 * A course that is in two study plans has the same sections in the offers of both in the term. If one of the offers is deleted, they stay in the other one.
 * A course that leaves the plan stays in the offer while it has sections, but gets no new ones.
 
-These sections have no contents yet, so they are only in the offer: the professors do not find them in their home page, and the students cannot enroll in them.
+These sections have no contents until one of their professors offers them with a course, so students cannot enroll in them before (<<assigned_sections>>). Who manages the unit sees the name of that course beside the number of the section, and may go on changing its professors, schedule, room, and level of virtuality, and its number until it has students. If you remove the professor who offered a section, VygOJ asks you first: they keep that section with its students, out of the offer, and the offer gets another one with the same data for another professor. If you delete a section that its professor offered, they keep it too.
 
 [[units_logos]]
 ==== Websites and logos
@@ -867,6 +867,16 @@ The _Delete_ icon (a trash can) of a section in _My taught sections_ opens a pag
 * If at least one student has work in it that is not in another section, _Delete_ is disabled, and the page lists these students with their progress. If you really need to delete it, talk to the administrator.
 * _Archive_ closes the section today, though its lessons did not end: its students keep their grades and solutions, and only read the course (<<archived_sections>>), nobody else enrolls, and they may enroll in another section of the same dates. To open it again, change its archive date in the _Settings_ tab.
 
+[[assigned_sections]]
+An academic unit may assign sections to you in its offer of courses (<<offers>>). When it publishes the offer, they are the first ones of _My taught sections_ in your home page, with their schedule and room. _Offer_ (the plus icon) shows your prepared courses, first the one with the code of the course of the section. Choose one, and the form of the section opens with the dates of the offer:
+
+* The unit decides the year, term, institution, units, campus, number, schedule, room, and level of virtuality, also later, so you see them but cannot change them. If something is wrong, ask the unit.
+* You decide the dates, the modality, how the students enroll, and the cost, as in any other section, and your students enroll as in any other section too. They see the schedule and the room in their home page and in the header of the course.
+* If the section has several professors, the first one who offers it teaches it in VygOJ. The others cannot open it yet.
+* If you delete the section, it returns to the offer, and you or another of its professors may offer it again. If the unit assigns it to another professor instead of you, you keep your section with its students.
+
+The sections of past terms leave the list by themselves.
+
 [[signature_sheets]]
 The _Signature sheet_ form, at the end of the _Students_ tab, makes a page to print, where the students sign by hand, e.g. that they received the program of the course, came to an exam, or agree with a change of the program. _Generate signature sheet_ opens it in another tab of the browser, and its _Print_ button prints it, or saves it as a PDF file. Its header has the logo of the institution, the ones of the academic units that offer the section, up to 6, the names of the institution, of the first unit, and of the course, the section, and your name, and its table has the student code and the name of each student, also of the pending ones, with a space for the signature. A letter page has 20 signatures, and the next ones 23. A name that is longer than its column is cut. In the form, you choose:
 
@@ -886,7 +896,7 @@ The home page shows four lists of courses in the _Courses_ section, each one in 
 | List | Courses
 
 | My prepared courses | Only for professors: the courses of their repositories, which only they see, to review them. _Offer_ (the plus icon) offers a course in a new section
-| My taught sections | Only for professors: the sections that they offered, with their students, and the icons _Update_ (two arrows), _Edit_ (a pencil), and _Delete_ (a trash can), which deletes or archives the section (<<section_closing>>). A click on any other part of the row of a section opens its page, with the progress of its students. _Offer_ (the plus icon) offers the course in more sections
+| My taught sections | Only for professors: the sections that an academic unit assigned to them, to offer them (<<assigned_sections>>), and the ones that they offered, with their students, and the icons _Update_ (two arrows), _Edit_ (a pencil), and _Delete_ (a trash can), which deletes or archives the section (<<section_closing>>). A click on any other part of the row of a section opens its page, with the progress of its students. _Offer_ (the plus icon) offers the course in more sections
 | My enrolled courses | The courses where the user is enrolled, with their section and grade, both sections of who takes an open one and the one of a term at once, each one with its grade and its _Enter_ icon, and the next section, from its start date, of who will take a course again. The _Withdraw_ icon (a trash can) withdraws who enrolled by themselves (<<withdrawals>>)
 | Available courses | The sections where the user may enroll by themselves, from their start date until their end date, with the icon _Enroll_ (a person with a check). Who repeats a course enrolls again in another section, but nobody is in two sections of a course at once: the sections whose dates overlap, from their start date to their end date, with the one of the user are not listed. Only a section of indefinite duration and one with another duration may be taken at once. A section without an end date never ends
 |===

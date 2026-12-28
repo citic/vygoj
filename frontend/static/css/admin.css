@@ -420,9 +420,10 @@
     width: 30%;
   }
 
-  /* The lines of a schedule break between its lessons */
-  & .lesson {
-    white-space: nowrap;
+  /* The course of the professor who opened a section */
+  & .opened_course {
+    margin-inline-start: 0.5rem;
+    color: var(--muted-text);
   }
 
   & .floating_form {

@@ -68,6 +68,7 @@ def offer_sections(offer: PlanOffer, course_ids) -> list:
         CourseSection.year == offer.year, CourseSection.term == offer.term)
     return db.session.scalars(db.select(CourseSection)
         .options(joinedload(CourseSection.offer), joinedload(CourseSection.offered_course),
+            joinedload(CourseSection.course),
             selectinload(CourseSection.lessons), selectinload(CourseSection.professor_links)
                 .joinedload(SectionProfessor.user))
         .where(CourseSection.offer_id.is_not(None),

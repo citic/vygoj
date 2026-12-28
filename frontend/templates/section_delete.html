@@ -25,6 +25,9 @@
         <p class="section_name"><code>{{ it.section_code }}</code>{% if section.place() %} · {{ section.place() }}{% endif %}</p>
 {%- if work.is_empty() %}
         <p>{{ _('Nobody has worked in this section, so it can be deleted. This cannot be undone.') }}</p>
+{%-   if section.offer_id %}
+        <p class="offered_note">{{ _('The section stays in the offer of %(unit)s without a course, so its professors can offer it again.', unit=section.unit.short_name()) }}</p>
+{%-   endif %}
 {%-   if work.enrolled or work.invited %}
         <ul class="message_log">
 {%-     if work.enrolled %}

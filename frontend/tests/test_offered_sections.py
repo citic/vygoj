@@ -337,12 +337,12 @@ def test_search_professors(manager, people, make_user):
 # Sections of professors ---------------------------------------------------------------------------
 
 def test_unopened_sections_are_only_in_the_offer(client, units, people, admin, course_repo): # pylint: disable=too-many-arguments,too-many-positional-arguments
-    """ A section that no professor opened is in no list of sections, is not found by its id, nor
-    counts in its unit """
+    """ A section that no professor opened is in no list of sections, but the one of its professors
+    (test_assigned_sections.py), is not found by its id, nor counts in its unit """
     assert course_repo
     support.add_offered_section(app, 1, 'CI-0112', [people['prof']])
     own_id = support.add_section(app, unit_ids=[units['ECCI']], number=2)
-    for name in ('prof', 'student'):
+    for name in ('ann', 'student'):
         client.login(people[name])
         page = client.get('/').text
         assert 'Programación I' not in page and '2027' not in page

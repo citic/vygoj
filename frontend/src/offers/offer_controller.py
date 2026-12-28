@@ -156,20 +156,24 @@ class OfferController:
     @staticmethod
     def delete_sections(offer: PlanOffer) -> int:
         """ Delete the sections of the offer, or move them to another offer of the unit in the term
-        that has their course, and return how many were deleted """
+        that has their course, and return how many were deleted. The ones that a professor opened
+        are not deleted: they stay with them, out of the offers """
         others = [(other, taught_courses(other.plan)) for plan_offers in offers_of(offer.unit)
             .values() for other in plan_offers if other.id != offer.id
             and other.term_name() == offer.term_name()]
         deleted = 0
         for section in db.session.scalars(db.select(CourseSection)
-                .where(CourseSection.offer_id == offer.id)).all():
+                .where(CourseSection.offer_id == offer.id).with_for_update()
+                .execution_options(populate_existing=True)).all():
             other = next((other for other, courses in others
                 if section.offered_course_id in courses), None)
-            if other is None:
+            if other is not None:
+                section.offer = other
+            elif section.course_id is not None:
+                section.leave_offer()
+            else:
                 db.session.delete(section)
                 deleted += 1
-            else:
-                section.offer = other
         return deleted
 
     @staticmethod

@@ -21,10 +21,12 @@
 {#- The academic units that offer the section, the main one first, each one in a hidden field with
     its name and a button that removes it. section-units.js finds the others in the server while
     the professor writes their names in the text field, which is not sent, and disables it without
-    institution. Without scripts, the section keeps its units #}
+    institution. Without scripts, the section keeps its units, and so does one that a unit offers
+    (data-fixed) #}
 {%- macro section_units() %}
 {%- set field = it.form.unit_ids %}
-            <div class="section_units search_field" data-url="{{ url_for('find_units') }}" data-max="{{ it.max_units }}">
+{%- set fixed = field.name in it.form.fixed %}
+            <div class="section_units search_field" data-url="{{ url_for('find_units') }}" data-max="{{ it.max_units }}"{% if fixed %} data-fixed data-disabled{% endif %}>
               {{ field.label }}
               <div class="box">
                 <ul class="chosen">
@@ -35,26 +37,39 @@
                 <input type="text" id="{{ field.id }}" maxlength="200" autocomplete="off" aria-describedby="{{ field.id }}_hint"{% if field.errors %} aria-invalid="true"{% endif %} hidden>
               </div>
               <output class="state" for="{{ field.id }}"></output>
-              <small class="hint" id="{{ field.id }}_hint">{{ _('Optional. The units of the institution that offer the section, e.g. a school or its programs. Write the name or acronym of each one, and choose it. The logo of the first one represents the section.') }}</small>
+              <small class="hint" id="{{ field.id }}_hint"{% if fixed %} hidden{% endif %}>{{ _('Optional. The units of the institution that offer the section, e.g. a school or its programs. Write the name or acronym of each one, and choose it. The logo of the first one represents the section.') }}</small>
 {%- for error in field.errors %}
               <small class="field_error">{{ error }}</small>
 {%- endfor %}
             </div>
 {%- endmacro %}
 
+{#- What the form of a section of an offer tells: the unit that decides the fields that are read
+    only, and what else it decided, which only the unit changes too #}
+{%- macro offered_note(section) %}
+        <div class="offered_note">
+          <p>{{ _('%(unit)s offers this section of %(course)s, so only it changes the year, term, institution, units, campus, number, and schedule of the section.', unit=section.unit.full_name(), course=section.offered_course.code) }}</p>
+{%- if section.has_schedule %}
+          <p class="schedule">{{ macros.section_schedule(section) }}</p>
+{%- endif %}
+        </div>
+{%- endmacro %}
+
 {#- The form of a new section, or of the one of the page, in its Settings tab #}
 {%- macro section_form() %}
-{%- if it.form.locked %}
+{%- if it.offered %}
+{{- offered_note(it.offered) }}
+{%- elif it.form.locked %}
         <p class="locked_note">{{ _('The section has or had students, so its year, term, campus code, and number cannot change: they make its code, which names the folders of their solutions.') }}</p>
 {%- endif %}
         {#- section.js enables the button of the form when its required fields are filled, writes
             the weeks of each duration (data-weeks), pads the section numbers and the campus code
             with zeros, estimates the end and archive dates from the start date and the weeks,
             skipping the ones without lessons (data-calendar), remembers the values of the form for
-            the next new section (data-new fills a new one), and asks before Cancel leaves a
-            changed form. The form of a section posts to its page with #settings, so the browser
+            the next new section (data-new fills a new one), but not of the ones of an offer, whose
+            dates it estimates at once (data-opened), and asks before Cancel leaves a changed form. The form of a section posts to its page with #settings, so the browser
             shows that tab again #}
-        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}' data-calendar='{{ it.calendar|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-new{% endif %}>
+        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}' data-calendar='{{ it.calendar|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-{{ 'opened' if it.offered else 'new' }}{% endif %}>
           {{ it.form.hidden_tag() }}
           <p class="required_note">{{ _('Fields marked with * are required.') }}</p>
           <fieldset class="period">
@@ -81,7 +96,7 @@
 {{- section_units() }}
             {{ macros.form_field(it.form.campus, _('Optional.')) }}
             {{ macros.form_field(it.form.campus_code, _('Optional. From 00 to 99, e.g. 11 for Sede Rodrigo Facio. With the year, term, and number, it makes the code of the section, which names the folders of the solutions of its students.')) }}
-            {{ macros.form_field(it.form.number, _('From 001 to 999.') if it.section else _('From 001 to 999. Write several numbers separated by spaces to offer several sections at once, e.g. 003 005 006.')) }}
+            {{ macros.form_field(it.form.number, _('From 001 to 999.') if it.section or it.offered else _('From 001 to 999. Write several numbers separated by spaces to offer several sections at once, e.g. 003 005 006.')) }}
             {{ macros.form_field(it.form.modality) }}
           </fieldset>
           {#- At least one method of enrollment is required (data-required) #}
@@ -261,7 +276,7 @@
       <main class="section_form">
         <h2>{{ it.title }}</h2>
         {#- The version that the students of the new section will see: the last pull #}
-        <p class="version">{{ _('Version of the course') }}: <code title="{{ it.course.commit }}">{{ it.course.commit[:7] }}</code></p>
+        <p class="version">{{ _('Version of the course') }}: <code title="{{ it.course.commit }}">{{ it.course.commit[:7] }}</code>{% if it.offered %} · <a href="{{ url_for('choose_section_course', section_id=it.offered.id) }}">{{ _('Choose another course') }}</a>{% endif %}</p>
 {{- section_form() }}
       </main>
 {%- endif %}

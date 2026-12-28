@@ -409,6 +409,8 @@ TERM_SECTION = { 'year': 2026, 'term': 'I', 'number': 1,
     'start_date': datetime.date.today() - datetime.timedelta(days=30),
     'end_date': datetime.date.today() + datetime.timedelta(days=90) }
 OPEN_CODE, TERM_CODE = '0000x00900', '2026a00001'
+# The year of the offers whose sections professors may still open, whatever today is
+NEXT_YEAR = datetime.date.today().year + 1
 
 def add_unit(app: flask.Flask, name: str, parent_id: int = None, head: TestUser = None,
         **fields) -> int:
@@ -573,7 +575,8 @@ PAGES = {
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
         '/course/CI0112/section/new',
         '/section/{section_id}', '/section/{section_id}/signatures',
-        '/section/{section_id}/delete',
+        '/section/{section_id}/delete', '/section/{assigned_id}/offer',
+        '/section/{assigned_id}/offer/CI0112',
         '/section/{section_id}/student/{student_id}',
         '/section/{section_id}/student/{student_id}/problem/sum',
         '/section/{section_id}/student/{student_id}/page/cursors',
@@ -594,8 +597,9 @@ PAGES = {
 
 def page_urls(site: dict, role: str) -> list:
     """ Return the URLs of the pages of the kind of user, with the ids of the site fixture """
-    return [url.format(section_id=site['section_id'], student_id=site['student'].id,
-        professor_id=site['professor'].id) for url in PAGES[role]]
+    return [url.format(section_id=site['section_id'], assigned_id=site['assigned_id'],
+        student_id=site['student'].id, professor_id=site['professor'].id)
+        for url in PAGES[role]]
 
 def page_language(response) -> str | None:
     """ Return the language of the <html> element of the page, written with or without quotes,

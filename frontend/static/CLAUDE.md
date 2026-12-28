@@ -72,9 +72,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   of the page of a section), and `weightedProgress()`, the progress weighed by the weights of the
   materials, for the course page, the problem page, and the page of a section.
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
-  new section), with `lesson-calendar.js` (`LessonCalendar`), the weeks that the estimate of its end
-  date skips and the holidays of its institution, and `section-units.js` (`SectionUnits`), the
-  `ChosenField` that finds the academic units that offer it and lists the chosen ones,
+  new section, and of the one of an offer that a professor opens, `data-opened`, which does not take
+  the values of the last new section), with `lesson-calendar.js` (`LessonCalendar`), the weeks that
+  the estimate of its end date skips and the holidays of its institution, and `section-units.js`
+  (`SectionUnits`), the `ChosenField` that finds the academic units that offer it and lists the chosen ones,
   `assessment.js`, the form of its assessment schemes (`section_assessment.html`), a
   fieldset for the scheme of the section and one for each nested scheme of its tree: the (+) and (−)
   buttons of the rows of their components, and the one that duplicates a row, which it numbers and

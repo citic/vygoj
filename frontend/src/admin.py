@@ -22,6 +22,7 @@ from werkzeug.security import generate_password_hash
 from db import db
 from activity_log import log_event
 from avatars import delete_avatar
+from courses.course_section import CourseSection
 from data_table import Column, DataTable, choice_match, request_params, text_match
 from forms import choices
 from repos.disk_space import DiskReport
@@ -375,6 +376,12 @@ class UserAdminController:
         student repo and the clones of their professor repos. The activity log keeps what they
         did. The number of the user is never given again """
         username, folder = db_user.username, user_folder(db_user.username)
+        # The offers of the units keep the sections that the user opened, for others to open them
+        for section in CourseSection.taught_by(db_user.id):
+            if section.offer_id is not None:
+                section.replace_in_offer()
+        # The database deletes the rows of the user, also the ones of the new sections
+        db.session.flush()
         db.session.delete(db_user)
         db.session.commit()
         # After the commit, so the folder is kept if the database did not delete the user. Only

@@ -491,6 +491,24 @@
     color: var(--muted-text);
   }
 
+  /* What the unit that offers the section decided */
+  & .offered_note {
+    margin-block: 0.5rem 1rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--card-border);
+    border-radius: 0.375rem;
+    background-color: var(--card-bg);
+
+    & p {
+      margin: 0;
+    }
+
+    & .schedule {
+      margin-top: 0.25rem;
+      font-weight: 600;
+    }
+  }
+
   & .check {
     display: flex;
     align-items: center;
@@ -1791,17 +1809,18 @@
     }
   }
 
-  /* The instructors, each one after the icon of the professors, whose tooltip tells the label */
+  /* The instructors, each one after the icon of the professors, whose tooltip tells the label, and
+     the schedule of the section after its icon */
   & .instructors {
     display: flex;
     flex-wrap: wrap;
     gap: 0.125rem 1rem;
+  }
 
-    & .symbol {
-      font-size: 1.125rem;
-      line-height: 1;
-      vertical-align: -0.2em;
-    }
+  & :is(.instructors, .schedule) .symbol {
+    font-size: 1.125rem;
+    line-height: 1;
+    vertical-align: -0.2em;
   }
 
   /* Grade of the course: its title above a big percentage, and the grades of its components

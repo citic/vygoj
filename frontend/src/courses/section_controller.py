@@ -31,6 +31,7 @@ from courses.scheme_tree import name_taken, remove_unused, section_label, sectio
 from courses.course_controller import CourseController
 from courses.material_dates import CourseDates, date_changes
 from courses.material_points import drafts_of, language_conflicts_of, problem_values
+from courses.offered_section import UNIT_FIELDS
 from courses.period_changes import PeriodChanges, period_changes
 from courses.repo_course import MAX_REPORTED_NAMES, RepoCourse
 from courses.section_assistant import SectionAssistant
@@ -52,6 +53,9 @@ from users import MAX_PASSWORD_LENGTH, LoginAttempt, User, has_role
 # separated by spaces, e.g. 003 005 006, and the most of them in a form
 NUMBERS_PATTERN = r'\s*[0-9]{1,3}( +[0-9]{1,3})*\s*'
 MAX_NUMBERS = 20
+# Fields of the form that the unit decides in a section of its offers (UNIT_FIELDS)
+OFFERED_FIELDS = tuple(name for name in SECTION_FIELDS if name in UNIT_FIELDS
+    and name != 'currency')
 # Number of the section in the form of a section that exists
 NUMBER_PATTERN = r'\s*[0-9]{1,3}\s*'
 # Headers of the pages with the password of a section: the browser does not keep them in its disk
@@ -168,9 +172,11 @@ class SectionForm(flask_wtf.FlaskForm):
         self.currency.choices = choices((code, code) for code in app.config['SECTION_CURRENCIES'])
         self.institution_id.choices = choices([('', gettext('(No institution)')),
             *((str(unit.id), unit.full_name()) for unit in institutions())])
-        # True in the form of a section that exists, which has one number, and if that section has
-        # students, so the fields of its code cannot change
+        # True in the form of a section that exists, which has one number
         self.single = False
+        # The names of the fields that cannot change, and whether that is because the section has
+        # students, whose solutions its code names
+        self.fixed = set()
         self.locked = False
         if not self.is_submitted():
             if self.year.data is None:
@@ -182,28 +188,33 @@ class SectionForm(flask_wtf.FlaskForm):
         """ Return whether this form was sent, not the form of the assessment scheme """
         return self.bound and super().is_submitted()
 
-    def edit_one(self, locked: bool):
+    def edit_one(self, locked: bool, offered: bool = False):
         """ Make the form edit a section that exists, with one number. If it is locked (the
-        section has students), the fields of the code of the section are read only: they take the
+        section has students), the fields of the code of the section are read only, and if it is
+        offered by a unit in one of its offers, the ones that the unit decides: they take the
         values of the section, whatever a request sends, also invalid ones (#179), so they are not
         validated, and store_in() keeps the values of the section too """
         self.single = True
         self.locked = locked
+        self.fixed = set(SECTION_CODE_FIELDS if locked else ()) | set(
+            OFFERED_FIELDS if offered else ())
         self.number.label.text = gettext('Section number')
         self.number.render_kw = { **self.number.render_kw, 'pattern': NUMBER_PATTERN,
             'maxlength': 3 }
-        if locked:
-            for name in SECTION_CODE_FIELDS:
-                field = getattr(self, name)
-                # The values of the section (the obj of the form), never the ones of the request
-                # nor their errors: a text that is not a number would fail int() later
-                field.data, field.raw_data, field.process_errors = field.object_data, [], []
-                field.validators = []
-                # A select has no read only state, so the term is disabled (not sent)
-                state = 'disabled' if isinstance(field, wtforms.SelectField) else 'readonly'
-                field.render_kw = { **(field.render_kw or {}), state: True }
+        for name in self.fixed:
+            field = getattr(self, name)
+            # The values of the section (the obj of the form), never the ones of the request nor
+            # their errors: a text that is not a number would fail int() later
+            field.data, field.raw_data, field.process_errors = field.object_data, [], []
+            field.validators = []
+            # A select has no read only state, so the term and the institution are disabled (not
+            # sent)
+            state = 'disabled' if isinstance(field, wtforms.SelectField) else 'readonly'
+            field.render_kw = { **(field.render_kw or {}), state: True }
+            # An example in an empty field that nobody fills would look like its value
+            field.render_kw.pop('placeholder', None)
         # A section without year shows an empty field
-        if self.year.data == NO_YEAR and (locked or not self.is_submitted()):
+        if self.year.data == NO_YEAR and ('year' in self.fixed or not self.is_submitted()):
             self.year.data = None
 
     def validate(self, extra_validators=None) -> bool:
@@ -281,12 +292,12 @@ class SectionForm(flask_wtf.FlaskForm):
 
     def store_in(self, section: CourseSection, number: int):
         """ Copy the valid fields to the section, with the given number, and its password, none if
-        the field is empty. A locked form keeps the code of the section """
+        the field is empty. The fixed fields keep the values of the section """
         values = { name: getattr(self, name).data for name in SECTION_FIELDS }
         values.update(year=self.year.data or NO_YEAR, campus_code=self.campus_code.code(),
             number=number)
         for name, value in values.items():
-            if not (self.locked and name in SECTION_CODE_FIELDS):
+            if name not in self.fixed:
                 setattr(section, name, value)
         if section.is_indefinite():
             section.weeks = None
@@ -353,32 +364,16 @@ class SectionController:
                 flask.flash(gettext('The course %(name)s has too many sections.', name=name),
                     'error')
                 return flask.redirect(flask.url_for('get_index'))
-            sections = []
-            course = CourseController.load_course(repo_course)
-            weights = default_weights(bool(course and course_counts(course)['concepts']))
+            sections, weights = [], first_weights(repo_course)
             for number in numbers:
                 section = CourseSection(course_id=repo_course.id, commit=repo_course.commit,
                     assessment_scheme=AssessmentScheme(course_id=repo_course.id, weights=weights))
                 form.store_in(section, number)
                 sections.append(section)
-            taken = taken_numbers(sections[0], numbers)
-            if taken:
-                form.number.errors.append(ngettext('The course has another section with the'
-                    ' number %(numbers)s in the same year, term, and campus code.',
-                    'The course has other sections with the numbers %(numbers)s in the same'
-                    ' year, term, and campus code.', len(taken), numbers=padded_numbers(taken)))
-            elif (SectionController.prepare(repo_course, repo_course.commit)
+            if (are_free(form, repo_course, sections[0], numbers)
+                    and SectionController.prepare(repo_course, repo_course.commit)
                     and SectionController.save(form, sections)):
-                for section in sections:
-                    log_event('section_create', { 'section_id': section.id,
-                        **section.values(), 'commit': section.commit,
-                        'assessment_scheme': section.assessment_scheme.values() }, course=name,
-                        section_code=section_code(section))
-                flask.flash(ngettext('Course %(name)s offered in section %(numbers)s.',
-                    'Course %(name)s offered in sections %(numbers)s.', len(numbers), name=name,
-                    numbers=padded_numbers(numbers)), 'success')
-                SectionController.tell_drafts(repo_course)
-                return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
+                return finish_offer(repo_course, sections)
         return new_section_page(form, repo_course)
 
     @staticmethod
@@ -426,7 +421,7 @@ class SectionController:
         sent (not for the forms of the other tabs), whose code is read only if the section has
         students, or work of the ones who were withdrawn """
         form = SectionForm(obj=section, **({} if sent else { 'formdata': None }))
-        form.edit_one(has_student_work(section))
+        form.edit_one(has_student_work(section), offered=section.offer_id is not None)
         return form
 
     @staticmethod
@@ -765,6 +760,7 @@ class SectionController:
             'title': gettext('Section %(number)s of %(name)s', number=section.padded_number(),
                 name=repo_course.name),
             'section': section,
+            'offered': section if section.offer_id is not None else None,
             'section_code': section_code(section),
             # The version of the course of the section for the header of its page, None if it
             # cannot be loaded, with the average of the grades of its students
@@ -798,13 +794,53 @@ class SectionController:
             'selected_tab': tab or 'exercises',
         }), 200, NO_STORE
 
-def new_section_page(form: SectionForm, repo_course: RepoCourse):
-    """ Show the form of a new section of the course. It has the password that the professor wrote,
-    if it comes back with errors, so the browser does not store the page """
+def first_weights(repo_course: RepoCourse) -> dict:
+    """ Return the weights that the assessment scheme of a new section of the course starts
+    with (default_weights()) """
+    course = CourseController.load_course(repo_course)
+    return default_weights(bool(course and course_counts(course)['concepts']))
+
+def are_free(form: SectionForm, repo_course: RepoCourse, section: CourseSection,
+        numbers: list) -> bool:
+    """ Return whether no section of the course has the numbers in the year, term, and campus
+    code of the given section, or add the error to the form """
+    taken = taken_numbers(repo_course.id, section, numbers)
+    if taken:
+        form.number.errors = [*form.number.errors, ngettext('The course has another section'
+            ' with the number %(numbers)s in the same year, term, and campus code.',
+            'The course has other sections with the numbers %(numbers)s in the same year,'
+            ' term, and campus code.', len(taken), numbers=padded_numbers(taken))]
+    return not taken
+
+def finish_offer(repo_course: RepoCourse, sections: list):
+    """ Log the sections where a professor offered their course, stored already, tell it, and
+    go to the sections that they teach. The ones of an offer of a unit have its id """
+    for section in sections:
+        offer = {} if section.offer_id is None else { 'offer_id': section.offer_id }
+        log_event('section_create', { 'section_id': section.id, **offer, **section.values(),
+            'commit': section.commit,
+            'assessment_scheme': section.assessment_scheme.values() },
+            course=repo_course.name, section_code=section_code(section))
+    flask.flash(ngettext('Course %(name)s offered in section %(numbers)s.',
+        'Course %(name)s offered in sections %(numbers)s.', len(sections),
+        name=repo_course.name, numbers=padded_numbers([section.number
+            for section in sections])), 'success')
+    SectionController.tell_drafts(repo_course)
+    return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
+
+def new_section_page(form: SectionForm, repo_course: RepoCourse, offered: CourseSection = None):
+    """ Show the form of a new section of the course, or of the given one of an offer, which a
+    professor opens with that course. It has the password that the professor wrote, if it comes
+    back with errors, so the browser does not store the page """
+    title = gettext('Offer %(name)s in a new section', name=repo_course.name) if offered is None \
+        else gettext('Offer %(name)s in section %(number)s', name=repo_course.name,
+            number=offered.padded_number())
     return flask.render_template('section.html', it={
         **form_values(form, repo_course),
-        'title': gettext('Offer %(name)s in a new section', name=repo_course.name),
+        'title': title,
         'section': None,
+        # The section of an offer of a unit, with what it decided
+        'offered': offered,
     }), 200, NO_STORE
 
 def form_values(form: SectionForm, repo_course: RepoCourse) -> dict:

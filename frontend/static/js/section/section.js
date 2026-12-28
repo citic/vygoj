@@ -3,7 +3,8 @@
 // campus code (05) with zeros, estimates the end and archive dates, skipping the weeks without
 // lessons of the chosen institution, tells its other days without lessons, finds its academic
 // units (section-units.js), remembers its values for the next new section, and asks before Cancel
-// leaves it changed. The server checks every field again
+// leaves it changed. The fields that a unit decides in a section of its offers are read only. The
+// server checks every field again
 import copyField from '../copy-field.js';
 import { LessonCalendar, addDays } from './lesson-calendar.js';
 import SectionUnits from './section-units.js';
@@ -47,6 +48,9 @@ class SectionFormManager {
   institution;
 
   units;
+
+  // Whether a unit offers the section, and so decides its units and other fields, boolean
+  isOffered;
 
   // Fields of the dates, the duration, its weeks, and the section numbers, HTMLInputElement and
   // HTMLSelectElement
@@ -96,8 +100,12 @@ class SectionFormManager {
     this.skippedHint = form.querySelector('.skipped_weeks');
     this.holidaysHint = form.querySelector('.holidays');
     this.institution = form.elements.institution_id;
-    this.units = new SectionUnits(form.querySelector('.section_units'), this.institution);
-    this.units.start();
+    const units = form.querySelector('.section_units');
+    this.units = new SectionUnits(units, this.institution);
+    this.isOffered = 'fixed' in units.dataset;
+    if (!this.isOffered) {
+      this.units.start();
+    }
     this.start = form.elements.start_date;
     this.end = form.elements.end_date;
     this.archive = form.elements.archive_date;
@@ -112,6 +120,10 @@ class SectionFormManager {
       this.restoreValues();
     }
     this.weeksField.disabled = !this.weeks[this.duration.value];
+    if ('opened' in form.dataset) {
+      // The offer tells when the lessons start, or not yet
+      this.applyEstimate();
+    }
     this.customDates = this.hasCustomDates();
     this.showFreeDays();
     this.initialValues = this.currentValues();
@@ -318,8 +330,12 @@ class SectionFormManager {
     return JSON.stringify({ ...values, units: this.units.chosenItems });
   }
 
-  // Keep the values of the section saved, for the next new section of any course
+  // Keep the values of the section saved, for the next new section of any course, unless a unit
+  // decided them
   rememberValues() {
+    if (this.isOffered) {
+      return;
+    }
     try {
       window.localStorage.setItem(STORAGE_KEY, this.currentValues());
     } catch {

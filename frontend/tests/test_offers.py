@@ -84,6 +84,15 @@ def test_edit_offer(manager, unit_url, log_events):
             'weeks': [16, None] } }]
 
 @pytest.mark.usefixtures('unit_url')
+@pytest.mark.parametrize('term, date, status', [('III', '2028-01-10', 200),
+    ('I', '2026-12-28', 200), ('II', '2028-01-10', 400), ('III', '2029-01-10', 400)])
+def test_start_date(manager, term, date, status):
+    """ The third term of a year is often in the first months of the next one, and the first term
+    may start at the end of the previous one """
+    assert manager.post(ADD_URL, data={ **OFFER, 'term': term,
+        'start_date': date }).status_code == status
+
+@pytest.mark.usefixtures('unit_url')
 @pytest.mark.parametrize('fields, name', [({ 'year': '' }, 'year'), ({ 'year': '1' }, 'year'),
     ({ 'year': '99999' }, 'year'), ({ 'year': 'x' }, 'year'), ({ 'term': 'IV' }, 'term'),
     ({ 'term': '' }, 'term'), ({ 'start_date': '2027-02-30' }, 'start_date'),

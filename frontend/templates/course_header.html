@@ -14,7 +14,7 @@
     section_choice()) in the place of their table.
 
     The academic units that offer the section, if any, and its institution (offering_units()) are
-    below the title, as links to their websites, with their names when a single unit offers it, and
+    below the title, with the instructors and the schedule of the section, if a unit told it, as links to their websites, with their names when a single unit offers it, and
     their acronyms when there are more, which would not fit. The logo of the first one, or else the
     one of the nearest unit that contains it (logo_unit()), is the emblem of the header, in a panel
     at its start, after the one of the institution if it is another one. The width of the page
@@ -45,7 +45,8 @@
 {%- endif %}
               </div>
               <h2{{ macros.content_lang(course) }}><span class="code" title="{{ _('Code') }}">{{ course.name }}</span> {{ course.title }}</h2>
-{%- if units or instructors %}
+{%- set scheduled = section and section.has_schedule %}
+{%- if units or instructors or scheduled %}
               <dl>
 {%-   if units %}
                 <dt class="hidden_label">{% if units|length > 2 %}{{ _('Academic units') }}{% elif units|length == 2 %}{{ _('Academic unit') }}{% else %}{{ _('Institution') }}{% endif %}</dt>
@@ -60,6 +61,10 @@
                   <span class="instructor"><span class="symbol material-symbols-outlined" aria-hidden="true" title="{{ _('Instructor') }}">contact_emergency</span> {% if instructor.user_id %}<a href="{{ url_for('get_user_page', user_id=instructor.user_id) }}">{{ instructor.name }}</a>{% else %}{{ instructor.name }}{% endif %}</span>
 {%-     endfor %}
                 </dd>
+{%-   endif %}
+{%-   if scheduled %}
+                <dt class="hidden_label">{{ _('Schedule') }}</dt>
+                <dd class="schedule"><span class="symbol material-symbols-outlined" aria-hidden="true" title="{{ _('Schedule') }}">schedule</span> {{ macros.section_schedule(section) }}</dd>
 {%-   endif %}
               </dl>
 {%- endif %}

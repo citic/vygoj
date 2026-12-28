@@ -322,9 +322,10 @@ def fixture_site(client, professor, student, admin, course_repo):
     """ The pages of support.PAGES: the sample course with a section where the student is
     enrolled, offered by a unit of an institution, which has a professor and a former one, a study
     plan of that unit with courses, and another one without them, an offer of the first plan, and
-    another one in preparation, with sections that no professor opened, a single sign-on
-    provider, and the public résumé of the student.
-    Return the client, the id of the section, and the user of each kind (None for visitors) """
+    another one in preparation, with sections that no professor opened, two of them assigned to
+    the professor, a single sign-on provider, and the public résumé of the student. Return the
+    client, the ids of the section and of the assigned one of the published offer, and the user of
+    each kind (None for visitors) """
     assert course_repo
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
     unit_id = support.add_unit(app, 'Escuela de Computación', institution_id, head=professor)
@@ -337,13 +338,13 @@ def fixture_site(client, professor, student, admin, course_repo):
     support.add_emphasis(app, 1, 'Ingeniería de Software', ('OPT-',))
     support.set_requisites(app, 1, { 'CI-0148': ('CI-0112, OPT-', ''),
         'CI-0112': ('OPT- | X-1', 'OPT-'), 'OPT-': ('CI-0112', '') })
-    support.add_offer(app, 1, start_date=datetime.date(2027, 3, 8), weeks=16)
-    support.add_offer(app, 1, is_published=False, term='II')
+    support.add_offer(app, 1, start_date=datetime.date(support.NEXT_YEAR, 3, 8), weeks=16,
+        year=support.NEXT_YEAR)
+    support.add_offer(app, 1, is_published=False, term='II', year=support.NEXT_YEAR)
     section_id = support.add_section(app, unit_ids=[unit_id])
-    for offer_id in (1, 2):
-        support.add_offered_section(app, offer_id, 'CI-0112', [professor], 'K-V 17-18:50',
-            room='Aula 102')
-        support.add_offered_section(app, offer_id, 'CI-0112', number=2)
+    assigned_id, _ = (support.add_offered_section(app, offer_id, 'CI-0112', [professor],
+        'K-V 17-18:50', room='Aula 102') for offer_id in (1, 2))
+    support.add_offered_section(app, 1, 'CI-0112', number=2)
     support.enroll(app, student, section_id)
     support.add_professor(app, unit_id, professor)
     support.add_professor(app, unit_id, admin, status='retired')
@@ -356,5 +357,6 @@ def fixture_site(client, professor, student, admin, course_repo):
         Resume.store_sharing(student.id, public_guid=support.RESUME_GUID,
             shows_contact=True, shows_record=True)
         db.session.commit()
-    return { 'client': client, 'section_id': section_id, 'visitor': None, 'student': student,
+    return { 'client': client, 'section_id': section_id, 'assigned_id': assigned_id,
+        'visitor': None, 'student': student,
         'professor': professor, 'admin': admin }
