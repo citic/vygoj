@@ -4,15 +4,24 @@
     <link rel="stylesheet" href="/css/admin.css">
 {%- endblock %}
 
-{#- The professors of a section, with their email or username, since the file has only a name, which
-    may be of another person, and the names without a professor #}
+{#- The professors that a section will have, with their email or username, since the file has only a
+    name, which may be of another person, and the names without a professor. A section that exists
+    also tells the ones that the file adds, and the ones that it does not name, who stay #}
 {%- macro section_professors(imported) %}
 {%- for professor in imported.professors %}
-                  <span class="professor">{{ professor.name }} <small class="hint">{{ professor.place }}</small></span>
+{%-   set is_added = professor.id in imported.added_ids %}
+                  <span class="professor{{ ' changed' if is_added }}">{{ professor.name }} <small class="hint">{{ professor.place }}
+{%-   if is_added %} · {{ _('Added') }}{% elif professor.id in imported.unnamed_ids %} · {{ _('Not in the file') }}{% endif %}</small></span>
 {%- endfor %}
 {%- for name in imported.missing %}
                   <span class="professor missing">{{ name }} <small class="hint">{{ _('Not found') }}</small></span>
 {%- endfor %}
+{%- endmacro %}
+
+{#- A cell with a text that the section will have, and the previous one if the file changes it #}
+{%- macro section_cell(name, text, previous) %}
+                <td class="{{ name }}{{ ' changed' if previous is not none }}">{{ text }}
+{%- if previous %} <small class="hint">{{ _('Before: %(value)s', value=previous) }}</small>{% endif %}</td>
 {%- endmacro %}
 
 {%- block main %}
@@ -21,12 +30,15 @@
           only them. The form is below the table, since the user reviews it before deciding #}
       <main class="academic_unit section_import">
         <h2>{{ it.title }}</h2>
-{%- set count = it.sections.new_sections|length %}
+{%- set new_count, changed_count = it.sections.with_state('new')|length, it.sections.with_state('changed')|length %}
 {%- if it.sections.errors %}
         <p class="import_summary">{{ _('Nothing was imported, because the file has errors. Correct them and import it again.') }}</p>
 {{- macros.table_report(it.sections.errors, _('Errors of the file'), _('Course code'), { 'rejected': _('Rejected') }) }}
 {%- else %}
-        <p class="import_summary">{% if count %}{{ ngettext('The offer will have %(num)d new section. Review it before importing it.', 'The offer will have %(num)d new sections. Review them before importing them.', count) }}{% else %}{{ _('The file has no new sections of the courses of the offer.') }}{% endif %}</p>
+        <p class="import_summary">
+{%-   if new_count %}{{ ngettext('The offer will have %(num)d new section.', 'The offer will have %(num)d new sections.', new_count) }} {% endif %}
+{%-   if changed_count %}{{ ngettext('%(num)d section that it already has will change.', '%(num)d sections that it already has will change.', changed_count) }} {% endif %}
+{{-   _('Review the table before importing it.') if new_count or changed_count else _('The file changes nothing in the offer.') }}</p>
 {%-   if it.sections.missing_names %}
         <p class="missing_professors">{{ _('The sections go without these professors, because none, or more than one, has an account with that name: %(names)s.', names=it.sections.missing_names|join(', ')) }}</p>
 {%-   endif %}
@@ -47,18 +59,19 @@
             </thead>
             <tbody>
 {%-   for imported in it.sections.sections.values() %}
-{%-     set section = imported.section %}
-              <tr class="section" data-state="{{ 'new' if imported.is_new else 'exists' }}">
+{%-     set state, lessons = imported.state, imported.replaced('lesson_times') %}
+{%-     set virtuality = imported.replaced('virtuality') %}
+              <tr class="section" data-state="{{ state }}">
                 <th scope="row" class="code">{{ imported.course.code }}</th>
-                <td class="number">{{ section.padded_number() }}</td>
+                <td class="number">{{ imported.section.padded_number() }}</td>
                 <td class="name">{{ imported.course.name }}</td>
                 <td class="section_professors">{{ section_professors(imported) }}
                 </td>
-                <td class="schedule">{{ section.schedule() }}</td>
-                <td class="room">{{ section.room }}</td>
-                <td class="virtuality">{{ it.virtualities.get(section.virtuality, '') }}</td>
-                <td class="import_state">{{ _('New') if imported.is_new else _('Already exists') }}
-{%-     if not imported.is_new %} <small class="hint">{{ _('It does not change') }}</small>{% endif %}</td>
+{{- section_cell('schedule', it.write_schedule(imported.value('lesson_times')), none if lessons is none else it.write_schedule(lessons)) }}
+{{- section_cell('room', imported.value('room'), imported.replaced('room')) }}
+{{- section_cell('virtuality', it.virtualities.get(imported.value('virtuality'), ''), none if virtuality is none else it.virtualities.get(virtuality, '')) }}
+                <td class="import_state">{{ {'new': _('New'), 'changed': _('Changes'), 'exists': _('Already exists')}[state] }}
+{%-     if state == 'exists' %} <small class="hint">{{ _('It does not change') if imported.is_own else _('Another unit offers it') }}</small>{% endif %}</td>
               </tr>
 {%-   endfor %}
             </tbody>
@@ -69,6 +82,6 @@
 {{- macros.table_report(it.sections.skipped, _('Courses that the unit does not teach in the plan'), _('Course code'), { 'skipped': _('Not imported') }) }}
 {%-   endif %}
 {%- endif %}
-{{- macros.confirm_form(url_for('import_sections', offer_id=it.offer.id), it.text, it.back_url, count and not it.sections.errors) }}
+{{- macros.confirm_form(url_for('import_sections', offer_id=it.offer.id), it.text, it.back_url, new_count + changed_count and not it.sections.errors) }}
       </main>
 {%- endblock %}

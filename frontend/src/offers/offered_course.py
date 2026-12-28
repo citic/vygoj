@@ -10,6 +10,7 @@ from flask import current_app as app
 from flask_babel import gettext
 from sqlalchemy.orm import joinedload, selectinload
 
+from activity_log import log_event
 from courses.course_section import MAX_NUMBER, CourseSection
 from courses.offered_section import SectionProfessor
 from db import db, is_id
@@ -40,7 +41,8 @@ class OfferedCourse:
             if len(taken) < MAX_NUMBER else None
 
 class OfferedSection:
-    """ The sections of the offers, for the requests that change them (find_for_change()) """
+    """ The sections of the offers, for the requests that change them (find_for_change()), and the
+    events of the activity log about them """
 
     @staticmethod
     def find(section_id: int) -> CourseSection | None:
@@ -48,6 +50,21 @@ class OfferedSection:
         None """
         section = db.session.get(CourseSection, section_id) if is_id(section_id) else None
         return section if section is not None and section.offer_id is not None else None
+
+    @staticmethod
+    def values(section: CourseSection) -> dict:
+        """ Return what the unit decided of the section, for the activity log. The lessons do not
+        depend on the language, e.g. [[1, '09:00', '12:00']] """
+        return { 'number': section.number, 'professor_user_ids': section.professor_ids,
+            'lessons': [[day, start.isoformat('minutes'), end.isoformat('minutes')]
+                for day, start, end in section.lesson_times],
+            'room': section.room, 'virtuality': section.virtuality }
+
+    @staticmethod
+    def log(section: CourseSection, action: str, **data):
+        """ Log a change of the section """
+        log_event('offered_section', { 'action': action, 'section_id': section.id,
+            'course_code': section.offered_course.code, **data })
 
 def bare_code(code: str) -> str:
     """ Return the letters and digits of the code of a course, so CI-0112 is CI0112 """

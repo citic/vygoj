@@ -421,10 +421,22 @@ msgstr[0] "Se importó %(num)d grupo."
 msgstr[1] "Se importaron %(num)d grupos."
 
 #, python-format
+msgid "%(num)d section that it already has will change."
+msgid_plural "%(num)d sections that it already has will change."
+msgstr[0] "Cambiará %(num)d grupo que ya tiene."
+msgstr[1] "Cambiarán %(num)d grupos que ya tiene."
+
+#, python-format
 msgid "%(num)d section to offer"
 msgid_plural "%(num)d sections to offer"
 msgstr[0] "%(num)d grupo por ofrecer"
 msgstr[1] "%(num)d grupos por ofrecer"
+
+#, python-format
+msgid "%(num)d section updated."
+msgid_plural "%(num)d sections updated."
+msgstr[0] "Se actualizó %(num)d grupo."
+msgstr[1] "Se actualizaron %(num)d grupos."
 
 #, python-format
 msgid "%(num)d student"
@@ -633,14 +645,9 @@ msgid ""
 " its course, and number. And optionally name, the one of the course, "
 "which is ignored; professors, their names, usernames, or emails, with "
 "semicolons between them; schedule, e.g. L 10-11:50, J 9-11:50; room; and "
-"virtuality, the level of virtuality, in person if it is empty."
-msgstr ""
-"Un archivo CSV o TSV con una fila por grupo y las columnas code, la sigla"
-" de su curso, y number, su número. Y opcionalmente name, el nombre del "
-"curso, que no se usa; professors, los nombres, nombres de usuario o "
-"correos de sus docentes, separados por punto y coma; schedule, el "
-"horario, p. ej. L 10-11:50, J 9-11:50; room, el lugar; y virtuality, el "
-"nivel de virtualidad, presencial si está vacío."
+"virtuality, the level of virtuality, in person in a new section without "
+"it."
+msgstr "Un archivo CSV o TSV con una fila por grupo y las columnas code, la sigla de su curso, y number, su número. Y opcionalmente name, el nombre del curso, que no se usa; professors, los nombres, nombres de usuario o correos de sus docentes, separados por punto y coma; schedule, el horario, p. ej. L 10-11:50, J 9-11:50; room, el lugar; y virtuality, el nivel de virtualidad, presencial en un grupo nuevo que no lo tenga."
 
 #, python-format
 msgid "A break has at most %(count)d days."
@@ -726,6 +733,10 @@ msgstr "Un esquema no puede desglosar uno de sus propios rubros."
 #, python-format
 msgid "A section has at most %(count)d assistants."
 msgstr "Un grupo tiene como máximo %(count)d asistentes."
+
+#, python-format
+msgid "A section has at most %(max)d professors, and this one already has others."
+msgstr "Un grupo tiene a lo sumo %(max)d docentes, y este ya tiene otros."
 
 #, python-format
 msgid "A section has at most %(max)d professors."
@@ -990,6 +1001,9 @@ msgstr ""
 "ej. una deploy key en GitHub): con acceso de escritura al origen de su "
 "repositorio de estudiante, y de lectura a sus repositorios de docente."
 
+msgid "Added"
+msgstr "Se agrega"
+
 msgid "Added by VygOJ: courses where you were an assistant"
 msgstr "Agregado por VygOJ: cursos en los que fue asistente"
 
@@ -1138,6 +1152,9 @@ msgstr "Otra escala tiene este nombre."
 
 msgid "Another unit has this name in the same place."
 msgstr "Otra unidad tiene este nombre en el mismo lugar."
+
+msgid "Another unit offers it"
+msgstr "Lo oferta otra unidad"
 
 msgid "Another user has this email"
 msgstr "Otro usuario tiene este correo"
@@ -1300,6 +1317,10 @@ msgstr "Backends"
 msgid "Base unit"
 msgstr "Unidad base"
 
+#, python-format
+msgid "Before: %(value)s"
+msgstr "Antes: %(value)s"
+
 msgid "Blended"
 msgstr "Bimodal"
 
@@ -1368,6 +1389,9 @@ msgstr "Cambiar fecha de inicio"
 
 msgid "Changed for this student"
 msgstr "Fecha cambiada para este estudiante"
+
+msgid "Changes"
+msgstr "Cambia"
 
 #, python-format
 msgid ""
@@ -3321,6 +3345,9 @@ msgstr "No encontrado"
 msgid "Not imported"
 msgstr "No se importa"
 
+msgid "Not in the file"
+msgstr "No está en el archivo"
+
 msgid "Not measured yet"
 msgstr "Aún sin medir"
 
@@ -4154,6 +4181,9 @@ msgstr "Revisar"
 
 msgid "Review first:"
 msgstr "Repasar antes:"
+
+msgid "Review the table before importing it."
+msgstr "Revise la tabla antes de importarla."
 
 msgid "Right"
 msgstr "Correcta"
@@ -5502,15 +5532,15 @@ msgstr ""
 msgid "The file %(name)s is too long: at most %(size)s"
 msgstr "El archivo %(name)s es muy largo: a lo sumo %(size)s"
 
+msgid "The file changes nothing in the offer."
+msgstr "El archivo no cambia nada en la oferta."
+
 #, python-format
 msgid "The file has more than %(count)d units."
 msgstr "El archivo tiene más de %(count)d unidades."
 
 msgid "The file has no courses."
 msgstr "El archivo no tiene cursos."
-
-msgid "The file has no new sections of the courses of the offer."
-msgstr "El archivo no tiene grupos nuevos de los cursos de la oferta."
 
 msgid "The file has no sections."
 msgstr "El archivo no tiene grupos."
@@ -5820,12 +5850,10 @@ msgid "The offer has sections, so its year and term do not change."
 msgstr "La oferta tiene grupos, así que su año y ciclo no cambian."
 
 #, python-format
-msgid "The offer will have %(num)d new section. Review it before importing it."
-msgid_plural ""
-"The offer will have %(num)d new sections. Review them before importing "
-"them."
-msgstr[0] "La oferta tendrá %(num)d grupo nuevo. Revíselo antes de importarlo."
-msgstr[1] "La oferta tendrá %(num)d grupos nuevos. Revíselos antes de importarlos."
+msgid "The offer will have %(num)d new section."
+msgid_plural "The offer will have %(num)d new sections."
+msgstr[0] "La oferta tendrá %(num)d grupo nuevo."
+msgstr[1] "La oferta tendrá %(num)d grupos nuevos."
 
 #, python-format
 msgid ""
@@ -9478,4 +9506,41 @@ msgstr ""
 
 #~ msgid "Section %(number)s of %(name)s was offered already."
 #~ msgstr ""
+
+#~ msgid "The file has no new sections of the courses of the offer."
+#~ msgstr "El archivo no tiene grupos nuevos de los cursos de la oferta."
+
+#~ msgid "The offer will have %(num)d new section. Review it before importing it."
+#~ msgid_plural ""
+#~ "The offer will have %(num)d new "
+#~ "sections. Review them before importing "
+#~ "them."
+#~ msgstr[0] "La oferta tendrá %(num)d grupo nuevo. Revíselo antes de importarlo."
+#~ msgstr[1] "La oferta tendrá %(num)d grupos nuevos. Revíselos antes de importarlos."
+
+#~ msgid ""
+#~ "A CSV or TSV file with a row"
+#~ " per section and the columns code,"
+#~ " the one of its course, and "
+#~ "number. And optionally name, the one "
+#~ "of the course, which is ignored; "
+#~ "professors, their names, usernames, or "
+#~ "emails, with semicolons between them; "
+#~ "schedule, e.g. L 10-11:50, J 9-11:50;"
+#~ " room; and virtuality, the level of"
+#~ " virtuality, in person if it is "
+#~ "empty."
+#~ msgstr ""
+#~ "Un archivo CSV o TSV con una "
+#~ "fila por grupo y las columnas "
+#~ "code, la sigla de su curso, y "
+#~ "number, su número. Y opcionalmente name,"
+#~ " el nombre del curso, que no se"
+#~ " usa; professors, los nombres, nombres "
+#~ "de usuario o correos de sus "
+#~ "docentes, separados por punto y coma;"
+#~ " schedule, el horario, p. ej. L "
+#~ "10-11:50, J 9-11:50; room, el lugar; "
+#~ "y virtuality, el nivel de virtualidad,"
+#~ " presencial si está vacío."
 

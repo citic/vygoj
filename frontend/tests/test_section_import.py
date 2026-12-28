@@ -1,11 +1,12 @@
 """ The import of the sections of an offer of courses from a file: the sections that it adds, the
 professors that it finds by their names, the courses and professors that it leaves out, the sections
-that the offer already has, the files with errors, the confirmation, and who may do it. See "Import
-of sections" in design/readme.adoc """
+that it changes, the files with errors, the confirmation, and who may do it. See "Import of
+sections" in design/readme.adoc """
 import datetime
 import html
 import io
 import re
+import threading
 
 import pytest
 
@@ -115,34 +116,89 @@ def test_import(manager, people, units, log_events):
             ('2027-I', datetime.date(2027, 3, 8), 16, 11)
         assert (section.unit_ids, section.course_id) == ([units['ECCI']], None)
     assert [event['data'] for event in log_events('plan_offer')] == [
-        { 'action': 'import', 'offer_id': 1, 'sections': 3 }]
+        { 'action': 'import', 'offer_id': 1, 'sections': 3, 'changed_sections': 0 }]
+    assert log_events('offered_section') == []
+
+def changed_cells(page) -> list:
+    """ Return the texts of the cells and professors of the page that the file changes """
+    return [html.unescape(re.sub(r'\s+', ' ', re.sub('<[^>]*>', '', text))).strip()
+        for text in re.findall(r'<(?:td|span) class="[^"]* changed">(.*?)</(?:td|span)>',
+            page.text, re.DOTALL)]
+
+def test_update_sections(manager, people, log_events):
+    """ The sections that the offer has take what the file tells, and the page shows what changes.
+    The import adds professors, but it never removes one """
+    support.add_offered_section(app, 1, 'CI-0112', [people['ana']], 'S 8-12', room='Aula 102')
+    text = COLUMNS + row(professors='Lee Ann; Nadie', schedule='L 9-12', room='302',
+        virtuality='Bajo virtual') + row(number='2')
+    page = send(manager, text)
+    assert support.cells(page, 'import_state') == ['Changes', 'New']
+    assert '1 new section. 1 section that it already has will change.' in page.text
+    professors = re.sub(r'\s+', ' ', support.cells(page, 'section_professors')[0])
+    assert 'Ana Mora Rojas' in professors and '· Not in the file' in professors
+    assert changed_cells(page) == ['Ann Lee ann@example.com · Added',
+        'Mon 9:00-12:00 Before: Sat 8:00-12:00', '302 Before: Aula 102',
+        'Slightly virtual Before: In person']
+    assert sections() == [('CI-0112', 1, [people['ana'].id], 'Sat 8:00-12:00', 'Aula 102',
+        'in_person')]
+    page = confirm(manager, page).text
+    assert '1 section imported.' in page and '1 section updated.' in page
+    ids = [people['ana'].id, people['ann'].id]
+    assert sections()[0] == ('CI-0112', 1, ids, 'Mon 9:00-12:00', '302', 'low')
+    assert [event['data'] for event in log_events('plan_offer')] == [{ 'action': 'import',
+        'offer_id': 1, 'sections': 1, 'changed_sections': 1 }]
+    assert [event['data'] for event in log_events('offered_section')] == [{ 'action': 'update',
+        'section_id': 1, 'course_code': 'CI-0112', 'changes': {
+            'professor_user_ids': [ids[:1], ids], 'room': ['Aula 102', '302'],
+            'lessons': [[[6, '08:00', '12:00']], [[1, '09:00', '12:00']]],
+            'virtuality': ['in_person', 'low'] } }]
+    # The same file again, e.g. a double click, changes nothing
+    page = manager.post('/admin/offers/1/import', data={ 'text': text, 'confirm': '1' })
+    assert 'The file changes nothing in the offer.' in page.text
+    assert support.cells(page, 'import_state')[0].startswith('Already exists')
+    assert not re.search(r'name="?confirm', page.text) and changed_cells(page) == []
+    assert len(log_events('plan_offer')) == 1 and len(log_events('offered_section')) == 1
+
+@pytest.mark.parametrize('text', ['code\tnumber\nCI-0112\t1\n', COLUMNS + row(),
+    COLUMNS + row(professors='Nadie; Ana Mora', schedule='V 7-9, L 9-12', room='Aula 102')])
+def test_what_does_not_change(manager, people, text):
+    """ An empty cell, or a column that the file does not have, changes nothing, nor do the same
+    values in another way """
+    support.add_offered_section(app, 1, 'CI-0112', [people['luis'], people['ana']],
+        'L 9-12, V 7-9', room='Aula 102', virtuality='high')
+    page = send(manager, text)
+    assert 'The file changes nothing in the offer.' in page.text
+    assert ('account with that name: Nadie.' in page.text) == ('Nadie' in text)
+
+def test_add_the_schedule(manager):
+    """ A section without schedule nor room gets them, with no previous value to show """
+    support.add_offered_section(app, 1, 'CI-0112')
+    page = send(manager, COLUMNS + row(schedule='L 9-12', room='302'))
+    assert changed_cells(page) == ['Mon 9:00-12:00', '302']
+    confirm(manager, page)
+    assert sections()[0][3:5] == ('Mon 9:00-12:00', '302')
+
+def test_too_many_professors(manager, make_user):
+    """ The professors of the file and the ones that the section has are up to 5 """
+    support.add_offered_section(app, 1, 'CI-0112', [make_user(f'p{number}', fullname=f'P{number}',
+        roles=('professor',)) for number in range(5)])
+    assert 'already has others' in report(send(manager, COLUMNS + row(professors='Ana Mora')))[0][1]
+    assert not report(send(manager, COLUMNS + row(professors='P1; P3')))
 
 @pytest.mark.usefixtures('people')
-def test_existing_sections(manager, units, log_events):
-    """ The sections that the offer has do not change, so a file is imported again after adding rows
-    to it, also if the unit moved to another campus. The ones of another campus are others """
-    support.add_offered_section(app, 1, 'CI-0112', schedule='S 8-12', room='Aula 102')
+def test_unit_in_another_campus(manager, units):
+    """ A file changes the sections that the unit made before it moved to another campus, instead of
+    repeating them """
+    support.add_offered_section(app, 1, 'CI-0112', room='Aula 102')
     with app.app_context():
         AcademicUnit.find(units['ECCI']).campus_code = 21
         db.session.commit()
-    before = sections()
-    page = send(manager, COLUMNS + row(room='302', professors='Nadie'))
-    assert support.cells(page, 'room') == ['Aula 102']
-    assert 'no new sections' in page.text and 'Nadie' not in support.cells(page,
-        'section_professors')[0]
-    assert not re.search(r'name="?confirm', page.text)
-    page = send(manager, COLUMNS + row(room='302') + row(number='2'))
-    states = support.cells(page, 'import_state')
-    assert states[0].startswith('Already exists') and states[1] == 'New'
-    assert '1 section imported.' in confirm(manager, page).text
-    assert sections()[0] == before[0] and [section[1] for section in sections()] == [1, 2]
-    # The same confirmation twice, e.g. a double click
-    assert 'no new sections' in confirm(manager, page).text
-    assert len(sections()) == 2 and len(log_events('plan_offer')) == 1
+    confirm(manager, send(manager, COLUMNS + row(room='302')))
+    assert [section[4] for section in sections()] == ['302']
 
 def test_shared_courses(manager, people, units):
     """ The sections of a course that another plan offers in the term are not repeated, unless they
-    are in another campus, of another unit """
+    are in another campus, of another unit. Only who manages their unit changes them """
     support.add_degree(app, units['ECCI'], plans=[{ 'code': '02', 'start_year': 2010 }], code='90')
     support.add_degree(app, units['FI'], plans=[{ 'code': '03', 'start_year': 2010 }], code='91')
     for plan_id in (2, 3):
@@ -150,10 +206,14 @@ def test_shared_courses(manager, people, units):
         support.add_offer(app, plan_id)
     support.add_offered_section(app, 2, 'CI-0112', [people['ana']], number=1)
     support.add_offered_section(app, 3, 'CI-0112', number=2, campus_code=30)
-    page = send(manager, COLUMNS + row() + row(number='2'))
-    assert [state.split()[0] for state in support.cells(page, 'import_state')] == ['Already', 'New']
+    support.add_offered_section(app, 3, 'CI-0112', number=3, campus_code=11, room='FI')
+    page = send(manager, COLUMNS + ''.join(row(number=number, room='302') for number in '123'))
+    states = support.cells(page, 'import_state')
+    assert states[:2] == ['Changes', 'New'] and 'Another unit offers it' in states[2]
     confirm(manager, page)
     assert [section[1] for section in sections()] == [2]
+    rooms = [section[4] for offer_id in (2, 3) for section in sections(offer_id)]
+    assert rooms == ['302', '', 'FI']
 
 @pytest.mark.usefixtures('people')
 @pytest.mark.parametrize('text, found', [('ana', 'ana'), ('Ana', 'ana'), ('mora', None),
@@ -231,6 +291,29 @@ def test_limits_and_conflicts(manager, monkeypatch, log_events):
     monkeypatch.setattr(section_import, 'commit_unique', lambda: db.session.rollback() or False)
     assert 'something changed meanwhile' in confirm(manager, page).text
     assert len(sections()) == 1 and log_events('plan_offer') == []
+
+@pytest.mark.usefixtures('people')
+def test_section_deleted_meanwhile(manager):
+    """ An import waits for the request of a professor who is deleting a section, and then adds the
+    section again instead of failing """
+    support.add_offered_section(app, 1, 'CI-0112', room='Aula 102')
+    answers = []
+    data = { 'text': COLUMNS + row(room='302'), 'confirm': '1' }
+    thread = threading.Thread(target=lambda: answers.append(
+        manager.post('/admin/offers/1/import', data=data)))
+    with app.app_context():
+        CourseSection.lock(1)
+        thread.start()
+        # Without the lock of the sections, the import would have read it in this time
+        thread.join(0.5)
+        assert thread.is_alive()
+        db.session.delete(db.session.get(CourseSection, 1))
+        db.session.commit()
+    thread.join(10)
+    assert answers[0].status_code == 302
+    with app.app_context():
+        assert db.session.scalars(db.select(CourseSection.id)).all() == [2]
+    assert sections()[0][4] == '302'
 
 @pytest.mark.usefixtures('people')
 def test_texts_are_escaped(manager):

@@ -186,6 +186,10 @@
     color: var(--success);
   }
 
+  &[data-state="changed"] .import_state {
+    color: var(--warning);
+  }
+
   &[data-state="exists"] .name {
     color: var(--muted-text);
     font-weight: normal;
@@ -216,6 +220,19 @@
     &.missing {
       color: var(--muted-text);
     }
+  }
+
+  /* What the file changes in a section that exists, with its previous value */
+  & .changed {
+    font-weight: bold;
+
+    & .hint {
+      font-weight: normal;
+    }
+  }
+
+  & td.changed .hint {
+    display: block;
   }
 }
 

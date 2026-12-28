@@ -187,6 +187,14 @@ def test_import_sections(page: Page, admin, offer_url):
     expect(rows).to_have_count(4)
     expect(rows.nth(1).locator('.schedule')).to_have_text('Mon 10:00-11:50, Thu 9:00-11:50')
     expect(rows.nth(1).locator('.section_professors')).to_have_text('Ann Mora')
+    # A later file changes them
+    import_file(page, 'code,number,professors,room\nCI-0112,1,Bob Mora,302\nCI-0113,2,,\n')
+    expect(reviewed.locator('.import_state')).to_have_text(['Changes',
+        'Already exists It does not change'])
+    page.click('.section_import button.confirm')
+    page.wait_for_url('**?offer=1#offered_courses')
+    expect(rows.nth(1).locator('.section_professors')).to_have_text('Ann Mora, Bob Mora')
+    expect(rows.nth(1).locator('.room')).to_have_text('302')
 
 @pytest.mark.parametrize('scheme', ['light', 'dark'])
 def test_import_at_phone_width(page: Page, admin, offer_url, scheme):

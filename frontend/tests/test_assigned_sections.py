@@ -291,6 +291,20 @@ def test_unit_changes_opened_section(client, opened):
         'schedule': '' }).status_code == 200
     assert (stored()['schedule'], stored()['number']) == ('', 2)
 
+def test_import_changes_opened_section(client, opened):
+    """ A file that the unit imports changes an opened section as the form does. The professor who
+    opened it stays, also if the file names others """
+    client.login(opened['dean'])
+    text = 'code\tnumber\tprofessors\troom\nCI-0112\t1\tMora Bob\tLab 1\n'
+    before = stored()
+    page = client.post('/admin/offers/1/import', data={ 'text': text, 'confirm': '1' },
+        follow_redirects=True)
+    assert '1 section updated.' in page.text
+    assert stored() == { **before,
+        'professors': [opened[name].id for name in ('prof', 'ann', 'bob')] }
+    client.login(opened['prof'])
+    assert 'Lab 1' in taught(client)
+
 def test_assistants_of_opened_section(client, opened):
     """ The résumés of the assistants of the section get the number that the unit changes """
     with app.test_request_context():

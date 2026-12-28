@@ -622,10 +622,12 @@ If you have the sections in a spreadsheet, save it as CSV or TSV, and choose the
 * `code`, the one of the course, and `number`, as `1`, `001`, or `G1`.
 * `professors`, optional: their names, in any order, usernames, or emails, with semicolons between them.
 * `schedule` and `room`, optional, as in the form of a section. If you open the file with a spreadsheet, check that it did not turn a room as `3-5` into a date.
-* `virtuality`, optional: the level of virtuality, e.g. _Slightly virtual_. Without it, the section is in person.
+* `virtuality`, optional: the level of virtuality, e.g. _Slightly virtual_. Without it, a new section is in person.
 * `name`, optional: the name of the course, only to read the file more easily.
 
-_Review_ shows the sections that the offer would get, or the errors of the file by their lines, and nothing is stored until you press _Import_. Check there the account that VygOJ found for each professor. A professor without an account is left out, and so are the courses that the unit does not teach in the plan, and the page lists them. The sections that the offer already has do not change, so you may import a file again after adding rows to it.
+_Review_ shows the sections that the offer would get, or the errors of the file by their lines, and nothing is stored until you press _Import_. Check there the account that VygOJ found for each professor. A professor without an account is left out, and so are the courses that the unit does not teach in the plan, and the page lists them.
+
+You may import a file again when the schedules change, or when more professors have an account. The sections that the offer already has take the schedule, room, and level of virtuality of the file, and _Review_ shows their previous ones. Empty cells change nothing. The import never deletes the sections that are not in the file, nor removes professors: it adds the ones of the file, and _Review_ tells the ones that are _Not in the file_, so you remove them with the pencil of the section if they no longer teach it.
 
 The _Weekly schedule_, at the bottom of the window, shows the lessons of the section that you press, in the table or in the curriculum, or the ones of all the sections if you press a course. In a phone it is below the courses. Its buttons show more lessons with them:
 

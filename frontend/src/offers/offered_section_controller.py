@@ -79,7 +79,7 @@ class OfferedSectionController:
         if form.errors:
             return refuse_form(form)
         is_new, detached = section.id is None, {}
-        old_values = None if is_new else OfferedSectionController.values(section)
+        old_values = None if is_new else OfferedSection.values(section)
         if form.removes_opener(section):
             if flask.request.form.get('detach') != '1':
                 return ask(OfferedSectionController.detach_question(section), { 'detach': '1' })
@@ -96,10 +96,10 @@ class OfferedSectionController:
             return refuse({ 'number': gettext('The section could not be saved, because something'
                 ' changed meanwhile. Reload the page and try again.') })
         if is_new:
-            OfferedSectionController.log(section, 'add', offer_id=section.offer_id,
-                **OfferedSectionController.values(section))
-        elif changes := changed_values(old_values, OfferedSectionController.values(section)):
-            OfferedSectionController.log(section, 'update', changes=changes, **detached)
+            OfferedSection.log(section, 'add', offer_id=section.offer_id,
+                **OfferedSection.values(section))
+        elif changes := changed_values(old_values, OfferedSection.values(section)):
+            OfferedSection.log(section, 'update', changes=changes, **detached)
         return OfferedSectionController.answer(offer)
 
     @staticmethod
@@ -120,7 +120,7 @@ class OfferedSectionController:
         section, offer = OfferedSectionController.find(offer_id, section_id)
         institution_id = section.offered_course.institution_id
         values = { 'offer_id': section.offer_id, 'course_code': section.offered_course.code,
-            **OfferedSectionController.values(section) }
+            **OfferedSection.values(section) }
         if section.course_id is None:
             db.session.delete(section)
         else:
@@ -130,18 +130,3 @@ class OfferedSectionController:
         db.session.commit()
         log_event('offered_section', { 'action': 'delete', 'section_id': section_id, **values })
         return OfferedSectionController.answer(offer)
-
-    @staticmethod
-    def values(section: CourseSection) -> dict:
-        """ Return what the unit decided of the section, for the activity log. The lessons do not
-        depend on the language, e.g. [[1, '09:00', '12:00']] """
-        return { 'number': section.number, 'professor_user_ids': section.professor_ids,
-            'lessons': [[day, start.isoformat('minutes'), end.isoformat('minutes')]
-                for day, start, end in section.lesson_times],
-            'room': section.room, 'virtuality': section.virtuality }
-
-    @staticmethod
-    def log(section: CourseSection, action: str, **data):
-        """ Log a change of the section """
-        log_event('offered_section', { 'action': action, 'section_id': section.id,
-            'course_code': section.offered_course.code, **data })
