@@ -463,7 +463,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The sections of an offer in the curriculum of its plan (#249): the buttons that choose the view, which the browser remembers, the tabs of the courses, the button that adds the next section, the form over the box of a section, the dots of the courses of an emphasis, the error of a number that another user took, the tabs that stay after a change, and the page in a phone.
 
 | `browser/test_week_schedule.py`
-| The schedule of the week of an offer (#249): the section or course chosen in the table or the curriculum, with the pointer or the keyboard, the lessons that its buttons show, which the browser remembers, the ones that clash and their warnings, the schedule after a change, its place at the bottom of a wide window, and the list of a phone.
+| The schedule of the week of an offer (#249): the section or course chosen in the table or the curriculum, with the pointer or the keyboard, the lessons that its buttons show, which the browser remembers, the ones that clash and their warnings, the schedule after a change, the button that puts its days in the columns, its place at the bottom of a wide window, and the list of a phone.
 
 | `browser/test_assigned_sections.py`
 | A professor who finds a section of an offer in their home page, chooses a course, and offers it, with the fields of the unit read only and the dates estimated from the ones of the offer (#249), the question that the unit answers to remove them, and the pages in a phone.

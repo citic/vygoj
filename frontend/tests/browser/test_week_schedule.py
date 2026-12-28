@@ -141,6 +141,37 @@ def test_schedule_stays_in_the_window(page: Page, admin, offer_url):
     page.reload()
     expect(title).to_have_attribute('aria-expanded', 'false')
 
+def test_transpose_the_schedule(page: Page, admin, offer_url):
+    """ The button of the corner puts the days in the columns and the hours in the rows, as the one
+    of the tables of progress, keeps the focus, and the browser remembers it """
+    schedule = open_offer(page, admin, offer_url)
+    page.locator('#offered_section_1 .choose').click()
+    lessons = schedule.locator('.week_lesson')
+    before = shown(schedule)
+    transpose = schedule.locator('.transpose')
+    expect(transpose).to_have_attribute('title', 'Show the days in the columns')
+    transpose.click()
+    expect(transpose).to_be_focused()
+    expect(transpose).to_have_attribute('title', 'Show the days in the rows')
+    def check_places():
+        """ The lessons of 7:00 and 9:00 on Monday, at once from 9:00 to 9:30, are side by side,
+        in the scale of the hours, and the ones of Thursday are at their right """
+        assert shown(schedule) == before
+        first, second, _, thursday = [lesson.bounding_box() for lesson in lessons.all()[:4]]
+        assert first['x'] >= second['x'] + second['width'] and first['y'] < second['y']
+        assert thursday['x'] > first['x'] + first['width']
+        assert abs(thursday['y'] - first['y']) < 1
+        hours = schedule.locator('.hour')
+        assert abs(hours.nth(2).bounding_box()['y'] - second['y']) < 2
+    check_places()
+    page.reload()
+    page.locator('#offered_section_1 .choose').click()
+    check_places()
+    page.keyboard.press('Escape')
+    transpose.press('Enter')
+    expect(schedule).to_have_attribute('data-days', 'rows')
+    assert lessons.nth(0).bounding_box()['x'] < lessons.nth(1).bounding_box()['x']
+
 def test_schedule_in_a_phone(page: Page, student, offer_url):
     """ A narrow page lists the lessons of the days that have them. Who does not manage the unit
     sees no warnings """
@@ -150,4 +181,5 @@ def test_schedule_in_a_phone(page: Page, student, offer_url):
     expect(schedule.locator('.day:visible h5')).to_have_text(['Monday', 'Thursday', 'Saturday'])
     expect(schedule.locator('.week_lesson').first).to_contain_text('7:00-9:30 CI-0114 002')
     expect(schedule.locator('.clashes')).to_have_count(0)
+    expect(schedule.locator('.transpose')).to_be_hidden()
     assert page.evaluate('document.documentElement.scrollWidth') <= 360

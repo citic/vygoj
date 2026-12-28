@@ -200,8 +200,8 @@
 {%- endmacro %}
 
 {#- The schedule of the week, which static/js/admin/week-schedule.js fills with the lessons of the
-    chosen course or section, and of the ones that the buttons show with it: a row per day, whose
-    lessons are in the scale of the hours above them. Its courses and sections are in data-courses
+    chosen course or section, and of the ones that the buttons show with it: a row per day, or a
+    column if the user transposes it, whose lessons are in the scale of the hours. Its courses and sections are in data-courses
     (week_schedule() of offers/week_schedule.py). Only who manages the unit sees the warnings #}
 {%- macro week_schedule(it) %}
 {%- macro part(name, text, title) %}<button type="button" class="button small" data-part="{{ name }}" title="{{ title }}" aria-pressed="false">{{ text }}</button>{% endmacro %}
@@ -217,12 +217,15 @@
 {%- if it.can_edit %}
                   <ul class="clashes" aria-live="polite" aria-label="{{ _('Schedule clashes') }}"></ul>
 {%- endif %}
-                  <div class="hours" aria-hidden="true"></div>
-                  <ol class="days">
+                  <div class="week_grid">
+                    <div class="corner"></div>
+                    <div class="hours" aria-hidden="true"></div>
+                    <ol class="days">
 {%- for day in it.days %}
-                    <li class="day" data-day="{{ loop.index }}"><h5>{{ day }}</h5><ul class="lessons" aria-label="{{ day }}"></ul></li>
+                      <li class="day" data-day="{{ loop.index }}"><h5>{{ day }}</h5><ul class="day_lessons" aria-label="{{ day }}"></ul></li>
 {%- endfor %}
-                  </ol>
+                    </ol>
+                  </div>
                   <p class="unscheduled"></p>
                 </div>
               </section>

@@ -4444,6 +4444,12 @@ msgstr "Mostrar los contenidos del curso sobre %(concept)s"
 msgid "Show the dates of section %(number)s"
 msgstr "Mostrar las fechas del grupo %(number)s"
 
+msgid "Show the days in the columns"
+msgstr "Mostrar los días en las columnas"
+
+msgid "Show the days in the rows"
+msgstr "Mostrar los días en las filas"
+
 msgid "Show the exercises in the rows"
 msgstr "Mostrar los ejercicios en las filas"
 
@@ -5313,7 +5319,9 @@ msgstr ""
 msgid ""
 "The courses of the same term of the plan, which a student who is up to "
 "date takes with this one"
-msgstr "Los cursos del mismo ciclo del plan, que un estudiante al día lleva junto con este"
+msgstr ""
+"Los cursos del mismo ciclo del plan, que un estudiante al día lleva junto"
+" con este"
 
 #, python-format
 msgid ""

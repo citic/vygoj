@@ -222,14 +222,16 @@
 }
 
 /* The schedule of the week (week-schedule.js), below the courses of the offer. In wide pages it is a
-   row per day in the scale of the hours, whose lessons take the lines that they need, and it stays
-   at the bottom of the window while the courses scroll, so it is seen while choosing them. Narrow
-   pages list the lessons of each day. The script sets --hours, the hours of a day; --lines, the
-   lines of each day; and the place of each lesson: --start and --end, fractions of the day, and
-   --line */
+   row per day in the scale of the hours, or a column (data-days), whose lessons take the lines that
+   they need, and it stays at the bottom of the window while the courses scroll, so it is seen while
+   choosing them. Narrow pages list the lessons of each day. The script sets --hours, the hours of a
+   day; --lines, the lines of each day; and the place of each lesson: --start and --end, fractions
+   of the day, and --line */
 .week_schedule {
   --day-width: 6.5rem;
   --line-height: 1.6rem;
+  --hour-width: 3.25rem;
+  --hour-height: 1.35rem;
   --hour-line: color-mix(in srgb, var(--card-border) 35%, transparent);
 
   box-sizing: border-box;
@@ -344,7 +346,7 @@
   }
 
   & .clashes {
-    margin-block: 0.5rem;
+    margin-block-end: 0.5rem;
     color: var(--error-text);
     font-weight: 600;
 
@@ -353,7 +355,7 @@
     }
   }
 
-  & .hours {
+  & :is(.corner, .hours) {
     display: none;
   }
 
@@ -418,24 +420,43 @@
 
 @container page (width >= 800px) {
   .week_schedule {
+    display: flex;
+    flex-direction: column;
+
+    & .week:not([hidden]) {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    /* Only the days and hours scroll, below the title, the buttons, and the warnings. The names of
+       the days, or the hours, stay above the lessons */
+    & .week_grid {
+      display: grid;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    & .corner {
+      display: block;
+      grid-area: 1 / 1;
+      position: sticky;
+      inset-block-start: 0;
+      inset-inline-start: 0;
+      z-index: 2;
+      background-color: Canvas;
+    }
+
     & .hours {
       display: flex;
-      padding-inline-start: var(--day-width);
+      background-color: Canvas;
       color: var(--muted-text);
       font-size: 0.75em;
       font-variant-numeric: tabular-nums;
-
-      & .hour {
-        flex: 1 0 0;
-      }
     }
 
     & .day {
-      display: grid;
-      grid-template-columns: var(--day-width) 1fr;
-      align-items: center;
       padding-block: 0;
-      border-top: 1px solid var(--hour-line);
 
       &:not(:has(.week_lesson)) {
         display: grid;
@@ -447,29 +468,125 @@
       }
     }
 
-    & .lessons {
+    & .day_lessons {
       position: relative;
-      height: calc(var(--lines, 1) * var(--line-height) + 2px);
-      background: repeating-linear-gradient(to right, var(--hour-line) 0 1px,
-        transparent 1px calc(100% / var(--hours)));
     }
 
     & .week_lesson {
       position: absolute;
-      inset-block-start: calc(var(--line) * var(--line-height) + 2px);
-      inset-inline-start: calc(var(--start) * 100%);
-      width: calc((var(--end) - var(--start)) * 100% - 1px);
-      height: calc(var(--line-height) - 2px);
       margin: 0;
-      padding: 0 0.3rem;
       overflow: hidden;
       font-size: 0.8em;
-      line-height: calc(var(--line-height) - 4px);
-      white-space: nowrap;
-      text-overflow: ellipsis;
 
       & .time {
         display: none;
+      }
+    }
+
+    /* The days in the rows, and the hours in the columns */
+    &[data-days="rows"] {
+      & .week_grid {
+        grid-template: auto auto / var(--day-width) 1fr;
+      }
+
+      & .hours {
+        grid-area: 1 / 2;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        align-items: end;
+
+        & .hour {
+          flex: 1 0 0;
+        }
+      }
+
+      & .days {
+        grid-area: 2 / 1 / auto / span 2;
+      }
+
+      & .day {
+        display: grid;
+        grid-template-columns: var(--day-width) 1fr;
+        align-items: center;
+        border-top: 1px solid var(--hour-line);
+      }
+
+      & .day_lessons {
+        height: calc(var(--lines, 1) * var(--line-height) + 2px);
+        background: repeating-linear-gradient(to right, var(--hour-line) 0 1px,
+          transparent 1px calc(100% / var(--hours)));
+      }
+
+      & .week_lesson {
+        inset-block-start: calc(var(--line) * var(--line-height) + 2px);
+        inset-inline-start: calc(var(--start) * 100%);
+        width: calc((var(--end) - var(--start)) * 100% - 1px);
+        height: calc(var(--line-height) - 2px);
+        padding: 0 0.3rem;
+        line-height: calc(var(--line-height) - 4px);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+    }
+
+    /* The days in the columns, wider the ones with more lessons at once, and the hours in the
+       rows */
+    &[data-days="columns"] {
+      & .week_grid {
+        grid-template: 2rem auto / var(--hour-width) 1fr;
+      }
+
+      & .hours {
+        grid-area: 2 / 1;
+        flex-direction: column;
+        position: sticky;
+        inset-inline-start: 0;
+        z-index: 1;
+
+        & .hour {
+          box-sizing: border-box;
+          height: var(--hour-height);
+          border-top: 1px solid var(--hour-line);
+        }
+      }
+
+      & .days {
+        display: flex;
+        grid-area: 1 / 2 / span 2;
+      }
+
+      & .day {
+        display: grid;
+        flex: var(--lines, 1) 1 0;
+        grid-template-rows: 2rem auto;
+        min-width: max(5rem, var(--lines, 1) * 3.5rem);
+        border-inline-start: 1px solid var(--hour-line);
+      }
+
+      & .day > h5 {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        padding: 0.4rem;
+        background-color: Canvas;
+        text-align: center;
+      }
+
+      & .day_lessons {
+        height: calc(var(--hours) * var(--hour-height));
+        background: repeating-linear-gradient(to bottom, var(--hour-line) 0 1px,
+          transparent 1px var(--hour-height));
+      }
+
+      & .week_lesson {
+        inset-block-start: calc(var(--start) * 100%);
+        inset-inline-start: calc(var(--line) / var(--lines) * 100% + 1px);
+        width: calc(100% / var(--lines) - 2px);
+        height: calc((var(--end) - var(--start)) * 100%);
+        padding: 0 0.25rem;
+        font-size: 0.75em;
+        line-height: 1.05; /* Three lines in a lesson of two hours */
       }
     }
   }
@@ -480,7 +597,6 @@
       bottom: 0;
       z-index: 3; /* Over the sticky headers of the tables */
       max-height: 50vh;
-      overflow-y: auto;
     }
 
     /* The keyboard focus scrolls the page until the button is out of the schedule */

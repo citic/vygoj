@@ -8,6 +8,7 @@ import TableColumns from '../table-columns.js';
 import {
   gradeText, showGrade, someAttempted, weightedProgress,
 } from '../progress.js';
+import transposeButton from '../transpose-button.js';
 
 // Kinds of contents whose grades link to the review of the student (student_review.py), where the
 // professor sees their solution or their answers
@@ -793,14 +794,9 @@ export default class ProgressTable {
   corner() {
     const corner = document.createElement('td');
     corner.className = 'corner';
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'transpose small quiet neutral material-symbols-outlined';
-    button.title = this.rows === 'contents' ? _('Show the students in the rows')
+    const title = this.rows === 'contents' ? _('Show the students in the rows')
       : this.kind.itemsInRows;
-    button.ariaLabel = button.title;
-    button.textContent = 'pivot_table_chart';
-    corner.append(button, headerResizer('header', true));
+    corner.append(transposeButton(title), headerResizer('header', true));
     return corner;
   }
 

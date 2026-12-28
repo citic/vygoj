@@ -1,9 +1,12 @@
 import _ from '../i18n.js';
+import transposeButton from '../transpose-button.js';
 
 // The keys of localStorage with the kinds of courses that the schedule shows, separated by spaces,
-// and whether the user folded it (yes), the same ones for every offer
+// whether the user folded it (yes), and where its days are (rows, the first ones, or columns), the
+// same ones for every offer
 const PARTS_KEY = 'offers/schedule/parts';
 const FOLDED_KEY = 'offers/schedule/folded';
+const DAYS_KEY = 'offers/schedule/days';
 // The kinds that show until the user chooses others: the ones that should not clash
 const DEFAULT_PARTS = 'neighbors corequisites';
 // The hours that the schedule has at least, which other lessons extend
@@ -59,6 +62,8 @@ export default class WeekSchedule {
         button.setAttribute('aria-pressed', button.ariaPressed !== 'true');
         window.localStorage.setItem(PARTS_KEY, this.parts().join(' '));
         this.show();
+      } else if (button?.matches('.transpose')) {
+        this.transpose();
       } else if (button) {
         window.localStorage.setItem(FOLDED_KEY, button.ariaExpanded === 'true' ? 'yes' : '');
         this.fold();
@@ -77,6 +82,7 @@ export default class WeekSchedule {
     });
     this.element.hidden = false;
     this.setHours();
+    this.orient();
     this.fold();
     this.show();
   }
@@ -86,6 +92,23 @@ export default class WeekSchedule {
     const isFolded = window.localStorage.getItem(FOLDED_KEY) === 'yes';
     this.element.querySelector('h4 button').setAttribute('aria-expanded', !isFolded);
     this.element.querySelector('.week').hidden = isFolded;
+  }
+
+  // Puts the days in the rows or in the columns, as the user chose, with the button that transposes
+  // them in the corner
+  orient() {
+    const inColumns = window.localStorage.getItem(DAYS_KEY) === 'columns';
+    this.element.dataset.days = inColumns ? 'columns' : 'rows';
+    this.element.querySelector('.corner').replaceChildren(transposeButton(inColumns
+      ? _('Show the days in the rows') : _('Show the days in the columns')));
+  }
+
+  // Puts the days in the columns and the hours in the rows, or the other way around, and keeps the
+  // focus on the button
+  transpose() {
+    window.localStorage.setItem(DAYS_KEY, this.element.dataset.days === 'rows' ? 'columns' : 'rows');
+    this.orient();
+    this.element.querySelector('.transpose').focus();
   }
 
   // Gives the days the hours of all the lessons of the offer, so choosing others does not move them
@@ -186,8 +209,9 @@ export default class WeekSchedule {
     });
   }
 
-  // Shows the lessons in the row of a day. Each one takes the first line where no other one is at
-  // its time, the chosen ones first, but narrow pages and screen readers read them by their hours
+  // Shows the lessons in the row or column of a day. Each one takes the first line where no other
+  // one is at its time, the chosen ones first, but narrow pages and screen readers read them by
+  // their hours
   showDay(day, lessons) {
     const lines = [];
     const items = lessons.map((lesson) => {
@@ -196,9 +220,8 @@ export default class WeekSchedule {
       (lines[line] ??= []).push(lesson.time);
       return { start: lesson.time[1], item: this.lessonItem(lesson, line) };
     });
-    const list = day.querySelector('.lessons');
-    list.style.setProperty('--lines', Math.max(lines.length, 1));
-    list.replaceChildren(...items.sort((a, b) => a.start - b.start).map(({ item }) => item));
+    day.style.setProperty('--lines', Math.max(lines.length, 1));
+    day.querySelector('.day_lessons').replaceChildren(...items.sort((a, b) => a.start - b.start).map(({ item }) => item));
   }
 
   // Returns the element of a lesson, HTMLLIElement, in a line of its day
