@@ -8,7 +8,7 @@ from flask_babel import get_locale
 import vyg
 from activity_log import log_event
 from courses.course_controller import CourseController
-from courses.course_viewer import CourseViewer
+from courses.course_viewer import owns_version
 from courses.material_concepts import material_concepts
 from courses.material_points import normal_points, page_media
 from pages.page_controller import fetch_page
@@ -25,9 +25,9 @@ class PageInfoController:
         log_event('info', course=course_name, section_code=section_code, material=page_name,
             type='page')
         return flask.render_template('page_info.html',
-            it={ **page_info(page, checked=CourseViewer.of(course_name).is_owner),
-                # The section that the links of the concepts keep
-                'chosen_section': CourseController.chosen_section(course_name, section_code) })
+            it={ **page_info(page, checked=owns_version(page.get_course())),
+                # The version of the course that the links of the concepts keep
+                'chosen': CourseController.chosen_version(course_name, section_code) })
 
 def page_info(page: vyg.Page, checked: bool) -> dict:
     """ Return the information of the loaded page for templates/page_info.html: its title, what it

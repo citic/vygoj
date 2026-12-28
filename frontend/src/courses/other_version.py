@@ -11,7 +11,6 @@ import vyg
 from courses.course_controller import CourseController
 from courses.course_section import NO_SECTION_CODE, CourseSection, section_code
 from courses.material_dates import ShownTime
-from courses.repo_course import RepoCourse
 from courses.student_dates import dates_for
 from courses.student_sections import StudentSections
 from problems.problem_loader import is_kept_from_students
@@ -89,8 +88,7 @@ def other_section(course_name: str, code: str) -> CourseSection | None:
     given code, or None if they take only one, or none (NO_SECTION_CODE) """
     if code == NO_SECTION_CODE:
         return None
-    repo_course = RepoCourse.find(course_name)
-    student = StudentSections.of_course(User.logged_id(), repo_course.id) if repo_course else None
+    student = StudentSections.of_course(User.logged_id(), course_name)
     section = student and student.other()
     # The user may have entered the other section while this request was on its way
     return section if section and section_code(section) != code else None

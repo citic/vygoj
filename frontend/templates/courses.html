@@ -61,8 +61,8 @@
                 of a new section of the course, so a course may be offered in many sections #}
 {%- call(entry) macros.course_panel('prepared_courses', it.prepared_courses, it.selected_list == 'prepared_courses', _('No prepared courses yet: clone a professor repository with courses.'), it.courses_per_page) %}
 {%- call macros.course_entry(entry) %}
-{{- macros.course_offer(entry.course) }}
-                        <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+{{- macros.course_offer(entry) }}
+                        <a class="enter button outline" href="{{ with_version(entry.course.build_url(), entry.version) }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}
             {#- The sections that the professor teaches, in the card of their course, with Offer
@@ -91,9 +91,9 @@
 {%- endset %}
 {%- call macros.course_entry(entry, sections=sections) %}
 {%-   if entry.is_owned and not entry.repo_course.hidden %}
-{{- macros.course_offer(entry.course) }}
+{{- macros.course_offer(entry) }}
 {%-   endif %}
-                        <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+                        <a class="enter button outline" href="{{ with_version(entry.course.build_url(), entry.version) }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endif %}
 {%- endcall %}

@@ -30,13 +30,14 @@ class StudentSections:
         """ Return the StudentSections of each course of the user, in the order of the courses """
         courses = {}
         for enrollment in Enrollment.of_user(user_id):
-            courses.setdefault(enrollment.section.course_id, []).append(enrollment)
+            courses.setdefault(enrollment.section.course_name, []).append(enrollment)
         return [StudentSections(enrollments) for enrollments in courses.values()]
 
     @staticmethod
-    def of_course(user_id: int, course_id: int) -> 'StudentSections | None':
-        """ Return the sections of the user in the course, or None if they are not enrolled """
-        enrollments = Enrollment.of_user(user_id, course_id)
+    def of_course(user_id: int, name: str) -> 'StudentSections | None':
+        """ Return the sections of the user in the course of the given name, whatever repo they
+        show, or None if they are not enrolled """
+        enrollments = Enrollment.of_user(user_id, name)
         return StudentSections(enrollments) if enrollments else None
 
     def first_section(self) -> CourseSection:
@@ -91,7 +92,7 @@ class SectionChoiceController:
         solutions they see from now on """
         user_id = User.logged_id()
         section = CourseSection.find(section_id)
-        student = user_id and section and StudentSections.of_course(user_id, section.course_id)
+        student = user_id and section and StudentSections.of_course(user_id, section.course_name)
         # The same answer for the sections that do not exist, so nobody finds out which ones do
         if not student or not student.enter(section):
             flask.abort(404)

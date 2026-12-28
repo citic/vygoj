@@ -8,7 +8,8 @@ from babel.dates import format_skeleton
 from flask_babel import get_locale, gettext
 
 from courses.course_controller import CourseController
-from courses.course_section import NO_SECTION_CODE, with_section
+from courses.course_section import NO_SECTION_CODE, with_version
+from courses.course_viewer import CourseViewer
 from resumes.course_records import (CourseRecord, assistantships, courses_taken,
     courses_taught)
 from resumes.resume import entry_order
@@ -57,18 +58,22 @@ def record_view(record: CourseRecord) -> dict:
 def course_urls(records: list) -> dict:
     """ Return the URLs of the pages of the courses of the records (CourseRecord) that the logged
     user, who may not be the one of the résumé, may enter, as {section id: url}, none for visitors.
-    The professor of the course and administrators see it as the students of the section of the
-    record, and the students see their own section """
+    The professors who may choose the version of the section of the record and administrators see
+    it as its students, and the students see their own section """
     if not flask.session.get('user'):
         return {}
     names = { record.section.course.name for record in records }
-    views = { name: CourseController.course_view(name) for name in names }
+    # The code of the section of the logged user in each course, None if they may not enter it, and
+    # the sections that they may choose
+    codes = { name: CourseController.course_view(name)[2] for name in names }
+    choices = { name: CourseViewer(name).sections() for name in names
+        if codes[name] == NO_SECTION_CODE }
     urls = {}
     for section, course, _ in records:
-        repo_course, _, code = views[section.course.name]
-        if repo_course and course:
-            urls[section.id] = with_section(course.build_url(),
-                section if code == NO_SECTION_CODE else None)
+        name = section.course.name
+        if course and codes[name] and (name not in choices or section in choices[name]):
+            urls[section.id] = with_version(course.build_url(),
+                section if name in choices else None)
     return urls
 
 def taught_view(record: CourseRecord, url: str | None) -> dict:

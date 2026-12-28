@@ -351,9 +351,7 @@ class SectionController:
         course in that section, which shows the commit of the last pull of its repo, with an
         assessment scheme of its own, whose weights are the defaults for a course with concepts
         or without them (default_weights()) """
-        repo_course = SectionController.own_course(RepoCourse.find(name))
-        if repo_course.hidden:
-            flask.abort(404)
+        repo_course = SectionController.own_course(name)
         form = SectionForm()
         if form.validate_on_submit():
             numbers = form.number.numbers()
@@ -363,7 +361,7 @@ class SectionController:
                 return flask.redirect(flask.url_for('get_index'))
             sections, weights = [], first_weights(repo_course)
             for number in numbers:
-                section = CourseSection(course_id=repo_course.id, commit=repo_course.commit,
+                section = CourseSection(course=repo_course, commit=repo_course.commit,
                     assessment_scheme=AssessmentScheme(course_id=repo_course.id, weights=weights))
                 section.professor_ids = [User.logged_id()]
                 form.store_in(section, number)
@@ -670,15 +668,22 @@ class SectionController:
             _anchor='enrolled_courses' if enrolled else 'available_courses'))
 
     @staticmethod
-    def own_course(repo_course: RepoCourse | None) -> RepoCourse:
-        """ Return the course if it is in a repo of the logged professor, or else stop the request
-        with 404 if it does not exist, or 403 """
-        user_id = User.logged_id()
-        if not user_id or not repo_course:
+    def own_course(name: str) -> RepoCourse:
+        """ Return the prepared course of the given name of the logged professor: the one in the
+        repo that the URL chooses (?repo=<id>), or else in the last repo of theirs that has it.
+        Stop the request with 404 if it does not exist, or with 403 if it is in no repo of theirs
+        """
+        viewer = CourseViewer(name)
+        if not viewer.courses:
             flask.abort(404)
-        if not has_role('professor') or not repo_course.owned_by(user_id):
+        if not has_role('professor') or not viewer.owned:
             flask.abort(403)
-        return repo_course
+        repo_id = flask.request.args.get('repo', type=int)
+        prepared = [repo_course for repo_course in viewer.owned if not repo_course.hidden
+            and repo_id in (None, repo_course.repo_id)]
+        if not prepared:
+            flask.abort(404)
+        return prepared[0]
 
     @staticmethod
     def own_section(section_id: int) -> CourseSection:
@@ -740,7 +745,7 @@ class SectionController:
                 return False
             form.number.errors.append(gettext(
                 'The course has another section with this number in the same year, term, and'
-                ' campus code.'))
+                ' campus code, maybe of another professor.'))
             return False
 
     @staticmethod
@@ -757,7 +762,7 @@ class SectionController:
         assessment = assessment or assessment_form(section, User.logged_id(), sent=False)
         course = CourseController.load_course(repo_course, section)
         roster = roster or SectionRoster(section)
-        viewer = CourseViewer(repo_course)
+        viewer = CourseViewer(repo_course.name)
         sections = viewer.taught
         return flask.render_template('section.html', it={
             **form_values(form, repo_course),
@@ -771,11 +776,11 @@ class SectionController:
             'header_course': course,
             'average': section_average(section, course) if course else None,
             # The sections of the course that the professor teaches with their labels, whose pages
-            # the buttons below the header open, and whether the course without section is one of
-            # those buttons
+            # the buttons below the header open, and the repos whose last pull they open, without
+            # section
             'sections': sections,
             'section_labels': section_labels(sections),
-            'whole_course': viewer.sees_whole_course(),
+            'whole_courses': viewer.whole_choices(),
             # The tables of the exercises and the concepts of the version of the course of the
             # section with the grades of its students (section_progress.py), None if that version
             # cannot be loaded
@@ -810,12 +815,14 @@ def are_free(form: SectionForm, repo_course: RepoCourse, section: CourseSection,
         numbers: list) -> bool:
     """ Return whether no section of the course has the numbers in the year, term, and campus
     code of the given section, or add the error to the form """
-    taken = taken_numbers(repo_course.id, section, numbers)
+    taken = taken_numbers(repo_course.name, section, numbers)
     if taken:
         form.number.errors = [*form.number.errors, ngettext('The course has another section'
-            ' with the number %(numbers)s in the same year, term, and campus code.',
+            ' with the number %(numbers)s in the same year, term, and campus code, maybe of'
+            ' another professor.',
             'The course has other sections with the numbers %(numbers)s in the same year,'
-            ' term, and campus code.', len(taken), numbers=padded_numbers(taken))]
+            ' term, and campus code, maybe of other professors.', len(taken),
+            numbers=padded_numbers(taken))]
     return not taken
 
 def finish_offer(repo_course: RepoCourse, sections: list):

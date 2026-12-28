@@ -58,6 +58,28 @@ def test_problem_in_a_section(page: Page, professor, section_id, course_repo, ba
     assert backend.submissions[-1]['problem']['tests'][0]['stdout'] == '4\n'
     expect(page.locator('#grade')).to_have_text('100%')
 
+def test_problem_in_another_repo(page: Page, professor, course_repo, make_repo, backend):
+    """ The professor of two repos with the course (#176) searches in the one that the page shows,
+    chooses the other one, which keeps the search, and runs a problem in its version """
+    first = f'repo={course_repo.repo_id}'
+    second = f'repo={make_repo(professor, support.SAMPLE_FILES | OTHER_TEST, "second").repo_id}'
+    log_in(page, professor)
+    page.goto('/#prepared_courses')
+    page.click('#prepared_courses .course_item:has(.course_repo:has-text("second")) .enter')
+    page.wait_for_url(f'**/course/CI0112?{second}')
+    page.fill('#contents_search input', 'sum')
+    choice = page.locator('.section_choice a')
+    expect(choice).to_have_text(['second', 'courses'])
+    choice.nth(1).click()
+    page.wait_for_url(f'**/course/CI0112?*{first}*')
+    assert second not in page.url and 'q=sum' in page.url
+    page.click('.contents a:has-text("Sum of two numbers")')
+    page.wait_for_url(f'**/problem/CI0112/sum?{first}')
+    expect(page.locator('.chosen_notice')).to_contain_text('in the repository courses')
+    run_code(page, CODE)
+    assert backend.submissions[-1]['problem']['tests'][0]['stdout'] == '3\n'
+    expect(page.locator('#grade')).to_be_hidden()
+
 def test_problem_that_the_last_version_does_not_have(page: Page, professor, section_id,
         course_repo):
     """ The versions and the test cases of the professor load in a problem that only the section

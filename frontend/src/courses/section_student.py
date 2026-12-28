@@ -210,7 +210,7 @@ class SectionStudentController:
             # links of the professor of the section, who extends the deadlines there
             **contents_view(review.dates(), review.section, review.grades, hide_drafts=True),
             'edits_deadlines': True,
-            'chosen_section': review.section,
+            'chosen': review.section,
             # The table of the concepts, which the Concepts tab of the course page shows too
             'concepts': concepts.table(),
             # The components of tasks of the scheme of the section with the grades of the student,

@@ -176,7 +176,7 @@ RUN_COLUMNS = ('guid', 'time', 'user', 'course', 'section_code', 'material', 'ev
     'files', 'size', 'problem_folder', 'course_commit', 'problem_commit', 'student_commit',
     'shared_section_code', 'unsaved', 'status', 'passed', 'tests', 'grade', 'wall_time', 'reason')
 TEST_COLUMNS = ('run_guid', 'test', 'status', 'wall_time')
-MATERIAL_COLUMNS = ('course', 'material', 'type', 'parent', 'depth', 'title')
+MATERIAL_COLUMNS = ('course', 'repo', 'material', 'type', 'parent', 'depth', 'title')
 # Columns of the index of the submissions archive: folder has the submission, and problem the folder
 # with the files of its problem in the course commit of its run (empty if they could not be
 # recovered)
@@ -254,7 +254,8 @@ def test_rows(folder: str):
 def material_rows(load_courses):
     """ Yield the rows of materials.tsv: every material of the courses that load_courses() returns,
     as they are now in their repos, with the name of the material that contains it, and its depth
-    in the course """
+    in the course. A course that several repos have is once in each one, which starts the
+    problem_folder of the runs """
     try:
         courses = load_courses()
     except (OSError, ValueError, TypeError):
@@ -265,8 +266,9 @@ def material_rows(load_courses):
 
 def walk_materials(course, material, parent, depth: int):
     """ Yield the row of the material and of the materials it contains, depth first """
-    yield { 'course': course.name, 'material': material.name, 'type': material.type or 'course',
-        'parent': parent.name if parent else None, 'depth': depth, 'title': material.title }
+    yield { 'course': course.name, 'repo': course.repo, 'material': material.name,
+        'type': material.type or 'course', 'parent': parent.name if parent else None,
+        'depth': depth, 'title': material.title }
     for child in material.contents:
         yield from walk_materials(course, child, material, depth + 1)
 

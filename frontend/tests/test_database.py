@@ -293,6 +293,9 @@ def test_sections_in_several_units(empty_database):
 BEFORE_REPEATED_COURSES = '59d2b7f41ce3'
 REPEATED_COURSES = '6c0b9e4d71fa'
 
+# Revision before several repos could have the same course
+BEFORE_COURSE_REPOS = '5d92b7e4c1a6'
+
 def test_owners_become_professors(empty_database):
     """ The migration of the professors of every section makes the owner of the repo of the course
     the professor of the sections without professors, and its downgrade takes them back """
@@ -323,6 +326,29 @@ def test_owners_become_professors(empty_database):
     assert process.returncode == 0, process.stderr
     with engine.connect() as connection:
         assert not connection.execute(rows).all()
+
+def test_several_repos_with_the_same_course(empty_database):
+    """ The migration that lets several repos have the same course gives the sections the name of
+    theirs. Its downgrade keeps the course of the repo with sections, not the last one """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    course_id = add_sections(engine)
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        assert connection.scalars(sqlalchemy.text(
+            'SELECT course_name FROM course_sections')).all() == ['CI0112', 'CI0112']
+        repo_id = connection.scalar(sqlalchemy.text("INSERT INTO professor_repos (user_id, url,"
+            " folder) SELECT id, 'git@host:prof/other.git', 'other' FROM users RETURNING id"))
+        connection.execute(sqlalchemy.text("INSERT INTO repo_courses (name, repo_id, commit,"
+            " hidden) VALUES ('CI0112', :repo_id, 'def', false)"), { 'repo_id': repo_id })
+    process = flask_db('downgrade', BEFORE_COURSE_REPOS)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalars(sqlalchemy.text('SELECT id FROM repo_courses')).all() \
+            == [course_id]
+        assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM course_sections')) == 2
 
 def test_enrollments_of_repeated_courses(empty_database):
     """ The migration that lets students repeat courses keeps their enrollments, and its downgrade
@@ -524,7 +550,7 @@ def test_names_of_constraints(test_database):
             'repo_courses', 'professor_repos', 'sso_providers', 'user_identities')
             for constraint in inspector.get_unique_constraints(table) }
         assert { 'users_username_key', 'users_email_key', 'course_sections_number_key',
-            'repo_courses_name_key', 'sso_providers_alias_key' } <= unique
+            'repo_courses_repo_id_name_key', 'sso_providers_alias_key' } <= unique
         assert inspector.get_pk_constraint('users')['name'] == 'users_pkey'
     finally:
         engine.dispose()

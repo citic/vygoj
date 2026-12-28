@@ -70,7 +70,7 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
             if has_student_work(section):
                 self.number.errors.append(gettext('The section has or had students, so its number'
                     ' does not change.'))
-            elif taken_numbers(section.course_id, section, [self.number.data]):
+            elif taken_numbers(section.course_name, section, [self.number.data]):
                 self.number.errors.append(gettext('The course %(name)s has another section with'
                     ' this number.', name=section.course.name))
         # A tuple while it has no errors

@@ -12,7 +12,7 @@ from flask_babel import format_date, get_locale
 import vyg
 from activity_log import log_event
 from courses.course_controller import CourseController
-from courses.course_viewer import CourseViewer
+from courses.course_viewer import owns_version
 from courses.material_concepts import material_concepts
 from problems.problem_config import DIFFICULTIES, INFO_FIELDS, is_valid
 from problems.problem_controller import fetch_problem_version
@@ -29,9 +29,9 @@ class ProblemInfoController:
         log_event('info', course=course_name, section_code=section_code, material=problem_name,
             type='problem')
         return flask.render_template('problem_info.html',
-            it={ **problem_info(problem, checked=CourseViewer.of(course_name).is_owner),
-                # The section that the links of the concepts keep
-                'chosen_section': CourseController.chosen_section(course_name, section_code) })
+            it={ **problem_info(problem, checked=owns_version(problem.get_course())),
+                # The version of the course that the links of the concepts keep
+                'chosen': CourseController.chosen_version(course_name, section_code) })
 
 def problem_info(problem: vyg.Problem, checked: bool) -> dict:
     """ Return the information of the problem for templates/problem_info.html: its title, its valid

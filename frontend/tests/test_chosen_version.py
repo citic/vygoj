@@ -17,7 +17,7 @@ from test_page_questions import (QUIZ, QUIZ_URL, commit_page, needs_asciidoctor,
     question_html, quiz_grade, stored_answers)
 from test_problems import SOLUTION, age_runs, run
 from courses import chosen_version
-from courses.course_section import CourseSection, commit_section
+from courses.course_section import CourseSection
 from courses.repo_course import RepoCourse
 from db import db
 from repos.git_repo import GitError
@@ -177,8 +177,8 @@ def test_images_of_each_version(client, student, section_id, course_repo, backen
         assert client.get(image).data == content, page
 
 def test_commits_that_the_files_do_not_take(client, section_id, course_repo):
-    """ Only the commits of the sections of the course choose the version of a file: another one of
-    the repo, or a value that is not a commit, gives the last version """
+    """ Only the commits of the versions that the professor may choose give the version of a file:
+    another one of the repo, or a value that is not a commit, gives the last version """
     url = '/problem/CI0112/picture/files/img/a.png'
     between = course_repo.commit({ 'intro/picture/img/a.png': 'between' })
     course_repo.commit({ 'intro/picture/img/a.png': 'last image' })
@@ -186,11 +186,7 @@ def test_commits_that_the_files_do_not_take(client, section_id, course_repo):
             '../../x'):
         response = client.get(f'{url}?commit={commit}')
         assert response.status_code == 200 and response.data == b'last image', commit
-    with app.app_context():
-        course = RepoCourse.find('CI0112')
-        assert commit_section(course.id, section_commit(section_id)).id == section_id
-        assert commit_section(course.id + 1, section_commit(section_id)) is None
-        assert commit_section(course.id, between) is None
+    assert client.get(f'{url}?commit={section_commit(section_id)}').data != b'last image'
 
 def test_urls_of_files_with_a_commit():
     """ Only the URLs of the files of the content get the commit, before their fragment """
@@ -312,7 +308,7 @@ def test_course_that_the_repo_does_not_have(client, professor, section_id, cours
     course_repo.commit({ 'vygoj.json': json.dumps({ 'other': { 'type': 'course',
         'name': 'CI9999', 'title': 'Other' } }) })
     with app.app_context():
-        assert RepoCourse.find('CI0112').hidden
+        assert RepoCourse.named('CI0112')[0].hidden
     assert notice(client, f'{PROBLEM_URL}?section={section_id}') == (SEES, None)
     run_in(client, section_id)
     assert grade(professor) == 100

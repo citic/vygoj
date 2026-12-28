@@ -57,11 +57,20 @@ def test_repo_courses(course_repo):
     course = repo_course()
     assert course.commit == course_repo.head() and not course.hidden
 
-def test_course_names_are_unique_in_the_judge(course_repo, make_user, make_repo):
-    """ A course whose name another repo has already is skipped """
+def test_several_repos_have_the_same_course(course_repo, make_user, make_repo):
+    """ The repos of two professors may have a course of the same name, each one with its commit,
+    and a pull only changes the one of its repo """
     other = make_repo(make_user('other', roles=('professor',)))
-    assert other.sync() == ['CI0112']
-    assert repo_course().repo_id == course_repo.repo_id
+    commit = course_repo.head()
+    other.commit({ 'intro/readme.md': 'Another version' })
+    with app.app_context():
+        assert [(course.repo_id, course.commit) for course in RepoCourse.named('CI0112')] == [
+            (other.repo_id, other.head()), (course_repo.repo_id, commit)]
+        assert RepoCourse.repeated_names(['CI0112', 'CI0113']) == { 'CI0112' }
+    other.commit({ 'vygoj.json': '{}' })
+    with app.app_context():
+        assert [course.repo_id for course in RepoCourse.named('CI0112')] == [course_repo.repo_id]
+        assert RepoCourse.repeated_names(['CI0112']) == set()
 
 def test_courses_removed_from_their_repo(course_repo, client, professor):
     """ A course that the configuration file does not have anymore is deleted, or hidden while it

@@ -9,11 +9,17 @@ professor offers it in one or more sections (groups, courses/course_section.py):
 - Hidden: a course that is not in the configuration file of its repo anymore, but has sections.
   Its sections keep showing the commit where they were offered, until a pull finds it again.
 
-Course names are unique in the judge, because routes (/course/<name>), progress, and student repos
-identify courses by name. A course whose name another repo has already is skipped """
+Several repos may have a course of the same name (#176), e.g. the ones of the professors who
+coordinate it in different terms: they are the same course for its students, because routes
+(/course/<name>), progress, and student repos identify courses by name. Two sections of a name
+never share their code, whatever repo they show (CourseSection), so the work of their students never
+mixes. See "A course in several repositories" in design/readme.adoc """
 
 import collections
 import datetime
+import os
+
+from sqlalchemy.orm import joinedload
 
 import vyg
 from content.media_urls import MAX_MEDIA_URL_LENGTH, join_media_url
@@ -22,11 +28,12 @@ from courses.concept_map import (LANGUAGE_PATTERN, MAX_LANGUAGES, CourseName,
 from db import db
 from problems.problem_config import (ENTRY_FIELDS, check_defaults, check_entry_fields,
     check_languages, entry_label)
+from repos.git_repo import user_folder
 from repos.professor_repo import ProfessorRepo
 from repos.student_repo import NAME_PATTERN
 
-# Names of courses with another name that a sync reports, so a repo with many of them cannot make
-# a large state of its job
+# Names that a message tells, and courses that a pull reports, so a repo with many of them cannot
+# make a large state of its job
 MAX_REPORTED_NAMES = 20
 
 # Fields of the entry of a course with the courses that it requires, by their keys in the catalog:
@@ -48,9 +55,11 @@ def now() -> datetime.datetime:
 class RepoCourse(db.Model):
     """ A course of the main branch of a professor repo, which the professor offers in sections """
     __tablename__ = 'repo_courses'
+    __table_args__ = (db.UniqueConstraint('repo_id', 'name'),)
     id = db.Column(db.Integer, primary_key=True)
-    # Name of the course in vygoj.json, e.g. 'CI0112'
-    name = db.Column(db.String(64), unique=True, nullable=False)
+    # Name of the course in vygoj.json, e.g. 'CI0112'. It never changes: another name is another
+    # course. The sections copy it (course_name of CourseSection)
+    name = db.Column(db.String(64), nullable=False, index=True)
     # The repo that has the course. Deleting the repo (or its user) deletes the course, with its
     # sections and their enrollments
     repo_id = db.Column(db.Integer, db.ForeignKey('professor_repos.id', ondelete='CASCADE'),
@@ -65,23 +74,48 @@ class RepoCourse(db.Model):
     sections = db.relationship('CourseSection', back_populates='course', passive_deletes=True)
 
     @staticmethod
-    def find(name: str) -> 'RepoCourse | None':
-        """ Return the course of the given name, or None """
+    def named(name: str) -> list:
+        """ Return the courses of the given name, one for each repo that has it, also the hidden
+        ones, the last one that a pull found for the first time first """
         if not isinstance(name, str) or not NAME_PATTERN.fullmatch(name):
-            return None
-        return db.session.scalar(db.select(RepoCourse).filter_by(name=name))
+            return []
+        return db.session.scalars(db.select(RepoCourse)
+            .options(joinedload(RepoCourse.repo).joinedload(ProfessorRepo.user))
+            .filter_by(name=name).order_by(RepoCourse.id.desc())).all()
+
+    @staticmethod
+    def of_version(course: vyg.Course) -> 'RepoCourse | None':
+        """ Return the row of a loaded course (CourseController.load_course()), in the repo of its
+        version, or None if it was deleted meanwhile """
+        return next((repo_course for repo_course in RepoCourse.named(course.name)
+            if repo_course.repo_path() == course.repo), None)
+
+    @staticmethod
+    def repeated_names(names) -> set:
+        """ Return the names of the given ones that several repos have, whose links tell which of
+        them they open (version_args() of courses/course_section.py) """
+        return set(db.session.scalars(db.select(RepoCourse.name).where(RepoCourse.name.in_(names))
+            .group_by(RepoCourse.name).having(db.func.count() > 1)))
 
     @staticmethod
     def prepared_by(user_id: int) -> list:
-        """ Return the visible courses of the repos of the user, by name """
+        """ Return the visible courses of the repos of the user, by name, and the last one that a
+        pull found first """
         return db.session.scalars(db.select(RepoCourse).join(ProfessorRepo)
             .where(ProfessorRepo.user_id == user_id, RepoCourse.hidden.is_(False))
-            .order_by(RepoCourse.name)).all()
+            .order_by(RepoCourse.name, RepoCourse.id.desc())).all()
 
     @staticmethod
     def all_courses() -> list:
         """ Return every course, also the hidden ones, by name """
-        return db.session.scalars(db.select(RepoCourse).order_by(RepoCourse.name)).all()
+        return db.session.scalars(db.select(RepoCourse).order_by(RepoCourse.name,
+            RepoCourse.id)).all()
+
+    def repo_path(self) -> str:
+        """ Return the repo of the course as its loaded versions tell it (vyg.Course.repo):
+        <folder of the user>/<folder of the repo>, e.g. jhc/pexercises """
+        folder = os.path.basename(user_folder(self.repo.user.username))
+        return f'{folder}/{self.repo.folder}'
 
     def owned_by(self, user_id: int) -> bool:
         """ True if the course is in a repo of the user """
@@ -243,27 +277,22 @@ def parse_courses(catalog: dict, folder: str, linked: str = None) -> tuple:
             link_concept_map(key, catalog, courses)
     return { course.name: course for course in courses.values() }, invalid
 
-def sync_courses(repo: ProfessorRepo, names: list, commit: str) -> list:
+def sync_courses(repo: ProfessorRepo, names: list, commit: str):
     """ Make the courses of the repo be the ones of the given names, found in its commit: new
     courses are prepared, the others get the commit, and the missing ones are deleted, or hidden if
-    they have sections. Return the names that other repos have already, which are skipped """
+    they have sections. The courses of other repos with the same names do not change """
     courses = { course.name: course for course in db.session.scalars(
-        db.select(RepoCourse).where(RepoCourse.name.in_(names)
-            | (RepoCourse.repo_id == repo.id))) }
-    skipped = []
+        db.select(RepoCourse).filter_by(repo_id=repo.id)) }
     for name in names:
         course = courses.get(name)
         if course is None:
             db.session.add(RepoCourse(name=name, repo_id=repo.id, commit=commit))
-        elif course.repo_id != repo.id:
-            skipped.append(name)
         else:
             course.commit, course.hidden = commit, False
     for name, course in courses.items():
-        if course.repo_id == repo.id and name not in names:
+        if name not in names:
             if course.sections:
                 course.hidden = True
             else:
                 db.session.delete(course)
     db.session.commit()
-    return skipped[:MAX_REPORTED_NAMES]

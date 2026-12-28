@@ -520,9 +520,6 @@ class ProfessorRepoPanel {
       return [];
     }
     const messages = [{ text: _(PULLED[job.message], { repo: folder, time: formatTime(job.finished), courses: job.courses ?? 0 }), category: 'success' }];
-    if (job.skipped?.length) {
-      messages.push({ text: _('Skipped courses of %(repo)s, because other repositories have courses with the same names: %(names)s. Rename them in its configuration file.', { repo: folder, names: job.skipped.join(', ') }), category: 'warning' });
-    }
     if (job.invalid) {
       messages.push({ text: _('Skipped courses of %(repo)s that are not valid in its configuration file: %(count)s.', { repo: folder, count: job.invalid }), category: 'warning' });
     }

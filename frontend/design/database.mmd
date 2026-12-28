@@ -165,7 +165,7 @@ erDiagram
     }
     repo_courses {
         int id PK
-        string name UK
+        string name UK "with repo_id"
         int repo_id FK
         string commit "of the last pull"
         bool hidden "not in the repo, with sections"
@@ -260,6 +260,7 @@ erDiagram
     course_sections {
         int id PK
         int course_id FK "empty until a professor opens a section of an offer"
+        string course_name "copy of its name, unique with the code of the section"
         int offer_id FK "of the unit that offers it, empty if none"
         int offered_course_id FK "empty without offer"
         string virtuality "virtual, high, blended, low, in_person, or empty"

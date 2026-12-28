@@ -43,7 +43,8 @@ class Course(Resource):
         # Version of the course that was loaded, set by the frontend: the commit of its repo, and
         # the repo as <folder of the user>/<folder of the repo>, e.g. jhc/pexercises. The activity
         # log keeps the version of the problem of each run with them
-        # (frontend/src/problems/problem_version.py)
+        # (frontend/src/problems/problem_version.py), and the frontend tells with the repo the
+        # courses of the same name of several repos (frontend/src/courses/repo_course.py)
         self.commit = ''
         self.repo = ''
         # The concept map of the course: its concepts in a tree of topics, and the relations
@@ -86,10 +87,12 @@ class Course(Resource):
     def file_url(self, path: str) -> str:
         """ Returns the URL of a file of the course, e.g. its image. A path of this site, such as
         /img/logo2.svg, stays as it is, and a path relative to the course folder, such as
-        img/banner.png, is served by the files route of the course """
+        img/banner.png, is served by the files route of the course, in the commit of this version,
+        since each section, and each repo that has the course, may show another one """
         if path.startswith('/'):
             return path
-        return f'/course/{self.name}/files/{path}'
+        version = f'?commit={self.commit}' if self.commit else ''
+        return f'/course/{self.name}/files/{path}{version}'
 
     def add_symbol(self, material: 'Material'):
         """ Add this material to the course's symbols table, so it can be found by name """

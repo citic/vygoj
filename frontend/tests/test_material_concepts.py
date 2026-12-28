@@ -85,7 +85,7 @@ def test_concepts_are_read_with_the_points(professor, course_repo):
     with app.test_request_context():
         MaterialCache.clear()
         course = CourseController.load_course(
-            RepoCourse.find(support.SAMPLE_COURSE))
+            RepoCourse.named(support.SAMPLE_COURSE)[0])
         values = CourseController.material_values(course)
         cited = concepts_of(values)
         assert cited['sum'] == ('stdout', 'stdot', 'printf', 'nested', 'stdin')

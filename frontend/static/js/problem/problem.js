@@ -99,14 +99,15 @@ function storage() {
 }
 
 // Returns the URL of a path below the one of this page, e.g. /versions, with the parameters
-// ({ name: value }) and the section that the professor chose in the course page, if any
-// (?section=<id>), so the server answers it with the version of the problem that the page shows
+// ({ name: value }) and the section or the repo that the professor chose in the course page, if any
+// (?section=<id> or ?repo=<id>), so the server answers it with the version of the problem that the
+// page shows
 function pageUrl(path, parameters = {}) {
   const query = new URLSearchParams(parameters);
-  const section = new URLSearchParams(window.location.search).get('section');
-  if (section) {
-    query.set('section', section);
-  }
+  const chosen = new URLSearchParams(window.location.search);
+  ['section', 'repo'].filter((name) => chosen.has(name)).forEach((name) => {
+    query.set(name, chosen.get(name));
+  });
   const text = query.toString();
   return `${window.location.pathname}${path}${text && `?${text}`}`;
 }

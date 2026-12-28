@@ -23,7 +23,7 @@ from courses.concept_assessment import ConceptAssessment
 from courses.concept_map import ConceptMap, Topic
 from courses.course_contents import MATERIAL_TYPES, list_materials
 from courses.course_controller import CourseController
-from courses.course_section import CourseSection, Enrollment, section_code, with_section
+from courses.course_section import CourseSection, Enrollment, section_code, with_version
 from courses.material_points import concepts_of, drafts_of
 from courses.rubric import concepts_rubric
 from courses.student_dates import student_extensions
@@ -144,7 +144,7 @@ def concept_materials(course, section: CourseSection, cited: dict) -> dict:
     as in the course page """
     drafts = drafts_of(CourseController.material_values(course))
     return { item.name: { 'number': number, 'title': content_title(item),
-            'url': with_section(item.build_url(), section), 'draft': item.name in drafts }
+            'url': with_version(item.build_url(), section), 'draft': item.name in drafts }
         for number, item in list_materials(course.contents)
         if any(code in course.concept_map.concepts for code in cited.get(item.name, ())) }
 

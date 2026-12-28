@@ -20,7 +20,7 @@
 {%- set cited = it.material_concepts.get(name) %}
               <td class="concepts">
 {%- if cited %}
-{{- macros.cited_concepts(cited, it.course.name, it.chosen_section) }}
+{{- macros.cited_concepts(cited, it.course.name, it.chosen) }}
 {%- endif -%}
               </td>
 {%- endif %}
@@ -42,7 +42,7 @@
     sections above the contents #}
 {%- macro deadline_header() %}
 {%- set icon %}&nbsp;<span class="symbol material-symbols-outlined" aria-hidden="true">event_repeat</span>{% endset %}
-{%- set dated = it.sections|selectattr('start_date')|first %}
+{%- set dated = it.sections|selectattr('start_date')|selectattr('course', 'equalto', it.whole_course)|first %}
                 <th scope="col" class="deadline">
 {%- if it.section and (has_dates or has_plan and it.edits_deadlines) -%}
                   <button type="button" id="toggle_dates">{{ _('Deadline') }}{{ icon }}</button>
@@ -86,15 +86,14 @@
     in the side panel (side-panel.js), unless the user may not open the material yet #}
 {%- macro material_icon(item, label, unopened) %}
 {%- set media = it.media.get(item.name) %}
-{%- set section_id = it.chosen_section.id if it.chosen_section else none %}
 {%- if item.type == 'problem' %}
 {%- set glyph, kind, title = '', _('Problem'), _('Problem information') %}
-{%- set url = url_for('get_problem_info', course_name=it.course.name, problem_name=item.name, section=section_id) %}
+{%- set url = url_for('get_problem_info', course_name=it.course.name, problem_name=item.name, **version_args(it.chosen)) %}
 {%- else %}
 {%- set glyph = {'video': 'videocam', 'audio': 'volume_up'}.get(media, 'description') %}
 {%- set kind = {'video': _('Video'), 'audio': _('Audio')}.get(media, _('Page')) %}
 {%- set title = macros.page_info_title(media) %}
-{%- set url = url_for('get_page_info', course_name=it.course.name, page_name=item.name, section=section_id) %}
+{%- set url = url_for('get_page_info', course_name=it.course.name, page_name=item.name, **version_args(it.chosen)) %}
 {%- endif %}
 {%- if unopened %}
                 <span class="material_icon material-symbols-outlined" role="img" title="{{ kind }}" aria-label="{{ kind }}">{{ glyph }}</span>
@@ -139,7 +138,7 @@
                 <span class="unopened" title="{{ _('The deadline has passed.') if it.dates.shown(item).state == 'closed' else _('It has not opened yet.') }}">{{ label }}</span>
       {%- elif item.type in ['problem', 'page'] -%}
 {{- material_icon(item, label, unopened=false) -}}
-                <a href="{{ it.review.url(item) if it.review else with_section(item.build_url(), it.chosen_section) }}">{{ label }}</a>
+                <a href="{{ it.review.url(item) if it.review else with_version(item.build_url(), it.chosen) }}">{{ label }}</a>
         {%- if item.name in it.language_conflicts %}
                 <small class="draft" title="{{ _('The students of the sections do not see this problem, because its languages and the ones of the course have none in common') }}">{{ _('No common language') }}</small>
         {%- elif draft %}

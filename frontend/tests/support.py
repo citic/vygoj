@@ -366,15 +366,14 @@ class CourseRepoBuilder:
         self.sync()
         return self.head()
 
-    def sync(self) -> list:
-        """ Sync the courses of the repo with its configuration file, as a pull job does. Return
-        the names of the skipped courses """
+    def sync(self):
+        """ Sync the courses of the repo with its configuration file, as a pull job does """
         with self.app.app_context():
             repo = db.session.get(ProfessorRepo, self.repo_id)
             clone = repo.clone()
             head = clone.head()
             courses, _ = parse_courses(clone.read_catalog(head)[0], clone.path)
-            return sync_courses(repo, list(courses), head)
+            sync_courses(repo, list(courses), head)
 
     def head(self) -> str:
         """ Return the last commit of the main branch of the clone """
@@ -385,17 +384,20 @@ class CourseRepoBuilder:
         return sorted(ref.rpartition('/')[2] for ref in
             git(self.path, 'for-each-ref', '--format=%(refname)', 'refs/sections/').split())
 
-def add_section(app: flask.Flask, course: str = SAMPLE_COURSE, **fields) -> int:
+def add_section(app: flask.Flask, course: str = SAMPLE_COURSE, repo_id: int = None,
+        **fields) -> int:
     """ Add a section of the prepared course, in the commit of its last pull, with the given
     fields, as the form of the professor does, which keeps that commit in the clone, and return
-    its id. unit_ids are the units that offer it, whose institution is the one of the section, and
-    professor_ids the users who teach it, the owner of the repo of the course by default """
+    its id. repo_id is the repo that it shows, the last one that has the course by default,
+    unit_ids are the units that offer it, whose institution is the one of the section, and
+    professor_ids the users who teach it, the owner of that repo by default """
     with app.app_context():
         if fields.get('unit_ids'):
             fields['institution_id'] = AcademicUnit.find(fields['unit_ids'][0]).institution().id
-        repo_course = RepoCourse.find(course)
+        repo_course = next(row for row in RepoCourse.named(course)
+            if repo_id in (None, row.repo_id))
         fields.setdefault('professor_ids', [repo_course.repo.user_id])
-        section = CourseSection(course_id=repo_course.id, **{ 'duration': 'semester', 'weeks': 16,
+        section = CourseSection(course=repo_course, **{ 'duration': 'semester', 'weeks': 16,
             'year': 2026, 'term': 'II', 'campus_code': 0, 'number': 1, 'modality': 'regular',
             'currency': 'USD', 'commit': repo_course.commit, **fields })
         repo_course.repo.clone().keep_commit(section.commit)

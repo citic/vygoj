@@ -128,19 +128,22 @@
 {%- endmacro %}
 
 {#- The buttons below the header, after their label, with what its professors and administrators may
-    see: the course as the last pull left it (whole_course), and each one of its
-    sections that they may choose (CourseViewer.sections()), with their labels (section_labels()). The
-    chosen section is none in the course. The sections open in the view where the user is: the one of the students, with the
-    search of its contents (query), or the one of the professor (professor_view), in the same tab
-    (section-page.js). Nothing without sections #}
-{%- macro section_choice(name, sections, labels, chosen=none, professor_view=false, query='', whole_course=false) %}
-{%- if sections %}
+    see: the course as the last pull left it, a button for each repo that has it (whole_courses, from
+    CourseViewer.whole_choices()), and each one of its sections that they may choose
+    (CourseViewer.sections()), with their labels (section_labels()). The chosen section is none in
+    the course, which is the one of the repo of the row whole. The sections open in the view where
+    the user is: the one of the students, with the search of its contents (query), or the one of
+    the professor (professor_view), in the same tab (section-page.js). Nothing without anything to
+    choose #}
+{%- macro section_choice(name, sections, labels, chosen=none, professor_view=false, query='', whole_courses=(), whole=none) %}
+{%- set several = whole_courses|length > 1 %}
+{%- if sections or several %}
             <nav class="section_choice" aria-label="{{ _('Sections of %(name)s', name=name) }}">
               <p class="label">{{ _('Section') }}:</p>
               <ul>
-{%- if whole_course %}
-                <li class="whole_course"><a class="button small outline neutral" href="{{ url_for('get_course', name=name, q=query or none) }}" title="{{ _('The course as the last pull of its repository left it, with the dates of its plan') }}"{% if not chosen %} aria-current="true"{% endif %}>{{ _('Course') }}</a></li>
-{%- endif %}
+{%- for repo_course, repo_name in whole_courses %}
+                <li class="whole_course"><a class="button small outline neutral" href="{{ url_for('get_course', name=name, q=query or none, **version_args(repo_course if several else none)) }}" title="{{ _('The course as the last pull of the repository %(repo)s left it, with the dates of its plan', repo=repo_name) if several else _('The course as the last pull of its repository left it, with the dates of its plan') }}"{% if not chosen and repo_course == whole %} aria-current="true"{% endif %}>{{ repo_name or _('Course') }}</a></li>
+{%- endfor %}
 {%- for section in sections %}
                 <li class="section"><a class="button small outline neutral" href="{{ url_for('get_section', section_id=section.id) if professor_view else url_for('get_course', name=name, section=section.id, q=query or none) }}" title="{{ [_('Section %(number)s', number=section.padded_number()), section.period(), section.place()]|select|join(' · ') }}"{% if chosen and section.id == chosen.id %} aria-current="true"{% endif %}>{{ labels[section.id] }}</a></li>
 {%- endfor %}

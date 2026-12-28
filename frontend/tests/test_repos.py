@@ -489,7 +489,7 @@ def test_clone_and_pull(remote, run_job, data_folder):
     assert repo_size() is None
     assert run_job('prof', 'pull', 1) == 0
     assert job_state() | { 'started': 0, 'finished': 0 } == { 'state': 'done', 'started': 0,
-        'finished': 0, 'message': 'cloned', 'courses': 1, 'skipped': [], 'invalid': 0,
+        'finished': 0, 'message': 'cloned', 'courses': 1, 'invalid': 0,
         'include_errors': [] }
     clone = data_folder / 'user' / 'prof' / 'courses'
     assert is_bare_repo(str(clone)) and not (clone / 'intro').exists()

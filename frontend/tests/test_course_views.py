@@ -56,7 +56,7 @@ def choices(response) -> list:
 def last_commit() -> str:
     """ Return the short commit of the last pull of the course """
     with app.app_context():
-        return RepoCourse.find(COURSE).commit[:7]
+        return RepoCourse.named(COURSE)[0].commit[:7]
 
 def grade(response) -> tuple:
     """ Return the text and the level of the grade of the header of the page, and the ones of each
@@ -155,7 +155,7 @@ def test_professor_chooses_a_section(client, professor, course_repo):
     assert choices(client.get(f'/section/{first}')) == [(*course, False),
         ('001', f'/section/{first}', True), ('002', f'/section/{second}', False)]
     with app.app_context():
-        RepoCourse.find(COURSE).hidden = True
+        RepoCourse.named(COURSE)[0].hidden = True
         db.session.commit()
     assert [label for label, _, _ in choices(client.get(f'/section/{first}'))] == ['001', '002']
 
@@ -256,7 +256,7 @@ def test_sections_that_the_links_ignore(client, professor, student, course_repo)
             commit=section.course.commit)
         db.session.add(foreign)
         db.session.flush()
-        section.course_id = foreign.id
+        section.course = foreign
         db.session.commit()
     response = client.get(f'/problem/{COURSE}/sum?section={other}')
     assert hrefs(response, course) == { course, f'{course}#sum' }

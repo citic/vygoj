@@ -4647,15 +4647,6 @@ msgstr ""
 
 #, python-format
 msgid ""
-"Skipped courses of %(repo)s, because other repositories have courses with"
-" the same names: %(names)s. Rename them in its configuration file."
-msgstr ""
-"Se omitieron cursos de %(repo)s porque otros repositorios tienen cursos "
-"con los mismos nombres: %(names)s. Renómbrelos en su archivo de "
-"configuración."
-
-#, python-format
-msgid ""
 "Skipped the course %(course)s of %(repo)s, because its configuration file"
 " could not include %(file)s: %(reason)s."
 msgstr ""
@@ -5400,24 +5391,32 @@ msgstr ""
 
 #, python-format
 msgid ""
+"The course as the last pull of the repository %(repo)s left it, with the "
+"dates of its plan"
+msgstr ""
+"El curso como quedó en el último Pull del repositorio %(repo)s, con las "
+"fechas de su plan"
+
+#, python-format
+msgid ""
 "The course has another section with the number %(numbers)s in the same "
-"year, term, and campus code."
+"year, term, and campus code, maybe of another professor."
 msgid_plural ""
 "The course has other sections with the numbers %(numbers)s in the same "
-"year, term, and campus code."
+"year, term, and campus code, maybe of other professors."
 msgstr[0] ""
 "El curso tiene otro grupo con el número %(numbers)s en el mismo año, "
-"ciclo y código de recinto."
+"ciclo y código de recinto, quizá de otro docente."
 msgstr[1] ""
 "El curso tiene otros grupos con los números %(numbers)s en el mismo año, "
-"ciclo y código de recinto."
+"ciclo y código de recinto, quizá de otros docentes."
 
 msgid ""
 "The course has another section with this number in the same year, term, "
-"and campus code."
+"and campus code, maybe of another professor."
 msgstr ""
 "El curso tiene otro grupo con este número en el mismo año, ciclo y código"
-" de recinto."
+" de recinto, quizá de otro docente."
 
 msgid "The course has another section with this number."
 msgstr "El curso tiene otro grupo con este número."
@@ -7596,6 +7595,10 @@ msgid "You see section %(number)s: its version of the course and its dates."
 msgstr "Usted ve el grupo %(number)s: su versión del curso y sus fechas."
 
 #, python-format
+msgid "You see the last version of the course in the repository %(repo)s."
+msgstr "Usted ve la última versión del curso en el repositorio %(repo)s."
+
+#, python-format
 msgid "You withdrew from %(name)s, section %(number)s."
 msgstr "Se retiró de %(name)s, grupo %(number)s."
 
@@ -8191,6 +8194,10 @@ msgstr "el juez rechazó la ejecución: %(reason)s"
 
 msgid "the last version"
 msgstr "la última versión"
+
+#, python-format
+msgid "the last version of the repository %(repo)s"
+msgstr "la última versión del repositorio %(repo)s"
 
 #, python-format
 msgid "the list has two student codes for them, %(first)s and %(second)s"
@@ -9715,4 +9722,41 @@ msgstr ""
 
 #~ msgid "you are the professor of the section"
 #~ msgstr "usted es docente del grupo"
+
+#~ msgid ""
+#~ "Skipped courses of %(repo)s, because "
+#~ "other repositories have courses with the"
+#~ " same names: %(names)s. Rename them "
+#~ "in its configuration file."
+#~ msgstr ""
+#~ "Se omitieron cursos de %(repo)s porque"
+#~ " otros repositorios tienen cursos con "
+#~ "los mismos nombres: %(names)s. Renómbrelos "
+#~ "en su archivo de configuración."
+
+#~ msgid ""
+#~ "The course has another section with "
+#~ "the number %(numbers)s in the same "
+#~ "year, term, and campus code."
+#~ msgid_plural ""
+#~ "The course has other sections with "
+#~ "the numbers %(numbers)s in the same "
+#~ "year, term, and campus code."
+#~ msgstr[0] ""
+#~ "El curso tiene otro grupo con el"
+#~ " número %(numbers)s en el mismo año,"
+#~ " ciclo y código de recinto."
+#~ msgstr[1] ""
+#~ "El curso tiene otros grupos con "
+#~ "los números %(numbers)s en el mismo "
+#~ "año, ciclo y código de recinto."
+
+#~ msgid ""
+#~ "The course has another section with "
+#~ "this number in the same year, "
+#~ "term, and campus code."
+#~ msgstr ""
+#~ "El curso tiene otro grupo con este"
+#~ " número en el mismo año, ciclo "
+#~ "y código de recinto."
 

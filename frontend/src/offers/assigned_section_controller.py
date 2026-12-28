@@ -46,9 +46,7 @@ class AssignedSectionController:
     def offer(section_id: int, name: str):
         """ Show the form of the section with the prepared course of the given name, and open the
         section with that course, in the version of the last pull of its repo """
-        repo_course = SectionController.own_course(RepoCourse.find(name))
-        if repo_course.hidden:
-            flask.abort(404)
+        repo_course = SectionController.own_course(name)
         if flask.request.method == 'POST':
             CourseSection.lock(section_id)
         section = AssignedSectionController.find(section_id)

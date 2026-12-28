@@ -20,9 +20,10 @@ a professor until one of them opens it, so nobody finds it but in the page of th
 import collections
 import datetime
 import hmac
+import urllib.parse
 
 from flask_babel import lazy_gettext
-from sqlalchemy.orm import contains_eager, selectinload
+from sqlalchemy.orm import contains_eager, joinedload, selectinload
 
 from db import commit_unique, db, is_id
 from courses.assessment_scheme import AssessmentScheme
@@ -97,12 +98,15 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
     __tablename__ = 'course_sections'
     __table_args__ = (
         # Two sections of a course never share their code: the same number in the same year, term,
-        # and campus code
-        db.UniqueConstraint('course_id', *SECTION_CODE_FIELDS, name='course_sections_number_key'),
+        # and campus code, also if they show different repos that have the course, since the work of
+        # their students is kept by the name of the course and that code (#176)
+        db.UniqueConstraint('course_name', *SECTION_CODE_FIELDS,
+            name='course_sections_number_key'),
         db.UniqueConstraint('offered_course_id', *SECTION_CODE_FIELDS,
             name='course_sections_offered_number_key'),
         # The section of an offer that no professor opened has no course, commit, nor scheme
         db.CheckConstraint('(course_id IS NULL) = (commit IS NULL)'
+            ' AND (course_id IS NULL) = (course_name IS NULL)'
             ' AND (course_id IS NULL) = (assessment_scheme_id IS NULL)',
             name='course_sections_course_check'),
         db.CheckConstraint('(offer_id IS NULL) = (offered_course_id IS NULL)',
@@ -113,7 +117,10 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     # The course of the professor, or None in a section that a unit offers until they open it.
     # Deleting the course (its repo or its user) deletes its sections
-    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'))
+    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'),
+        index=True)
+    # Its name, copied by take_name(), which is the same course in every repo that has it
+    course_name = db.Column(db.String(64))
     # A key of DURATIONS, and its weeks, None if indefinite
     duration = db.Column(db.String(16), nullable=False)
     weeks = db.Column(db.Integer)
@@ -155,15 +162,21 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         unless they give one, or no course """
         super().__init__(**kwargs)
         if (self.assessment_scheme is None and self.assessment_scheme_id is None
-                and self.course_id is not None):
-            self.assessment_scheme = AssessmentScheme(course_id=self.course_id)
+                and self.course is not None):
+            self.assessment_scheme = AssessmentScheme(course_id=self.course.id)
         if self.assessment_scheme is not None and self.assessment_scheme.id is None:
             self.assessment_scheme.owner_section = self
+
+    @db.validates('course')
+    def take_name(self, _key: str, course: RepoCourse | None) -> RepoCourse | None:
+        """ Copy the name of the course when the section takes it. Set course, never course_id """
+        self.course_name = course and course.name
+        return course
 
     def open_with(self, course: RepoCourse, scheme: AssessmentScheme):
         """ Give the section of an offer the course of the professor who opens it, in the version of
         the last pull of its repo, and a new assessment scheme of its own """
-        self.course_id, self.commit = course.id, course.commit
+        self.course, self.commit = course, course.commit
         self.assessment_scheme = scheme
         scheme.owner_section = self
 
@@ -221,12 +234,12 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         their course where they are enrolled excludes, nor that one """
         enrolled = collections.defaultdict(list)
         for section in Enrollment.sections_of(user_id):
-            enrolled[section.course_id].append(section)
+            enrolled[section.course_name].append(section)
         open_sections = db.session.scalars(db.select(CourseSection).join(RepoCourse)
             .options(selectinload(CourseSection.lessons)).where(CourseSection.open_condition())
             .order_by(*CourseSection.order())).all()
         return [section for section in open_sections
-            if not any(section.excludes(other) for other in enrolled[section.course_id])]
+            if not any(section.excludes(other) for other in enrolled[section.course_name])]
 
     @staticmethod
     def open_condition():
@@ -242,15 +255,6 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
         return db.and_(
             db.or_(CourseSection.end_date.is_(None), CourseSection.end_date >= date),
             db.or_(CourseSection.archive_date.is_(None), CourseSection.archive_date > date))
-
-    @staticmethod
-    def newest(course_id: int, open_only: bool) -> 'CourseSection | None':
-        """ Return the last section offered of the course, or of its open ones if open_only, e.g.
-        to show the card of the course to users who are not enrolled in it """
-        query = db.select(CourseSection).where(CourseSection.course_id == course_id)
-        if open_only:
-            query = query.where(CourseSection.open_condition())
-        return db.session.scalar(query.order_by(CourseSection.id.desc()).limit(1))
 
     @staticmethod
     def count(course_id: int) -> int:
@@ -346,20 +350,26 @@ def section_code(section: CourseSection) -> str:
     return (f'{section.year:04d}{TERM_LETTERS.get(section.term, NO_TERM_LETTER)}'
         f'{section.campus_code:02d}{section.number:03d}')
 
-def course_sections(course_id: int, professor_id: int = None) -> list:
-    """ Return the sections of the course, or only the ones that the professor of the given id
-    teaches, the newest terms first, by their numbers """
-    query = db.select(CourseSection).where(CourseSection.course_id == course_id)
+def newest_section(condition) -> CourseSection | None:
+    """ Return the last section offered of the ones that meet the SQL condition, or None """
+    return db.session.scalar(db.select(CourseSection).where(condition)
+        .order_by(CourseSection.id.desc()).limit(1))
+
+def newest_open_section(name: str, commit: str = None) -> CourseSection | None:
+    """ Return the last section offered of the open ones of the course of the given name, or of
+    the ones of them that show the commit, to show its card to users who may enroll, or None """
+    return newest_section(db.and_(CourseSection.course_name == name,
+        CourseSection.open_condition(), CourseSection.commit == commit if commit else db.true()))
+
+def course_sections(name: str, professor_id: int = None) -> list:
+    """ Return the sections of the course of the given name, whatever repo they show, or only the
+    ones that the professor of the given id teaches, the newest terms first, by their numbers """
+    query = (db.select(CourseSection).options(joinedload(CourseSection.course))
+        .where(CourseSection.course_name == name))
     if professor_id is not None:
         query = query.where(CourseSection.id.in_(taught_ids(professor_id)))
     return db.session.scalars(query.order_by(CourseSection.year.desc(), CourseSection.term.desc(),
         CourseSection.number, CourseSection.campus_code)).all()
-
-def commit_section(course_id: int, commit: str) -> CourseSection | None:
-    """ Return a section of the course of the given id that shows the given commit, any of them
-    since all show the same version, or None """
-    return db.session.scalar(db.select(CourseSection).filter_by(course_id=course_id,
-        commit=commit).order_by(CourseSection.id).limit(1))
 
 def sections_of_others(owner_id: int) -> list:
     """ Return the sections with the courses of the repos of the given user that somebody else
@@ -392,18 +402,26 @@ def section_labels(sections: list) -> dict:
     return { section.id: section.padded_number() if counts[section.number] == 1
         else section_code(section) for section in sections }
 
-def with_section(url: str, section: CourseSection | None) -> str:
-    """ Return the URL of a course, or of a problem or page of it, with the section that its
-    professor or an administrator chose in the course page (CourseController.chosen_section()), so
-    it shows the version of that section, and its links come back to it, or the same URL without
-    section """
-    return f'{url}?section={section.id}' if section else url
+def version_args(version: CourseSection | RepoCourse | None) -> dict:
+    """ Return the parameters of the URL that choose the version of a course (with_version()): the
+    one that a section shows, or the last pull of a repo that has the course """
+    if version is None:
+        return {}
+    return ({ 'section': version.id } if isinstance(version, CourseSection)
+        else { 'repo': version.repo_id })
 
-def taken_numbers(course_id: int, section: CourseSection, numbers: list) -> list:
-    """ Return the numbers of the given ones that the sections of the course of the given id have in
-    the year, term, and campus code of the section, which would give them the same code """
+def with_version(url: str, version: CourseSection | RepoCourse | None) -> str:
+    """ Return the URL of a course, or of a problem or page of it, with the version that a
+    professor or an administrator chose in the course page (CourseController.chosen_version()), a
+    section or the last pull of a repo, so it shows that version, and its links come back to it,
+    or the same URL without version """
+    return f'{url}?{urllib.parse.urlencode(version_args(version))}' if version else url
+
+def taken_numbers(name: str, section: CourseSection, numbers: list) -> list:
+    """ Return the numbers of the given ones that the sections of the course of the given name have
+    in the year, term, and campus code of the section, which would give them the same code """
     return db.session.scalars(db.select(CourseSection.number).where(
-        CourseSection.course_id == course_id, CourseSection.year == section.year,
+        CourseSection.course_name == name, CourseSection.year == section.year,
         CourseSection.term == section.term, CourseSection.campus_code == section.campus_code,
         CourseSection.number.in_(numbers)).order_by(CourseSection.number)).all()
 
@@ -467,20 +485,20 @@ class Enrollment(db.Model):
             .filter_by(section_id=section.id, user_id=user_id))
 
     @staticmethod
-    def of_user(user_id: int, course_id: int = None) -> list:
+    def of_user(user_id: int, name: str = None) -> list:
         """ Return the enrollments of the user with their sections, also the ones that ended, of
-        every course or only of the one of the given id, in the order of the sections """
+        every course or only of the one of the given name, in the order of the sections """
         query = (db.select(Enrollment).join(Enrollment.section).join(CourseSection.course)
             .options(contains_eager(Enrollment.section).selectinload(CourseSection.lessons))
             .where(Enrollment.user_id == user_id, Enrollment.is_active()))
-        if course_id is not None:
-            query = query.where(CourseSection.course_id == course_id)
+        if name is not None:
+            query = query.where(CourseSection.course_name == name)
         return db.session.scalars(query.order_by(*CourseSection.order())).all()
 
     @staticmethod
-    def sections_of(user_id: int, course_id: int = None) -> list:
+    def sections_of(user_id: int, name: str = None) -> list:
         """ Return the sections where the user is or was enrolled, as of_user() """
-        return [enrollment.section for enrollment in Enrollment.of_user(user_id, course_id)]
+        return [enrollment.section for enrollment in Enrollment.of_user(user_id, name)]
 
     @staticmethod
     def exists(section: CourseSection, user_id: int) -> bool:
@@ -493,7 +511,7 @@ class Enrollment(db.Model):
         """ Return the section that stops the user from enrolling in the given one: the given one if
         they are enrolled in it already, or else another one of its course where they are enrolled
         that excludes it (CourseSection.excludes()), or None if they may enroll """
-        overlapping = [other for other in Enrollment.sections_of(user_id, section.course_id)
+        overlapping = [other for other in Enrollment.sections_of(user_id, section.course_name)
             if other.excludes(section)]
         return section if section in overlapping else next(iter(overlapping), None)
 

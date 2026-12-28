@@ -113,12 +113,12 @@ def load_page(course: vyg.Course | None, name: str) -> vyg.Page | None:
     return PageLoader.load(page) if isinstance(page, vyg.Page) else None
 
 def version_changes(page: vyg.Page) -> list:
-    """ Return the changes from the versions of the page that the sections of its course show to
+    """ Return the changes from the versions of the page that the sections of its repo show to
     the given one, the last version, which its professor sees, that affect the answers of their
     students, as (code, params) of material_warnings.py, with the numbers of the sections whose
     students answered. A version that git cannot read is not compared """
     course = page.get_course()
-    repo_course = RepoCourse.find(course.name)
+    repo_course = RepoCourse.of_version(course)
     if not repo_course:
         return []
     sections = {}

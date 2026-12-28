@@ -20,7 +20,7 @@
 {%-   for entry in it.courses %}
           <li>
 {%-     call macros.course_entry(entry) %}
-                        <a class="button {{ 'confirm' if entry.is_suggested else 'outline confirm' }}" href="{{ url_for('offer_assigned_section', section_id=section.id, name=entry.course.name) }}" aria-label="{{ _('Offer the course %(name)s', name=entry.course.name) }}">{{ _('Offer') }}</a>
+                        <a class="button {{ 'confirm' if entry.is_suggested else 'outline confirm' }}" href="{{ url_for('offer_assigned_section', section_id=section.id, name=entry.course.name, **version_args(entry.version)) }}" aria-label="{{ _('Offer the course %(name)s', name=entry.course.name) }}">{{ _('Offer') }}</a>
 {%-     endcall %}
           </li>
 {%-   endfor %}

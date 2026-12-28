@@ -203,6 +203,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_section_professors.py`
 | The professors of a section, with the same permissions whoever owns the repo of its course (#176): the sections of their home page, the pages and changes that each one opens, and the students that the owner of the repo does not see, the versions of the course that they see and choose, with its drafts, files, and warnings, and the surveys and schemes of the sections that they teach.
 
+| `test_course_repos.py`
+| A course that several repos have, of a professor or of several ones (#176): the version, buttons, cards, files, and notices that the owners of the repos and the administrators see and choose, the repo that a section offers, the codes that two sections never share, the section that the students see, repeat, and take at once whatever repo it shows, and the professor who is a student in a section of another repo.
+
 | `test_assigned_sections.py`
 | The sections of the offers that a unit assigns to its professors (#249): the ones of their home page, of the published offers of the current terms, the pages that open one with a prepared course, who may open it, the fields that only the unit changes, whatever a request sends, the schedule that the students see, and what happens to the section and to the offer when the unit removes a professor, or the section, the offer, or the user are deleted, and the user who cannot be deleted because others teach with their courses.
 
@@ -442,7 +445,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The switch between the view of the students and the one of the professor in the header of a course (#214), which keeps the section, the buttons below it, which open the other sections in the same view and tab, the problems opened from a section, which return to it, that header as the cards of the home page, and its layout in wide, medium, and phone pages.
 
 | `browser/test_chosen_version.py`
-| A problem opened from a section by its professor (#237), whose runs are judged with the test cases of its version and do not change the grade, the link of the notice to the last version, with the same solution, a problem that the last version does not have, whose script asks for everything with the section, the questions of a page, answered until the last version changes them, and the notice, also the one of the review of a student, above the statement and the editor in every layout. It uses the helpers of `test_chosen_version.py`, `test_page_questions.py`, `test_problems.py`, and `test_review.py`.
+| A problem opened from a section by its professor (#237), whose runs are judged with the test cases of its version and do not change the grade, the link of the notice to the last version, with the same solution, a problem opened from another repo of the professor with the same course (#176), a problem that the last version does not have, whose script asks for everything with the section, the questions of a page, answered until the last version changes them, and the notice, also the one of the review of a student, above the statement and the editor in every layout. It uses the helpers of `test_chosen_version.py`, `test_page_questions.py`, `test_problems.py`, and `test_review.py`.
 
 | `browser/test_sections_at_once.py`
 | The student who takes two sections at once (#244): the buttons that enter each one, in the card of the course and in its page, in a wide page and in a phone.

@@ -23,8 +23,8 @@ from content.material_warnings import warning_texts
 from content.repo_files import send_repo_file
 from courses.chosen_version import ChosenVersion
 from courses.course_controller import CourseController, file_version, shown_version
-from courses.course_section import with_section
-from courses.course_viewer import CourseViewer, hides_drafts
+from courses.course_section import with_version
+from courses.course_viewer import hides_drafts, owns_version
 from courses.grade_history import store_grade
 from courses.material_access import Attempt, MaterialAccess, enter_course
 from courses.other_version import OtherVersion
@@ -100,7 +100,7 @@ class ProblemController:
         access = MaterialAccess.of_user(problem, review)
         previous, following = CourseController.neighbors(problem, section_code, access.unopened())
         version = None if review else chosen_problem(problem, section_code)
-        chosen = version and version.section
+        chosen = None if review else CourseController.chosen_version(course_name, section_code)
         user = flask.session.get('user')
         return flask.render_template('problem.html', it={
             'stylesheet': 'problems',
@@ -108,13 +108,14 @@ class ProblemController:
             'user': user,
             'breadcrumbs': review.breadcrumbs(problem) if review else [
                 # TODO(I): course
-                { 'href': with_section(problem.get_course().build_url(), chosen),
+                { 'href': with_version(problem.get_course().build_url(), chosen),
                     'text': course_name },
-                { 'href': with_section(problem.build_url(), chosen), 'text': problem.name },
+                { 'href': with_version(problem.build_url(), chosen), 'text': problem.name },
             ],
-            # The section that the professor chose in the course page, where the links go back, and
-            # its version of the problem compared with the one that they usually see, or None
-            'chosen_section': chosen,
+            # The section or repo that the professor chose in the course page, where the links go
+            # back, and its version of the problem compared with the one that they usually see, or
+            # None
+            'chosen': chosen,
             'chosen_version': version,
             'problem': problem,
             # Whether the students do not see it because its languages are not the ones of the
@@ -134,8 +135,7 @@ class ProblemController:
             'language': review.last_language(problem) if review else None,
             # Problems of the files of the problem folder, only for the owner of the repo of the
             # course, who may fix them
-            'warnings': (warning_texts(problem) if CourseViewer.of(course_name).is_owner
-                else []),
+            'warnings': warning_texts(problem) if owns_version(problem.get_course()) else [],
             # (number, problem) of the problems before and after this one in the course, or None
             'previous': previous,
             'next': following,
@@ -172,8 +172,9 @@ class ProblemController:
     def get_course_file(course_name: str, filename: str):
         """ Send an image of the course repository, e.g. the picture or the banner of the course.
         It follows the rules of the files of problems, but only images are served. Users who see
-        the card of a course get its images, also before they enroll in it """
-        course = CourseController.find_course(course_name, to_enter=False)
+        the card of a course get its images, also before they enroll in it, in the version of the
+        card (file_version()) """
+        course = file_version(course_name, to_enter=False)[0]
         if not course:
             flask.abort(404)
         return send_repo_file(course, '', filename, images_only=True)
@@ -648,8 +649,7 @@ def load_problem(problem: vyg.Problem, section_code: str) -> vyg.Problem:
         app.logger.exception('could not load the problem %s of %s', problem.name,
             problem.get_course().name)
         flask.abort(503)
-    if is_kept_from_students(loaded) and hides_drafts(
-            problem.get_course().name, section_code):
+    if is_kept_from_students(loaded) and hides_drafts(problem.get_course(), section_code):
         flask.abort(404)
     return loaded
 
@@ -665,7 +665,7 @@ def other_problem(problem: vyg.Problem, section_code: str,
     return other
 
 def chosen_problem(problem: vyg.Problem, section_code: str) -> ChosenVersion | None:
-    """ Return the version of the loaded problem of the section that its professor chose, compared
+    """ Return the version of the loaded problem that its professor chose, compared
     with the one that they usually see, with the languages that both judge the same, whose runs
     change their grade, or None if they chose none (ChosenVersion.find()) """
     chosen = ChosenVersion.find(problem, section_code, ProblemLoader.load)

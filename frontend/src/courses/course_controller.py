@@ -1,15 +1,14 @@
 """ Classes for courses, sections, pages, questions, and problems """
-import os
 import threading
 import flask
 from flask import current_app as app
 import vyg
 from courses.course_section import (NO_SECTION_CODE, CourseSection, Enrollment, current_section,
-    section_code, section_labels)
+    newest_open_section, newest_section, section_code, section_labels)
 from courses.assessment_scheme import AssessmentScheme
 from courses.course_contents import list_materials
 from courses.contents_view import contents_view
-from courses.course_viewer import CourseViewer, hides_drafts
+from courses.course_viewer import CourseViewer, hides_drafts, owns_version
 from courses.instructor import load_instructors
 from courses.material_dates import CourseDates
 from courses.material_points import course_drafts, course_values, weights_of
@@ -22,7 +21,7 @@ from courses.student_tasks import StudentTasks
 from profiles.progress_charts import mastery_chart
 from offers.assigned_sections import assigned_courses
 from repos.disk_space import DiskReport
-from repos.git_repo import COMMIT_PATTERN, GitError, user_folder
+from repos.git_repo import COMMIT_PATTERN, GitError
 from repos.professor_repo import CloneError, CourseRepo
 from repos.student_repo import StudentRepo
 from reports import Reports
@@ -45,7 +44,8 @@ class CourseController:
     version of a course: the owner of its repo and administrators the main branch of the repo, and
     its students, and the other professors of its sections, the commit of their section
     (section_controller.py) """
-    # Cache of the loaded courses, as {(name, commit): vyg.Course}. Each gunicorn worker is a
+    # Cache of the loaded courses, as {(id of the RepoCourse, commit): vyg.Course}, since several
+    # repos may have a course of the same name. Each gunicorn worker is a
     # separate process with its own cache, so do not read it directly, use load_course(): the
     # commit of the course or of the section tells when a pull or an update in another process
     # changed it. Problems load their files later from the same commit of the clone
@@ -57,7 +57,7 @@ class CourseController:
         of the section, from the cache if it has it, with the commit and the repo of that version.
         Return None if it cannot be loaded """
         commit = repo_course.commit if section is None else section.commit
-        key = (repo_course.name, commit)
+        key = (repo_course.id, commit)
         cached = CourseController.all_courses.get(key)
         if cached:
             return cached
@@ -73,15 +73,13 @@ class CourseController:
             app.logger.exception('could not read the courses of %s in %s', folder, commit)
             return None
         if course:
-            course.commit = commit
-            course.repo = (f'{os.path.basename(user_folder(repo_course.repo.user.username))}/'
-                f'{repo_course.repo.folder}')
+            course.commit, course.repo = commit, repo_course.repo_path()
             CourseController.cache(key, course)
         return course
 
     @staticmethod
     def cache(key: tuple, course: vyg.Course):
-        """ Keep the course in the cache, with up to MAX_CACHED_VERSIONS versions of its name """
+        """ Keep the course in the cache, with up to MAX_CACHED_VERSIONS versions of its row """
         with _cache_lock:
             cache = CourseController.all_courses
             cache[key] = course
@@ -93,12 +91,12 @@ class CourseController:
     def load_all_courses() -> list:
         """ Return every course that can be loaded, e.g. for the archives of the activity log: the
         main branch of its repo, or the commit of its last section if the main branch does not
-        have it anymore (hidden) """
+        have it anymore (hidden). The courses that several repos have come once for each repo """
         courses = []
         for repo_course in RepoCourse.all_courses():
             course = None if repo_course.hidden else CourseController.load_course(repo_course)
             if course is None:
-                section = CourseSection.newest(repo_course.id, open_only=False)
+                section = newest_section(CourseSection.course_id == repo_course.id)
                 course = section and CourseController.load_course(repo_course, section)
             if course:
                 courses.append(course)
@@ -108,8 +106,8 @@ class CourseController:
     def find_course(name: str, to_enter: bool = True) -> vyg.Course | None:
         """ Return the course of the given name in the version that the logged user sees, if they
         may enter it (to_enter), or see its card (e.g. its image), or else None, as if it did not
-        exist. The owner of the repo of the course sees its main branch, its students the commit of
-        their section, the professors of its sections who do not own the repo the commit of one of
+        exist. The owner of a repo with the course sees its main branch, its students the commit of
+        their section, the professors of its sections who do not own a repo the commit of one of
         theirs, administrators the main branch, and users who may enroll the card of its last open
         section. A hidden course is seen in the commit of a section """
         return CourseController.find_course_version(name, to_enter)[0]
@@ -139,44 +137,42 @@ class CourseController:
         find_course_version() explains, without loading it: its row, the section whose commit
         they see (None for the last pull of the main branch), and the code of the section of
         their solutions. Return (None, None, None) if they may not see it. Who teaches a section of
-        the course sees it as its professor, also if they were a student of another one before """
-        repo_course = RepoCourse.find(name)
-        user_id = User.logged_id()
-        if not repo_course or not user_id or not flask.session.get('user'):
+        the course sees it as its professor, also if they were a student of another one before, and
+        so does who owns the repo of the section where they are enrolled. Who only has the course
+        in another repo is a student of that section, until they choose their repo """
+        viewer = CourseViewer(name)
+        if not viewer.courses or not flask.session.get('user'):
             return None, None, None
-        viewer = CourseViewer(repo_course)
-        student = (None if viewer.is_owner and not repo_course.hidden or viewer.taught
-            else StudentSections.of_course(user_id, repo_course.id))
-        if student:
-            return repo_course, student.shown, section_code(student.shown)
-        if viewer.sees_whole_course():
-            return repo_course, None, NO_SECTION_CODE
-        section, manager = None, viewer.sees_every_version()
-        if viewer.taught and not manager:
-            section = current_section(viewer.taught)
-        elif manager or not to_enter:
-            section = CourseSection.newest(repo_course.id, open_only=not manager)
-        return (repo_course, section, NO_SECTION_CODE) if section else (None, None, None)
+        student = None if viewer.taught else StudentSections.of_course(viewer.user_id, name)
+        if student and not (viewer.owns(student.shown) and not student.shown.course.hidden):
+            return student.shown.course, student.shown, section_code(student.shown)
+        version = viewer.usual_version()
+        if version is None and not to_enter:
+            version = newest_open_section(name)
+        return version_view(version)
 
     @staticmethod
     def section_code_of(name: str) -> str | None:
         """ Return the code of the section of the solutions and grades of the logged user in the
-        course of the given name, as find_course_version() gives it, but without loading the
-        course, e.g. for the activity log, or None if they may not enter it """
-        return CourseController.course_view(name)[2]
+        course of the given name, in the version that the page shows (shown_view()), but without
+        loading the course, e.g. for the activity log, or None if they may not enter it """
+        return shown_view(name)[2]
 
     @staticmethod
     def prepared_entries(repo_courses: list) -> list:
         """ Return the cards of the courses of the repos of a professor that can be loaded, as
-        dictionaries with the course, its row, and the number of its students in every section """
+        dictionaries with the course, its row, the number of its students in every section, and,
+        if several repos have the course, the one that the links of the card open (version) """
         counts = Enrollment.course_counts(CourseSection.course_id.in_(
             [repo_course.id for repo_course in repo_courses]))
+        repeated = RepoCourse.repeated_names([repo_course.name for repo_course in repo_courses])
         entries = []
         for repo_course in repo_courses:
             course = CourseController.load_course(repo_course)
             if course:
                 entries.append({ 'course': course, 'repo_course': repo_course,
-                    'students': counts.get(repo_course.id, 0) })
+                    'students': counts.get(repo_course.id, 0),
+                    'version': repo_course if repo_course.name in repeated else None })
         return entries
 
     @staticmethod
@@ -186,7 +182,8 @@ class CourseController:
         these sections, its sections, as dictionaries with the section and its number of
         students, and whether its repo is of the professor of the given id, who teaches them
         (is_owned). The card shows the main branch of the repo to its owner if the course is not
-        hidden, or else the commit of its last section """
+        hidden, or else the commit of its last section. The professor gets a card for each repo of
+        a course that several ones have, with the version that its links open (version) """
         counts = CourseSection.student_counts(sections)
         course_counts = Enrollment.course_counts(
             CourseSection.id.in_([section.id for section in sections]))
@@ -194,13 +191,19 @@ class CourseController:
         for section in sections:
             entry = entries.setdefault(section.course_id, { 'repo_course': section.course,
                 'is_owned': section.course.owned_by(professor_id),
-                'students': course_counts.get(section.course_id, 0), 'sections': [] })
+                'students': course_counts.get(section.course_id, 0), 'sections': [],
+                'version': None })
             entry['sections'].append({ 'section': section,
                 'students': counts.get(section.id, 0) })
+        repeated = RepoCourse.repeated_names([entry['repo_course'].name
+            for entry in entries.values()]) if professor_id else ()
         for entry in entries.values():
             repo_course = entry['repo_course']
-            course = None
-            if entry['is_owned'] and not repo_course.hidden:
+            course, whole = None, entry['is_owned'] and not repo_course.hidden
+            if repo_course.name in repeated:
+                entry['version'] = repo_course if whole else current_section(
+                    [row['section'] for row in entry['sections']])
+            if whole:
                 course = CourseController.load_course(repo_course)
             if course is None:
                 last = max((row['section'] for row in entry['sections']), key=lambda row: row.id)
@@ -312,7 +315,7 @@ class CourseController:
         code, does not see them, nor the ones of the given names, which they may not open now
         (MaterialAccess.unopened()) '''
         course = material.get_course()
-        hidden = unopened | (course_drafts(course) if hides_drafts(course.name, code)
+        hidden = unopened | (course_drafts(course) if hides_drafts(course, code)
             else frozenset())
         materials = list_materials(course.contents, hidden=hidden)
         names = [item.name for _, item in materials]
@@ -324,23 +327,28 @@ class CourseController:
         return previous, following
 
     @staticmethod
-    def chosen_section(name: str, code: str) -> CourseSection | None:
-        ''' Return the section of the course of the given name that the URL chooses (?section=<id>),
-        or None: only the professors of the course and administrators choose one, whose solutions
-        have no section (the given code, as find_course_version() returns it), and who does not
-        own the repo of the course only one that they teach. The students see their section,
-        whatever the URL says '''
+    def chosen_version(name: str, code: str) -> CourseSection | RepoCourse | None:
+        ''' Return the version of the course of the given name that the URL chooses, a section
+        (?section=<id>) or the last pull of a repo that has the course (?repo=<id>), or None: only
+        the professors of the course and administrators choose one, whose solutions have no section
+        (the given code, as find_course_version() returns it), and who does not own the repo of a
+        section only one that they teach (CourseViewer). The students see their section, whatever
+        the URL says, unless they choose a version of a repo of theirs '''
         section_id = flask.request.args.get('section', type=int)
-        if code != NO_SECTION_CODE or section_id is None:
+        repo_id = flask.request.args.get('repo', type=int)
+        if section_id is None and repo_id is None:
             return None
-        return CourseViewer.of(name).find_section(section_id)
+        viewer = CourseViewer(name)
+        version = (viewer.find_repo(repo_id) if section_id is None
+            else viewer.find_section(section_id))
+        return version if version and (code == NO_SECTION_CODE or viewer.owns(version)) else None
 
     @staticmethod
     def page_version(name: str) -> tuple:
         ''' Return the course of the given name in the version that its page shows, its section, and
         the code of the section of the solutions of the logged user, as shown_version(), and the
         sections that the user may choose. The professors of the course and administrators, who see
-        it without being enrolled, choose one (?section=<id>, chosen_section()) to see the version
+        it without being enrolled, choose one (?section=<id>, chosen_version()) to see the version
         of the course and the dates of its students, with their own grades. If it cannot be
         loaded, they see the course without choosing. The students see their section, whatever the
         URL says '''
@@ -349,7 +357,7 @@ class CourseController:
             course, section, code = CourseController.find_section_version(name)
         if not course or code != NO_SECTION_CODE:
             return course, section, code, []
-        return course, section, code, CourseViewer.of(name).sections()
+        return course, section, code, CourseViewer(name).sections()
 
     @staticmethod
     def get_course(course_name: str):
@@ -359,8 +367,10 @@ class CourseController:
             flask.abort(404)
         grades = Progress.load(course.name, code)
         concepts, tasks, grade = CourseController.grade_of(course, section, code, grades)
-        viewer = CourseViewer.of(course_name)
+        viewer = CourseViewer(course_name)
         teaches = bool(sections and section in viewer.taught)
+        # The repo whose last pull the page shows, for who chooses, when it shows no section
+        whole = RepoCourse.of_version(course) if section is None else None
         at_once = choosable_sections(section, code)
         return flask.render_template('course.html', it={
             'user': flask.session.get('user'),
@@ -372,7 +382,7 @@ class CourseController:
             # concepts its map lacks
             **contents_view(dates_for(course, section,
                 None if code == NO_SECTION_CODE else User.logged_id()), section, grades,
-                hides_drafts(course.name, code), checked=viewer.is_owner),
+                hides_drafts(course, code), checked=owns_version(course)),
             # The code of the section, and the sections that the user may choose, none for a
             # student, with their labels
             'section_code': section_code(section) if section else None,
@@ -380,10 +390,15 @@ class CourseController:
             # The two sections that a student takes at once, who chooses one, none for others
             'at_once': at_once,
             'section_labels': section_labels(sections or at_once),
-            # Whether the user may choose the course without a section too, as its last pull left it
-            'whole_course': viewer.sees_whole_course(),
-            # The section that the links to the problems and pages keep, none for a student
-            'chosen_section': section if sections else None,
+            # The rows of the course that the user may choose without a section too, as the last
+            # pull of each repo left it, with the names of their repos, and the one that the page
+            # shows, if any
+            'whole_courses': viewer.whole_choices() if code == NO_SECTION_CODE else [],
+            'whole_course': whole,
+            # The version that the links to the problems and pages keep, none for a student: the
+            # section, or the repo that the URL chooses
+            'chosen': (section or (whole if 'repo' in flask.request.args else None)
+                if code == NO_SECTION_CODE else None),
             # Whether the user is a professor of the section that the page shows, who opens the page
             # of the section, and sets its deadlines by hand
             'teaches': teaches,
@@ -428,10 +443,20 @@ class CourseController:
 
 def shown_view(name: str) -> tuple:
     """ Return which version of the course of the given name its pages show to the logged user,
-    without loading it, as CourseController.course_view(): the one of the section that the URL
-    chooses (CourseController.chosen_section()), or else the one that they see without choosing """
-    repo_course, section, code = CourseController.course_view(name)
-    return repo_course, CourseController.chosen_section(name, code) or section, code
+    without loading it, as CourseController.course_view(): the one that the URL chooses
+    (CourseController.chosen_version()), or else the one that they see without choosing """
+    view = CourseController.course_view(name)
+    version = CourseController.chosen_version(name, view[2]) if view[0] else None
+    return version_view(version) if version else view
+
+def version_view(version: CourseSection | RepoCourse | None) -> tuple:
+    """ Return the version of a course that a professor or an administrator sees, a section or the
+    last pull of a repo, as CourseController.course_view(), or (None, None, None) without it """
+    if version is None:
+        return None, None, None
+    if isinstance(version, CourseSection):
+        return version.course, version, NO_SECTION_CODE
+    return version, None, NO_SECTION_CODE
 
 def shown_version(name: str) -> tuple:
     """ Return the course of the given name in the version that its pages show to the logged user
@@ -442,19 +467,27 @@ def shown_version(name: str) -> tuple:
     cannot be loaded: another one in its place would judge their solutions """
     return load_view(*shown_view(name))
 
-def file_version(name: str) -> tuple:
+def file_version(name: str, to_enter: bool = True) -> tuple:
     """ Return the course of the given name in the version whose media files the logged user gets,
     as CourseController.find_section_version(). The HTML of a statement or page is the same one for
     every section that shows its commit, so the URLs of its files have the commit
     (?commit=<commit>, sanitize_html()) instead of a section. Only the professors of the course and
-    administrators choose with it, and only the commit of a section that they may choose
-    (CourseViewer.sections()): any other one gives the version that they see without
-    choosing. The students get the files of the version of their section, whatever the URL says """
-    repo_course, section, code = CourseController.course_view(name)
+    administrators choose with it, and only the commit of a version that they may choose
+    (CourseViewer.find_commit()): any other one gives the version that they see without
+    choosing. The students get the files of the version of their section, whatever the URL says.
+    Without to_enter, for the images of the card of the course, the commit may also be the one of
+    an open section, where the user may enroll """
+    view = CourseController.course_view(name, to_enter)
     commit = flask.request.args.get('commit', '')
-    if code == NO_SECTION_CODE and COMMIT_PATTERN.fullmatch(commit):
-        section = CourseViewer(repo_course).commit_section(commit) or section
-    return load_view(repo_course, section, code)
+    if view[0] and COMMIT_PATTERN.fullmatch(commit):
+        viewer = CourseViewer(name)
+        version = viewer.find_commit(commit)
+        if version and (view[2] == NO_SECTION_CODE or viewer.owns(version)):
+            view = version_view(version)
+        elif not to_enter:
+            section = newest_open_section(name, commit)
+            view = version_view(section) if section else view
+    return load_view(*view)
 
 def load_view(repo_course: RepoCourse | None, section: CourseSection | None, code: str) -> tuple:
     """ Return the course of the given row in the commit of the section (None for the last pull),
@@ -470,7 +503,7 @@ def choosable_sections(section: CourseSection | None, code: str) -> list:
     empty list if they do not choose """
     if code == NO_SECTION_CODE:
         return []
-    student = StudentSections.of_course(User.logged_id(), section.course_id)
+    student = StudentSections.of_course(User.logged_id(), section.course_name)
     return student.at_once if student.other() else []
 
 def section_grade(section: CourseSection) -> dict | None:

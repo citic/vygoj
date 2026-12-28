@@ -29,9 +29,9 @@ class CourseManager {
     }
   }
 
-  // The professor chooses what the page shows, the course as its last pull left it, or one of its
-  // sections, with the links below the header of the course, or the one of the header of the
-  // deadlines, which always opens the dates of the section. The page keeps the search and its
+  // The professor chooses what the page shows, the course as the last pull of a repo left it, or
+  // one of its sections, with the links below the header of the course, or the one of the header of
+  // the deadlines, which always opens the dates of the section. The page keeps the search and its
   // position, so they compare the same rows
   static setupVersions() {
     document.querySelectorAll('.course :is(.section_choice, th.deadline) a').forEach((link) => {
@@ -44,12 +44,14 @@ class CourseManager {
         }
         event.preventDefault();
         const url = CourseManager.contents.searchUrl();
-        const section = new URL(link.href).searchParams.get('section');
-        if (section) {
-          url.searchParams.set('section', section);
-        } else {
-          url.searchParams.delete('section');
-        }
+        const chosen = new URL(link.href).searchParams;
+        ['section', 'repo'].forEach((name) => {
+          if (chosen.has(name)) {
+            url.searchParams.set(name, chosen.get(name));
+          } else {
+            url.searchParams.delete(name);
+          }
+        });
         window.sessionStorage.setItem(CourseManager.contents.key('position'), window.scrollY);
         window.location.assign(url);
       });

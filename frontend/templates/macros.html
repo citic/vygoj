@@ -54,6 +54,10 @@
                         <li class="instructors"><span class="symbol material-symbols-outlined" aria-hidden="true">person</span>
 {%-   for instructor in instructors %} {% if instructor.user_id %}<a class="instructor" href="{{ url_for('get_user_page', user_id=instructor.user_id) }}">{{ instructor.name }}</a>{% else %}<span class="instructor">{{ instructor.name }}</span>{% endif %}{{ ',' if not loop.last }}{% endfor %}</li>
 {%- endif %}
+{%- if entry.version and entry.version == entry.repo_course %}
+                        {#- Several repos have the course, and the card is the one of a repo of the professor #}
+                        <li class="course_repo">{{ _('Repository') }} <code>{{ entry.repo_course.repo.folder }}</code></li>
+{%- endif %}
 {%- if statistics is not none %}
                         <li class="statistics">{{ statistics }}</li>
 {%-   if entry.shown_section and entry.shown_section.has_schedule %}
@@ -83,9 +87,9 @@
 {%- endmacro %}
 
 {#- Offer, the quiet icon of a card of a course of a professor (prepared or taught), which opens the
-    form of a new section of the course #}
-{%- macro course_offer(course) %}
-                        <a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('offer_course', name=course.name) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer %(name)s in new sections', name=course.name) }}">add_circle</a>
+    form of a new section of the course, with the repo of the card if several ones have it #}
+{%- macro course_offer(entry) %}
+                        <a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('offer_course', name=entry.course.name, **version_args(entry.version)) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer %(name)s in new sections', name=entry.course.name) }}">add_circle</a>
 {%- endmacro %}
 
 {#- Number, year, and term of a section, e.g. 001 (2026-I), only the number without year nor term,
@@ -318,20 +322,20 @@
     which the search of the contents finds too. data-lacking marks one that the concept map of the
     course does not have, for its professor. The link keeps the section that the professor chose, if
     any #}
-{%- macro concept_link(concept, course_name, chosen_section=none) -%}
-<a class="concept" href="{{ url_for('get_course', name=course_name, section=chosen_section.id if chosen_section else none, q=concept.query) }}" data-concept="{{ concept.code }}"{% if concept.synonyms %} data-synonyms='{{ concept.synonyms|tojson }}'{% endif %}{% if concept.lacking %} data-lacking{% endif %} title="{{ _('Show the contents of the course about %(concept)s', concept=concept.name) }}">{{ concept.name }}</a>
+{%- macro concept_link(concept, course_name, chosen=none) -%}
+<a class="concept" href="{{ url_for('get_course', name=course_name, q=concept.query, **version_args(chosen)) }}" data-concept="{{ concept.code }}"{% if concept.synonyms %} data-synonyms='{{ concept.synonyms|tojson }}'{% endif %}{% if concept.lacking %} data-lacking{% endif %} title="{{ _('Show the contents of the course about %(concept)s', concept=concept.name) }}">{{ concept.name }}</a>
 {%- endmacro %}
 
 {#- The concepts that a problem or page cites (material_concepts() and contents_concepts() of
     courses/material_concepts.py), separated by commas. For the professor of the course, the ones
     that its concept map lacks are in red (data-lacking), after an icon whose title tells each one,
     with the most similar concept of the map, one per line (&#10;) #}
-{%- macro cited_concepts(cited, course_name, chosen_section=none) %}
+{%- macro cited_concepts(cited, course_name, chosen=none) %}
 {%-   if cited.warnings %}
 {%-     set title %}{% for text in cited.warnings %}{{ text }}{% if not loop.last %}&#10;{% endif %}{% endfor %}{% endset %}
                 <span class="concept_warning material-symbols-outlined" role="img" title="{{ title }}" aria-label="{{ title }}">warning</span>
 {%-   endif %}
-{%-   for concept in cited.concepts %} {{ concept_link(concept, course_name, chosen_section) }}{{ ',' if not loop.last }}{% endfor %}
+{%-   for concept in cited.concepts %} {{ concept_link(concept, course_name, chosen) }}{{ ',' if not loop.last }}{% endfor %}
 {%- endmacro %}
 
 {#- Menu that hides and shows the columns of a table, given as (name, label), in the form of the
@@ -427,11 +431,11 @@
 {#- Link to the material before or after a problem or a page, with its number and title as on the
     course page, or to its review for the same student. neighbor is (number, material), or none at
     the ends of the course #}
-{%- macro neighbor_link(neighbor, rel, text, icon, review, chosen_section) %}
+{%- macro neighbor_link(neighbor, rel, text, icon, review, chosen) %}
   {%- if neighbor %}
     {%- set number, material = neighbor %}
     {%- set label = number ~ ' ' ~ (material.title or material.folder or material.name) %}
-          <a href="{{ review.url(material) if review else with_section(material.build_url(), chosen_section) }}" rel="{{ rel }}" title="{{ label }}"><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span><small>{{ text }}</small><span class="name">{{ label }}</span></a>
+          <a href="{{ review.url(material) if review else with_version(material.build_url(), chosen) }}" rel="{{ rel }}" title="{{ label }}"><span class="material-symbols-outlined" aria-hidden="true">{{ icon }}</span><small>{{ text }}</small><span class="name">{{ label }}</span></a>
   {%- endif %}
 {%- endmacro %}
 
@@ -439,21 +443,21 @@
     which scrolls to the material, with the section of the material, and the material after it.
     previous and following are (number, material) as the course page numbers them, or none at the
     ends of the course (CourseController.neighbors()). They keep the section that the professor
-    chose in the course page (CourseController.chosen_section()), if any. In the review of a student
+    chose in the course page (CourseController.chosen_version()), if any. In the review of a student
     (StudentReview of courses/student_review.py), they go to the reviews of the materials before
     and after it, and the middle one returns to the progress of the section #}
-{%- macro material_links(material, previous, following, review=none, chosen_section=none) %}
+{%- macro material_links(material, previous, following, review=none, chosen=none) %}
   {%- set course = material.get_course() %}
   {%- set section = material.get_parent() %}
         <nav class="materials" aria-label="{{ _('Materials of the course') }}">
-{{- neighbor_link(previous, 'prev', _('Previous'), 'arrow_back', review, chosen_section) }}
+{{- neighbor_link(previous, 'prev', _('Previous'), 'arrow_back', review, chosen) }}
 {%- if review %}
           <a href="{{ review.back_url() }}" title="{{ _('Return to the progress of the section') }}"><small>{{ review.student_name() }}</small><span class="section">{{ review.section_name() }}</span></a>
 {%- else %}
-          <a href="{{ with_section(course.build_url(), chosen_section) }}#{{ material.name }}" title="{{ _('Return to the course') }}"><small>{{ course.title or course.name }}</small>
+          <a href="{{ with_version(course.build_url(), chosen) }}#{{ material.name }}" title="{{ _('Return to the course') }}"><small>{{ course.title or course.name }}</small>
             {%- if section is not sameas course %}<span class="section">{{ section.title or section.folder }}</span>{% endif %}</a>
 {%- endif %}
-{{- neighbor_link(following, 'next', _('Next'), 'arrow_forward', review, chosen_section) }}
+{{- neighbor_link(following, 'next', _('Next'), 'arrow_forward', review, chosen) }}
         </nav>
 {%- endmacro %}
 
@@ -463,15 +467,15 @@
 {%- endmacro %}
 
 {#- The notice at the top of a problem or a page that a professor of the course or an administrator
-    sees in the version of a section (ChosenVersion of courses/chosen_version.py), or none: which
-    section it is, whether its version is an earlier one, a link to the version that they usually
-    see (usual_name(), the last one but for who does not own the repo), and what their work here
-    changes, the text of the call block, which the page writes. A material that the usual version
-    does not have has no link #}
+    sees in the version of a section, or of a repo if several ones have the course (ChosenVersion of
+    courses/chosen_version.py), or none: which section or repo it is, whether its version is an
+    earlier one, a link to the version that they usually see (usual_name(), the last one but for who
+    does not own the repo), and what their work here changes, the text of the call block, which the
+    page writes. A material that the usual version does not have has no link #}
 {%- macro chosen_notice(version, missing) %}
 {%- if version %}
         <ul class="message_log chosen_notice">
-          <li data-category="info"><span class="icon" role="img" aria-label="{{ _('Information') }}" title="{{ _('Information') }}">info</span><p>{{ _('You see section %(number)s: its version of the course and its dates.', number=version.section.padded_number()) }}
+          <li data-category="info"><span class="icon" role="img" aria-label="{{ _('Information') }}" title="{{ _('Information') }}">info</span><p>{% if version.section %}{{ _('You see section %(number)s: its version of the course and its dates.', number=version.section.padded_number()) }}{% else %}{{ _('You see the last version of the course in the repository %(repo)s.', repo=version.chosen.repo.folder) }}{% endif %}
 {%-   if version.earlier %} {{ _('The section shows an earlier version of the course.') }}{% endif %}
 {%-   if version.obstacle == 'missing' %} {{ missing }}{% endif %}
 {{-   caller() }}

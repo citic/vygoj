@@ -15,8 +15,8 @@ from content.material_warnings import warning_text, warning_texts
 from content.repo_files import send_repo_file
 from courses.chosen_version import ChosenVersion
 from courses.course_controller import CourseController, file_version, shown_version
-from courses.course_section import with_section
-from courses.course_viewer import CourseViewer
+from courses.course_section import CourseSection, with_version
+from courses.course_viewer import CourseViewer, owns_version
 from courses.grade_history import store_grade
 from courses.material_access import Attempt, MaterialAccess, enter_course
 from courses.other_version import OtherVersion
@@ -50,20 +50,21 @@ class PageController:
         access = MaterialAccess.of_user(page, review)
         previous, following = CourseController.neighbors(page, section_code, access.unopened())
         version = None if review else chosen_page(page, section_code)
-        chosen = version and version.section
+        chosen = None if review else CourseController.chosen_version(course_name, section_code)
         questions = page_questions(page, section_code, student, access.read_only(), version)
-        viewer = CourseViewer.of(course_name)
+        is_owner = owns_version(page.get_course())
+        taught_codes = CourseViewer(course_name).taught_codes(page.get_course())
         return flask.render_template('page.html', it={
             'title': page.title or page.content_title or page.name,
             'user': flask.session.get('user'),
             'breadcrumbs': review.breadcrumbs(page) if review else [
-                { 'href': with_section(page.get_course().build_url(), chosen),
+                { 'href': with_version(page.get_course().build_url(), chosen),
                     'text': course_name },
-                { 'href': with_section(PageLoader.page_url(page), chosen), 'text': page.name },
+                { 'href': with_version(PageLoader.page_url(page), chosen), 'text': page.name },
             ],
-            # The section that the professor chose in the course page, where the links go back, and
-            # its version of the page compared with the one that they usually see, or None
-            'chosen_section': chosen,
+            # The section or repo that the professor chose in the course page, where the links go
+            # back, and its version of the page compared with the one that they usually see, or None
+            'chosen': chosen,
             'chosen_version': version,
             'page': page,
             'review': review,
@@ -88,14 +89,15 @@ class PageController:
             # file of the page, and the changes of its questions that affect the answers of the
             # sections that show another version of it, only in the last version, not in the one
             # of a section
-            'warnings': warning_texts(page) + ([] if review or chosen else [
+            'warnings': warning_texts(page) + (
+                [] if review or isinstance(chosen, CourseSection) else [
                 warning_text(code, params) for code, params in version_changes(page)])
-                if viewer.is_owner else [],
-            # The results of the surveys of the page in the sections that the professor teaches,
-            # one per bank (None if it is not a survey), except in a review, which shows the
-            # answers of one student
-            'survey_results': (survey_results(page, viewer.taught_codes())
-                if (viewer.is_owner or viewer.taught) and not review
+                if is_owner else [],
+            # The results of the surveys of the page in the sections that the professor teaches
+            # with the repo of the page, one per bank (None if it is not a survey), except in a
+            # review, which shows the answers of one student
+            'survey_results': (survey_results(page, taught_codes)
+                if (is_owner or taught_codes) and not review
                 else [None] * len(page.banks)),
             # (number, material) of the materials before and after this one in the course, or None
             'previous': previous,
@@ -309,10 +311,9 @@ def store_answers(page: vyg.Page, section_code: str, question: vyg.Question, val
 
 def shown_url(page: vyg.Page, section_code: str, path: str = '') -> str:
     """ URL of the page, or of a path below it, in the version that the logged user sees, whose
-    answers are in the section of the given code: with the section that the professor chose, if
-    any """
-    return with_section(f'{PageLoader.page_url(page)}{path}',
-        CourseController.chosen_section(page.get_course().name, section_code))
+    answers are in the section of the given code: with the one that the professor chose, if any """
+    return with_version(f'{PageLoader.page_url(page)}{path}',
+        CourseController.chosen_version(page.get_course().name, section_code))
 
 def answer_url(page: vyg.Page, section_code: str) -> str:
     """ URL where the forms of the questions of the page send the answers of the logged user, which

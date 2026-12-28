@@ -39,7 +39,7 @@
     (CourseController.page_version()), only one of theirs for the professors who do not own the repo
     of the course. course.js keeps the search and the position of the page. A
     student chooses one of the two sections that they take at once #}
-{%- set choice = headers.own_section_choice(it.course.name, it.at_once, it.section_labels, it.section) if it.at_once else headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, query=it.query, whole_course=it.whole_course) %}
+{%- set choice = headers.own_section_choice(it.course.name, it.at_once, it.section_labels, it.section) if it.at_once else headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, query=it.query, whole_courses=it.whole_courses, whole=it.whole_course) %}
 {%- call headers.course_header(it.course, it.grade, _('Grade'), choice=choice, section=it.section) %}{{ shown_view() }}{% endcall %}
 {{- headers.archive_notice(it.section) }}
 {%- if it.concepts or it.tasks %}

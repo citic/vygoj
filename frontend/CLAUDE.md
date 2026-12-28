@@ -120,26 +120,32 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     main branch, students and the other professors the commit of their section), with the code of
     the section of their solutions and grades (`find_course_version()`: the one of their section, or
     `NO_SECTION_CODE`; `course_view()` decides both without loading the course, and
-    `section_code_of()` gives the code for the activity log), and caches each version by name and
-    commit, read from that commit of the clone (`CourseRepo.read_catalog()`), with its commit and
-    repo in the `commit` and `repo` of the `vyg.Course`. The course page (`get_course()`) has the
-    grade of the user in their section in its summary (`grade_of()`, by the assessment scheme of the
+    `section_code_of()` gives the code for the activity log), and caches each version by the row of
+    its repo and commit, read from that commit of the clone (`CourseRepo.read_catalog()`), with its
+    commit and repo in the `commit` and `repo` of the `vyg.Course`. The course page
+    (`get_course()`) has the grade of the user in their section in its summary (`grade_of()`, by the assessment scheme of the
     section, also in the card of the course in the home page, `course_grade()`), and the tabs
     Exercises, its contents, Concepts, the concepts of its map with the assessments of the user,
     read only, only when the map has concepts, and Others, the components of tasks of the scheme of
     the section with the grades of the user (`StudentTasks`), read only, only when it has some with
-    tasks. `shown_version()` gives the version of the problems and pages, with the section that a
-    professor or an administrator chose (`?section=<id>`, #237): never find it in another way, but
-    for their media files, whose URLs have the commit (`file_version()`).
-  - `course_viewer.py`: `CourseViewer`, which versions of a course the logged user sees without
-    being its student (#176): the owner of its repo and administrators the last pull, the drafts,
-    and every section, and the other professors only the versions of the sections that they teach.
-    `hides_drafts()` is the rule of the drafts. The repo of a course never tells who teaches its
-    sections: ask `CourseSection.is_taught_by()` (`SectionController.own_section()` in the requests)
+    tasks. `shown_version()` gives the version of the problems and pages, the one of the
+    section that a professor or an administrator chose (`?section=<id>`, #237), or of the repo
+    (`?repo=<id>`, #176): never find it in another way, but for their media files, whose URLs have
+    the commit (`file_version()`).
+  - `course_viewer.py`: `CourseViewer`, which versions of the course of a name the logged user sees
+    without being its student (#176), in every repo that has it, where a version is a
+    `CourseSection` or the last pull of a `RepoCourse`: the owner of a repo and administrators its
+    last pull, the drafts, and every section, and the other professors only the versions of the
+    sections that they teach. `hides_drafts()` is the rule of the drafts, and `owns_version()`
+    tells whether a loaded course is of a repo of the user. The repo of a course never tells who
+    teaches its sections: ask `CourseSection.is_taught_by()` (`SectionController.own_section()` in the requests)
     before showing data of students (see "Professors of a section" in `design/readme.adoc`).
   - `repo_course.py`: courses are in version control, and the database has the courses found in the
     repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
-    hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
+    hidden; prepared courses are the visible ones; several repos may have a course of the same
+    name, `RepoCourse.named()`, which is the same course for its students: find what they do by
+    the name and the code of the section, and the files by the row, see "A course in several
+    repositories" in `design/readme.adoc`), and `parse_courses()`/`sync_courses()`, which
     turn the configuration file of a clone into rows after each clone or pull (see "Professor
     repositories and courses" in `design/readme.adoc`), with the `locales` of each course
     (`read_locales()`: the natural languages of its texts, the main one first, which the
@@ -160,10 +166,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     campus and its code, number, modality, enrollment methods and password, cost, the commit
     that it shows, and its assessment scheme, a new one with the defaults for each new section),
     `section_code()`, the code of a section (e.g. `2026b11002`) that names the folders of the
-    solutions of its students, `with_section()`, the URL of a course, problem, or page that keeps
-    the section that its professor chose (`CourseController.chosen_section()`), and so its
-    version: use it, also in the templates, for the links between a course and its materials and
-    for the URLs below the one of a material, `Enrollment`
+    solutions of its students, unique among the sections of the name of the course
+    (`course_name`, which the section copies when it takes its `course`: never set `course_id`),
+    `with_version()`, the URL of a course, problem, or page that keeps the section or repo that its
+    professor chose (`CourseController.chosen_version()`), and so its version: use it, or
+    `version_args()` with `url_for()`, also in the templates, for the links between a course and
+    its materials and for the URLs below the one of a material, `Enrollment`
     (`enrollments`: a row per user and section, several of a course if the user repeats it), and
     the rules of the students who repeat a course (#93): `overlaps()`, the sections whose periods
     share a day, `excludes()`, the ones that nobody takes at once, both indefinite or none
@@ -215,9 +223,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `other_problem()` and `other_page()` of the controllers compare how both versions are graded
     (`share()`) and store the work in both sections (see "Work in both sections" in
     `design/readme.adoc`). Its base class, `ComparedVersion`, is also the one of `ChosenVersion`.
-  - `chosen_version.py`: `ChosenVersion`, a problem or page in the version of the section that its
-    professor or an administrator chose, compared with their usual one, the one that they see
-    without choosing, whose solution, grade, and answers they keep for every version: what they
+  - `chosen_version.py`: `ChosenVersion`, a problem or page in the version of the section or repo
+    that its professor or an administrator chose, compared with their usual one, the one that they
+    see without choosing, whose solution, grade, and answers they keep for every version: what they
     solve changes them only if both are graded the same (`chosen_problem()` and `chosen_page()` of
     the controllers), and `chosen_notice` of `macros.html` tells it (see "Version of a section" in
     `design/readme.adoc`).
