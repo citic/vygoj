@@ -40,7 +40,7 @@ def newest_first(sections: list) -> list:
 def section_records(sections: list) -> list:
     """ Return the sections, the newest first, with their versions of their courses, without grades
     (CourseRecord) """
-    return [CourseRecord(section, CourseController.load_course(section.course, section))
+    return [CourseRecord(section, CourseController.section_course(section))
         for section in newest_first(sections)]
 
 def courses_taken(user_id: int) -> list:
@@ -48,7 +48,7 @@ def courses_taken(user_id: int) -> list:
     first, with their grade in the ones that ended (CourseRecord) """
     records = []
     for section in newest_first(Enrollment.sections_of(user_id)):
-        course = CourseController.load_course(section.course, section)
+        course = CourseController.section_course(section)
         grade = None
         if course and section.has_ended():
             code = section_code(section)
@@ -64,7 +64,8 @@ def courses_taught(user_id: int) -> list:
     students = CourseSection.student_counts(sections)
     # The last version of each course, instead of the one of each section, since only its title is
     # shown, and a professor may have many sections
-    return [CourseRecord(section, CourseController.load_course(section.course))
+    return [CourseRecord(section, CourseController.load_course(section.course)
+            if section.course else CourseController.section_course(section))
         for section in newest_first([section for section in sections
             if students.get(section.id)])]
 

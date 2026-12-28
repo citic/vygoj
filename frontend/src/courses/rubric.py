@@ -31,7 +31,8 @@ from courses.assessment_scheme import (CONCEPTS, MAX_DESCRIPTION_LENGTH, MAX_NAM
     TOTAL_WEIGHT, AssessmentComponent, AssessmentScheme)
 from courses.concept_assessment import MAX_CRITERION_VALUE, ConceptAssessment
 from courses.course_section import CourseSection, section_code
-from courses.scheme_tree import MAX_LISTED, available_condition, sections_using
+from courses.scheme_tree import (MAX_LISTED, abandoned_condition, available_condition,
+    sections_using)
 from courses.task_grade import MAX_CRITERION_VALUES, MAX_SCORE, SCORE_DECIMALS, TaskGrade
 from db import db
 
@@ -78,11 +79,10 @@ def translated(values):
     return gettext(values) if values and isinstance(values, str) else values
 
 class SharedItem:
-    """ What rubrics and scales share: the ones without course are the ones of VygOJ, whose texts
-    the pages show in the language of the user """
-    # The course of the section that made it, which deleting the course deletes, as its schemes, or
-    # None for the one of VygOJ
-    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'))
+    """ What rubrics and scales share: VygOJ provides one of each, whose texts the pages show in the
+    language of the user """
+    # Whether it is the one of VygOJ, which the migrations of the database store
+    provided = db.Column(db.Boolean, nullable=False, default=False, server_default='false')
 
     def values(self) -> dict:
         """ Return the fields that the professor fills, for the form of the schemes and the
@@ -91,7 +91,7 @@ class SharedItem:
 
     def is_builtin(self) -> bool:
         """ Return whether it is the rubric or the scale of VygOJ, which nobody changes """
-        return self.course_id is None
+        return bool(self.provided)
 
     def shown(self, text: str | None) -> str:
         """ Return a text of the rubric or of the scale, of its criteria, or of its levels, as the
@@ -104,8 +104,8 @@ class SharedItem:
 
     @classmethod
     def builtin(cls):
-        """ Return the rubric or the scale of VygOJ, which the migrations of the database store """
-        return db.session.scalars(db.select(cls).where(cls.course_id.is_(None))).one()
+        """ Return the rubric or the scale of VygOJ """
+        return db.session.scalars(db.select(cls).where(cls.provided.is_(True))).one()
 
 class Scale(SharedItem, db.Model):
     """ A scale of levels, discrete or continuous, which components of tasks and the criteria of
@@ -353,16 +353,16 @@ def concepts_rubric(scheme: AssessmentScheme) -> Rubric:
 def assessed_sections(sections: list) -> set:
     """ Return the given sections (CourseSection) that have assessments of concepts with values,
     which used the rubric of the concepts of their scheme, so it cannot change anymore """
-    codes = { section: (section.course.name, section_code(section)) for section in sections }
+    codes = { section: (section.course_name, section_code(section)) for section in sections }
     assessed = ConceptAssessment.assessed_sections(set(codes.values()))
     return { section for section, code in codes.items() if code in assessed }
 
-def available_items(model, section: CourseSection, user_id: int) -> list:
+def available_items(model, user_id: int) -> list:
     """ Return the rubrics or the scales (model) with a name that the professor of the given id may
-    choose for the section (available_condition()), and the one of VygOJ, by their names, at
+    choose for their sections (available_condition()), and the one of VygOJ, by their names, at
     most MAX_LISTED """
     return db.session.scalars(db.select(model).where(
-        db.or_(model.course_id.is_(None), available_condition(model, section, user_id)),
+        db.or_(model.provided.is_(True), available_condition(model, user_id)),
         model.name.is_not(None)).order_by(db.func.lower(model.name), model.id)
         .limit(MAX_LISTED)).all()
 
@@ -394,22 +394,22 @@ def rubric_ids_of_scales(scale_ids) -> set:
     return set(db.session.scalars(db.select(RubricCriterion.rubric_id).where(
         RubricCriterion.scale_id.in_(scale_ids))))
 
-def remove_unused_items(course_id: int, owner_id: int | None) -> None:
-    """ Delete the rubrics without name of the section of the given id, in the course of the given
-    id, that no component uses anymore, and then its scales without name that no criterion nor
-    component uses, which a change left, or the ones that deleted sections left, without owner """
+def remove_unused_items(owner_id: int | None = None) -> None:
+    """ Delete the rubrics that no component uses anymore, and then the scales that no criterion nor
+    component uses, after a change of the ones of the section of the given id, or after the deletion
+    of a section (abandoned_condition()), but the ones of VygOJ """
     used_rubrics = db.select(AssessmentComponent.rubric_id).where(
         AssessmentComponent.rubric_id.is_not(None))
     for rubric in db.session.scalars(db.select(Rubric).where(
-            Rubric.course_id == course_id, Rubric.owner_section_id == owner_id,
-            Rubric.name.is_(None), Rubric.id.not_in(used_rubrics))).all():
+            abandoned_condition(Rubric, owner_id), Rubric.provided.is_(False),
+            Rubric.id.not_in(used_rubrics))).all():
         db.session.delete(rubric)
     db.session.flush()
     # NOT IN is never true for a list with NULL
     used_scales = db.select(AssessmentComponent.scale_id).where(
         AssessmentComponent.scale_id.is_not(None))
-    for scale in db.session.scalars(db.select(Scale).where(Scale.course_id == course_id,
-            Scale.owner_section_id == owner_id, Scale.name.is_(None),
+    for scale in db.session.scalars(db.select(Scale).where(
+            abandoned_condition(Scale, owner_id), Scale.provided.is_(False),
             Scale.id.not_in(db.select(RubricCriterion.scale_id)),
             Scale.id.not_in(used_scales))).all():
         db.session.delete(scale)

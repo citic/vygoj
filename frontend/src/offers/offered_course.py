@@ -54,8 +54,7 @@ class OfferedSection:
 
     @staticmethod
     def find(section_id: int) -> CourseSection | None:
-        """ Return the section of an offer of the given id, opened by a professor or not, or
-        None """
+        """ Return the section of an offer of the given id, also of one in preparation, or None """
         section = db.session.get(CourseSection, section_id) if is_id(section_id) else None
         return section if section is not None and section.offer_id is not None else None
 
@@ -91,10 +90,12 @@ def taught_courses(plan: StudyPlan) -> dict:
 def new_section(offer: PlanOffer, course_id: int) -> CourseSection:
     """ Return a new section of the course of the institution of the given id for the offer, with
     the institution, unit, and campus of the unit, and the dates of the offer. The unit decides the
-    rest """
+    rest, but its settings, which its professors save for the first time once the offer is
+    published. It has no repo until then """
     unit, (campus, campus_code) = offer.unit, offer.unit.own_campus()
-    return CourseSection(offer_id=offer.id, offered_course_id=course_id, year=offer.year,
-        term=offer.term, campus=campus, campus_code=campus_code,
+    return CourseSection(offer_id=offer.id, offered_course_id=course_id, configured=False,
+        course_name=db.session.get(InstitutionCourse, course_id).section_name(),
+        year=offer.year, term=offer.term, campus=campus, campus_code=campus_code,
         institution_id=unit.institution().id, modality='regular',
         # An institution that offers degrees by itself is not one of its units
         unit_ids=[unit.id] if unit.parent_id is not None else [],

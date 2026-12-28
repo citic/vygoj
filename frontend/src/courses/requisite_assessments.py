@@ -41,7 +41,7 @@ class RequisiteAssessments:
         names = { course.name for courses in self.concept_map.assessed_in.values()
             for course in courses }
         sections = CourseSection.taught_by(User.logged_id(), sorted(names))
-        return { (section.course.name, section_code(section)): section for section in sections }
+        return { (section.course_name, section_code(section)): section for section in sections }
 
     def course_names(self, code: str) -> list:
         """ Return the names of the required courses that assess the concept of the given code """
@@ -77,7 +77,7 @@ class RequisiteAssessments:
         titles = { course.name: course.title for course
             in self.concept_map.assessed_in.get(code, ()) }
         enrolled = { section.id for section in Enrollment.sections_of(self.review.student.id) }
-        return [{ 'title': titles[section.course.name], 'section': section,
+        return [{ 'title': titles[section.course_name], 'section': section,
             **self.section_view(section, record),
             'url': self.student_url(section, code) if section.id in enrolled else None }
             for section, record in found]

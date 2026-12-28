@@ -90,7 +90,9 @@ def test_add_section(manager, people, units, log_events):
         assert (section.campus, section.campus_code) == ('Rodrigo Facio', 11)
         assert (section.period(), section.start_date, section.duration, section.weeks) == \
             ('2027-I', datetime.date(2027, 3, 8), 'semester', 16)
-        assert (section.course_id, section.commit, section.assessment_scheme_id) == (None,) * 3
+        assert (section.course_id, section.commit, section.configured) == (None, None, False)
+        assert section.course_name == 'CI0112'
+        assert section.assessment_scheme.owner_section_id == section.id
     assert [event['data'] for event in log_events('offered_section')] == [{ 'action': 'add',
         'section_id': 1, 'offer_id': 1, 'course_code': 'CI-0112', 'number': 1,
         'professor_user_ids': professors, 'lessons': [[2, '17:00', '18:50'], [5, '17:00', '18:50']],
@@ -463,10 +465,13 @@ def test_search_professors(manager, people, make_user):
 
 # Sections of professors ---------------------------------------------------------------------------
 
-def test_unopened_sections_are_only_in_the_offer(client, units, people, admin, course_repo): # pylint: disable=too-many-arguments,too-many-positional-arguments
-    """ A section that no professor opened is in no list of sections, but the one of its professors
-    (test_assigned_sections.py), is not found by its id, nor counts in its unit """
+def test_sections_in_preparation(client, units, people, admin, course_repo): # pylint: disable=too-many-arguments,too-many-positional-arguments
+    """ A section of an offer in preparation is in no list of sections, is not found by its id, nor
+    counts in its unit """
     assert course_repo
+    with app.app_context():
+        PlanOffer.find(1).publish(False)
+        db.session.commit()
     support.add_offered_section(app, 1, 'CI-0112', [people['prof']])
     own_id = support.add_section(app, unit_ids=[units['ECCI']], number=2)
     for name in ('ann', 'student'):
@@ -485,18 +490,17 @@ def test_unopened_sections_are_only_in_the_offer(client, units, people, admin, c
     with app.app_context():
         assert CourseSection.find(1) is None and CourseSection.find(own_id).number == 2
 
-def test_schemes_are_removed_beside_unopened_sections(people, course_repo):
-    """ The unused assessment schemes are deleted though a section has none """
+def test_unused_schemes_are_removed(people, course_repo):
+    """ The assessment schemes whose section was deleted go away once nobody uses them, also the
+    ones with a name, but not the ones of the sections """
     assert course_repo and people
     support.add_offered_section(app, 1, 'CI-0112')
     support.add_section(app)
     with app.app_context():
-        course = db.session.scalar(db.select(CourseSection.course_id)
-            .where(CourseSection.course_id.is_not(None)))
-        db.session.add(AssessmentScheme(course_id=course))
+        db.session.add_all([AssessmentScheme(), AssessmentScheme(name='Old')])
         db.session.commit()
         def count() -> int:
             return db.session.scalar(db.select(db.func.count()).select_from(AssessmentScheme))
+        assert count() == 4
+        remove_unused()
         assert count() == 2
-        remove_unused(course, None)
-        assert count() == 1

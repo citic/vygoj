@@ -120,8 +120,8 @@ class SectionFormManager {
       this.restoreValues();
     }
     this.weeksField.disabled = !this.weeks[this.duration.value];
-    if ('opened' in form.dataset) {
-      // The offer tells when the lessons start, or not yet
+    if ('unconfigured' in form.dataset) {
+      // The offer tells when the lessons start, or not yet, but never when they end
       this.applyEstimate();
     }
     this.customDates = this.hasCustomDates();

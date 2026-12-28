@@ -47,16 +47,17 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
 
     def removed_professors(self, section: CourseSection) -> list:
         """ Return the professors (User) of the section that the form does not have, who lose their
-        access to it and its students, or an empty list if nobody opened it """
-        if section.course_id is None:
+        access to it and its students, or an empty list if nobody configured it """
+        if not section.configured:
             return []
         return [professor for professor in section.professors
             if professor.id not in self.professor_ids.data]
 
     def check(self, section: CourseSection):
-        """ Add an error to the form if another section of the course has the number in the term, if
-        the section that a professor opened has students, whose solutions its number names, or if
-        its professors are not users with that role. The ones that the section has may stay """
+        """ Add an error to the form if another section of the course has the number in the term,
+        also one that a professor offers out of the units, if the section has students, whose
+        solutions its number names, or if its professors are not users with that role. The ones that
+        the section has may stay """
         same_number = db.select(CourseSection.id).where(
             CourseSection.offered_course_id == section.offered_course_id,
             CourseSection.year == section.year, CourseSection.term == section.term,
@@ -66,13 +67,13 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
             same_number = same_number.where(CourseSection.id != section.id)
         if db.session.scalar(same_number.limit(1)) is not None:
             self.number.errors.append(gettext('The course has another section with this number.'))
-        elif section.course_id is not None and self.number.data != section.number:
-            if has_student_work(section):
+        elif section.id is None or self.number.data != section.number:
+            if section.id is not None and has_student_work(section):
                 self.number.errors.append(gettext('The section has or had students, so its number'
                     ' does not change.'))
             elif taken_numbers(section.course_name, section, [self.number.data]):
                 self.number.errors.append(gettext('The course %(name)s has another section with'
-                    ' this number.', name=section.course.name))
+                    ' this number.', name=section.course_name))
         # A tuple while it has no errors
         self.professor_ids.errors = self.professor_errors(section.professor_ids)
 

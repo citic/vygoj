@@ -47,7 +47,7 @@ def record_view(record: CourseRecord) -> dict:
         'start': month_text(section.start_date) if section.start_date else section.period(),
         'end': month_text(section.end_date) if section.end_date else '',
         'course': course,
-        'title': (course.title if course else '') or section.course.name,
+        'title': (course.title if course else '') or section.course_name,
         'place': section.place(),
         'credits': '' if credit_count is None else f'{credit_count:g}',
         'number': section.padded_number(),
@@ -62,7 +62,7 @@ def course_urls(records: list) -> dict:
     it as its students, and the students see their own section """
     if not flask.session.get('user'):
         return {}
-    names = { record.section.course.name for record in records }
+    names = { record.section.course_name for record in records }
     # The code of the section of the logged user in each course, None if they may not enter it, and
     # the sections that they may choose
     codes = { name: CourseController.course_view(name)[2] for name in names }
@@ -70,7 +70,7 @@ def course_urls(records: list) -> dict:
         if codes[name] == NO_SECTION_CODE }
     urls = {}
     for section, course, _ in records:
-        name = section.course.name
+        name = section.course_name
         if course and codes[name] and (name not in choices or section in choices[name]):
             urls[section.id] = with_version(course.build_url(),
                 section if name in choices else None)

@@ -259,8 +259,8 @@ erDiagram
     }
     course_sections {
         int id PK
-        int course_id FK "empty until a professor opens a section of an offer"
-        string course_name "copy of its name, unique with the code of the section"
+        int course_id FK "empty without a repo, only in the ones of an offer"
+        string course_name "of the repo or of the offer, unique with the code of the section"
         int offer_id FK "of the unit that offers it, empty if none"
         int offered_course_id FK "empty without offer"
         string virtuality "virtual, high, blended, low, in_person, or empty"
@@ -282,7 +282,8 @@ erDiagram
         bool manual_enroll
         decimal cost
         string currency
-        string commit "shown to its students"
+        string commit "shown to its students, empty without a repo"
+        bool configured "whether a professor saved its settings"
         datetime created_at
     }
     section_lessons {

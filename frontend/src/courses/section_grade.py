@@ -16,6 +16,8 @@ from courses.concept_assessment import grade_view
 # of one without them
 COMPONENT_WEIGHTS = (('exercises', 40), ('concepts', 60))
 EXERCISE_WEIGHTS = (('exercises', 100), ('concepts', 0))
+# The ones of a section without a repo, which has neither of them: its professors add others
+NO_WEIGHTS = (('exercises', 0), ('concepts', 0))
 
 def default_weights(has_concepts: bool) -> tuple:
     """ Return the weights of the components of the scheme of a new section of a course with

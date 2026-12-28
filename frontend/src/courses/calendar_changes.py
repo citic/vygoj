@@ -7,7 +7,6 @@ import typing
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection
 from courses.material_dates import CourseDates, access_changes, date_changes
-from courses.repo_course import RepoCourse
 from courses.section_calendar import WEEK, is_skipped, today, week_start
 from db import db
 from units.academic_unit import AcademicUnit
@@ -51,11 +50,12 @@ def calendar_changes(institution: AcademicUnit, new_calendar: InstitutionCalenda
 
 def current_sections(institution: AcademicUnit) -> list:
     """ Return the sections of the institution with a start date that did not end long ago
-    (ENDED_WEEKS) """
+    (ENDED_WEEKS), but the ones without a repo, which have no contents """
     # A null last date, of a section without end, is never before
     last_date = db.func.greatest(CourseSection.end_date, CourseSection.archive_date)
-    return db.session.scalars(db.select(CourseSection).join(RepoCourse)
+    return db.session.scalars(db.select(CourseSection)
         .where(CourseSection.institution_id == institution.id,
+            CourseSection.course_id.is_not(None),
             CourseSection.start_date.is_not(None),
             db.or_(last_date.is_(None), last_date >= today() - ENDED_WEEKS))
         .order_by(*CourseSection.order())).all()
@@ -76,7 +76,7 @@ def changes_weeks(section: CourseSection, old_calendar: InstitutionCalendar,
 def section_changes(section: CourseSection, old_calendar: InstitutionCalendar,
         new_calendar: InstitutionCalendar) -> SectionChanges:
     """ Return what changes in the section, in the version of the course that it shows """
-    course = CourseController.load_course(section.course, section)
+    course = CourseController.section_course(section)
     if course is None:
         return SectionChanges(section, None, [])
     old_dates = CourseDates(course, section, institution=old_calendar)

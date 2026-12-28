@@ -2670,8 +2670,9 @@
 
 /* Confirmation of the update of a section (section_update.html): the changes of each page that
    would affect the answers of its students, the dates that change, and the buttons to update
-   anyway or cancel. The one of the dates of a section (section_dates.html) has the same buttons */
-.section_update .page_changes h3 {
+   anyway or cancel. The one of the settings of a section (section_dates.html) has the same ones, and
+   the contents with grades that another repository does not have */
+:is(.section_update, .section_dates) .page_changes h3 {
   margin-bottom: 0.25rem;
 }
 
@@ -2900,6 +2901,12 @@
   & .table_frame {
     max-width: 100%;
     overflow-x: auto;
+  }
+
+  /* Below the table of a section without a repo, which may have no rows with their buttons */
+  & > .scheme > .add_component {
+    margin-block-start: 0.75rem;
+    align-self: start;
   }
 
   & > .scheme > .lock_minutes {

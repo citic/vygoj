@@ -14,12 +14,9 @@ from flask_babel import gettext
 
 from courses.assessment_scheme import (MAX_BREAKDOWNS, MAX_DEPTH, SCHEME, TASKS,
     AssessmentComponent, AssessmentScheme)
-from courses.course_section import CourseSection, section_code
-from courses.offered_section import taught_ids
-from courses.repo_course import RepoCourse
+from courses.course_section import CourseSection, section_code, taught_ids
 from courses.task_grade import TaskGrade
 from db import db
-from repos.professor_repo import ProfessorRepo
 
 # Most schemes with a name in the lists of the page of a section
 MAX_LISTED = 200
@@ -41,26 +38,20 @@ def sections_using(scheme_ids) -> list:
 
 def section_label(section: CourseSection) -> str:
     """ Return the course and number of the section, as the pages name it to its professor """
-    return gettext('%(name)s, section %(number)s', name=section.course.name,
+    return gettext('%(name)s, section %(number)s', name=section.course_name,
         number=section.padded_number())
 
-def available_condition(model, section: CourseSection, user_id: int):
+def available_condition(model, user_id: int):
     """ Return the SQL condition of the schemes, or of the rubrics or scales (model), that the
-    professor of the given id may choose for the section: the ones of the courses of the owner of
-    the repo of its course, all of them if they are that owner, or else only the ones of the
-    sections that they teach. The ones of other owners would be deleted with their accounts """
-    owner_id = section.course.repo.user_id
-    courses = db.select(RepoCourse.id).join(ProfessorRepo,
-        RepoCourse.repo_id == ProfessorRepo.id).where(ProfessorRepo.user_id == owner_id)
-    condition = model.course_id.in_(courses)
-    return condition if user_id == owner_id else db.and_(condition,
-        model.owner_section_id.in_(taught_ids(user_id)))
+    professor of the given id may choose for their sections: the ones that the sections that they
+    teach made """
+    return model.owner_section_id.in_(taught_ids(user_id))
 
-def available_schemes(section: CourseSection, user_id: int, nested: bool) -> list:
-    """ Return the schemes with a name that the professor of the given id may choose for the
-    section, the nested ones or the ones of sections, by their names, at most MAX_LISTED """
+def available_schemes(user_id: int, nested: bool) -> list:
+    """ Return the schemes with a name that the professor of the given id may choose for their
+    sections, the nested ones or the ones of sections, by their names, at most MAX_LISTED """
     return db.session.scalars(db.select(AssessmentScheme).where(
-        available_condition(AssessmentScheme, section, user_id), AssessmentScheme.name.is_not(None),
+        available_condition(AssessmentScheme, user_id), AssessmentScheme.name.is_not(None),
         AssessmentScheme.nested.is_(nested)).order_by(db.func.lower(AssessmentScheme.name),
         AssessmentScheme.id).limit(MAX_LISTED)).all()
 
@@ -71,7 +62,7 @@ def choosable_trees(section: CourseSection, shown: AssessmentScheme | None,
     id may choose it for the section (available_schemes()) """
     trees = [section.assessment_scheme]
     if shown is not None and shown.id != section.assessment_scheme_id and shown.id in {
-            scheme.id for scheme in available_schemes(section, user_id, nested=False) }:
+            scheme.id for scheme in available_schemes(user_id, nested=False) }:
         trees.append(shown)
     return trees
 
@@ -198,26 +189,32 @@ def lost_grades(graph: SchemeGraph, roots: dict) -> list:
         for component in components })
     lost = []
     for section, key in roots.items():
-        ids = graded.get((section.course.name, section_code(section)), set())
+        ids = graded.get((section.course_name, section_code(section)), set())
         kept = graph.task_components(key)
         lost += [(component, section) for component in before[section]
             if component.id in ids and component.id not in kept]
     return lost
 
-def remove_unused(course_id: int, owner_id: int | None) -> None:
-    """ Delete the schemes without name of the section of the given id, in the course of the given
-    id, that neither a section nor a component uses anymore, which a change left: their tasks have
-    no grades. Without owner, the ones that deleted sections left (#97). A deleted scheme may leave
-    its nested ones unused, so it repeats for each level """
-    # Without the nulls of the sections that no professor opened: nothing is NOT IN a list with one
-    used_by_sections = db.select(CourseSection.assessment_scheme_id).where(
-        CourseSection.assessment_scheme_id.is_not(None))
+def abandoned_condition(model, owner_id: int | None):
+    """ Return the SQL condition of the schemes, or of the rubrics or scales (model), that are
+    deleted once nothing uses them: the ones that deleted sections left (#97), which nobody may
+    choose anymore, and the ones without name of the section of the given id, if any """
+    if owner_id is None:
+        return model.owner_section_id.is_(None)
+    return db.or_(model.owner_section_id.is_(None),
+        db.and_(model.owner_section_id == owner_id, model.name.is_(None)))
+
+def remove_unused(owner_id: int | None = None) -> None:
+    """ Delete the schemes that neither a section nor a component uses anymore, after a change of
+    the ones of the section of the given id, or after the deletion of a section
+    (abandoned_condition()): their tasks have no grades. A deleted scheme may leave its nested ones
+    unused, so it repeats for each level """
+    used_by_sections = db.select(CourseSection.assessment_scheme_id)
     used_by_components = db.select(AssessmentComponent.breakdown_id).where(
         AssessmentComponent.breakdown_id.is_not(None))
     for _ in range(MAX_DEPTH + 1):
         unused = db.session.scalars(db.select(AssessmentScheme).where(
-            AssessmentScheme.course_id == course_id,
-            AssessmentScheme.owner_section_id == owner_id, AssessmentScheme.name.is_(None),
+            abandoned_condition(AssessmentScheme, owner_id),
             AssessmentScheme.id.not_in(used_by_sections),
             AssessmentScheme.id.not_in(used_by_components))).all()
         if not unused:

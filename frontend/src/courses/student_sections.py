@@ -96,7 +96,7 @@ class SectionChoiceController:
         # The same answer for the sections that do not exist, so nobody finds out which ones do
         if not student or not student.enter(section):
             flask.abort(404)
-        return flask.redirect(flask.url_for('get_course', name=section.course.name))
+        return flask.redirect(flask.url_for('get_course', name=section.course_name))
 
     @staticmethod
     def leave(section_id: int):
@@ -115,7 +115,7 @@ class SectionChoiceController:
             flask.abort(403)
         enrollment.withdraw(by_themselves=True)
         db.session.commit()
-        name = section.course.name
+        name = section.course_name
         log_event('course_withdraw', { 'section_id': section.id }, course=name,
             section_code=section_code(section))
         flask.flash(gettext('You withdrew from %(name)s, section %(number)s.', name=name,

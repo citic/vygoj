@@ -9,7 +9,6 @@ from sqlalchemy.orm import selectinload
 
 from courses.course_section import CourseSection
 from courses.offered_section import SectionProfessor
-from courses.repo_course import RepoCourse
 from courses.section_unit import SectionUnit
 from data_table import Column, DataTable, text_match
 from db import db
@@ -31,7 +30,8 @@ PROFESSORS = (db.select(db.func.string_agg(
 SECTION_COLUMNS = [
     # Not shown: the last sections offered go first
     Column('id', '#', CourseSection.id),
-    Column('course', lazy_gettext('Course'), RepoCourse.name, text_match(RepoCourse.name)),
+    Column('course', lazy_gettext('Course'), CourseSection.course_name,
+        text_match(CourseSection.course_name)),
     Column('number', lazy_gettext('Section'), CourseSection.number, text_match(NUMBER)),
     Column('period', lazy_gettext('Period'), PERIOD, text_match(PERIOD)),
     Column('professor', lazy_gettext('Professors'), PROFESSORS, text_match(PROFESSORS)),
@@ -46,7 +46,7 @@ class UnitSectionController:
     @staticmethod
     def show(unit_id: int):
         """ Show the sections of the unit of the given id, or all the ones of an institution, the
-        last ones offered first """
+        last ones offered first, without the ones of the offers in preparation """
         access = UnitAccess()
         unit = UnitController.find_unit(unit_id)
         access.require(access.may_add(unit))
@@ -54,9 +54,9 @@ class UnitSectionController:
             else CourseSection.id.in_(db.select(SectionUnit.section_id)
                 .where(SectionUnit.unit_id == unit.id)))
         sections = DataTable(db.select(CourseSection)
-            .join(RepoCourse, RepoCourse.id == CourseSection.course_id)
             .options(selectinload(CourseSection.professor_links)
-                .joinedload(SectionProfessor.user)).where(offered), SECTION_COLUMNS,
+                .joinedload(SectionProfessor.user))
+            .where(offered, CourseSection.shown_condition()), SECTION_COLUMNS,
             'get_unit_sections', '-id', unit_id=unit.id)
         return flask.render_template('unit_sections.html', it={
             'title': gettext('Sections of %(unit)s', unit=unit.full_name()),

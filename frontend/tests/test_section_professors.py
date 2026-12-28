@@ -300,15 +300,15 @@ def test_home_page(client, people, course_repo):
     assert 'You do not teach any section yet' in client.get('/').text
 
 def test_schemes_of_their_sections(client, people):
-    """ The owner of the repo chooses the schemes with a name of its courses. The others, only the
-    ones of the sections that they teach """
+    """ The professors choose the schemes with a name of the sections that they teach, also the
+    owner of the repo of the others """
     client.login(people['prof'])
     assert apply_assessment(client, 3, name='Of prof').status_code == 302
     client.login(people['amy'])
     assert apply_assessment(client, 1, name='Of ann').status_code == 302
     with app.app_context():
         ids = { number: section(number).assessment_scheme_id for number in (1, 3) }
-    for name, seen in (('amy', ['Of ann']), ('prof', ['Of ann', 'Of prof'])):
+    for name, seen in (('amy', ['Of ann']), ('prof', ['Of prof'])):
         client.login(people[name])
         page = client.get('/section/2').text
         assert [scheme for scheme in ('Of ann', 'Of prof') if scheme in page] == seen, name

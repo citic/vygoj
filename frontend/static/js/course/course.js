@@ -9,13 +9,17 @@ import ContentsTable, { opensElsewhere } from './contents-table.js';
 // shows its contents in the Exercises tab, the Concepts tab has the concepts of the map with the
 // assessments of the user, read only (ConceptTable of concept-table.js), and the Others tab the
 // grades of the user in the tasks of those components (task_macros.html), with their dates in the
-// time zone of the browser
+// time zone of the browser. A section without a repo has no contents nor tabs, only those tasks
 class CourseManager {
   // The contents of the course, ContentsTable
   static contents;
 
   static main() {
-    const contents = new ContentsTable(document.querySelector('.course .contents'));
+    const table = document.querySelector('.course .contents');
+    if (!table) {
+      return;
+    }
+    const contents = new ContentsTable(table);
     CourseManager.contents = contents;
     // A search shows its first rows, not the last problem, which it may hide, and another version
     // of the course the rows that the professor was seeing
@@ -98,6 +102,9 @@ class CourseManager {
       // eslint-disable-next-line no-new -- the table listens to its rows and its search
       new ConceptTable(conceptTable);
     }
+  }
+
+  static showLocalTimes() {
     document.querySelectorAll('.course_tasks time[datetime]').forEach((time) => {
       time.textContent = localTime(time.dateTime);
     });
@@ -106,6 +113,7 @@ class CourseManager {
 
 // The tabs start at once, so the one of the URL shows before the images of the page load
 CourseManager.setupTabs();
+CourseManager.showLocalTimes();
 // The translations that this module waits for may arrive after the page has loaded
 if (document.readyState === 'complete') {
   CourseManager.main();

@@ -13,8 +13,8 @@ Grades and achievements are computed from the scheme each time a page shows them
 applies at once to every section that uses it, also to the assessments recorded before it.
 
 Each new section has a scheme of its own, which it owns: only its page changes it. A scheme with a
-name may be used by other sections of the courses of its professor, as their scheme or as the
-breakdown of a component, and the grades of the assessment tasks point to the rows of its
+name may be used by the other sections of its professors, as their scheme or as the breakdown of a
+component, and the grades of the assessment tasks point to the rows of its
 components, which are changed in place, never made again. A nested scheme has no components of
 the catalog, and schemes nest at most MAX_DEPTH levels below the one of a section,
 without cycles (courses/scheme_tree.py). See "Assessment schemes" in design/readme.adoc """
@@ -66,10 +66,6 @@ class AssessmentScheme(db.Model):
             name='assessment_schemes_lock_minutes_check'),
     )
     id = db.Column(db.Integer, primary_key=True)
-    # The course of the section that made it. Deleting the course (its repo or its user) deletes
-    # its schemes, as its sections: the other courses that use them are of the same professor
-    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'),
-        nullable=False)
     # Its name, unique without regard to case, so other sections choose it, or None for a scheme
     # that only its section uses; and what it assesses, or empty
     name = db.Column(db.String(MAX_NAME_LENGTH))
@@ -77,8 +73,9 @@ class AssessmentScheme(db.Model):
     # Whether it breaks down a component of another scheme, instead of being the scheme of a
     # section
     nested = db.Column(db.Boolean, nullable=False, server_default='false')
-    # The section that made it, the only one that changes it, or None after it is deleted. The
-    # key is added after both tables, which point to each other
+    # The section that made it, the only one that changes it, or None after it is deleted, while
+    # others use the scheme (remove_unused() of courses/scheme_tree.py). The key is added after both
+    # tables, which point to each other
     owner_section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id',
         ondelete='SET NULL', use_alter=True))
     # Minutes without changes that close an assessment of a concept
@@ -110,6 +107,14 @@ class AssessmentScheme(db.Model):
         """ Return the weight of each component in the grade, as ((key, weight), ...) in the
         order of the pages (AssessmentComponent.key()) """
         return tuple((component.key(), component.weight) for component in self.components)
+
+    def weigh_catalog(self, weights: tuple) -> None:
+        """ Give the components of the catalog the weights ((kind, weight), ...) if nothing in the
+        scheme weighs yet, e.g. when its section gets its first repo """
+        if not any(component.weight for component in self.components):
+            weights = dict(weights)
+            for component in self.components:
+                component.weight = weights.get(component.kind, 0)
 
     def component_names(self) -> dict:
         """ Return the names of the components that the professor added, by their keys: the pages
@@ -271,6 +276,12 @@ class AssessmentComponent(db.Model):
         the catalog, or the kind and the position of a component that the professor added, e.g.
         tasks2 """
         return f'{self.kind}{self.position}' if self.kind in ADDED_KINDS else self.kind
+
+    def number(self, has_catalog: bool = True) -> int:
+        """ Return the number of the component in the tables of its scheme: its position from 1,
+        without counting the components of the catalog in a section without a repo, which does not
+        show them """
+        return self.position + 1 - (0 if has_catalog else len(CATALOG_KINDS))
 
     def task_total(self) -> int | None:
         """ Return the number of assessment tasks of a component that the professor added: its

@@ -16,8 +16,8 @@
     width: 30%;
   }
 
-  /* The course of the professor who opened a section */
-  & .opened_course {
+  /* The repository that the professors of a section chose */
+  & .section_repo {
     margin-inline-start: 0.5rem;
     color: var(--muted-text);
   }
@@ -203,7 +203,7 @@
       cursor: pointer;
     }
 
-    & .opened_course {
+    & .section_repo {
       margin: 0;
     }
   }

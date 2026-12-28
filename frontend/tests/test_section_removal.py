@@ -166,19 +166,27 @@ def test_delete_an_empty_section(client, professor, enrolled_id, course_repo, lo
     assert client.get(f'/section/{section_id}/delete').status_code == 404
     assert client.post(f'/section/{section_id}/delete').status_code == 404
 
-def test_keep_the_schemes_with_a_name(client, professor, section_id):
-    """ The scheme with a name stays, since other sections may choose it, and so does the one
-    without name of another section """
+def test_schemes_with_a_name(client, professor, section_id):
+    """ The scheme with a name of the section stays while another section uses it. Its page tells
+    the ones that nobody uses, which are deleted with it """
     other_id = support.add_section(app, **{ **support.TERM_SECTION, 'number': 2 })
     with app.app_context():
-        CourseSection.find(section_id).assessment_scheme.name = 'Shared scheme'
+        scheme = CourseSection.find(section_id).assessment_scheme
+        scheme.name = 'Shared scheme'
+        CourseSection.find(other_id).assessment_scheme = scheme
+        db.session.add(AssessmentScheme(name='Forgotten scheme', owner_section_id=section_id))
         db.session.commit()
     client.login(professor)
+    page = client.get(f'/section/{section_id}/delete').text
+    assert 'will be deleted too: Forgotten scheme.' in page and 'Shared scheme' not in page
     client.post(f'/section/{section_id}/delete')
-    with app.app_context():
-        schemes = { scheme.name: scheme.owner_section_id
-            for scheme in db.session.scalars(db.select(AssessmentScheme)) }
-    assert schemes == { 'Shared scheme': None, None: other_id }
+    def schemes() -> set:
+        with app.app_context():
+            return { (scheme.name, scheme.owner_section_id)
+                for scheme in db.session.scalars(db.select(AssessmentScheme)) if scheme.name }
+    assert schemes() == { ('Shared scheme', None) }
+    client.post(f'/section/{other_id}/delete')
+    assert schemes() == set()
 
 def test_delete_the_copy_of_the_work(client, professor, student, both_sections):
     """ A section whose work is all in the other one is deleted with its grades, and what the

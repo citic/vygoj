@@ -215,7 +215,8 @@ class SectionStudentController:
             'concepts': concepts.table(),
             # The components of tasks of the scheme of the section with the grades of the student,
             # for the Others tab, or None if it has none with tasks
-            'tasks': tasks.table() if tasks.has_tasks() else None,
+            'tasks': (tasks.table(has_catalog=review.section.course is not None)
+                if tasks.has_tasks() else None),
             'grade': concepts.student_grade(tasks),
             'profile': student_profile(review.section, review.student),
             'progress_charts': progress_charts(review.section, review.student.id, SectionGrades(
@@ -250,7 +251,7 @@ class SectionStudentController:
             flask.abort(404)
         sections = requisites.view(concept_code)
         log_event('concept_lookup', { 'assessed_user_id': review.student.id,
-            'concept': concept_code, 'sections': [{ 'course': item['section'].course.name,
+            'concept': concept_code, 'sections': [{ 'course': item['section'].course_name,
                 'section_code': section_code(item['section']) } for item in sections] },
             course=review.course.name, section_code=review.section_code)
         return flask.render_template('concept_requisites.html', it={

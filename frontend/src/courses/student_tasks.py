@@ -159,11 +159,13 @@ class StudentTasks:
             view['scale_value'] = value_view(component.scale, grade.scale_value if grade else None)
         return { 'number': number, **view, 'view': score_view(view['score']) }
 
-    def table(self) -> list:
-        """ Return the components that have tasks for the page, in the order of the scheme """
-        return self.views(self.components, '', 0)
+    def table(self, has_catalog: bool = True) -> list:
+        """ Return the components that have tasks for the page, in the order of the scheme, numbered
+        after the ones of the catalog, unless the section has no repo, and so no catalog
+        (AssessmentComponent.number()) """
+        return self.views(self.components, '', 0, has_catalog)
 
-    def views(self, components: list, prefix: str, depth: int) -> list:
+    def views(self, components: list, prefix: str, depth: int, has_catalog: bool = True) -> list:
         """ Return the views of the given components that have tasks: their key, id, kind, number
         (their position from 1, after the number of their component of a scheme, e.g. 4.2),
         name, description, weight, and state, and, for a component of tasks, its number of tasks,
@@ -174,7 +176,7 @@ class StudentTasks:
         for component in components:
             if not component.task_total():
                 continue
-            number = f'{prefix}{component.position + 1}'
+            number = f'{prefix}{component.number(has_catalog)}'
             view = { 'key': component.key(), 'id': component.id, 'kind': component.kind,
                 'number': number, 'name': component.name, 'description': component.description,
                 'weight': component.weight, 'state': self.state(component) }

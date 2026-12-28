@@ -21,9 +21,16 @@ class Instructor:
     name: str
     user_id: int | None = None
 
-def course_instructors(course: vyg.Course) -> list:
+def course_instructors(course: vyg.Course, sections: list = ()) -> list:
     """ Return the instructors of the course, as Instructor, in the order of its catalog. A text
-    that is not the email of a professor is shown as it is. A global of the templates """
+    that is not the email of a professor is shown as it is. A course without a repo has no catalog:
+    its instructors are the professors of the given sections that show it. A global of the
+    templates """
+    if not course.repo:
+        users = dict.fromkeys(user for section in sections for user in section.professors
+            if user.has_public_name())
+        return [Instructor(user.fullname or user.username,
+            user.id if user.has_professor_page() else None) for user in users][:MAX_INSTRUCTORS]
     authors = course_authors(course)
     professors = find_professors(author_emails(authors))
     return [professors.get(author.lower()) or Instructor(author) for author in authors]

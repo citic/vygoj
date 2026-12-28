@@ -72,22 +72,21 @@ class RosterController:
         form = SignatureForm(formdata=flask.request.args)
         if not form.validate():
             flask.abort(400)
-        repo_course = section.course
+        name = section.course_name
         return flask.render_template('signature_sheet.html', it={
             # Browsers suggest it as the name of the PDF file
-            'title': (gettext('Signatures of %(name)s', name=repo_course.name) if form.generic.data
+            'title': (gettext('Signatures of %(name)s', name=name) if form.generic.data
                 else gettext('Signatures of section %(number)s of %(name)s',
-                    number=section.padded_number(), name=repo_course.name)),
+                    number=section.padded_number(), name=name)),
             'user': flask.session.get('user'),
             # The version of the course of the section, None if it cannot be loaded
-            'course': CourseController.load_course(repo_course, section),
-            'course_name': repo_course.name,
+            'course': CourseController.section_course(section),
+            'course_name': name,
             'header': signature_header(section, form),
             'generic': form.generic.data,
             'rows': signature_rows(SectionRoster(section).rows, form),
             'breadcrumbs': [
-                { 'href': flask.url_for('get_index', _anchor='taught_courses'),
-                    'text': repo_course.name },
+                { 'href': flask.url_for('get_index', _anchor='taught_courses'), 'text': name },
                 { 'href': flask.url_for('get_section', section_id=section.id, _anchor='students'),
                     'text': section_code(section) }],
         }), 200, NO_STORE

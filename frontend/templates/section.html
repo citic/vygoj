@@ -9,8 +9,9 @@
     one than the version that its students see: the commit of the last pull when the section was
     offered or updated. It asks first (confirm.js), and comes back to the page (return_to) #}
 {%- macro section_update() %}
-{%- if it.section.commit != it.course.commit and not it.course.hidden %}
-                  <form class="update" method="post" action="{{ url_for('update_section', section_id=it.section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=it.section.padded_number(), name=it.course.name) }}">
+{%- set repo_course = it.section.course %}
+{%- if repo_course and it.section.commit != repo_course.commit and not repo_course.hidden %}
+                  <form class="update" method="post" action="{{ url_for('update_section', section_id=it.section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=it.section.padded_number(), name=it.course_name) }}">
                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <input type="hidden" name="return_to" value="section">
                     <button type="submit" class="button small outline action" title="{{ _('Show the last version of the course') }}"><span class="symbol material-symbols-outlined" aria-hidden="true">sync</span> {{ _('Update') }}</button>
@@ -57,8 +58,14 @@
 
 {#- The form of a new section, or of the one of the page, in its Settings tab #}
 {%- macro section_form() %}
-{%- if it.offered %}
-{{- offered_note(it.offered) }}
+{%- set offered = it.section and it.section.offer_id %}
+{%- if it.section and not it.section.configured %}
+        <ul class="message_log unconfigured_note">
+          <li data-category="info"><span class="icon" aria-hidden="true">info</span><p>{{ _('Check these settings and save them. Until then, your students cannot enroll by themselves.') }}</p></li>
+        </ul>
+{%- endif %}
+{%- if offered %}
+{{- offered_note(it.section) }}
 {%- elif it.form.locked %}
         <p class="locked_note">{{ _('The section has or had students, so its year, term, campus code, and number cannot change: they make its code, which names the folders of their solutions.') }}</p>
 {%- endif %}
@@ -70,10 +77,11 @@
             with zeros, estimates the end and archive dates from the start date and the weeks,
             skipping the ones without lessons (data-calendar), remembers the values of the form for
             the next new section (data-new fills a new one), but not of the ones of an offer, whose
-            dates it estimates at once (data-opened), and asks before Cancel leaves a changed form.
+            dates it estimates at once until they are saved (data-unconfigured), and asks before
+            Cancel leaves a changed form.
             The form of a section posts to its page with #settings, so the browser shows that tab
             again #}
-        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}' data-calendar='{{ it.calendar|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-{{ 'opened' if it.offered else 'new' }}{% endif %}>
+        <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}' data-calendar='{{ it.calendar|tojson }}'{% if not it.form.is_submitted() and not (it.section and it.section.configured) %} data-{{ 'unconfigured' if it.section else 'new' }}{% endif %}>
           {{ it.form.hidden_tag() }}
           <p class="required_note">{{ _('Fields marked with * are required.') }}</p>
           <fieldset class="period">
@@ -100,8 +108,11 @@
 {{- section_units() }}
             {{ macros.form_field(it.form.campus, _('Optional.')) }}
             {{ macros.form_field(it.form.campus_code, _('Optional. From 00 to 99, e.g. 11 for Sede Rodrigo Facio. With the year, term, and number, it makes the code of the section, which names the folders of the solutions of its students.')) }}
-            {{ macros.form_field(it.form.number, _('From 001 to 999.') if it.section or it.offered else _('From 001 to 999. Write several numbers separated by spaces to offer several sections at once, e.g. 003 005 006.')) }}
+            {{ macros.form_field(it.form.number, _('From 001 to 999.') if it.section else _('From 001 to 999. Write several numbers separated by spaces to offer several sections at once, e.g. 003 005 006.')) }}
             {{ macros.form_field(it.form.modality) }}
+{%- if it.form.course_id %}
+            {{ macros.form_field(it.form.course_id, _('The one with the contents and exercises that the students see, of your professor repositories with this course. Without one, the section only has the assessments that you grade by other means.') if offered else _('The one with the contents and exercises that the students see, of your professor repositories with this course.')) }}
+{%- endif %}
           </fieldset>
           {#- At least one method of enrollment is required (data-required) #}
           <fieldset class="enrollment" data-required>
@@ -212,11 +223,12 @@
 {%- if it.section %}
       {#- The page of a section for its professor: the progress of its students in its exercises,
           in its concepts (only in a course with concepts), and in the tasks of the other
-          components of its assessment scheme (only when it has some), the students themselves, whom
+          components of its assessment scheme (only when it has some), without the first two in a
+          section without a repo, the students themselves, whom
           the professor adds and withdraws (Students, section_students.html), the form of the
           section (Settings), and the form of its assessment schemes (Assessment,
-          section_assessment.html), each one in a tab. The server selects Exercises, or the tab
-          of a form after it was sent, and section-page.js the one of the URL, e.g.
+          section_assessment.html), each one in a tab. The server selects the first tab, or the
+          settings that the professor has not saved yet, or the tab of a form after it was sent, and section-page.js the one of the URL, e.g.
           /section/5#settings from the Edit icon of the home page, #assessment, or #concepts and
           #others from the page of a student #}
       <main class="section_page">
@@ -227,10 +239,10 @@
             and the data of the section take its place #}
 {%- if it.header_course %}
 {%- set students = it.progress.students if it.progress else 0 %}
-{%- set choice = headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, professor_view=true, whole_courses=it.whole_courses) %}
+{%- set choice = headers.section_choice(it.course_name, it.sections, it.section_labels, it.section, professor_view=true, whole_courses=it.whole_courses) %}
 {%- call headers.course_header(it.header_course, it.average, ngettext('Average of %(num)d student', 'Average of %(num)d students', students), _('Average of the grades of the students of the section, without the ones who have attempted nothing'), choice, it.section) %}
 {%- call headers.course_view(_('Professor view'), it.section.commit, it.section, it.section_code, section_update()) %}
-{{- headers.view_button(url_for('get_course', name=it.course.name, section=it.section.id), _('Switch to the student view'), 'person') }}
+{{- headers.view_button(url_for('get_course', name=it.course_name, section=it.section.id), _('Switch to the student view'), 'person') }}
 {%- endcall %}
 {%- endcall %}
 {%- else %}
@@ -240,27 +252,31 @@
 {{- headers.archive_notice(it.section, professor_view=true) }}
         <tab-control class="section_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Parts of the section') }}">
+{%- if it.section.course %}
             <button type="button" id="exercises_tab" role="tab" aria-controls="exercises" aria-selected="{{ 'true' if it.selected_tab == 'exercises' else 'false' }}">{{ _('Exercises') }}</button>
+{%- endif %}
 {%- if it.progress and it.progress.concepts %}
             <button type="button" id="concepts_tab" role="tab" aria-controls="concepts" aria-selected="false">{{ _('Concepts') }}</button>
 {%- endif %}
 {%- if it.progress and it.progress.others %}
-            <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="false">{{ _('Others') }}</button>
+            <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="{{ 'true' if it.selected_tab == 'others' else 'false' }}">{{ _('Others') }}</button>
 {%- endif %}
             <button type="button" id="students_tab" role="tab" aria-controls="students" aria-selected="{{ 'true' if it.selected_tab == 'students' else 'false' }}">{{ _('Students') }}</button>
             <button type="button" id="settings_tab" role="tab" aria-controls="settings" aria-selected="{{ 'true' if it.selected_tab == 'settings' else 'false' }}">{{ _('Settings') }}</button>
             <button type="button" id="assessment_tab" role="tab" aria-controls="assessment" aria-selected="{{ 'true' if it.selected_tab == 'assessment' else 'false' }}">{{ _('Assessment') }}</button>
           </div>
+{%- if it.section.course %}
           <section id="exercises" class="student_progress" role="tabpanel" aria-labelledby="exercises_tab"{% if it.selected_tab != 'exercises' %} hidden{% endif %}>
 {{- progress_panel('exercises', _('Progress of the students in the exercises of the course'), _('Filter, e.g. student:ana or exercise:2.3'), _('The course has no graded exercises yet: problems with test cases or pages with questions.')) }}
           </section>
+{%- endif %}
 {%- if it.progress and it.progress.concepts %}
           <section id="concepts" class="student_progress" role="tabpanel" aria-labelledby="concepts_tab" hidden>
 {{- progress_panel('concepts', _('Achievement of the students in the concepts of the course'), _('Filter, e.g. student:ana or concept:loop')) }}
           </section>
 {%- endif %}
 {%- if it.progress and it.progress.others %}
-          <section id="others" class="student_progress" role="tabpanel" aria-labelledby="others_tab" hidden>
+          <section id="others" class="student_progress" role="tabpanel" aria-labelledby="others_tab"{% if it.selected_tab != 'others' %} hidden{% endif %}>
 {{- progress_panel('others', _('Scores of the students in the assessment tasks of the section'), _('Filter, e.g. student:ana or task:3.2')) }}
           </section>
 {%- endif %}
@@ -280,7 +296,7 @@
       <main class="section_form">
         <h2>{{ it.title }}</h2>
         {#- The version that the students of the new section will see: the last pull #}
-        <p class="version">{{ _('Version of the course') }}: <code title="{{ it.course.commit }}">{{ it.course.commit[:7] }}</code>{% if it.offered %} · <a href="{{ url_for('choose_section_course', section_id=it.offered.id) }}">{{ _('Choose another course') }}</a>{% endif %}</p>
+        <p class="version">{{ _('Version of the course') }}: <code title="{{ it.commit }}">{{ it.commit[:7] }}</code></p>
 {{- section_form() }}
       </main>
 {%- endif %}

@@ -79,27 +79,33 @@
           </dl>
         </header>
 {%- set student_url = it.review.page_url() %}
+        {#- A section without a repo has no exercises nor concepts #}
+{%- set has_repo = it.review.section.course is not none %}
         <tab-control class="student_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Data of the student') }}">
+{%- if has_repo %}
             <button type="button" id="exercises_tab" role="tab" aria-controls="exercises" aria-selected="true">{{ _('Exercises') }}</button>
             <button type="button" id="concepts_tab" role="tab" aria-controls="concepts" aria-selected="false">{{ _('Concepts') }}</button>
-{%- if it.tasks %}
-            <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="false">{{ _('Others') }}</button>
 {%- endif %}
-            <button type="button" id="profile_tab" role="tab" aria-controls="profile" aria-selected="false">{{ _('Profile') }}</button>
+{%- if it.tasks %}
+            <button type="button" id="others_tab" role="tab" aria-controls="others" aria-selected="{{ 'false' if has_repo else 'true' }}">{{ _('Others') }}</button>
+{%- endif %}
+            <button type="button" id="profile_tab" role="tab" aria-controls="profile" aria-selected="{{ 'false' if has_repo or it.tasks else 'true' }}">{{ _('Profile') }}</button>
           </div>
+{%- if has_repo %}
           <section class="student_exercises" id="exercises" role="tabpanel" aria-labelledby="exercises_tab">
 {{- contents_macros.contents() }}
           </section>
           <section class="student_concepts" id="concepts" role="tabpanel" aria-labelledby="concepts_tab" hidden>
 {{- concepts(student_url) }}
           </section>
+{%- endif %}
 {%- if it.tasks %}
-          <section class="student_tasks" id="others" role="tabpanel" aria-labelledby="others_tab" data-csrf-token="{{ csrf_token() }}" hidden>
+          <section class="student_tasks" id="others" role="tabpanel" aria-labelledby="others_tab" data-csrf-token="{{ csrf_token() }}"{% if has_repo %} hidden{% endif %}>
 {{- task_macros.task_components(it.tasks, 3, student_url ~ '/task') }}
           </section>
 {%- endif %}
-          <section class="student_profile" id="profile" role="tabpanel" aria-labelledby="profile_tab" hidden>
+          <section class="student_profile" id="profile" role="tabpanel" aria-labelledby="profile_tab"{% if has_repo or it.tasks %} hidden{% endif %}>
 {{- profile() }}
           </section>
         </tab-control>
@@ -107,8 +113,12 @@
 {%- endblock %}
 {%- block scripts %}
   {{ super() }}
+{%- if it.review.section.course %}
     <script src="/js/section/student-exercises.js" type="module" async></script>
     <script src="/js/section/student-concepts.js" type="module" async></script>
+{%- else %}
+    <script src="/js/section/student-tabs.js" type="module" async></script>
+{%- endif %}
 {%- if it.tasks %}
     <script src="/js/section/task-grades.js" type="module" async></script>
 {%- endif %}

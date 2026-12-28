@@ -62,7 +62,7 @@ def log_student(section: CourseSection, action: str, **data):
     withdrew them, or their login enrolled them, with the id of their user or of their invitation,
     never the email of the latter nor their student code """
     log_event('section_student', { 'section_id': section.id, 'action': action, **data },
-        course=section.course.name, section_code=section_code(section))
+        course=section.course_name, section_code=section_code(section))
 
 def accept_invitations(user: User, sso_email: str = None) -> None:
     """ Enroll the user who has just logged in in the sections where they are invited, by the email
@@ -86,4 +86,4 @@ def accept_invitations(user: User, sso_email: str = None) -> None:
         elif Enrollment.add(section, user.id, **listed):
             log_student(section, 'enroll', student_user_id=user.id, invitation_id=invitation_id)
             flask.flash(gettext('Your professor enrolled you in %(name)s, section %(number)s.',
-                name=section.course.name, number=section.padded_number()), 'success')
+                name=section.course_name, number=section.padded_number()), 'success')

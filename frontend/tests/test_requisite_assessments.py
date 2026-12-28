@@ -174,10 +174,10 @@ def test_assessments_in_several_sections(client, second_page, first_section, stu
     repeated = support.add_section(app, year=2025, term='II', number=7)
     with app.app_context():
         section = db.session.get(CourseSection, repeated)
-        owner = { 'course_id': section.course_id, 'owner_section_id': repeated }
         scale = scale_of(CONTINUOUS, [('Insufficient', 0), ('Sufficient', 67.5)])
-        scale.course_id, scale.owner_section_id = owner.values()
-        section.assessment_scheme.concepts_component().rubric = Rubric(description='', **owner,
+        scale.owner_section_id = repeated
+        section.assessment_scheme.concepts_component().rubric = Rubric(description='',
+            owner_section_id=repeated,
             criteria=[RubricCriterion(position=position, name=name, weight=50, description='',
                 scale=scale) for position, name in enumerate(('Theory', 'Practice <i>'))])
         db.session.commit()

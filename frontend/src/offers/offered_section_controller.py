@@ -9,6 +9,9 @@ from flask_babel import gettext, ngettext
 from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.section_assistant import SectionAssistant
+from courses.section_controller import SectionController
+from courses.section_roster import is_used
+from courses.section_work import delete_section
 from db import commit_unique, db
 from degrees.curriculum import chosen_emphasis
 from degrees.plan_course import delete_unused_courses
@@ -49,7 +52,7 @@ class OfferedSectionController:
         """ Return the section of the given id, which the user may change, and the offer of the
         given id, or stop the request with 404 if the offer does not show it to the user """
         find_for_change(OfferedSection, section_id)
-        # A professor may be opening or deleting it, so read it again after them
+        # A professor may be configuring it, so read it again after them
         CourseSection.lock(section_id)
         db.session.expire_all()
         section, offer = OfferedSection.find(section_id), PlanOffer.find(offer_id)
@@ -71,8 +74,8 @@ class OfferedSectionController:
     def save(section: CourseSection, offer: PlanOffer):
         """ Store the data of the form in the section, new or not, and answer the courses of the
         offer that shows it, or the errors of the form. If the form removes professors of a section
-        that one of them opened, ask first (remove=1): it goes on with its course and students,
-        and they lose their access to it """
+        that one of them configured, ask first (remove=1): it goes on with its settings and
+        students, and they lose their access to it """
         form = OfferedSectionForm()
         if form.validate_on_submit():
             form.check(section)
@@ -88,7 +91,7 @@ class OfferedSectionController:
         section.room, section.lesson_times = form.room.data, form.lesson_times
         section.professor_ids = form.professor_ids.data
         db.session.add(section)
-        if section.course_id is not None:
+        if not is_new:
             SectionAssistant.refresh(section)
         if not commit_unique():
             # The units are locked, but not the users nor the sections that their professors change
@@ -104,12 +107,12 @@ class OfferedSectionController:
     @staticmethod
     def removal_question(section: CourseSection, removed: list, has_others: bool) -> str:
         """ Return the question that the unit accepts to remove the given professors (User) from
-        the section, which one of them opened, whether or not it has others then """
+        the section, which one of them configured, whether or not it has others then """
         names = ', '.join(user.fullname or user.username for user in removed)
-        question = ngettext('This section is already offered with the course %(course)s.'
-            ' %(names)s will not see it nor its students anymore.', 'This section is already'
-            ' offered with the course %(course)s. %(names)s will not see it nor its students'
-            ' anymore.', len(removed), course=section.course.name, names=names)
+        question = ngettext('Section %(number)s of %(course)s is already configured. %(names)s will'
+            ' not see it nor its students anymore.', 'Section %(number)s of %(course)s is already'
+            ' configured. %(names)s will not see it nor its students anymore.', len(removed),
+            number=section.padded_number(), course=section.offered_course.code, names=names)
         rest = (gettext('The students, their grades, and the settings of the section stay for its'
             ' other professors. Continue?') if has_others else gettext('The students, their grades,'
             ' and the settings of the section stay, but nobody attends them until you choose'
@@ -119,18 +122,20 @@ class OfferedSectionController:
     @staticmethod
     def delete_section(offer_id: int, section_id: int):
         """ Delete the section of the given id, and answer the courses of the offer of the given id,
-        which shows it. A course that left every plan goes with its last section. The section that a
-        professor opened only leaves the offer: it stays with its professors and students """
+        which shows it, unless it has or had students (is_used()). A course that left every plan
+        goes with its last section """
         section, offer = OfferedSectionController.find(offer_id, section_id)
+        if is_used(section):
+            return refuse({ 'section': gettext('Section %(number)s of %(name)s has or had students,'
+                ' so it stays in the offer. Who manages the unit may archive it in the page of its'
+                ' sections.', number=section.padded_number(), name=section.offered_course.code) })
+        repo_course, commit = section.course, section.commit
         institution_id = section.offered_course.institution_id
         values = { 'offer_id': section.offer_id, 'course_code': section.offered_course.code,
             **OfferedSection.values(section) }
-        if section.course_id is None:
-            db.session.delete(section)
-        else:
-            values['detached_section_id'] = section.id
-            section.leave_offer(section.course.repo.user_id)
+        delete_section(section)
         delete_unused_courses(institution_id)
         db.session.commit()
+        SectionController.release(repo_course, commit)
         log_event('offered_section', { 'action': 'delete', 'section_id': section_id, **values })
         return OfferedSectionController.answer(offer)

@@ -108,7 +108,7 @@ def find_version(material: vyg.Material, section: CourseSection, load) -> vyg.Ma
     """ Return the material of the same name and class in the version of the course that the section
     shows, loaded by load(), or None if it has none, or only a draft, which its students must not
     find out. Raise GitError if git fails """
-    course = CourseController.load_course(section.course, section)
+    course = CourseController.section_course(section)
     found = course.find_symbol(material.name) if course else None
     if not found or not isinstance(found, type(material)):
         return None

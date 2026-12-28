@@ -35,7 +35,6 @@ from courses.section_student import SectionStudentController
 from courses.student_review import ReviewController
 from courses.student_sections import SectionChoiceController
 from limits import Limits
-from offers.assigned_section_controller import AssignedSectionController
 from pages.page_controller import PageController
 from pages.page_info import PageInfoController
 from reports import ReportController
@@ -341,18 +340,6 @@ def offer_course(name):
     """ The professor of a prepared course offers it in a new section """
     require_login()
     return SectionController.create(name)
-
-@app.route('/section/<int:section_id>/offer')
-def choose_section_course(section_id):
-    """ A professor chooses the course for a section that an academic unit assigned to them """
-    require_login()
-    return AssignedSectionController.choose(section_id)
-
-@app.route('/section/<int:section_id>/offer/<name>', methods=['GET', 'POST'])
-def offer_assigned_section(section_id, name):
-    """ A professor offers a prepared course in a section that a unit assigned to them """
-    require_login()
-    return AssignedSectionController.offer(section_id, name)
 
 @app.route('/section/<int:section_id>', methods=['GET', 'POST'])
 def get_section(section_id):

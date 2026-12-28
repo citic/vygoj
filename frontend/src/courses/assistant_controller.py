@@ -21,7 +21,7 @@ def find_user(name: str) -> User | None:
 def log_assistant(section: CourseSection, action: str, user_id: int):
     """ Log that the professor added or removed (action) the user as an assistant """
     log_event('section_assistant', { 'section_id': section.id, 'action': action,
-        'assistant_user_id': user_id }, course=section.course.name,
+        'assistant_user_id': user_id }, course=section.course_name,
         section_code=section_code(section))
 
 class AssistantController:

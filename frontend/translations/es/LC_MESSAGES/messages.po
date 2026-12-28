@@ -420,10 +420,10 @@ msgstr[0] "Cambiará %(num)d grupo que ya tiene."
 msgstr[1] "Cambiarán %(num)d grupos que ya tiene."
 
 #, python-format
-msgid "%(num)d section to offer"
-msgid_plural "%(num)d sections to offer"
-msgstr[0] "%(num)d grupo por ofrecer"
-msgstr[1] "%(num)d grupos por ofrecer"
+msgid "%(num)d section to configure"
+msgid_plural "%(num)d sections to configure"
+msgstr[0] "%(num)d grupo por configurar"
+msgstr[1] "%(num)d grupos por configurar"
 
 #, python-format
 msgid "%(num)d section updated."
@@ -544,14 +544,6 @@ msgstr[0] "%(unit)s y la unidad dentro de ella eliminadas."
 msgstr[1] "%(unit)s y las %(num)d unidades dentro de ella eliminadas."
 
 #, python-format
-msgid ""
-"%(unit)s assigned you these sections. Offer each one with one of your "
-"prepared courses, so your students can enroll in it."
-msgstr ""
-"%(unit)s le asignó estos grupos. Ofrezca cada uno con uno de sus cursos "
-"preparados, para que sus estudiantes puedan matricularse."
-
-#, python-format
 msgid "%(unit)s deleted."
 msgstr "%(unit)s se eliminó."
 
@@ -563,6 +555,14 @@ msgstr ""
 "%(unit)s oferta este grupo de %(course)s, por lo que solo ella cambia el "
 "año, el ciclo, la institución, las unidades, la sede, el número y el "
 "horario del grupo."
+
+#, python-format
+msgid ""
+"%(unit)s offers this section, so only who manages the unit deletes it. "
+"You may archive it."
+msgstr ""
+"%(unit)s ofrece este grupo, por lo que solo quien administra la unidad lo"
+" elimina. Usted puede archivarlo."
 
 #, python-format
 msgid "%(unit)s saved."
@@ -606,6 +606,9 @@ msgstr ""
 
 msgid "(No institution)"
 msgstr "(Sin institución)"
+
+msgid "(No repository)"
+msgstr "(Sin repositorio)"
 
 msgid "(hidden test case)"
 msgstr "(caso de prueba oculto)"
@@ -932,6 +935,9 @@ msgstr "Agregar"
 msgid "Add SSO provider"
 msgstr "Agregar proveedor de SSO"
 
+msgid "Add a component"
+msgstr "Agregar un rubro"
+
 msgid "Add a component below"
 msgstr "Agregar un rubro debajo"
 
@@ -1230,6 +1236,10 @@ msgstr "Archivar"
 msgid "Archive date"
 msgstr "Fecha de archivado"
 
+#, python-format
+msgid "Archive section %(number)s of %(name)s"
+msgstr "Archivar el grupo %(number)s de %(name)s"
+
 msgid "Archived on"
 msgstr "Se archiva el"
 
@@ -1251,6 +1261,9 @@ msgstr "Esquema de evaluación"
 
 msgid "Assessment schemes"
 msgstr "Esquemas de evaluación"
+
+msgid "Assessments"
+msgstr "Evaluaciones"
 
 msgid "Assessments in other courses"
 msgstr "Evaluaciones en otros cursos"
@@ -1436,6 +1449,13 @@ msgstr[1] ""
 "las evaluaciones anteriores cuentan hasta que escriba otros, y se "
 "muestran en gris."
 
+msgid ""
+"Check these settings and save them. Until then, your students cannot "
+"enroll by themselves."
+msgstr ""
+"Revise esta configuración y guárdela. Hasta entonces, sus estudiantes no "
+"pueden matricularse por sí mismos."
+
 #, python-format
 msgid ""
 "Checked when the frontend started, on %(time)s. The reports remain until "
@@ -1486,9 +1506,6 @@ msgstr "Elija una respuesta para cada ítem."
 msgid "Choose an option of each question."
 msgstr "Elija una opción de cada pregunta."
 
-msgid "Choose another course"
-msgstr "Escoger otro curso"
-
 msgid "Choose at least one method of enrollment."
 msgstr "Elija al menos un método de inscripción."
 
@@ -1498,13 +1515,6 @@ msgstr "Escoja a lo sumo %(max)d unidades académicas."
 
 msgid "Choose none if the course is common to all of them"
 msgstr "No marque ninguno si el curso es común a todos"
-
-msgid ""
-"Choose the course that the students of the section will see. You can "
-"change its dates and enrollment in the next page."
-msgstr ""
-"Escoja el curso que verán los estudiantes del grupo. En la página "
-"siguiente puede cambiar sus fechas y su matrícula."
 
 msgid "Choose the photo again: it was not saved, because the form has errors"
 msgstr "Elija la foto de nuevo: no se guardó porque el formulario tiene errores"
@@ -1909,11 +1919,11 @@ msgstr "Eliminar la oferta %(offer)s del plan %(plan)s"
 
 #, python-format
 msgid ""
-"Delete offer %(offer)s of plan %(plan)s with its sections? The ones that "
-"their professors already offered stay with them."
+"Delete offer %(offer)s of plan %(plan)s with its sections, also the ones "
+"that their professors already configured?"
 msgstr ""
-"¿Eliminar la oferta %(offer)s del plan %(plan)s con sus grupos? Los que "
-"sus docentes ya ofrecieron se quedan con ellos."
+"¿Eliminar la oferta %(offer)s del plan %(plan)s con sus grupos, también "
+"los que sus docentes ya configuraron?"
 
 msgid "Delete or archive"
 msgstr "Eliminar o archivar"
@@ -1945,16 +1955,16 @@ msgid "Delete section %(number)s of %(name)s"
 msgstr "Eliminar el grupo %(number)s de %(name)s"
 
 #, python-format
-msgid ""
-"Delete section %(number)s of %(name)s from the offer? Its professor "
-"already offered it, and keeps it with its students."
-msgstr ""
-"¿Eliminar de la oferta el grupo %(number)s de %(name)s? Su docente ya lo "
-"ofreció, y lo conserva con sus estudiantes."
-
-#, python-format
 msgid "Delete section %(number)s of %(name)s?"
 msgstr "¿Eliminar el grupo %(number)s de %(name)s?"
+
+#, python-format
+msgid ""
+"Delete section %(number)s of %(name)s? Its professors already configured "
+"it, and will lose its settings."
+msgstr ""
+"¿Eliminar el grupo %(number)s de %(name)s? Sus docentes ya lo "
+"configuraron, y perderán su configuración."
 
 #, python-format
 msgid "Delete the emphasis %(emphasis)s and the course that is only in it?"
@@ -2853,10 +2863,6 @@ msgstr "Tiene ofertas de cursos"
 msgid "It has professors"
 msgstr "Tiene docentes"
 
-#, python-format
-msgid "It is already offered with the course %(name)s"
-msgstr "Ya se ofrece con el curso %(name)s"
-
 msgid "It is their base unit"
 msgstr "Es su unidad base"
 
@@ -3310,6 +3316,9 @@ msgstr ""
 msgid "No reports"
 msgstr "Sin reportes"
 
+msgid "No repository"
+msgstr "Sin repositorio"
+
 msgid "No run is in progress."
 msgstr "No hay ejecuciones en curso."
 
@@ -3467,12 +3476,16 @@ msgid "Offer %(name)s in new sections"
 msgstr "Ofrecer %(name)s en grupos nuevos"
 
 #, python-format
-msgid "Offer %(name)s in section %(number)s"
-msgstr "Ofrecer %(name)s en el grupo %(number)s"
-
-#, python-format
 msgid "Offer %(offer)s of plan %(plan)s deleted."
 msgstr "Oferta %(offer)s del plan %(plan)s eliminada."
+
+#, python-format
+msgid ""
+"Offer %(offer)s of plan %(plan)s goes on published, because these "
+"sections have or had students: %(sections)s."
+msgstr ""
+"La oferta %(offer)s del plan %(plan)s sigue publicada, porque estos "
+"grupos tienen o tuvieron estudiantes: %(sections)s."
 
 #, python-format
 msgid "Offer %(offer)s of plan %(plan)s is in preparation again."
@@ -3483,12 +3496,12 @@ msgid "Offer %(offer)s of plan %(plan)s published."
 msgstr "Oferta %(offer)s del plan %(plan)s publicada."
 
 #, python-format
-msgid "Offer section %(number)s of %(name)s"
-msgstr "Ofrecer el grupo %(number)s de %(name)s"
-
-#, python-format
-msgid "Offer the course %(name)s"
-msgstr "Ofrecer el curso %(name)s"
+msgid ""
+"Offer %(offer)s of plan %(plan)s was not deleted, because these sections "
+"have or had students: %(sections)s."
+msgstr ""
+"La oferta %(offer)s del plan %(plan)s no se eliminó, porque estos grupos "
+"tienen o tuvieron estudiantes: %(sections)s."
 
 msgid "On leave"
 msgstr "Con permiso"
@@ -3694,26 +3707,14 @@ msgstr ""
 "ejemplo una escuela o sus carreras. Escriba el nombre o las siglas de "
 "cada una, y escójala. El logotipo de la primera representa al grupo."
 
-msgid ""
-"Optional. With a name, the other sections of your courses may use the "
-"rubric."
-msgstr ""
-"Opcional. Con un nombre, los otros grupos de sus cursos pueden usar la "
-"rúbrica."
+msgid "Optional. With a name, your other sections may use the rubric."
+msgstr "Opcional. Con un nombre, sus otros grupos pueden usar la rúbrica."
 
-msgid ""
-"Optional. With a name, the other sections of your courses may use the "
-"scale."
-msgstr ""
-"Opcional. Con un nombre, los otros grupos de sus cursos pueden usar la "
-"escala."
+msgid "Optional. With a name, your other sections may use the scale."
+msgstr "Opcional. Con un nombre, sus otros grupos pueden usar la escala."
 
-msgid ""
-"Optional. With a name, the other sections of your courses may use the "
-"scheme."
-msgstr ""
-"Opcional. Con un nombre, los otros grupos de sus cursos pueden usar el "
-"esquema."
+msgid "Optional. With a name, your other sections may use the scheme."
+msgstr "Opcional. Con un nombre, sus otros grupos pueden usar el esquema."
 
 msgid "Options"
 msgstr "Opciones"
@@ -4169,6 +4170,13 @@ msgstr "Repositorios"
 msgid "Repository"
 msgstr "Repositorio"
 
+#, python-format
+msgid "Repository of section %(number)s"
+msgstr "Repositorio del grupo %(number)s"
+
+msgid "Repository of the section"
+msgstr "Repositorio del grupo"
+
 msgid "Required test case of mine: click to write it"
 msgstr "Caso de prueba mío requerido: clic para escribirlo"
 
@@ -4408,6 +4416,20 @@ msgid "Section %(number)s (%(period)s)"
 msgstr "Grupo %(number)s (%(period)s)"
 
 #, python-format
+msgid ""
+"Section %(number)s of %(course)s is already configured. %(names)s will "
+"not see it nor its students anymore."
+msgid_plural ""
+"Section %(number)s of %(course)s is already configured. %(names)s will "
+"not see it nor its students anymore."
+msgstr[0] ""
+"El grupo %(number)s de %(course)s ya está configurado. %(names)s ya no lo"
+" verá, ni a sus estudiantes."
+msgstr[1] ""
+"El grupo %(number)s de %(course)s ya está configurado. %(names)s ya no lo"
+" verán, ni a sus estudiantes."
+
+#, python-format
 msgid "Section %(number)s of %(name)s"
 msgstr "Grupo %(number)s de %(name)s"
 
@@ -4430,6 +4452,15 @@ msgid "Section %(number)s of %(name)s deleted."
 msgstr "Grupo %(number)s de %(name)s eliminado."
 
 #, python-format
+msgid ""
+"Section %(number)s of %(name)s has or had students, so it stays in the "
+"offer. Who manages the unit may archive it in the page of its sections."
+msgstr ""
+"El grupo %(number)s de %(name)s tiene o tuvo estudiantes, por lo que "
+"permanece en la oferta. Quien administra la unidad puede archivarlo en la"
+" página de sus grupos."
+
+#, python-format
 msgid "Section %(number)s of %(name)s saved."
 msgstr "Grupo %(number)s de %(name)s guardado."
 
@@ -4440,10 +4471,6 @@ msgstr "Grupo %(number)s de %(name)s actualizado."
 #, python-format
 msgid "Section %(number)s of %(name)s was already archived."
 msgstr "El grupo %(number)s de %(name)s ya estaba archivado."
-
-#, python-format
-msgid "Section %(number)s of %(name)s was already offered."
-msgstr "El grupo %(number)s de %(name)s ya se ofreció."
 
 #, python-format
 msgid ""
@@ -5356,6 +5383,14 @@ msgstr ""
 "se restablezca."
 
 msgid ""
+"The contents of both repositories could not be compared, so the students "
+"may lose from their grade what the new one does not have."
+msgstr ""
+"No se pudieron comparar los contenidos de ambos repositorios, por lo que "
+"los estudiantes podrían perder de su calificación lo que el nuevo no "
+"tenga."
+
+msgid ""
 "The contents that close after this one shift the same days, and open "
 "those days later or earlier too. The ones that closed stay."
 msgstr ""
@@ -5888,6 +5923,22 @@ msgid_plural "The offer will have %(num)d new sections."
 msgstr[0] "La oferta tendrá %(num)d grupo nuevo."
 msgstr[1] "La oferta tendrá %(num)d grupos nuevos."
 
+msgid ""
+"The one with the contents and exercises that the students see, of your "
+"professor repositories with this course."
+msgstr ""
+"El que tiene los contenidos y ejercicios que ven los estudiantes, de sus "
+"repositorios de docente con este curso."
+
+msgid ""
+"The one with the contents and exercises that the students see, of your "
+"professor repositories with this course. Without one, the section only "
+"has the assessments that you grade by other means."
+msgstr ""
+"El que tiene los contenidos y ejercicios que ven los estudiantes, de sus "
+"repositorios de docente con este curso. Sin uno, el grupo solo tiene las "
+"evaluaciones que usted califica por otros medios."
+
 #, python-format
 msgid ""
 "The origin must be the SSH URL of a repo in %(hosts)s, e.g. "
@@ -6207,6 +6258,9 @@ msgstr ""
 msgid "The repository does not have the course anymore"
 msgstr "El repositorio ya no tiene el curso"
 
+msgid "The repository does not have this course anymore. Choose another one."
+msgstr "El repositorio ya no tiene este curso. Escoja otro."
+
 #, python-format
 msgid ""
 "The repository must be the SSH URL of a repo in %(hosts)s, e.g. "
@@ -6354,6 +6408,10 @@ msgstr ""
 msgid "The section is archived."
 msgstr "El grupo está archivado."
 
+#, python-format
+msgid "The section leaves the offer of %(unit)s too."
+msgstr "El grupo también sale de la oferta de %(unit)s."
+
 msgid "The section shows an earlier version of the course."
 msgstr "El grupo muestra una versión anterior del curso."
 
@@ -6366,14 +6424,6 @@ msgstr ""
 
 msgid "The section shows the last version of the course"
 msgstr "El grupo muestra la última versión del curso"
-
-#, python-format
-msgid ""
-"The section stays in the offer of %(unit)s without a course, so its "
-"professors can offer it again."
-msgstr ""
-"El grupo permanece en la oferta de %(unit)s sin un curso, para que sus "
-"docentes puedan ofrecerlo de nuevo."
 
 msgid ""
 "The sections could not be imported, because something changed meanwhile. "
@@ -6688,6 +6738,28 @@ msgstr ""
 "grupo, también las del contenido que está dentro de cada uno y no define "
 "las suyas:"
 
+#, python-format
+msgid ""
+"These sections were not copied, because a professor already offers others"
+" with their numbers in the term: %(sections)s."
+msgstr ""
+"Estos grupos no se copiaron, porque un docente ya ofrece otros con sus "
+"números en el ciclo: %(sections)s."
+
+#, python-format
+msgid ""
+"This assessment scheme, which no other section uses, will be deleted too:"
+" %(names)s."
+msgid_plural ""
+"These assessment schemes, which no other section uses, will be deleted "
+"too: %(names)s."
+msgstr[0] ""
+"Este esquema de evaluación, que ningún otro grupo usa, también se "
+"eliminará: %(names)s."
+msgstr[1] ""
+"Estos esquemas de evaluación, que ningún otro grupo usa, también se "
+"eliminarán: %(names)s."
+
 msgid "This attempt was already answered: reload the page."
 msgstr "Este intento ya se respondió: recargue la página."
 
@@ -6789,22 +6861,25 @@ msgstr "Esta pregunta no está en la página."
 msgid "This question takes no more answers."
 msgstr "Esta pregunta no admite más respuestas."
 
+#, python-format
+msgid ""
+"This repository names the course %(name)s, and the section has or had "
+"students, whose work is stored with the name %(old)s. Choose a repository"
+" that uses that name."
+msgstr ""
+"Este repositorio llama al curso %(name)s, y el grupo tiene o tuvo "
+"estudiantes, cuyo trabajo se guarda con el nombre %(old)s. Escoja un "
+"repositorio que use ese nombre."
+
 msgid "This résumé is empty."
 msgstr "Este currículo está vacío."
 
-#, python-format
 msgid ""
-"This section is already offered with the course %(course)s. %(names)s "
-"will not see it nor its students anymore."
-msgid_plural ""
-"This section is already offered with the course %(course)s. %(names)s "
-"will not see it nor its students anymore."
-msgstr[0] ""
-"Este grupo ya se ofrece con el curso %(course)s. %(names)s ya no lo verá,"
-" ni a sus estudiantes."
-msgstr[1] ""
-"Este grupo ya se ofrece con el curso %(course)s. %(names)s ya no lo "
-"verán, ni a sus estudiantes."
+"This section has no contents in VygOJ, and its professor has not added "
+"assessments yet."
+msgstr ""
+"Este grupo no tiene contenidos en VygOJ, y su docente aún no ha agregado "
+"evaluaciones."
 
 msgid "This session was ended from another one. Log in again."
 msgstr "Esta sesión se cerró desde otra. Ingrese de nuevo."
@@ -7176,6 +7251,22 @@ msgstr ""
 " evaluativas y, si solo cuentan las mejores de cada estudiante, cuántas, "
 "o desglose uno con otro esquema. Los cambios se aplican de inmediato a "
 "todas las calificaciones del grupo."
+
+msgid ""
+"Weight of each component in the grade of the students, as percentages. "
+"The section has no repository, so it has no exercises nor concepts: add "
+"the components that you grade, such as quizzes or projects, with the "
+"number of their assessment tasks and, if only the best ones of each "
+"student count, how many, or break one down with another scheme. Changes "
+"apply at once to every grade of the section."
+msgstr ""
+"Peso de cada rubro en la calificación de los estudiantes, en porcentajes."
+" El grupo no tiene repositorio, por lo que no tiene ejercicios ni "
+"conceptos: agregue los rubros que usted califica, como quices o "
+"proyectos, con el número de sus actividades evaluativas y, si solo "
+"cuentan las mejores de cada estudiante, cuántas, o desglose uno con otro "
+"esquema. Los cambios se aplican de inmediato a todas las calificaciones "
+"del grupo."
 
 msgid "Weight of the concept in the grade"
 msgstr "Peso del concepto en la calificación"
@@ -7564,13 +7655,6 @@ msgstr ""
 "Entró a otro grupo de este curso en otra pestaña. Recargue la página para"
 " continuar en ese grupo."
 
-msgid ""
-"You have no prepared courses yet. Clone a professor repository with the "
-"course in the home page, and then offer it in this section."
-msgstr ""
-"Aún no tiene cursos preparados. Clone un repositorio de docente con el "
-"curso en la página principal, y luego ofrézcalo en este grupo."
-
 #, python-format
 msgid ""
 "You head %(units)s: you may add units inside, change the ones that are "
@@ -7755,6 +7839,22 @@ msgstr ""
 "Cuando esté lleno, sus ejecuciones se seguirán juzgando, pero su código y"
 " sus casos de prueba ya no se guardarán. Descárguelo o envíelo desde la "
 "sección Repositorios de la página de inicio."
+
+msgid ""
+"Your students have grades in these contents, which the new repository "
+"does not have. They will not count in the section, but they stay stored, "
+"and count again if you choose the previous repository:"
+msgstr ""
+"Sus estudiantes tienen calificaciones en estos contenidos, que el nuevo "
+"repositorio no tiene. No contarán en el grupo, pero se conservan, y "
+"cuentan de nuevo si usted escoge el repositorio anterior:"
+
+msgid ""
+"Your students have grades in these contents, which the new repository "
+"does not have. They will not count in the section, but they stay stored:"
+msgstr ""
+"Sus estudiantes tienen calificaciones en estos contenidos, que el nuevo "
+"repositorio no tiene. No contarán en el grupo, pero se conservan:"
 
 #, python-format
 msgid "Yours: %(count)s"
@@ -9759,4 +9859,137 @@ msgstr ""
 #~ "El curso tiene otro grupo con este"
 #~ " número en el mismo año, ciclo "
 #~ "y código de recinto."
+
+#~ msgid "%(num)d section to offer"
+#~ msgid_plural "%(num)d sections to offer"
+#~ msgstr[0] "%(num)d grupo por ofrecer"
+#~ msgstr[1] "%(num)d grupos por ofrecer"
+
+#~ msgid ""
+#~ "%(unit)s assigned you these sections. "
+#~ "Offer each one with one of your"
+#~ " prepared courses, so your students "
+#~ "can enroll in it."
+#~ msgstr ""
+#~ "%(unit)s le asignó estos grupos. Ofrezca"
+#~ " cada uno con uno de sus cursos"
+#~ " preparados, para que sus estudiantes "
+#~ "puedan matricularse."
+
+#~ msgid "Choose another course"
+#~ msgstr "Escoger otro curso"
+
+#~ msgid ""
+#~ "Choose the course that the students "
+#~ "of the section will see. You can"
+#~ " change its dates and enrollment in"
+#~ " the next page."
+#~ msgstr ""
+#~ "Escoja el curso que verán los "
+#~ "estudiantes del grupo. En la página "
+#~ "siguiente puede cambiar sus fechas y "
+#~ "su matrícula."
+
+#~ msgid ""
+#~ "Delete offer %(offer)s of plan %(plan)s"
+#~ " with its sections? The ones that "
+#~ "their professors already offered stay "
+#~ "with them."
+#~ msgstr ""
+#~ "¿Eliminar la oferta %(offer)s del plan"
+#~ " %(plan)s con sus grupos? Los que "
+#~ "sus docentes ya ofrecieron se quedan "
+#~ "con ellos."
+
+#~ msgid ""
+#~ "Delete section %(number)s of %(name)s "
+#~ "from the offer? Its professor already"
+#~ " offered it, and keeps it with "
+#~ "its students."
+#~ msgstr ""
+#~ "¿Eliminar de la oferta el grupo "
+#~ "%(number)s de %(name)s? Su docente ya"
+#~ " lo ofreció, y lo conserva con "
+#~ "sus estudiantes."
+
+#~ msgid "It is already offered with the course %(name)s"
+#~ msgstr "Ya se ofrece con el curso %(name)s"
+
+#~ msgid "Offer %(name)s in section %(number)s"
+#~ msgstr "Ofrecer %(name)s en el grupo %(number)s"
+
+#~ msgid "Offer section %(number)s of %(name)s"
+#~ msgstr "Ofrecer el grupo %(number)s de %(name)s"
+
+#~ msgid "Offer the course %(name)s"
+#~ msgstr "Ofrecer el curso %(name)s"
+
+#~ msgid ""
+#~ "Optional. With a name, the other "
+#~ "sections of your courses may use "
+#~ "the rubric."
+#~ msgstr ""
+#~ "Opcional. Con un nombre, los otros "
+#~ "grupos de sus cursos pueden usar "
+#~ "la rúbrica."
+
+#~ msgid ""
+#~ "Optional. With a name, the other "
+#~ "sections of your courses may use "
+#~ "the scale."
+#~ msgstr ""
+#~ "Opcional. Con un nombre, los otros "
+#~ "grupos de sus cursos pueden usar "
+#~ "la escala."
+
+#~ msgid ""
+#~ "Optional. With a name, the other "
+#~ "sections of your courses may use "
+#~ "the scheme."
+#~ msgstr ""
+#~ "Opcional. Con un nombre, los otros "
+#~ "grupos de sus cursos pueden usar "
+#~ "el esquema."
+
+#~ msgid "Section %(number)s of %(name)s was already offered."
+#~ msgstr "El grupo %(number)s de %(name)s ya se ofreció."
+
+#~ msgid ""
+#~ "The section stays in the offer of"
+#~ " %(unit)s without a course, so its"
+#~ " professors can offer it again."
+#~ msgstr ""
+#~ "El grupo permanece en la oferta de"
+#~ " %(unit)s sin un curso, para que "
+#~ "sus docentes puedan ofrecerlo de nuevo."
+
+#~ msgid ""
+#~ "This section is already offered with "
+#~ "the course %(course)s. %(names)s will "
+#~ "not see it nor its students "
+#~ "anymore."
+#~ msgid_plural ""
+#~ "This section is already offered with "
+#~ "the course %(course)s. %(names)s will "
+#~ "not see it nor its students "
+#~ "anymore."
+#~ msgstr[0] ""
+#~ "Este grupo ya se ofrece con el "
+#~ "curso %(course)s. %(names)s ya no lo "
+#~ "verá, ni a sus estudiantes."
+#~ msgstr[1] ""
+#~ "Este grupo ya se ofrece con el "
+#~ "curso %(course)s. %(names)s ya no lo "
+#~ "verán, ni a sus estudiantes."
+
+#~ msgid ""
+#~ "You have no prepared courses yet. "
+#~ "Clone a professor repository with the"
+#~ " course in the home page, and "
+#~ "then offer it in this section."
+#~ msgstr ""
+#~ "Aún no tiene cursos preparados. Clone"
+#~ " un repositorio de docente con el "
+#~ "curso en la página principal, y "
+#~ "luego ofrézcalo en este grupo."
 

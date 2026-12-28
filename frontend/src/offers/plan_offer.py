@@ -76,8 +76,8 @@ class PlanOffer(db.Model):
         self.published_at = now() if is_published else None
 
     def section_dates(self) -> dict:
-        """ Return what the sections of the offer start with. A professor changes it when they open
-        one """
+        """ Return what the sections of the offer start with. Their professors change it in the
+        settings of each one """
         return { 'start_date': self.start_date, 'duration': self.duration, 'weeks': self.weeks }
 
     def values(self) -> dict:

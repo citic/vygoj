@@ -38,7 +38,7 @@ def section_progress(section: CourseSection) -> dict | None:
     are None in a course without concepts, and whose others are None without components of tasks
     (exercise_progress(), concept_progress(), and task_progress()). Return None if the version of
     the course of the section cannot be loaded """
-    course = CourseController.load_course(section.course, section)
+    course = CourseController.section_course(section)
     if course is None:
         return None
     students = section_students(section.id)
@@ -47,7 +47,7 @@ def section_progress(section: CourseSection) -> dict | None:
         'students': len(students),
         'exercises': exercise_progress(course, section, students),
         'concepts': concept_progress(course, section, students),
-        'others': task_progress(section.assessment_scheme, course.name, code, students),
+        'others': task_progress(section.assessment_scheme, course, code, students),
     }
 
 def has_progress(section: CourseSection) -> bool:
@@ -56,7 +56,7 @@ def has_progress(section: CourseSection) -> bool:
     return db.session.scalar(db.select(Progress.id)
         .join(Enrollment, Enrollment.user_id == Progress.user_id)
         .where(Enrollment.section_id == section.id, Enrollment.is_active(),
-            Progress.course == section.course.name,
+            Progress.course == section.course_name,
             Progress.section_code == section_code(section)).limit(1)) is not None
 
 def student_rows(students: list, grades: dict) -> list:
@@ -171,7 +171,7 @@ def has_concepts(topic: Topic) -> bool:
     of its topics (MAX_TOPIC_DEPTH), so the recursion is bounded too """
     return bool(topic.concepts) or any(has_concepts(inner) for inner in topic.topics)
 
-def task_progress(scheme, course: str, code: str, students: list) -> dict | None:
+def task_progress(scheme, course, code: str, students: list) -> dict | None:
     """ Return the scores of the students of the section of the given course and code in the tasks
     of the components of tasks of the tree of its scheme (AssessmentScheme), for the Others tab of
     its page: {contents: [...], students: [...]} (task_contents(), and student_rows() with the
@@ -180,28 +180,29 @@ def task_progress(scheme, course: str, code: str, students: list) -> dict | None
     components = [component for component in scheme.task_components() if component.task_count]
     if not components:
         return None
-    rows = TaskGrade.of_users([component.id for component in components], course, code,
+    rows = TaskGrade.of_users([component.id for component in components], course.name, code,
         [user.id for user in students])
     grades = { user_id: { f'{component_id}.{number}': grade.score
         for component_id, tasks in by_component.items() for number, grade in tasks.items()
         if grade.score is not None } for user_id, by_component in rows.items() }
-    return { 'contents': task_contents(added_components(scheme)),
+    return { 'contents': task_contents(added_components(scheme), has_catalog=bool(course.repo)),
         'students': student_rows(students, grades) }
 
-def task_contents(components: list, prefix: str = '', level: int = 1) -> list:
+def task_contents(components: list, prefix: str = '', level: int = 1,
+        has_catalog: bool = True) -> list:
     """ Return the given components that have tasks, in the order of the scheme: each component,
     with its name (its key at the first level, e.g. tasks2, or else component and its id), its
-    title (its name), its number (its position in the table of its scheme, from 1, after the
-    number of the component that it breaks down, e.g. 4.2), type, level, and weight, and, for a
-    component of tasks, the number of its tasks that count, and then its tasks, with their name
-    (the id of the component and their number), title, number (e.g. 3.2), type, and level (one
-    more than the one of their component), or, for a component of a scheme, the components of its
-    breakdown, one level more """
+    title (its name), its number (the one in the table of its scheme, AssessmentComponent.number(),
+    after the number of the component that it breaks down, e.g. 4.2), type, level, and weight,
+    and, for a component of tasks, the number of its tasks that count, and then its tasks, with
+    their name (the id of the component and their number), title, number (e.g. 3.2), type, and
+    level (one more than the one of their component), or, for a component of a scheme, the
+    components of its breakdown, one level more """
     rows = []
     for component in components:
         if not component.task_total():
             continue
-        number = f'{prefix}{component.position + 1}'
+        number = f'{prefix}{component.number(has_catalog)}'
         rows.append({ 'name': component.key() if level == 1 else f'component{component.id}',
             'title': component.name, 'number': number, 'type': 'component', 'level': level,
             'weight': component.weight })

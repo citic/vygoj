@@ -180,7 +180,7 @@ def test_concepts_get_rubrics(empty_database):
         assert connection.scalars(sqlalchemy.text('SELECT criterion_values FROM'
             ' concept_assessments ORDER BY id')).all() == [[3, None, 1], [0, 5, 10], [2, 2, None],
             None]
-        rubrics = connection.execute(sqlalchemy.text("SELECT rubrics.name, course_id IS NULL,"
+        rubrics = connection.execute(sqlalchemy.text("SELECT rubrics.name, provided,"
             " (SELECT array_agg(weight ORDER BY position) FROM rubric_criteria WHERE rubric_id ="
             " rubrics.id), (SELECT array_agg(value ORDER BY position) FROM scale_levels WHERE"
             " scale_id = (SELECT min(scale_id) FROM rubric_criteria WHERE rubric_id ="
@@ -447,6 +447,84 @@ def test_directors_become_staff(empty_database):
 # Revision before the units that teach the courses of the study plans, and the one of its migration
 BEFORE_TEACHING_UNITS = '3b7e9a52c4d1'
 TEACHING_UNITS = 'c5e08d17b9a4'
+
+# Revision before the sections of the offers exist without a repo
+BEFORE_NO_REPO = '8f1c6b3e9a52'
+
+def add_offered_sections(connection, *numbers: int):
+    """ Add an offer in preparation of the course CI-0112 of an institution, with sections of the
+    given numbers, a student of the first one, and a rubric without course, as the revision
+    BEFORE_NO_REPO stores them """
+    for statement in (
+            """INSERT INTO academic_units (id, name, skips_holy_week, course_prefixes)
+                VALUES (1, 'UCR', false, '{}')""",
+            """INSERT INTO degrees (id, unit_id, institution_id, code, level, title) VALUES
+                (1, 1, 1, '4207', 'bachelor', 'x')""",
+            """INSERT INTO study_plans (id, degree_id, code, title, start_term) VALUES
+                (1, 1, '1', '', '')""",
+            """INSERT INTO institution_courses (id, institution_id, code, name, unit_id) VALUES
+                (1, 1, 'CI-0112', 'x', 1)""",
+            """INSERT INTO plan_offers (id, plan_id, year, term, duration) VALUES
+                (1, 1, 2027, 'I', 'semester')"""):
+        connection.execute(sqlalchemy.text(statement))
+    ids = [connection.scalar(sqlalchemy.text("INSERT INTO course_sections (offer_id,"
+        " offered_course_id, duration, year, term, campus, campus_code, number, modality,"
+        " self_enroll, manual_enroll, cost, currency, created_at) VALUES (1, 1, 'semester', 2027,"
+        " 'I', '', 0, :number, 'regular', true, false, 0, 'USD', now()) RETURNING id"),
+        { 'number': number }) for number in numbers]
+    connection.execute(sqlalchemy.text("INSERT INTO enrollments (user_id, section_id, enrolled_at)"
+        " SELECT id, :section_id, now() FROM users"), { 'section_id': ids[0] })
+
+def test_offered_sections_exist_without_repo(empty_database):
+    """ The migration gives the sections that nobody opened the name of their course, a scheme whose
+    exercises and concepts weigh nothing, and leaves them to configure, publishes the offers with
+    students, and tells the rubric and scale of VygOJ. Its downgrade takes it back """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    process = flask_db('upgrade', BEFORE_NO_REPO)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        add_offered_sections(connection, 1, 2)
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert [tuple(row) for row in connection.execute(sqlalchemy.text('SELECT course_name,'
+            ' course_id IS NULL, configured, (SELECT array_agg(weight ORDER BY position) FROM'
+            ' assessment_components WHERE scheme_id = assessment_scheme_id) FROM course_sections'
+            ' ORDER BY id'))] == [('CI0112', False, True, [40, 60])] * 2 \
+                + [('CI0112', True, False, [0, 0])] * 2
+        assert connection.scalar(sqlalchemy.text(
+            'SELECT count(*) FROM plan_offers WHERE published_at IS NOT NULL')) == 1
+        for table in ('rubrics', 'scales'):
+            assert connection.scalars(sqlalchemy.text(f'SELECT provided FROM {table}')).all() \
+                == [True], table
+    process = flask_db('downgrade', BEFORE_NO_REPO)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM course_sections WHERE'
+            ' course_name IS NULL AND assessment_scheme_id IS NULL')) == 2
+        assert connection.scalar(sqlalchemy.text('SELECT count(*) FROM assessment_schemes')) == 2
+
+def test_sections_with_the_same_code_stop_the_migration(empty_database):
+    """ The migration stops, and tells which, if a section that nobody opened has the code of one of
+    a repo, since both would be the same one """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    process = flask_db('upgrade', BEFORE_NO_REPO)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        add_offered_sections(connection, 1)
+        connection.execute(sqlalchemy.text(
+            "UPDATE course_sections SET year = 2027, term = 'I', campus_code = 0"))
+    process = flask_db('upgrade')
+    assert process.returncode != 0 and 'CI0112 2027 I 0 1' in process.stderr
+    with engine.connect() as connection:
+        assert connection.scalar(sqlalchemy.text(
+            'SELECT version_num FROM alembic_version')) == BEFORE_NO_REPO
 
 def test_courses_get_the_units_that_teach_them(empty_database):
     """ The migration gives each course and slot of a study plan the unit of the plan, and its

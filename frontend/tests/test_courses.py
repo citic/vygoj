@@ -613,25 +613,25 @@ def apply_assessment(client, section_id: int, *rows: dict, **fields):
     return client.post(f'/section/{section_id}/assessment', data=data)
 
 def assessment_scheme(section_id: int) -> tuple:
-    """ Return the id of the assessment scheme of the section of the given id, its course, the ids
-    of its components, and its values """
+    """ Return the id of the assessment scheme of the section of the given id, the id of the section
+    that owns it, the ids of its components, and its values """
     with app.app_context():
         scheme = db.session.get(CourseSection, section_id).assessment_scheme
-        return (scheme.id, scheme.course_id, [component.id for component in scheme.components],
-            scheme.values())
+        return (scheme.id, scheme.owner_section_id,
+            [component.id for component in scheme.components], scheme.values())
 
 def test_assessment_schemes_of_sections(teaching, log_events):
-    """ Each section offered at once gets an assessment scheme of its own in its course, with the
+    """ Each section offered at once gets an assessment scheme of its own, with the
     defaults: the exercises weigh 40% and the concepts 60%, since the course has concepts. The
     activity log keeps it """
     assert offer(teaching, number='1 2').status_code == 302
     first, second = [section.id for section in sections()]
-    scheme_id, course_id, components, values = assessment_scheme(first)
+    scheme_id, owner_id, components, values = assessment_scheme(first)
     assert [(row['kind'], row['weight']) for row in values['components']] == [
         ('exercises', 40), ('concepts', 60)]
     assert (values['components'][1]['rubric_id'], values['lock_minutes']) == (None, 120)
     other = assessment_scheme(second)
-    assert other[0] != scheme_id and other[1] == course_id == repo_course().id
+    assert other[0] != scheme_id and (owner_id, other[1]) == (first, second)
     assert not set(other[2]) & set(components)
     assert log_events('section_create')[0]['data']['assessment_scheme'] == values
 

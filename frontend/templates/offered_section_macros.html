@@ -17,12 +17,12 @@
 {#- What the button that deletes a section has: the one of its row, or, in the curriculum, the one
     of its form #}
 {%- macro delete_data(section, course, it) %}
-{%- set names = {'number': section.padded_number(), 'name': course.code} %} data-delete-url="{{ url_for('delete_offered_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-delete-question="{{ _('Delete section %(number)s of %(name)s from the offer? Its professor already offered it, and keeps it with its students.', **names) if section.course else _('Delete section %(number)s of %(name)s?', **names) }}"
+{%- set names = {'number': section.padded_number(), 'name': course.code} %} data-delete-url="{{ url_for('delete_offered_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-delete-question="{{ _('Delete section %(number)s of %(name)s? Its professors already configured it, and will lose its settings.', **names) if section.configured else _('Delete section %(number)s of %(name)s?', **names) }}"
 {%- endmacro %}
 
-{#- The course that a professor opened the section with, for who manages the unit #}
-{%- macro opened_course(section, it) %}
-{%- if it.can_edit and section.course %} <small class="opened_course" title="{{ _('It is already offered with the course %(name)s', name=section.course.name) }}">{{ section.course.name }}</small>{% endif %}
+{#- The repo that the professors of the section chose for it, for who manages the unit #}
+{%- macro section_repo(section, it) %}
+{%- if it.can_edit and section.course %} <small class="section_repo" title="{{ _('Repository of the section') }}">{{ section.course.repo_path() }}</small>{% endif %}
 {%- endmacro %}
 
 {#- The name of a professor. Visitors get no link to their page, which they cannot open #}
@@ -65,12 +65,12 @@
 {%- endmacro %}
 
 {#- The row of a section, with the buttons that change and delete it, unless it is of the offer of
-    another unit. Who manages the unit also sees the course of the professor who opened it #}
+    another unit. Who manages the unit also sees its repository #}
 {%- macro offered_section_row(section, course, it) %}
 {%- set names = {'number': section.padded_number(), 'name': course.code} %}
                 <tr class="offered_section" id="offered_section_{{ section.id }}" data-level="2" data-course="{{ course.id }}" data-section="{{ section.id }}">
                   <td class="name"><button type="button" class="choose code" title="{{ _('Show in the schedule') }}" aria-label="{{ _('Show section %(number)s of %(name)s in the schedule', **names) }}">{{ names.number }}</button>
-{{- opened_course(section, it) }}</td>
+{{- section_repo(section, it) }}</td>
                   <td class="section_professors">{{ professor_names(section, it) }}</td>
                   <td class="schedule">{{ macros.section_lessons(section) }}</td>
                   <td class="room">{{ section.room }}</td>
@@ -129,7 +129,7 @@
 {%- if section.has_schedule %}
                         <span class="schedule">{{ macros.section_schedule(section) }}</span>
 {%- endif %}
-{{- opened_course(section, it) }}
+{{- section_repo(section, it) }}
                       {{ '</button>'|safe if can_change else '</div>'|safe }}
 {%- endmacro %}
 

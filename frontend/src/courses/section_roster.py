@@ -156,10 +156,15 @@ def has_student_work(section: CourseSection) -> bool:
     of students who withdrew, which are stored by its code, so it cannot change """
     if CourseSection.student_counts([section]) or DailyActivity.workers(section):
         return True
-    course, code = section.course.name, section_code(section)
+    course, code = section.course_name, section_code(section)
     return any(db.session.scalar(db.select(model.id)
         .filter_by(course=course, section_code=code).limit(1)) is not None
         for model in (Progress, Answer, ConceptAssessment, TaskGrade, Run))
+
+def is_used(section: CourseSection) -> bool:
+    """ Return whether the section has or had students (has_student_work()), or has invited ones, so
+    the unit that offers it neither deletes it nor hides it from them """
+    return has_student_work(section) or bool(SectionInvitation.of_section(section.id))
 
 class RosterChange:
     """ The students of a list that the professor adds to a section. The ones who have an account

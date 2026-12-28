@@ -23,18 +23,24 @@
       <main class="section_delete">
         <h2>{{ it.title }}</h2>
         <p class="section_name"><code>{{ it.section_code }}</code>{% if section.place() %} · {{ section.place() }}{% endif %}</p>
-{%- if work.is_empty() %}
+{%- if work.is_empty() and not it.may_delete %}
+        <p class="offered_note">{{ _('%(unit)s offers this section, so only who manages the unit deletes it. You may archive it.', unit=section.unit.full_name()) }}</p>
+{%- elif work.is_empty() %}
         <p>{{ _('Nobody has worked in this section, so it can be deleted. This cannot be undone.') }}</p>
 {%-   if section.offer_id %}
-        <p class="offered_note">{{ _('The section stays in the offer of %(unit)s without a course, so its professors can offer it again.', unit=section.unit.short_name()) }}</p>
+        <p class="offered_note">{{ _('The section leaves the offer of %(unit)s too.', unit=section.unit.short_name()) }}</p>
 {%-   endif %}
-{%-   if work.enrolled or work.invited %}
+{%-   set lost_schemes = work.lost_schemes() %}
+{%-   if work.enrolled or work.invited or lost_schemes %}
         <ul class="message_log">
 {%-     if work.enrolled %}
           <li class="enrolled" data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ ngettext('%(num)d enrolled student, who has done nothing here, will not see the course anymore.', '%(num)d enrolled students, who have done nothing here, will not see the course anymore.', work.enrolled) }}</p></li>
 {%-     endif %}
 {%-     if work.invited %}
           <li class="invited" data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ ngettext('%(num)d pending invitation will be lost.', '%(num)d pending invitations will be lost.', work.invited) }}</p></li>
+{%-     endif %}
+{%-     if lost_schemes %}
+          <li class="lost_schemes" data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ ngettext('This assessment scheme, which no other section uses, will be deleted too: %(names)s.', 'These assessment schemes, which no other section uses, will be deleted too: %(names)s.', lost_schemes|length, names=lost_schemes|join(', ')) }}</p></li>
 {%-     endif %}
         </ul>
 {%-   endif %}
@@ -78,7 +84,9 @@
 {%- endif %}
         <div class="actions">
 {{- removal_form('archive', 'archive_section', _('Archive'), 'reject' if not work.is_empty() else 'outline reject', _('The section is already archived') if archived else none) }}
+{%- if it.may_delete %}
 {{- removal_form('delete', 'delete_section', _('Delete'), 'danger', none if work.is_empty() else _('The students have work in the section: talk to the administrator')) }}
+{%- endif %}
           <a class="cancel button outline neutral" href="{{ it.back_url }}">{{ _('Cancel') }}</a>
         </div>
       </main>

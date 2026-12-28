@@ -14,7 +14,7 @@
 {%- macro section_notice() %}
 {%- if it.sections and it.section and not it.section.start_date %}
           <p class="section_notice">{{ _('The section has no start date, so its contents are already open, and have no deadlines but the ones set by hand.') }}</p>
-{%- elif it.sections and it.section and it.section.commit != it.section.course.commit and not it.section.course.hidden %}
+{%- elif it.sections and it.section and it.section.course and it.section.commit != it.section.course.commit and not it.section.course.hidden %}
           <p class="section_notice">{{ _('The section shows an earlier version of the course. Its students see the changes of the last pull after you update it.') if it.teaches else _('The section shows an earlier version of the course.') }}{% if it.teaches %} <a href="{{ url_for('get_section', section_id=it.section.id) }}">{{ _('Page of the section') }}</a>{% endif %}</p>
 {%- endif %}
 {%- endmacro %}
@@ -42,7 +42,18 @@
 {%- set choice = headers.own_section_choice(it.course.name, it.at_once, it.section_labels, it.section) if it.at_once else headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, query=it.query, whole_courses=it.whole_courses, whole=it.whole_course) %}
 {%- call headers.course_header(it.course, it.grade, _('Grade'), choice=choice, section=it.section) %}{{ shown_view() }}{% endcall %}
 {{- headers.archive_notice(it.section) }}
-{%- if it.concepts or it.tasks %}
+{%- if not it.course.repo %}
+          {#- A section without a repo has no contents: only the components of the grade that its
+              professor added, if any #}
+{%-   if it.tasks %}
+          <section id="others" class="course_tasks">
+            <h3>{{ _('Assessments') }}</h3>
+{{- task_macros.task_components(it.tasks, 4) }}
+          </section>
+{%-   else %}
+          <p class="empty">{{ _('This section has no contents in VygOJ, and its professor has not added assessments yet.') }}</p>
+{%-   endif %}
+{%- elif it.concepts or it.tasks %}
           {#- The exercises, the concepts, and the other components of the grade of the course, each
               one in its tab (course.js): the concepts of its map with the assessments of the logged
               user (concept_macros.html), and the components of tasks of the assessment scheme of

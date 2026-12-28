@@ -49,7 +49,8 @@
                       <h3><span class="code">{{ course.name }}</span> <span class="course_title"{{ content_lang(course) }}>{{ course.title }}</span></h3>
                       <p class="description"{{ content_lang(course) }}>{{ course.description }}</p>
                       <ul class="facts">
-{%- set instructors = course_instructors(course) %}
+{%- set shown = [entry.shown_section] if entry.shown_section else entry.sections|default([], true)|map(attribute='section')|list %}
+{%- set instructors = course_instructors(course, shown) %}
 {%- if instructors %}
                         <li class="instructors"><span class="symbol material-symbols-outlined" aria-hidden="true">person</span>
 {%-   for instructor in instructors %} {% if instructor.user_id %}<a class="instructor" href="{{ url_for('get_user_page', user_id=instructor.user_id) }}">{{ instructor.name }}</a>{% else %}<span class="instructor">{{ instructor.name }}</span>{% endif %}{{ ',' if not loop.last }}{% endfor %}</li>
@@ -57,6 +58,12 @@
 {%- if entry.version and entry.version == entry.repo_course %}
                         {#- Several repos have the course, and the card is the one of a repo of the professor #}
                         <li class="course_repo">{{ _('Repository') }} <code>{{ entry.repo_course.repo.folder }}</code></li>
+{%- elif entry.version and not entry.repo_course %}
+                        <li class="course_repo">{{ _('No repository') }}</li>
+{%- endif %}
+{%- set unconfigured = shown|rejectattr('configured')|list|length if entry.version else 0 %}
+{%- if unconfigured %}
+                        <li class="unconfigured">{{ ngettext('%(num)d section to configure', '%(num)d sections to configure', unconfigured) }}</li>
 {%- endif %}
 {%- if statistics is not none %}
                         <li class="statistics">{{ statistics }}</li>
@@ -92,6 +99,21 @@
                         <a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('offer_course', name=entry.course.name, **version_args(entry.version)) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer %(name)s in new sections', name=entry.course.name) }}">add_circle</a>
 {%- endmacro %}
 
+{#- What changes in the pages that the students of a section answered, with another version of its
+    course or another repo ([(page, [text])], page_warnings() of section_controller.py) #}
+{%- macro page_changes(changes) %}
+{%-   for page, texts in changes %}
+        <section class="page_changes">
+          <h3>{{ page }}</h3>
+          <ul class="message_log">
+{%-     for text in texts %}
+            <li data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ text }}</p></li>
+{%-     endfor %}
+          </ul>
+        </section>
+{%-   endfor %}
+{%- endmacro %}
+
 {#- Number, year, and term of a section, e.g. 001 (2026-I), only the number without year nor term,
     and its academic unit, institution, and campus if any #}
 {%- macro section_name(section) -%}
@@ -117,47 +139,6 @@
 {% for unit in section.offering_units() %}<span class="unit" title="{{ unit.path_name() }}">{{ unit.short_name() }}</span>{% if section.campus or not loop.last %}, {% endif %}{% endfor %}{{ section.campus }}
 {%- endmacro %}
 
-{#- Card of a course of an institution whose sections an academic unit assigned to the professor in
-    an offer, and nobody opened yet (assigned_courses()), before the ones that they teach: a row per
-    section, with Offer, which opens the page where they choose one of their courses for it #}
-{%- macro assigned_entry(entry) %}
-{%- set course, unit = entry.offered_course, entry.sections[0].unit %}
-                  <article class="course_item assigned">
-                    <header>
-                      <img class="picture" src="/img/logo2.svg" alt="" width="64" height="60">
-                      <h3><span class="code">{{ course.code }}</span> <span class="course_title">{{ course.name }}</span></h3>
-                      <p class="description">{{ _('%(unit)s assigned you these sections. Offer each one with one of your prepared courses, so your students can enroll in it.', unit=unit.full_name()) }}</p>
-                      <ul class="facts">
-                        <li class="section_count">{{ ngettext('%(num)d section to offer', '%(num)d sections to offer', entry.sections|length) }}</li>
-                      </ul>
-                    </header>
-                    <section class="sections" aria-label="{{ _('Sections of %(name)s', name=course.code) }}">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th scope="col" class="number">{{ _('Section') }}</th>
-                            <th scope="col" class="period">{{ _('Period') }}</th>
-                            <th scope="col" class="campus">{{ _('Institution and campus') }}</th>
-                            <th scope="col" class="schedule">{{ _('Schedule') }}</th>
-                            <th scope="col" class="actions">{{ _('Actions') }}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-{%- for section in entry.sections %}
-                          <tr>
-                            <th scope="row" class="number">{{ section.padded_number() }}</th>
-                            <td class="period">{{ section.period() }}</td>
-                            <td class="campus">{{ section_place(section) }}</td>
-                            <td class="schedule">{{ section_schedule(section) }}</td>
-                            <td class="actions"><a class="offer button small quiet action material-symbols-outlined" href="{{ url_for('choose_section_course', section_id=section.id) }}" title="{{ _('Offer') }}" aria-label="{{ _('Offer section %(number)s of %(name)s', number=section.padded_number(), name=course.code) }}">add_circle</a></td>
-                          </tr>
-{%- endfor %}
-                        </tbody>
-                      </table>
-                    </section>
-                  </article>
-{%- endmacro %}
-
 {#- Sections of a course in its card in the lists of the home page: a row per section with its
     data, and its actions from the call block, which receives the row (the section and its number
     of students), as quiet icon buttons. taught adds the columns of its professor: students and
@@ -175,7 +156,7 @@
                     <section class="sections" aria-label="{{ _('Sections of %(name)s', name=entry.course.name) }}">
 {%- if paged %}
                       <form class="list_search" role="search" hidden>
-{{- search_field('', _('Search sections, e.g. 2026-II'), url_for('get_index'), name ~ '_' ~ entry.repo_course.id ~ '_sections') }}
+{{- search_field('', _('Search sections, e.g. 2026-II'), url_for('get_index'), name ~ '_' ~ (entry.repo_course.id if entry.repo_course else entry.course.name) ~ '_sections') }}
                       </form>
 {%- endif %}
                       <table>
@@ -233,7 +214,7 @@
 {%- endif %}
 {%- if taught %}
                             <td class="students" data-label="{{ _('Students') }}">{{ row.students }}</td>
-                            <td class="version" data-label="{{ _('Version') }}"><code title="{{ section.commit }}">{{ section.commit[:7] }}</code></td>
+                            <td class="version" data-label="{{ _('Version') }}">{% if section.commit %}<code title="{{ section.commit }}">{{ section.commit[:7] }}</code>{% endif %}</td>
 {%- endif %}
                             <td class="actions">
 {{- caller(row) }}

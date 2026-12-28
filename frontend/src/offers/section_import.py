@@ -147,7 +147,7 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
             missing: list) -> ImportedSection:
         """ Return what the values and the professors of a row, {id: professor_view()}, change in a
         section that exists, or raise SectionError. The import only adds professors: one who is not
-        in the file may be there because of its spelling, or have opened the section """
+        in the file may be there because of its spelling, or have configured the section """
         current = { link.user_id: professor_view(link.user) for link in section.professor_links }
         if not self.access.may_add(section.unit):
             return ImportedSection(section.offered_course, section, {}, list(current.values()),
@@ -220,7 +220,7 @@ class SectionImport: # pylint: disable=too-many-instance-attributes
         return True
 
 def lock_sections(offer: PlanOffer, course_ids: list):
-    """ Make the professors who open or delete a section of the courses of the given ids in the term
+    """ Make the professors who configure a section of the courses of the given ids in the term
     of the offer wait until the request ends (CourseSection.lock()), so the import changes the ones
     that it read. The units are locked before, as always """
     db.session.execute(db.select(CourseSection.id).where(

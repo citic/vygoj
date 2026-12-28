@@ -437,7 +437,7 @@ class AssessmentForm(flask_wtf.FlaskForm):
                 for tree in choosable_trees(self.section, shown, self.user_id)
                 for scheme, depth in tree.walk() if depth > 0 }
             self.choosable |= { scheme.id
-                for scheme in available_schemes(self.section, self.user_id, nested=True) }
+                for scheme in available_schemes(self.user_id, nested=True) }
         return self.choosable
 
     def check_lock(self) -> bool:
@@ -522,8 +522,7 @@ class AssessmentForm(flask_wtf.FlaskForm):
             { scale_key(ref) for ref in breakdowns })
         schemes = {}
         for entry in entries:
-            schemes[entry.key] = entry.stored or AssessmentScheme(
-                course_id=self.section.course_id, nested=entry.nested,
+            schemes[entry.key] = entry.stored or AssessmentScheme(nested=entry.nested,
                 owner_section=self.section)
         for entry in entries:
             values = entry.values(schemes, items)
@@ -634,7 +633,7 @@ class SchemeFieldsets:
                 'label': fields.name.data or fieldset['title'],
                 'task_total': fieldset['scheme'].task_total() if fieldset['scheme'] else 0 })
             refs.add(fieldset['ref'])
-        for scheme in available_schemes(self.form.section, self.form.user_id, nested=True):
+        for scheme in available_schemes(self.form.user_id, nested=True):
             if f's{scheme.id}' not in refs:
                 options.append({ 'ref': f's{scheme.id}', 'label': scheme.name,
                     'task_total': scheme.task_total() })
@@ -698,7 +697,7 @@ class SchemeChoiceForm(flask_wtf.FlaskForm):
 def choosable_roots(section: CourseSection, user_id: int) -> list:
     """ Return the schemes with a name that the professor of the given id may choose for the
     section instead of its scheme """
-    return [scheme for scheme in available_schemes(section, user_id, nested=False)
+    return [scheme for scheme in available_schemes(user_id, nested=False)
         if scheme.id != section.assessment_scheme_id]
 
 def choose_scheme(section: CourseSection, scheme: AssessmentScheme) -> list:
@@ -759,8 +758,12 @@ def breakdown_data(scheme: AssessmentScheme) -> dict:
 def form_data(scheme: AssessmentScheme, section: CourseSection, editable: bool) -> dict:
     """ Return the data of the form for the tree of the scheme, shown in the page of the section,
     with its nested schemes, rubrics, and scales of levels that the section owns as editable
-    ones, unless none is editable """
+    ones, unless none is editable. In a section without a repo, which has neither exercises nor
+    concepts, they weigh nothing, whatever the scheme had while it had one """
     values = scheme.values()
+    if section.course is None and editable:
+        for row in values['components'][:len(CATALOG_KINDS)]:
+            row['weight'] = 0
     breakdowns = [breakdown_data(nested) for nested, depth in scheme.walk()
         if depth > 0 and editable and nested.owner_section_id == section.id]
     rubrics, scales = tree_items(scheme) if editable else ([], [])
@@ -805,7 +808,7 @@ def catalog_counts(section: CourseSection) -> dict:
     """ Return the number of assessment tasks of each component of the catalog in the version of
     the course of the section (course_counts()), or None for each one if that version cannot be
     loaded """
-    course = CourseController.load_course(section.course, section)
+    course = CourseController.section_course(section)
     return dict.fromkeys(CATALOG_KINDS) if course is None else course_counts(course)
 
 def assessment_form(section: CourseSection, user_id: int, sent: bool = True,

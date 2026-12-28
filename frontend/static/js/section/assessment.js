@@ -88,7 +88,7 @@ class AssessmentFormManager {
     this.nameUrl = form.dataset.nameUrl;
     this.newSchemes = Math.max(0, ...this.fieldsets()
       .map((fieldset) => Number(NEW_REF.exec(fieldset.dataset.ref)?.[1] ?? 0)));
-    this.form.querySelectorAll('.components_table button, legend button').forEach((button) => {
+    this.form.querySelectorAll('.components_table button, legend button, .add_component').forEach((button) => {
       button.hidden = false;
     });
     this.form.addEventListener('click', (event) => this.clicked(event));
@@ -128,7 +128,8 @@ class AssessmentFormManager {
       this.rowTemplate.content.querySelector('td.breakdown select')];
   }
 
-  // The (+) of a row adds a component of tasks below it, with its name focused, the duplicate
+  // The (+) of a row adds a component of tasks below it, with its name focused, and so does the
+  // button below the table of a section without a repo, after its last one, the duplicate
   // button of a component that the professor added, a copy of it, and the (−) of such a
   // component that the professor added removes it, focusing the row that takes its place, Copy
   // makes the scheme of another section a new one, and Remove removes a new nested scheme
@@ -141,6 +142,8 @@ class AssessmentFormManager {
     const row = button.closest('tr');
     if (button.classList.contains('add')) {
       this.addRow(fieldset, row);
+    } else if (button.classList.contains('add_component')) {
+      this.addRow(fieldset, AssessmentFormManager.rows(fieldset).at(-1));
     } else if (button.classList.contains('duplicate')) {
       this.duplicateRow(fieldset, row);
     } else if (button.classList.contains('remove')) {
@@ -148,7 +151,8 @@ class AssessmentFormManager {
       row.remove();
       this.renumber();
       this.updateLabels();
-      next?.querySelector('button.remove, button.add')?.focus();
+      (next.hidden ? fieldset.querySelector('.add_component')
+        : next.querySelector('button.remove, button.add'))?.focus();
     } else if (button.classList.contains('copy')) {
       this.copy(fieldset);
     } else if (button.classList.contains('remove_scheme')) {
@@ -294,6 +298,14 @@ class AssessmentFormManager {
         input.min = input.closest('.counted') ? '1' : '0';
       });
     });
+    // The exercises and concepts that weigh in the scheme of a section with a repo weigh nothing
+    // in one without it
+    if (fieldset.querySelector('.add_component')) {
+      fieldset.querySelectorAll('tr:is([data-kind="exercises"], [data-kind="concepts"])').forEach((row) => {
+        row.hidden = true;
+        row.querySelector('.weight input').value = '0';
+      });
+    }
     if (!root) {
       this.addOption(ref);
       this.selects().filter((select) => editable(select) && select.value === old)
@@ -317,12 +329,14 @@ class AssessmentFormManager {
         rename(fields.filter((element) => !element.closest('tbody')), SCHEME_PREFIX, prefix);
       }
       const rows = AssessmentFormManager.rows(fieldset);
+      // The exercises and concepts of a section without a repo are sent, but not shown
+      const shown = rows.filter((row) => !row.hidden);
       rows.forEach((row, position) => {
-        row.querySelector('.position').textContent = String(position + 1);
+        row.querySelector('.position').textContent = String(shown.indexOf(row) + 1);
         rename([...row.querySelectorAll(NAMED)], ROW_PREFIX, `${prefix}components-${position}-`);
       });
       const full = rows.length >= this.maxComponents;
-      fieldset.querySelectorAll('tbody :is(button.add, button.duplicate)').forEach((button) => {
+      fieldset.querySelectorAll('tbody :is(button.add, button.duplicate), .add_component').forEach((button) => {
         button.disabled = full;
       });
       // A nested scheme keeps a component

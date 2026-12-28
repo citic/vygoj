@@ -9,10 +9,9 @@ import flask
 from flask_babel import lazy_gettext
 from sqlalchemy.orm import contains_eager, joinedload
 
-from courses.course_section import CourseSection
+from courses.course_section import CourseSection, current_professors
 from courses.section_unit import SectionUnit
 from db import db, is_id
-from offers.assigned_sections import current_professors
 from units.academic_unit import AcademicUnit, branch, unit_tree
 from users import User
 

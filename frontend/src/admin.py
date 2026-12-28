@@ -22,8 +22,11 @@ from werkzeug.security import generate_password_hash
 from db import db
 from activity_log import log_event
 from avatars import delete_avatar
-from courses.course_section import CourseSection, section_code, sections_of_others
+from courses.course_section import (CourseSection, offered_with_repos_of, section_code,
+    sections_of_others)
 from courses.repo_course import reported_names
+from courses.rubric import remove_unused_items
+from courses.scheme_tree import remove_unused
 from data_table import Column, DataTable, choice_match, request_params, text_match
 from forms import choices
 from repos.disk_space import DiskReport
@@ -383,20 +386,23 @@ class UserAdminController:
             flask.flash(gettext('User %(username)s was not deleted, because their courses have'
                 ' sections of other professors, which would be deleted too: %(sections)s. Suspend'
                 ' the user instead.', username=username, sections=reported_names(
-                    [f'{section.course.name} {section_code(section)}' for section in others])),
+                    [f'{section.course_name} {section_code(section)}' for section in others])),
                 'error')
             return flask.redirect(flask.url_for('get_users_admin', **request_params()))
+        # The units keep the sections of their offers, with their students, for other professors
+        for section in offered_with_repos_of(db_user.id):
+            section.course = section.commit = None
         for section in CourseSection.taught_by(db_user.id):
-            if section.course.owned_by(db_user.id):
-                # The offers of the units keep the sections that the user opened, for others
-                if section.offer_id is not None:
-                    section.replace_in_offer()
-            elif section.offer_id is None and section.professor_ids == [db_user.id]:
-                # No unit assigns professors to the section anymore
+            if (section.offer_id is None and section.professor_ids == [db_user.id]
+                    and not section.course.owned_by(db_user.id)):
+                # No unit assigns professors to the section
                 section.professor_ids = [section.course.repo.user_id]
-        # The database deletes the rows of the user, also the ones of the new sections
-        db.session.flush()
+        # The database deletes the rows of the user, and the sections with their repos
         db.session.delete(db_user)
+        db.session.flush()
+        db.session.expire_all()
+        remove_unused()
+        remove_unused_items()
         db.session.commit()
         # After the commit, so the folder is kept if the database did not delete the user. Only
         # backups recover it

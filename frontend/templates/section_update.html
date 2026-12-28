@@ -13,24 +13,15 @@
       <main class="section_update">
         <h2>{{ it.title }}</h2>
 {%- if it.changes is none %}
-        <p>{{ _('The versions of the pages of %(name)s could not be compared, so the update may change the answers that the students of the section gave to their questions.', name=it.section.course.name) }}</p>
+        <p>{{ _('The versions of the pages of %(name)s could not be compared, so the update may change the answers that the students of the section gave to their questions.', name=it.section.course_name) }}</p>
 {%- elif it.changes %}
-        <p>{{ _('These changes of the pages of %(name)s affect the answers that the students of the section gave to their questions:', name=it.section.course.name) }}</p>
-{%-   for page, texts in it.changes %}
-        <section class="page_changes">
-          <h3>{{ page }}</h3>
-          <ul class="message_log">
-{%-     for text in texts %}
-            <li data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ text }}</p></li>
-{%-     endfor %}
-          </ul>
-        </section>
-{%-   endfor %}
+        <p>{{ _('These changes of the pages of %(name)s affect the answers that the students of the section gave to their questions:', name=it.section.course_name) }}</p>
+{{- macros.page_changes(it.changes) }}
 {%- endif %}
 {%- if it.dates is none %}
-        <p>{{ _('The versions of %(name)s could not be compared, so the update may change the dates of its contents.', name=it.section.course.name) }}</p>
+        <p>{{ _('The versions of %(name)s could not be compared, so the update may change the dates of its contents.', name=it.section.course_name) }}</p>
 {%- elif it.dates %}
-        <p>{{ _('These dates of the contents of %(name)s change for the students of the section, also for the contents inside each one that do not set their own:', name=it.section.course.name) }}</p>
+        <p>{{ _('These dates of the contents of %(name)s change for the students of the section, also for the contents inside each one that do not set their own:', name=it.section.course_name) }}</p>
 {{- macros.date_changes(it.dates) }}
 {%- endif %}
         <form method="post" action="{{ url_for('update_section', section_id=it.section.id) }}">

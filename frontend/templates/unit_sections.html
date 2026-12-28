@@ -34,7 +34,7 @@
           <tbody>
 {%- for section in it.sections.rows %}
             <tr class="section" data-status="{{ 'archived' if section.is_archived() else 'open' }}">
-              <th scope="row" class="course">{{ section.course.name }}</th>
+              <th scope="row" class="course">{{ section.course_name }}</th>
               <td class="number">{{ section.padded_number() }}</td>
               <td class="period">{{ section.period() }}</td>
               <td class="professor">{% for professor in section.professors %}<a href="{{ url_for('get_user_page', user_id=professor.id) }}">{{ professor.fullname or professor.username }}</a>{{ ', ' if not loop.last }}{% endfor %}</td>
@@ -42,7 +42,7 @@
 {{- date_cell('end', section.end_date) }}
 {{- date_cell('archive', section.archive_date) }}
               <td class="students">{{ it.students.get(section.id, 0) }}</td>
-              <td class="actions"><a class="delete button small quiet danger material-symbols-outlined" href="{{ url_for('get_section_removal', section_id=section.id, unit=it.unit.id) }}" title="{{ _('Delete or archive') }}" aria-label="{{ _('Delete or archive section %(number)s of %(name)s', number=section.padded_number(), name=section.course.name) }}">delete</a></td>
+              <td class="actions"><a class="delete button small quiet danger material-symbols-outlined" href="{{ url_for('get_section_removal', section_id=section.id, unit=it.unit.id) }}" title="{{ _('Delete or archive') }}" aria-label="{{ _('Delete or archive section %(number)s of %(name)s', number=section.padded_number(), name=section.course_name) }}">delete</a></td>
             </tr>
 {%- endfor %}
           </tbody>

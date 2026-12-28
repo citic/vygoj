@@ -8,7 +8,10 @@ from flask_babel import gettext
 from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
+from courses.section_controller import SectionController
+from courses.section_roster import is_used
 from courses.section_schedule import day_names
+from courses.section_work import delete_section
 from db import commit_unique, db
 from degrees.curriculum import Curriculum
 from degrees.degree import PLAN_STATES, StudyPlan, degrees_of
@@ -24,6 +27,9 @@ from offers.professor_search import professor_view
 from offers.week_schedule import week_schedule
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
+
+# Most sections that a message names
+MAX_NAMED_SECTIONS = 10
 
 def offer_tab(viewer: UnitViewer) -> dict:
     """ Return what the Offer tab of the page of a unit shows (offer_macros.html) to the user or
@@ -92,6 +98,12 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
         schedule=week_schedule(offer, curriculum, view['courses'], view['professors']))
     return view
 
+def section_names(sections: list) -> str:
+    """ Return the names of the sections for a message, at most MAX_NAMED_SECTIONS """
+    names = [f'{section.offered_course.code} {section.padded_number()}'
+        for section in sections[:MAX_NAMED_SECTIONS]]
+    return ', '.join(names + (['…'] if len(sections) > MAX_NAMED_SECTIONS else []))
+
 class OfferController:
     """ Changes the offers of the study plans of a unit """
 
@@ -144,10 +156,10 @@ class OfferController:
             return refuse({ 'term': gettext('An offer has at most %(count)d sections.',
                 count=MAX_OFFER_SECTIONS) })
         db.session.add(offer)
-        # Its sections follow it, until a professor opens them
+        # Its sections follow it, until a professor configures them
         db.session.flush()
         db.session.execute(db.update(CourseSection).values(offer.section_dates())
-            .where(CourseSection.offer_id == offer.id, CourseSection.course_id.is_(None)))
+            .where(CourseSection.offer_id == offer.id, CourseSection.configured.is_(False)))
         if copy:
             copy.add()
         move_teams(teams, offer)
@@ -166,13 +178,22 @@ class OfferController:
 
     @staticmethod
     def publish_offer(offer_id: int):
-        """ Publish the offer of the given id (published=1), or take it back to its preparation
-        (published=0) """
+        """ Publish the offer of the given id (published=1), so its sections exist for their
+        professors and students, or take it back to its preparation (published=0), unless a section
+        has or had students, who would lose it """
         offer, _ = find_for_change(PlanOffer, offer_id)
         value = flask.request.form.get('published')
         if value not in ('0', '1'):
             flask.abort(400)
         is_published = value == '1'
+        used = [] if is_published else [section for section in OfferController.lock_sections(offer)
+            if is_used(section)]
+        if used:
+            db.session.rollback()
+            flask.flash(gettext('Offer %(offer)s of plan %(plan)s goes on published, because these'
+                ' sections have or had students: %(sections)s.', offer=offer.term_name(),
+                plan=offer.plan.code, sections=section_names(used)), 'error')
+            return OfferController.go_to(offer.unit.id, offer=offer.id)
         # Twice, e.g. a double click, changes nothing
         if offer.is_published() != is_published:
             offer.publish(is_published)
@@ -182,50 +203,71 @@ class OfferController:
         message = gettext('Offer %(offer)s of plan %(plan)s published.', **names) if is_published \
             else gettext('Offer %(offer)s of plan %(plan)s is in preparation again.', **names)
         flask.flash(message, 'success')
-        return flask.redirect(flask.url_for('get_unit', unit_id=offer.unit.id, offer=offer.id,
-            _anchor='offer'))
+        return OfferController.go_to(offer.unit.id, offer=offer.id)
+
+    @staticmethod
+    def go_to(unit_id: int, **params):
+        """ Go to the Offer tab of the page of the unit """
+        return flask.redirect(flask.url_for('get_unit', unit_id=unit_id, _anchor='offer',
+            **params))
 
     @staticmethod
     def delete_offer(offer_id: int):
         """ Delete the offer of the given id with its sections and the coordinators of its courses,
-        but the ones of the courses that another offer has in the term, which go on in it """
+        but the ones of the courses that another offer has in the term, which go on in it. An offer
+        whose other sections have or had students is not deleted """
         offer, _ = find_for_change(PlanOffer, offer_id)
         unit_id, institution_id = offer.unit.id, offer.unit.institution().id
+        names = { 'offer': offer.term_name(), 'plan': offer.plan.code }
+        moved, others = OfferController.split_sections(offer)
+        used = [section for section in others if is_used(section)]
+        if used:
+            db.session.rollback()
+            flask.flash(gettext('Offer %(offer)s of plan %(plan)s was not deleted, because these'
+                ' sections have or had students: %(sections)s.', **names,
+                sections=section_names(used)), 'error')
+            return OfferController.go_to(unit_id, offer=offer_id)
         for team in own_teams(offer):
             db.session.delete(team)
-        values = { 'plan_id': offer.plan_id, **offer.values(),
-            'sections': OfferController.delete_sections(offer) }
-        message = gettext('Offer %(offer)s of plan %(plan)s deleted.', offer=offer.term_name(),
-            plan=offer.plan.code)
+        values = { 'plan_id': offer.plan_id, **offer.values(), 'sections': len(others) }
+        for section, other in moved:
+            section.offer = other
+        shown = [(section.course, section.commit) for section in others]
+        for section in others:
+            delete_section(section)
         db.session.delete(offer)
         delete_unused_courses(institution_id)
         db.session.commit()
+        for repo_course, commit in shown:
+            SectionController.release(repo_course, commit)
         log_event('plan_offer', { 'action': 'delete', 'offer_id': offer_id, **values })
-        flask.flash(message, 'warning')
-        return flask.redirect(flask.url_for('get_unit', unit_id=unit_id, _anchor='offer'))
+        flask.flash(gettext('Offer %(offer)s of plan %(plan)s deleted.', **names), 'warning')
+        return OfferController.go_to(unit_id)
 
     @staticmethod
-    def delete_sections(offer: PlanOffer) -> int:
-        """ Delete the sections of the offer, or move them to another offer of the unit in the term
-        that has their course, and return how many were deleted. The ones that a professor opened
-        are not deleted: they stay with their professors, out of the offers """
+    def lock_sections(offer: PlanOffer) -> list:
+        """ Return the sections of the offer, read after the requests that change them, or that
+        enroll their students, which wait until this one ends """
+        return db.session.scalars(db.select(CourseSection)
+            .where(CourseSection.offer_id == offer.id).order_by(CourseSection.id)
+            .with_for_update().execution_options(populate_existing=True)).all()
+
+    @staticmethod
+    def split_sections(offer: PlanOffer) -> tuple:
+        """ Return the sections of the offer that go on in another one of the unit in the term that
+        has their course, as [(section, offer)], and the other ones, which are deleted with it """
         others = [(other, taught_courses(other.plan)) for plan_offers in offers_of(offer.unit)
             .values() for other in plan_offers if other.id != offer.id
             and other.term_name() == offer.term_name()]
-        deleted = 0
-        for section in db.session.scalars(db.select(CourseSection)
-                .where(CourseSection.offer_id == offer.id).with_for_update()
-                .execution_options(populate_existing=True)).all():
+        moved, alone = [], []
+        for section in OfferController.lock_sections(offer):
             other = next((other for other, courses in others
                 if section.offered_course_id in courses), None)
-            if other is not None:
-                section.offer = other
-            elif section.course_id is not None:
-                section.leave_offer(section.course.repo.user_id)
+            if other is None:
+                alone.append(section)
             else:
-                db.session.delete(section)
-                deleted += 1
-        return deleted
+                moved.append((section, other))
+        return moved, alone
 
     @staticmethod
     def log(offer: PlanOffer, action: str, **data):

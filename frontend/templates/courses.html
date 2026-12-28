@@ -48,7 +48,7 @@
             <div class="tabs" role="tablist" aria-label="{{ _('Lists of courses') }}">
 {%- if it.prepared_courses is not none %}
 {{- macros.course_tab('prepared_courses', _('My prepared courses'), it.prepared_courses, it.selected_list == 'prepared_courses') }}
-{{- macros.course_tab('taught_courses', _('My taught sections'), it.assigned_courses + it.taught_courses, it.selected_list == 'taught_courses') }}
+{{- macros.course_tab('taught_courses', _('My taught sections'), it.taught_courses, it.selected_list == 'taught_courses') }}
 {%- endif %}
 {{- macros.course_tab('enrolled_courses', _('My enrolled courses'), it.enrolled_courses, it.selected_list == 'enrolled_courses') }}
 {%- if it.available_courses %}
@@ -65,26 +65,25 @@
                         <a class="enter button outline" href="{{ with_version(entry.course.build_url(), entry.version) }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}
-            {#- The sections that the professor teaches, in the card of their course, with Offer
-                for more sections if the repo of the course is theirs and still has it. Each section shows the commit of
-                its course when it was offered or updated: Update (confirm.js asks for
-                confirmation) makes it show the last pull, Edit opens the Settings tab of the
-                page of the section, which the rest of the row opens in its Exercises tab, and
-                Delete the page that deletes or archives it, which asks first. Before them, the
-                sections that the units assigned to the professor, to offer them #}
-{%- call(entry) macros.course_panel('taught_courses', it.assigned_courses + it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: offer one of your prepared courses.'), it.courses_per_page) %}
-{%- if entry.offered_course %}
-{{- macros.assigned_entry(entry) }}
-{%- else %}
+            {#- The sections that the professor teaches, in the card of their course, also the ones
+                that the units assigned to them, with Offer for more sections if the repo of the
+                course is theirs and still has it. Each section shows the commit of its course when
+                it was offered or updated: Update (confirm.js asks for confirmation) makes it show
+                the last pull. Edit opens the Settings tab of the page of the section, which the
+                rest of the row opens in its first tab, and Delete the page that deletes or archives
+                it, which asks first #}
+{%- call(entry) macros.course_panel('taught_courses', it.taught_courses, it.selected_list == 'taught_courses', _('You do not teach any section yet: offer one of your prepared courses.'), it.courses_per_page) %}
 {%- set sections %}
 {%- call(row) macros.section_table(entry, 'taught', it.sections_per_page, taught=true) %}
 {%- set section = row.section %}
+{%- if entry.repo_course %}
 {%- set current = section.commit == entry.repo_course.commit and not entry.repo_course.hidden %}
 {%- set update_title = _('The repository does not have the course anymore') if entry.repo_course.hidden else _('The section shows the last version of the course') if current else _('Show the last version of the course') %}
                               <form class="update" method="post" action="{{ url_for('update_section', section_id=section.id) }}" data-confirm="{{ _('Update section %(number)s of %(name)s to the last version of the course? Its students will see the changes of the last pull of the repository.', number=section.padded_number(), name=entry.course.name) }}">
                                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                                 <button type="submit" class="small quiet action material-symbols-outlined"{% if current or entry.repo_course.hidden %} disabled{% endif %} title="{{ update_title }}" aria-label="{{ _('Update section %(number)s', number=section.padded_number()) }}">sync</button>
                               </form>
+{%- endif %}
                               <a class="edit button small quiet confirm material-symbols-outlined" href="{{ url_for('get_section', section_id=section.id, _anchor='settings') }}" title="{{ _('Edit') }}" aria-label="{{ _('Edit section %(number)s', number=section.padded_number()) }}">edit</a>
                               <a class="delete button small quiet danger material-symbols-outlined" href="{{ url_for('get_section_removal', section_id=section.id) }}" title="{{ _('Delete or archive') }}" aria-label="{{ _('Delete or archive section %(number)s', number=section.padded_number()) }}">delete</a>
 {%- endcall %}
@@ -95,7 +94,6 @@
 {%-   endif %}
                         <a class="enter button outline" href="{{ with_version(entry.course.build_url(), entry.version) }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
-{%- endif %}
 {%- endcall %}
 {%- endif %}
             {#- The courses where the user is enrolled, each one with the section that they see, the

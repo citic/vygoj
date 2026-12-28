@@ -32,9 +32,9 @@ class CourseViewer:
 
     @functools.cached_property
     def taught(self) -> list:
-        """ The sections of the course that the user teaches, none if they are not a professor
-        anymore """
-        if not self.courses or not has_role('professor'):
+        """ The sections of the course that the user teaches, also the ones without a repo, none if
+        they are not a professor anymore """
+        if not self.user_id or not has_role('professor'):
             return []
         return course_sections(self.name, self.user_id)
 
@@ -42,7 +42,7 @@ class CourseViewer:
         """ Return the codes of the sections that the user teaches with the repo of the loaded
         course """
         return [section_code(section) for section in self.taught
-            if section.course.repo_path() == course.repo]
+            if section.course is not None and section.course.repo_path() == course.repo]
 
     def owns(self, version: CourseSection | RepoCourse) -> bool:
         """ True if the version is of a repo of the user """

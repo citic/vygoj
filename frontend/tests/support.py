@@ -502,12 +502,12 @@ def add_offered_section(app: flask.Flask, offer_id: int, code: str, professors: 
         offer = PlanOffer.find(offer_id)
         unit, institution = offer.unit, offer.unit.institution()
         campus, campus_code = unit.own_campus()
-        section = CourseSection(offer_id=offer.id,
-            offered_course_id=InstitutionCourse.with_code(institution.id, code).id,
-            institution_id=institution.id, unit_ids=[unit.id], **{ 'year': offer.year,
-            'term': offer.term, 'campus': campus, 'campus_code': campus_code, 'number': 1,
-            'modality': 'regular', 'currency': 'USD', 'virtuality': 'in_person',
-            **offer.section_dates(), **fields })
+        course = InstitutionCourse.with_code(institution.id, code)
+        section = CourseSection(offer_id=offer.id, offered_course_id=course.id,
+            course_name=course.section_name(), configured=False, institution_id=institution.id,
+            unit_ids=[unit.id], **{ 'year': offer.year, 'term': offer.term, 'campus': campus,
+            'campus_code': campus_code, 'number': 1, 'modality': 'regular',
+            'currency': 'USD', 'virtuality': 'in_person', **offer.section_dates(), **fields })
         section.professor_ids = [professor.id for professor in professors]
         section.lesson_times = parse_schedule(schedule)
         db.session.add(section)
@@ -597,8 +597,7 @@ PAGES = {
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
         '/course/CI0112/section/new',
         '/section/{section_id}', '/section/{section_id}/signatures',
-        '/section/{section_id}/delete', '/section/{assigned_id}/offer',
-        '/section/{assigned_id}/offer/CI0112',
+        '/section/{section_id}/delete', '/section/{assigned_id}', '/section/{assigned_id}/delete',
         '/section/{section_id}/student/{student_id}',
         '/section/{section_id}/student/{student_id}/problem/sum',
         '/section/{section_id}/student/{student_id}/page/cursors',

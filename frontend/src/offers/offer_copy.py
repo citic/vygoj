@@ -4,6 +4,7 @@ a year before. See "Copy of an offer" in
 design/readme.adoc """
 from flask_babel import gettext, ngettext
 
+from courses.course_section import taken_numbers
 from db import db
 from offers.offered_course import new_section, offer_sections, taught_courses
 from offers.plan_offer import PlanOffer
@@ -17,6 +18,8 @@ class OfferCopy:
     # The codes of the courses that already have sections in the term of the new offer, in the one
     # of another plan, and take none
     kept_codes: list
+    # The names of the ones whose number is taken in the term, which add() finds
+    taken_names: list
     # The teams whose coordinators the new offer takes (TeachingTeam)
     teams: list
 
@@ -24,7 +27,7 @@ class OfferCopy:
         """ Find the sections of the source, given the new offer with its term, not stored yet. They
         are the ones that the unit made, also in the offer of another plan that shares the course,
         of the courses that the unit still teaches in the plan """
-        self.source, self.offer = source, offer
+        self.source, self.offer, self.taken_names = source, offer, []
         courses = taught_courses(offer.plan)
         ids = list(courses)
         busy_ids = { section.offered_course_id for section in offer_sections(offer, ids) }
@@ -45,9 +48,10 @@ class OfferCopy:
             if team.course_id not in named_ids]
 
     def add(self):
-        """ Add the copies to the new offer, stored but not committed, for their professors to open.
-        They have what the unit decided of each section, but the professors who no longer are, and
-        neither do they coordinate the courses """
+        """ Add the copies to the new offer, stored but not committed, for their professors to
+        configure. They have what the unit decided of each section, but the professors who no longer
+        are, and neither do they coordinate the courses. A section whose number a professor took in
+        the term, in one that they offer out of the units, is not copied """
         professor_ids = active_professors({ user_id for section in self.sections
             for user_id in section.professor_ids } | { team.coordinator_id for team in self.teams
             if team.coordinator_id is not None })
@@ -55,13 +59,19 @@ class OfferCopy:
             if team.coordinator_id in professor_ids:
                 db.session.add(TeachingTeam(course_id=team.course_id, year=self.offer.year,
                     term=self.offer.term, coordinator_id=team.coordinator_id))
+        copied = []
         for section in self.sections:
             copy = new_section(self.offer, section.offered_course_id)
+            if taken_numbers(copy.course_name, copy, [section.number]):
+                self.taken_names.append(f'{section.offered_course.code} {section.padded_number()}')
+                continue
+            copied.append(section)
             copy.number, copy.virtuality = section.number, section.virtuality
             copy.room, copy.lesson_times = section.room, section.lesson_times
             copy.professor_ids = [user_id for user_id in section.professor_ids
                 if user_id in professor_ids]
             db.session.add(copy)
+        self.sections = copied
 
     def message(self) -> str:
         """ Return what was copied, for the page """
@@ -72,4 +82,8 @@ class OfferCopy:
         if self.kept_codes:
             text += ' ' + gettext('These courses already had sections in the term, so theirs were'
                 ' not copied: %(courses)s.', courses=', '.join(self.kept_codes))
+        if self.taken_names:
+            text += ' ' + gettext('These sections were not copied, because a professor already'
+                ' offers others with their numbers in the term: %(sections)s.',
+                sections=', '.join(self.taken_names))
         return text

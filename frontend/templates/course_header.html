@@ -25,7 +25,7 @@
 {%- set represented = logo_unit(units[0]) if units else none %}
 {%- set institution = units[-1] if units and logo_src(units[-1]) and units[-1] != represented else none %}
 {%- set gavel = '/img/logo2.svg' %}
-{%- set instructors = course_instructors(course) %}
+{%- set instructors = course_instructors(course, [section] if section else []) %}
           <section class="course_details">
             <header class="summary">
 {%- if course.banner %}
@@ -100,13 +100,18 @@
 {%- endmacro %}
 
 {#- The code of the section, which names the folders of the solutions of its students, and the
-    version of the course that they see, its commit, with the form that updates it, if any #}
+    version of the course that they see, its commit, with the form that updates it, if any. A section
+    without a repo has no version #}
 {%- macro version_facts(commit, section_code='', update='') %}
               <ul class="version_facts">
 {%- if section_code %}
                 <li class="section_code" title="{{ _('Code of the section') }}">{{ _('Code') }}: <code>{{ section_code }}</code></li>
 {%- endif %}
+{%- if commit %}
                 <li class="version" title="{{ _('Version of the course') }}">{{ _('Version') }} <code title="{{ commit }}">{{ commit[:7] }}</code>{{ update }}</li>
+{%- else %}
+                <li class="version">{{ _('No repository') }}</li>
+{%- endif %}
               </ul>
 {%- endmacro %}
 

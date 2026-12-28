@@ -64,7 +64,7 @@ class DailyActivity(db.Model):
     @staticmethod
     def of_section(section: CourseSection):
         """ Return the SQL condition of the rows of the section """
-        return db.and_(DailyActivity.course == section.course.name,
+        return db.and_(DailyActivity.course == section.course_name,
             DailyActivity.section_code == section_code(section))
 
     @staticmethod

@@ -47,7 +47,7 @@ class StudentReview:
         student = User.find(user_id)
         if not student or not Enrollment.exists(section, student.id):
             flask.abort(404)
-        course = CourseController.load_course(section.course, section)
+        course = CourseController.section_course(section)
         if course is None:
             flask.abort(404)
         return StudentReview(section, student, course)

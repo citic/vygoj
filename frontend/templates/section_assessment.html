@@ -6,7 +6,9 @@
     in the order of the tree, each one with its name, which the page checks while the professor
     types it, its description, and its components in a table, the two of the catalog first in the
     scheme of the section, whose numbers of assessment tasks come from the version of the course
-    of the section, and the components that the professor adds with the (+) of a row, below it,
+    of the section, hidden without a repo, which has neither exercises nor concepts, so a button
+    below the table adds the first component, and the components that the professor adds with the
+    (+) of a row, below it,
     or a copy of the row with its duplicate button, and removes with its (−) while their tasks have no grades (their numbers of tasks and of the
     ones that count cannot go down then either, nor their breakdowns change). The breakdown of
     each added component is the score of each task (a component of tasks) or a nested scheme,
@@ -90,7 +92,7 @@
     concepts), named in the language of the user, with the number of its tasks in the course, or
     a component that the professor added, all of whose fields they fill: a component of tasks, or
     a component of a scheme, whose number of tasks is the one of the tree of its breakdown.
-    number is its position, from 1, and own_ref the ref of its scheme. Each field is named by the
+    number is its position, from 1, without the hidden ones, and own_ref the ref of its scheme. Each field is named by the
     header of its column #}
 {%- macro component_row(row, kind, number, own_ref) %}
 {%- set added = kind in ('tasks', 'scheme') %}
@@ -101,7 +103,7 @@
 {%- set grades = graded.get(row.component_id.data) if added else none %}
 {%- set last = grades.number if grades else 0 %}
 {%- set counted = grades.counted if grades else 1 %}
-            <tr class="component" data-kind="{{ kind }}"{% if not added and count is not none %} data-count="{{ count }}"{% endif %}>
+            <tr class="component" data-kind="{{ kind }}"{% if not added and not it.section.course and not row.weight.data %} hidden{% endif %}{% if not added and count is not none %} data-count="{{ count }}"{% endif %}>
               <th scope="row" class="number"><span class="position">{{ number }}</span>
 {%- if added %} <button type="button" class="duplicate small quiet confirm material-symbols-outlined" title="{{ _('Duplicate the component, without its name and description') }}" aria-label="{{ _('Duplicate the component') }}" hidden>content_copy</button>{% endif %}
 {%- if kind != 'exercises' %} <button type="button" class="add small quiet confirm material-symbols-outlined" title="{{ _('Add a component below') }}" aria-label="{{ _('Add a component below') }}" hidden>add</button>{% endif %}
@@ -150,7 +152,9 @@
 {%- set weights = entries|map(attribute='form.weight.data')|select('number')|list %}
 {%- set name_id = 'scheme_name' if is_root else fields.name.id %}
 {%- set description_id = 'scheme_description' if is_root else fields.description.id %}
-{%- set hint = _('Optional. With a name, the other sections of your courses may use the scheme.') %}
+{%- set hint = _('Optional. With a name, your other sections may use the scheme.') %}
+{#- The components of the catalog, in a section without a repo #}
+{%- set hidden = entries[:2]|rejectattr('form.weight.data')|list|length if is_root and not it.section.course else 0 %}
           <fieldset class="scheme{% if is_root %} components{% endif %}" data-ref="{{ fieldset.ref }}" data-depth="{{ fieldset.depth }}"{% if not fieldset.editable %} disabled{% endif %}>
 {{- item_legend(fieldset, 'scheme', none if fieldset.editable else _('Make a copy of the scheme for this section, which you may change'), _('Remove the scheme') if not is_root and fieldset.scheme is none else none, _('Assessment components') if is_root else none) }}
 {%- if fieldset.owner is not none %}
@@ -170,7 +174,11 @@
               {{ fields.description(id=description_id, rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}
             </p>
 {%- if is_root %}
+{%-   if not it.section.course %}
+            <p class="hint">{{ _('Weight of each component in the grade of the students, as percentages. The section has no repository, so it has no exercises nor concepts: add the components that you grade, such as quizzes or projects, with the number of their assessment tasks and, if only the best ones of each student count, how many, or break one down with another scheme. Changes apply at once to every grade of the section.') }}</p>
+{%-   else %}
             <p class="hint">{{ _('Weight of each component in the grade of the students, as percentages. The exercises and concepts come from the course; add the components that you grade, such as quizzes or projects, with the number of their assessment tasks and, if only the best ones of each student count, how many, or break one down with another scheme. Changes apply at once to every grade of the section.') }}</p>
+{%-   endif %}
 {%- endif %}
             <div class="table_frame">
               <table class="components_table data_table">
@@ -189,7 +197,7 @@
 {%- for entry in entries %}
 {%- set row = entry.form %}
 {%- set kind = ('exercises', 'concepts')[loop.index0] if is_root and loop.index0 < 2 else ('scheme' if row.breakdown.data and row.breakdown.data[0] in 'sn' else 'tasks') %}
-{{- component_row(row, kind, loop.index, fieldset.ref) }}
+{{- component_row(row, kind, loop.index - hidden, fieldset.ref) }}
 {%- endfor %}
                 </tbody>
                 <tfoot>
@@ -205,6 +213,9 @@
                 </tfoot>
               </table>
             </div>
+{%- if is_root and not it.section.course %}
+            <button type="button" class="add_component button small outline confirm" hidden><span class="symbol material-symbols-outlined" aria-hidden="true">add</span> {{ _('Add a component') }}</button>
+{%- endif %}
 {%- if is_root and form.concepts_shown() %}
             <p class="lock_minutes">
               {{ form.lock_minutes.label }}
@@ -289,7 +300,7 @@
 {{- item_legend(fieldset, 'rubric', _('Make a copy of the rubric for this section, which you may change') if not fieldset.editable or locked else none, _('Remove the rubric') if fieldset.stored is none else none) }}
 {{- item_notes(fieldset, _('Read only: it is the rubric of %(section)s. Copy it to change it.', section=fieldset.owner), _('Read only: the section of this rubric was deleted. Copy it to change it.')) }}
             {{ fields.ref(id=false) }}
-{{- item_name('rubric', fields.name, _('Name of the rubric'), _('Optional. With a name, the other sections of your courses may use the rubric.'), _('Another rubric has this name.')) }}
+{{- item_name('rubric', fields.name, _('Name of the rubric'), _('Optional. With a name, your other sections may use the rubric.'), _('Another rubric has this name.')) }}
             <p class="rubric_description">
               {{ fields.description.label }}
               {{ fields.description(rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}
@@ -336,7 +347,7 @@
 {{- item_legend(fieldset, 'scale', _('Make a copy of the scale for this section, which you may change') if not fieldset.editable or locked else none, _('Remove the scale') if fieldset.stored is none else none) }}
 {{- item_notes(fieldset, _('Read only: it is the scale of %(section)s. Copy it to change it.', section=fieldset.owner), _('Read only: the section of this scale was deleted. Copy it to change it.')) }}
             {{ fields.ref(id=false) }}
-{{- item_name('scale', fields.name, _('Name of the scale'), _('Optional. With a name, the other sections of your courses may use the scale.'), _('Another scale has this name.')) }}
+{{- item_name('scale', fields.name, _('Name of the scale'), _('Optional. With a name, your other sections may use the scale.'), _('Another scale has this name.')) }}
             <p class="scale_description">
               {{ fields.description.label }}
               {{ fields.description(rows=1, maxlength=1000) }}{{ field_errors(fields.description) }}

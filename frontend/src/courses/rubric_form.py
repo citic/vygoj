@@ -302,11 +302,11 @@ class RubricItems:
                 form.user_id) for component in tree.graded_components()]
             rubrics = { component.rubric for component in components if component.rubric }
             rubrics |= { entry.stored for entry in self.rubrics if entry.stored }
-            rubrics |= set(available_items(Rubric, form.section, form.user_id))
+            rubrics |= set(available_items(Rubric, form.user_id))
             scales = { criterion.scale for rubric in rubrics for criterion in rubric.criteria }
             scales |= { component.scale for component in components if component.scale }
             scales |= { entry.stored for entry in self.scales if entry.stored }
-            scales |= set(available_items(Scale, form.section, form.user_id))
+            scales |= set(available_items(Scale, form.user_id))
             self.choosable = ({ rubric.id for rubric in rubrics },
                 { scale.id for scale in scales })
         return self.choosable
@@ -326,7 +326,7 @@ class RubricItems:
         for entry in self.scales:
             if entry.stored or entry.key in used_scales:
                 fields = entry.fields
-                scale = entry.stored or Scale(course_id=section.course_id, owner_section=section)
+                scale = entry.stored or Scale(owner_section=section)
                 scale.update({ 'name': fields.name.data, 'description': fields.description.data
                     or '', 'kind': fields.kind(), 'levels': [{ 'name': row.name.data,
                     'value': round(row.value.data, VALUE_DECIMALS),
@@ -337,7 +337,7 @@ class RubricItems:
         rubrics = {}
         for entry in rubric_entries:
             fields = entry.fields
-            rubric = entry.stored or Rubric(course_id=section.course_id, owner_section=section)
+            rubric = entry.stored or Rubric(owner_section=section)
             rubric.update({ 'name': fields.name.data, 'description': fields.description.data
                 or '', 'criteria': [{ 'name': row.name.data, 'description': row.description.data
                 or '', 'weight': row.weight.data, 'scale': scales.get(scale_key(row.scale.data))
@@ -416,7 +416,7 @@ class RubricFieldsets:
             'label': fieldset['fields'].name.data or fieldset['title'] } for fieldset in fieldsets]
         refs = { option['ref'] for option in options }
         options += [{ 'ref': f'{letter}{item.id}', 'label': item.shown(item.name) }
-            for item in available_items(model, self.form.section, self.form.user_id)
+            for item in available_items(model, self.form.user_id)
             if f'{letter}{item.id}' not in refs]
         return options
 

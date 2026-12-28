@@ -12,8 +12,8 @@
   <h3>{{ it.concept }}</h3>
 {%- for item in it.sections %}
   <section class="course">
-    <h4>{{ item.title or item.section.course.name }}</h4>
-    <p class="section">{{ item.section.course.name }} · {{ macros.section_name(item.section) }}</p>
+    <h4>{{ item.title or item.section.course_name }}</h4>
+    <p class="section">{{ item.section.course_name }} · {{ macros.section_name(item.section) }}</p>
     <dl class="criteria">
       <dt class="achievement">{{ _('Achievement') }}</dt><dd class="achievement">{{ grade(item.achievement) }} <time datetime="{{ item.day }}">{{ item.date }}</time></dd>
 {%-   for criterion in item.criteria %}

@@ -27,7 +27,7 @@ class DeadlineController:
         """ Change the deadline of a material in the section (change()), or answer 404 if the
         version of its course cannot be loaded """
         section = SectionController.own_section(section_id)
-        course = CourseController.load_course(section.course, section)
+        course = CourseController.section_course(section)
         if course is None:
             flask.abort(404)
         return DeadlineController.change(course, section)

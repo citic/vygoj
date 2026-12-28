@@ -75,8 +75,8 @@ class SectionAssistant(db.Model):
 
 def section_copy(section: CourseSection) -> dict:
     """ Return the data of the section that its assistants keep, as columns of SectionAssistant """
-    course = CourseController.load_course(section.course, section)
-    title = (course.title if course else '') or section.course.name
+    course = CourseController.section_course(section)
+    title = (course.title if course else '') or section.course_name
     return {
         'course_title': title[:MAX_TITLE_LENGTH],
         'number': section.number,

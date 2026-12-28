@@ -144,34 +144,34 @@ def version_changes(page: vyg.Page) -> list:
             for code, params in question_changes(old, page, answered)] if old else []
     return changes
 
-def section_changes(section: CourseSection) -> list | None:
+def section_changes(section: CourseSection, new_course: vyg.Course | None) -> list | None:
     """ Return the changes of the pages whose questions students of the section answered, from
-    the version of the course that it shows to the last pull, as [(page, [(code, params)])] of
-    material_warnings.py, only the pages with changes, or None if git cannot read a version """
-    repo_course = section.course
-    answered_pages = Answer.answered_pages(repo_course.name, section_code(section))
+    the version of the course that it shows to the given one, its last pull or the one of another
+    repo, as [(page, [(code, params)])] of material_warnings.py, only the pages with changes, or
+    None if git cannot read a version """
+    name = section.course_name
+    answered_pages = Answer.answered_pages(name, section_code(section))
     if not answered_pages:
         return []
-    old_course = CourseController.load_course(repo_course, section)
-    new_course = CourseController.load_course(repo_course)
+    old_course = CourseController.section_course(section)
     if not old_course or not new_course:
         return None
     number = sections_text([section])
     changes = []
     try:
-        for name in answered_pages:
-            old = load_page(old_course, name)
+        for page_name in answered_pages:
+            old = load_page(old_course, page_name)
             if not old:
                 continue
-            new = load_page(new_course, name)
-            answered = merge_items(Answer.answered_items(repo_course.name, name,
+            new = load_page(new_course, page_name)
+            answered = merge_items(Answer.answered_items(name, page_name,
                 [section_code(section)]).values())
             page_changes = ([('page_removed', {})] if new is None
                 else question_changes(old, new, answered))
             if page_changes:
-                changes.append((name, [(code, {**params, 'sections': number})
+                changes.append((page_name, [(code, {**params, 'sections': number})
                     for code, params in page_changes]))
     except GitError:
-        app.logger.exception('could not compare the pages of %s', repo_course.name)
+        app.logger.exception('could not compare the pages of %s', name)
         return None
     return changes

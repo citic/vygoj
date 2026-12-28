@@ -52,6 +52,10 @@ def now() -> datetime.datetime:
     """ Return the current time in UTC """
     return datetime.datetime.now(datetime.timezone.utc)
 
+def is_course_name(name) -> bool:
+    """ Return whether the value, e.g. of a URL, may be the name of a course """
+    return isinstance(name, str) and NAME_PATTERN.fullmatch(name) is not None
+
 class RepoCourse(db.Model):
     """ A course of the main branch of a professor repo, which the professor offers in sections """
     __tablename__ = 'repo_courses'
@@ -77,7 +81,7 @@ class RepoCourse(db.Model):
     def named(name: str) -> list:
         """ Return the courses of the given name, one for each repo that has it, also the hidden
         ones, the last one that a pull found for the first time first """
-        if not isinstance(name, str) or not NAME_PATTERN.fullmatch(name):
+        if not is_course_name(name):
             return []
         return db.session.scalars(db.select(RepoCourse)
             .options(joinedload(RepoCourse.repo).joinedload(ProfessorRepo.user))
@@ -291,6 +295,10 @@ def sync_courses(repo: ProfessorRepo, names: list, commit: str):
             course.commit, course.hidden = commit, False
     for name, course in courses.items():
         if name not in names:
+            # A section that chooses the course meanwhile (repo_error() of section_repository.py)
+            # ends first, or finds that the repo does not have it: deleting the course would delete
+            # the section with its students
+            db.session.refresh(course, with_for_update=True)
             if course.sections:
                 course.hidden = True
             else:

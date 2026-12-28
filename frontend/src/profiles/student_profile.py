@@ -39,7 +39,7 @@ def profile_breadcrumbs(access: UserAccess, section_id: int | None) -> list | No
         return None
     return [
         { 'href': flask.url_for('get_index', _anchor='taught_courses'),
-            'text': section.course.name },
+            'text': section.course_name },
         { 'href': flask.url_for('get_section', section_id=section.id, _anchor='students'),
             'text': section_code(section) },
         { 'href': profile_url(section, access.user), 'text': access.user.username },

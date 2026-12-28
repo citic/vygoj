@@ -97,9 +97,9 @@ def add_labs(section_id: int, kind: str, levels: list | None, criteria: list = N
     the component """
     with app.app_context():
         section = db.session.get(CourseSection, section_id)
-        owner = { 'course_id': section.course_id, 'owner_section_id': section_id }
+        owner = { 'owner_section_id': section_id }
         scale = scale_of(kind, HELP if levels is None else levels)
-        scale.course_id, scale.owner_section_id, scale.name = (*owner.values(), 'Help')
+        scale.owner_section_id, scale.name = section_id, 'Help'
         for level in scale.levels:
             level.description = f'{level.name} descriptor'
         breakdown = { 'rubric': None, 'scale': scale }
@@ -217,7 +217,7 @@ def labs(section_id: int):
 def counts() -> tuple:
     """ Return the number of rubrics and of scales of the database, without the ones of VygOJ """
     with app.app_context():
-        return tuple(db.session.query(model).filter(model.course_id.is_not(None)).count()
+        return tuple(db.session.query(model).filter(model.provided.is_(False)).count()
             for model in (Rubric, Scale))
 
 @pytest.fixture(name='teaching_section')

@@ -1,13 +1,16 @@
 """ What the students did in a section, which its deletion would lose (#97): who has work of their
 own in it, the progress of each one, for the page that a professor of it confirms
-(courses/section_removal.py), and the deletion of the rows that are kept by the code of the section.
-See "Closing a section" in design/readme.adoc """
+(courses/section_removal.py), and the deletion of a section, with the rows kept by its code. See
+"Closing a section" in design/readme.adoc """
 import dataclasses
 
+from courses.assessment_scheme import AssessmentScheme
 from courses.concept_assessment import ConceptAssessment
 from courses.course_controller import CourseController
 from courses.course_section import CourseSection, Enrollment, section_code
 from courses.grade_history import GradeHistory
+from courses.rubric import remove_unused_items
+from courses.scheme_tree import remove_unused, sections_using
 from courses.section_average import student_grades
 from courses.section_invitation import SectionInvitation
 from courses.task_grade import TaskGrade
@@ -26,7 +29,7 @@ SOLVED_MODELS = (Progress, Answer, Run)
 def of_section(model, section: CourseSection):
     """ Return the SQL condition of the rows of the section in a table that keeps the name of the
     course and the code of the section """
-    return db.and_(model.course == section.course.name,
+    return db.and_(model.course == section.course_name,
         model.section_code == section_code(section))
 
 def user_ids_of(model, *conditions) -> set:
@@ -76,6 +79,15 @@ class SectionWork:
         """ True if the section may be deleted: nobody has work of their own in it """
         return not self.worker_ids
 
+    def lost_schemes(self) -> list:
+        """ Return the names of the assessment schemes of the section that are deleted with it,
+        since no other section uses them: only its professors could choose them """
+        schemes = db.session.scalars(db.select(AssessmentScheme).where(
+            AssessmentScheme.owner_section_id == self.section.id,
+            AssessmentScheme.name.is_not(None)).order_by(AssessmentScheme.name))
+        return [scheme.name for scheme in schemes
+            if all(section == self.section for section in sections_using([scheme.id]))]
+
     def last_active(self) -> LastActivity | None:
         """ Return when any student with work was active in the section for the last time """
         moments = DailyActivity.last_active_students(self.section)
@@ -87,7 +99,7 @@ class SectionWork:
         users = db.session.scalars(db.select(User).where(User.id.in_(self.worker_ids))).all()
         enrolled = user_ids_of(Enrollment, Enrollment.section_id == self.section.id,
             Enrollment.is_active())
-        course = CourseController.load_course(self.section.course, self.section)
+        course = CourseController.section_course(self.section)
         grades = student_grades(self.section, course, [user.id for user in users]) if course else {}
         solved = dict(db.session.execute(db.select(Progress.user_id, db.func.count())
             .where(of_section(Progress, self.section)).group_by(Progress.user_id)).all())
@@ -106,3 +118,14 @@ def delete_work(section: CourseSection):
             (Run, Run.finished.is_not(None))):
         db.session.execute(db.delete(model).where(of_section(model, section), *conditions))
     DailyActivity.forget_section(section)
+
+def delete_section(section: CourseSection):
+    """ Delete a section without own work, with its enrollments, its invitations, what is stored by
+    its code, and the schemes, rubrics, and scales that only it used, in the transaction of the
+    request. The solutions stay in the repos of the students """
+    delete_work(section)
+    db.session.execute(db.delete(CourseSection).filter_by(id=section.id))
+    # The database left the schemes, rubrics, and scales of the section without owner
+    db.session.expire_all()
+    remove_unused()
+    remove_unused_items()

@@ -6,6 +6,7 @@ plan never changes the previous ones. These courses are not the ones that profes
 judge (courses/repo_course.py). See "Curriculum of a study plan" in design/readme.adoc """
 import dataclasses
 import re
+import unicodedata
 
 from flask_babel import gettext
 
@@ -56,6 +57,13 @@ class InstitutionCourse(db.Model):
         return db.session.scalar(db.select(InstitutionCourse).where(
             InstitutionCourse.institution_id == institution_id,
             db.func.lower(InstitutionCourse.code) == db.func.lower(code)))
+
+    def section_name(self) -> str:
+        """ Return the name of the course in its sections, as the repos of the professors name it,
+        with only capital letters and digits, e.g. CI0112 for CI-0112. It is part of the URLs of the
+        course, and of the paths of the solutions of its students """
+        plain = unicodedata.normalize('NFKD', self.code)
+        return re.sub('[^A-Za-z0-9]', '', plain).upper() or f'C{self.id}'
 
     def may_change(self, access: UnitAccess) -> bool:
         """ Return whether the user may change the code, name, and unit of the course, which change

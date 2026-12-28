@@ -22,7 +22,7 @@ from courses.course_section import (DURATION_WEEKS, DURATIONS, INDEFINITE, MAX_C
     NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection, Enrollment, section_code,
     section_labels, taken_numbers)
 from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
-    assessment_form, choosable_roots, choose_scheme, course_counts, tree_values)
+    assessment_form, choosable_roots, choose_scheme, tree_values)
 from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
 from courses.rubric import (Rubric, Scale, item_name_taken, remove_unused_items,
     sections_using_items)
@@ -33,13 +33,14 @@ from courses.course_viewer import CourseViewer
 from courses.material_dates import CourseDates, date_changes
 from courses.material_points import drafts_of, language_conflicts_of, problem_values
 from courses.offered_section import UNIT_FIELDS
-from courses.period_changes import PeriodChanges, period_changes
+from courses.period_changes import PERIOD_FIELDS, period_changes
 from courses.repo_course import RepoCourse, reported_names
 from courses.section_assistant import SectionAssistant
 from courses.section_average import section_average
 from courses.section_calendar import form_calendar
-from courses.section_grade import default_weights
 from courses.section_progress import section_progress
+from courses.section_repository import (available_courses, first_weights, last_version,
+    repo_changes, repo_error, repo_label, show_repo)
 from courses.section_roster import SectionRoster, has_student_work
 from courses.section_unit import MAX_SECTION_UNITS
 from courses.signature_sheet import SignatureForm, least_count
@@ -154,6 +155,10 @@ class SectionForm(flask_wtf.FlaskForm):
             message=lazy_gettext('The enrollment password is not valid.'))],
         widget=wtforms.widgets.PasswordInput(hide_value=False))
     manual_enroll = wtforms.BooleanField(lazy_gettext('Manual enrollment by the professor'))
+    # The course of the repo that the section shows (RepoCourse), only in the form of a section that
+    # exists (choose_repo())
+    course_id = wtforms.SelectField(lazy_gettext('Repository'), choices=[],
+        coerce=lambda value: int(value) if value else None)
     cost = wtforms.DecimalField(lazy_gettext('Cost'), places=2, default=0,
         validators=[validators.InputRequired(), validators.NumberRange(0, MAX_COST)])
     currency = wtforms.SelectField(lazy_gettext('Currency'), choices=[],
@@ -213,6 +218,13 @@ class SectionForm(flask_wtf.FlaskForm):
         # A section without year shows an empty field
         if self.year.data == NO_YEAR and ('year' in self.fixed or not self.is_submitted()):
             self.year.data = None
+
+    def choose_repo(self, section: CourseSection, courses: list):
+        """ Offer the given courses of repos (RepoCourse) for the section, and none if a unit offers
+        it. A request without the field keeps the one of the section """
+        self.course_id.choices = choices([
+            *([('', gettext('(No repository)'))] if section.offer_id is not None else []),
+            *((str(course.id), repo_label(section, course)) for course in courses)])
 
     def validate(self, extra_validators=None) -> bool:
         """ Check the fields, and the rules between them: the weeks of a section that is not
@@ -302,16 +314,28 @@ class SectionForm(flask_wtf.FlaskForm):
         section.campus = (section.campus or '').strip()
         section.password = self.password.data or None
 
+def check_repo(form: SectionForm, section: CourseSection) -> bool:
+    """ Return whether the section may show the course of the repo of the valid form, or add the
+    error to the form """
+    error = repo_error(section, chosen_course(form))
+    if error:
+        form.course_id.errors = [*form.course_id.errors, error]
+    return error is None
+
+def chosen_course(form: SectionForm) -> RepoCourse | None:
+    """ Return the course of the repo that the valid form chooses, or None """
+    return form.course_id.data and db.session.get(RepoCourse, form.course_id.data)
+
 def update_changes(section: CourseSection) -> tuple:
     """ Return the changes of the last version of the course of the section that its professor
     confirms before the update: the ones of the pages that its students answered
     (section_changes()), and the ones of the dates of its contents (date_changes()), each of
     them None if the versions cannot be compared """
-    old_course = CourseController.load_course(section.course, section)
+    old_course = CourseController.section_course(section)
     new_course = CourseController.load_course(section.course)
     dates = (date_changes(CourseDates(old_course, section), CourseDates(new_course, section))
         if old_course and new_course else None)
-    return section_changes(section), dates
+    return section_changes(section, new_course), dates
 
 def edit_changes(old_values: dict, old_password: str | None, section: CourseSection) -> dict:
     """ Return what the form changed in the section, stored already, from its old values
@@ -324,22 +348,73 @@ def edit_changes(old_values: dict, old_password: str | None, section: CourseSect
         changes['password'] = [old_values['password'], new_values['password']]
     return changes
 
-def confirm_dates(section: CourseSection, form: SectionForm, changes: PeriodChanges):
+def confirm_settings(section: CourseSection, form: SectionForm):
     """ Return the page that asks the professor to confirm the form of the section, with the dates
-    of its contents that it changes for its students. It has the form in hidden fields, also the
-    password of the section, so the browser does not store the page """
+    of its contents that it changes for its students, and what they lose with another repo, or None
+    if there is nothing to confirm. It has the form in hidden fields, also the password of the
+    section, so the browser does not store the page """
+    course = chosen_course(form)
+    moved = course != section.course
+    dates = period_changes(section, { name: getattr(form, name).data for name in PERIOD_FIELDS },
+        moved, last_version(section, course) if moved else None)
+    repo = repo_changes(section, course)
+    if dates is None and repo is None:
+        return None
+    number = section.padded_number()
     return flask.render_template('section_dates.html', it={
-        'title': gettext('Dates of section %(number)s', number=section.padded_number()),
+        'title': gettext('Repository of section %(number)s', number=number) if moved
+            else gettext('Dates of section %(number)s', number=number),
         'user': flask.session.get('user'),
         'section': section,
         'fields': form.sent_values(),
-        'changes': changes,
+        'changes': dates,
+        'moved': moved,
+        'lost': repo.lost if repo else [],
+        'pages': page_warnings(repo.pages if repo else []),
         'breadcrumbs': [
             { 'href': flask.url_for('get_index', _anchor='taught_courses'),
-                'text': section.course.name },
+                'text': section.course_name },
             { 'href': flask.url_for('get_section', section_id=section.id),
                 'text': section_code(section) }],
     }), 200, NO_STORE
+
+def page_warnings(changes: list | None) -> list | None:
+    """ Return the changes of the pages that the students answered (section_changes()) with their
+    texts, [(page, [text])] """
+    return None if changes is None else [(page, [warning_text(code, params)
+        for code, params in page_changes]) for page, page_changes in changes]
+
+def store_settings(section: CourseSection, form: SectionForm) -> bool:
+    """ Store the valid form in the section, with the course of its repo, log what changed, and
+    tell the professor. Return False, with the error, if it could not be stored """
+    old_values, old_password = section.values(), section.password
+    old_course, old_commit, course = section.course, section.commit, chosen_course(form)
+    moved = course != old_course
+    if moved:
+        if course is not None and not SectionController.prepare(course, course.commit):
+            return False
+        show_repo(section, course)
+    form.store_in(section, form.number.numbers()[0])
+    first_time, section.configured = not section.configured, True
+    if not SectionController.save(form):
+        return False
+    SectionAssistant.refresh(section)
+    db.session.commit()
+    changes = edit_changes(old_values, old_password, section)
+    if first_time:
+        changes['configured'] = [False, True]
+    if moved:
+        changes['repo'] = [repo and repo.repo_path() for repo in (old_course, course)]
+        changes['commit'] = [old_commit, section.commit]
+        SectionController.release(old_course, old_commit)
+    if changes:
+        log_event('section_edit', { 'section_id': section.id, 'changes': changes },
+            course=section.course_name, section_code=section_code(section))
+    flask.flash(gettext('Section %(number)s of %(name)s saved.', number=section.padded_number(),
+        name=section.course_name), 'success')
+    if moved and course is not None:
+        SectionController.tell_drafts(course)
+    return True
 
 class SectionController:
     """ Routes of the sections: offer a course in a new section, show and edit a section and its
@@ -353,6 +428,8 @@ class SectionController:
         or without them (default_weights()) """
         repo_course = SectionController.own_course(name)
         form = SectionForm()
+        # The course of the URL
+        del form.course_id
         if form.validate_on_submit():
             numbers = form.number.numbers()
             if CourseSection.count(repo_course.id) + len(numbers) > MAX_SECTIONS_PER_COURSE:
@@ -362,7 +439,7 @@ class SectionController:
             sections, weights = [], first_weights(repo_course)
             for number in numbers:
                 section = CourseSection(course=repo_course, commit=repo_course.commit,
-                    assessment_scheme=AssessmentScheme(course_id=repo_course.id, weights=weights))
+                    assessment_scheme=AssessmentScheme(weights=weights))
                 section.professor_ids = [User.logged_id()]
                 form.store_in(section, number)
                 sections.append(section)
@@ -376,10 +453,13 @@ class SectionController:
     def show(section_id: int):
         """ Show the page of a section of the logged professor, with the progress of its students
         and its forms, and save the form of the section, confirmed first (confirm=1) if it changes
-        the dates of the contents for students with progress (period_changes()), whose Cancel
-        (cancel) goes back to the form of the stored section. A scheme with a name in the URL
-        (?scheme=<id>) shows in the Assessment tab, read only, which the section may use or copy
-        instead of its own """
+        the dates of the contents for students with progress (period_changes()), or takes graded
+        contents from them with another repo (repo_changes()), whose Cancel (cancel) goes back to
+        the form of the stored section. A scheme with a name in the URL (?scheme=<id>) shows in the
+        Assessment tab, read only, which the section may use or copy instead of its own """
+        if flask.request.method == 'POST':
+            # Its unit may be deleting it, or changing it in its offer
+            CourseSection.lock(section_id)
         section = SectionController.own_section(section_id)
         if 'cancel' in flask.request.form:
             return flask.redirect(flask.url_for('get_section', section_id=section.id,
@@ -390,23 +470,11 @@ class SectionController:
                 section, assessment_form(section, User.logged_id(), sent=False, shown=shown),
                 tab='assessment')
         form = SectionController.section_form(section)
-        if form.validate_on_submit():
-            dates = (period_changes(section, form.start_date.data, form.end_date.data,
-                form.institution_id.data, form.duration.data)
-                if flask.request.form.get('confirm') != '1' else None)
-            if dates is not None:
-                return confirm_dates(section, form, dates)
-            old_values, old_password = section.values(), section.password
-            form.store_in(section, form.number.numbers()[0])
-            if SectionController.save(form):
-                SectionAssistant.refresh(section)
-                db.session.commit()
-                changes = edit_changes(old_values, old_password, section)
-                if changes:
-                    log_event('section_edit', { 'section_id': section.id, 'changes': changes },
-                        course=section.course.name, section_code=section_code(section))
-                flask.flash(gettext('Section %(number)s of %(name)s saved.',
-                    number=section.padded_number(), name=section.course.name), 'success')
+        if form.validate_on_submit() and check_repo(form, section):
+            if (flask.request.form.get('confirm') != '1'
+                    and (page := confirm_settings(section, form)) is not None):
+                return page
+            if store_settings(section, form):
                 return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
         return SectionController.render(form, section,
             tab='settings' if form.is_submitted() else None)
@@ -417,6 +485,7 @@ class SectionController:
         sent (not for the forms of the other tabs), whose code is read only if the section has
         students, or work of the ones who were withdrawn """
         form = SectionForm(obj=section, **({} if sent else { 'formdata': None }))
+        form.choose_repo(section, available_courses(section, User.logged_id()))
         form.edit_one(has_student_work(section), offered=section.offer_id is not None)
         return form
 
@@ -487,8 +556,8 @@ class SectionController:
         or scale took a name meanwhile """
         try:
             db.session.flush()
-            remove_unused(section.course_id, section.id)
-            remove_unused_items(section.course_id, section.id)
+            remove_unused(section.id)
+            remove_unused_items(section.id)
             db.session.commit()
             return True
         except IntegrityError:
@@ -503,9 +572,9 @@ class SectionController:
         after = tree_values(section.assessment_scheme)
         if after != before:
             log_event('assessment_apply', { 'section_id': section.id, 'before': before,
-                'after': after }, course=section.course.name, section_code=section_code(section))
+                'after': after }, course=section.course_name, section_code=section_code(section))
         flask.flash(gettext('Assessment of section %(number)s of %(name)s applied.',
-            number=section.padded_number(), name=section.course.name), 'success')
+            number=section.padded_number(), name=section.course_name), 'success')
         schemes = [item.id for item in changed if isinstance(item, AssessmentScheme)]
         rubrics = { item.id for item in changed if isinstance(item, Rubric) }
         scales = { item.id for item in changed if isinstance(item, Scale) }
@@ -543,6 +612,9 @@ class SectionController:
         to it, and the home page sends nothing """
         section = SectionController.own_section(section_id)
         repo_course = section.course
+        # A section without a repo has no button to update it
+        if repo_course is None:
+            flask.abort(404)
         old_commit, new_commit = section.commit, repo_course.commit
         # Only this value is read, never a URL of the request, which would be an open redirect
         to_page = flask.request.form.get('return_to') == 'section'
@@ -565,17 +637,17 @@ class SectionController:
                 section_code=section_code(section))
             flask.flash(gettext('Section %(number)s of %(name)s updated.',
                 number=section.padded_number(), name=repo_course.name), 'success')
-            # The other professors do not see the drafts
-            if repo_course.owned_by(User.logged_id()):
-                SectionController.tell_drafts(repo_course)
+            SectionController.tell_drafts(repo_course)
         return flask.redirect(SectionController.back_url(section, to_page))
 
     @staticmethod
     def tell_drafts(repo_course: RepoCourse):
         """ Tell the professor the problems of the last version of the course that are drafts, and
         the ones whose languages are not the ones of the course, up to MAX_REPORTED_NAMES of each,
-        after a section takes that version: its students do not see them """
-        course = CourseController.load_course(repo_course)
+        after a section takes that version: its students do not see them. The other professors, who
+        do not own the repo, do not see them either """
+        course = (CourseController.load_course(repo_course)
+            if repo_course.owned_by(User.logged_id()) else None)
         if course is None:
             return
         values = problem_values(course)
@@ -615,8 +687,7 @@ class SectionController:
             'title': gettext('Update section %(number)s', number=section.padded_number()),
             'user': flask.session.get('user'),
             'section': section,
-            'changes': None if changes is None else [(page, [warning_text(code, params)
-                for code, params in page_changes]) for page, page_changes in changes],
+            'changes': page_warnings(changes),
             'dates': dates,
             'return_to': 'section' if to_page else None,
             'back_url': SectionController.back_url(section, to_page),
@@ -632,7 +703,7 @@ class SectionController:
         section = CourseSection.find(section_id)
         if not section or not section.is_open():
             flask.abort(404)
-        name = section.course.name
+        name = section.course_name
         password = flask.request.form.get('password', '')
         # Each section limits the attempts of each user, by their id, which is short
         key, address = f'section:{section.id}:{user_id}', flask.request.remote_addr
@@ -711,10 +782,11 @@ class SectionController:
             return False
 
     @staticmethod
-    def release(repo_course: RepoCourse, commit: str):
-        """ Release the commit if no section of the repo shows it anymore, so a pull may drop it
-        (CourseRepo.release_commit()). A failure is logged, and the clone keeps the commit """
-        if CourseSection.shows_commit(repo_course.repo_id, commit):
+    def release(repo_course: RepoCourse | None, commit: str | None):
+        """ Release the commit that a section showed, if it had a repo, and no other section of the
+        repo shows it anymore, so a pull may drop it (CourseRepo.release_commit()). A failure is
+        logged, and the clone keeps the commit """
+        if repo_course is None or CourseSection.shows_commit(repo_course.repo_id, commit):
             return
         try:
             repo_course.repo.clone().release_commit(commit)
@@ -758,16 +830,16 @@ class SectionController:
         settings, or assessment) is selected after the professor sent its form, e.g. with errors.
         The form has the password of the section, whatever the tab, so the browser does not store
         the page """
-        repo_course = section.course
+        name = section.course_name
         assessment = assessment or assessment_form(section, User.logged_id(), sent=False)
-        course = CourseController.load_course(repo_course, section)
-        roster = roster or SectionRoster(section)
-        viewer = CourseViewer(repo_course.name)
+        course = CourseController.section_course(section)
+        roster, progress = roster or SectionRoster(section), section_progress(section)
+        viewer = CourseViewer(name)
         sections = viewer.taught
         return flask.render_template('section.html', it={
-            **form_values(form, repo_course),
+            **form_values(form, name),
             'title': gettext('Section %(number)s of %(name)s', number=section.padded_number(),
-                name=repo_course.name),
+                name=name),
             'section': section,
             'offered': section if section.offer_id is not None else None,
             'section_code': section_code(section),
@@ -784,7 +856,7 @@ class SectionController:
             # The tables of the exercises and the concepts of the version of the course of the
             # section with the grades of its students (section_progress.py), None if that version
             # cannot be loaded
-            'progress': section_progress(section),
+            'progress': progress,
             # The enrolled and invited students, in its Students tab (roster_controller.py)
             'roster': roster,
             # The form that opens the signature sheets of those students, in the same tab, and the
@@ -800,16 +872,19 @@ class SectionController:
             # Its assistants, in its Settings tab (assistant_controller.py)
             'assistants': SectionAssistant.of_section(section.id),
             # The tab that the server selects: the one of the form that was sent, or else
-            # Exercises. The script of the page selects the one of the URL instead, e.g. #settings
+            # first_tab(). The script of the page selects the one of the URL instead, e.g. #settings
             # from the Edit icon of the home page
-            'selected_tab': tab or 'exercises',
+            'selected_tab': tab or first_tab(section, progress),
         }), 200, NO_STORE
 
-def first_weights(repo_course: RepoCourse) -> dict:
-    """ Return the weights that the assessment scheme of a new section of the course starts
-    with (default_weights()) """
-    course = CourseController.load_course(repo_course)
-    return default_weights(bool(course and course_counts(course)['concepts']))
+def first_tab(section: CourseSection, progress: dict | None) -> str:
+    """ Return the tab that the page of the section opens in: its settings until its professor saves
+    them, and then the first one that it has. A section without a repo has no exercises """
+    if not section.configured:
+        return 'settings'
+    if section.course is not None:
+        return 'exercises'
+    return 'others' if progress and progress['others'] else 'students'
 
 def are_free(form: SectionForm, repo_course: RepoCourse, section: CourseSection,
         numbers: list) -> bool:
@@ -827,10 +902,9 @@ def are_free(form: SectionForm, repo_course: RepoCourse, section: CourseSection,
 
 def finish_offer(repo_course: RepoCourse, sections: list):
     """ Log the sections where a professor offered their course, stored already, tell it, and
-    go to the sections that they teach. The ones of an offer of a unit have its id """
+    go to the sections that they teach """
     for section in sections:
-        offer = {} if section.offer_id is None else { 'offer_id': section.offer_id }
-        log_event('section_create', { 'section_id': section.id, **offer, **section.values(),
+        log_event('section_create', { 'section_id': section.id, **section.values(),
             'commit': section.commit,
             'assessment_scheme': section.assessment_scheme.values() },
             course=repo_course.name, section_code=section_code(section))
@@ -841,31 +915,28 @@ def finish_offer(repo_course: RepoCourse, sections: list):
     SectionController.tell_drafts(repo_course)
     return flask.redirect(flask.url_for('get_index', _anchor='taught_courses'))
 
-def new_section_page(form: SectionForm, repo_course: RepoCourse, offered: CourseSection = None):
-    """ Show the form of a new section of the course, or of the given one of an offer, which a
-    professor opens with that course. It has the password that the professor wrote, if it comes
-    back with errors, so the browser does not store the page """
-    title = gettext('Offer %(name)s in a new section', name=repo_course.name) if offered is None \
-        else gettext('Offer %(name)s in section %(number)s', name=repo_course.name,
-            number=offered.padded_number())
+def new_section_page(form: SectionForm, repo_course: RepoCourse):
+    """ Show the form of a new section of the course. It has the password that the professor wrote,
+    if it comes back with errors, so the browser does not store the page """
     return flask.render_template('section.html', it={
-        **form_values(form, repo_course),
-        'title': title,
+        **form_values(form, repo_course.name),
+        'title': gettext('Offer %(name)s in a new section', name=repo_course.name),
         'section': None,
-        # The section of an offer of a unit, with what it decided
-        'offered': offered,
+        # The version that the students of the new section will see
+        'commit': repo_course.commit,
     }), 200, NO_STORE
 
-def form_values(form: SectionForm, repo_course: RepoCourse) -> dict:
-    """ Return the values of the pages with the form of a section, new or not """
+def form_values(form: SectionForm, name: str) -> dict:
+    """ Return the values of the pages with the form of a section of the course of the given name,
+    new or not """
     return {
         'user': flask.session.get('user'),
         'form': form,
-        'course': repo_course,
+        'course_name': name,
         # Weeks of each duration, and the days without lessons of each institution, so section.js
         # estimates the end and archive dates
         'weeks': DURATION_WEEKS,
         'max_units': MAX_SECTION_UNITS,
         'calendar': form_calendar(MIN_YEAR, MAX_YEAR),
-        'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': repo_course.name }],
+        'breadcrumbs': [{ 'href': flask.url_for('get_index'), 'text': name }],
     }
