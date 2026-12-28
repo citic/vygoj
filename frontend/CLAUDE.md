@@ -751,8 +751,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   user deletes it, and the folder of the user in `DATA_FOLDER` is deleted after the commit, with
   the clones of their professor repos; the key of the user who changed a row of another user
   declares `ondelete='SET NULL'`, so the row stays (`grader_id` of `task_grades`), and so do the
-  head of an academic unit (`head_id` of `academic_units`) and the section of an assistant
-  (`section_id` of `section_assistants`).
+  head of an academic unit (`head_id` of `academic_units`), the coordinator of a teaching team
+  (`coordinator_id` of `teaching_teams`), and the section of an assistant (`section_id` of
+  `section_assistants`).
 - `src/units/`: package with the academic units (imported as `units.academic_unit`...), see
   "Academic units" in `design/readme.adoc`.
   - `academic_unit.py`: `AcademicUnit` (`academic_units` table: name, acronym, the unit that
@@ -884,7 +885,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `offer_controller.py`: `OfferController`, the changes of the offers, logged as `plan_offer`,
     which answer the table again (`templates/offers.html`), and what the _Offer_ tab of the page of
     a unit shows (`offer_tab()`, `chosen_offer()`, `offer_view()`). `offer_copy.py`: `OfferCopy`, the
-    sections of an offer that its copy in another term takes.
+    sections and coordinators of an offer that its copy in another term takes.
   - `offered_course.py`: `OfferedCourse`, a course of an offer with its sections
     (`offered_courses()`): the ones that the unit itself teaches (`taught_courses()`), and the ones
     that left the plan with sections. `OfferedSection.find()` finds a section of an offer, and
@@ -894,6 +895,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`templates/offered_sections.html`, `templates/offered_section_macros.html`), with
     `OfferedSectionForm` (`offered_section_form.py`) and the search of their professors
     (`professor_search.py`). See "Sections of an offer" in `design/readme.adoc`.
+  - `teaching_team.py`: `TeachingTeam` (`teaching_teams` table), who coordinates a course of an
+    institution in a term (#176), whatever unit or campus offers its sections, and `find_teams()`.
+    It gives no permissions yet. `coordinator_controller.py`: `CoordinatorController`, which names
+    the coordinator (`CoordinatorForm`, `coordinator_form.py`), logged as `teaching_team`. The teams
+    are of no offer: `own_teams()` and `move_teams()` (`offered_course.py`) find the ones to delete
+    with an offer, or to take with it to another term. See "Teaching teams" in
+    `design/readme.adoc`.
   - `section_import.py`: `SectionImport`, the sections of a CSV or TSV file as the offer would have
     them, new or changed, checked with `OfferedSectionForm`, without the courses and professors that
     VygOJ does not have. It never deletes sections nor removes professors; `section_import_controller.py`: `SectionImportController`, which shows them first

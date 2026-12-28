@@ -1,5 +1,6 @@
-""" The copy of the sections of an offer of courses (offers/plan_offer.py) to the offer of another
-term, since the ones of a term are usually like the ones of a year before. See "Copy of an offer" in
+""" The copy of the sections of an offer of courses (offers/plan_offer.py), and of the coordinators
+of its courses, to the offer of another term, since the ones of a term are usually like the ones of
+a year before. See "Copy of an offer" in
 design/readme.adoc """
 from flask_babel import gettext, ngettext
 
@@ -7,14 +8,17 @@ from db import db
 from offers.offered_course import new_section, offer_sections, taught_courses
 from offers.plan_offer import PlanOffer
 from offers.professor_search import active_professors
+from offers.teaching_team import TeachingTeam, find_teams
 
 class OfferCopy:
-    """ The sections of an offer that a new one of the same study plan takes """
+    """ The sections and coordinators of an offer that a new one of the same study plan takes """
     # The sections to copy
     sections: list
     # The codes of the courses that already have sections in the term of the new offer, in the one
     # of another plan, and take none
     kept_codes: list
+    # The teams whose coordinators the new offer takes (TeachingTeam)
+    teams: list
 
     def __init__(self, source: PlanOffer, offer: PlanOffer):
         """ Find the sections of the source, given the new offer with its term, not stored yet. They
@@ -34,12 +38,23 @@ class OfferCopy:
         copied_ids = { section.offered_course_id for section in sections }
         self.kept_codes = [offered.course.code for course_id, offered in courses.items()
             if course_id in busy_ids & copied_ids]
+        # The coordinators that the courses have in the term of the new offer, in the one of another
+        # plan, stay
+        named_ids = { team.course_id for team in find_teams(ids, offer.year, offer.term) }
+        self.teams = [team for team in find_teams(ids, source.year, source.term)
+            if team.course_id not in named_ids]
 
     def add(self):
         """ Add the copies to the new offer, stored but not committed, for their professors to open.
-        They have what the unit decided of each section, but the professors who no longer are """
+        They have what the unit decided of each section, but the professors who no longer are, and
+        neither do they coordinate the courses """
         professor_ids = active_professors({ user_id for section in self.sections
-            for user_id in section.professor_ids })
+            for user_id in section.professor_ids } | { team.coordinator_id for team in self.teams
+            if team.coordinator_id is not None })
+        for team in self.teams:
+            if team.coordinator_id in professor_ids:
+                db.session.add(TeachingTeam(course_id=team.course_id, year=self.offer.year,
+                    term=self.offer.term, coordinator_id=team.coordinator_id))
         for section in self.sections:
             copy = new_section(self.offer, section.offered_course_id)
             copy.number, copy.virtuality = section.number, section.virtuality

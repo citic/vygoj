@@ -17,10 +17,9 @@ from courses.course_section import CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
 from data_table import fold
 from db import commit_unique, db
-from degrees.plan_course import InstitutionCourse
+from degrees.plan_course import InstitutionCourse, bare_code
 from forms import clean_line
-from offers.offered_course import (OfferedSection, bare_code, new_section, offer_sections,
-    taught_courses)
+from offers.offered_course import OfferedSection, new_section, offer_sections, taught_courses
 from offers.offered_section_form import OfferedSectionForm
 from offers.plan_offer import MAX_OFFER_SECTIONS, PlanOffer
 from offers.professor_search import ProfessorIndex, professor_view

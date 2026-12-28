@@ -13,9 +13,10 @@ from db import commit_unique, db
 from degrees.curriculum import Curriculum
 from degrees.degree import PLAN_STATES, StudyPlan, degrees_of
 from degrees.plan_course import delete_unused_courses
+from offers.coordinator_form import CoordinatorForm, coordinator_values
 from offers.offer_copy import OfferCopy
 from offers.offer_form import OfferForm
-from offers.offered_course import offered_courses, taught_courses
+from offers.offered_course import move_teams, offered_courses, own_teams, taught_courses
 from offers.offered_section_form import OfferedSectionForm, form_values
 from offers.plan_offer import (MAX_OFFER_SECTIONS, MAX_OFFERS, OFFER_DURATIONS, OFFER_STATES,
     PlanOffer, next_term, offers_of)
@@ -54,9 +55,9 @@ def chosen_offer(viewer: UnitViewer) -> dict | None:
 def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
     """ Return the offer with its courses and sections, which the viewer sees, in a table, in the
     curriculum of the plan, in the emphasis that the URL chooses, and in the schedule of the week,
-    and the form and the sections that they change. A section of a course that another plan shares
-    may be of another offer: its unit changes it, and the public sees it once that offer is
-    published """
+    and the forms, and the sections and coordinators that they change. A section of a course that
+    another plan shares may be of another offer: its unit changes it, and the public sees it once
+    that offer is published """
     courses, campus_code = offered_courses(offer), offer.unit.own_campus()[1]
     curriculum = Curriculum.chosen(offer.plan)
     view = { 'offer': offer, 'courses': courses, 'virtualities': VIRTUALITIES,
@@ -70,7 +71,11 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
             # What the form of each section that they change starts with, by the id of the section
             changeable={ section.id: { 'values': form_values(section),
                 'professors': [professor_view(link.user) for link in section.professor_links] }
-                for section in sections if viewer.access.may_add(section.unit) })
+                for section in sections if viewer.access.may_add(section.unit) },
+            coordinator_form=CoordinatorForm(formdata=None),
+            # What the form of the coordinator of each course starts with, by the id of the course
+            coordinated={ offered.course.id: coordinator_values(offered.coordinator)
+                for offered in courses if viewer.access.may_add(offered.course.unit) })
     elif not viewer.works_here:
         for offered in courses:
             offered.sections = [section for section in offered.sections
@@ -78,6 +83,8 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
         view['courses'] = [offered for offered in courses if offered.terms or offered.sections]
     view['offered'] = { offered.course.id: offered for offered in view['courses'] }
     # Only who manages the unit sees the professors whose names are not public
+    view['coordinators'] = { offered.course.id: offered.coordinator for offered in view['courses']
+        if offered.coordinator and (viewer.can_edit or offered.coordinator.has_public_name()) }
     view['professors'] = { section.id: [link for link in section.professor_links
         if viewer.can_edit or link.user.has_public_name()]
         for offered in view['courses'] for section in offered.sections }
@@ -130,6 +137,7 @@ class OfferController:
         if form.errors:
             return refuse_form(form)
         is_new, old_values = offer.id is None, offer.values()
+        teams = [] if is_new else own_teams(offer)
         form.populate_obj(offer)
         copy = OfferCopy(source, offer) if source else None
         if copy and len(copy.sections) > MAX_OFFER_SECTIONS:
@@ -142,6 +150,7 @@ class OfferController:
             .where(CourseSection.offer_id == offer.id, CourseSection.course_id.is_(None)))
         if copy:
             copy.add()
+        move_teams(teams, offer)
         if not commit_unique():
             # The units are locked, but not the users, e.g. a professor of a copied section
             return refuse({ 'term': gettext('The offer could not be saved, because something'
@@ -178,10 +187,12 @@ class OfferController:
 
     @staticmethod
     def delete_offer(offer_id: int):
-        """ Delete the offer of the given id with its sections, but the ones of the courses that
-        another offer of the unit has in the term, which go on in it """
+        """ Delete the offer of the given id with its sections and the coordinators of its courses,
+        but the ones of the courses that another offer has in the term, which go on in it """
         offer, _ = find_for_change(PlanOffer, offer_id)
         unit_id, institution_id = offer.unit.id, offer.unit.institution().id
+        for team in own_teams(offer):
+            db.session.delete(team)
         values = { 'plan_id': offer.plan_id, **offer.values(),
             'sections': OfferController.delete_sections(offer) }
         message = gettext('Offer %(offer)s of plan %(plan)s deleted.', offer=offer.term_name(),

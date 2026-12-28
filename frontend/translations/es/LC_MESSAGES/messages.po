@@ -647,7 +647,13 @@ msgid ""
 "semicolons between them; schedule, e.g. L 10-11:50, J 9-11:50; room; and "
 "virtuality, the level of virtuality, in person in a new section without "
 "it."
-msgstr "Un archivo CSV o TSV con una fila por grupo y las columnas code, la sigla de su curso, y number, su número. Y opcionalmente name, el nombre del curso, que no se usa; professors, los nombres, nombres de usuario o correos de sus docentes, separados por punto y coma; schedule, el horario, p. ej. L 10-11:50, J 9-11:50; room, el lugar; y virtuality, el nivel de virtualidad, presencial en un grupo nuevo que no lo tenga."
+msgstr ""
+"Un archivo CSV o TSV con una fila por grupo y las columnas code, la sigla"
+" de su curso, y number, su número. Y opcionalmente name, el nombre del "
+"curso, que no se usa; professors, los nombres, nombres de usuario o "
+"correos de sus docentes, separados por punto y coma; schedule, el "
+"horario, p. ej. L 10-11:50, J 9-11:50; room, el lugar; y virtuality, el "
+"nivel de virtualidad, presencial en un grupo nuevo que no lo tenga."
 
 #, python-format
 msgid "A break has at most %(count)d days."
@@ -1442,6 +1448,9 @@ msgstr "Elija una imagen o escriba una dirección, no ambas."
 msgid "Choose a professor in the list, or empty the text"
 msgstr "Escoja un docente de la lista, o borre el texto"
 
+msgid "Choose a professor in the list."
+msgstr "Elija un docente de la lista."
+
 msgid "Choose a scale"
 msgstr "Elija una escala"
 
@@ -1482,6 +1491,10 @@ msgstr ""
 
 msgid "Choose the photo again: it was not saved, because the form has errors"
 msgstr "Elija la foto de nuevo: no se guardó porque el formulario tiene errores"
+
+#, python-format
+msgid "Choose who coordinates %(name)s"
+msgstr "Indicar quién coordina %(name)s"
 
 msgid "Chosen logo"
 msgstr "Logotipo elegido"
@@ -1584,6 +1597,12 @@ msgstr "Continuo"
 
 msgid "Continuous scale"
 msgstr "Escala continua"
+
+msgid "Coordinator"
+msgstr "Coordina"
+
+msgid "Coordinator:"
+msgstr "Coordina:"
 
 msgid "Copied"
 msgstr "Copiado"
@@ -4075,6 +4094,9 @@ msgstr "Quitar mi foto"
 msgid "Remove the component"
 msgstr "Quitar el rubro"
 
+msgid "Remove the coordination"
+msgstr "Eliminar coordinación"
+
 msgid "Remove the criterion"
 msgstr "Quitar el criterio"
 
@@ -5324,6 +5346,13 @@ msgid ""
 msgstr ""
 "Lo que cierra después de este contenido se corre los mismos días, y "
 "también su apertura si no ha abierto. Lo que ya cerró se queda igual."
+
+msgid ""
+"The coordinator could not be saved, because something changed meanwhile. "
+"Reload the page and try again."
+msgstr ""
+"No se pudo guardar quién coordina, porque algo cambió mientras tanto. "
+"Recargue la página e intente de nuevo."
 
 msgid ""
 "The corequisites of the course, and the courses that have it as a "
@@ -8019,6 +8048,9 @@ msgstr "no se evalúa en este curso"
 
 msgid "not assessed yet"
 msgstr "sin evaluar"
+
+msgid "not assigned"
+msgstr "no asignado"
 
 msgid "offline"
 msgstr "sin conexión"

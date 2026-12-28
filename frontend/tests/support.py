@@ -462,6 +462,24 @@ def add_offer(app: flask.Flask, plan_id: int, is_published: bool = True, **field
         db.session.commit()
         return offer.id
 
+def add_shared_offers(app: flask.Flask, units: dict, **fields):
+    """ Add the plans 1 and 2 of ECCI, one of the units of the fixture, in force, with the published
+    offers 1 and 2 in the same term, with the given fields. Their courses are CI-0112, in both,
+    CI-0113, in the first one, and CI-0200, in the second one. The first one also has MA-0291, which
+    EF teaches """
+    add_degree(app, units['ECCI'], plans=[{ 'code': '01', 'start_year': 2010 },
+        { 'code': '02', 'start_year': 2020 }])
+    add_plan_courses(app, 1, [('CI-0112', 'Programación I', 4, 1),
+        ('CI-0113', 'Programación II', 4, 2), ('MA-0291', 'Cálculo', 4, 1, units['EF'])])
+    add_plan_courses(app, 2, [('CI-0112', 'Programación I', 4, 1), ('CI-0200', 'Redes', 4, 2)])
+    for plan_id in (1, 2):
+        add_offer(app, plan_id, **fields)
+
+def institution_course_id(app: flask.Flask, code: str) -> int | None:
+    """ Return the id of the course of the institution of the given code, or None """
+    with app.app_context():
+        return db.session.scalar(db.select(InstitutionCourse.id).filter_by(code=code))
+
 def add_school(app: flask.Flask) -> int:
     """ Add an institution, UCR, with a school, ECCI, whose study plan 01 is in force with the
     courses CI-0112 and CI-0113, and return the id of the school """

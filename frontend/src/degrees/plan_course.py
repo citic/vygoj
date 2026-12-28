@@ -5,6 +5,7 @@ has the credits, term, requisites, and emphases that the course has in it (PlanC
 plan never changes the previous ones. These courses are not the ones that professors offer in the
 judge (courses/repo_course.py). See "Curriculum of a study plan" in design/readme.adoc """
 import dataclasses
+import re
 
 from flask_babel import gettext
 
@@ -33,7 +34,8 @@ ROMAN_UNITS = ('', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX')
 
 class InstitutionCourse(db.Model):
     """ A course of an institution, in one or several of its study plans. The ones that no plan has,
-    nor any section of an offer, are deleted (delete_unused_courses()) """
+    nor any section of an offer, are deleted (delete_unused_courses()), with their teams
+    (offers/teaching_team.py) """
     __tablename__ = 'institution_courses'
     __table_args__ = (
         db.CheckConstraint("code <> ''", name='institution_courses_code_check'),
@@ -217,6 +219,11 @@ def units_with_courses() -> set:
     return { *db.session.scalars(db.select(InstitutionCourse.unit_id).distinct()),
         *db.session.scalars(db.select(PlanCourse.slot_unit_id).distinct()
             .where(PlanCourse.slot_unit_id.is_not(None))) }
+
+def bare_code(code: str) -> str:
+    """ Return the letters and digits of the code of a course, so CI-0112 is ci0112, to compare
+    it with the one that somebody wrote in another way """
+    return re.sub(r'[\W_]', '', code).casefold()
 
 def delete_unused_courses(institution_id: int):
     """ Delete the courses of the institution that no plan has, after a change that takes one from a

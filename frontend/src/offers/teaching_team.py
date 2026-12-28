@@ -1,0 +1,44 @@
+""" The teaching teams (cátedras, #176): the professors who teach the sections of a course of an
+institution in a term, whatever unit or campus offers each one, and who coordinates them. The
+sections tell who the professors are, so a team only keeps its coordinator. See "Teaching teams" in
+design/readme.adoc """
+from sqlalchemy.orm import joinedload
+
+from courses.course_section import TERM_LETTERS
+from db import db
+from degrees.plan_course import InstitutionCourse, bare_code
+from users import User
+
+class TeachingTeam(db.Model):
+    """ The team of a course in a term. It is stored once somebody names its coordinator """
+    __tablename__ = 'teaching_teams'
+    __table_args__ = (
+        db.UniqueConstraint('course_id', 'year', 'term', name='teaching_teams_term_key'),
+    )
+    id = db.Column(db.Integer, primary_key=True)
+    # A course is only deleted while no plan nor section has it, so its teams go with it
+    course_id = db.Column(db.Integer, db.ForeignKey('institution_courses.id', ondelete='CASCADE'),
+        nullable=False)
+    year = db.Column(db.Integer, nullable=False)
+    # One of TERMS
+    term = db.Column(db.String(3), nullable=False)
+    # Who coordinates the team, who may teach none of its sections, or None if nobody does. The
+    # team stays without coordinator if their account is deleted
+    coordinator_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'),
+        index=True)
+    course = db.relationship(InstitutionCourse)
+    coordinator = db.relationship(User)
+
+    def code(self) -> str:
+        """ Return the code of the team, its institution, course, and term, e.g.
+        UCR-CI0113-2027a """
+        return (f'{self.course.unit.institution().short_name()}-'
+            f'{bare_code(self.course.code).upper()}-{self.year}{TERM_LETTERS[self.term]}')
+
+def find_teams(course_ids, year: int, term: str) -> list:
+    """ Return the teams of the courses of the given ids in the term, with their coordinators """
+    return db.session.scalars(db.select(TeachingTeam)
+        .options(joinedload(TeachingTeam.coordinator))
+        .where(TeachingTeam.course_id.in_(course_ids), TeachingTeam.year == year,
+            TeachingTeam.term == term)
+        .order_by(TeachingTeam.id)).all()

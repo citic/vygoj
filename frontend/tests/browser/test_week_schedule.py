@@ -105,7 +105,8 @@ def test_follow_the_changes(page: Page, admin, offer_url):
     they delete, whose button works though the schedule grows under the pointer """
     schedule = open_offer(page, admin, offer_url)
     form, name = page.locator('.floating_form'), schedule.locator('.chosen_name')
-    page.locator('.table_view tr', has_text='CI-0115').first.locator('.open_form').click()
+    page.locator('.table_view tr', has_text='CI-0115').first \
+        .locator('.actions .open_form').click()
     expect(name).to_have_text('CI-0115 Ensamblador')
     form.locator('[name="number"]').fill('2')
     page.keyboard.press('Enter')

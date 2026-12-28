@@ -496,13 +496,15 @@ def test_names_of_constraints(test_database):
         engine.dispose()
 
 # Foreign keys to the users who changed a row of other users, which forget them when they are
-# deleted, keeping the row: the professor who graded a task of a student, and the head of an
-# academic unit
-AUTHOR_KEYS = { 'task_grades_grader_id_fkey', 'academic_units_head_id_fkey' }
+# deleted, keeping the row: the professor who graded a task of a student, the head of an academic
+# unit, and the coordinator of a teaching team
+AUTHOR_KEYS = { 'task_grades_grader_id_fkey', 'academic_units_head_id_fkey',
+    'teaching_teams_coordinator_id_fkey' }
 
 def test_data_of_users_is_deleted_with_them(test_database):
     """ Every foreign key to users deletes its rows with the user, but the ones of the authors of
-    changes of the rows of other users and of the heads of units, which forget them """
+    changes of the rows of other users, of the heads of units, and of the coordinators, which
+    forget them """
     engine = sqlalchemy.create_engine(test_database)
     try:
         inspector = sqlalchemy.inspect(engine)

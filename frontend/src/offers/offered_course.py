@@ -4,7 +4,6 @@ share has its sections once, so the offers of those plans in the term show the s
 "Sections of an offer" in design/readme.adoc """
 import dataclasses
 import itertools
-import re
 
 from flask import current_app as app
 from flask_babel import gettext
@@ -16,8 +15,10 @@ from courses.offered_section import SectionProfessor
 from db import db, is_id
 from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
-from degrees.plan_course import ELECTIVES, InstitutionCourse, term_name
+from degrees.plan_course import ELECTIVES, InstitutionCourse, PlanCourse, term_name
 from offers.plan_offer import PlanOffer
+from offers.teaching_team import TeachingTeam, find_teams
+from users import User
 
 @dataclasses.dataclass
 class OfferedCourse:
@@ -28,6 +29,13 @@ class OfferedCourse:
     terms: list = dataclasses.field(default_factory=list)
     # Its sections in the term of the offer, by their numbers
     sections: list = dataclasses.field(default_factory=list)
+    # Its team in the term of the offer, or None if nobody named its coordinator
+    team: TeachingTeam | None = None
+
+    @property
+    def coordinator(self) -> User | None:
+        """ Who coordinates the course in the term, or None """
+        return self.team and self.team.coordinator
 
     def term_names(self) -> str:
         """ Return the names of its terms, e.g. Term IV """
@@ -65,10 +73,6 @@ class OfferedSection:
         """ Log a change of the section """
         log_event('offered_section', { 'action': action, 'section_id': section.id,
             'course_code': section.offered_course.code, **data })
-
-def bare_code(code: str) -> str:
-    """ Return the letters and digits of the code of a course, so CI-0112 is CI0112 """
-    return re.sub(r'[\W_]', '', code).casefold()
 
 def taught_courses(plan: StudyPlan) -> dict:
     """ Return the courses of the plan, in every emphasis, that its unit, or one inside it, teaches,
@@ -111,10 +115,38 @@ def offer_sections(offer: PlanOffer, course_ids) -> list:
         .order_by(CourseSection.number, CourseSection.campus_code, CourseSection.id)).all()
 
 def offered_courses(offer: PlanOffer) -> list:
-    """ Return the courses of the offer with their sections, as OfferedCourse. The ones that left
-    the plan go last, only while they have sections """
+    """ Return the courses of the offer with their sections and teams, as OfferedCourse. The ones
+    that left the plan go last, only while they have sections """
     courses = taught_courses(offer.plan)
     for section in offer_sections(offer, list(courses)):
         courses.setdefault(section.offered_course_id, OfferedCourse(section.offered_course)) \
             .sections.append(section)
+    for team in find_teams(list(courses), offer.year, offer.term):
+        courses[team.course_id].team = team
     return list(courses.values())
+
+def own_teams(offer: PlanOffer) -> list:
+    """ Return the teams of the courses of the offer that only it has in its term: no other offer
+    has the course, nor a section of it. They follow the offer to another term, and are deleted with
+    it """
+    in_offer = db.exists().where(PlanCourse.course_id == TeachingTeam.course_id,
+        PlanOffer.plan_id == PlanCourse.plan_id, PlanOffer.id != offer.id,
+        PlanOffer.year == offer.year, PlanOffer.term == offer.term)
+    in_section = db.exists().where(CourseSection.offered_course_id == TeachingTeam.course_id,
+        CourseSection.offer_id != offer.id, CourseSection.year == offer.year,
+        CourseSection.term == offer.term)
+    team_ids = [offered.team.id for offered in offered_courses(offer) if offered.team]
+    return db.session.scalars(db.select(TeachingTeam)
+        .where(TeachingTeam.id.in_(team_ids), ~in_offer, ~in_section)).all()
+
+def move_teams(teams: list, offer: PlanOffer):
+    """ Take the teams to the term of their offer, if it is another one now. The ones of the courses
+    that already have a team there are deleted """
+    moved = [team for team in teams if (team.year, team.term) != (offer.year, offer.term)]
+    taken = { team.course_id for team in find_teams([team.course_id for team in moved], offer.year,
+        offer.term) }
+    for team in moved:
+        if team.course_id in taken:
+            db.session.delete(team)
+        else:
+            team.year, team.term = offer.year, offer.term

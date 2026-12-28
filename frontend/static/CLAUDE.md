@@ -225,7 +225,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`js/admin/offered-sections.js`) the one of the courses of the chosen offer with their sections
   (`templates/offered_section_macros.html`, `css/offered-courses.css`), and the other view of them,
   the curriculum of the plan, where each course has a tab per section and the button that adds the
-  next one, whose form has `SectionProfessors` (`js/admin/section-professors.js`), the three an
+  next one, whose form has `SectionProfessors` (`js/admin/section-professors.js`), and the one of
+  who coordinates a course `CourseCoordinator` (`js/admin/course-coordinator.js`), the three an
   `EditableTree` (`js/admin/editable-tree.js`), and `Professors` (`js/admin/professors.js`) the two
   tables of the professors (`templates/professor_macros.html`), which the server answers again after
   each change. `WeekSchedule` (`js/admin/week-schedule.js`) is the schedule of the week of the

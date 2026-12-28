@@ -152,6 +152,58 @@ def test_curriculum_fits_in_the_page(page: Page, admin, offer_url, width):
     tab(first, '02').click()
     check_forms_fit(page, first.locator('.open_form:visible'), 1)
 
+@pytest.mark.browser_errors
+def test_name_the_coordinator(page: Page, admin, make_user, offer_url):
+    """ The box of a course names who coordinates it, found while the user writes, changes them,
+    and removes them with a box that shows only while there is one. The table shows them too """
+    make_user('ann', fullname='Ann Mora', roles=('professor',))
+    course, _ = open_curriculum(page, admin, offer_url)
+    button = course.locator('.coordinator .open_form')
+    expect(course.locator('.box:visible .coordinator')).to_have_text('Coordinator: not assigned')
+    button.click()
+    form = page.locator('.floating_form')
+    field, remove = (form.locator(f'[name="{name}"]')
+        for name in ('coordinator', 'remove_coordinator'))
+    expect(field).to_be_focused()
+    expect(remove).to_have_count(0)
+    # A text that is not a professor is refused by the server
+    field.fill('nobody')
+    expect(form.locator('output')).to_contain_text('No professor has this name or email')
+    field.press('Enter')
+    wait_for(page, "document.querySelector('[name=coordinator]').validationMessage")
+    field.fill('mora')
+    expect(form.locator('[role="option"]')).to_have_count(2)
+    form.locator('[role="option"]', has_text='Bob Mora').click()
+    expect(field).to_have_value('Bob Mora')
+    field.press('Enter')
+    expect(form).to_have_count(0)
+    expect(button).to_have_text('Bob Mora')
+    expect(course.locator('.box:visible')).to_be_focused()
+    # The first letter takes the place of the name
+    button.click()
+    expect(field).to_have_value('Bob Mora')
+    page.keyboard.type('ann')
+    expect(form.locator('[role="option"]')).to_have_count(1)
+    field.press('Enter')
+    field.press('Enter')
+    expect(button).to_have_text('Ann Mora')
+    page.locator('.views button', has_text='Table').click()
+    button = page.locator('.table_view .coordinator .open_form').first
+    expect(button).to_have_text('Ann Mora')
+    button.click()
+    remove.check()
+    expect(field).to_be_disabled()
+    form.locator('[type="submit"]').click()
+    expect(button).to_have_text('not assigned')
+    expect(button).to_be_focused()
+
+@pytest.mark.parametrize('width', [1280, 360])
+def test_coordinator_form_fits_in_the_page(page: Page, admin, offer_url, width):
+    """ The form of the coordinator of each course stays inside the window """
+    page.set_viewport_size({ 'width': width, 'height': 700 })
+    open_curriculum(page, admin, offer_url)
+    check_forms_fit(page, page.locator('.curriculum_view .coordinator .open_form'), 2)
+
 def test_read_only_curriculum(page: Page, student, offer_url):
     """ Who does not manage the unit sees the sections, without the buttons that change them """
     first, second = open_curriculum(page, student, offer_url)

@@ -68,7 +68,9 @@ export default class FloatingForm {
     this.form.querySelector('[type="submit"]').addEventListener('click', () => this.showErrors({}));
     this.form.querySelector('.cancel').addEventListener('click', () => this.close(true));
     this.setupDelete();
-    button.parentElement.append(this.form);
+    // A button inside a box, e.g. the one of a course in a curriculum, opens the form over the box,
+    // whose styles are not the ones of the form
+    (button.closest('.box') ?? button).parentElement.append(this.form);
     this.onOpened(this.form);
     this.place();
     this.form.elements[0].focus();

@@ -25,21 +25,35 @@
 {%- if it.can_edit and section.course %} <small class="opened_course" title="{{ _('Its professor offered it with the course %(name)s', name=section.course.name) }}">{{ section.course.name }}</small>{% endif %}
 {%- endmacro %}
 
-{#- The names of the professors of a section that the user sees. Visitors get no links, which they
-    cannot open, nor do the boxes, which are buttons #}
+{#- The name of a professor. Visitors get no link to their page, which they cannot open #}
+{%- macro professor_name(user, links=true) %}
+{%- set name = user.fullname or user.username %}
+{%- if links and session.user and user.has_professor_page() %}<a href="{{ url_for('get_user_page', user_id=user.id) }}">{{ name }}</a>{% else %}{{ name }}{% endif %}
+{%- endmacro %}
+
+{#- The names of the professors of a section that the user sees. The boxes are buttons, so they have
+    no links #}
 {%- macro professor_names(section, it, links=true) %}
-{%- for link in it.professors[section.id] %}{% set name = link.user.fullname or link.user.username %}
-{%- if links and session.user and link.user.has_professor_page() %}<a href="{{ url_for('get_user_page', user_id=link.user_id) }}">{{ name }}</a>{% else %}{{ name }}{% endif %}{{ ', ' if not loop.last }}
+{%- for link in it.professors[section.id] %}{{ professor_name(link.user, links) }}{{ ', ' if not loop.last }}
 {%- else %}<span class="missing">{{ _('To be assigned') }}</span>{% endfor %}
 {%- endmacro %}
 
-{#- The row of a course of the offer (OfferedCourse), with its terms in the plan and how many
-    sections it has, which its title folds, and the button that adds one #}
+{#- Who coordinates a course of the offer (OfferedCourse) in its term. For who names them, a button
+    that opens the form, also while nobody does. The others only see the name, if it is public #}
+{%- macro course_coordinator(offered, it) %}
+{%- set course, user = offered.course, it.coordinators.get(offered.course.id) %}
+{%- set can_name = it.can_edit and course.id in it.coordinated %}
+{%- if user or can_name %}{{ _('Coordinator:') }} {% if can_name %}<button type="button" class="open_form" data-form="coordinator_form" data-url="{{ url_for('name_coordinator', offer_id=it.offer.id, course_id=course.id, emphasis=it.emphasis_id) }}" data-values='{{ it.coordinated[course.id]|tojson }}' title="{{ _('Choose who coordinates %(name)s', name=course.code) }}">{{ professor_name(user, links=false) if user else _('not assigned') }}</button>{% else %}{{ professor_name(user) }}{% endif %}{% endif %}
+{%- endmacro %}
+
+{#- The row of a course of the offer (OfferedCourse), with who coordinates it, its terms in the plan
+    and how many sections it has, which its title folds, and the button that adds one #}
 {%- macro offered_course_row(offered, it) %}
 {%- set course, count = offered.course, offered.sections|length %}
                 <tr class="offered_course" id="offered_course_{{ course.id }}" data-level="1" data-course="{{ course.id }}">
                   <th scope="row" class="name"><button type="button" aria-expanded="true"><span class="code">{{ course.code }}</span> {{ course.name }}</button></th>
-                  <td class="term" colspan="4">{{ offered.term_names() }} · {{ ngettext('%(num)d section', '%(num)d sections', count) if count else _('No sections') }}</td>
+                  <td class="coordinator">{{ course_coordinator(offered, it) }}</td>
+                  <td class="term" colspan="3">{{ offered.term_names() }} · {{ ngettext('%(num)d section', '%(num)d sections', count) if count else _('No sections') }}</td>
 {%- if it.can_edit %}
                   <td class="actions">
 {%-   if offered.terms and it.next_numbers[course.id] %}
@@ -119,11 +133,21 @@
                       {{ '</button>'|safe if can_change else '</div>'|safe }}
 {%- endmacro %}
 
+{#- The box of a course as in the curriculum of the plan, with who coordinates it, if any #}
+{%- macro course_box(item, coordinator) %}
+{%- call curriculum_macros.static_box(item) %}
+{%-   if coordinator %}
+                    <span class="coordinator">{{ coordinator }}</span>
+{%-   endif %}
+{%- endcall %}
+{%- endmacro %}
+
 {#- The box of a course of the plan (PlanCourse), as in its curriculum. The ones that the unit offers
     have tabs above them: C, the course, one per section, with its number, and, after them, the next
     number, which adds a section. The others, and the slots, have none #}
 {%- macro offered_box(item, it) %}
 {%- set offered, panel = it.offered.get(item.course_id), 'offered_box_%d'|format(item.id) %}
+{%- set coordinator = course_coordinator(offered, it) if offered %}
 {%- set next_number = it.next_numbers.get(item.course_id) if it.can_edit and offered and offered.terms %}
                 <li class="course" id="{{ panel }}"{% if item.course_id %} data-course="{{ item.course_id }}"{% endif %}{{ curriculum_macros.course_data(item, it.curriculum.links[item.id]) }}>
 {%- if offered and (offered.sections or next_number) %}
@@ -139,7 +163,7 @@
                     <button type="button" class="add_section" data-url="{{ url_for('add_offered_section', offer_id=it.offer.id, course_id=item.course_id, emphasis=it.emphasis_id) }}" data-values='{{ {'number': next_number, 'virtuality': it.form.virtuality.data}|tojson }}' title="{{ label }}" aria-label="{{ label }}">{{ '%02d'|format(next_number) }}</button>
 {%-   endif %}
                     <div id="{{ panel }}_course" role="tabpanel">
-{{- curriculum_macros.static_box(item) }}
+{{- course_box(item, coordinator) }}
                     </div>
 {%-   for section in offered.sections %}
                     <div id="{{ panel }}_section_{{ section.id }}" role="tabpanel" hidden>
@@ -148,7 +172,7 @@
 {%-   endfor %}
                   </tab-control>
 {%- else %}
-{{- curriculum_macros.static_box(item) }}
+{{- course_box(item, coordinator) }}
 {%- endif %}
                 </li>
 {%- endmacro %}
@@ -271,6 +295,24 @@
           </template>
 {%- endmacro %}
 
+{#- The form of who coordinates a course, which their name opens in both views, found while the user
+    writes (course-coordinator.js) #}
+{%- macro coordinator_form(it) %}
+{%- set form = it.coordinator_form %}
+          <template id="coordinator_form">
+            <form class="floating_form coordinator_form" aria-label="{{ _('Coordinator') }}">
+              <div class="field search_field" data-url="{{ url_for('find_section_professors', offer_id=it.offer.id) }}">
+                {{ form.coordinator.label }}
+                {{ form.coordinator(maxlength=120, autocomplete='off', placeholder=_('Name or email')) }}
+                {{ form.coordinator_id() }}
+                <output class="state" for="{{ form.coordinator.id }}"></output>
+              </div>
+              <p class="remove">{{ form.remove_coordinator() }} {{ form.remove_coordinator.label }}</p>
+{{- degree_macros.form_actions() }}
+            </form>
+          </template>
+{%- endmacro %}
+
 {#- The form that imports sections of the offer from a file (SectionImportController) #}
 {%- macro import_form(it) %}
 {%-   call macros.review_form(url_for('import_sections', offer_id=it.offer.id), _('Import sections'), _('File of sections'), 'sections', level=4) %}
@@ -290,6 +332,7 @@
 {{- section_list(it) }}
 {%- if it.can_edit %}
 {{- offered_section_form(it) }}
+{{- coordinator_form(it) }}
 {%-   if it.courses %}
 {{- import_form(it) }}
 {%-   endif %}

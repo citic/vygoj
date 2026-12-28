@@ -16,7 +16,7 @@ from courses.course_section import CourseSection
 from courses.scheme_tree import remove_unused
 from courses.assessment_scheme import AssessmentScheme
 from db import db
-from degrees.plan_course import InstitutionCourse, PlanCourse
+from degrees.plan_course import PlanCourse
 from offers import offered_section_controller
 from offers.offered_course import OfferedSection
 from offers.plan_offer import PlanOffer
@@ -27,18 +27,10 @@ app = conftest.app
 
 @pytest.fixture(name='people')
 def fixture_people(units, make_user, professor) -> dict:
-    """ The plans 1 and 2 of ECCI, in force, with the published offers 1 and 2 in the same term,
-    whose courses are CI-0112, in both, CI-0113, in the first one, and CI-0200, in the second one.
-    Return who opens the page: visitor, student, prof, a professor of ECCI, ann, another one, dean,
-    who heads ECCI, and eve, another unit """
-    support.add_degree(app, units['ECCI'], plans=[{ 'code': '01', 'start_year': 2010 },
-        { 'code': '02', 'start_year': 2020 }])
-    support.add_plan_courses(app, 1, [('CI-0112', 'Programación I', 4, 1),
-        ('CI-0113', 'Programación II', 4, 2), ('MA-0291', 'Cálculo', 4, 1, units['EF'])])
-    support.add_plan_courses(app, 2, [('CI-0112', 'Programación I', 4, 1),
-        ('CI-0200', 'Redes', 4, 2)])
-    for plan_id in (1, 2):
-        support.add_offer(app, plan_id, start_date=datetime.date(2027, 3, 8), weeks=16)
+    """ The offers 1 and 2 of ECCI (support.add_shared_offers()). Return who opens the page:
+    visitor, student, prof, a professor of ECCI, ann, another one, dean, who heads ECCI, and eve,
+    another unit """
+    support.add_shared_offers(app, units, start_date=datetime.date(2027, 3, 8), weeks=16)
     people = { 'visitor': None, 'student': make_user('student'), 'prof': professor,
         **{ name: make_user(name, fullname=f'{name.title()} Mora', roles=('professor',))
             for name in ('ann', 'dean', 'eve') } }
@@ -57,14 +49,10 @@ def fixture_manager(client, people):
     client.login(people['dean'])
     return client
 
-def course_id(code: str) -> int | None:
-    """ Return the id of the course of the institution of the given code, or None """
-    with app.app_context():
-        return db.session.scalar(db.select(InstitutionCourse.id).filter_by(code=code))
-
 def add_url(code: str, offer_id: int = 1) -> str:
     """ Return where the form of a new section of the course is sent """
-    return f'/admin/offers/{offer_id}/courses/{course_id(code)}/sections/new'
+    course_id = support.institution_course_id(app, code)
+    return f'/admin/offers/{offer_id}/courses/{course_id}/sections/new'
 
 def form(**fields) -> dict:
     """ Return the fields of the form of a section """
@@ -252,7 +240,7 @@ def test_courses_that_leave_the_plan(manager, units):
     url, page_url = add_url('CI-0113'), f'/unit/{units["ECCI"]}?offer=1'
     with app.app_context():
         item_id = db.session.scalar(db.select(PlanCourse.id)
-            .filter_by(course_id=course_id('CI-0113')))
+            .filter_by(course_id=support.institution_course_id(app, 'CI-0113')))
     assert manager.post(f'/admin/plan-courses/{item_id}/delete').status_code == 200
     page = html.unescape(manager.get(page_url).text)
     assert 'No longer in the plan · 1 section' in page and url not in page and len(rows(page)) == 1
@@ -260,7 +248,7 @@ def test_courses_that_leave_the_plan(manager, units):
     assert manager.post('/admin/offers/1/sections/1', data=form()).status_code == 200
     response = manager.post('/admin/offers/1/sections/1/delete')
     assert response.status_code == 200 and 'CI-0113' not in response.text
-    assert course_id('CI-0113') is None
+    assert support.institution_course_id(app, 'CI-0113') is None
 
 # Curriculum ---------------------------------------------------------------------------------------
 
@@ -300,7 +288,7 @@ def test_emphases_of_an_offer(manager, units):
     url = f'/unit/{units["ECCI"]}?offer=1'
     page = manager.get(url).text
     assert set(tabs(page)) == { 'CI-0112', 'MA-0291' } and 'offered_course_' in page
-    assert f'offered_course_{course_id("CI-0113")}' in page
+    assert f'offered_course_{support.institution_course_id(app, "CI-0113")}' in page
     page = html.unescape(manager.get(f'{url}&emphasis={emphasis_id}').text)
     assert set(tabs(page)) == { 'CI-0112', 'MA-0291', 'CI-0113' }
     change_url = f'{add_url("CI-0113")}?emphasis='
@@ -324,7 +312,7 @@ def test_sections_out_of_the_curriculum(manager, units):
     assert hint not in manager.get(url).text
     with app.app_context():
         db.session.delete(db.session.scalar(db.select(PlanCourse)
-            .filter_by(course_id=course_id('CI-0113'))))
+            .filter_by(course_id=support.institution_course_id(app, 'CI-0113'))))
         db.session.commit()
     page = manager.get(url).text
     assert hint in page and 'CI-0113' not in tabs(page) and len(rows(page)) == 1

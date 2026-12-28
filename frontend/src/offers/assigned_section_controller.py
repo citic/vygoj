@@ -12,7 +12,8 @@ from courses.course_section import MAX_SECTIONS_PER_COURSE, CourseSection
 from courses.repo_course import RepoCourse
 from courses.section_controller import (SectionController, SectionForm, are_free, finish_offer,
     first_weights, new_section_page)
-from offers.offered_course import OfferedSection, bare_code
+from degrees.plan_course import bare_code
+from offers.offered_course import OfferedSection
 from users import User, has_role
 
 class AssignedSectionController:

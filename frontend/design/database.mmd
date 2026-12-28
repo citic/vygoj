@@ -30,6 +30,8 @@ erDiagram
     course_sections ||--o{ section_lessons : "has"
     course_sections ||--o{ section_professors : "is assigned to"
     users ||--o{ section_professors : "will teach"
+    institution_courses ||--o{ teaching_teams : "has in each term"
+    users |o--o{ teaching_teams : "coordinates"
     plan_courses ||--o{ plan_course_emphases : "is only in"
     plan_emphases ||--o{ plan_course_emphases : "has"
     institution_courses |o--o{ plan_courses : "is in"
@@ -293,6 +295,13 @@ erDiagram
         int section_id PK, FK
         int user_id PK, FK
         int position "from 0"
+    }
+    teaching_teams {
+        int id PK
+        int course_id FK
+        int year "unique with the term in the course"
+        string term "I, II, or III"
+        int coordinator_id FK "null without one"
     }
     section_units {
         int section_id PK, FK

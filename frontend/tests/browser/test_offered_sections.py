@@ -45,7 +45,7 @@ def test_add_and_edit_sections(page: Page, admin, offer_url):
     rows = open_sections(page, admin, offer_url)
     page.evaluate('window.isSamePage = true')
     form = page.locator('.floating_form')
-    rows.first.locator('.open_form').click()
+    rows.first.locator('.actions .open_form').click()
     expect(form.locator('[name="number"]')).to_have_value('001')
     chosen = form.locator('.chosen li .name')
     search = page.locator('#offered_professors')
@@ -75,7 +75,7 @@ def test_add_and_edit_sections(page: Page, admin, offer_url):
     form.locator('.chosen .remove').first.click()
     form.locator('[type="submit"]').click()
     expect(rows.nth(1).locator('.section_professors')).to_have_text('Ann Mora')
-    rows.first.locator('.open_form').click()
+    rows.first.locator('.actions .open_form').click()
     expect(form.locator('[name="number"]')).to_have_value('002')
     assert page.evaluate('window.isSamePage')
 
@@ -85,7 +85,7 @@ def test_professors_that_are_not_chosen(page: Page, admin, offer_url, make_user)
     one who can no longer be chosen is told """
     zoe = make_user('zoe', fullname='Zoe Solano', roles=('professor',))
     rows = open_sections(page, admin, offer_url)
-    rows.first.locator('.open_form').click()
+    rows.first.locator('.actions .open_form').click()
     form, search = page.locator('.floating_form'), page.locator('#offered_professors')
     state = form.locator('.professors_field output')
     search.fill('nobody')
@@ -111,7 +111,7 @@ def test_limit_of_professors(page: Page, admin, offer_url, make_user):
     for number in range(5):
         make_user(f'p{number}', fullname=f'Persona {number}', roles=('professor',))
     rows = open_sections(page, admin, offer_url)
-    rows.first.locator('.open_form').click()
+    rows.first.locator('.actions .open_form').click()
     search = page.locator('#offered_professors')
     for number in range(5):
         choose_professor(page, f'persona {number}', f'Persona {number}')
@@ -156,7 +156,29 @@ def test_sections_fit_in_the_page(page: Page, admin, make_user, offer_url, width
     page.set_viewport_size({ 'width': width, 'height': 700 })
     open_sections(page, admin, offer_url)
     expect(page.locator('.section_list thead')).to_be_visible(visible=width > 640)
-    check_forms_fit(page, page.locator('.table_view .open_form'), 3)
+    # The coordinators of both courses, a new section in each one, and the section
+    check_forms_fit(page, page.locator('.table_view .open_form'), 5)
+
+@pytest.mark.parametrize('width', [1280, 360])
+def test_name_the_coordinator_in_the_table(page: Page, admin, offer_url, width):
+    """ The row of a course names who coordinates it. The professors found show below the field, as
+    wide as it, without covering what the user writes """
+    page.set_viewport_size({ 'width': width, 'height': 700 })
+    rows = open_sections(page, admin, offer_url)
+    button = rows.first.locator('.coordinator .open_form')
+    button.click()
+    field = page.locator('.floating_form [name="coordinator"]')
+    field.fill('mora')
+    options = page.locator('.floating_form [role="option"]')
+    expect(options).to_have_count(3)
+    box, found = field.bounding_box(), page.locator('.floating_form [role="listbox"]') \
+        .bounding_box()
+    assert found['y'] >= box['y'] + box['height'] and abs(found['width'] - box['width']) < 2
+    # The professors of the unit go first
+    field.press('Enter')
+    field.press('Enter')
+    expect(button).to_have_text('Prof Mora')
+    expect(button).to_be_focused()
 
 def import_file(page: Page, text: str):
     """ Send the text as the file of the form that imports sections, below the courses, whose page

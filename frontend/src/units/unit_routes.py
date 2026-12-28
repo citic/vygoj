@@ -9,6 +9,7 @@ from degrees.curriculum_controller import CurriculumController
 from degrees.degree_controller import DegreeController
 from degrees.emphasis_controller import EmphasisController
 from degrees.plan_import_controller import PlanImportController
+from offers.coordinator_controller import CoordinatorController
 from offers.offer_controller import OfferController
 from offers.offered_section_controller import OfferedSectionController
 from offers.professor_search import find_professors as find_offer_professors
@@ -271,8 +272,14 @@ def delete_offer(offer_id):
 @route('/admin/offers/<int:offer_id>/professors')
 def find_section_professors(offer_id):
     """ Administrator, or the head of its unit or of one that contains it, looks for the professors
-    of a section of an offer """
+    of a section of an offer, and for who coordinates a course """
     return find_offer_professors(offer_id)
+
+@route('/admin/offers/<int:offer_id>/courses/<int:course_id>/coordinator', methods=['POST'])
+def name_coordinator(offer_id, course_id):
+    """ Administrator, or the head of the unit that teaches it or of one that contains it, names who
+    coordinates a course of an offer """
+    return CoordinatorController.name_coordinator(offer_id, course_id)
 
 @route('/admin/offers/<int:offer_id>/courses/<int:course_id>/sections/new', methods=['POST'])
 def add_offered_section(offer_id, course_id):

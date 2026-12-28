@@ -48,6 +48,7 @@
 {%- macro static_box(item) %}
                   <div class="box" role="group" tabindex="0" title="{{ box_title(item) }}">
 {{- box_content(item) }}
+{{- caller() if caller }}
                   </div>
 {%- endmacro %}
 

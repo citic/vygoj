@@ -1,3 +1,4 @@
+import CourseCoordinator from './course-coordinator.js';
 import CurriculumGrid from './curriculum-grid.js';
 import EditableTree from './editable-tree.js';
 import SectionProfessors from './section-professors.js';
@@ -10,9 +11,10 @@ const VIEW_KEY = 'offers/view';
 // The courses of the chosen offer of an academic unit with their sections
 // (offered_section_macros.html), below the table of the offers (offers.js), in two views: a table
 // whose courses fold their sections, and the curriculum of the study plan, where each course has a
-// tab per section, and one after them that adds the next one. Both have the same form. The schedule
-// of the week, below them, follows the course or section that the user clicks, or that gets the
-// focus. The server answers the three after each change
+// tab per section, and one after them that adds the next one. Both have the same forms, the one of
+// a section and the one of who coordinates a course. The schedule of the week, below them, follows
+// the course or section that the user clicks, or that gets the focus. The server answers the three
+// after each change
 export default class OfferedSections extends EditableTree {
   // The courses in the curriculum, CurriculumGrid
   grid;
@@ -82,10 +84,15 @@ export default class OfferedSections extends EditableTree {
     }
   }
 
-  // The form finds the professors of the section, and starts with the ones that it has
+  // The form of a section finds its professors, and starts with the ones that it has, and the one
+  // of a course finds who coordinates it
   // eslint-disable-next-line class-methods-use-this -- EditableTree calls it
   prepareForm(form, { dataset }) {
-    new SectionProfessors(form.querySelector('.professors_field'), JSON.parse(dataset.professors ?? '[]')).start();
+    if (form.matches('.coordinator_form')) {
+      new CourseCoordinator(form).start();
+    } else {
+      new SectionProfessors(form.querySelector('.professors_field'), JSON.parse(dataset.professors ?? '[]')).start();
+    }
   }
 
   // Views -----------------------------------------------------------------------------------------

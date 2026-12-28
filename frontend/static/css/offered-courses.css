@@ -38,6 +38,64 @@
         font-weight: inherit;
       }
     }
+
+    /* The form of who coordinates a course: their name, and the box that removes them */
+    &.coordinator_form {
+      grid-template-columns: 1fr;
+      inset-inline: 0 auto;
+      width: min(20rem, 100cqw - 1rem);
+
+      & .search_field {
+        margin: 0;
+
+        & > label {
+          font-weight: inherit;
+        }
+      }
+
+      & [role="listbox"] {
+        inset: 100% 0 auto;
+        width: auto;
+      }
+
+      & .remove {
+        display: flex;
+        gap: 0.4rem;
+        align-items: center;
+      }
+    }
+  }
+
+  /* Who coordinates a course, in its row and in its box. Its button looks like a link, because it
+     is a part of a text */
+  & td.coordinator {
+    position: relative;
+  }
+
+  & .box > .coordinator {
+    grid-column: 1 / -1;
+    align-self: end;
+    overflow-wrap: anywhere;
+  }
+
+  & .coordinator .open_form {
+    display: inline;
+    min-width: 0;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+    color: LinkText;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+
+    &:is(:hover, :focus-visible) {
+      text-decoration: underline;
+    }
   }
 
   @container page (width >= 640px) {
@@ -199,11 +257,11 @@
         }
       }
 
-      & tbody :is(th.name, .term) {
+      & tbody :is(th.name, .term, .coordinator) {
         grid-column: 1 / span 2;
       }
 
-      & tbody .term {
+      & tbody :is(.term, .coordinator) {
         padding-inline-start: calc(0.75rem + var(--arrow-size));
       }
 
