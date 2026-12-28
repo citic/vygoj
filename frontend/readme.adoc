@@ -599,7 +599,19 @@ The _Course offer_ tab of the page of a unit has the courses that it teaches eac
 * The (+) button of a plan adds the offer of a term, with its year and term. The day when the lessons start and their number of weeks are optional. A plan has one offer in each term.
 * The term of an offer, e.g. `2027-I`, opens below the table the courses of the plan that the unit, or the units inside it, teach. Courses of other units, e.g. the ones of mathematics, are in the offers of those units.
 * A new offer is _In preparation_: only who manages the unit and its professors see it. The button with an arrow up publishes it, and then everybody sees it, also without an account in VygOJ. A published offer has in its place the button that takes it back to its preparation.
-* The pencil changes an offer, and the trash can deletes it, after a confirmation.
+* The pencil changes an offer, and the trash can deletes it with its sections, after a confirmation. An offer that has sections keeps its year and term.
+
+Below the table, the chosen offer has the sections (groups) of each course, which the title of the course folds:
+
+* The (+) button of a course adds a section, with the next free number. The pencil of a section changes it, and its trash can deletes it.
+* _Professors_: write a part of the name or the email of a professor, and choose them among the ones found, the ones of the unit first. A section has up to 5, or none while they are not known, _To be assigned_. They need an account of VygOJ with the role of professor.
+* _Schedule_: write the days and hours of the lessons, e.g. `Mon 9:00-12:00, Thu 10:00-12:00`. The days may be whole names, their first letters, or, as in Costa Rica, the letters `L K M J V S D`, where `K` is Tuesday, and the days with the same hours may go together: `K-V 17-18:50` is a lesson on Tuesday and another one on Friday, not the days between them. The page shows the schedule in the language of each user.
+* _Room_ is a text, e.g. `Lab 102`, and the _Level of virtuality_ tells the students how much of the course is in person. VygOJ does nothing else with them.
+* The section takes the institution and the campus of the unit, and the dates of the offer.
+* A course that is in two study plans has the same sections in the offers of both in the term. If one of the offers is deleted, they stay in the other one.
+* A course that leaves the plan stays in the offer while it has sections, but gets no new ones.
+
+These sections have no contents yet, so they are only in the offer: the professors do not find them in their home page, and the students cannot enroll in them.
 
 [[units_logos]]
 ==== Websites and logos

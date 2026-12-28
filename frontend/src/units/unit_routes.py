@@ -10,6 +10,8 @@ from degrees.degree_controller import DegreeController
 from degrees.emphasis_controller import EmphasisController
 from degrees.plan_import_controller import PlanImportController
 from offers.offer_controller import OfferController
+from offers.offered_section_controller import OfferedSectionController
+from offers.professor_search import find_professors as find_offer_professors
 from units.calendar_controller import CalendarController
 from units.head_search import HeadController
 from units.import_controller import ImportController
@@ -249,5 +251,30 @@ def publish_offer(offer_id):
 
 @route('/admin/offers/<int:offer_id>/delete', methods=['POST'])
 def delete_offer(offer_id):
-    """ Administrator, or the head of its unit or of one that contains it, deletes an offer """
+    """ Administrator, or the head of its unit or of one that contains it, deletes an offer with
+    its sections """
     return OfferController.delete_offer(offer_id)
+
+@route('/admin/offers/<int:offer_id>/professors')
+def find_section_professors(offer_id):
+    """ Administrator, or the head of its unit or of one that contains it, looks for the professors
+    of a section of an offer """
+    return find_offer_professors(offer_id)
+
+@route('/admin/offers/<int:offer_id>/courses/<int:course_id>/sections/new', methods=['POST'])
+def add_offered_section(offer_id, course_id):
+    """ Administrator, or the head of its unit or of one that contains it, adds a section of a
+    course to an offer """
+    return OfferedSectionController.add_section(offer_id, course_id)
+
+@route('/admin/offers/<int:offer_id>/sections/<int:section_id>', methods=['POST'])
+def edit_offered_section(offer_id, section_id):
+    """ Administrator, or the head of its unit or of one that contains it, changes a section that an
+    offer shows """
+    return OfferedSectionController.edit_section(offer_id, section_id)
+
+@route('/admin/offers/<int:offer_id>/sections/<int:section_id>/delete', methods=['POST'])
+def delete_offered_section(offer_id, section_id):
+    """ Administrator, or the head of its unit or of one that contains it, deletes a section that an
+    offer shows """
+    return OfferedSectionController.delete_section(offer_id, section_id)

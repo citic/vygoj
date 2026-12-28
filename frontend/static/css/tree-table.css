@@ -109,7 +109,8 @@
     mask-image: var(--arrow-collapsed);
   }
 
-  & tbody .name {
+  /* Only the cells: the forms that open in them may have names too */
+  & tbody > :where(tr) > .name {
     padding-inline-start: calc(0.75rem + var(--depth, 0) * var(--indent));
   }
 

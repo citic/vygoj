@@ -29,7 +29,7 @@
               <div class="box">
                 <ul class="chosen">
 {%- for unit in field.units() %}
-                  <li class="unit" title="{{ unit.place_name() }}" data-place="{{ unit.place_name() }}"><input type="hidden" name="{{ field.name }}" value="{{ unit.id }}"><span class="name">{{ unit.full_name() }}</span></li>
+                  <li title="{{ unit.place_name() }}" data-place="{{ unit.place_name() }}"><input type="hidden" name="{{ field.name }}" value="{{ unit.id }}"><span class="name">{{ unit.full_name() }}</span></li>
 {%- endfor %}
                 </ul>
                 <input type="text" id="{{ field.id }}" maxlength="200" autocomplete="off" aria-describedby="{{ field.id }}_hint"{% if field.errors %} aria-invalid="true"{% endif %} hidden>

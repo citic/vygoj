@@ -187,6 +187,17 @@ class User(db.Model):
         """ Readable string representation for debugging/testing """
         return f'<User {self.username}>'
 
+    def has_public_name(self) -> bool:
+        """ Return whether the pages of the academic units show the name of the professor to
+        everybody: neither the suspended accounts, nor who has no full name, since a username is not
+        public """
+        return self.status == 'active' and bool(self.fullname)
+
+    def has_professor_page(self) -> bool:
+        """ Return whether every logged user sees the page of the user, a professor
+        (profiles/user_access.py) """
+        return self.status == 'active' and 'professor' in self.roles
+
     @staticmethod
     def logged_id() -> int | None:
         """ Return the id of the logged user, or None if nobody is logged in """

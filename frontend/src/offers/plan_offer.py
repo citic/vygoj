@@ -15,6 +15,8 @@ from units.academic_unit import AcademicUnit
 
 # Most offers of a study plan, three terms a year for more years than a plan lasts
 MAX_OFFERS = 100
+# Most sections of an offer
+MAX_OFFER_SECTIONS = 1000
 # Durations of the sections of an offer, the ones of DURATIONS that last a term
 OFFER_DURATIONS = { value: name for value, name in DURATIONS.items() if value != INDEFINITE }
 # States of the offers, as {value: name}
@@ -72,6 +74,11 @@ class PlanOffer(db.Model):
     def publish(self, is_published: bool):
         """ Publish the offer, or take it back to its preparation """
         self.published_at = now() if is_published else None
+
+    def section_dates(self) -> dict:
+        """ Return what the sections of the offer start with. A professor changes it when they open
+        one """
+        return { 'start_date': self.start_date, 'duration': self.duration, 'weeks': self.weeks }
 
     def values(self) -> dict:
         """ Return the fields of the offer for its form and the activity log """

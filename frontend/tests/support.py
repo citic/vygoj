@@ -22,6 +22,7 @@ from content.material_cache import MaterialCache
 from courses.concept_map import ConceptMap, load_concept_map
 from courses.course_section import CourseSection, Enrollment
 from courses.repo_course import RepoCourse, parse_courses, sync_courses
+from courses.section_schedule import parse_schedule
 from db import db
 from degrees.degree import Degree, StudyPlan
 from degrees.plan_course import InstitutionCourse, PlanCourse, is_slot
@@ -458,6 +459,36 @@ def add_offer(app: flask.Flask, plan_id: int, is_published: bool = True, **field
         db.session.add(offer)
         db.session.commit()
         return offer.id
+
+def add_school(app: flask.Flask) -> int:
+    """ Add an institution, UCR, with a school, ECCI, whose study plan 01 is in force with the
+    courses CI-0112 and CI-0113, and return the id of the school """
+    institution_id = add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
+    unit_id = add_unit(app, 'Escuela de Computación', institution_id, acronym='ECCI')
+    add_degree(app, unit_id, plans=[{ 'code': '01', 'start_year': 2017 }])
+    add_plan_courses(app, 1, [('CI-0112', 'Programación I', 4, 1),
+        ('CI-0113', 'Programación II', 4, 2)])
+    return unit_id
+
+def add_offered_section(app: flask.Flask, offer_id: int, code: str, professors: tuple = (),
+        schedule: str = '', **fields) -> int:
+    """ Add a section of the course of the given code to the offer of the given id, with the given
+    professors (TestUser), schedule, and fields, as the form of the unit does, and return its id """
+    with app.app_context():
+        offer = PlanOffer.find(offer_id)
+        unit, institution = offer.unit, offer.unit.institution()
+        campus, campus_code = unit.own_campus()
+        section = CourseSection(offer_id=offer.id,
+            offered_course_id=InstitutionCourse.with_code(institution.id, code).id,
+            institution_id=institution.id, unit_ids=[unit.id], **{ 'year': offer.year,
+            'term': offer.term, 'campus': campus, 'campus_code': campus_code, 'number': 1,
+            'modality': 'regular', 'currency': 'USD', 'virtuality': 'in_person',
+            **offer.section_dates(), **fields })
+        section.professor_ids = [professor.id for professor in professors]
+        section.lesson_times = parse_schedule(schedule)
+        db.session.add(section)
+        db.session.commit()
+        return section.id
 
 def add_plan_courses(app: flask.Flask, plan_id: int, courses: list):
     """ Add courses to the study plan of the given id, as tuples (code, name, credits, term) or

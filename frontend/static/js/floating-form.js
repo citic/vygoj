@@ -126,12 +126,13 @@ export default class FloatingForm {
   }
 
   // Shows the errors in their fields, { name: string }, and removes the others. The ones that are
-  // not of a field show in the first one
+  // not of a field, or are of a hidden one, whose errors the browser does not show, show in the
+  // first one
   showErrors(errors) {
     const { form } = this;
-    const fields = [...form.elements].filter((field) => field.name);
+    const fields = [...form.elements].filter((field) => field.name && field.willValidate);
     fields.forEach((field) => field.setCustomValidity(errors[field.name] ?? ''));
-    const other = Object.keys(errors).find((name) => !form.elements[name]);
+    const other = Object.keys(errors).find((name) => !fields.some((field) => field.name === name));
     if (other !== undefined) {
       fields[0].setCustomValidity(errors[other]);
     }

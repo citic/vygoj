@@ -8,6 +8,7 @@ import dataclasses
 
 from flask_babel import gettext
 
+from courses.course_section import CourseSection
 from db import db, is_id
 from degrees.degree import MAX_CODE_LENGTH, Degree, StudyPlan
 from degrees.plan_emphasis import PlanEmphasis, plan_course_emphases
@@ -31,8 +32,8 @@ COPIED_COLUMNS = ('course_id', 'slot_code', 'slot_name', 'slot_unit_id', 'credit
 ROMAN_UNITS = ('', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX')
 
 class InstitutionCourse(db.Model):
-    """ A course of an institution, in one or several of its study plans. The ones that no plan has
-    are deleted (delete_unused_courses()) """
+    """ A course of an institution, in one or several of its study plans. The ones that no plan has,
+    nor any section of an offer, are deleted (delete_unused_courses()) """
     __tablename__ = 'institution_courses'
     __table_args__ = (
         db.CheckConstraint("code <> ''", name='institution_courses_code_check'),
@@ -208,11 +209,13 @@ def units_with_courses() -> set:
 
 def delete_unused_courses(institution_id: int):
     """ Delete the courses of the institution that no plan has, after a change that takes one from a
-    plan, so a code with a typo does not stay """
+    plan, so a code with a typo does not stay. The ones that have sections in an offer stay with
+    them (offers/offered_course.py) """
     db.session.flush()
     db.session.execute(db.delete(InstitutionCourse).where(
         InstitutionCourse.institution_id == institution_id,
-        ~db.exists().where(PlanCourse.course_id == InstitutionCourse.id))
+        ~db.exists().where(PlanCourse.course_id == InstitutionCourse.id),
+        ~db.exists().where(CourseSection.offered_course_id == InstitutionCourse.id))
         .execution_options(synchronize_session=False))
 
 db.Index('institution_courses_code_key', InstitutionCourse.institution_id,

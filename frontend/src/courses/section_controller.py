@@ -42,7 +42,7 @@ from courses.section_roster import SectionRoster, has_student_work
 from courses.section_unit import MAX_SECTION_UNITS
 from courses.signature_sheet import SignatureForm, least_count
 from db import db
-from forms import CampusCodeField, choices
+from forms import CampusCodeField, IdsField, choices
 from pages.page_changes import section_changes
 from repos.git_repo import GitError
 from units.academic_unit import MAX_CAMPUS_LENGTH, AcademicUnit, institutions
@@ -75,16 +75,9 @@ class SectionNumbersField(wtforms.StringField):
             return [self.data]
         return [int(text) for text in (self.data or '').split()]
 
-class UnitsField(wtforms.Field):
-    """ The ids of the academic units that offer a section, in the order that the professor chose
-    them: a hidden field for each one, which section-units.js adds and removes """
-    data = ()
-
-    def process_formdata(self, valuelist: list):
-        """ Read the ids of the request, none if it has no field. A text that is not a number is
-        the id 0, which no unit has """
-        self.data = [int(value) if value.isdecimal() and len(value) <= 10 else 0
-            for value in valuelist]
+class UnitsField(IdsField):
+    """ The ids of the academic units that offer a section, which section-units.js adds and
+    removes """
 
     def units(self) -> list:
         """ Return the units of the ids, for the page, without the ones that do not exist, e.g.

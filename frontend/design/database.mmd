@@ -11,7 +11,7 @@ erDiagram
     users ||--o{ professor_repos : "owns"
     users ||--o{ enrollments : "enrolls in"
     professor_repos ||--o{ repo_courses : "has courses"
-    repo_courses ||--o{ course_sections : "is offered in"
+    repo_courses |o--o{ course_sections : "is offered in"
     academic_units |o--o{ course_sections : "is the institution of"
     academic_units ||--o{ section_units : "offers"
     course_sections ||--o{ section_units : "is offered by"
@@ -25,6 +25,11 @@ erDiagram
     study_plans ||--o{ plan_courses : "has"
     study_plans ||--o{ plan_emphases : "has"
     study_plans ||--o{ plan_offers : "is offered in"
+    plan_offers |o--o{ course_sections : "has"
+    institution_courses |o--o{ course_sections : "is offered in"
+    course_sections ||--o{ section_lessons : "has"
+    course_sections ||--o{ section_professors : "is assigned to"
+    users ||--o{ section_professors : "will teach"
     plan_courses ||--o{ plan_course_emphases : "is only in"
     plan_emphases ||--o{ plan_course_emphases : "has"
     institution_courses |o--o{ plan_courses : "is in"
@@ -252,7 +257,11 @@ erDiagram
     }
     course_sections {
         int id PK
-        int course_id FK
+        int course_id FK "empty until a professor opens a section of an offer"
+        int offer_id FK "of the unit that offers it, empty if none"
+        int offered_course_id FK "empty without offer"
+        string virtuality "virtual, high, blended, low, in_person, or empty"
+        string room
         string duration
         int weeks "empty if indefinite"
         int year "0 if none"
@@ -272,6 +281,18 @@ erDiagram
         string currency
         string commit "shown to its students"
         datetime created_at
+    }
+    section_lessons {
+        int id PK
+        int section_id FK
+        int day "1, Monday, to 7"
+        time start_time
+        time end_time
+    }
+    section_professors {
+        int section_id PK, FK
+        int user_id PK, FK
+        int position "from 0"
     }
     section_units {
         int section_id PK, FK

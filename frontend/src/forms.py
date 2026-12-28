@@ -7,6 +7,8 @@ import wtforms
 from flask_babel import gettext, lazy_gettext
 from wtforms import validators
 
+from db import is_id
+
 # The name of the host of a website, with a dot at least, also in other alphabets. Its last part
 # starts with a letter, so it is not an address of the network
 HOST_PATTERN = re.compile(r'([^\W_]([\w-]*\w)?\.)+[^\W\d_]([\w-]*\w)?')
@@ -37,6 +39,17 @@ class CampusCodeField(wtforms.StringField):
         if isinstance(self.data, int):
             return self.data
         return int((self.data or '').strip() or 0)
+
+class IdsField(wtforms.Field):
+    """ The ids of several rows of the database, in the order that the user chose them: a hidden
+    field for each one, which a script adds and removes (static/js/chosen-field.js) """
+    data = ()
+
+    def process_formdata(self, valuelist: list):
+        """ Read the ids of the request, none if it has no field. A text that is not the id of a row
+        is the id 0, which no row has """
+        self.data = [int(value) if value.isdecimal() and is_id(int(value[:20])) else 0
+            for value in valuelist]
 
 def choices(options) -> list:
     """ Return the options of a SelectField, RadioField, or SelectMultipleField from tuples of

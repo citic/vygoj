@@ -74,7 +74,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/section/`: the page of a section (`section.html`): `section.js`, its form (also the one of a
   new section), with `lesson-calendar.js` (`LessonCalendar`), the weeks that the estimate of its end
   date skips and the holidays of its institution, and `section-units.js` (`SectionUnits`), the
-  `SearchField` that finds the academic units that offer it and lists the chosen ones,
+  `ChosenField` that finds the academic units that offer it and lists the chosen ones,
   `assessment.js`, the form of its assessment schemes (`section_assessment.html`), a
   fieldset for the scheme of the section and one for each nested scheme of its tree: the (+) and (−)
   buttons of the rows of their components, and the one that duplicates a row, which it numbers and
@@ -199,8 +199,10 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the logo of a unit.
 - `js/search-field.js`: `SearchField`, the combobox of a text field that lists what the server finds
   while the user writes, with the `search_field` class of `form.css` in its container. `HeadSearch`,
-  `ProfessorSearch`, `CourseSearch`, `TeachingUnit`, and `SectionUnits` (below) extend it: extend it
-  too for another field of this kind.
+  `ProfessorSearch`, `CourseSearch`, and `TeachingUnit` (below) extend it: extend it too for another
+  field of this kind. `js/chosen-field.js`: `ChosenField`, the one where the user chooses several
+  items, shown as a list with buttons that remove them and sent in hidden fields, which
+  `SectionUnits` and `SectionProfessors` extend.
 - `js/admin/monitor.js`: the monitor of the backends (`monitor.html`), which replaces its elements
   that change (the ones with `data-fresh` of `monitor_state.html`) at the rate of its field, and
   `PastDays`, the button that shows the days before today of a backend. `js/admin/day-charts.js`
@@ -218,7 +220,9 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   without them. `Degrees`
   (`js/admin/degrees.js`) is the table of the degrees and their study plans
   (`templates/degree_macros.html`), and `Offers` (`js/admin/offers.js`) the one of these plans and
-  their offers of courses (`templates/offer_macros.html`), both an `EditableTree`
+  their offers of courses (`templates/offer_macros.html`), and `OfferedSections`
+  (`js/admin/offered-sections.js`) the one of the courses of the chosen offer with their sections,
+  whose form has `SectionProfessors` (`js/admin/section-professors.js`), the three an `EditableTree`
   (`js/admin/editable-tree.js`), and `Professors` (`js/admin/professors.js`) the two tables of
   the professors (`templates/professor_macros.html`), which the server answers again after each
   change. `ProfessorSearch` (`js/admin/professor-search.js`) is the `HeadSearch` of a new professor,
@@ -514,8 +518,8 @@ behavior of a page, doing what the user does.
   element into the page, `side-panel.js` the fragments of URLs of this site, such as
   `problem_info.html`, `deadline-editor.js` the cells of `deadline_cells.html`,
   `student-concepts.js` the notes of `concept_suggestions.html`, `editable-tree.js` the
-  tables of `degrees.html` and `offers.html`, and `curriculum.js` the one of `curriculum.html`. Never build such HTML in the
-  client, and never parse other answers this way.
+  tables of `degrees.html`, `offers.html`, and `offered_sections.html`, and `curriculum.js` the one
+  of `curriculum.html`. Never build such HTML in the client, and never parse other answers this way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.
   Keep the work of a user (code, input, answers) only through `Drafts`, which encrypts it, and

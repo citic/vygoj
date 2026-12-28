@@ -154,7 +154,7 @@ def test_delete(manager, unit_url, log_events):
     assert manager.post('/admin/offers/1/delete').status_code == 404
     assert [event['data'] for event in log_events('plan_offer')] == [{ 'action': 'delete',
         'offer_id': 1, 'plan_id': 1, 'year': 2027, 'term': 'I', 'start_date': None,
-        'duration': 'semester', 'weeks': None }]
+        'duration': 'semester', 'weeks': None, 'sections': 0 }]
 
 # Page ---------------------------------------------------------------------------------------------
 
@@ -167,7 +167,8 @@ def test_courses_of_the_offer(client, unit_url):
     courses = page[page.index('<tbody'):page.index('</table>')]
     assert re.findall(r'[A-Z]{2,3}-\d*', courses) == ['CI-0112', 'CI-0127', 'CI-0148']
     assert '<b>' not in courses and 'Bases <b>de</b> datos' in html.unescape(courses)
-    assert len(re.findall(r'<td class="?term"?>[^<]+', courses)) == 3
+    assert re.findall(r'<td class="?term"?[^>]*>([^<]+)', courses) == ['Term I · No sections',
+        'Term II · No sections', 'Electives · No sections']
 
 def test_buttons_wait_for_the_scripts(manager, unit_url):
     """ Without scripts, the buttons that publish and delete would not ask: they come hidden """

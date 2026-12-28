@@ -177,6 +177,13 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     section, `SectionWork`, what the page shows, and `delete_work()`, the rows kept by its code: a
     new table with rows by section code goes there too (see "Closing a section" in
     `design/readme.adoc`).
+  - `offered_section.py`: `OfferedInTerm`, the part of `CourseSection` about the offer of an
+    academic unit that made it (#249): its offer, course in the institution, virtuality, room,
+    lessons, and professors. A section that no professor opened has no course of a repo
+    (`course_id` is null) and is only in the offer: `CourseSection.find()` never returns it, and a
+    query of sections that does not join a `RepoCourse` must leave it out. `section_schedule.py`:
+    the lessons (`section_lessons` table), `parse_schedule()`, which reads the text that people
+    write (`K-V 17-18:50` is Tuesday and Friday), and `write_schedule()`.
   - `section_unit.py`: `OfferedByUnits`, the part of `CourseSection` about who offers it: its
     institution (`institution_id`), whose calendar gives the weeks without lessons, and the
     academic units of it that offer the section, in order, the main one first (`unit_ids`, rows of
@@ -850,15 +857,6 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     between them, so show them with `shown_requisites()`. `course_links.py`: `LinkFinder`, the
     courses of a curriculum that they join, for its arrows, and the ones to review, which are only
     warnings (see "Requisites" in `design/readme.adoc`).
-- `src/offers/`: package with the offers of courses of the study plans (#249, imported as
-  `offers.plan_offer`...), see "Offers of courses" in `design/readme.adoc`.
-  - `plan_offer.py`: `PlanOffer` (`plan_offers` table: the plan, year, term, and what its sections
-    start with), in preparation until it is published, and `offers_of()`, the ones of a unit. A
-    plan with offers is never deleted. `offer_form.py`: `OfferForm`.
-  - `offer_controller.py`: `OfferController`, the changes of the offers, logged as `plan_offer`,
-    which answer the table again (`templates/offers.html`), and what the _Offer_ tab of the page of
-    a unit shows (`offer_tab()`, `chosen_offer()`). An offer has only the courses that the unit
-    itself teaches (`offered_courses()`).
   - `plan_course_form.py`: `PlanCourseForm`, with the checks of its fields: only who manages every
     plan that has a course changes its name and unit, and a course is once in each emphasis.
   - `plan_import.py`: `PlanImport`, the courses of a CSV or TSV file as a plan without courses would
@@ -874,6 +872,21 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `curriculum_controller.py`: `CurriculumController`, the changes of the courses of a plan,
     logged as `plan_course`, which answer its curriculum, and the searches of the courses of the
     institution and of the units that teach them.
+- `src/offers/`: package with the offers of courses of the study plans (#249, imported as
+  `offers.plan_offer`...), see "Offers of courses" in `design/readme.adoc`.
+  - `plan_offer.py`: `PlanOffer` (`plan_offers` table: the plan, year, term, and what its sections
+    start with), in preparation until it is published, and `offers_of()`, the ones of a unit. A
+    plan with offers is never deleted. `offer_form.py`: `OfferForm`.
+  - `offer_controller.py`: `OfferController`, the changes of the offers, logged as `plan_offer`,
+    which answer the table again (`templates/offers.html`), and what the _Offer_ tab of the page of
+    a unit shows (`offer_tab()`, `chosen_offer()`, `offer_view()`).
+  - `offered_course.py`: `OfferedCourse`, a course of an offer with its sections
+    (`offered_courses()`): the ones that the unit itself teaches (`taught_courses()`), and the ones
+    that left the plan with sections. `OfferedSection.find()` finds a section of an offer.
+  - `offered_section_controller.py`: `OfferedSectionController`, the changes of the sections, logged
+    as `offered_section`, which answer their table again (`templates/offered_sections.html`), with
+    `OfferedSectionForm` (`offered_section_form.py`) and the search of their professors
+    (`professor_search.py`). See "Sections of an offer" in `design/readme.adoc`.
 - `src/repos/`: package with the git repos of the users (imported as `repos.git_repo`...).
   - `git_repo.py`: `GitRepo`, the operations on git repos shared by student repos and professor
     repos (commit files at the end of a branch, versions, read, archive, merge

@@ -28,6 +28,13 @@ def has_email(text: str):
     """ Return the SQL condition of the user of that whole email, without regard to case """
     return db.func.lower(User.email) == text.lower()
 
+def has_words(text: str):
+    """ Return the SQL condition of the users with all the words of the text in their full name,
+    username, or email, without regard to case nor accents """
+    columns = [fold_sql(column) for column in (User.fullname, User.username, User.email)]
+    return db.and_(*(db.or_(*(column.contains(word, autoescape=True) for column in columns))
+        for word in fold(text).split()[:MAX_WORDS]))
+
 def find_head(text: str, access: UnitAccess) -> User | None:
     """ Return the active user of the given username, or else of the given email, or None. Who is
     not an administrator finds only the usual heads by their username """
@@ -44,10 +51,7 @@ def search_heads(text: str, access: UnitAccess) -> list:
     usual heads, and then the others, by their full names. Who is not an administrator finds the
     others only by their whole email. At most MAX_HEADS + 1, so the last one tells that there are
     more """
-    words = fold(text).split()[:MAX_WORDS]
-    columns = [fold_sql(column) for column in (User.fullname, User.username, User.email)]
-    found = db.and_(*(db.or_(*(column.contains(word, autoescape=True) for column in columns))
-        for word in words))
+    found = has_words(text)
     if not access.is_admin:
         found = db.or_(db.and_(found, is_usual_head()), has_email(text))
     rank = db.case((db.or_(User.username == text, has_email(text)), 0), (is_usual_head(), 1),
@@ -60,11 +64,16 @@ def head_text(user: User, access: UnitAccess) -> str:
     is_usual = 'professor' in user.roles or HEAD_ROLE in user.roles
     return user.username if access.is_admin or is_usual else user.email
 
+def search_text() -> str:
+    """ Return the text that the URL looks for (?q=...), empty if it is too short """
+    text = clean_line(flask.request.args.get('q', ''))[:MAX_USERNAME_LENGTH]
+    return text if len(text) >= MIN_SEARCH_LENGTH else ''
+
 def found_users(access: UnitAccess) -> tuple:
     """ Return the users that the text of the URL (?q=...) finds, at most MAX_HEADS, and whether
     there are others """
-    text = clean_line(flask.request.args.get('q', ''))[:MAX_USERNAME_LENGTH]
-    users = search_heads(text, access) if len(text) >= MIN_SEARCH_LENGTH else []
+    text = search_text()
+    users = search_heads(text, access) if text else []
     return users[:MAX_HEADS], len(users) > MAX_HEADS
 
 def user_view(user: User, access: UnitAccess) -> dict:

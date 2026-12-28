@@ -13,7 +13,9 @@ duration and the other one is not (#244). /course/<name> shows them the commit o
 they see, one of the ones that they take at once (courses/student_sections.py). Offered sections
 with self-enrollment are in the Available courses of every user while their end and archive dates
 have not passed, and users enroll in them from their start date. From the archive date, the students
-of a section only read its course (courses/material_access.py, #96) """
+of a section only read its course (courses/material_access.py, #96).
+An academic unit may offer a section before (#249, courses/offered_section.py): it has no course of
+a professor until one of them opens it, so nobody finds it but in the page of the unit """
 
 import collections
 import datetime
@@ -25,6 +27,7 @@ from sqlalchemy.orm import contains_eager
 from db import commit_unique, db, is_id
 from courses.assessment_scheme import AssessmentScheme
 from courses.class_list import MAX_CODE_LENGTH, MAX_TYPE_LENGTH
+from courses.offered_section import OfferedInTerm
 from courses.repo_course import RepoCourse, now
 from courses.section_calendar import today
 from courses.section_period import SectionPeriod
@@ -89,17 +92,28 @@ MAX_COST = 10 ** 10 - 1
 # of commits (repos/professor_repo.py)
 MAX_SECTIONS_PER_COURSE = 100
 
-class CourseSection(SectionPeriod, OfferedByUnits, db.Model):
+class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
     """ A section (group) of a course, where students enroll """
     __tablename__ = 'course_sections'
-    # Two sections of a course never share their code: the same number in the same year, term,
-    # and campus code
-    __table_args__ = (db.UniqueConstraint('course_id', *SECTION_CODE_FIELDS,
-        name='course_sections_number_key'),)
+    __table_args__ = (
+        # Two sections of a course never share their code: the same number in the same year, term,
+        # and campus code
+        db.UniqueConstraint('course_id', *SECTION_CODE_FIELDS, name='course_sections_number_key'),
+        db.UniqueConstraint('offered_course_id', *SECTION_CODE_FIELDS,
+            name='course_sections_offered_number_key'),
+        # The section of an offer that no professor opened has no course, commit, nor scheme
+        db.CheckConstraint('(course_id IS NULL) = (commit IS NULL)'
+            ' AND (course_id IS NULL) = (assessment_scheme_id IS NULL)',
+            name='course_sections_course_check'),
+        db.CheckConstraint('(offer_id IS NULL) = (offered_course_id IS NULL)',
+            name='course_sections_offer_check'),
+        db.CheckConstraint('course_id IS NOT NULL OR offer_id IS NOT NULL',
+            name='course_sections_origin_check'),
+    )
     id = db.Column(db.Integer, primary_key=True)
+    # The course of the professor, or None in a section that a unit offers until they open it.
     # Deleting the course (its repo or its user) deletes its sections
-    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'),
-        nullable=False)
+    course_id = db.Column(db.Integer, db.ForeignKey('repo_courses.id', ondelete='CASCADE'))
     # A key of DURATIONS, and its weeks, None if indefinite
     duration = db.Column(db.String(16), nullable=False)
     weeks = db.Column(db.Integer)
@@ -127,21 +141,21 @@ class CourseSection(SectionPeriod, OfferedByUnits, db.Model):
     # Cost in the currency, 0 if free. Payments are not implemented yet
     cost = db.Column(db.Numeric(12, 2), nullable=False, default=0)
     currency = db.Column(db.String(3), nullable=False)
-    # Commit of the course repo that the section shows
-    commit = db.Column(db.String(64), nullable=False)
+    # Commit of the course repo that the section shows, None without a course
+    commit = db.Column(db.String(64))
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=now)
-    # How its professor grades its students. A scheme is deleted with its course, not with a
-    # section, since other sections may use it too
-    assessment_scheme_id = db.Column(db.Integer, db.ForeignKey('assessment_schemes.id'),
-        nullable=False)
+    # How its professor grades its students, None without a course. A scheme is deleted with its
+    # course, not with a section, since other sections may use it too
+    assessment_scheme_id = db.Column(db.Integer, db.ForeignKey('assessment_schemes.id'))
     course = db.relationship('RepoCourse', back_populates='sections')
     assessment_scheme = db.relationship(AssessmentScheme, foreign_keys=[assessment_scheme_id])
 
     def __init__(self, **kwargs):
         """ A section with the given values, and an assessment scheme of its own with the defaults
-        unless they give one """
+        unless they give one, or no course """
         super().__init__(**kwargs)
-        if self.assessment_scheme is None and self.assessment_scheme_id is None:
+        if (self.assessment_scheme is None and self.assessment_scheme_id is None
+                and self.course_id is not None):
             self.assessment_scheme = AssessmentScheme(course_id=self.course_id)
         if self.assessment_scheme is not None and self.assessment_scheme.id is None:
             self.assessment_scheme.owner_section = self
@@ -149,10 +163,12 @@ class CourseSection(SectionPeriod, OfferedByUnits, db.Model):
     @staticmethod
     def find(section_id: int) -> 'CourseSection | None':
         """ Return the section of the given id, or None. Ids out of the range of the column are
-        None, instead of an error of the database (#178) """
+        None, instead of an error of the database (#178), and so is a section that a unit offers
+        and no professor opened, which has no course to show (OfferedSection.find()) """
         if not is_id(section_id):
             return None
-        return db.session.get(CourseSection, section_id)
+        section = db.session.get(CourseSection, section_id)
+        return None if section is None or section.course_id is None else section
 
     @staticmethod
     def order() -> tuple:
@@ -332,10 +348,13 @@ def commit_section(course_id: int, commit: str) -> CourseSection | None:
 def unit_section_counts() -> dict:
     """ Return the number of sections of each institution, and the one of the sections that each
     academic unit offers, not the units inside it, as {unit id: number}, without the ones that have
-    none. A section that several units offer counts in each of them, but once in its institution """
+    none. A section that several units offer counts in each of them, but once in its institution.
+    The ones that no professor opened are only in the offers of the units """
     institutions = (db.select(CourseSection.institution_id, db.func.count())
-        .where(CourseSection.institution_id.is_not(None)).group_by(CourseSection.institution_id))
-    units = db.select(SectionUnit.unit_id, db.func.count()).group_by(SectionUnit.unit_id)
+        .where(CourseSection.institution_id.is_not(None), CourseSection.course_id.is_not(None))
+        .group_by(CourseSection.institution_id))
+    units = (db.select(SectionUnit.unit_id, db.func.count()).join(CourseSection)
+        .where(CourseSection.course_id.is_not(None)).group_by(SectionUnit.unit_id))
     return { unit_id: count for query in (institutions, units)
         for unit_id, count in db.session.execute(query) }
 

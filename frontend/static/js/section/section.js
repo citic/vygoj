@@ -315,7 +315,7 @@ class SectionFormManager {
   currentValues() {
     const values = Object.fromEntries(this.rememberedFields().map((field) => [field.name,
       field.type === 'checkbox' ? field.checked : field.value]));
-    return JSON.stringify({ ...values, units: this.units.units });
+    return JSON.stringify({ ...values, units: this.units.chosenItems });
   }
 
   // Keep the values of the section saved, for the next new section of any course

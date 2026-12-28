@@ -1,0 +1,4 @@
+{#- The courses and sections of an offer after a change, which static/js/admin/offered-sections.js
+    puts in the page of the unit in the place of the previous ones (OfferedSectionController) #}
+{% import 'offer_macros.html' as offer_macros with context %}
+{{ offer_macros.section_table(it) }}

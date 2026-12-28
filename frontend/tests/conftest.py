@@ -322,7 +322,8 @@ def fixture_site(client, professor, student, admin, course_repo):
     """ The pages of support.PAGES: the sample course with a section where the student is
     enrolled, offered by a unit of an institution, which has a professor and a former one, a study
     plan of that unit with courses, and another one without them, an offer of the first plan, and
-    another one in preparation, a single sign-on provider, and the public résumé of the student.
+    another one in preparation, with sections that no professor opened, a single sign-on
+    provider, and the public résumé of the student.
     Return the client, the id of the section, and the user of each kind (None for visitors) """
     assert course_repo
     institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
@@ -339,6 +340,10 @@ def fixture_site(client, professor, student, admin, course_repo):
     support.add_offer(app, 1, start_date=datetime.date(2027, 3, 8), weeks=16)
     support.add_offer(app, 1, is_published=False, term='II')
     section_id = support.add_section(app, unit_ids=[unit_id])
+    for offer_id in (1, 2):
+        support.add_offered_section(app, offer_id, 'CI-0112', [professor], 'K-V 17-18:50',
+            room='Aula 102')
+        support.add_offered_section(app, offer_id, 'CI-0112', number=2)
     support.enroll(app, student, section_id)
     support.add_professor(app, unit_id, professor)
     support.add_professor(app, unit_id, admin, status='retired')

@@ -2,47 +2,23 @@
 unit (offers/plan_offer.py), for administrators and who heads the unit, or a unit that contains it,
 and what the Offer tab of the page of the unit shows (units/unit_page.py). See "Offers of courses"
 in design/readme.adoc """
-import dataclasses
-
 import flask
 from flask_babel import gettext
 
 from activity_log import log_event
+from courses.course_section import CourseSection
+from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
 from db import db
-from degrees.curriculum import Curriculum
 from degrees.degree import PLAN_STATES, StudyPlan, degrees_of
-from degrees.plan_course import ELECTIVES, InstitutionCourse, term_name
+from degrees.plan_course import delete_unused_courses
 from offers.offer_form import OfferForm
+from offers.offered_course import offered_courses, taught_courses
+from offers.offered_section_form import OfferedSectionForm, form_values
 from offers.plan_offer import (MAX_OFFERS, OFFER_DURATIONS, OFFER_STATES, PlanOffer, next_term,
     offers_of)
+from offers.professor_search import professor_view
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
-
-@dataclasses.dataclass
-class OfferedCourse:
-    """ A course that the unit teaches in a study plan """
-    course: InstitutionCourse
-    # The terms of the plan that have it, usually one, from 1, or ELECTIVES. The emphases of a plan
-    # may have it in different terms
-    terms: list
-
-    def term_names(self) -> str:
-        """ Return the names of its terms, e.g. Term IV """
-        return ', '.join(map(term_name, self.terms))
-
-def offered_courses(plan: StudyPlan) -> list:
-    """ Return the courses of the plan, in every emphasis, that its unit, or one inside it, teaches,
-    as OfferedCourse, in the order of the curriculum, with the electives at the end. The other
-    units offer their own courses, and the slots (e.g. OPT-) are not courses """
-    courses = {}
-    for item in Curriculum(plan).plan_items:
-        if item.course is None or plan.unit not in item.teaching_unit.path():
-            continue
-        offered = courses.setdefault(item.course_id, OfferedCourse(item.course, []))
-        term = item.term or ELECTIVES
-        if term not in offered.terms:
-            offered.terms.append(term)
-    return list(courses.values())
 
 def offer_tab(viewer: UnitViewer) -> dict:
     """ Return what the Offer tab of the page of a unit shows (offer_macros.html) to the user or
@@ -69,7 +45,30 @@ def chosen_offer(viewer: UnitViewer) -> dict | None:
     offer = PlanOffer.find(flask.request.args.get('offer', type=int))
     if offer is None or offer.unit.id != viewer.unit.id or not viewer.sees_offer(offer):
         flask.abort(404)
-    return { 'offer': offer, 'courses': offered_courses(offer.plan) }
+    return offer_view(offer, viewer)
+
+def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
+    """ Return the offer with its courses and sections, which the viewer sees, and the form and the
+    sections that they change. A section of a course that another plan shares may be of
+    another offer: its unit changes it, and the public sees it once that offer is published """
+    courses, campus_code = offered_courses(offer), offer.unit.own_campus()[1]
+    view = { 'offer': offer, 'courses': courses, 'virtualities': VIRTUALITIES,
+        'can_edit': viewer.can_edit }
+    if viewer.can_edit:
+        sections = [section for offered in courses for section in offered.sections]
+        view.update(form=OfferedSectionForm(formdata=None), max_professors=MAX_SECTION_PROFESSORS,
+            next_numbers={ offered.course.id: offered.next_number(campus_code)
+                for offered in courses },
+            # What the form of each section that they change starts with, by the id of the section
+            changeable={ section.id: { 'values': form_values(section),
+                'professors': [professor_view(link.user) for link in section.professor_links] }
+                for section in sections if viewer.access.may_add(section.unit) })
+    elif not viewer.works_here:
+        for offered in courses:
+            offered.sections = [section for section in offered.sections
+                if section.offer.is_published()]
+        view['courses'] = [offered for offered in courses if offered.terms or offered.sections]
+    return view
 
 class OfferController:
     """ Changes the offers of the study plans of a unit """
@@ -105,6 +104,10 @@ class OfferController:
         is_new, old_values = offer.id is None, offer.values()
         form.populate_obj(offer)
         db.session.add(offer)
+        # Its sections follow it, until a professor opens them
+        db.session.flush()
+        db.session.execute(db.update(CourseSection).values(offer.section_dates())
+            .where(CourseSection.offer_id == offer.id, CourseSection.course_id.is_(None)))
         db.session.commit()
         if is_new:
             OfferController.log(offer, 'add', plan_id=offer.plan_id, **offer.values())
@@ -135,16 +138,39 @@ class OfferController:
 
     @staticmethod
     def delete_offer(offer_id: int):
-        """ Delete the offer of the given id """
+        """ Delete the offer of the given id with its sections, but the ones of the courses that
+        another offer of the unit has in the term, which go on in it """
         offer, _ = find_for_change(PlanOffer, offer_id)
-        unit_id, values = offer.unit.id, { 'plan_id': offer.plan_id, **offer.values() }
+        unit_id, institution_id = offer.unit.id, offer.unit.institution().id
+        values = { 'plan_id': offer.plan_id, **offer.values(),
+            'sections': OfferController.delete_sections(offer) }
         message = gettext('Offer %(offer)s of plan %(plan)s deleted.', offer=offer.term_name(),
             plan=offer.plan.code)
         db.session.delete(offer)
+        delete_unused_courses(institution_id)
         db.session.commit()
         log_event('plan_offer', { 'action': 'delete', 'offer_id': offer_id, **values })
         flask.flash(message, 'warning')
         return flask.redirect(flask.url_for('get_unit', unit_id=unit_id, _anchor='offer'))
+
+    @staticmethod
+    def delete_sections(offer: PlanOffer) -> int:
+        """ Delete the sections of the offer, or move them to another offer of the unit in the term
+        that has their course, and return how many were deleted """
+        others = [(other, taught_courses(other.plan)) for plan_offers in offers_of(offer.unit)
+            .values() for other in plan_offers if other.id != offer.id
+            and other.term_name() == offer.term_name()]
+        deleted = 0
+        for section in db.session.scalars(db.select(CourseSection)
+                .where(CourseSection.offer_id == offer.id)).all():
+            other = next((other for other, courses in others
+                if section.offered_course_id in courses), None)
+            if other is None:
+                db.session.delete(section)
+                deleted += 1
+            else:
+                section.offer = other
+        return deleted
 
     @staticmethod
     def log(offer: PlanOffer, action: str, **data):

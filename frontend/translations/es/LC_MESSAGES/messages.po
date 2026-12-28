@@ -643,6 +643,9 @@ msgstr ""
 "Una foto de su rostro, para que sus docentes le reconozcan: JPEG, PNG, "
 "WebP o AVIF. Solo pueden verla los usuarios que ingresaron al sistema."
 
+msgid "A professor is repeated, or no longer is one. Choose them again."
+msgstr "Un docente está repetido, o ya no lo es. Escójalos de nuevo."
+
 msgid "A rubric has at least one criterion."
 msgstr "Una rúbrica tiene al menos un criterio."
 
@@ -665,8 +668,16 @@ msgid "A section has at most %(count)d assistants."
 msgstr "Un grupo tiene como máximo %(count)d asistentes."
 
 #, python-format
+msgid "A section has at most %(max)d professors."
+msgstr "Un grupo tiene a lo sumo %(max)d docentes."
+
+#, python-format
 msgid "A section has at most %(max)s academic units."
 msgstr "Un grupo tiene a lo sumo %(max)s unidades académicas."
+
+#, python-format
+msgid "A section has at most %(max)s professors."
+msgstr "Un grupo tiene a lo sumo %(max)s docentes."
 
 msgid "A section number is repeated."
 msgstr "Un número de grupo está repetido."
@@ -852,6 +863,13 @@ msgstr "Agregar un nivel debajo"
 msgid "Add a professor"
 msgstr "Agregar docente"
 
+msgid "Add a section"
+msgstr "Agregar un grupo"
+
+#, python-format
+msgid "Add a section of %(name)s"
+msgstr "Agregar un grupo de %(name)s"
+
 msgid "Add a study plan"
 msgstr "Agregar un plan de estudios"
 
@@ -999,6 +1017,10 @@ msgstr "Una institución tiene a lo sumo %(count)d períodos sin lecciones."
 #, python-format
 msgid "An institution has at most %(count)d units."
 msgstr "Una institución tiene a lo sumo %(count)d unidades."
+
+#, python-format
+msgid "An offer has at most %(count)d sections."
+msgstr "Una oferta tiene a lo sumo %(count)d grupos."
 
 msgid "Annual"
 msgstr "Anual"
@@ -1214,6 +1236,9 @@ msgstr "Backends"
 msgid "Base unit"
 msgstr "Unidad base"
 
+msgid "Blended"
+msgstr "Bimodal"
+
 msgid "Breadcrumbs"
 msgstr "Ruta de navegación"
 
@@ -1322,6 +1347,9 @@ msgstr "Elija una imagen"
 
 msgid "Choose a picture or write an address, not both."
 msgstr "Elija una imagen o escriba una dirección, no ambas."
+
+msgid "Choose a professor in the list, or empty the text"
+msgstr "Escoja un docente de la lista, o borre el texto"
 
 msgid "Choose a scale"
 msgstr "Elija una escala"
@@ -1562,6 +1590,9 @@ msgstr "Siglas de sus cursos"
 msgid "Courses"
 msgstr "Cursos"
 
+msgid "Courses and sections"
+msgstr "Cursos y grupos"
+
 msgid "Courses found"
 msgstr "Cursos encontrados"
 
@@ -1731,8 +1762,8 @@ msgid "Delete offer %(offer)s of plan %(plan)s"
 msgstr "Eliminar la oferta %(offer)s del plan %(plan)s"
 
 #, python-format
-msgid "Delete offer %(offer)s of plan %(plan)s?"
-msgstr "¿Eliminar la oferta %(offer)s del plan %(plan)s?"
+msgid "Delete offer %(offer)s of plan %(plan)s with its sections?"
+msgstr "¿Eliminar la oferta %(offer)s del plan %(plan)s con sus grupos?"
 
 msgid "Delete or archive"
 msgstr "Eliminar o archivar"
@@ -1762,6 +1793,10 @@ msgstr "¿Eliminar el plan %(plan)s de %(degree)s?"
 #, python-format
 msgid "Delete section %(number)s of %(name)s"
 msgstr "Eliminar el grupo %(number)s de %(name)s"
+
+#, python-format
+msgid "Delete section %(number)s of %(name)s?"
+msgstr "¿Eliminar el grupo %(number)s de %(name)s?"
 
 #, python-format
 msgid "Delete the emphasis %(emphasis)s and the course that is only in it?"
@@ -2017,6 +2052,10 @@ msgstr "Editar el plan %(plan)s de %(degree)s"
 #, python-format
 msgid "Edit section %(number)s"
 msgstr "Editar el grupo %(number)s"
+
+#, python-format
+msgid "Edit section %(number)s of %(name)s"
+msgstr "Editar el grupo %(number)s de %(name)s"
 
 #, python-format
 msgid "Edit the emphasis %(emphasis)s"
@@ -2345,6 +2384,9 @@ msgstr "Ocultar el currículo a todos"
 msgid "Highest load"
 msgstr "Carga máxima"
 
+msgid "Highly virtual"
+msgstr "Alto virtual"
+
 msgid "Holy Week"
 msgstr "Semana Santa"
 
@@ -2521,6 +2563,9 @@ msgstr "Vigente"
 
 msgid "In force since"
 msgstr "Vigente desde"
+
+msgid "In person"
+msgstr "Presencial"
 
 msgid "In preparation"
 msgstr "En preparación"
@@ -2728,6 +2773,9 @@ msgstr "Nivel de %(criterion)s de la actividad %(number)d de %(component)s"
 msgid "Level of task %(number)d of %(component)s"
 msgstr "Nivel de la actividad %(number)d de %(component)s"
 
+msgid "Level of virtuality"
+msgstr "Nivel de virtualidad"
+
 msgid "Levels"
 msgstr "Niveles"
 
@@ -2856,6 +2904,9 @@ msgstr "Modalidad"
 
 msgid "Modality of study"
 msgstr "Modalidad de estudio"
+
+msgid "Mon 9:00-12:00, Thu 10:00-12:00"
+msgstr "Lun 9:00-12:00, Jue 10:00-12:00"
 
 msgid "Monitor"
 msgstr "Monitor"
@@ -3033,11 +3084,19 @@ msgstr "Sin errores"
 msgid "No lessons in Holy Week"
 msgstr "Sin lecciones en Semana Santa"
 
+msgid "No longer in the plan"
+msgstr "Ya no está en el plan"
+
 msgid "No network connection"
 msgstr "Sin conexión a la red"
 
 msgid "No prepared courses yet: clone a professor repository with courses."
 msgstr "Aún no hay cursos preparados: clone un repositorio de docente con cursos."
+
+msgid ""
+"No professor has this name or email. Add them first in the Professors tab"
+" of the unit."
+msgstr "Ningún docente tiene este nombre o correo. Agréguelo primero en la pestaña Docentes de la unidad."
 
 msgid "No professor of the unit is active now."
 msgstr "Ningún docente de la unidad está activo ahora."
@@ -3070,6 +3129,9 @@ msgstr "Sin muestras"
 
 msgid "No section matches the search."
 msgstr "Ningún grupo coincide con la búsqueda."
+
+msgid "No sections"
+msgstr "Sin grupos"
 
 msgid ""
 "No server of images is allowed: send the picture, or name the server in "
@@ -3649,6 +3711,9 @@ msgstr "Vista docente"
 msgid "Professors"
 msgstr "Docentes"
 
+msgid "Professors found"
+msgstr "Docentes encontrados"
+
 msgid "Profile"
 msgstr "Perfil"
 
@@ -3945,6 +4010,9 @@ msgstr "Rol"
 msgid "Roles"
 msgstr "Roles"
 
+msgid "Room"
+msgstr "Lugar"
+
 msgid "Rubric"
 msgstr "Rúbrica"
 
@@ -4041,6 +4109,9 @@ msgstr "Escala de %(name)s"
 #, python-format
 msgid "Scale: %(name)s"
 msgstr "Escala: %(name)s"
+
+msgid "Schedule"
+msgstr "Horario"
 
 msgid "Scheme"
 msgstr "Esquema"
@@ -4328,6 +4399,9 @@ msgstr ""
 "Se omitió el curso %(course)s de %(repo)s, porque su archivo de "
 "configuración no pudo incluir %(file)s: %(reason)s."
 
+msgid "Slightly virtual"
+msgstr "Bajo virtual"
+
 #, python-format
 msgid "Solution of %(name)s"
 msgstr "Solución de %(name)s"
@@ -4536,9 +4610,6 @@ msgstr "Ciclo lectivo"
 #, python-format
 msgid "Term %(number)s"
 msgstr "%(number)s ciclo"
-
-msgid "Term of the plan"
-msgstr "Ciclo del plan"
 
 #, python-format
 msgid "Test case %(number)d"
@@ -5066,6 +5137,9 @@ msgstr ""
 "El curso tiene otro grupo con este número en el mismo año, ciclo y código"
 " de recinto."
 
+msgid "The course has another section with this number."
+msgstr "El curso tiene otro grupo con este número."
+
 #, python-format
 msgid ""
 "The course has no concept map, because %(file)s could not be included: "
@@ -5523,6 +5597,9 @@ msgstr ""
 msgid "The new password is too short"
 msgstr "La nueva contraseña es demasiado corta"
 
+msgid "The offer has sections, so its year and term do not change."
+msgstr "La oferta tiene grupos, así que su año y ciclo no cambian."
+
 #, python-format
 msgid ""
 "The origin must be the SSH URL of a repo in %(hosts)s, e.g. "
@@ -5618,6 +5695,12 @@ msgid "The problem has more than %(count)s test cases, so nobody can run it"
 msgstr ""
 "El problema tiene más de %(count)s casos de prueba, así que nadie puede "
 "ejecutarlo"
+
+msgid "The professor is already in the list."
+msgstr "El docente ya está en la lista."
+
+msgid "The professors could not be searched. Try again later."
+msgstr "No se pudieron buscar los docentes. Intente de nuevo más tarde."
 
 msgid "The public link does not work anymore."
 msgstr "El enlace público ya no funciona."
@@ -5890,6 +5973,11 @@ msgstr "El esquema de este grupo"
 
 msgid "The search failed. Try again later."
 msgstr "La búsqueda falló. Intente más tarde."
+
+msgid ""
+"The section could not be saved, because something changed meanwhile. "
+"Reload the page and try again."
+msgstr "El grupo no se pudo guardar, porque algo cambió mientras tanto. Recargue la página e intente de nuevo."
 
 msgid ""
 "The section has assessed concepts already: the scheme must assess them "
@@ -6404,6 +6492,9 @@ msgstr ""
 "Para agregar estudiantes usted mismo, marque «Inscripción manual por el "
 "docente» en la configuración del grupo."
 
+msgid "To be assigned"
+msgstr "Por asignar"
+
 msgid "To change it, mark it in the other unit."
 msgstr "Para cambiarla, márquela en la otra unidad."
 
@@ -6635,6 +6726,12 @@ msgstr "Vista"
 
 msgid "View and print"
 msgstr "Ver e imprimir"
+
+msgid "Virtual"
+msgstr "Virtual"
+
+msgid "Virtuality"
+msgstr "Virtualidad"
 
 msgid "Visits"
 msgstr "Visitas"
@@ -6986,6 +7083,11 @@ msgid ""
 msgstr ""
 "Escriba las siglas de los cursos separadas por comas, \"y\" u \"o\", p. "
 "ej. CI-0110, CI-0111 o CI-0112."
+
+msgid ""
+"Write the days and times of the lessons, e.g. Mon 9:00-12:00, Thu "
+"10:00-12:00, without lessons at once."
+msgstr "Escriba los días y las horas de las lecciones, p. ej. Lun 9:00-12:00, Jue 10:00-12:00, sin lecciones simultáneas."
 
 msgid "Write the name of the component."
 msgstr "Escriba el nombre del rubro."
@@ -9050,4 +9152,10 @@ msgstr ""
 
 #~ msgid "Problems of the configuration of this problem"
 #~ msgstr "Problemas de la configuración de este problema"
+
+#~ msgid "Delete offer %(offer)s of plan %(plan)s?"
+#~ msgstr "¿Eliminar la oferta %(offer)s del plan %(plan)s?"
+
+#~ msgid "Term of the plan"
+#~ msgstr "Ciclo del plan"
 

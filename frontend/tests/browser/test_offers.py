@@ -15,12 +15,7 @@ app = conftest.app
 @pytest.fixture(name='unit_id')
 def fixture_unit_id(database) -> int: # pylint: disable=unused-argument
     """ A school of an institution, with a study plan with courses """
-    institution_id = support.add_unit(app, 'Universidad de Costa Rica', acronym='UCR')
-    unit_id = support.add_unit(app, 'Escuela de Computación', institution_id, acronym='ECCI')
-    support.add_degree(app, unit_id, plans=[{ 'code': '01', 'start_year': 2017 }])
-    support.add_plan_courses(app, 1, [('CI-0112', 'Programación I', 4, 1),
-        ('CI-0113', 'Programación II', 4, 2)])
-    return unit_id
+    return support.add_school(app)
 
 def open_offers(page: Page, user, unit_id: int, query: str = '') -> Locator:
     """ Log the user in, open the offers of the unit, and return the rows of its table """
@@ -79,7 +74,7 @@ def test_publish_and_delete(page: Page, admin, unit_id):
     expect(rows).to_have_count(1)
     expect(page.locator('#offer')).to_be_visible()
     assert len(questions) == 3 and questions[0].startswith('Publish offer 2027-I of plan 01?')
-    assert questions[2] == 'Delete offer 2027-I of plan 01?'
+    assert questions[2] == 'Delete offer 2027-I of plan 01 with its sections?'
 
 def test_courses_of_the_chosen_offer(page: Page, admin, unit_id):
     """ The term of an offer opens its courses below the table, whose title follows its row, and a
@@ -112,7 +107,7 @@ def test_forms_fit_in_the_page(page: Page, admin, unit_id, width):
     page.set_viewport_size({ 'width': width, 'height': 700 })
     rows = open_offers(page, admin, unit_id)
     expect(rows.nth(1).locator('.lessons')).to_be_visible(visible=width > 640)
-    check_forms_fit(page, page.locator('.offers .open_form'), 2)
+    check_forms_fit(page, page.locator('.offer_list .open_form'), 2)
 
 def test_offers_fit_a_phone(page: Page, student, unit_id):
     """ Who does not manage the unit sees the published offers without buttons, also in the width of
@@ -122,5 +117,5 @@ def test_offers_fit_a_phone(page: Page, student, unit_id):
     page.set_viewport_size({ 'width': 375, 'height': 800 })
     page.goto(f'/unit/{unit_id}?offer=1#offered_courses')
     expect(page.locator('#offered_courses')).to_be_visible()
-    expect(page.locator('.offers button.open_form, .offers form')).to_have_count(0)
+    expect(page.locator('.offers :is(.open_form, form)')).to_have_count(0)
     assert page.evaluate('document.documentElement.scrollWidth') <= 375

@@ -1,0 +1,156 @@
+""" The sections of the offers of an academic unit in a browser (#249): the form that floats over
+the table to add and change them, with the professors that it finds while the user writes, the
+courses that fold their sections, the confirmation that deletes them, and the width of a phone """
+import pytest
+from playwright.sync_api import Locator, Page, expect
+
+import conftest
+import support
+from browser.helpers import answer_confirmations, check_forms_fit, log_in, wait_for
+from db import db
+from users import User
+
+app = conftest.app
+
+@pytest.fixture(name='offer_url')
+def fixture_offer_url(make_user) -> str:
+    """ The offer of a study plan with two courses, in a school with a professor, prof, among the
+    ones of the system, prof, ann, and bob, who share a last name """
+    unit_id = support.add_school(app)
+    support.add_offer(app, 1)
+    people = [make_user(name, fullname=f'{name.title()} Mora', roles=('professor',))
+        for name in ('ann', 'bob', 'prof')]
+    support.add_professor(app, unit_id, people[-1])
+    return f'/unit/{unit_id}?offer=1#offered_courses'
+
+def open_sections(page: Page, user, offer_url: str) -> Locator:
+    """ Log the user in, open the offer, and return the rows of its courses and sections """
+    log_in(page, user)
+    page.goto(offer_url)
+    rows = page.locator('.section_list tbody tr')
+    expect(rows.first).to_be_visible()
+    return rows
+
+def choose_professor(page: Page, text: str, name: str):
+    """ Write the text in the field of the professors of the open form, and choose the one of the
+    given name """
+    page.locator('#offered_professors').fill(text)
+    page.locator('.professors_field [role="option"]', has_text=name).click()
+
+@pytest.mark.browser_errors
+def test_add_and_edit_sections(page: Page, admin, offer_url):
+    """ The form adds sections with the next number, and changes them, without loading the page
+    again. The errors of the server show in their fields """
+    rows = open_sections(page, admin, offer_url)
+    page.evaluate('window.isSamePage = true')
+    form = page.locator('.floating_form')
+    rows.first.locator('.open_form').click()
+    expect(form.locator('[name="number"]')).to_have_value('001')
+    chosen = form.locator('.chosen li .name')
+    search = page.locator('#offered_professors')
+    # The professors of the unit go first, and Enter chooses the first one
+    search.fill('mora')
+    expect(form.locator('[role="option"]')).to_have_count(3)
+    search.press('Enter')
+    expect(chosen).to_have_text(['Prof Mora'])
+    choose_professor(page, 'ann', 'Ann Mora')
+    expect(chosen).to_have_text(['Prof Mora', 'Ann Mora'])
+    form.locator('[name="schedule"]').fill('L 9')
+    form.locator('[type="submit"]').click()
+    # The browser logs the status 400 of the answer with the errors as one
+    wait_for(page, "document.querySelector('.floating_form [name=schedule]').validationMessage")
+    form.locator('[name="schedule"]').fill('K-V 17-18:50')
+    form.locator('[name="room"]').fill('Aula 102')
+    form.locator('[type="submit"]').click()
+    expect(rows).to_have_count(3)
+    expect(form).to_have_count(0)
+    expect(rows.nth(1).locator('.section_professors')).to_have_text('Prof Mora, Ann Mora')
+    expect(rows.nth(1).locator('.schedule')).to_have_text('Tue 17:00-18:50, Fri 17:00-18:50')
+    edit = rows.nth(1).locator('.open_form')
+    expect(edit).to_be_focused()
+    edit.click()
+    expect(chosen).to_have_text(['Prof Mora', 'Ann Mora'])
+    expect(form.locator('[name="schedule"]')).to_have_value('Tue 17:00-18:50, Fri 17:00-18:50')
+    form.locator('.chosen .remove').first.click()
+    form.locator('[type="submit"]').click()
+    expect(rows.nth(1).locator('.section_professors')).to_have_text('Ann Mora')
+    rows.first.locator('.open_form').click()
+    expect(form.locator('[name="number"]')).to_have_value('002')
+    assert page.evaluate('window.isSamePage')
+
+@pytest.mark.browser_errors
+def test_professors_that_are_not_chosen(page: Page, admin, offer_url, make_user):
+    """ A text that is not a professor of the list keeps the form from being sent, and the error of
+    one who can no longer be chosen is told """
+    zoe = make_user('zoe', fullname='Zoe Solano', roles=('professor',))
+    rows = open_sections(page, admin, offer_url)
+    rows.first.locator('.open_form').click()
+    form, search = page.locator('.floating_form'), page.locator('#offered_professors')
+    state = form.locator('.professors_field output')
+    search.fill('nobody')
+    expect(state).to_contain_text('No professor has this name or email')
+    form.locator('[type="submit"]').click()
+    expect(form).to_be_visible()
+    choose_professor(page, 'solano', 'Zoe Solano')
+    expect(state).to_be_hidden()
+    search.fill('zoe')
+    expect(state).to_have_text('The professor is already in the list.')
+    search.fill('')
+    with app.app_context():
+        db.session.get(User, zoe.id).roles = ['student']
+        db.session.commit()
+    form.locator('[type="submit"]').click()
+    wait_for(page, "document.querySelector('.floating_form [name=number]').validationMessage")
+    form.locator('.chosen .remove').click()
+    form.locator('[type="submit"]').click()
+    expect(rows).to_have_count(3)
+
+def test_limit_of_professors(page: Page, admin, offer_url, make_user):
+    """ The field of the professors is disabled while the section has 5 """
+    for number in range(5):
+        make_user(f'p{number}', fullname=f'Persona {number}', roles=('professor',))
+    rows = open_sections(page, admin, offer_url)
+    rows.first.locator('.open_form').click()
+    search = page.locator('#offered_professors')
+    for number in range(5):
+        choose_professor(page, f'persona {number}', f'Persona {number}')
+    expect(search).to_be_disabled()
+    expect(page.locator('.professors_field output')).to_have_text(
+        'A section has at most 5 professors.')
+    page.locator('.professors_field .remove').first.click()
+    expect(search).to_be_focused()
+
+def test_fold_and_delete_sections(page: Page, admin, offer_url):
+    """ A course folds its sections, also after loading the page again, and deleting one asks first
+    and comes back to the offer """
+    for number in (1, 2):
+        support.add_offered_section(app, 1, 'CI-0112', schedule='L 9-12', number=number)
+    rows = open_sections(page, admin, offer_url)
+    expect(rows).to_have_count(4)
+    title = rows.first.locator('th.name button')
+    title.click()
+    expect(rows.nth(1)).to_be_hidden()
+    page.reload()
+    expect(rows.first).to_be_visible()
+    expect(rows.nth(1)).to_be_hidden()
+    title.click()
+    questions = answer_confirmations(page)
+    delete = rows.nth(1).locator('.delete_form button')
+    delete.click()
+    expect(rows).to_have_count(4)
+    delete.click()
+    expect(rows).to_have_count(3)
+    expect(page.locator('#offered_courses')).to_be_visible()
+    assert questions == ['Delete section 001 of CI-0112?'] * 2
+
+@pytest.mark.parametrize('width', [1280, 360])
+def test_sections_fit_in_the_page(page: Page, admin, make_user, offer_url, width): # pylint: disable=too-many-arguments,too-many-positional-arguments
+    """ The table and its forms stay inside the window, also in a phone, where each section is a
+    block """
+    professor = make_user('sam', roles=('professor',))
+    support.add_offered_section(app, 1, 'CI-0112', [professor], 'L 9-12, J 10-12',
+        room='Laboratorio 102 del edificio anexo')
+    page.set_viewport_size({ 'width': width, 'height': 700 })
+    open_sections(page, admin, offer_url)
+    expect(page.locator('.section_list thead')).to_be_visible(visible=width > 640)
+    check_forms_fit(page, page.locator('.section_list .open_form'), 3)

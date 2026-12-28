@@ -198,7 +198,9 @@ def remove_unused(course_id: int, owner_id: int | None) -> None:
     id, that neither a section nor a component uses anymore, which a change left: their tasks have
     no grades. Without owner, the ones that deleted sections left (#97). A deleted scheme may leave
     its nested ones unused, so it repeats for each level """
-    used_by_sections = db.select(CourseSection.assessment_scheme_id)
+    # Without the nulls of the sections that no professor opened: nothing is NOT IN a list with one
+    used_by_sections = db.select(CourseSection.assessment_scheme_id).where(
+        CourseSection.assessment_scheme_id.is_not(None))
     used_by_components = db.select(AssessmentComponent.breakdown_id).where(
         AssessmentComponent.breakdown_id.is_not(None))
     for _ in range(MAX_DEPTH + 1):

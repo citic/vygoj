@@ -2,10 +2,11 @@ import FloatingForm from '../floating-form.js';
 import TreeTable from '../tree-table.js';
 
 // A tab of the page of an academic unit with a table whose rows fold the ones inside them
-// (TreeTable): its degrees with their study plans (degrees.js), and these ones with their offers
-// (offers.js), which extend it. The buttons of the rows, and the one that adds the first level,
-// open forms over them, and the server answers the table again after a change. The buttons that
-// change something at once ask first, as the other forms with data-confirm (confirm.js)
+// (TreeTable): its degrees with their study plans (degrees.js), these ones with their offers
+// (offers.js), and the courses of an offer with their sections (offered-sections.js), which extend
+// it. The buttons of the rows, and the one that adds the first level, open forms over them, and the
+// server answers the table again after a change. The buttons that change something at once ask
+// first, as the other forms with data-confirm (confirm.js)
 export default class EditableTree {
   // The section of the tab, HTMLElement, and the selector of the element that the server answers,
   // with the table, string
@@ -25,6 +26,7 @@ export default class EditableTree {
     this.form = new FloatingForm(
       section.dataset.csrfToken,
       (html, { dataset }) => this.replace(html, dataset.url),
+      (form) => this.prepareForm(form, this.form.button),
     );
   }
 
@@ -68,11 +70,18 @@ export default class EditableTree {
 
   // What each table does --------------------------------------------------------------------------
 
-  // Returns the link of the row that the page shows below the table, HTMLElement, or null
-  // chosenLink()
+  // The link of the row that the page shows below the table, HTMLElement, or null without any
+  // eslint-disable-next-line class-methods-use-this -- the tables with links have their own
+  chosenLink() {
+    return null;
+  }
 
   // Gives what the page shows of the chosen row the name that its link has after a change
   // showTitle(link)
+
+  // Prepares the form (HTMLFormElement) that the button (HTMLButtonElement) opened
+  // eslint-disable-next-line class-methods-use-this -- the tables with such forms have their own
+  prepareForm() {}
 
   // Changes ---------------------------------------------------------------------------------------
 
