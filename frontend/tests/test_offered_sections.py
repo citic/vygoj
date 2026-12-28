@@ -5,6 +5,7 @@ sees and changes them, the search of their professors, and the pages of the sect
 professors, which never show them. See "Sections of an offer" in design/readme.adoc """
 import datetime
 import html
+import json
 import re
 
 import pytest
@@ -341,6 +342,66 @@ def test_box_of_a_section_of_another_unit(client, units, people, admin):
         assert tabs(page)['CI-0112'] == ['C', '05', '[01]']
         assert ('/admin/offers/1/sections/1' in page) == can_change
         client.logout()
+
+# Week schedule ------------------------------------------------------------------------------------
+
+def scheduled(page: str) -> dict:
+    """ Return the courses of the schedule of the page or fragment, by their codes, with the codes
+    of their neighbors and corequisites instead of their ids """
+    text = re.search(r"data-courses='([^']*)'", page)[1]
+    courses = json.loads(html.unescape(text))
+    codes = { course['id']: course['code'] for course in courses }
+    return { course['code']: { **course, **{ kind: sorted(codes[id_] for id_ in course[kind])
+        for kind in ('neighbors', 'corequisites') } } for course in courses }
+
+def test_neighbors_and_corequisites(manager, units):
+    """ The neighbors of a course are the ones of its term in some emphasis, also of other units,
+    and its corequisites are in both senses, whatever their terms. Slots and electives have no
+    neighbors """
+    support.add_plan_courses(app, 1, [('OPT-', 'Optativa', 3, 1),
+        ('CI-0141', 'Seguridad', 3, None), ('CI-0131', 'Redes I', 3, 2),
+        ('CI-0132', 'Software I', 3, 2)])
+    support.set_requisites(app, 1, { 'CI-0131': ('CI-0112', 'CI-0113, CI-0999'),
+        'CI-0141': ('', 'CI-0112') })
+    for name, code in (('Redes', 'CI-0131'), ('Software', 'CI-0132')):
+        support.add_emphasis(app, 1, name, [code])
+    courses = scheduled(manager.get(f'/unit/{units["ECCI"]}?offer=1').text)
+    assert { code: (course['neighbors'], course['corequisites'])
+            for code, course in courses.items() } == {
+        'CI-0112': (['MA-0291'], ['CI-0141']), 'MA-0291': (['CI-0112'], []),
+        'CI-0113': (['CI-0131', 'CI-0132'], ['CI-0131']), 'CI-0131': (['CI-0113'], ['CI-0113']),
+        'CI-0132': (['CI-0113'], []), 'CI-0141': ([], ['CI-0112']) }
+
+def test_sections_of_the_schedule(manager, units, people):
+    """ The schedule has the lessons of the sections in minutes, and the ones that other units
+    published for the courses of the plan, in the term and campus of the offer. A change answers
+    them again, and each user gets only what they see """
+    support.add_degree(app, units['EF'], plans=[{ 'code': '09', 'start_year': 2010 }], code='900')
+    support.add_plan_courses(app, 3, [('MA-0291', 'Cálculo', 4, 1)])
+    support.add_offer(app, 3)
+    support.add_offer(app, 3, is_published=False, term='II')
+    support.add_offered_section(app, 3, 'MA-0291', [people['eve']], 'L 7-8:50', room='FM 1')
+    for offer_id, fields in ((3, { 'number': 2, 'campus_code': 21 }), (4, { 'number': 3 })):
+        support.add_offered_section(app, offer_id, 'MA-0291', **fields)
+    response = manager.post(add_url('CI-0112'), data=form(professor_ids=[people['ann'].id]))
+    courses = scheduled(response.text)
+    lessons = [[2, 1020, 1130], [5, 1020, 1130]]
+    assert courses['CI-0112']['sections'] == [{ 'id': 4, 'number': '001', 'lessons': lessons,
+        'details': 'Ann Mora · Aula 102 · Slightly virtual' }]
+    assert [(section['number'], section['lessons']) for section in
+        courses['MA-0291']['sections']] == [('001', [[1, 420, 530]])]
+    # The names of the professors who are not public, as in the table
+    is_public = 'Eve Mora' in courses['MA-0291']['sections'][0]['details']
+    with app.app_context():
+        assert is_public == db.session.get(User, people['eve'].id).has_public_name()
+        PlanOffer.find(3).publish(False)
+        db.session.commit()
+    page = manager.get(f'/unit/{units["ECCI"]}?offer=1').text
+    assert scheduled(page)['MA-0291']['sections'] == [] and 'clashes' in page
+    manager.logout()
+    page = manager.get(f'/unit/{units["ECCI"]}?offer=1').text
+    assert scheduled(page)['CI-0112']['sections'][0]['lessons'] == lessons
+    assert 'clashes' not in page
 
 # Who sees and changes them ------------------------------------------------------------------------
 

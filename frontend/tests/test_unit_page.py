@@ -18,7 +18,7 @@ app = conftest.app
 PLANS = [{ 'code': '01', 'start_year': 2017 }, { 'code': '05', 'title': 'Draft plan' }]
 # What only the page of who manages the unit has
 PRIVATE_PARTS = ('open_form', 'delete_form', 'publish_form', 'data-csrf-token', 'data-values',
-    'data-url', 'data-move-url', 'data-delete-url', 'add_section', 'delete_section',
+    'data-url', 'data-move-url', 'data-delete-url', 'add_section', 'delete_section', 'clashes',
     'data-prefixes', 'data-status', '<template', 'settings_tab', 'weekly_hours',
     'class=status', 'class="status"', 'Actions', '/admin/')
 

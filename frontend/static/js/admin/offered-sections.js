@@ -1,6 +1,7 @@
 import CurriculumGrid from './curriculum-grid.js';
 import EditableTree from './editable-tree.js';
 import SectionProfessors from './section-professors.js';
+import WeekSchedule from './week-schedule.js';
 
 // The key of localStorage with the view of the courses that the user chose, the same one for every
 // offer: table, the first one, or curriculum
@@ -9,8 +10,9 @@ const VIEW_KEY = 'offers/view';
 // The courses of the chosen offer of an academic unit with their sections
 // (offered_section_macros.html), below the table of the offers (offers.js), in two views: a table
 // whose courses fold their sections, and the curriculum of the study plan, where each course has a
-// tab per section, and one after them that adds the next one. Both have the same form, and the
-// server answers both after each change
+// tab per section, and one after them that adds the next one. Both have the same form. The schedule
+// of the week, below them, follows the course or section that the user clicks, or that gets the
+// focus. The server answers the three after each change
 export default class OfferedSections extends EditableTree {
   // The courses in the curriculum, CurriculumGrid
   grid;
@@ -19,16 +21,29 @@ export default class OfferedSections extends EditableTree {
   // courses that show their own tab are not in it
   chosen = new Map();
 
+  // The schedule of the week, WeekSchedule
+  schedule;
+
   // Whether a change without a form is on its way to the server, so a double click sends one
   isSaving = false;
 
   constructor(section) {
     super(section, '.section_list');
     this.grid = new CurriculumGrid(section.querySelector('.offered_courses'));
+    this.schedule = new WeekSchedule(section);
   }
 
   start() {
     super.start();
+    this.schedule.start();
+    this.section.addEventListener('click', ({ target }) => this.choose(target));
+    // Only the focus of the keyboard: the one of the pointer comes before the click, and the
+    // schedule would grow over the button before the pointer releases it
+    this.section.addEventListener('focusin', ({ target }) => {
+      if (target.matches(':focus-visible')) {
+        this.choose(target);
+      }
+    });
     this.section.addEventListener('click', ({ target }) => {
       const button = target.closest('.section_list button');
       if (button?.matches('.views button')) {
@@ -46,6 +61,7 @@ export default class OfferedSections extends EditableTree {
       if (target.matches('.course_tabs')) {
         this.form.close();
         this.keepTab(target);
+        this.choose(target);
       }
     }, { capture: true });
   }
@@ -61,6 +77,8 @@ export default class OfferedSections extends EditableTree {
       this.grid.setup();
       this.showTabs();
       this.showView();
+      this.schedule.setup();
+      this.markChosen();
     }
   }
 
@@ -105,6 +123,31 @@ export default class OfferedSections extends EditableTree {
       } else {
         this.chosen.delete(tabs.dataset.course);
       }
+    });
+  }
+
+  // Schedule --------------------------------------------------------------------------------------
+
+  // Shows in the schedule the section of the row of the element, or its course, or the tab that the
+  // course of its box shows. Other elements, and the slots of the plan, change nothing. The page
+  // scrolls if the schedule, which stays at the bottom of wide windows, covers the row or the box
+  choose(element) {
+    const item = element.closest('.section_list :is(tr, .course)[data-course]');
+    if (item) {
+      const { course, section } = item.dataset;
+      this.schedule.choose(course, item.matches('tr') ? section : this.chosen.get(course));
+      this.markChosen();
+      const { top } = this.schedule.element.getBoundingClientRect();
+      window.scrollBy(0, Math.max(item.getBoundingClientRect().bottom - top, 0));
+    }
+  }
+
+  // Marks the row and the box of what the schedule shows
+  markChosen() {
+    const { course, section } = this.schedule.chosen ?? {};
+    this.section.querySelectorAll('.section_list :is(tr, .course)[data-course]').forEach((item) => {
+      item.toggleAttribute('data-chosen', Number(item.dataset.course) === course
+        && (item.matches('.course') || Number(item.dataset.section ?? 0) === section));
     });
   }
 
@@ -162,5 +205,6 @@ export default class OfferedSections extends EditableTree {
     if (!this.section.contains(document.activeElement)) {
       document.querySelector(`#offered_course_${CSS.escape(course)} .name button`)?.focus();
     }
+    this.choose(document.activeElement);
   }
 }

@@ -8,6 +8,7 @@ from flask_babel import gettext
 from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
+from courses.section_schedule import day_names
 from db import db
 from degrees.curriculum import Curriculum
 from degrees.degree import PLAN_STATES, StudyPlan, degrees_of
@@ -18,6 +19,7 @@ from offers.offered_section_form import OfferedSectionForm, form_values
 from offers.plan_offer import (MAX_OFFERS, OFFER_DURATIONS, OFFER_STATES, PlanOffer, next_term,
     offers_of)
 from offers.professor_search import professor_view
+from offers.week_schedule import week_schedule
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
 
@@ -49,10 +51,11 @@ def chosen_offer(viewer: UnitViewer) -> dict | None:
     return offer_view(offer, viewer)
 
 def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
-    """ Return the offer with its courses and sections, which the viewer sees, in a table and in the
-    curriculum of the plan, in the emphasis that the URL chooses, and the form and the sections that
-    they change. A section of a course that another plan shares may be of another offer: its unit
-    changes it, and the public sees it once that offer is published """
+    """ Return the offer with its courses and sections, which the viewer sees, in a table, in the
+    curriculum of the plan, in the emphasis that the URL chooses, and in the schedule of the week,
+    and the form and the sections that they change. A section of a course that another plan shares
+    may be of another offer: its unit changes it, and the public sees it once that offer is
+    published """
     courses, campus_code = offered_courses(offer), offer.unit.own_campus()[1]
     curriculum = Curriculum.chosen(offer.plan)
     view = { 'offer': offer, 'courses': courses, 'virtualities': VIRTUALITIES,
@@ -77,6 +80,8 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
     view['professors'] = { section.id: [link for link in section.professor_links
         if viewer.can_edit or link.user.has_public_name()]
         for offered in view['courses'] for section in offered.sections }
+    view.update(days=day_names(),
+        schedule=week_schedule(offer, curriculum, view['courses'], view['professors']))
     return view
 
 class OfferController:

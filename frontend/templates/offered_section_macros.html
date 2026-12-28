@@ -1,8 +1,9 @@
 {#- The courses of an offer of an academic unit with their sections (offer_view() of
     offers/offer_controller.py), below the offers of its public page (academic_unit.html), in two
     views, between which the user chooses: a table, and the curriculum of the study plan, where each
-    course has a tab per section. Only who manages the unit gets the buttons that change them
-    (can_edit). A change answers both again (offered_sections.html), which
+    course has a tab per section. Below them, the schedule of the week has the lessons of the course
+    or section that the user chose there. Only who manages the unit gets the buttons that change
+    them (can_edit). A change answers the three again (offered_sections.html), which
     static/js/admin/offered-sections.js puts in the place of the previous ones #}
 {% import 'curriculum_macros.html' as curriculum_macros with context %}
 {% import 'degree_macros.html' as degree_macros with context %}
@@ -54,7 +55,7 @@
 {%- macro offered_section_row(section, course, it) %}
 {%- set names = {'number': section.padded_number(), 'name': course.code} %}
                 <tr class="offered_section" id="offered_section_{{ section.id }}" data-level="2" data-course="{{ course.id }}" data-section="{{ section.id }}">
-                  <td class="name"><span class="code">{{ names.number }}</span>
+                  <td class="name"><button type="button" class="choose code" title="{{ _('Show in the schedule') }}" aria-label="{{ _('Show section %(number)s of %(name)s in the schedule', **names) }}">{{ names.number }}</button>
 {{- opened_course(section, it) }}</td>
                   <td class="section_professors">{{ professor_names(section, it) }}</td>
                   <td class="schedule">{{ macros.section_lessons(section) }}</td>
@@ -124,7 +125,7 @@
 {%- macro offered_box(item, it) %}
 {%- set offered, panel = it.offered.get(item.course_id), 'offered_box_%d'|format(item.id) %}
 {%- set next_number = it.next_numbers.get(item.course_id) if it.can_edit and offered and offered.terms %}
-                <li class="course" id="{{ panel }}"{{ curriculum_macros.course_data(item, it.curriculum.links[item.id]) }}>
+                <li class="course" id="{{ panel }}"{% if item.course_id %} data-course="{{ item.course_id }}"{% endif %}{{ curriculum_macros.course_data(item, it.curriculum.links[item.id]) }}>
 {%- if offered and (offered.sections or next_number) %}
                   <tab-control class="course_tabs" data-course="{{ item.course_id }}">
                     <div class="section_numbers" role="tablist" aria-label="{{ _('Sections of %(name)s', name=item.code) }}">
@@ -198,8 +199,37 @@
               </div>
 {%- endmacro %}
 
+{#- The schedule of the week, which static/js/admin/week-schedule.js fills with the lessons of the
+    chosen course or section, and of the ones that the buttons show with it: a row per day, whose
+    lessons are in the scale of the hours above them. Its courses and sections are in data-courses
+    (week_schedule() of offers/week_schedule.py). Only who manages the unit sees the warnings #}
+{%- macro week_schedule(it) %}
+{%- macro part(name, text, title) %}<button type="button" class="button small" data-part="{{ name }}" title="{{ title }}" aria-pressed="false">{{ text }}</button>{% endmacro %}
+              <section class="week_schedule" data-courses='{{ it.schedule|tojson }}' aria-labelledby="week_schedule_title" hidden>
+                <h4 id="week_schedule_title"><button type="button" aria-expanded="true">{{ _('Weekly schedule') }}</button> <output class="chosen_name"></output></h4>
+                <div class="week">
+                  <p class="hint">{{ _('Choose a course or a section to see its lessons.') }}</p>
+                  <div class="parts" role="group" aria-label="{{ _('Show also') }}">
+{{ part('same', _('Same course'), _('The other sections of the course')) }}
+{{ part('neighbors', _('Neighbor courses'), _('The courses of the same term of the plan, which a student who is up to date takes with this one')) }}
+{{ part('corequisites', _('Corequisites'), _('The corequisites of the course, and the courses that have it as a corequisite')) }}
+                  </div>
+{%- if it.can_edit %}
+                  <ul class="clashes" aria-live="polite" aria-label="{{ _('Schedule clashes') }}"></ul>
+{%- endif %}
+                  <div class="hours" aria-hidden="true"></div>
+                  <ol class="days">
+{%- for day in it.days %}
+                    <li class="day" data-day="{{ loop.index }}"><h5>{{ day }}</h5><ul class="lessons" aria-label="{{ day }}"></ul></li>
+{%- endfor %}
+                  </ol>
+                  <p class="unscheduled"></p>
+                </div>
+              </section>
+{%- endmacro %}
+
 {#- Both views of the courses of the offer, with the buttons that choose one, which the script
-    shows #}
+    shows, and the schedule of the week #}
 {%- macro section_list(it) %}
             <div class="section_list" data-key="offer/{{ it.offer.id }}/sections">
 {%- if it.courses %}
@@ -209,6 +239,7 @@
               </div>
 {{- section_table(it) }}
 {{- section_curriculum(it) }}
+{{- week_schedule(it) }}
 {%- else %}
               <p class="empty">{{ _('The plan has no courses taught by the unit.') }}</p>
 {%- endif %}

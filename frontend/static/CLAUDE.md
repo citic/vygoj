@@ -226,10 +226,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`templates/offered_section_macros.html`, `css/offered-courses.css`), and the other view of them,
   the curriculum of the plan, where each course has a tab per section and the button that adds the
   next one, whose form has `SectionProfessors` (`js/admin/section-professors.js`), the three an
-  `EditableTree`
-  (`js/admin/editable-tree.js`), and `Professors` (`js/admin/professors.js`) the two tables of
-  the professors (`templates/professor_macros.html`), which the server answers again after each
-  change. `ProfessorSearch` (`js/admin/professor-search.js`) is the `HeadSearch` of a new professor,
+  `EditableTree` (`js/admin/editable-tree.js`), and `Professors` (`js/admin/professors.js`) the two
+  tables of the professors (`templates/professor_macros.html`), which the server answers again after
+  each change. `WeekSchedule` (`js/admin/week-schedule.js`) is the schedule of the week of the
+  section or course that the user chooses in `OfferedSections`, with the lessons of its neighbors and
+  corequisites and their clashes, from the `data-courses` that the server answers. `ProfessorSearch` (`js/admin/professor-search.js`) is the `HeadSearch` of a new professor,
   which also tells their base unit to the form, and `ProfessorFilter` (`js/admin/professor-filter.js`)
   the search that filters both tables, which stays after a change.
 - `js/admin/curriculum.js`: `Curriculum`, the curriculum of a study plan in that page

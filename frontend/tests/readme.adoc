@@ -192,7 +192,7 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | The offers of courses of the study plans (#249): the forms that add, change, publish, and delete them, with their errors and limits, the next term that they suggest, the courses that an offer has, who sees the ones in preparation and who changes them, and the events of the log.
 
 | `test_offered_sections.py`
-| The sections of the offers, which no professor opened (#249): the forms that add, change, and delete them, with their errors and limits, what they take from the unit and the offer, the courses that several plans share, the ones that leave their plan, the offers deleted with sections, the tabs of the courses in the curriculum of the plan, in each emphasis, who sees and changes them, the names that are not public, the search of professors, the pages and lists of sections that never show them, and the events of the log.
+| The sections of the offers, which no professor opened (#249): the forms that add, change, and delete them, with their errors and limits, what they take from the unit and the offer, the courses that several plans share, the ones that leave their plan, the offers deleted with sections, the tabs of the courses in the curriculum of the plan, in each emphasis, the neighbors, corequisites, and lessons of the schedule of the week, also the ones that other units published, who sees and changes them, the names that are not public, the search of professors, the pages and lists of sections that never show them, and the events of the log.
 
 | `test_assigned_sections.py`
 | The sections of the offers that a unit assigns to its professors (#249): the ones of their home page, of the published offers of the current terms, the pages that open one with a prepared course, who may open it, the fields that only the unit changes, whatever a request sends, the schedule that the students see, and what happens to the section and to the offer when the unit removes the professor, or the section, the offer, or the user are deleted.
@@ -461,6 +461,9 @@ The tests of the client are in `browser/` (<<browser>>):
 
 | `browser/test_offered_curriculum.py`
 | The sections of an offer in the curriculum of its plan (#249): the buttons that choose the view, which the browser remembers, the tabs of the courses, the button that adds the next section, the form over the box of a section, the dots of the courses of an emphasis, the error of a number that another user took, the tabs that stay after a change, and the page in a phone.
+
+| `browser/test_week_schedule.py`
+| The schedule of the week of an offer (#249): the section or course chosen in the table or the curriculum, with the pointer or the keyboard, the lessons that its buttons show, which the browser remembers, the ones that clash and their warnings, the schedule after a change, its place at the bottom of a wide window, and the list of a phone.
 
 | `browser/test_assigned_sections.py`
 | A professor who finds a section of an offer in their home page, chooses a course, and offers it, with the fields of the unit read only and the dates estimated from the ones of the offer (#249), the question that the unit answers to remove them, and the pages in a phone.

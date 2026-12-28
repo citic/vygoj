@@ -892,6 +892,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`templates/offered_sections.html`, `templates/offered_section_macros.html`), with
     `OfferedSectionForm` (`offered_section_form.py`) and the search of their professors
     (`professor_search.py`). See "Sections of an offer" in `design/readme.adoc`.
+  - `week_schedule.py`: `week_schedule()`, the courses of the plan of an offer with their neighbors,
+    the ones of the same term in an emphasis, their corequisites, and the lessons of their sections,
+    which the client draws. See "Week schedule" in `design/readme.adoc`.
   - `assigned_sections.py`: the sections of the published offers that a professor may open
     (`assigned_courses()`, for their home page), and the professors who teach them
     (`assigned_professors()`). `assigned_section_controller.py`: `AssignedSectionController`, the

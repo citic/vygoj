@@ -1374,6 +1374,9 @@ msgstr ""
 msgid "Choose a breakdown of the list."
 msgstr "Elija un desglose de la lista."
 
+msgid "Choose a course or a section to see its lessons."
+msgstr "Elija un curso o un grupo para ver sus lecciones."
+
 msgid "Choose a person in the list"
 msgstr "Escoja una persona de la lista"
 
@@ -1439,6 +1442,9 @@ msgid ""
 msgstr ""
 "Claim con el correo del usuario, que es su nombre de usuario en VygOJ, p."
 " ej. email o mail"
+
+msgid "Clash"
+msgstr "Choque"
 
 msgid "Clear all"
 msgstr "Borrar todo"
@@ -2216,6 +2222,10 @@ msgstr "Errores del archivo"
 
 msgid "Estimate the end and archive dates"
 msgstr "Estimar las fechas de finalización y archivado"
+
+#, python-format
+msgid "Every section of %(name)s clashes with every section of %(other)s."
+msgstr "Todos los grupos de %(name)s chocan con todos los grupos de %(other)s."
 
 msgid "Every unit of the file already exists, so there is nothing to import."
 msgstr ""
@@ -3053,6 +3063,9 @@ msgstr "Nombre o correo"
 
 msgid "Names in uppercase"
 msgstr "Nombres en mayúscula"
+
+msgid "Neighbor courses"
+msgstr "Cursos vecinos"
 
 msgid "New"
 msgstr "Nueva"
@@ -4148,6 +4161,9 @@ msgstr "SSO"
 msgid "SSO providers"
 msgstr "Proveedores de SSO"
 
+msgid "Same course"
+msgstr "Mismo curso"
+
 msgid "Save"
 msgstr "Guardar"
 
@@ -4203,6 +4219,9 @@ msgstr "Escala: %(name)s"
 
 msgid "Schedule"
 msgstr "Horario"
+
+msgid "Schedule clashes"
+msgstr "Choques de horario"
 
 msgid "Scheme"
 msgstr "Esquema"
@@ -4272,6 +4291,10 @@ msgid "Section %(number)s of %(name)s archived: its students can only read it."
 msgstr ""
 "Grupo %(number)s de %(name)s archivado: sus estudiantes solo pueden "
 "leerlo."
+
+#, python-format
+msgid "Section %(number)s of %(name)s clashes with every section of %(other)s."
+msgstr "El grupo %(number)s de %(name)s choca con todos los grupos de %(other)s."
 
 #, python-format
 msgid "Section %(number)s of %(name)s deleted."
@@ -4399,6 +4422,16 @@ msgid ""
 msgstr ""
 "Muestre un esquema con nombre de sus cursos para usarlo en este grupo, o "
 "para copiarlo."
+
+msgid "Show also"
+msgstr "Mostrar además"
+
+msgid "Show in the schedule"
+msgstr "Ver en el horario"
+
+#, python-format
+msgid "Show section %(number)s of %(name)s in the schedule"
+msgstr "Ver el grupo %(number)s de %(name)s en el horario"
 
 msgid "Show the concepts in the rows"
 msgstr "Mostrar los conceptos en las filas"
@@ -5203,6 +5236,11 @@ msgstr ""
 "Lo que cierra después de este contenido se corre los mismos días, y "
 "también su apertura si no ha abierto. Lo que ya cerró se queda igual."
 
+msgid ""
+"The corequisites of the course, and the courses that have it as a "
+"corequisite"
+msgstr "Los correquisitos del curso, y los cursos que lo tienen como correquisito"
+
 #, python-format
 msgid "The course %(name)s has another section with this number."
 msgstr "El curso %(name)s tiene otro grupo con este número."
@@ -5271,6 +5309,11 @@ msgid ""
 msgstr ""
 "El curso requiere más de %(count)s cursos, directamente o a través de "
 "otros, así que su mapa conceptual ignoró los conceptos del resto"
+
+msgid ""
+"The courses of the same term of the plan, which a student who is up to "
+"date takes with this one"
+msgstr "Los cursos del mismo ciclo del plan, que un estudiante al día lleva junto con este"
 
 #, python-format
 msgid ""
@@ -5720,6 +5763,9 @@ msgid ""
 msgstr ""
 "No se pueden correr las demás evaluaciones, porque algunas ya habrían "
 "cerrado. Cambie solo esta."
+
+msgid "The other sections of the course"
+msgstr "Los demás grupos del curso"
 
 msgid "The other sessions ended. Their browsers will have to log in again."
 msgstr ""
@@ -6902,6 +6948,9 @@ msgstr "Semana %(number)s, %(weekday)s"
 msgid "Week of %(date)s"
 msgstr "Semana del %(date)s"
 
+msgid "Weekly schedule"
+msgstr "Horario semanal"
+
 msgid "Weeks"
 msgstr "Semanas"
 
@@ -7085,6 +7134,10 @@ msgstr "Retirado"
 #, python-format
 msgid "Withdrawn (%(num)d)"
 msgstr "Retirados (%(num)d)"
+
+#, python-format
+msgid "Without schedule: %(sections)s"
+msgstr "Sin horario: %(sections)s"
 
 msgid "Word wrap"
 msgstr "Ajuste de línea"

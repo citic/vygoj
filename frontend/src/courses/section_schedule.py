@@ -94,6 +94,12 @@ def parse_schedule(text: str) -> list:
         raise ScheduleError(text)
     return lessons
 
+def day_names() -> list:
+    """ Return the names of the days of the week, from Monday, in the language of the user, with a
+    capital letter, e.g. Lunes """
+    names = get_day_names('wide', locale=get_locale())
+    return [names[day].capitalize() for day in range(7)]
+
 def short_time(time: datetime.time) -> str:
     """ Return the time as the schedules write it, e.g. 9:00 """
     return f'{time.hour}:{time.minute:02d}'

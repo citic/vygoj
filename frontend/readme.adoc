@@ -616,6 +616,14 @@ The buttons above the courses choose between two views of the same sections:
 * _Table_ lists the courses with their sections, as described above.
 * _Curriculum_ shows them in the curriculum of the study plan (<<curriculum>>), in the emphasis that you choose. Each course that the unit teaches has small tabs: _C_ is the course, and each number is one of its sections, whose box shows its professors, schedule, room, and level of virtuality. The last number, in gray, adds that section at once. Press the box of a section to change it, with the same form as in the table, or to delete it.
 
+The _Weekly schedule_, at the bottom of the window, shows the lessons of the section that you press, in the table or in the curriculum, or the ones of all the sections if you press a course. In a phone it is below the courses. Its buttons show more lessons with them:
+
+* _Same course_: the other sections of the course.
+* _Neighbor courses_: the courses of the same term of the study plan, which a student who is up to date takes together, also the ones of other units if these units published their offers of that term.
+* _Corequisites_: the corequisites of the course, and the courses that have it as a corequisite.
+
+The lessons of these courses that are at the same time as the ones of the section are in red, with the word _Clash_. If the section clashes with all the sections of a neighbor course, a warning tells it to who manages the unit, because no student could take both courses. The title of the schedule folds it, to leave more room for the courses.
+
 These sections have no contents until one of their professors offers them with a course, so students cannot enroll in them before (<<assigned_sections>>). Who manages the unit sees the name of that course beside the number of the section, and may go on changing its professors, schedule, room, and level of virtuality, and its number until it has students. If you remove the professor who offered a section, VygOJ asks you first: they keep that section with its students, out of the offer, and the offer gets another one with the same data for another professor. If you delete a section that its professor offered, they keep it too.
 
 [[units_logos]]
