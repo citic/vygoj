@@ -1,7 +1,8 @@
 """ The requests that add, change, and delete the sections of an offer of courses
 (offers/plan_offer.py), for administrators and who heads the unit that offers them, or a unit that
 contains it. They come from the courses of an offer, which may show sections of another one, and
-answer them again. See "Sections of an offer" in design/readme.adoc """
+answer them again, in the emphasis of the plan that their URL chooses (?emphasis=<id>). See
+"Sections of an offer" in design/readme.adoc """
 import flask
 from flask import current_app as app
 from flask_babel import gettext
@@ -10,6 +11,7 @@ from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.section_assistant import SectionAssistant
 from db import commit_unique, db
+from degrees.curriculum import chosen_emphasis
 from degrees.plan_course import delete_unused_courses
 from offers.offer_controller import offer_view
 from offers.offered_course import OfferedSection, offered_courses, taught_courses
@@ -29,6 +31,8 @@ class OfferedSectionController:
         offered = taught_courses(offer.plan).get(course_id)
         if offered is None:
             flask.abort(404)
+        # A wrong one stops the request before the change
+        chosen_emphasis(offer.plan)
         count = db.session.scalar(db.select(db.func.count()).select_from(CourseSection)
             .where(CourseSection.offer_id == offer.id))
         if count >= MAX_OFFER_SECTIONS:
@@ -61,7 +65,16 @@ class OfferedSectionController:
         if (section is None or offer is None or not UnitViewer(offer.unit).sees_offer(offer)
                 or not any(section in offered.sections for offered in offered_courses(offer))):
             flask.abort(404)
+        # A wrong one stops the request before the change
+        chosen_emphasis(offer.plan)
         return section, offer
+
+    @staticmethod
+    def answer(offer: PlanOffer):
+        """ Answer the courses of the offer with their sections, which take the place of the ones of
+        the page after a change """
+        return flask.render_template('offered_sections.html',
+            it=offer_view(offer, UnitViewer(offer.unit)))
 
     @staticmethod
     def save(section: CourseSection, offer: PlanOffer):
@@ -96,8 +109,7 @@ class OfferedSectionController:
                 **OfferedSectionController.values(section))
         elif changes := changed_values(old_values, OfferedSectionController.values(section)):
             OfferedSectionController.log(section, 'update', changes=changes, **detached)
-        return flask.render_template('offered_sections.html',
-            it=offer_view(offer, UnitViewer(offer.unit)))
+        return OfferedSectionController.answer(offer)
 
     @staticmethod
     def detach_question(section: CourseSection) -> str:
@@ -111,15 +123,13 @@ class OfferedSectionController:
 
     @staticmethod
     def delete_section(offer_id: int, section_id: int):
-        """ Delete the section of the given id, and go back to the offer of the given id, which
-        shows it. A course that left every plan goes with its last section. The section that a
+        """ Delete the section of the given id, and answer the courses of the offer of the given id,
+        which shows it. A course that left every plan goes with its last section. The section that a
         professor opened only leaves the offer: it stays with them and its students """
         section, offer = OfferedSectionController.find(offer_id, section_id)
         institution_id = section.offered_course.institution_id
         values = { 'offer_id': section.offer_id, 'course_code': section.offered_course.code,
             **OfferedSectionController.values(section) }
-        message = gettext('Section %(number)s of %(name)s deleted.',
-            number=section.padded_number(), name=section.offered_course.code)
         if section.course_id is None:
             db.session.delete(section)
         else:
@@ -128,9 +138,7 @@ class OfferedSectionController:
         delete_unused_courses(institution_id)
         db.session.commit()
         log_event('offered_section', { 'action': 'delete', 'section_id': section_id, **values })
-        flask.flash(message, 'warning')
-        return flask.redirect(flask.url_for('get_unit', unit_id=offer.unit.id, offer=offer.id,
-            _anchor='offered_courses'))
+        return OfferedSectionController.answer(offer)
 
     @staticmethod
     def values(section: CourseSection) -> dict:

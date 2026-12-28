@@ -350,7 +350,7 @@ def test_unit_deletes_opened_section(client, opened, log_events, url):
     client.login(opened['dean'])
     page = html.unescape(client.get('/unit/3?offer=1').text)
     assert 'Delete section 001 of CI-0112 from the offer?' in page
-    assert client.post(url).status_code == 302
+    assert client.post(url).status_code == (200 if 'sections' in url else 302)
     assert stored(1)['course'] == 'CI0112' and stored(1)['offer'] is None
     assert (stored(2) is None) == url.endswith('offers/1/delete')
     with app.app_context():

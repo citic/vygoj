@@ -9,6 +9,7 @@ from activity_log import log_event
 from courses.course_section import CourseSection
 from courses.offered_section import MAX_SECTION_PROFESSORS, VIRTUALITIES
 from db import db
+from degrees.curriculum import Curriculum
 from degrees.degree import PLAN_STATES, StudyPlan, degrees_of
 from degrees.plan_course import delete_unused_courses
 from offers.offer_form import OfferForm
@@ -48,12 +49,15 @@ def chosen_offer(viewer: UnitViewer) -> dict | None:
     return offer_view(offer, viewer)
 
 def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
-    """ Return the offer with its courses and sections, which the viewer sees, and the form and the
-    sections that they change. A section of a course that another plan shares may be of
-    another offer: its unit changes it, and the public sees it once that offer is published """
+    """ Return the offer with its courses and sections, which the viewer sees, in a table and in the
+    curriculum of the plan, in the emphasis that the URL chooses, and the form and the sections that
+    they change. A section of a course that another plan shares may be of another offer: its unit
+    changes it, and the public sees it once that offer is published """
     courses, campus_code = offered_courses(offer), offer.unit.own_campus()[1]
+    curriculum = Curriculum.chosen(offer.plan)
     view = { 'offer': offer, 'courses': courses, 'virtualities': VIRTUALITIES,
-        'can_edit': viewer.can_edit }
+        'can_edit': viewer.can_edit, 'curriculum': curriculum.view(can_edit=False),
+        'emphasis_id': curriculum.emphasis and curriculum.emphasis.id }
     if viewer.can_edit:
         sections = [section for offered in courses for section in offered.sections]
         view.update(form=OfferedSectionForm(formdata=None), max_professors=MAX_SECTION_PROFESSORS,
@@ -68,6 +72,11 @@ def offer_view(offer: PlanOffer, viewer: UnitViewer) -> dict:
             offered.sections = [section for section in offered.sections
                 if section.offer.is_published()]
         view['courses'] = [offered for offered in courses if offered.terms or offered.sections]
+    view['offered'] = { offered.course.id: offered for offered in view['courses'] }
+    # Only who manages the unit sees the professors whose names are not public
+    view['professors'] = { section.id: [link for link in section.professor_links
+        if viewer.can_edit or link.user.has_public_name()]
+        for offered in view['courses'] for section in offered.sections }
     return view
 
 class OfferController:

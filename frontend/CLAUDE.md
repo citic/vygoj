@@ -870,8 +870,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `curriculum.py`: `Curriculum`, the courses of a plan in an emphasis, or the common ones, by
     terms, and the electives, as the page of the unit shows them (`view()`,
     `?plan=<id>&emphasis=<id>`, `templates/curriculum_macros.html`), and the answer of the changes
-    (`answer()`, `templates/curriculum.html`). `Curriculum.chosen()` takes the emphasis of the URL:
-    call it before a change, since it stops the request if the plan does not have it.
+    (`answer()`, `templates/curriculum.html`). `Curriculum.chosen()` takes the emphasis of the URL
+    (`chosen_emphasis()`): call one of them before a change, since they stop the request if the
+    plan does not have it. The offers show it too, with the sections of each course.
   - `curriculum_controller.py`: `CurriculumController`, the changes of the courses of a plan,
     logged as `plan_course`, which answer its curriculum, and the searches of the courses of the
     institution and of the units that teach them.
@@ -887,7 +888,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`offered_courses()`): the ones that the unit itself teaches (`taught_courses()`), and the ones
     that left the plan with sections. `OfferedSection.find()` finds a section of an offer.
   - `offered_section_controller.py`: `OfferedSectionController`, the changes of the sections, logged
-    as `offered_section`, which answer their table again (`templates/offered_sections.html`), with
+    as `offered_section`, which answer again their two views, a table and the curriculum of the plan
+    (`templates/offered_sections.html`, `templates/offered_section_macros.html`), with
     `OfferedSectionForm` (`offered_section_form.py`) and the search of their professors
     (`professor_search.py`). See "Sections of an offer" in `design/readme.adoc`.
   - `assigned_sections.py`: the sections of the published offers that a professor may open

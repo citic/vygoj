@@ -177,16 +177,15 @@ def test_courses_that_are_not_offered(manager):
         assert manager.post(url, data=form()).status_code == 404, url
     assert sections() == []
 
-def test_delete_section(manager, units, log_events):
+def test_delete_section(manager, log_events):
     """ A deleted section leaves its number for the next one """
     for number in (1, 2):
         support.add_offered_section(app, 1, 'CI-0112', schedule='L 9-12', number=number)
     response = manager.post('/admin/offers/1/sections/1/delete')
-    assert response.status_code == 302
-    assert response.location.endswith(f'/unit/{units["ECCI"]}?offer=1#offered_courses')
+    assert response.status_code == 200 and [row[0] for row in rows(response.text)] == ['002']
     assert sections() == [(1, 'CI-0112', 2)]
     assert manager.post('/admin/offers/1/sections/1/delete').status_code == 404
-    assert '"number": "001"' in html.unescape(manager.get(response.location).text)
+    assert '"number": "001"' in html.unescape(response.text)
     assert [event['data'] for event in log_events('offered_section')] == [{ 'action': 'delete',
         'section_id': 1, 'offer_id': 1, 'course_code': 'CI-0112', 'number': 1,
         'professor_user_ids': [], 'lessons': [[1, '09:00', '12:00']], 'room': '',
@@ -208,7 +207,7 @@ def test_shared_courses(manager, units):
     # The offer of the plan 2 does not show this one
     assert manager.post('/admin/offers/2/sections/2', data=form()).status_code == 404
     response = manager.post('/admin/offers/2/sections/1/delete')
-    assert response.location.endswith('?offer=2#offered_courses')
+    assert response.status_code == 200 and rows(response.text) == []
     assert sections() == [(1, 'CI-0113', 1)]
 
 def test_delete_offer_with_sections(manager, log_events):
@@ -258,11 +257,90 @@ def test_courses_that_leave_the_plan(manager, units):
     assert 'No longer in the plan · 1 section' in page and url not in page and len(rows(page)) == 1
     assert manager.post(url, data=form()).status_code == 404
     assert manager.post('/admin/offers/1/sections/1', data=form()).status_code == 200
-    assert manager.post('/admin/offers/1/sections/1/delete').status_code == 302
+    response = manager.post('/admin/offers/1/sections/1/delete')
+    assert response.status_code == 200 and 'CI-0113' not in response.text
     assert course_id('CI-0113') is None
-    # The first page tells that the section was deleted
-    assert 'CI-0113' in manager.get(page_url).text
-    assert 'CI-0113' not in manager.get(page_url).text
+
+# Curriculum ---------------------------------------------------------------------------------------
+
+def tabs(text: str) -> dict:
+    """ Return the texts of the tabs of each course in the curriculum of the page, with the button
+    that adds a section between brackets, by the codes of the courses, empty for the ones without
+    tabs """
+    boxes = re.split(r'<li class="?course"? ', text)[1:]
+    return { re.search(r'class="?code"?>([^<]*)<', box)[1]:
+        re.findall(r'role="?tab"?\s[^>]*>([^<]*)<', box)
+        + [f'[{label}]' for label in re.findall(r'class="?add_section"?[^>]*>([^<]*)<', box)]
+        for box in boxes }
+
+def test_curriculum_of_an_offer(manager, units, people):
+    """ The courses that the unit teaches have a tab per section, and the one of the next number for
+    who changes them, but not the ones of other units, nor the slots """
+    support.add_plan_courses(app, 1,
+        [('OPT-', 'Optativa', 3, 2), ('CI-0141', 'Seguridad', 3, None)])
+    for number in (1, 2, 101):
+        support.add_offered_section(app, 1, 'CI-0112', [people['prof']], number=number)
+    url = f'/unit/{units["ECCI"]}?offer=1'
+    assert tabs(manager.get(url).text) == { 'CI-0112': ['C', '01', '02', '101', '[03]'],
+        'MA-0291': [], 'CI-0113': ['C', '[01]'], 'OPT-': [], 'CI-0141': ['C', '[01]'] }
+    # The button sends the least data of a section
+    data = { 'number': '3', 'virtuality': 'in_person' }
+    response = manager.post(add_url('CI-0112'), data=data)
+    assert tabs(response.text)['CI-0112'] == ['C', '01', '02', '03', '101', '[04]']
+    manager.logout()
+    assert tabs(manager.get(url).text) == { 'CI-0112': ['C', '01', '02', '03', '101'],
+        'MA-0291': [], 'CI-0113': [], 'OPT-': [], 'CI-0141': [] }
+
+def test_emphases_of_an_offer(manager, units):
+    """ The curriculum has the common courses, or the ones of the emphasis of the URL, which the
+    changes keep, while the table has every course. A wrong emphasis changes nothing """
+    emphasis_id = support.add_emphasis(app, 1, 'Redes', ['CI-0113'])
+    other_id = support.add_emphasis(app, 2, 'Otro')
+    url = f'/unit/{units["ECCI"]}?offer=1'
+    page = manager.get(url).text
+    assert set(tabs(page)) == { 'CI-0112', 'MA-0291' } and 'offered_course_' in page
+    assert f'offered_course_{course_id("CI-0113")}' in page
+    page = html.unescape(manager.get(f'{url}&emphasis={emphasis_id}').text)
+    assert set(tabs(page)) == { 'CI-0112', 'MA-0291', 'CI-0113' }
+    change_url = f'{add_url("CI-0113")}?emphasis='
+    assert f'{change_url}{emphasis_id}' in page
+    assert tabs(manager.post(f'{change_url}{emphasis_id}', data=form()).text)['CI-0113'] == \
+        ['C', '01', '[02]']
+    assert manager.get(f'{url}&emphasis={other_id}').status_code == 404
+    for wrong in (other_id, 99, 'x'):
+        for path in (add_url('CI-0113'), '/admin/offers/1/sections/1',
+                '/admin/offers/1/sections/1/delete'):
+            response = manager.post(f'{path}?emphasis={wrong}', data=form(number='7'))
+            assert response.status_code == 404, (path, wrong)
+    assert sections() == [(1, 'CI-0113', 1)]
+
+def test_sections_out_of_the_curriculum(manager, units):
+    """ The curriculum tells the courses that left the plan with sections, which are only in the
+    table """
+    support.add_offered_section(app, 1, 'CI-0113')
+    url = f'/unit/{units["ECCI"]}?offer=1'
+    hint = 'their sections are only in the table: CI-0113'
+    assert hint not in manager.get(url).text
+    with app.app_context():
+        db.session.delete(db.session.scalar(db.select(PlanCourse)
+            .filter_by(course_id=course_id('CI-0113'))))
+        db.session.commit()
+    page = manager.get(url).text
+    assert hint in page and 'CI-0113' not in tabs(page) and len(rows(page)) == 1
+
+def test_box_of_a_section_of_another_unit(client, units, people, admin):
+    """ The box of a section that another unit offers shows it, without its form """
+    support.add_degree(app, units['FI'], plans=[{ 'code': '09', 'start_year': 2010 }], code='900')
+    support.add_plan_courses(app, 3, [('CI-0112', 'Programación I', 4, 1)])
+    support.add_offer(app, 3)
+    support.add_offered_section(app, 3, 'CI-0112', [people['prof']], 'L 9-12', number=5)
+    url = f'/unit/{units["ECCI"]}?offer=1'
+    for user, can_change in ((people['dean'], False), (admin, True)):
+        client.login(user)
+        page = html.unescape(client.get(url).text)
+        assert tabs(page)['CI-0112'] == ['C', '05', '[01]']
+        assert ('/admin/offers/1/sections/1' in page) == can_change
+        client.logout()
 
 # Who sees and changes them ------------------------------------------------------------------------
 
@@ -282,7 +360,7 @@ def test_who_changes_sections(client, units, people, name, changes):
     urls = [add_url('CI-0112'), '/admin/offers/1/sections/1', '/admin/offers/1/sections/1/delete']
     for number, url in enumerate(urls, 5):
         status = client.post(url, data=form(number=number)).status_code
-        assert status in ((200, 302) if changes else (302, 401, 403)), url
+        assert status in ((200,) if changes else (302, 401, 403)), url
     assert (sections() != [(1, 'CI-0112', 1)]) == changes
     response = client.get('/admin/offers/1/professors?q=mora')
     assert (response.status_code == 200) == changes

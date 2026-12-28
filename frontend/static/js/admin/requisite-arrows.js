@@ -1,4 +1,4 @@
-// The arrows between the courses of the curriculum of a study plan (curriculum.js), from each
+// The arrows between the courses of the grid of a study plan (curriculum-grid.js), from each
 // requisite and corequisite to the course that needs it, which the boxes tell by their ids
 // (data-requisites and data-corequisites). They go from term to term through the gaps between the
 // boxes, so no box covers them, and the ones of the course under the pointer, or with the focus,
@@ -58,9 +58,11 @@ export default class RequisiteArrows {
     const links = new Map();
     this.grid.querySelectorAll('.course').forEach((to) => {
       const late = to.dataset.late.split(' ');
+      // The boxes of a page with two grids have ids that start with other names
+      const prefix = to.id.slice(0, to.id.lastIndexOf('_') + 1);
       ['requisites', 'corequisites'].forEach((kind) => {
         to.dataset[kind].split(' ').filter(Boolean).forEach((id) => {
-          const from = document.getElementById(`plan_course_${id}`);
+          const from = document.getElementById(`${prefix}${id}`);
           const other = links.get(`${kind} ${to.id} ${from?.id}`);
           if (other && kind === 'corequisites') {
             other.isMutual = true;

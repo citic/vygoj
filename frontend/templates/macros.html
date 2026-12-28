@@ -94,11 +94,16 @@
 {{ _('Section %(number)s (%(period)s)', number=section.padded_number(), period=section.period()) if section.period() else _('Section %(number)s', number=section.padded_number()) }}{% if section.place() %}, {{ section.place() }}{% endif %}
 {%- endmacro %}
 
+{#- The lessons of a section, whose lines break only between them #}
+{%- macro section_lessons(section) -%}
+{% for lesson in section.lesson_texts() %}<span class="lesson">{{ lesson }}{{ ',' if not loop.last }}</span>{{ ' ' if not loop.last }}{% endfor %}
+{%- endmacro %}
+
 {#- When, where, and how the lessons of a section are, if the unit that offers it told so
     (has_schedule), e.g. Mon 9:00-12:00, Thu 10:00-12:00 · Lab 102 · In person #}
 {%- macro section_schedule(section) -%}
 {%- set dot = joiner(' · ') -%}
-{%- if section.lessons %}{{ dot() }}{% for lesson in section.lesson_texts() %}<span class="lesson">{{ lesson }}{{ ',' if not loop.last }}</span>{{ ' ' if not loop.last }}{% endfor %}{% endif -%}
+{%- if section.lessons %}{{ dot() }}{{ section_lessons(section) }}{% endif -%}
 {%- if section.room %}{{ dot() }}{{ section.room }}{% endif -%}
 {%- if section.virtuality %}{{ dot() }}{{ SECTION_VIRTUALITIES[section.virtuality] }}{% endif -%}
 {%- endmacro %}

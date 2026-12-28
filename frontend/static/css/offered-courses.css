@@ -1,0 +1,198 @@
+/* The courses of the chosen offer of an academic unit with their sections
+   (offered_section_macros.html), below the table of the offers, in a table or in the curriculum of
+   the study plan, and the form of a section */
+.offered_courses {
+  margin-top: 2rem;
+
+  & :is(.term, .missing) {
+    color: var(--muted-text);
+  }
+
+  & h3 .term {
+    color: inherit;
+  }
+
+  & thead th:first-child {
+    width: 30%;
+  }
+
+  /* The course of the professor who opened a section */
+  & .opened_course {
+    margin-inline-start: 0.5rem;
+    color: var(--muted-text);
+  }
+
+  & .floating_form {
+    & :is(.virtuality, .schedule) {
+      grid-column: span 2;
+    }
+
+    & .professors_field {
+      display: flex;
+      flex-direction: column;
+      grid-column: 1 / -1;
+      gap: 0.25rem;
+      margin: 0;
+
+      & > label {
+        font-weight: inherit;
+      }
+    }
+  }
+
+  @container page (width >= 640px) {
+    & .virtuality {
+      white-space: nowrap;
+    }
+  }
+
+  /* The buttons that choose the view, the one that shows in the color of the labels */
+  & .views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-block: 0.75rem;
+
+    & .button {
+      display: inline-flex;
+      gap: 0.4rem;
+      align-items: center;
+    }
+
+    & .symbol {
+      font-size: 1.25em;
+    }
+
+    & [aria-pressed="true"] {
+      border-color: var(--label-color);
+      background: color-mix(in srgb, var(--label-color) 12%, Canvas);
+      font-weight: 600;
+    }
+  }
+
+  & .curriculum_view {
+    margin-top: 1rem;
+  }
+
+  /* The tabs of a course of the curriculum, as the ones of the test cases but smaller, in the color
+     of its box: the course, one per section, and, fainter, the one that adds the next section,
+     which is not a tab. They take the lines that they need, and the box the rest of the height of
+     the term */
+  & .course_tabs {
+    --tab-border: color-mix(in srgb, var(--unit-color) 45%, transparent);
+
+    display: grid;
+    grid-template: auto 1fr / auto 1fr;
+    align-items: stretch;
+    height: 100%;
+
+    & > .section_numbers {
+      align-items: end;
+      gap: 1px;
+      max-height: none;
+      padding: 0;
+      overflow: visible;
+    }
+
+    & > [role="tabpanel"] {
+      grid-column: 1 / -1;
+      order: 0;
+      border: none;
+      border-radius: 0;
+    }
+
+    & :is([role="tab"], .add_section) {
+      min-width: 1.5rem;
+      height: 1.5rem;
+      padding: 0 0.25rem;
+      border: 1px solid var(--tab-border);
+      border-radius: 0.375rem 0.375rem 0 0;
+      box-shadow: none;
+      font-size: 0.75rem;
+      font-variant-numeric: tabular-nums;
+    }
+
+    & [role="tab"][aria-selected="true"] {
+      height: 1.5rem;
+      border-bottom-color: transparent;
+      background: color-mix(in srgb, var(--unit-color) 22%, Canvas);
+    }
+
+    & > .add_section {
+      place-self: end start;
+      margin: 0 0 -1px 1px;
+      border-style: dashed;
+      background: none;
+      color: var(--muted-text);
+
+      &:is(:hover, :focus-visible) {
+        border-color: var(--unit-color);
+        color: CanvasText;
+      }
+    }
+
+    & .box {
+      border-start-start-radius: 0;
+    }
+  }
+
+  /* The box of a section: its course and number, professors, and schedule in lines */
+  & .box:has(> .section_professors) {
+    grid-template: none / 1fr;
+    align-content: start;
+
+    &.open_form {
+      cursor: pointer;
+    }
+
+    & .opened_course {
+      margin: 0;
+    }
+  }
+
+  /* On narrow screens each course and section is a block, with the professors, schedule, room, and
+     virtuality of the section in lines beside its number, and the actions at the end */
+  @container page (width < 640px) {
+    & .tree_table {
+      & thead {
+        display: none;
+      }
+
+      & tr:not([hidden]) {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        padding-block: 0.375rem;
+        border-bottom: 1px solid rgb(128 128 128 / 25%);
+      }
+
+      & tbody :is(th, td) {
+        grid-column: 2;
+        padding-block: 0.125rem;
+        border-bottom: none;
+
+        &:empty {
+          display: none;
+        }
+      }
+
+      & tbody :is(th.name, .term) {
+        grid-column: 1 / span 2;
+      }
+
+      & tbody .term {
+        padding-inline-start: calc(0.75rem + var(--arrow-size));
+      }
+
+      & tbody td.name {
+        grid-area: 1 / 1;
+        padding-inline-end: 0.75rem;
+      }
+
+      & tbody td.actions {
+        grid-area: 1 / 3 / span 4;
+        width: auto;
+        white-space: nowrap;
+      }
+    }
+  }
+}

@@ -137,6 +137,17 @@ class PlanCourse(db.Model):
         emphasis with None """
         return not self.emphases or emphasis in self.emphases
 
+    def needs(self) -> list:
+        """ Return the texts of its requisites and corequisites, if any, for its box """
+        texts = []
+        if self.requisites:
+            texts.append(gettext('Requisites: %(courses)s',
+                courses=shown_requisites(self.requisites)))
+        if self.corequisites:
+            texts.append(gettext('Corequisites: %(courses)s',
+                courses=shown_requisites(self.corequisites)))
+        return texts
+
     def values(self) -> dict:
         """ Return the fields of the course for the activity log """
         return { 'code': self.code, 'name': self.name, 'unit_id': self.teaching_unit.id,

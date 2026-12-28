@@ -5,8 +5,8 @@ import ChosenField from '../chosen-field.js';
 const MIN_SEARCH_LENGTH = 2;
 
 // The professors of a section that an academic unit offers, in its form (offered_section_form of
-// offer_macros.html), up to data-max: a text field that finds the users with the role of professor,
-// by their names or emails, the ones of the unit first, as {id, name, place}
+// offered_section_macros.html), up to data-max: a text field that finds the users with the role of
+// professor, by their names or emails, the ones of the unit first, as {id, name, place}
 export default class SectionProfessors extends ChosenField {
   constructor(container, professors) {
     super(container, _('Professors found'), {

@@ -1,16 +1,166 @@
+import CurriculumGrid from './curriculum-grid.js';
 import EditableTree from './editable-tree.js';
 import SectionProfessors from './section-professors.js';
 
-// The courses of the chosen offer of an academic unit with their sections (offer_macros.html), as a
-// table whose courses fold their sections, below the table of the offers (offers.js)
+// The key of localStorage with the view of the courses that the user chose, the same one for every
+// offer: table, the first one, or curriculum
+const VIEW_KEY = 'offers/view';
+
+// The courses of the chosen offer of an academic unit with their sections
+// (offered_section_macros.html), below the table of the offers (offers.js), in two views: a table
+// whose courses fold their sections, and the curriculum of the study plan, where each course has a
+// tab per section, and one after them that adds the next one. Both have the same form, and the
+// server answers both after each change
 export default class OfferedSections extends EditableTree {
+  // The courses in the curriculum, CurriculumGrid
+  grid;
+
+  // The section whose tab each course shows, by the id of the course: Map<string, string>. The
+  // courses that show their own tab are not in it
+  chosen = new Map();
+
+  // Whether a change without a form is on its way to the server, so a double click sends one
+  isSaving = false;
+
   constructor(section) {
     super(section, '.section_list');
+    this.grid = new CurriculumGrid(section.querySelector('.offered_courses'));
+  }
+
+  start() {
+    super.start();
+    this.section.addEventListener('click', ({ target }) => {
+      const button = target.closest('.section_list button');
+      if (button?.matches('.views button')) {
+        window.localStorage.setItem(VIEW_KEY, button.dataset.view);
+        this.form.close();
+        this.showView();
+      } else if (button?.matches('.add_section')) {
+        this.addSection(button);
+      } else if (button?.matches('.delete_section')) {
+        this.deleteSection(button);
+      }
+    });
+    // The change events of the tab controls do not bubble
+    this.section.addEventListener('change', ({ target }) => {
+      if (target.matches('.course_tabs')) {
+        this.form.close();
+        this.keepTab(target);
+      }
+    }, { capture: true });
+  }
+
+  // Prepares both views, which are empty in a plan without courses of the unit
+  setup() {
+    super.setup();
+    const list = this.section.querySelector(this.list);
+    if (list.querySelector('.views')) {
+      list.querySelectorAll('.views, .delete_section').forEach((element) => {
+        element.hidden = false;
+      });
+      this.grid.setup();
+      this.showTabs();
+      this.showView();
+    }
   }
 
   // The form finds the professors of the section, and starts with the ones that it has
   // eslint-disable-next-line class-methods-use-this -- EditableTree calls it
   prepareForm(form, { dataset }) {
     new SectionProfessors(form.querySelector('.professors_field'), JSON.parse(dataset.professors ?? '[]')).start();
+  }
+
+  // Views -----------------------------------------------------------------------------------------
+
+  // Shows the view that the user chose, and hides the other one
+  showView() {
+    const buttons = [...this.section.querySelectorAll('.views button')];
+    const stored = window.localStorage.getItem(VIEW_KEY);
+    const { view } = (buttons.find(({ dataset }) => dataset.view === stored) ?? buttons[0]).dataset;
+    buttons.forEach((button) => {
+      const isChosen = button.dataset.view === view;
+      button.setAttribute('aria-pressed', isChosen);
+      this.section.querySelector(`.${button.dataset.view}_view`).hidden = !isChosen;
+    });
+  }
+
+  // Remembers the tab that a course shows
+  keepTab(tabs) {
+    const { section } = tabs.tabs[tabs.selectedIndex].dataset;
+    if (section) {
+      this.chosen.set(tabs.dataset.course, section);
+    } else {
+      this.chosen.delete(tabs.dataset.course);
+    }
+  }
+
+  // Shows the tabs that the courses had before a change. The course takes the place of a section
+  // that was deleted
+  showTabs() {
+    this.section.querySelectorAll('.course_tabs').forEach((tabs) => {
+      const section = this.chosen.get(tabs.dataset.course);
+      const index = tabs.tabs.findIndex(({ dataset }) => section && dataset.section === section);
+      if (index >= 0) {
+        tabs.selectedIndex = index;
+      } else {
+        this.chosen.delete(tabs.dataset.course);
+      }
+    });
+  }
+
+  // Changes ---------------------------------------------------------------------------------------
+
+  // Adds a section with the number of the button, and without the rest of its data
+  async addSection(button) {
+    const data = new FormData();
+    Object.entries(JSON.parse(button.dataset.values)).forEach(([name, value]) => {
+      data.set(name, value);
+    });
+    await this.save(button, button.dataset.url, data);
+  }
+
+  // Deletes the section of the row of the button, after asking
+  async deleteSection(button) {
+    const { deleteUrl, deleteQuestion } = button.dataset;
+    // eslint-disable-next-line no-alert -- as the other buttons that delete (confirm.js)
+    if (window.confirm(deleteQuestion)) {
+      await this.save(button, deleteUrl, new FormData());
+    }
+  }
+
+  // Sends a change without a form to the URL, and shows its answer, or its error over the views
+  async save(button, url, data) {
+    if (this.isSaving) {
+      return;
+    }
+    this.isSaving = true;
+    this.form.close();
+    const { html, errors } = await this.form.request(url, data);
+    this.isSaving = false;
+    this.section.querySelector('.change_error').textContent = errors ? Object.values(errors)[0] : '';
+    if (html) {
+      this.replace(html, button);
+    }
+  }
+
+  // Puts the views that the server answered in the place of the current ones. The course of the
+  // button shows the section that the change adds, or else the one that it showed, which gets the
+  // focus in the curriculum, as its row does in the table
+  replace(html, button) {
+    const { course } = button.closest('[data-course]').dataset;
+    const ids = this.rowIds();
+    this.section.querySelector('.change_error').textContent = '';
+    super.replace(html, button);
+    const added = this.rowIds().find((id) => !ids.includes(id));
+    if (added) {
+      this.chosen.set(course, document.getElementById(added).dataset.section);
+      this.showTabs();
+    }
+    const tabs = this.section.querySelector(`.course_tabs[data-course="${CSS.escape(course)}"]`);
+    // Neither view takes the focus while it is hidden
+    tabs?.panelOf(tabs.selectedIndex).querySelector('.box').focus();
+    if (!this.section.contains(document.activeElement)) {
+      document.querySelector(`#offered_course_${CSS.escape(course)} .name button`)?.focus();
+    }
   }
 }

@@ -1,15 +1,15 @@
 /* The curriculum of a study plan (curriculum_macros.html), in the page of its academic unit: a row
    per term with a box per course, as wide as its credits, in the color of the unit that teaches
-   it. curriculum.js sets --width, the credits of each box, and --total, the ones of the term with
-   the most of them, so the widest term takes the whole row. Narrow pages list the courses
+   it. curriculum-grid.js sets --width, the credits of each box, and --total, the ones of the term
+   with the most of them, so the widest term takes the whole row. Narrow pages list the courses
    instead */
 .curriculum {
   --gap: 0.5rem;
   --review-color: light-dark(var(--reject-bg), var(--warning));
 
-  /* The palette of the units that teach the courses (Curriculum.colorUnits()): the turquoise of the
-     site for the unit of the plan, blue, amber, violet, magenta, and olive for the other ones, and
-     gray for the ones after them. None is the red, orange, or green of the grades. Any two of them
+  /* The palette of the units that teach the courses (CurriculumGrid.colorUnits()): the turquoise of
+     the site for the unit of the plan, blue, amber, violet, magenta, and olive for the other ones,
+     and gray for the ones after them. None is the red, orange, or green of the grades. Any two of them
      are told apart with every kind of color blindness, and have a contrast above 3:1 with the page:
      check that again before changing one. The boxes have a faint tint of them, where the text keeps
      its contrast */
@@ -182,8 +182,9 @@
     }
   }
 
-  /* The box: the code and the credits in a line, and the name of the course below */
-  & .box {
+  /* The box: the code and the credits in a line, and the name of the course below. The forms have
+     other boxes */
+  & .box:where(:not(.floating_form *)) {
     --box-color: color-mix(in srgb, var(--unit-color) 12%, Canvas);
 
     display: grid;
@@ -264,13 +265,15 @@
 
   /* The courses that are only in some emphases have dots that fade upwards, in the color of their
      unit, so they are told from the common ones at a glance. The dots are faint, since the name of
-     the course may be over them. The legend has the same ones, without fading */
-  & .course:has(.only_in) > .box, & .unit_credits .of_emphasis::before {
+     the course may be over them. The legend has the same ones, without fading. In the offers, the
+     boxes of the sections of the course have them too, inside its tabs */
+  & .course:has(.only_in) .box:where(:not(.floating_form *)),
+  & .unit_credits .of_emphasis::before {
     --dots: radial-gradient(circle, color-mix(in srgb, var(--unit-color) 40%, transparent) 1px,
       transparent 1.5px) 0 0 / 6px 6px;
   }
 
-  & .course:has(.only_in) > .box {
+  & .course:has(.only_in) .box:where(:not(.floating_form *)) {
     background: linear-gradient(to top, transparent, var(--box-color) 85%), var(--dots),
       var(--box-color);
   }
@@ -409,7 +412,7 @@
     }
   }
 
-  & .course[data-linked] > .box {
+  & .course[data-linked] .box:where(:not(.floating_form *)) {
     outline: 2px solid var(--unit-color);
     outline-offset: 1px;
   }

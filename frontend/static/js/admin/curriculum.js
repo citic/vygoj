@@ -1,11 +1,9 @@
 import FloatingForm from '../floating-form.js';
 import setupTableFile from '../table-file.js';
 import CourseSearch from './course-search.js';
-import RequisiteArrows from './requisite-arrows.js';
+import CurriculumGrid from './curriculum-grid.js';
 import TeachingUnit from './teaching-unit.js';
 
-// Least credits that the width of a box has, so the name of a course without credits fits
-const MIN_WIDTH = 1.5;
 // Pixels that the pointer moves with a box before it is dragged, not pressed
 const DRAG_DISTANCE = 6;
 // Terms and places that each arrow key moves the box of the focus, with Shift
@@ -14,20 +12,19 @@ const KEY_MOVES = {
 };
 
 // The curriculum of a study plan (curriculum_macros.html): a row per term with the boxes of its
-// courses, as wide as their credits, in the color of the unit that teaches them. A box opens the
-// form of its course, and the user moves it to another place by dragging it, or with Shift and the
-// arrow keys. The server answers the whole curriculum again after each change. The boxes are
-// dragged with the events of the pointer, because Firefox does not drag buttons (the draggable
-// attribute). For who does not change the plan the boxes are not buttons (.open_form), and only
-// highlight their arrows
+// courses (CurriculumGrid). A box opens the form of its course, and the user moves it to another
+// place by dragging it, or with Shift and the arrow keys. The server answers the whole curriculum
+// again after each change. The boxes are dragged with the events of the pointer, because Firefox
+// does not drag buttons (the draggable attribute). For who does not change the plan the boxes are
+// not buttons (.open_form), and only highlight their arrows
 export default class Curriculum {
   // The section of the page with the curriculum, HTMLElement, and the form that is open
   section;
 
   form;
 
-  // The arrows between the courses, RequisiteArrows
-  arrows;
+  // The boxes of the courses, CurriculumGrid
+  grid;
 
   // The box that the pointer drags, or null: { box: HTMLElement, x, y: where it was pressed,
   // isMoving: whether it moved enough, place: { term: HTMLElement, position: number } | null }
@@ -38,7 +35,7 @@ export default class Curriculum {
 
   constructor(section) {
     this.section = section;
-    this.arrows = new RequisiteArrows(section);
+    this.grid = new CurriculumGrid(section);
     this.form = new FloatingForm(
       section.closest('.degrees').dataset.csrfToken,
       (html, button) => this.replace(html, button),
@@ -71,36 +68,11 @@ export default class Curriculum {
     this.setup();
   }
 
-  // Prepares the curriculum: the widths of the boxes, in the scale of the term with the most
-  // credits, their colors, the arrows between them, and the buttons that add courses, which do
-  // nothing without this script
+  // Prepares the curriculum: its boxes, and the buttons that add courses, which do nothing without
+  // this script
   setup() {
-    const widthOf = (box) => Math.max(box.dataset.credits, MIN_WIDTH);
-    this.section.querySelectorAll('.course')
-      .forEach((box) => box.style.setProperty('--width', widthOf(box)));
-    // The electives take several lines
-    const totals = this.terms().map((term) => [...term.querySelectorAll('.course')]
-      .reduce((sum, box) => sum + widthOf(box), 0));
-    this.section.querySelector('.terms').style.setProperty('--total', Math.max(...totals, 1));
-    this.colorUnits();
+    this.grid.setup();
     this.section.querySelectorAll('.open_form').forEach((button) => { button.hidden = false; });
-    this.arrows.setup();
-  }
-
-  // Returns the rows of the terms, HTMLElement[], without the one of the electives
-  terms() {
-    return [...this.section.querySelectorAll('.plan_term:not(.electives)')];
-  }
-
-  // Gives each unit that teaches courses a color of the palette of curriculum.css (data-color), in
-  // the order of the server: the first one to the unit of the plan, and the next ones to the
-  // others, in the order in which they entered the plan, so moving or adding courses does not
-  // change them, nor does another emphasis. The units after the last color stay in gray
-  colorUnits() {
-    const units = this.section.querySelector('.plan_grid').dataset.units.split(' ');
-    this.section.querySelectorAll('[data-unit]').forEach((element) => {
-      element.dataset.color = units.indexOf(element.dataset.unit);
-    });
   }
 
   // Puts the curriculum that the server answered in the place of the current one, and gives the
@@ -145,7 +117,7 @@ export default class Curriculum {
     const [terms, places] = move;
     const boxes = [...box.parentElement.children];
     // The electives have no order, and only their form takes them to a term
-    const rows = this.terms();
+    const rows = this.grid.terms();
     const index = rows.indexOf(box.closest('.plan_term'));
     const term = index < 0 ? null : rows[index + terms];
     const position = boxes.indexOf(box) + places;

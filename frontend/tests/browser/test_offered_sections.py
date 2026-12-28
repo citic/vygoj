@@ -121,8 +121,8 @@ def test_limit_of_professors(page: Page, admin, offer_url, make_user):
     expect(search).to_be_focused()
 
 def test_fold_and_delete_sections(page: Page, admin, offer_url):
-    """ A course folds its sections, also after loading the page again, and deleting one asks first
-    and comes back to the offer """
+    """ A course folds its sections, also after loading the page again, and deleting one asks first,
+    and does not load the page again """
     for number in (1, 2):
         support.add_offered_section(app, 1, 'CI-0112', schedule='L 9-12', number=number)
     rows = open_sections(page, admin, offer_url)
@@ -135,13 +135,15 @@ def test_fold_and_delete_sections(page: Page, admin, offer_url):
     expect(rows.nth(1)).to_be_hidden()
     title.click()
     questions = answer_confirmations(page)
-    delete = rows.nth(1).locator('.delete_form button')
+    page.evaluate('window.isSamePage = true')
+    delete = rows.nth(1).locator('.delete_section')
     delete.click()
     expect(rows).to_have_count(4)
     delete.click()
     expect(rows).to_have_count(3)
-    expect(page.locator('#offered_courses')).to_be_visible()
+    expect(title).to_be_focused()
     assert questions == ['Delete section 001 of CI-0112?'] * 2
+    assert page.evaluate('window.isSamePage')
 
 @pytest.mark.parametrize('width', [1280, 360])
 def test_sections_fit_in_the_page(page: Page, admin, make_user, offer_url, width): # pylint: disable=too-many-arguments,too-many-positional-arguments
@@ -153,4 +155,4 @@ def test_sections_fit_in_the_page(page: Page, admin, make_user, offer_url, width
     page.set_viewport_size({ 'width': width, 'height': 700 })
     open_sections(page, admin, offer_url)
     expect(page.locator('.section_list thead')).to_be_visible(visible=width > 640)
-    check_forms_fit(page, page.locator('.section_list .open_form'), 3)
+    check_forms_fit(page, page.locator('.table_view .open_form'), 3)

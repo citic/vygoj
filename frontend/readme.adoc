@@ -611,6 +611,11 @@ Below the table, the chosen offer has the sections (groups) of each course, whic
 * A course that is in two study plans has the same sections in the offers of both in the term. If one of the offers is deleted, they stay in the other one.
 * A course that leaves the plan stays in the offer while it has sections, but gets no new ones.
 
+The buttons above the courses choose between two views of the same sections:
+
+* _Table_ lists the courses with their sections, as described above.
+* _Curriculum_ shows them in the curriculum of the study plan (<<curriculum>>), in the emphasis that you choose. Each course that the unit teaches has small tabs: _C_ is the course, and each number is one of its sections, whose box shows its professors, schedule, room, and level of virtuality. The last number, in gray, adds that section at once. Press the box of a section to change it, with the same form as in the table, or to delete it.
+
 These sections have no contents until one of their professors offers them with a course, so students cannot enroll in them before (<<assigned_sections>>). Who manages the unit sees the name of that course beside the number of the section, and may go on changing its professors, schedule, room, and level of virtuality, and its number until it has students. If you remove the professor who offered a section, VygOJ asks you first: they keep that section with its students, out of the offer, and the offer gets another one with the same data for another professor. If you delete a section that its professor offered, they keep it too.
 
 [[units_logos]]

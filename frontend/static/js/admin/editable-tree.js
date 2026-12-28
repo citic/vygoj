@@ -25,7 +25,7 @@ export default class EditableTree {
     this.list = list;
     this.form = new FloatingForm(
       section.dataset.csrfToken,
-      (html, { dataset }) => this.replace(html, dataset.url),
+      (html, button) => this.replace(html, button),
       (form) => this.prepareForm(form, this.form.button),
     );
   }
@@ -90,9 +90,9 @@ export default class EditableTree {
     return [...this.section.querySelectorAll(`${this.list} tbody tr`)].map((row) => row.id);
   }
 
-  // Puts the table that the server answered to the form of the URL in the place of the current one,
-  // and gives the focus to the row that it adds, or else to the one that changed
-  replace(html, url) {
+  // Puts the table that the server answered to the form of the button in the place of the current
+  // one, and gives the focus to the row that it adds, or else to the one that changed
+  replace(html, { dataset: { url } }) {
     const ids = this.rowIds();
     // The parser runs no scripts, and the server wrote the fragment with a template
     const list = new DOMParser().parseFromString(html, 'text/html').querySelector(this.list);
@@ -103,7 +103,7 @@ export default class EditableTree {
       this.tree.reveal(added);
     }
     const button = added?.querySelector('.open_form[data-values]')
-      ?? this.section.querySelector(`.open_form[data-url="${CSS.escape(url)}"]`);
+      ?? (url && this.section.querySelector(`.open_form[data-url="${CSS.escape(url)}"]`));
     button?.focus();
   }
 }

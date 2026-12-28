@@ -222,8 +222,11 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   (`js/admin/degrees.js`) is the table of the degrees and their study plans
   (`templates/degree_macros.html`), and `Offers` (`js/admin/offers.js`) the one of these plans and
   their offers of courses (`templates/offer_macros.html`), and `OfferedSections`
-  (`js/admin/offered-sections.js`) the one of the courses of the chosen offer with their sections,
-  whose form has `SectionProfessors` (`js/admin/section-professors.js`), the three an `EditableTree`
+  (`js/admin/offered-sections.js`) the one of the courses of the chosen offer with their sections
+  (`templates/offered_section_macros.html`, `css/offered-courses.css`), and the other view of them,
+  the curriculum of the plan, where each course has a tab per section and the button that adds the
+  next one, whose form has `SectionProfessors` (`js/admin/section-professors.js`), the three an
+  `EditableTree`
   (`js/admin/editable-tree.js`), and `Professors` (`js/admin/professors.js`) the two tables of
   the professors (`templates/professor_macros.html`), which the server answers again after each
   change. `ProfessorSearch` (`js/admin/professor-search.js`) is the `HeadSearch` of a new professor,
@@ -231,11 +234,12 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   the search that filters both tables, which stays after a change.
 - `js/admin/curriculum.js`: `Curriculum`, the curriculum of a study plan in that page
   (`templates/curriculum_macros.html`, `css/curriculum.css`), which the server answers again after
-  each change: the boxes of the courses, whose widths it gives to the styles from their credits
-  (`--width`, `--total`), and their colors from the units that teach them (`data-color`, the palette
-  of `curriculum.css`), their forms (`FloatingForm`), and their moves, dragged with the events of
-  the pointer or with Shift and the arrow keys, also to the electives, which have no places, and the
-  form of the emphases, whose changes update the address of the page (`data-page-url`).
+  each change: the boxes of the courses, their forms (`FloatingForm`), and their moves, dragged with
+  the events of the pointer or with Shift and the arrow keys, also to the electives, which have no
+  places, and the form of the emphases, whose changes update the address of the page
+  (`data-page-url`). `CurriculumGrid` (`js/admin/curriculum-grid.js`), which the offers of courses
+  share, gives the widths of the boxes to the styles from their credits (`--width`, `--total`), and
+  their colors from the units that teach them (`data-color`, the palette of `curriculum.css`).
   `CourseSearch` (`js/admin/course-search.js`) is the `SearchField` of the code, which finds the
   courses of the institution and fills the form, and `TeachingUnit` (`js/admin/teaching-unit.js`)
   the one of the unit, which the first letters of the code choose (see "Curriculum of a study plan"
@@ -519,7 +523,7 @@ behavior of a page, doing what the user does.
   element into the page, `side-panel.js` the fragments of URLs of this site, such as
   `problem_info.html`, `deadline-editor.js` the cells of `deadline_cells.html`,
   `student-concepts.js` the notes of `concept_suggestions.html`, `editable-tree.js` the
-  tables of `degrees.html`, `offers.html`, and `offered_sections.html`, and `curriculum.js` the one
+  ones of `degrees.html`, `offers.html`, and `offered_sections.html`, and `curriculum.js` the one
   of `curriculum.html`. Never build such HTML in the client, and never parse other answers this way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.

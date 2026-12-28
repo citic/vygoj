@@ -46,13 +46,8 @@ class Curriculum:
     @staticmethod
     def chosen(plan: StudyPlan) -> 'Curriculum':
         """ Return the curriculum of the plan in the emphasis that the URL chooses
-        (?emphasis=<id>), or stop the request with 404 if the plan does not have it """
-        if 'emphasis' not in flask.request.args:
-            return Curriculum(plan)
-        emphasis = PlanEmphasis.find(flask.request.args.get('emphasis', type=int))
-        if emphasis is None or emphasis.plan_id != plan.id:
-            flask.abort(404)
-        return Curriculum(plan, emphasis)
+        (chosen_emphasis()) """
+        return Curriculum(plan, chosen_emphasis(plan))
 
     @property
     def term_count(self) -> int:
@@ -85,6 +80,16 @@ class Curriculum:
     def answer(self):
         """ Answer the curriculum, which takes the place of the one of the page after a change """
         return flask.render_template('curriculum.html', it=self.view(can_edit=True))
+
+def chosen_emphasis(plan: StudyPlan) -> PlanEmphasis | None:
+    """ Return the emphasis of the plan that the URL chooses (?emphasis=<id>), None without one, or
+    stop the request with 404 if the plan does not have it """
+    if 'emphasis' not in flask.request.args:
+        return None
+    emphasis = PlanEmphasis.find(flask.request.args.get('emphasis', type=int))
+    if emphasis is None or emphasis.plan_id != plan.id:
+        flask.abort(404)
+    return emphasis
 
 def unit_credits(own_unit: AcademicUnit, items: list) -> list:
     """ Return the units that teach the courses with their credits, as [(unit, credits)]: first the

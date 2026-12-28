@@ -8,28 +8,22 @@
 {% import 'degree_macros.html' as degree_macros with context %}
 {% import 'macros.html' as macros %}
 
-{#- The box of a course, a button that opens its form over it, or else a group that only takes the
-    focus, which highlights its arrows, for who does not change the plan. Its color tells the unit
-    that teaches it, which its title tells too, with its requisites. links are its CourseLinks, whose
-    ids tell the arrows. Narrow pages, and the electives, show the requisites in the box, instead of the arrows.
-    A course that is not common to all the emphases has a mark, whose title names the ones that have
-    it #}
-{%- macro course_box(item, it) %}
-{%- set links, emphasis_id = it.links[item.id], it.emphasis and it.emphasis.id %}
-{%- set credits = ngettext('%(num)d credit', '%(num)d credits', item.credits) %}
-{%- set values = item.form_values() %}
-{%- set needs = [] %}
-{%- if item.requisites %}{% set _ignored = needs.append(_('Requisites: %(courses)s', courses=values.requisites)) %}{% endif %}
-{%- if item.corequisites %}{% set _ignored = needs.append(_('Corequisites: %(courses)s', courses=values.corequisites)) %}{% endif %}
-                <li class="course" id="plan_course_{{ item.id }}" data-unit="{{ item.teaching_unit.id }}" data-credits="{{ item.credits }}" data-requisites="{{ links.requisites|join(' ') }}" data-corequisites="{{ links.corequisites|join(' ') }}" data-late="{{ links.late|join(' ') if it.can_edit }}">
-{%- set title = ([item.name, item.teaching_unit.full_name(), credits] + needs)|join(' · ') %}
-{%- if it.can_edit %}
-                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ values|tojson }}' title="{{ title }}">
-{%- else %}
-                  <div class="box" role="group" tabindex="0" title="{{ title }}">
-{%- endif %}
+{#- What tells the scripts about a course of the plan (PlanCourse): the unit that teaches it, which
+    gives its color, its credits, its width, and links, its CourseLinks, whose ids tell the arrows #}
+{%- macro course_data(item, links, can_edit=false) %} data-unit="{{ item.teaching_unit.id }}" data-credits="{{ item.credits }}" data-requisites="{{ links.requisites|join(' ') }}" data-corequisites="{{ links.corequisites|join(' ') }}" data-late="{{ links.late|join(' ') if can_edit }}"
+{%- endmacro %}
+
+{#- The title of the box of a course, which also tells the unit that teaches it and its requisites #}
+{%- macro box_title(item) -%}
+{{ ([item.name, item.teaching_unit.full_name(), ngettext('%(num)d credit', '%(num)d credits', item.credits)] + item.needs())|join(' · ') }}
+{%- endmacro %}
+
+{#- What the box of a course shows. Narrow pages, and the electives, show the requisites in the box,
+    instead of the arrows. A course that is not common to all the emphases has a mark, whose title
+    names the ones that have it, and the one with requisites to review another one #}
+{%- macro box_content(item, warnings=[]) %}
+{%- set needs = item.needs() %}
                     <span class="code">{{ item.code }}</span>
-{%- set warnings = links.warnings if it.can_edit else [] %}
 {%- if warnings or item.emphases %}
                     <span class="marks">
 {%-   if item.emphases %}
@@ -41,13 +35,34 @@
 {%-   endif %}
                     </span>
 {%- endif %}
-                    <span class="credits" aria-label="{{ credits }}">{{ item.credits }}</span>
+                    <span class="credits" aria-label="{{ ngettext('%(num)d credit', '%(num)d credits', item.credits) }}">{{ item.credits }}</span>
                     <span class="course_name">{{ item.name }}</span>
 {%- if needs %}
 {#-   A word joiner keeps each code in a line #}
                     <span class="needs">{{ needs|join(' · ')|replace('-', '-\u2060') }}</span>
 {%- endif %}
-                  {{ '</button>'|safe if it.can_edit else '</div>'|safe }}
+{%- endmacro %}
+
+{#- The box of a course for who does not change the plan: a group that only takes the focus, which
+    highlights its arrows #}
+{%- macro static_box(item) %}
+                  <div class="box" role="group" tabindex="0" title="{{ box_title(item) }}">
+{{- box_content(item) }}
+                  </div>
+{%- endmacro %}
+
+{#- The box of a course, a button that opens its form over it for who changes the plan. Its color
+    tells the unit that teaches it #}
+{%- macro course_box(item, it) %}
+{%- set links, emphasis_id = it.links[item.id], it.emphasis and it.emphasis.id %}
+                <li class="course" id="plan_course_{{ item.id }}"{{ course_data(item, links, it.can_edit) }}>
+{%- if it.can_edit %}
+                  <button type="button" class="open_form box" data-form="course_form" data-url="{{ url_for('edit_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-move-url="{{ url_for('move_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-url="{{ url_for('delete_plan_course', item_id=item.id, emphasis=emphasis_id) }}" data-delete-question="{{ _('Delete %(course)s from the plan?', course=item.full_name()) }}" data-values='{{ item.form_values()|tojson }}' title="{{ box_title(item) }}">
+{{- box_content(item, links.warnings) }}
+                  </button>
+{%- else %}
+{{- static_box(item) }}
+{%- endif %}
                 </li>
 {%- endmacro %}
 
@@ -100,20 +115,26 @@
 {%- endif %}
 {%- endmacro %}
 
+{#- The credits of the plan, and the ones of each unit that teaches its courses, which are the legend of
+    the colors of the boxes #}
+{%- macro credits_legend(it) %}
+            <ul class="unit_credits">
+              <li class="total">{{ ngettext('%(num)d credit', '%(num)d credits', it.credits) }}</li>
+{%- for unit, credits in it.unit_credits %}
+              <li data-unit="{{ unit.id }}" title="{{ unit.path_name() }}">{{ unit.name }}: {{ credits }}</li>
+{%- endfor %}
+{%- if it.emphasis %}
+              <li class="of_emphasis">{{ _('Only of the emphasis: %(credits)s', credits=it.emphasis_credits) }}</li>
+{%- endif %}
+            </ul>
+{%- endmacro %}
+
 {#- The emphases, the units that teach the courses, the terms, and the electives #}
 {%- macro curriculum(it) %}
           <div class="plan_grid" data-plan="{{ it.plan.id }}" data-units="{{ it.unit_ids|join(' ') }}" data-page-url="{{ url_for('get_unit', unit_id=it.plan.unit.id, plan=it.plan.id, emphasis=it.emphasis and it.emphasis.id, _anchor='curriculum') }}">
 {{- emphasis_links(it) }}
 {%- if it.has_courses %}
-            <ul class="unit_credits">
-              <li class="total">{{ ngettext('%(num)d credit', '%(num)d credits', it.credits) }}</li>
-{%-   for unit, credits in it.unit_credits %}
-              <li data-unit="{{ unit.id }}" title="{{ unit.path_name() }}">{{ unit.name }}: {{ credits }}</li>
-{%-   endfor %}
-{%-   if it.emphasis %}
-              <li class="of_emphasis">{{ _('Only of the emphasis: %(credits)s', credits=it.emphasis_credits) }}</li>
-{%-   endif %}
-            </ul>
+{{- credits_legend(it) }}
 {%- elif not it.can_edit %}
             <p class="empty">{{ _('The plan has no courses yet.') }}</p>
 {%- else %}

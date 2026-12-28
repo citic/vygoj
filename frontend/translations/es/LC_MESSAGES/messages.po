@@ -940,6 +940,10 @@ msgstr "Agregar institución"
 msgid "Add repository"
 msgstr "Agregar repositorio"
 
+#, python-format
+msgid "Add section %(number)s of %(name)s"
+msgstr "Agregar el grupo %(number)s de %(name)s"
+
 msgid "Add students"
 msgstr "Agregar estudiantes"
 
@@ -1691,6 +1695,9 @@ msgstr "Logotipo actual"
 
 msgid "Current password"
 msgstr "Contraseña actual"
+
+msgid "Curriculum"
+msgstr "Malla curricular"
 
 msgid "Cut"
 msgstr "Cortar"
@@ -3740,6 +3747,16 @@ msgstr ""
 "Mayúscula y una flecha. Una sigla que termina en guion, p. ej. OPT-, es "
 "un curso que cada estudiante escoge, y puede estar varias veces."
 
+msgid ""
+"Press a number to see a section, and its box to change it. The last "
+"number, in gray, adds a section."
+msgstr ""
+"Presione un número para ver un grupo, y su caja para cambiarlo. El último"
+" número, en gris, agrega un grupo."
+
+msgid "Press a number to see a section."
+msgstr "Presione un número para ver un grupo."
+
 msgid "Previous"
 msgstr "Anterior"
 
@@ -4647,6 +4664,9 @@ msgstr "Cambiar a vista de estudiante"
 
 msgid "TSV example"
 msgstr "Ejemplo TSV"
+
+msgid "Table"
+msgstr "Tabla"
 
 msgid "Take back to preparation"
 msgstr "Volver a preparación"
@@ -6423,6 +6443,14 @@ msgstr ""
 
 msgid "These contents would be closed for the students of the section:"
 msgstr "Estos contenidos quedarían cerrados para los estudiantes del grupo:"
+
+#, python-format
+msgid ""
+"These courses are no longer in the plan, so their sections are only in "
+"the table: %(courses)s"
+msgstr ""
+"Estos cursos ya no están en el plan, así que sus grupos están solo en la "
+"tabla: %(courses)s"
 
 #, python-format
 msgid ""

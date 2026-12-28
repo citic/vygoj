@@ -2,6 +2,7 @@
 {% import 'curriculum_macros.html' as curriculum_macros with context %}
 {% import 'degree_macros.html' as degree_macros with context %}
 {% import 'offer_macros.html' as offer_macros with context %}
+{% import 'offered_section_macros.html' as offered_section_macros with context %}
 {% import 'professor_macros.html' as professor_macros with context %}
 {% import 'unit_macros.html' as unit_macros with context %}
 {% extends 'base.html' %}
@@ -111,7 +112,7 @@
 {{- offer_macros.offer_form(it.offers) }}
 {%-   endif %}
 {%-   if it.chosen_offer %}
-{{- offer_macros.offered_courses(it.chosen_offer) }}
+{{- offered_section_macros.offered_courses(it.chosen_offer) }}
 {%-   endif %}
           </section>
           <section class="professors" id="professors" role="tabpanel" aria-labelledby="professors_tab"{{ token }} hidden>

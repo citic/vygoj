@@ -2,6 +2,7 @@
 @import url('form.css');
 @import url('tree-table.css');
 @import url('curriculum.css');
+@import url('offered-courses.css');
 
 /* Confirmation of the calendar of an institution (calendar_update.html), with the dates that change
    in its sections, and the buttons to save it or to keep editing it */
@@ -399,100 +400,6 @@
   @container page (width < 640px) {
     & .tree_table:has(td.actions) .lessons {
       display: none;
-    }
-  }
-}
-
-/* The courses of the chosen offer with their sections, below the table of the offers, and the form
-   of a section */
-.offered_courses {
-  margin-top: 2rem;
-
-  & :is(.term, .missing) {
-    color: var(--muted-text);
-  }
-
-  & h3 .term {
-    color: inherit;
-  }
-
-  & thead th:first-child {
-    width: 30%;
-  }
-
-  /* The course of the professor who opened a section */
-  & .opened_course {
-    margin-inline-start: 0.5rem;
-    color: var(--muted-text);
-  }
-
-  & .floating_form {
-    & :is(.virtuality, .schedule) {
-      grid-column: span 2;
-    }
-
-    & .professors_field {
-      display: flex;
-      flex-direction: column;
-      grid-column: 1 / -1;
-      gap: 0.25rem;
-      margin: 0;
-
-      & > label {
-        font-weight: inherit;
-      }
-    }
-  }
-
-  @container page (width >= 640px) {
-    & .virtuality {
-      white-space: nowrap;
-    }
-  }
-
-  /* On narrow screens each course and section is a block, with the professors, schedule, room, and
-     virtuality of the section in lines beside its number, and the actions at the end */
-  @container page (width < 640px) {
-    & .tree_table {
-      & thead {
-        display: none;
-      }
-
-      & tr:not([hidden]) {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr) auto;
-        padding-block: 0.375rem;
-        border-bottom: 1px solid rgb(128 128 128 / 25%);
-      }
-
-      & tbody :is(th, td) {
-        grid-column: 2;
-        padding-block: 0.125rem;
-        border-bottom: none;
-
-        &:empty {
-          display: none;
-        }
-      }
-
-      & tbody :is(th.name, .term) {
-        grid-column: 1 / span 2;
-      }
-
-      & tbody .term {
-        padding-inline-start: calc(0.75rem + var(--arrow-size));
-      }
-
-      & tbody td.name {
-        grid-area: 1 / 1;
-        padding-inline-end: 0.75rem;
-      }
-
-      & tbody td.actions {
-        grid-area: 1 / 3 / span 4;
-        width: auto;
-        white-space: nowrap;
-      }
     }
   }
 }
