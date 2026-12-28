@@ -1,0 +1,129 @@
+{#- The offers of courses of an academic unit (offer_tab() of offers/offer_controller.py), in its
+    public page (academic_unit.html): its study plans, each one with its offers, one per term, and,
+    below, the courses of the offer that the user chose. Only who manages the unit gets the buttons
+    that change them (can_edit). A change answers the table again (offers.html), which
+    static/js/admin/offers.js puts in the place of the previous one #}
+{% import 'degree_macros.html' as degree_macros with context %}
+{% import 'macros.html' as macros %}
+
+{#- The title of a study plan, or the one of its degree without one #}
+{%- macro plan_title(plan) -%}
+<span class="code">{{ _('Plan %(code)s', code=plan.code) }}</span> {{ plan.title or plan.degree.title }}
+{%- endmacro %}
+
+{#- The row of a study plan, whose title folds the ones of its offers #}
+{%- macro plan_row(plan, state, tab) %}
+                <tr class="plan" id="offers_of_plan_{{ plan.id }}" data-level="1" data-state="{{ state }}">
+                  <th scope="row" class="name"><button type="button" aria-expanded="true">{{ plan_title(plan) }}</button></th>
+                  <td class="start"><span class="state">{{ tab.plan_states[state] }}</span>{% if plan.start_year %} <span class="since">{{ plan.start_name() }}</span>{% endif %}</td>
+                  <td class="lessons"></td>
+{%- if tab.can_edit %}
+                  <td class="actions">
+{%-   if state != 'preparation' %}
+{{- degree_macros.form_button('add_circle', _('Add an offer'), _('Add an offer to plan %(plan)s', plan=plan.code), 'offer_form', url_for('add_offer', plan_id=plan.id), tab.next_term) }}
+{%-   endif %}
+                  </td>
+{%- endif %}
+                </tr>
+{%- endmacro %}
+
+{#- The button that publishes an offer, or takes it back to its preparation, a POST confirmed by
+    confirm.js, which comes hidden as the ones that delete #}
+{%- macro publish_button(offer, names) %}
+{%- set is_published = offer.is_published() %}
+                    <form class="publish_form" method="post" action="{{ url_for('publish_offer', offer_id=offer.id) }}" data-confirm="{{ _('Take offer %(offer)s of plan %(plan)s back to its preparation? Only who manages the unit and its professors will see it.', **names) if is_published else _('Publish offer %(offer)s of plan %(plan)s? Everybody will see it.', **names) }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                      <input type="hidden" name="published" value="{{ 0 if is_published else 1 }}">
+                      <button type="submit" class="small quiet {{ 'neutral' if is_published else 'action' }} material-symbols-outlined" title="{{ _('Take back to preparation') if is_published else _('Publish') }}" aria-label="{{ _('Take offer %(offer)s of plan %(plan)s back to its preparation', **names) if is_published else _('Publish offer %(offer)s of plan %(plan)s', **names) }}" hidden>{{ 'unpublished' if is_published else 'publish' }}</button>
+                    </form>
+{%- endmacro %}
+
+{#- The row of an offer, with its state (OFFER_STATES), when its lessons start, and how long they
+    take. Its term opens its courses, below the table #}
+{%- macro offer_row(offer, tab) %}
+{%- set names = {'offer': offer.term_name(), 'plan': offer.plan.code} %}
+                <tr class="plan_offer" id="offer_{{ offer.id }}" data-level="2" data-state="{{ offer.state() }}">
+                  <td class="name"><a href="{{ url_for('get_unit', unit_id=tab.unit.id, offer=offer.id, _anchor='offered_courses') }}" title="{{ _('See the courses of the offer') }}"><span class="code">{{ offer.term_name() }}</span></a></td>
+                  <td class="start"><span class="state">{{ tab.states[offer.state()] }}</span></td>
+                  <td class="lessons">{% if offer.start_date %}<time datetime="{{ offer.start_date.isoformat() }}">{{ offer.start_date.isoformat() }}</time> · {% endif %}{{ tab.durations[offer.duration] }}{% if offer.weeks %} <span class="weeks">({{ ngettext('%(num)d week', '%(num)d weeks', offer.weeks) }})</span>{% endif %}</td>
+{%- if tab.can_edit %}
+                  <td class="actions">
+{{- publish_button(offer, names) }}
+{{- degree_macros.form_button('edit', _('Edit'), _('Edit offer %(offer)s of plan %(plan)s', **names), 'offer_form', url_for('edit_offer', offer_id=offer.id), offer.values()) }}
+{{- degree_macros.delete_button(url_for('delete_offer', offer_id=offer.id), _('Delete offer %(offer)s of plan %(plan)s?', **names), _('Delete offer %(offer)s of plan %(plan)s', **names)) }}
+                  </td>
+{%- endif %}
+                </tr>
+{%- endmacro %}
+
+{#- The table of the study plans with their offers #}
+{%- macro offer_table(tab) %}
+          <div class="offer_list" data-key="unit/{{ tab.unit.id }}/offers">
+{%- if tab.plans %}
+            <table class="tree_table">
+              <thead>
+                <tr>
+                  <th scope="col" class="name"><button type="button" aria-expanded="true">{{ _('Study plans and offers') }}</button></th>
+                  <th scope="col" class="start">{{ _('State') }}</th>
+                  <th scope="col" class="lessons">{{ _('Lessons') }}</th>
+{%-   if tab.can_edit %}
+                  <th scope="col" class="actions">{{ _('Actions') }}</th>
+{%-   endif %}
+                </tr>
+              </thead>
+              <tbody>
+{%-   for plan, state, offers in tab.plans %}
+{{- plan_row(plan, state, tab) }}
+{%-     for offer in offers %}
+{{- offer_row(offer, tab) }}
+{%-     endfor %}
+{%-   endfor %}
+              </tbody>
+            </table>
+{%- else %}
+            <p class="empty">{{ _('The unit has no study plans in force. Add them in the tab of its degrees.') if tab.can_edit else _('The unit has not published its offer of courses.') }}</p>
+{%- endif %}
+          </div>
+{%- endmacro %}
+
+{#- The form of an offer, which the buttons of the table open #}
+{%- macro offer_form(tab) %}
+          <template id="offer_form">
+            <form class="floating_form" aria-label="{{ _('Course offer') }}">
+{{- degree_macros.floating_field(tab.form.year) }}
+{{- degree_macros.floating_field(tab.form.term) }}
+{{- degree_macros.floating_field(tab.form.start_date, title=_('Optional. The first day of the lessons')) }}
+{{- degree_macros.floating_field(tab.form.duration) }}
+{{- degree_macros.floating_field(tab.form.weeks, placeholder=_('Optional')) }}
+{{- degree_macros.form_actions() }}
+            </form>
+          </template>
+{%- endmacro %}
+
+{#- The courses of the chosen offer (chosen_offer()), the ones that the unit teaches in the study
+    plan. offers.js gives the title the term that the row of the offer has after a change #}
+{%- macro offered_courses(it) %}
+          <section class="offered_courses" id="offered_courses" data-offer="{{ it.offer.id }}" aria-labelledby="offered_courses_title">
+            <h3 id="offered_courses_title"><span class="term">{{ it.offer.term_name() }}</span> · {{ plan_title(it.offer.plan) }}</h3>
+{%- if it.courses %}
+            <table class="data_table">
+              <thead>
+                <tr>
+                  <th scope="col" class="course">{{ _('Course') }}</th>
+                  <th scope="col" class="term">{{ _('Term of the plan') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+{%-   for item in it.courses %}
+                <tr>
+                  <th scope="row" class="course"><span class="code">{{ item.course.code }}</span> {{ item.course.name }}</th>
+                  <td class="term">{{ item.term_names() }}</td>
+                </tr>
+{%-   endfor %}
+              </tbody>
+            </table>
+{%- else %}
+            <p class="empty">{{ _('The plan has no courses taught by the unit.') }}</p>
+{%- endif %}
+          </section>
+{%- endmacro %}

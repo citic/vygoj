@@ -476,7 +476,7 @@ Each unit has these actions:
 
 | Add (+) | Adds a unit inside it
 | Degrees (mortarboard) | Opens the careers that the unit offers, with their study plans (<<degrees>>)
-| Edit (pencil) | Changes its name, its acronym, its _Course prefixes_, the letters that start the codes of the courses that it teaches (e.g. `MA`, or `EG, SR`), which the curricula use (<<curriculum>>), the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
+| Edit (pencil) | Changes its name, its acronym, its _Course prefixes_, the letters that start the codes of the courses that it teaches (e.g. `MA`, or `EG, SR`), which the curricula use (<<curriculum>>), its _Campus_ and the code of it, which the sections that it offers will take (a unit without them is in the campus of the nearest unit that contains it), the unit that contains it (_Inside_), its head, its website, and its logo. A unit moves with the ones inside it, always in its institution
 | Delete (trash can) | Deletes the unit with the ones inside it, after a confirmation that tells how many they are. If any of them offers sections or degrees, teaches courses of a study plan, or has professors, it cannot be deleted: its button is disabled, and tells why
 |===
 
@@ -505,6 +505,7 @@ Each unit has a public page, whose address, e.g. `https://vygoj.example.com/unit
 
 * The logo of the unit, or else the one of the unit that contains it, its name, and a link to its website.
 * Its degrees, with their study plans and curricula (<<degrees>>). The plans _In preparation_, the ones without a start date, are only seen by who manages the unit and by its professors.
+* The courses that it offers each term, once it publishes them (<<offers>>).
 * Its professors, current and former, with their name, base unit, and appointment (<<unit_professors>>). Users who log in also get a link to the page of each professor. The hours per week and the status of a professor are only seen by who manages the unit, and by the professor themself. Suspended accounts, and the ones without a full name, are not listed.
 
 Administrators, the head of the unit, and the heads of the units that contain it see the buttons that change all of it in the same page. The _Settings_ tab, with the data of the unit, is for administrators and for the heads of the units that contain it.
@@ -541,7 +542,7 @@ The mortarboard of a unit opens the degrees (careers) that it offers, e.g. the o
 
 * _+ Add_ adds a degree, with its code (e.g. `4207`), its level (bachelor, licentiate, master, or doctorate), and its title, without the level (e.g. _Computación e Informática_). Two degrees of an institution cannot have the same code.
 * The (+) button of a degree adds a study plan, with its code (e.g. `420705`), the year and term since when it is in force, and an optional title (e.g. _Computación con varios énfasis_).
-* The pencil changes a degree or a plan, and the trash can deletes it after a confirmation. A degree is deleted with its plans.
+* The pencil changes a degree or a plan, and the trash can deletes it after a confirmation. A degree is deleted with its plans. A plan that has offers of courses (<<offers>>) cannot be deleted, nor its degree: delete its offers first.
 * The button with two sheets duplicates a plan, with its courses, requisites, and emphases, e.g. to prepare the next plan of the degree from the one in force. Write the code of the new one. Afterwards, each plan changes apart.
 
 A small form opens beside the button: _Save_ or the Enter key saves it, and _Cancel_ or the Escape key drops it. The title of a degree folds its plans, and the browser remembers it.
@@ -589,6 +590,16 @@ If you have the curriculum in a spreadsheet, save it as CSV or TSV, and choose t
 * `emphases`, optional: the names of the emphases that have the course, with commas between them, or nothing if it is common to all of them. VygOJ adds the emphases that the plan does not have.
 
 _Review_ shows the courses as the plan would have them, or the errors of the file by their lines, and nothing is stored until you press _Import_. A file with errors imports nothing: correct it and choose it again. The courses that other plans of the institution already have keep their name and academic unit, although the file has others.
+
+[[offers]]
+==== Offers of courses
+
+The _Course offer_ tab of the page of a unit has the courses that it teaches each term, for the students of each of its study plans. Administrators make the offers, and so do the head of the unit and the heads of the units that contain it. The table has the study plans that are not in preparation, each one with its offers, the last one first:
+
+* The (+) button of a plan adds the offer of a term, with its year and term. The day when the lessons start and their number of weeks are optional. A plan has one offer in each term.
+* The term of an offer, e.g. `2027-I`, opens below the table the courses of the plan that the unit, or the units inside it, teach. Courses of other units, e.g. the ones of mathematics, are in the offers of those units.
+* A new offer is _In preparation_: only who manages the unit and its professors see it. The button with an arrow up publishes it, and then everybody sees it, also without an account in VygOJ. A published offer has in its place the button that takes it back to its preparation.
+* The pencil changes an offer, and the trash can deletes it, after a confirmation.
 
 [[units_logos]]
 ==== Websites and logos

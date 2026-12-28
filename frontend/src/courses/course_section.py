@@ -30,7 +30,7 @@ from courses.section_calendar import today
 from courses.section_period import SectionPeriod
 from courses.section_unit import OfferedByUnits, SectionUnit
 from repos.professor_repo import ProfessorRepo
-from units.academic_unit import AcademicUnit
+from units.academic_unit import MAX_CAMPUS_LENGTH, AcademicUnit
 from users import User
 
 # Durations of the sections, from the shortest, as {value: name}
@@ -72,8 +72,6 @@ MODALITIES = {
 MIN_YEAR, MAX_YEAR = 2000, 2100
 NO_YEAR = 0
 MIN_NUMBER, MAX_NUMBER = 1, 999
-# Range of the codes of the campuses, e.g. 11 for Sede Rodrigo Facio. 0 is a section without code
-MIN_CAMPUS_CODE, MAX_CAMPUS_CODE = 0, 99
 # Code of a section: its year (0000 without year), the letter of its term (x without term), the code
 # of its campus (00 without code), and its number, e.g. 2026b11002 is section 002 of the second term
 # of 2026 in campus 11. It names the folders of the solutions of the students of the section in
@@ -85,8 +83,7 @@ SECTION_CODE_FIELDS = ('year', 'term', 'campus_code', 'number')
 # Code of the solutions of the users who run the problems of a course without being enrolled in it:
 # its professor and administrators. Sections are numbered from 001, so no section has it
 NO_SECTION_CODE = '0000x00000'
-# Longest campus name, and largest cost (the column has 12 digits, 2 of them decimals)
-MAX_CAMPUS_LENGTH = 64
+# Largest cost (the column has 12 digits, 2 of them decimals)
 MAX_COST = 10 ** 10 - 1
 # Sections that a course may have, so a professor cannot fill the database nor the clone with refs
 # of commits (repos/professor_repo.py)

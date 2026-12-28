@@ -2,6 +2,7 @@
 manage, with the head of each one, who gets the staff role, and the limits of the trees. See
 "Academic units" in design/readme.adoc """
 import html
+import re
 import threading
 
 import pytest
@@ -80,8 +81,8 @@ def test_add_units(manager, log_events):
     response = send(manager, '/admin/units/1/new', name='Informática')
     assert response.headers['Location'] == '/admin/institutions/1#unit_2'
     assert tree() == ['UNA', ' Informática']
-    empty = { 'course_prefixes': [], 'head': None, 'website': None, 'logo_url': None,
-        'logo_guid': None }
+    empty = { 'course_prefixes': [], 'campus': '', 'campus_code': 0, 'head': None, 'website': None,
+        'logo_url': None, 'logo_guid': None }
     assert [event['data'] for event in log_events('academic_unit')] == [
         { 'action': 'add', 'unit_id': 1, 'name': 'Universidad Nacional', 'acronym': 'UNA',
             'parent_id': None, **empty },
@@ -111,6 +112,8 @@ def test_units_never_contain_themselves(manager, units, parent):
 
 @pytest.mark.parametrize('fields', [{ 'name': '' }, { 'name': '   ' }, { 'name': 'x' * 129 },
     { 'acronym': 'x' * 17 }, { 'head': 'nobody' }, { 'head': 'x' * 129 },
+    { 'campus': 'x' * 65 }, { 'campus_code': '111' }, { 'campus_code': 'x' },
+    { 'campus_code': '-1' },
     { 'name': 'facultad de CIENCIAS' }, { 'course_prefixes': 'M' }, { 'course_prefixes': 'MATEM' },
     { 'course_prefixes': 'M1' }, { 'course_prefixes': 'MA-' }, { 'course_prefixes': ', '.join(
     f'A{letter}' for letter in 'ABCDEFGHIJK') }])
@@ -143,6 +146,35 @@ def test_course_prefixes(manager, units, log_events):
     assert [event['data']['changes']['course_prefixes'] for event in log_events('academic_unit')
         if event['data']['action'] == 'update'] == [[[], ['FS', 'EF', 'ÑU']],
         [['FS', 'EF', 'ÑU'], ['EF', 'FS']], [['EF', 'FS'], []]]
+
+def test_campus(manager, units, log_events):
+    """ A unit has the campus that its form gives, with its code, or else the one of the nearest
+    unit that contains it """
+    def campus(name: str) -> tuple:
+        with app.app_context():
+            return AcademicUnit.find(units[name]).own_campus()
+    assert campus('EF') == ('', 0)
+    url = f'/unit/{units["UCR"]}'
+    fields = { 'name': 'Universidad de Costa Rica', 'acronym': 'UCR' }
+    assert send(manager, url, **fields, campus=' Sede  Rodrigo Facio ',
+        campus_code='11').status_code == 302
+    page = manager.get(url).text
+    assert 'value="Sede Rodrigo Facio"' in page and re.search(r'id="?campus_code[^>]*value="?11\b',
+        page)
+    assert send(manager, f'/unit/{units["FC"]}', name='Facultad de Ciencias', acronym='FC',
+        parent_id=units['UCR'], campus_code='5').status_code == 302
+    assert re.search(r'id="?campus_code[^>]*value="?05\b', manager.get(f'/unit/{units["FC"]}').text)
+    assert campus('UCR') == campus('ECCI') == ('Sede Rodrigo Facio', 11)
+    assert campus('EF') == campus('FC') == ('', 5) and campus('UNA') == ('', 0)
+    # A unit without a code has an empty field
+    assert not re.search(r'id="?campus_code[^>]*value="?0', manager.get(
+        f'/unit/{units["ECCI"]}').text)
+    assert send(manager, url, **fields, campus='', campus_code='').status_code == 302
+    assert campus('ECCI') == ('', 0)
+    assert [event['data']['changes'] for event in log_events('academic_unit')] == [
+        { 'campus': ['', 'Sede Rodrigo Facio'], 'campus_code': [0, 11] },
+        { 'campus_code': [0, 5] },
+        { 'campus': ['Sede Rodrigo Facio', ''], 'campus_code': [11, 0] }]
 
 def test_names_in_other_places(manager, units):
     """ Units of several parents may have the same name, but not two institutions """

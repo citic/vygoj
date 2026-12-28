@@ -4,12 +4,39 @@ import unicodedata
 import urllib.parse
 
 import wtforms
-from flask_babel import gettext
+from flask_babel import gettext, lazy_gettext
 from wtforms import validators
 
 # The name of the host of a website, with a dot at least, also in other alphabets. Its last part
 # starts with a letter, so it is not an address of the network
 HOST_PATTERN = re.compile(r'([^\W_]([\w-]*\w)?\.)+[^\W\d_]([\w-]*\w)?')
+# Code of a campus: up to 2 digits (MIN_CAMPUS_CODE to MAX_CAMPUS_CODE), or empty for 00
+CAMPUS_CODE_PATTERN = r'\s*[0-9]{0,2}\s*'
+
+class CampusCodeField(wtforms.StringField):
+    """ The code of the campus of a section or academic unit in a text field, with 2 digits, e.g.
+    01: a number field would drop the zero at the left. An empty field is the code 0 """
+
+    def __init__(self, label: str, **kwargs):
+        # Optional() first: a request without the field must not reach the Regexp with an integer
+        super().__init__(label, validators=[validators.Optional(),
+            validators.Regexp(f'^{CAMPUS_CODE_PATTERN}$',
+                message=lazy_gettext('Write a code of up to 2 digits, e.g. 11.'))],
+            render_kw={ 'inputmode': 'numeric', 'pattern': CAMPUS_CODE_PATTERN, 'maxlength': 2,
+                'placeholder': '11' }, **kwargs)
+
+    def _value(self) -> str:
+        """ The text of the field: as the user wrote it, or the code of a section that exists with
+        2 digits """
+        if self.raw_data:
+            return self.raw_data[0]
+        return f'{self.data:02d}' if isinstance(self.data, int) else self.data or ''
+
+    def code(self) -> int:
+        """ Return the code of the field as an integer, 0 if it is empty """
+        if isinstance(self.data, int):
+            return self.data
+        return int((self.data or '').strip() or 0)
 
 def choices(options) -> list:
     """ Return the options of a SelectField, RadioField, or SelectMultipleField from tuples of

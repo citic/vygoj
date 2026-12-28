@@ -3,6 +3,7 @@ and its HTML follows the rules of the templates (frontend/CLAUDE.md) and of the 
 scripts nor event handlers, images with alt, unique ids, labels of existing fields, forms that post
 with the CSRF token, icon buttons with a name, and files of the site that exist. Scripts of the
 site import files that exist """
+import html
 import html.parser
 import io
 import os
@@ -266,6 +267,19 @@ def test_scripts_import_files_that_exist(path):
         else:
             assert re.match(rf'https://({"|".join(map(re.escape, CDN_HOSTS))})/', target), \
                 f'{path} imports {target}'
+
+def test_icons_are_in_the_font(site):
+    """ The pages ask for the icons that they show: without its name in the address of the font
+    (base.html), an icon would be its name as text """
+    for role in support.PAGES:
+        if site[role]:
+            site['client'].login(site[role])
+        for url in support.page_urls(site, role):
+            page = html.unescape(site['client'].get(url).text)
+            icons = set(re.findall(r'<\w+[^>]*material-symbols-outlined[^>]*>\s*(\w+)\s*<', page))
+            names = re.search(r'icon_names=([\w,]+)', page)[1].split(',')
+            assert names == sorted(names) and icons - set(names) == set(), url
+        site['client'].logout()
 
 # Files of static/ named by the src or href attributes of the templates, e.g. /js/site.js
 FILE_PATTERN = r'''(?:src|href)=["'](/(?:js|css|img|icon|json|examples)/[^"'{]+)["']'''

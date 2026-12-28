@@ -268,13 +268,13 @@
   border-radius: 0;
 }
 
-/* The actions of the rows of the degrees and professors of a unit, and the forms that they open
-   (floating-form.js) */
-:is(.degrees, .professors) {
+/* The actions of the rows of the degrees, offers, and professors of a unit, and the forms that they
+   open (floating-form.js) */
+:is(.degrees, .offers, .professors) {
   & td.actions {
     text-align: end;
 
-    & > .delete_form {
+    & > :is(.delete_form, .publish_form) {
       display: inline;
       margin: 0;
     }
@@ -342,9 +342,9 @@
   }
 }
 
-/* The degrees of a unit with their study plans, in a tree (tree-table.css). The state of
-   each plan has the color of its data-state */
-.degrees {
+/* The degrees of a unit with their study plans, and these ones with their offers, in trees
+   (tree-table.css). The state of each plan and offer has the color of its data-state */
+:is(.degrees, .offers) {
   & .tree_table {
     margin-top: 0.5rem;
   }
@@ -353,24 +353,24 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* The study plan whose curriculum is below */
+  /* The study plan whose curriculum is below, or the offer whose courses are */
   & .name a[aria-current] {
     font-weight: 600;
   }
 
-  & :is(.level, .start, .actions) {
+  & .tree_table :is(.level, .start, .lessons, .actions) {
     width: 1%;
 
     /* Small screens break the lines of these narrow columns between words, not inside them */
     overflow-wrap: normal;
   }
 
-  & .plan {
-    & .start {
+  & :is(.plan, .plan_offer) {
+    & :is(.start, .lessons) {
       color: var(--muted-text);
     }
 
-    &[data-state="current"] .state {
+    &:is([data-state="current"], [data-state="published"]) .state {
       color: var(--success);
       font-weight: 600;
     }
@@ -384,10 +384,31 @@
     }
   }
 
+  /* The terms of the offers are short, and a break would leave their digits apart */
+  & .plan_offer a {
+    white-space: nowrap;
+  }
+
   @container page (width >= 640px) {
-    & :is(.level, .start, td.actions) {
+    & :is(.level, .start, .lessons, td.actions) {
       white-space: nowrap;
     }
+  }
+
+  /* In small screens, the buttons take the room of the dates, which their form has */
+  @container page (width < 640px) {
+    & .tree_table:has(td.actions) .lessons {
+      display: none;
+    }
+  }
+}
+
+/* The courses of the chosen offer, below the table */
+.offered_courses {
+  margin-top: 2rem;
+
+  & .code {
+    font-variant-numeric: tabular-nums;
   }
 }
 

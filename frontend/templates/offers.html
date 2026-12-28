@@ -1,0 +1,4 @@
+{#- The offers of the study plans of a unit after a change, which static/js/admin/offers.js puts in
+    its page in the place of the previous ones (OfferController) #}
+{% import 'offer_macros.html' as offer_macros with context %}
+{{ offer_macros.offer_table(it) }}

@@ -131,8 +131,9 @@ class UnitController:
     @staticmethod
     def make_form(unit: AcademicUnit, access: UnitAccess) -> UnitForm:
         """ Return the form of the unit, which exists, with its data or the ones of the request """
-        # Not from the unit itself, whose head is a user and not their username
-        form = UnitForm(data=unit.values())
+        # Not from the unit itself, whose head is a user and not their username. A unit without the
+        # code of a campus has an empty field, not 00
+        form = UnitForm(data={ **unit.values(), 'campus_code': unit.campus_code or None })
         if unit.parent_id is None:
             del form.parent_id
         else:
@@ -229,6 +230,7 @@ class UnitController:
             key=lambda user: user.id)
         unit.name, unit.acronym = form.name.data, form.acronym.data
         unit.course_prefixes = form.course_prefixes.data or []
+        unit.campus, unit.campus_code = form.campus.data, form.campus_code.code()
         if 'parent_id' in form:
             unit.parent_id = form.parent_id.data
         unit.head, unit.website = head, form.website.data

@@ -1,5 +1,6 @@
 """ The public page of an academic unit (#248), with the degrees that it offers
-(degrees/degree_controller.py changes them) and the curriculum of their study plans, its professors
+(degrees/degree_controller.py changes them) and the curriculum of their study plans, the courses
+that it offers each term (offers/offer_controller.py), its professors
 (units/professor_controller.py), and, for who changes the unit, its form. UnitViewer tells what each
 user or visitor sees. See "Public page of a unit" in design/readme.adoc """
 import flask
@@ -8,6 +9,7 @@ from activity_log import log_event
 from degrees.curriculum import Curriculum
 from degrees.degree import StudyPlan
 from degrees.degree_controller import degree_tab
+from offers.offer_controller import chosen_offer, offer_tab
 from units.academic_unit import prefix_units
 from units.professor_controller import professor_tab
 from units.unit_access import UnitAccess
@@ -46,8 +48,8 @@ class UnitPageController:
 
     @staticmethod
     def show_unit(viewer: UnitViewer, refused_form: UnitForm | None = None):
-        """ Show the page of the unit with its degrees and professors, and with its form for who
-        changes it: the given one, whose errors the page shows, or else one with the current
+        """ Show the page of the unit with its degrees, offers, and professors, and, for who changes
+        it, with its form: the given one, whose errors the page shows, or else one with the current
         data """
         unit = viewer.unit
         form_view = {}
@@ -64,7 +66,8 @@ class UnitPageController:
                 breadcrumbs[-1]['href'])
         return UnitController.render(unit.full_name(), unit, breadcrumbs,
             can_edit=viewer.can_edit, degrees=degree_tab(viewer), professors=professor_tab(viewer),
-            curriculum=UnitPageController.chosen_curriculum(viewer),
+            curriculum=UnitPageController.chosen_curriculum(viewer), offers=offer_tab(viewer),
+            chosen_offer=chosen_offer(viewer),
             shows_settings=refused_form is not None, **form_view)
 
     @staticmethod

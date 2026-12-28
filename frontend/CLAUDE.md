@@ -691,7 +691,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`GET /page/<course>/<page>/info`, an HTML fragment of `templates/page_info.html`): its
     concepts, its points, and how many questions each student gets, never their texts nor keys,
     with the `info` event of the activity log.
-- `src/forms.py`: helpers of the forms (WTForms): `choices()` makes the options of choice fields
+- `src/forms.py`: helpers of the forms (WTForms): `CampusCodeField` is the code of a campus, of a
+  section or a unit, and `choices()` makes the options of choice fields
   as `SelectChoice` from pairs of value and label; WTForms 3.4 removes the options as tuples.
   `strip()`, `none_if_empty()`, `clean_line()`, and `clean_text()` are filters of their fields, and
   `check_website()` the validator of the addresses of websites (`is_website()`, only https).
@@ -747,7 +748,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `academic_unit.py`: `AcademicUnit` (`academic_units` table: name, acronym, the unit that
     contains it, `parent_id`, none for an institution, the user who heads it, `head_id`, the
     prefixes of the codes of its courses, `course_prefixes`, each one of a single unit of the
-    institution, `prefix_units()`, its website, and its logo), the
+    institution, `prefix_units()`, its campus, or else the one of the nearest unit that contains
+    it, `own_campus()`, its website, and its logo), the
     trees of the institutions in order (`unit_trees()`), at most `MAX_LEVELS` levels and
     `MAX_UNITS` units each, `lock_units()`, which every request that changes the units or the
     staff role calls first, and `update_staff()`, which gives the staff role to the
@@ -781,14 +783,14 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     one and the form of its calendar (`templates/institution.html`), and the form of a unit
     (`templates/academic_unit.html`), logged as `academic_unit`.
   - `unit_page.py`: `UnitPageController`, the public page of a unit (`/unit/<id>`, #248), with its
-    degrees, its professors, and, only for who changes it, its form. `unit_viewer.py`:
+    degrees, its offers, its professors, and, only for who changes it, its form. `unit_viewer.py`:
     `UnitViewer`, what the user or visitor who opens it sees (`can_edit`, `can_configure`,
-    `sees_plan()`). Visitors open this page: never send them, not even hidden or in an attribute,
+    `sees_plan()`, `sees_offer()`). Visitors open this page: never send them, not even hidden or in an attribute,
     what only who manages the unit sees, e.g. the hours and status of the professors, and add a
     new private datum to `PRIVATE_PARTS` of `tests/test_unit_page.py` (see "Public page of a unit" in
     `design/readme.adoc`).
-  - `unit_routes.py`: the routes of the pages and changes of the units, their professors, and their
-    degrees, which `main.py` adds to the application (`add_unit_routes()`). Put the new ones there.
+  - `unit_routes.py`: the routes of the pages and changes of the units, their professors, their
+    degrees, and their offers, which `main.py` adds to the application (`add_unit_routes()`). Put the new ones there.
   - `unit_change.py`: what the changes of the professors, degrees, plans, and their courses share:
     `find_for_change()`, which locks the units and stops who does not manage the item, the
     answers with errors (`refuse()`, `refuse_form()`), and the question that the user must accept
@@ -848,6 +850,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     between them, so show them with `shown_requisites()`. `course_links.py`: `LinkFinder`, the
     courses of a curriculum that they join, for its arrows, and the ones to review, which are only
     warnings (see "Requisites" in `design/readme.adoc`).
+- `src/offers/`: package with the offers of courses of the study plans (#249, imported as
+  `offers.plan_offer`...), see "Offers of courses" in `design/readme.adoc`.
+  - `plan_offer.py`: `PlanOffer` (`plan_offers` table: the plan, year, term, and what its sections
+    start with), in preparation until it is published, and `offers_of()`, the ones of a unit. A
+    plan with offers is never deleted. `offer_form.py`: `OfferForm`.
+  - `offer_controller.py`: `OfferController`, the changes of the offers, logged as `plan_offer`,
+    which answer the table again (`templates/offers.html`), and what the _Offer_ tab of the page of
+    a unit shows (`offer_tab()`, `chosen_offer()`). An offer has only the courses that the unit
+    itself teaches (`offered_courses()`).
   - `plan_course_form.py`: `PlanCourseForm`, with the checks of its fields: only who manages every
     plan that has a course changes its name and unit, and a course is once in each emphasis.
   - `plan_import.py`: `PlanImport`, the courses of a CSV or TSV file as a plan without courses would

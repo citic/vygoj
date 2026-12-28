@@ -17,9 +17,9 @@ app = conftest.app
 
 PLANS = [{ 'code': '01', 'start_year': 2017 }, { 'code': '05', 'title': 'Draft plan' }]
 # What only the page of who manages the unit has
-PRIVATE_PARTS = ('open_form', 'delete_form', 'data-csrf-token', 'data-values', 'data-url',
-    'data-move-url', 'data-prefixes', 'data-status', '<template', 'settings_tab', 'weekly_hours',
-    'class=status', 'class="status"', 'Actions', '/admin/')
+PRIVATE_PARTS = ('open_form', 'delete_form', 'publish_form', 'data-csrf-token', 'data-values',
+    'data-url', 'data-move-url', 'data-prefixes', 'data-status', '<template', 'settings_tab',
+    'weekly_hours', 'class=status', 'class="status"', 'Actions', '/admin/')
 
 @pytest.fixture(name='school')
 def fixture_school(units, professor, make_user) -> dict:
@@ -148,8 +148,9 @@ def test_settings(client, units, admin):
         return { re.search(r'id="?(\w+)_tab', tab)[1]: bool(re.search(r'selected="?true', tab))
             for tab in re.findall(r'<button[^>]*role="?tab\b[^>]*>', page) }
     url = f'/unit/{units["ECCI"]}'
-    assert tabs(client.get(url).text) == { 'degrees': True, 'professors': False,
+    assert tabs(client.get(url).text) == { 'degrees': True, 'offer': False, 'professors': False,
         'settings': False }
     response = client.post(url, data={ 'name': '', 'parent_id': units['FI'] })
     assert response.status_code == 200
-    assert tabs(response.text) == { 'degrees': False, 'professors': False, 'settings': True }
+    assert tabs(response.text) == { 'degrees': False, 'offer': False, 'professors': False,
+        'settings': True }

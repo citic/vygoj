@@ -6,7 +6,7 @@ from playwright.sync_api import Locator, Page, expect
 
 import conftest
 import support
-from browser.helpers import answer_confirmations, log_in, wait_for
+from browser.helpers import answer_confirmations, check_forms_fit, log_in, wait_for
 from db import db
 from units.academic_unit import AcademicUnit
 
@@ -181,14 +181,7 @@ def test_forms_fit_in_the_page(page: Page, admin, unit_id, width):
     support.add_degree(app, unit_id, plans=PLANS)
     page.set_viewport_size({ 'width': width, 'height': 700 })
     open_degrees(page, admin, unit_id)
-    buttons = page.locator('.degrees .open_form')
-    expect(buttons).to_have_count(7)
-    for index in range(7):
-        buttons.nth(index).click()
-        box = page.locator('.floating_form').bounding_box()
-        assert box['x'] >= 0 and box['x'] + box['width'] <= width
-        assert page.evaluate('document.documentElement.scrollWidth') <= width
-        page.keyboard.press('Escape')
+    check_forms_fit(page, page.locator('.degrees .open_form'), 7)
 
 def test_degrees_of_the_head(page: Page, make_user, unit_id):
     """ Who heads a unit manages its degrees from its row, without the form of the unit """
@@ -201,7 +194,7 @@ def test_degrees_of_the_head(page: Page, make_user, unit_id):
     page.goto('/admin/institutions/1')
     page.click(f'#unit_{unit_id} a[href$="#degrees"]')
     expect(page.locator('.degrees tbody tr')).to_have_count(3)
-    expect(page.locator('[role="tab"]')).to_have_text(['Degrees', 'Professors'])
+    expect(page.locator('[role="tab"]')).to_have_text(['Degrees', 'Course offer', 'Professors'])
     expect(page.locator('#name')).to_have_count(0)
     page.locator('.degrees .plan .danger').first.wait_for()
     page.locator('.degrees .plan .open_form').first.click()

@@ -24,6 +24,7 @@ erDiagram
     degrees ||--o{ study_plans : "has"
     study_plans ||--o{ plan_courses : "has"
     study_plans ||--o{ plan_emphases : "has"
+    study_plans ||--o{ plan_offers : "is offered in"
     plan_courses ||--o{ plan_course_emphases : "is only in"
     plan_emphases ||--o{ plan_course_emphases : "has"
     institution_courses |o--o{ plan_courses : "is in"
@@ -168,6 +169,8 @@ erDiagram
         string name "unique in its parent"
         string acronym "empty if none"
         array course_prefixes "letters that start the codes of its courses"
+        string campus "empty for the one of its parent"
+        int campus_code "0 if none"
         int head_id FK "empty if none"
         string website "empty if none"
         string logo_url "empty if none"
@@ -207,6 +210,16 @@ erDiagram
         string title "empty if none"
         int start_year "empty in preparation"
         string start_term "I, II, III, or empty"
+    }
+    plan_offers {
+        int id PK
+        int plan_id FK
+        int year "unique with the term in the plan"
+        string term "I, II, or III"
+        date start_date "empty if not known yet"
+        string duration "semester, quarter..."
+        int weeks "empty if none"
+        datetime published_at "empty in preparation"
     }
     institution_courses {
         int id PK

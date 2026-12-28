@@ -11,6 +11,7 @@ from degrees.degree import (DEGREE_LEVELS, MAX_DEGREES, MAX_PLANS, PLAN_STATES, 
     degrees_of)
 from degrees.degree_form import DegreeForm, PlanForm
 from degrees.plan_course import copy_courses, course_counts, delete_unused_courses
+from offers.plan_offer import offers_of
 from units.academic_unit import AcademicUnit
 from units.unit_change import changed_values, find_for_change, refuse, refuse_form
 from units.unit_viewer import UnitViewer
@@ -29,8 +30,8 @@ def degree_tab(viewer: UnitViewer) -> dict:
             for plan, state in degree.plan_rows() if viewer.sees_plan(plan)])
             for degree in degrees_of(unit)] }
     if viewer.can_edit:
-        tab.update(course_counts=course_counts(unit), degree_form=DegreeForm(formdata=None),
-            plan_form=PlanForm(formdata=None))
+        tab.update(course_counts=course_counts(unit), offered_plans=set(offers_of(unit)),
+            degree_form=DegreeForm(formdata=None), plan_form=PlanForm(formdata=None))
     return tab
 
 class DegreeController:
@@ -123,7 +124,14 @@ class DegreeController:
 
     @staticmethod
     def delete(items: list, unit: AcademicUnit, message: str):
-        """ Delete the given degree or plans, and go back to the degrees of the unit """
+        """ Delete the given degree or plans, and go back to the degrees of the unit. A plan with
+        offers of courses stays, and so does its degree """
+        page = flask.url_for('get_unit', unit_id=unit.id, _anchor='degrees')
+        offers = offers_of(unit)
+        if any(isinstance(item, StudyPlan) and item.id in offers for item in items):
+            flask.flash(gettext('A study plan with offers of courses is not deleted. Delete its'
+                ' offers first.'), 'error')
+            return flask.redirect(page)
         events = [(EVENTS[type(item)], item.id, { **DegreeController.place(item),
             **item.values(), **DegreeController.lost_courses(item) }) for item in items]
         for item in items:
@@ -133,7 +141,7 @@ class DegreeController:
         for (event, id_name), item_id, values in events:
             log_event(event, { 'action': 'delete', id_name: item_id, **values })
         flask.flash(message, 'warning')
-        return flask.redirect(flask.url_for('get_unit', unit_id=unit.id, _anchor='degrees'))
+        return flask.redirect(page)
 
     @staticmethod
     def place(item: Degree | StudyPlan) -> dict:

@@ -1,6 +1,7 @@
 {% import 'macros.html' as macros %}
 {% import 'curriculum_macros.html' as curriculum_macros with context %}
 {% import 'degree_macros.html' as degree_macros with context %}
+{% import 'offer_macros.html' as offer_macros with context %}
 {% import 'professor_macros.html' as professor_macros with context %}
 {% import 'unit_macros.html' as unit_macros with context %}
 {% extends 'base.html' %}
@@ -17,6 +18,8 @@
             {{ macros.form_field(it.form.name, _('e.g. the name of a university, faculty, school, or department')) }}
             {{ macros.form_field(it.form.acronym, _('Optional. Short name that the lists of sections show, e.g. UCR')) }}
             {{ macros.form_field(it.form.course_prefixes, _('Optional. The letters that start the codes of the courses that it teaches, e.g. MA, or EG, SR. A study plan knows the unit of a course by them.'), autocomplete='off') }}
+            {{ macros.form_field(it.form.campus, _('Optional. The place where the unit is, which the sections that it offers take. Without it, the one of the nearest unit that contains it.')) }}
+            {{ macros.form_field(it.form.campus_code, _('Optional. The code of the campus in the institution, e.g. 11')) }}
 {%- if 'parent_id' in it.form %}
             {{ macros.form_field(it.form.parent_id, _('The unit that contains it. The units inside it move with it.')) }}
 {%- endif %}
@@ -81,16 +84,18 @@
 {%- endmacro %}
 
 {%- block main %}
-      {#- A new unit only has its form. The others have a tab for their degrees and another one for
-          their professors, which are public, and which only who heads the unit, or manages it,
-          changes (UnitViewer), and another one for their form, only for who changes the unit. The
-          tab is the one of the fragment of the URL (unit-page.js), or the form with errors #}
+      {#- A new unit only has its form. The others have a tab for their degrees, another one for the
+          courses that they offer each term, and another one for their professors, which are public,
+          and which only who heads the unit, or manages it, changes (UnitViewer), and another one for
+          their form, only for who changes the unit. The tab is the one of the fragment of the URL
+          (unit-page.js), or the form with errors #}
       <main class="academic_unit">
         <h2>{% if it.degrees %}{{ unit_macros.unit_logo(logo_unit(it.unit)) }} {% endif %}{{ it.title }}{% if it.degrees %}{{ unit_macros.website_icon(it.unit) }}{% endif %}</h2>
 {%- if it.degrees %}
         <tab-control class="unit_tabs">
           <div class="tabs" role="tablist" aria-label="{{ _('Academic unit') }}">
 {{- tab_button('degrees', _('Degrees'), not it.shows_settings) }}
+{{- tab_button('offer', _('Course offer')) }}
 {{- tab_button('professors', _('Professors')) }}
 {%-   if it.form %}
 {{- tab_button('settings', _('Settings'), it.shows_settings) }}
@@ -99,6 +104,15 @@
 {%-   set token %}{% if it.can_edit %} data-csrf-token="{{ csrf_token() }}"{% endif %}{% endset %}
           <section class="degrees" id="degrees" role="tabpanel" aria-labelledby="degrees_tab"{{ token }}{% if it.shows_settings %} hidden{% endif %}>
 {{- unit_degrees() }}
+          </section>
+          <section class="offers" id="offer" role="tabpanel" aria-labelledby="offer_tab"{{ token }} hidden>
+{{- offer_macros.offer_table(it.offers) }}
+{%-   if it.can_edit %}
+{{- offer_macros.offer_form(it.offers) }}
+{%-   endif %}
+{%-   if it.chosen_offer %}
+{{- offer_macros.offered_courses(it.chosen_offer) }}
+{%-   endif %}
           </section>
           <section class="professors" id="professors" role="tabpanel" aria-labelledby="professors_tab"{{ token }} hidden>
 {{- professor_macros.professor_list(it.professors) }}

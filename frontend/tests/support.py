@@ -26,6 +26,7 @@ from db import db
 from degrees.degree import Degree, StudyPlan
 from degrees.plan_course import InstitutionCourse, PlanCourse, is_slot
 from degrees.plan_emphasis import PlanEmphasis
+from offers.plan_offer import PlanOffer
 from repos.git_repo import GitError, user_folder
 from repos.git_tree import GitTree
 from repos.professor_repo import ProfessorRepo
@@ -447,6 +448,17 @@ def add_degree(app: flask.Flask, unit_id: int, plans: list = (), **fields) -> in
         db.session.commit()
         return degree.id
 
+def add_offer(app: flask.Flask, plan_id: int, is_published: bool = True, **fields) -> int:
+    """ Add an offer of courses of the study plan of the given id, published or in preparation, and
+    return its id """
+    with app.app_context():
+        offer = PlanOffer(plan_id=plan_id, **{ 'year': 2027, 'term': 'I', 'duration': 'semester',
+            **fields })
+        offer.publish(is_published)
+        db.session.add(offer)
+        db.session.commit()
+        return offer.id
+
 def add_plan_courses(app: flask.Flask, plan_id: int, courses: list):
     """ Add courses to the study plan of the given id, as tuples (code, name, credits, term) or
     (code, name, credits, term, unit id), taught by the unit of the plan without one, in the order
@@ -520,11 +532,11 @@ def check_unreadable_files(client: flask.testing.FlaskClient, url: str, monkeypa
 RESUME_GUID = 'ab' * 16
 PAGES = {
     'visitor': ['/', '/user', '/help', '/user?next=/problem/CI0112/sum', f'/resume/{RESUME_GUID}',
-        '/unit/1', '/unit/2', '/unit/2?plan=1', '/unit/2?plan=1&emphasis=1'],
+        '/unit/1', '/unit/2', '/unit/2?plan=1', '/unit/2?plan=1&emphasis=1', '/unit/2?offer=1'],
     'student': ['/', '/user', '/user/resume', '/user/{student_id}', '/user/{professor_id}',
         '/user/{student_id}/resume', '/help', '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
-        '/unit/2?plan=1'],
+        '/unit/2?plan=1', '/unit/2?offer=1'],
     'professor': ['/', '/user', '/user/resume', '/user/{professor_id}', '/user/{student_id}',
         '/course/CI0112', '/problem/CI0112/sum',
         '/problem/CI0112/echo', '/problem/CI0112/picture', '/page/CI0112/cursors',
@@ -536,13 +548,14 @@ PAGES = {
         '/section/{section_id}/student/{student_id}/page/cursors',
         # The professor heads the unit 2, inside the institution 1, and manages the unit 3
         '/admin/institutions', '/admin/institutions/1', '/admin/units/2/new', '/unit/3',
-        '/admin/units/2/sections', '/unit/2?plan=1', '/unit/2?plan=1&emphasis=1'],
+        '/admin/units/2/sections', '/unit/2?plan=1', '/unit/2?plan=1&emphasis=1',
+        '/unit/2?offer=1', '/unit/2?offer=2'],
     'admin': ['/', '/user', '/user/{professor_id}', '/user/{student_id}',
         '/user/{student_id}/resume', '/admin/users',
         '/admin/users/1', '/admin/users?q=role:student',
         '/admin/sso/new', '/admin/sso/ucr', '/admin/institutions', '/admin/institutions/new',
         '/admin/institutions/1', '/unit/1', '/unit/2', '/admin/units/2/new',
-        '/unit/2?plan=1', '/unit/2?plan=2', '/admin/units/1/sections',
+        '/unit/2?plan=1', '/unit/2?plan=2', '/unit/2?offer=2', '/admin/units/1/sections',
         '/section/{section_id}/delete?unit=2',
         '/admin/reports', '/course/CI0112',
         '/problem/CI0112/sum'],

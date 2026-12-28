@@ -17,10 +17,10 @@ from wtforms import validators
 
 from activity_log import log_event
 from content.material_warnings import warning_text
-from courses.course_section import (DURATION_WEEKS, DURATIONS, INDEFINITE, MAX_CAMPUS_LENGTH,
-    MAX_COST, MAX_NUMBER, MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER, MIN_WEEKS,
-    MIN_YEAR, MODALITIES, NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection,
-    Enrollment, course_sections, section_code, section_labels, taken_numbers)
+from courses.course_section import (DURATION_WEEKS, DURATIONS, INDEFINITE, MAX_COST, MAX_NUMBER,
+    MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER, MIN_WEEKS, MIN_YEAR, MODALITIES,
+    NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection, Enrollment,
+    course_sections, section_code, section_labels, taken_numbers)
 from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
     assessment_form, choosable_roots, choose_scheme, course_counts, tree_values)
 from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
@@ -42,10 +42,10 @@ from courses.section_roster import SectionRoster, has_student_work
 from courses.section_unit import MAX_SECTION_UNITS
 from courses.signature_sheet import SignatureForm, least_count
 from db import db
-from forms import choices
+from forms import CampusCodeField, choices
 from pages.page_changes import section_changes
 from repos.git_repo import GitError
-from units.academic_unit import AcademicUnit, institutions
+from units.academic_unit import MAX_CAMPUS_LENGTH, AcademicUnit, institutions
 from users import MAX_PASSWORD_LENGTH, LoginAttempt, User, has_role
 
 # Numbers of the sections that the form of a new section offers at once, with up to 3 digits and
@@ -54,8 +54,6 @@ NUMBERS_PATTERN = r'\s*[0-9]{1,3}( +[0-9]{1,3})*\s*'
 MAX_NUMBERS = 20
 # Number of the section in the form of a section that exists
 NUMBER_PATTERN = r'\s*[0-9]{1,3}\s*'
-# Code of the campus: up to 2 digits (MIN_CAMPUS_CODE to MAX_CAMPUS_CODE), or empty for 00
-CAMPUS_CODE_PATTERN = r'\s*[0-9]{0,2}\s*'
 # Headers of the pages with the password of a section: the browser does not keep them in its disk
 NO_STORE = { 'Cache-Control': 'no-store' }
 
@@ -76,23 +74,6 @@ class SectionNumbersField(wtforms.StringField):
         if isinstance(self.data, int):
             return [self.data]
         return [int(text) for text in (self.data or '').split()]
-
-class CampusCodeField(wtforms.StringField):
-    """ The code of the campus of a section in a text field, with 2 digits, e.g. 01: a number field
-    would drop the zero at the left. An empty field is the code 0 """
-
-    def _value(self) -> str:
-        """ The text of the field: as the user wrote it, or the code of a section that exists with
-        2 digits """
-        if self.raw_data:
-            return self.raw_data[0]
-        return f'{self.data:02d}' if isinstance(self.data, int) else self.data or ''
-
-    def code(self) -> int:
-        """ Return the code of the field as an integer, 0 if it is empty """
-        if isinstance(self.data, int):
-            return self.data
-        return int((self.data or '').strip() or 0)
 
 class UnitsField(wtforms.Field):
     """ The ids of the academic units that offer a section, in the order that the professor chose
@@ -162,12 +143,7 @@ class SectionForm(flask_wtf.FlaskForm):
     campus = wtforms.StringField(lazy_gettext('Campus'),
         validators=[validators.Length(max=MAX_CAMPUS_LENGTH)],
         render_kw={'placeholder': 'Sede Rodrigo Facio'})
-    # Optional() first: a request without the field must not reach the Regexp with an integer
-    campus_code = CampusCodeField(lazy_gettext('Campus code'),
-        validators=[validators.Optional(), validators.Regexp(f'^{CAMPUS_CODE_PATTERN}$',
-            message=lazy_gettext('Write a code of up to 2 digits, e.g. 11.'))],
-        render_kw={'inputmode': 'numeric', 'pattern': CAMPUS_CODE_PATTERN, 'maxlength': 2,
-            'placeholder': '11'})
+    campus_code = CampusCodeField(lazy_gettext('Campus code'))
     number = SectionNumbersField(lazy_gettext('Section numbers'), default='001',
         validators=[validators.InputRequired(), validators.Regexp(f'^{NUMBERS_PATTERN}$',
             message=lazy_gettext('Write numbers of up to 3 digits separated by spaces, e.g. 003'

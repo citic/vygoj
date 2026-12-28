@@ -1,7 +1,7 @@
 """ The routes of the public page of an academic unit, and of the ones where administrators, and the
 heads of the units, manage the units (units/unit_controller.py), their professors, their degrees,
-and the study plans of these ones (degrees/), apart from main.py, which adds them to the application
-(add_unit_routes()) """
+the study plans of these ones (degrees/), and their offers of courses (offers/), apart from main.py,
+which adds them to the application (add_unit_routes()) """
 import flask
 
 from activity_log import log_visit
@@ -9,6 +9,7 @@ from degrees.curriculum_controller import CurriculumController
 from degrees.degree_controller import DegreeController
 from degrees.emphasis_controller import EmphasisController
 from degrees.plan_import_controller import PlanImportController
+from offers.offer_controller import OfferController
 from units.calendar_controller import CalendarController
 from units.head_search import HeadController
 from units.import_controller import ImportController
@@ -74,8 +75,8 @@ def find_heads():
 
 @route('/unit/<int:unit_id>')
 def get_unit(unit_id):
-    """ Anybody, also a visitor, asked for the page of an academic unit, with its degrees and
-    professors """
+    """ Anybody, also a visitor, asked for the page of an academic unit, with its degrees, its
+    offers of courses, and its professors """
     log_visit()
     return UnitPageController.get_unit(unit_id)
 
@@ -226,3 +227,27 @@ def delete_plan_emphasis(emphasis_id):
     """ Administrator, or the head of its unit or of one that contains it, deletes an emphasis of a
     study plan, with the courses that are only in it """
     return EmphasisController.delete_emphasis(emphasis_id)
+
+# Offers of courses --------------------------------------------------------------------------------
+
+@route('/admin/plans/<int:plan_id>/offers/new', methods=['POST'])
+def add_offer(plan_id):
+    """ Administrator, or the head of its unit or of one that contains it, adds an offer of the
+    courses of a study plan in a term """
+    return OfferController.add_offer(plan_id)
+
+@route('/admin/offers/<int:offer_id>', methods=['POST'])
+def edit_offer(offer_id):
+    """ Administrator, or the head of its unit or of one that contains it, changes an offer """
+    return OfferController.edit_offer(offer_id)
+
+@route('/admin/offers/<int:offer_id>/publish', methods=['POST'])
+def publish_offer(offer_id):
+    """ Administrator, or the head of its unit or of one that contains it, publishes an offer, or
+    takes it back to its preparation """
+    return OfferController.publish_offer(offer_id)
+
+@route('/admin/offers/<int:offer_id>/delete', methods=['POST'])
+def delete_offer(offer_id):
+    """ Administrator, or the head of its unit or of one that contains it, deletes an offer """
+    return OfferController.delete_offer(offer_id)

@@ -59,7 +59,8 @@ def test_public_curriculum(page: Page, unit_id):
 def test_public_tabs(page: Page, unit_id):
     """ A visitor folds the degrees, and searches the professors by what the page tells of them """
     page.goto(f'/unit/{unit_id}')
-    expect(page.locator('.academic_unit [role="tab"]')).to_have_text(['Degrees', 'Professors'])
+    expect(page.locator('.academic_unit [role="tab"]')).to_have_text(['Degrees', 'Course offer',
+        'Professors'])
     plan = page.locator('#plan_1')
     page.locator('.degrees tbody th button').click()
     expect(plan).to_be_hidden()

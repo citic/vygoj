@@ -686,6 +686,20 @@ msgstr "Un plan de estudios tiene a lo sumo %(count)d cursos."
 msgid "A study plan has at most %(count)d emphases."
 msgstr "Un plan de estudios tiene a lo sumo %(count)d énfasis."
 
+#, python-format
+msgid "A study plan has at most %(count)d offers."
+msgstr "Un plan de estudios tiene a lo sumo %(count)d ofertas."
+
+msgid "A study plan of it has offers of courses"
+msgstr "Uno de sus planes de estudio tiene ofertas de cursos"
+
+msgid ""
+"A study plan with offers of courses is not deleted. Delete its offers "
+"first."
+msgstr ""
+"Un plan de estudios con ofertas de cursos no se elimina. Elimine primero "
+"sus ofertas."
+
 msgid ""
 "A text with a unit per line, whose indentation tells the unit that "
 "contains it, and its acronym at the end, in parentheses or after a colon."
@@ -860,6 +874,13 @@ msgstr "Agregar una unidad dentro de %(unit)s"
 
 msgid "Add an emphasis"
 msgstr "Agregar un énfasis"
+
+msgid "Add an offer"
+msgstr "Agregar una oferta"
+
+#, python-format
+msgid "Add an offer to plan %(plan)s"
+msgstr "Agregar una oferta al plan %(plan)s"
 
 msgid "Add institution"
 msgstr "Agregar institución"
@@ -1532,6 +1553,9 @@ msgstr "Contenidos"
 msgid "Course of the plan"
 msgstr "Curso del plan"
 
+msgid "Course offer"
+msgstr "Oferta"
+
 msgid "Course prefixes"
 msgstr "Siglas de sus cursos"
 
@@ -1701,6 +1725,14 @@ msgstr "Eliminar cuenta"
 
 msgid "Delete my selected test case. The next run saves it"
 msgstr "Borrar mi caso de prueba seleccionado. La próxima ejecución lo guarda"
+
+#, python-format
+msgid "Delete offer %(offer)s of plan %(plan)s"
+msgstr "Eliminar la oferta %(offer)s del plan %(plan)s"
+
+#, python-format
+msgid "Delete offer %(offer)s of plan %(plan)s?"
+msgstr "¿Eliminar la oferta %(offer)s del plan %(plan)s?"
 
 msgid "Delete or archive"
 msgstr "Eliminar o archivar"
@@ -1973,6 +2005,10 @@ msgstr "Editar %(unit)s"
 #, python-format
 msgid "Edit %(username)s"
 msgstr "Editar a %(username)s"
+
+#, python-format
+msgid "Edit offer %(offer)s of plan %(plan)s"
+msgstr "Editar la oferta %(offer)s del plan %(plan)s"
 
 #, python-format
 msgid "Edit plan %(plan)s of %(degree)s"
@@ -2583,6 +2619,9 @@ msgstr ""
 msgid "It has not opened yet."
 msgstr "Todavía no ha abierto."
 
+msgid "It has offers of courses"
+msgstr "Tiene ofertas de cursos"
+
 msgid "It has professors"
 msgstr "Tiene docentes"
 
@@ -2666,6 +2705,9 @@ msgstr "¿Salir del formulario? Se perderán los cambios."
 
 msgid "Leave without saving"
 msgstr "Salir sin guardar"
+
+msgid "Lessons"
+msgstr "Lecciones"
 
 #, python-format
 msgid ""
@@ -3164,6 +3206,18 @@ msgstr "Ofrecer %(name)s en un grupo nuevo"
 msgid "Offer %(name)s in new sections"
 msgstr "Ofrecer %(name)s en grupos nuevos"
 
+#, python-format
+msgid "Offer %(offer)s of plan %(plan)s deleted."
+msgstr "Oferta %(offer)s del plan %(plan)s eliminada."
+
+#, python-format
+msgid "Offer %(offer)s of plan %(plan)s is in preparation again."
+msgstr "La oferta %(offer)s del plan %(plan)s está de nuevo en preparación."
+
+#, python-format
+msgid "Offer %(offer)s of plan %(plan)s published."
+msgstr "Oferta %(offer)s del plan %(plan)s publicada."
+
 msgid "On leave"
 msgstr "Con permiso"
 
@@ -3327,6 +3381,12 @@ msgstr ""
 msgid "Optional. The address of its website, which starts with https://"
 msgstr "Opcional. La dirección de su sitio web, que comienza con https://"
 
+msgid "Optional. The code of the campus in the institution, e.g. 11"
+msgstr "Opcional. El código del recinto en la institución, p. ej. 11"
+
+msgid "Optional. The first day of the lessons"
+msgstr "Opcional. El primer día de lecciones"
+
 msgid ""
 "Optional. The letters that start the codes of the courses that it "
 "teaches, e.g. MA, or EG, SR. A study plan knows the unit of a course by "
@@ -3344,6 +3404,13 @@ msgstr ""
 "Opcional. La persona que dirige o coordina la unidad, quien pasa a ser "
 "parte del personal administrativo. Escriba su nombre o correo, y "
 "escójala. Una persona sin cuenta debe iniciar sesión en VygOJ primero."
+
+msgid ""
+"Optional. The place where the unit is, which the sections that it offers "
+"take. Without it, the one of the nearest unit that contains it."
+msgstr ""
+"Opcional. El lugar donde está la unidad, que toman los grupos que ella "
+"oferta. Sin él, el de la unidad más cercana que la contiene."
 
 msgid ""
 "Optional. The units of the institution that offer the section, e.g. a "
@@ -3623,6 +3690,22 @@ msgstr "Proveedor %(provider)s guardado."
 
 msgid "Public link"
 msgstr "Enlace público"
+
+msgid "Publish"
+msgstr "Publicar"
+
+#, python-format
+msgid "Publish offer %(offer)s of plan %(plan)s"
+msgstr "Publicar la oferta %(offer)s del plan %(plan)s"
+
+#, python-format
+msgid "Publish offer %(offer)s of plan %(plan)s? Everybody will see it."
+msgstr ""
+"¿Publicar la oferta %(offer)s del plan %(plan)s? Todas las personas la "
+"verán."
+
+msgid "Published"
+msgstr "Publicada"
 
 msgid "Pull"
 msgstr "Actualizar"
@@ -4072,6 +4155,9 @@ msgstr "Grupos de %(name)s"
 msgid "Sections of %(unit)s"
 msgstr "Grupos de %(unit)s"
 
+msgid "See the courses of the offer"
+msgstr "Ver los cursos de la oferta"
+
 msgid "See the curriculum of the plan"
 msgstr "Ver la malla curricular del plan"
 
@@ -4368,6 +4454,9 @@ msgstr "Estudiantes con trabajo"
 msgid "Study plan"
 msgstr "Plan de estudios"
 
+msgid "Study plans and offers"
+msgstr "Planes de estudio y ofertas"
+
 msgid "Submissions"
 msgstr "Envíos"
 
@@ -4407,6 +4496,21 @@ msgstr "Cambiar a vista de estudiante"
 msgid "TSV example"
 msgstr "Ejemplo TSV"
 
+msgid "Take back to preparation"
+msgstr "Volver a preparación"
+
+#, python-format
+msgid "Take offer %(offer)s of plan %(plan)s back to its preparation"
+msgstr "Volver a preparación la oferta %(offer)s del plan %(plan)s"
+
+#, python-format
+msgid ""
+"Take offer %(offer)s of plan %(plan)s back to its preparation? Only who "
+"manages the unit and its professors will see it."
+msgstr ""
+"¿Volver a preparación la oferta %(offer)s del plan %(plan)s? Solo la "
+"verán quien administra la unidad y sus docentes."
+
 msgid "Task"
 msgstr "Actividad"
 
@@ -4432,6 +4536,9 @@ msgstr "Ciclo lectivo"
 #, python-format
 msgid "Term %(number)s"
 msgstr "%(number)s ciclo"
+
+msgid "Term of the plan"
+msgstr "Ciclo del plan"
 
 #, python-format
 msgid "Test case %(number)d"
@@ -5470,6 +5577,12 @@ msgstr "El plan ya tiene este curso en el énfasis: %(name)s"
 msgid "The plan already has this course."
 msgstr "El plan ya tiene este curso."
 
+msgid "The plan has another offer in this term."
+msgstr "El plan tiene otra oferta en este ciclo lectivo."
+
+msgid "The plan has no courses taught by the unit."
+msgstr "El plan no tiene cursos que imparta la unidad."
+
 msgid "The plan has no courses yet."
 msgstr "El plan aún no tiene cursos."
 
@@ -5479,6 +5592,13 @@ msgid ""
 msgstr ""
 "El plan aún no tiene cursos. Agregue los de su primer ciclo, o impórtelos"
 " todos de un archivo."
+
+msgid ""
+"The plan is in preparation. Write since when it is in force before "
+"offering its courses."
+msgstr ""
+"El plan está en preparación. Escriba desde cuándo está vigente antes de "
+"ofertar sus cursos."
 
 #, python-format
 msgid "The plan will have %(num)d course. Review it before importing it."
@@ -5938,6 +6058,14 @@ msgstr ""
 
 msgid "The unit has no professors. Add the ones who work with it."
 msgstr "La unidad no tiene docentes. Agregue a quienes trabajan en ella."
+
+msgid "The unit has no study plans in force. Add them in the tab of its degrees."
+msgstr ""
+"La unidad no tiene planes de estudio vigentes. Agréguelos en la pestaña "
+"de sus carreras."
+
+msgid "The unit has not published its offer of courses."
+msgstr "La unidad no ha publicado su oferta de cursos."
 
 msgid "The unit has not published its professors."
 msgstr "La unidad no ha publicado su cuerpo docente."
@@ -6749,6 +6877,9 @@ msgstr "Escriba el nombre de un claim, o nombres separados por puntos"
 
 msgid "Write a code of up to 2 digits, e.g. 11."
 msgstr "Escriba un código de hasta 2 dígitos, p. ej. 11."
+
+msgid "Write a date of the year of the offer."
+msgstr "Escriba una fecha del año de la oferta."
 
 msgid "Write a date."
 msgstr "Escriba una fecha."

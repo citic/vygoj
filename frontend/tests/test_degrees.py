@@ -196,6 +196,24 @@ def test_order_of_the_degrees(units):
 
 # Units --------------------------------------------------------------------------------------------
 
+def test_plans_with_offers_are_not_deleted(manager, units, log_events):
+    """ A plan with offers of courses stays, and so does its degree, and their buttons tell why """
+    support.add_degree(app, units['ECCI'], plans=[PLAN, { **PLAN, 'code': '02' }])
+    offer_id = support.add_offer(app, 1, is_published=False)
+    page = html.unescape(manager.get(f'/unit/{units["ECCI"]}').text)
+    buttons = [(url, 'disabled' in button) for url, button in re.findall(
+        r'action="?(/admin/(?:degrees|plans)/\d+/delete)\b.*?(<button.*?>)', page, re.DOTALL)]
+    assert sorted(buttons) == [('/admin/degrees/1/delete', True), ('/admin/plans/1/delete', True),
+        ('/admin/plans/2/delete', False)]
+    assert 'It has offers of courses' in page
+    for url in ('/admin/degrees/1/delete', '/admin/plans/1/delete'):
+        response = manager.post(url, follow_redirects=True)
+        assert 'A study plan with offers of courses is not deleted.' in response.text
+    assert degrees() == { '4207': ['01', '02'] } and log_events('degree', 'study_plan') == []
+    assert manager.post(f'/admin/offers/{offer_id}/delete').status_code == 302
+    assert manager.post('/admin/plans/1/delete').status_code == 302
+    assert degrees() == { '4207': ['02'] }
+
 def test_units_with_degrees_are_not_deleted(manager, units):
     """ A unit that offers degrees, or that contains one that does, is not deleted, and its button
     tells why """

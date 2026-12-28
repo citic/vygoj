@@ -1,10 +1,10 @@
 """ Helpers of the tests of the client in a browser: logging users in, waiting for a state of a
-page, answering its confirmations, the edges and colors of its elements, and the code of the Monaco
-editors of the pages """
+page, answering its confirmations, the forms that fit in its width, the edges and colors of its
+elements, and the code of the Monaco editors of the pages """
 import json
 import time
 
-from playwright.sync_api import Locator, Page
+from playwright.sync_api import Locator, Page, expect
 
 import support
 
@@ -40,6 +40,18 @@ def answer_confirmations(page: Page) -> list:
             dialog.accept()
     page.on('dialog', answer)
     return questions
+
+def check_forms_fit(page: Page, buttons: Locator, count: int):
+    """ Check that the form that each one of the buttons opens, and the page, fit in the width of
+    the window """
+    width = page.viewport_size['width']
+    expect(buttons).to_have_count(count)
+    for index in range(count):
+        buttons.nth(index).click()
+        box = page.locator('.floating_form').bounding_box()
+        assert box['x'] >= 0 and box['x'] + box['width'] <= width
+        assert page.evaluate('document.documentElement.scrollWidth') <= width
+        page.keyboard.press('Escape')
 
 def right_edge(element: Locator) -> int:
     """ Return where the element ends in the width of the page, in pixels """

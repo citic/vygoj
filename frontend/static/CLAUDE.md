@@ -211,12 +211,15 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   `SearchField` that finds its head among the registered users, and `LogoField` (`logo-field.js`), its
   logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address
   that the user writes, shown before the form is sent.
-- `js/admin/unit-page.js`: the public page of an academic unit, with its degrees, its professors,
-  and its form in tabs, by the fragment of the URL (`#degrees`, `#professors`, `#settings`). Its
-  scripts also run for visitors and for who changes nothing, whose page has no forms, buttons
-  (`.open_form`), CSRF token, nor private cells, so they must work without them. `Degrees`
+- `js/admin/unit-page.js`: the public page of an academic unit, with its degrees, its offers,
+  its professors, and its form in tabs, by the fragment of the URL (`#degrees`, `#offer`,
+  `#professors`, `#settings`). Its scripts also run for visitors and for who changes nothing, whose
+  page has no forms, buttons (`.open_form`), CSRF token, nor private cells, so they must work
+  without them. `Degrees`
   (`js/admin/degrees.js`) is the table of the degrees and their study plans
-  (`templates/degree_macros.html`), and `Professors` (`js/admin/professors.js`) the two tables of
+  (`templates/degree_macros.html`), and `Offers` (`js/admin/offers.js`) the one of these plans and
+  their offers of courses (`templates/offer_macros.html`), both an `EditableTree`
+  (`js/admin/editable-tree.js`), and `Professors` (`js/admin/professors.js`) the two tables of
   the professors (`templates/professor_macros.html`), which the server answers again after each
   change. `ProfessorSearch` (`js/admin/professor-search.js`) is the `HeadSearch` of a new professor,
   which also tells their base unit to the form, and `ProfessorFilter` (`js/admin/professor-filter.js`)
@@ -357,7 +360,7 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   study plan, and the students of a section). Icons of the interface are glyphs of the Material
   Symbols font (`<span class="material-symbols-outlined">person</span>`), which `base.html` loads in every page with one
   subset of the icons that the site uses: two subsets in a page would hide the icons of each other,
-  so pages do not load their own. Add new icons to its `icon_names`, in alphabetical order. The user
+  so pages do not load their own. Add new icons to its `icon_names`, in alphabetical order, or the page shows their names as text. The user
   link of the header shows the full name of the user (or their username), and their photo or the
   icon of their highest role (`data-role`), with its color.
 - `initial/`: default code of each language (`solution.c`, `Solution.java`...). The server reads
@@ -510,8 +513,8 @@ behavior of a page, doing what the user does.
   answers with `DOMParser` (which runs no scripts, and the CSP blocks inline ones) and moves its
   element into the page, `side-panel.js` the fragments of URLs of this site, such as
   `problem_info.html`, `deadline-editor.js` the cells of `deadline_cells.html`,
-  `student-concepts.js` the notes of `concept_suggestions.html`, `degrees.js` the table
-  of `degrees.html`, and `curriculum.js` the one of `curriculum.html`. Never build such HTML in the
+  `student-concepts.js` the notes of `concept_suggestions.html`, `editable-tree.js` the
+  tables of `degrees.html` and `offers.html`, and `curriculum.js` the one of `curriculum.html`. Never build such HTML in the
   client, and never parse other answers this way.
 - Never use `eval`, `new Function`, or string arguments to `setTimeout`/`setInterval`.
 - Do not store secrets or personal data in `localStorage`; it only holds UI preferences and drafts.

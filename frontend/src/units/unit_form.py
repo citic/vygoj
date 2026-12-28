@@ -1,6 +1,6 @@
 """ The form of an academic unit (units/unit_controller.py): its name, the prefixes of its courses,
-the unit that contains it, the user who heads it, its website, and its logo, a picture sent with the
-form or the address of an image in a server of MEDIA_HOSTS (units/unit_logo.py) """
+its campus, the unit that contains it, the user who heads it, its website, and its logo, a picture
+sent with the form or the address of an image in a server of MEDIA_HOSTS (units/unit_logo.py) """
 import re
 
 import flask
@@ -11,11 +11,11 @@ from flask_wtf.file import FileField
 from wtforms import validators
 
 from db import db
-from forms import check_website, clean_line, none_if_empty
+from forms import CampusCodeField, check_website, clean_line, none_if_empty
 from pictures import MAX_PICTURE_BYTES, MAX_PICTURE_SIDE, PictureError
-from units.academic_unit import (MAX_ACRONYM_LENGTH, MAX_LEVELS, MAX_LOGO_URL_LENGTH,
-    MAX_NAME_LENGTH, MAX_PREFIX_LENGTH, MAX_PREFIXES, MAX_UNITS, MAX_WEBSITE_LENGTH,
-    MIN_PREFIX_LENGTH, AcademicUnit, prefix_units, unit_tree)
+from units.academic_unit import (MAX_ACRONYM_LENGTH, MAX_CAMPUS_LENGTH, MAX_LEVELS,
+    MAX_LOGO_URL_LENGTH, MAX_NAME_LENGTH, MAX_PREFIX_LENGTH, MAX_PREFIXES, MAX_UNITS,
+    MAX_WEBSITE_LENGTH, MIN_PREFIX_LENGTH, AcademicUnit, prefix_units, unit_tree)
 from units.head_search import find_head
 from units.unit_access import UnitAccess
 from units.unit_logo import is_logo_url, make_logo
@@ -52,6 +52,11 @@ class UnitForm(flask_wtf.FlaskForm):
     acronym = wtforms.StringField(lazy_gettext('Acronym'), filters=[clean_line, none_if_empty],
         validators=[validators.Optional(), validators.Length(max=MAX_ACRONYM_LENGTH)])
     course_prefixes = PrefixesField(lazy_gettext('Course prefixes'))
+    # The example of the campus is a name, not translated
+    campus = wtforms.StringField(lazy_gettext('Campus'), filters=[clean_line],
+        validators=[validators.Length(max=MAX_CAMPUS_LENGTH)],
+        render_kw={'placeholder': 'Sede Rodrigo Facio'})
+    campus_code = CampusCodeField(lazy_gettext('Campus code'))
     # Where the unit is. Only in the form of a unit that exists and is not an institution
     parent_id = wtforms.SelectField(lazy_gettext('Inside'), coerce=int, choices=[])
     # The username or the email of a user, not a list: there may be thousands of them

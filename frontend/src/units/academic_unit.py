@@ -25,6 +25,9 @@ MAX_LOGO_URL_LENGTH = 255
 # Fewest and most letters of a prefix of the codes of its courses, and most prefixes of a unit
 MIN_PREFIX_LENGTH, MAX_PREFIX_LENGTH = 2, 4
 MAX_PREFIXES = 10
+# Longest name of a campus, and range of its codes, e.g. 11 for Sede Rodrigo Facio, 0 without code
+MAX_CAMPUS_LENGTH = 64
+MIN_CAMPUS_CODE, MAX_CAMPUS_CODE = 0, 99
 # Most levels of the units of an institution, counting the institution, which bound the walks from
 # a unit to its institution, and most units of an institution
 MAX_LEVELS = 8
@@ -57,6 +60,11 @@ class AcademicUnit(db.Model):
     # case. A prefix is only of one unit of the institution (prefix_units())
     course_prefixes = db.Column(db.ARRAY(db.String(MAX_PREFIX_LENGTH)), nullable=False,
         default=list)
+    # The campus (recinto) where it is and its code in the institution, part of the code of the
+    # sections, which take both from the unit that offers them (own_campus()). An empty name and 0
+    # for a unit in the campus of the one that contains it
+    campus = db.Column(db.String(MAX_CAMPUS_LENGTH), nullable=False, default='', server_default='')
+    campus_code = db.Column(db.Integer, nullable=False, default=0, server_default='0')
     # The user who directs or coordinates it, if any. The unit stays without head when its user is
     # deleted
     head_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='SET NULL'), index=True)
@@ -107,10 +115,17 @@ class AcademicUnit(db.Model):
         others with its name, e.g. 'Facultad de Ingeniería', or an empty text without them """
         return ' › '.join(unit.name for unit in self.path()[1:-1])
 
+    def own_campus(self) -> tuple:
+        """ Return the name and code of the campus of the unit, the ones of the nearest unit that
+        contains it if it has none, or an empty name and 0 without any """
+        return next(((unit.campus, unit.campus_code) for unit in reversed(self.path())
+            if unit.campus or unit.campus_code), ('', 0))
+
     def values(self) -> dict:
         """ Return the fields of the unit for the activity log, with its head by their username """
         return { 'name': self.name, 'acronym': self.acronym,
-            'course_prefixes': self.course_prefixes, 'parent_id': self.parent_id,
+            'course_prefixes': self.course_prefixes, 'campus': self.campus,
+            'campus_code': self.campus_code, 'parent_id': self.parent_id,
             'head': self.head and self.head.username, 'website': self.website,
             'logo_url': self.logo_url, 'logo_guid': self.logo_guid }
 

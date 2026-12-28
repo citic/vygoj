@@ -12,11 +12,12 @@
 {%- endmacro %}
 
 {#- The button that deletes a degree or a plan, a POST confirmed by confirm.js. It comes hidden too,
-    because without scripts it would delete without asking #}
-{%- macro delete_button(url, question, label) %}
+    because without scripts it would delete without asking. obstacle tells why it cannot be
+    deleted, and disables it #}
+{%- macro delete_button(url, question, label, obstacle=none) %}
                     <form class="delete_form" method="post" action="{{ url }}" data-confirm="{{ question }}">
                       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                      <button type="submit" class="small quiet danger material-symbols-outlined" title="{{ _('Delete') }}" aria-label="{{ label }}" hidden>delete</button>
+                      <button type="submit" class="small quiet danger material-symbols-outlined"{% if obstacle %} disabled{% endif %} title="{{ obstacle or _('Delete') }}" aria-label="{{ label }}" hidden>delete</button>
                     </form>
 {%- endmacro %}
 
@@ -30,7 +31,7 @@
                   <td class="actions">
 {{- form_button('add_circle', _('Add a study plan'), _('Add a study plan to %(degree)s', degree=name), 'plan_form', url_for('add_plan', degree_id=degree.id)) }}
 {{- form_button('edit', _('Edit'), _('Edit %(degree)s', degree=name), 'degree_form', url_for('edit_degree', degree_id=degree.id), degree.values()) }}
-{{- delete_button(url_for('delete_degree', degree_id=degree.id), ngettext('Delete %(degree)s and its study plan?', 'Delete %(degree)s and its %(num)d study plans?', plans, degree=name) if plans else _('Delete %(degree)s?', degree=name), _('Delete %(degree)s', degree=name)) }}
+{{- delete_button(url_for('delete_degree', degree_id=degree.id), ngettext('Delete %(degree)s and its study plan?', 'Delete %(degree)s and its %(num)d study plans?', plans, degree=name) if plans else _('Delete %(degree)s?', degree=name), _('Delete %(degree)s', degree=name), _('A study plan of it has offers of courses') if degree.plans|selectattr('id', 'in', tab.offered_plans)|list) }}
                   </td>
 {%- endif %}
                 </tr>
@@ -47,7 +48,7 @@
                   <td class="actions">
 {{- form_button('edit', _('Edit'), _('Edit plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name()), 'plan_form', url_for('edit_plan', plan_id=plan.id), plan.values()) }}
 {{- form_button('content_copy', _('Duplicate'), _('Duplicate plan %(plan)s of %(degree)s, with its courses', plan=plan.code, degree=degree.full_name()), 'plan_form', url_for('copy_plan', plan_id=plan.id), {'title': plan.title}) }}
-{{- delete_button(url_for('delete_plan', plan_id=plan.id), ngettext('Delete plan %(plan)s of %(degree)s and its course?', 'Delete plan %(plan)s of %(degree)s and its %(num)d courses?', courses, plan=plan.code, degree=degree.full_name()) if courses else _('Delete plan %(plan)s of %(degree)s?', plan=plan.code, degree=degree.full_name()), _('Delete plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name())) }}
+{{- delete_button(url_for('delete_plan', plan_id=plan.id), ngettext('Delete plan %(plan)s of %(degree)s and its course?', 'Delete plan %(plan)s of %(degree)s and its %(num)d courses?', courses, plan=plan.code, degree=degree.full_name()) if courses else _('Delete plan %(plan)s of %(degree)s?', plan=plan.code, degree=degree.full_name()), _('Delete plan %(plan)s of %(degree)s', plan=plan.code, degree=degree.full_name()), _('It has offers of courses') if plan.id in tab.offered_plans) }}
                   </td>
 {%- endif %}
                 </tr>
