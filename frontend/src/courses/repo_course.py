@@ -195,20 +195,20 @@ def link_concept_map(key: str, catalog: dict, courses: dict):
     for code, params in course.concept_map.warnings:
         course.add_warning(code, params)
 
-def parse_course(contents: dict, folder: str) -> vyg.Course:
-    """ Return the course of an entry of the catalog of a repo, with the files in the folder. The
-    fields that the entries of the course and its sections set for their problems and pages are
-    checked first, and the invalid ones are removed from the entries, with a warning for the
-    professor in the materials inside them, and so are the locales of the course (read_locales())
-    and its concept map (courses/concept_map.py), whose texts are in those locales. The map is read,
-    but not linked yet with the ones of other courses (link_concept_map()). Raise an exception if
-    the contents are not a valid tree of materials """
+def parse_course(key: str, contents: dict, folder: str) -> vyg.Course:
+    """ Return the course of an entry of the catalog of a repo, by its key, with the files in the
+    folder. The fields that the entries of the course and its sections set for their problems and
+    pages are checked first, and the invalid ones are removed from the entries, with a warning for
+    the professor in the materials inside them, and so are the locales of the course
+    (read_locales()) and its concept map (courses/concept_map.py), whose texts are in those
+    locales. The map is read, but not linked yet with the ones of other courses
+    (link_concept_map()). Raise an exception if the contents are not a valid tree of materials """
     warnings = check_course_defaults(contents)
     course = vyg.Course(contents, folder)
     add_warnings(course, warnings)
     course.locales = read_locales(contents.get('locales'), course)
     course.concept_map = load_concept_map(contents.get('concept_map'), course.locales)
-    course.concept_map.course = CourseName(course.name, course.title)
+    course.concept_map.course = CourseName(course.name, course.title, str(key))
     return course
 
 def parse_courses(catalog: dict, folder: str, linked: str = None) -> tuple:
@@ -222,7 +222,7 @@ def parse_courses(catalog: dict, folder: str, linked: str = None) -> tuple:
     courses, names, invalid = {}, set(), 0
     for key, contents in catalog.items():
         try:
-            course = parse_course(contents, folder)
+            course = parse_course(key, contents, folder)
         # Repos are written by professors, so any error of their contents skips the course, never
         # the others nor the job
         except Exception: # pylint: disable=broad-exception-caught

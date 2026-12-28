@@ -168,9 +168,18 @@ class Relation(typing.NamedTuple):
     target: str
 
 class CourseName(typing.NamedTuple):
-    """ The course of a map, for the maps of the courses that require it: its name and title """
+    """ The course of a map, for the maps of the courses that require it, and for the problems that
+    list the courses that they suit: its name, its title, and its key in the catalog, e.g.
+    progra1 """
     name: str
     title: str
+    key: str = ''
+
+    def is_in(self, courses: list) -> bool:
+        """ True if the list of texts written by hand has the course, by its key or its name,
+        without regard to case """
+        names = { name.casefold() for name in (self.key, self.name) if name }
+        return any(course.strip().casefold() in names for course in courses)
 
 class ConceptMap: # pylint: disable=too-many-instance-attributes
     """ The concept map of a course, read from the concept_map of its entry in the catalog

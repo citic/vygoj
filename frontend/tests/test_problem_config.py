@@ -1,12 +1,21 @@
 """ The configuration file of a problem folder (problems/problem_config.py): the fields that it
-skips and the warnings that the professor gets, the fields that VygOJ does not have, and the
-information of the problem. See "Problem configuration" in design/readme.adoc """
+skips and the warnings that the professor gets, the fields that VygOJ does not have, the
+information of the problem, and the evaluations where it was given and the courses that it suits
+(#211). See "Problem configuration" in design/readme.adoc """
+import html
 import json
 import math
 
+import pytest
+
+import conftest
+import support
 import vyg
+from test_problems import fetch
 from problems.problem_config import (IGNORED_FIELDS, MAX_INFO_ITEMS, MAX_INFO_TEXT_LENGTH,
     ProblemConfig)
+
+app = conftest.app
 
 def test_skips_invalid_values():
     """ Values of the wrong type are skipped with a warning, and the others are used """
@@ -111,3 +120,64 @@ def test_unknown_fields_in_the_problem_page(client, professor, course_repo):
     assert 'ignored the fields maxDuration, which VygOJ' in warnings
     assert 'ignored the fields descr of its test cases' in warnings
     assert 'notes' not in warnings
+
+# Evaluations where a problem was given, and courses that it suits (#211) --------------------------
+
+GIVEN = 'This problem was already given in'
+OTHER_COURSES = 'This problem is recommended for other courses'
+
+def use(course_repo, **fields):
+    """ Set the fields of the configuration file of the problem sum of the sample course """
+    course_repo.commit({ 'intro/sum/vygoj.json': json.dumps(fields) })
+
+def test_usage():
+    """ The evaluations and courses of a problem are lists of texts, as its authors, which stay out
+    of its fields, which the students get. A wrong value is skipped with a warning """
+    config = ProblemConfig(None)
+    usage = { 'courses': ['progra2', 'CI0117'], 'exposed': ['Progra1-26b-Exam01'] }
+    assert config.interpret({ 'title': 'Sum', **usage }) == { 'title': 'Sum' }
+    assert config.usage == usage and not config.warnings
+    config = ProblemConfig(None)
+    assert not config.interpret({ 'courses': 'progra2', 'exposed': ['Exam'] * 33 })
+    assert not config.usage
+    assert [(code, params['field'], params['kind']) for code, params in config.warnings] == [
+        ('invalid_field', 'courses', 'names'), ('invalid_field', 'exposed', 'names')]
+
+def test_warns_about_the_evaluations_of_a_problem(client, professor, course_repo):
+    """ The page of a problem tells its professor the evaluations where it was given, escaped, and
+    a problem without them has no warning """
+    use(course_repo, exposed=['Progra1-26b-Exam01', '<b>Exam02</b>'])
+    client.login(professor)
+    page = client.get('/problem/CI0112/sum').text
+    assert f'{GIVEN} Progra1-26b-Exam01, <b>Exam02</b>, so students' in html.unescape(page)
+    assert '<b>Exam02' not in page and OTHER_COURSES not in page
+    use(course_repo, exposed=[])
+    assert 'config_warnings' not in client.get('/problem/CI0112/sum').text
+
+@pytest.mark.parametrize('courses, warned', [
+    (['algorithms', '<i>CI0116</i>'], True), (['progra1'], False), (['CI0116', ' ci0112 '], False),
+    (['PROGRA1'], False), (['progra'], True), ([], False)])
+def test_warns_about_a_course_that_the_problem_does_not_list(client, professor, course_repo,
+        courses, warned):
+    """ The page of a problem that lists the courses that it suits tells the professor of another
+    one, which is in the list by its key in the catalog or its name, in any case. An empty list
+    suits every course """
+    use(course_repo, courses=courses)
+    client.login(professor)
+    page = client.get('/problem/CI0112/sum').text
+    assert (OTHER_COURSES in page) == warned == ('config_warnings' in page)
+    assert '<i>CI0116' not in page
+    if warned:
+        assert 'add progra1 to the field courses of vygoj.json' in page
+
+def test_only_the_professor_sees_the_usage_of_a_problem(client, student, admin, course_repo):
+    """ Neither the students nor the administrators get the evaluations and courses of a problem,
+    in its page, its information, nor its data """
+    use(course_repo, exposed=['Exam01'], courses=['algorithms'])
+    support.enroll(app, student, support.add_section(app, year=2026, term='II', number=2))
+    for user in (student, admin):
+        client.login(user)
+        texts = [client.get('/problem/CI0112/sum').text,
+            client.get('/problem/CI0112/sum/info').text, json.dumps(fetch(client))]
+        assert 'Sum of two numbers' in texts[0]
+        assert not any(word in text for text in texts for word in ('Exam01', 'algorithms'))

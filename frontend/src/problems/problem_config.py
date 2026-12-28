@@ -3,9 +3,10 @@
 PROBLEM_FIELDS are checked, and a wrong value is skipped with a warning, without the other fields.
 Fields that set what the problem is in its course (FIXED_FIELDS) are skipped with a warning, and so
 are the ones that VygOJ does not have, e.g. a typo. The ones of IGNORED_FIELDS are ignored without
-it: they are data of other tools, e.g. notes or copies. The information of the problem (authors,
-concepts, creation_date, recommended_time, average_time, and the difficulty and description of its
-test cases) is checked as the fields of the judge, for its information panel.
+it: they are data of other tools, e.g. notes or copies. The ones of USAGE_FIELDS, the courses that
+the problem suits and the evaluations where it was given, only warn its professor. The information
+of the problem (authors, concepts, creation_date, recommended_time, average_time, and the difficulty
+and description of its test cases) is checked as the fields of the judge, for its information panel.
 
 tests may be a list of complete test cases, or an object that sets fields of the test cases of the
 files of the tests folder: 'default' for all of them, and the numbers of test cases as integer
@@ -234,7 +235,15 @@ PROBLEM_FIELDS = {
     'average_time': ('duration', _duration),
     # A problem that is not finished, which students do not see
     'status': ('status', _choice(vyg.DRAFT)),
+    # Where the problem may be used, and where it was (USAGE_FIELDS)
+    'courses': ('names', _names),
+    'exposed': ('names', _names),
 }
+
+# Fields for the warnings of the professor who uses the problem (ProblemLoader.check_usage()): the
+# courses that it suits, by their keys in the catalog or their names, and the evaluations where it
+# was given to students. They are not fields of vyg.Problem, so they never reach the students
+USAGE_FIELDS = ('courses', 'exposed')
 
 # Fields of the dates of the materials of a course, which only their entries in the catalog set, as
 # PROBLEM_FIELDS: several courses may have a problem, each one in its own week
@@ -303,8 +312,7 @@ FIXED_FIELDS = ('type', 'folder', 'name', 'contents', *DATE_FIELDS)
 # Fields of the configuration file of a problem that the judge ignores without a warning: the
 # metadata for its authors and for other tools, and the fields that the judge will use, whose issues
 # are in tools/schemas/problem.schema.json. Move a field to PROBLEM_FIELDS when the judge uses it
-IGNORED_FIELDS = ('hackerrank_id', 'copies', 'notes', 'future', 'todo',
-    'initial', 'courses', 'exposed')
+IGNORED_FIELDS = ('hackerrank_id', 'copies', 'notes', 'future', 'todo', 'initial')
 
 # Key of tests with the fields of all the test cases of the files of the tests folder
 DEFAULT_TEST = 'default'
@@ -438,14 +446,16 @@ class ProblemConfig(ConfigFile):
         # Languages to which the file restricts the problem, which the problem loader combines with
         # the ones of the course, or empty if it does not restrict them
         self.languages = []
+        # Valid fields of USAGE_FIELDS of the file, by their names
+        self.usage = {}
         # Names of the fields of test cases that VygOJ does not have, each one once, in the order of
         # the file: the keys of a dictionary, as a set does not keep the order
         self.unknown_test_fields = {}
 
     def interpret(self, data: dict) -> dict:
         """ Return the valid fields of the problem in the object of the file, to merge them into
-        the problem. The settings of the test cases of files go to test_settings, and the languages
-        to languages """
+        the problem. The settings of the test cases of files go to test_settings, the languages to
+        languages, and the fields of USAGE_FIELDS to usage """
         fields = {}
         unknown = []
         for field, value in data.items():
@@ -455,10 +465,14 @@ class ProblemConfig(ConfigFile):
                 self.interpret_tests(value, fields)
             elif field in PROBLEM_FIELDS:
                 checked = self.check(PROBLEM_FIELDS[field], value, field=field)
+                if checked is None:
+                    continue
                 # The problem loader combines the languages with the ones of the course
-                if field == 'languages' and checked is not None:
+                if field == 'languages':
                     self.languages = self.known_languages(checked)
-                elif checked is not None:
+                elif field in USAGE_FIELDS:
+                    self.usage[field] = checked
+                else:
                     fields[field] = checked
             elif field not in IGNORED_FIELDS:
                 unknown.append(field)

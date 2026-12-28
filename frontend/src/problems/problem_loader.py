@@ -22,7 +22,7 @@ from content.material_warnings import add_catalog_warnings
 from content.media_urls import MediaUrls
 from courses.concept_map import entry_concepts, join_concepts, unique_concepts
 from problems.problem_config import (DEFAULT_TEST, PROBLEM_FIELDS, SOLUTION_TEST_FIELDS,
-    ProblemConfig, is_valid)
+    ProblemConfig, is_valid, join_names)
 from repos.git_tree import GitTree, join_path
 from repos.student_repo import NAME_PATTERN
 from sanitize import sanitize_html
@@ -137,6 +137,7 @@ class ProblemLoader:
         if path is not None:
             folder = MaterialFolder(problem, course_tree(problem.get_course()), path)
             config = ProblemLoader.load_config(problem, folder)
+            ProblemLoader.check_usage(problem, config)
             ProblemLoader.load_problem_statement(problem, folder)
             ProblemLoader.load_initial_code(problem, folder)
             ProblemLoader.load_test_cases(problem, folder, config)
@@ -197,6 +198,23 @@ class ProblemLoader:
             logger.exception('problem %s: could not merge %s', problem.name, config.filename)
             config.warn('invalid_file', error=type(error).__name__)
         return config
+
+    @staticmethod
+    def check_usage(problem: vyg.Problem, config: ProblemConfig):
+        """ Warn the professor who uses the problem in the course about the evaluations where it was
+        given, whose students may have its statement and solutions, and about a course that is not
+        among the ones that the problem suits. A problem that does not list them, or lists none,
+        suits every course. The warnings change nothing else: the professor decides """
+        exposed = config.usage.get('exposed')
+        if exposed:
+            problem.add_warning('exposed', {'evaluations': join_names(exposed)})
+        courses = config.usage.get('courses')
+        concept_map = problem.get_course().concept_map
+        # The reader of the catalog tells the key of the course (parse_course())
+        if courses and concept_map and not concept_map.course.is_in(courses):
+            course = concept_map.course
+            problem.add_warning('unlisted_course', {'courses': join_names(courses),
+                'course': course.key or course.name, 'file': config.filename})
 
     @staticmethod
     def load_problem_statement(problem: vyg.Problem, folder: MaterialFolder):

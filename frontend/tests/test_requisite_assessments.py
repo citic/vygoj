@@ -103,7 +103,7 @@ def test_courses_that_assess_a_concept():
         'c3': course('C3', { 'reassess': ['shared', 'a'] }, 'c2'),
         'c4': course('C4', { 'reassess': ['a'], 'concepts': { 'own': None } }, 'c3'),
     }).items() }
-    assert { code: [name for name, _ in courses]
+    assert { code: [course.name for course in courses]
         for code, courses in maps['C4'].assessed_in.items() } == { 'a': ['C1', 'C3', 'C2'],
             'b': ['C1'], 'shared': ['C2'] }
     assert maps['C4'].assessed_in['b'][0].title == 'Course C1'

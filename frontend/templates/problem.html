@@ -52,8 +52,9 @@
           </ul>
 {%- endif %}
 {%- if it.warnings %}
-          {#- Only the professor of the course sees what the judge skipped of the problem folder #}
-          <aside class="config_warnings" aria-label="{{ _('Problems of the configuration of this problem') }}">
+          {#- Only the professor of the course sees what the judge skipped of the problem folder, and
+              whether the problem was given in evaluations or is for other courses #}
+          <aside class="config_warnings" aria-label="{{ _('Warnings about this problem') }}">
             <ul class="message_log">
 {%-   for text in it.warnings %}
               <li data-category="warning"><span class="icon" role="img" aria-label="{{ _('Warning') }}" title="{{ _('Warning') }}">warning</span><p>{{ text }}</p></li>

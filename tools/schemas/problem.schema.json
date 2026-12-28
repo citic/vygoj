@@ -184,12 +184,12 @@
       }
     },
     "courses": {
-      "description": "Pending (citic/vygoj#211): courses that have used the problem before, by name: the problem page will warn the professors of a course that is not in the list.",
-      "$ref": "#/$defs/texts"
+      "description": "Courses that the problem suits, by their keys in the configuration file of the root of the repository or their names, e.g. progra2 or CI0113, in any case. The problem page warns the professor of a course that is not in the list. Without it, or empty, the problem suits every course.",
+      "$ref": "#/$defs/names"
     },
     "exposed": {
-      "description": "Pending (citic/vygoj#211): assignments and exams where the problem was given to students, so its statement and solutions may have spread and be found on the web, e.g. 'Progra1-26b-Exam01'. The problem page will warn its professors.",
-      "$ref": "#/$defs/texts"
+      "description": "Assignments and exams where the problem was given to students, so its statement and solutions may have spread and be found on the web, e.g. 'Progra1-26b-Exam01'. The problem page warns its professor, who should not use it again in an evaluation.",
+      "$ref": "#/$defs/names"
     },
     "status": {
       "description": "'draft' for a problem that is not finished: students do not see it nor run it, and it does not count in the grade of the exercises. Remove it when the problem is ready.",

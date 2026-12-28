@@ -584,7 +584,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     one of its file). The problem page shows the warnings (`Material.get_warnings()`, also the
     ones of its course and sections, `add_catalog_warnings()`) only to the professor who owns the
     repo, also about the fields that VygOJ does not have, but for the metadata and the pending
-    ones (`IGNORED_FIELDS`). A change of its fields changes `tools/schemas/problem.schema.json` too
+    ones (`IGNORED_FIELDS`). `exposed` and `courses` (`USAGE_FIELDS`), the evaluations where the
+    problem was given and the courses that it suits, only warn that professor
+    (`ProblemLoader.check_usage()`, #211): keep them out of `vyg.Problem`, which reaches the
+    students. A change of its fields changes `tools/schemas/problem.schema.json` too
     (`tests/test_schemas.py`).
   - `problem_info.py`: `ProblemInfoController`, the information of a problem for the side panel
     (`GET /problem/<course>/<problem>/info`, an HTML fragment of `templates/problem_info.html`

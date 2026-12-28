@@ -3558,9 +3558,6 @@ msgstr "Problemas y páginas del curso que cubren cada concepto"
 msgid "Problems and pages with a grade"
 msgstr "Problemas y páginas con calificación"
 
-msgid "Problems of the configuration of this problem"
-msgstr "Problemas de la configuración de este problema"
-
 msgid "Problems of the file of this page"
 msgstr "Problemas del archivo de esta página"
 
@@ -6191,6 +6188,16 @@ msgstr ""
 "lo pueden ejecutar, hasta que se elimine su status de su configuración."
 
 #, python-format
+msgid ""
+"This problem is recommended for other courses (%(courses)s), so it may "
+"not suit this one: review what it requires of the students. If it suits "
+"them, add %(course)s to the field courses of %(file)s"
+msgstr ""
+"Este problema se recomienda para otros cursos (%(courses)s), así que "
+"podría no ser apto para este: revise lo que exige a los estudiantes. Si "
+"es apto, agregue %(course)s al campo courses de %(file)s"
+
+#, python-format
 msgid "This problem takes at most %(count)s test cases of yours"
 msgstr "Este problema admite a lo sumo %(count)s casos de prueba tuyos"
 
@@ -6199,6 +6206,16 @@ msgid "This problem takes at most %(count)s test cases of yours: delete some"
 msgstr ""
 "Este problema admite a lo sumo %(count)s casos de prueba tuyos: elimina "
 "algunos"
+
+#, python-format
+msgid ""
+"This problem was already given in %(evaluations)s, so students may have "
+"its statement and solutions. It may be an exercise, but avoid it in an "
+"exam or another evaluation"
+msgstr ""
+"Este problema ya se usó en %(evaluations)s, así que los estudiantes "
+"podrían tener su enunciado y sus soluciones. Puede servir como ejercicio,"
+" pero evite usarlo en un examen u otra evaluación"
 
 msgid "This question is not in the page."
 msgstr "Esta pregunta no está en la página."
@@ -6508,6 +6525,9 @@ msgstr "Advertencia"
 
 msgid "Warnings"
 msgstr "Advertencias"
+
+msgid "Warnings about this problem"
+msgstr "Advertencias sobre este problema"
 
 msgid "Website"
 msgstr "Sitio web"
@@ -8896,4 +8916,7 @@ msgstr ""
 
 #~ msgid "Time"
 #~ msgstr "Hora"
+
+#~ msgid "Problems of the configuration of this problem"
+#~ msgstr "Problemas de la configuración de este problema"
 

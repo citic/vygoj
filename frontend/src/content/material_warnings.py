@@ -5,18 +5,20 @@ from flask_babel import lazy_gettext
 import vyg
 
 # Text of each warning about the files of a problem (problem_loader.py, its configuration file,
-# problem_config.py, and the fields that the entries of its course and sections in the
-# configuration file of the course set for it, check_defaults() of problem_config.py) or of a page
-# (page_loader.py, and its questions, question_reader.py), shown to the professor of the course,
-# of the changes of a page that affect the answers of the sections that show another version of
-# it (page_changes.py), and of the concept map of the course and the concepts that a problem or
-# page cites (courses/concept_map.py). Their parameters are the name of the file, the field, the
-# number of the test case, of the bank of questions, or of the item of a list (from 1), the id of
-# the question, its item (question.item), the kind of value expected, the error found, a limit
-# (size, seconds), the numbers of the sections, the name of the course or section that set a field
-# for its problems (material), the code of a concept and the topic, concept, or map where it is
-# (place), the key of a course, the reason why a file was not included (INCLUDE_TEXTS), or the
-# addresses of images, videos, or audio, and the media servers of MEDIA_HOSTS (urls, hosts)
+# problem_config.py, also where it was given and the courses that it suits, and the fields that the
+# entries of its course and sections in the configuration file of the course set for it,
+# check_defaults() of problem_config.py) or of a page (page_loader.py, and its questions,
+# question_reader.py), shown to the professor of the course, of the changes of a page that affect
+# the answers of the sections that show another version of it (page_changes.py), and of the concept
+# map of the course and the concepts that a problem or page cites (courses/concept_map.py). Their
+# parameters are the name of the file, the field, the number of the test case, of the bank of
+# questions, or of the item of a list (from 1), the id of the question, its item (question.item),
+# the kind of value expected, the error found, a limit (size, seconds), the numbers of the sections,
+# the name of the course or section that set a field for its problems (material), the evaluations
+# where a problem was given, the courses that it suits and the one that uses it (courses, course),
+# the code of a concept and the topic, concept, or map where it is (place), the key of a course, the
+# reason why a file was not included (INCLUDE_TEXTS), or the addresses of images, videos, or audio,
+# and the media servers of MEDIA_HOSTS (urls, hosts)
 WARNING_TEXTS = {
     'anonymous_without_survey': lazy_gettext('The bank of questions %(bank)s: ignored '
         'the option anonymous, which only surveys take, e.g. [questions%%survey%%anonymous]'),
@@ -38,6 +40,9 @@ WARNING_TEXTS = {
         'levels deep, so it ignored the deeper ones'),
     'empty_bank': lazy_gettext('The bank of questions %(bank)s has no valid questions, so it was '
         'left out: start each question with a block with an id, e.g. [[cursor_count]]'),
+    'exposed': lazy_gettext('This problem was already given in %(evaluations)s, so students may '
+        'have its statement and solutions. It may be an exercise, but avoid it in an exam or '
+        'another evaluation'),
     'external_media': lazy_gettext('Not shown: %(urls)s. Images, videos, audio, and subtitles must '
         'be files of the course repository, because this site allows no media servers: its '
         'administrator may allow them in the MEDIA_HOSTS setting'),
@@ -285,6 +290,9 @@ WARNING_TEXTS = {
     'unknown_text_locale': lazy_gettext('The concept map: ignored the texts in %(language)s, the '
         'first one in %(place)s: the languages of the texts must be locales of the course '
         '(%(locales)s)'),
+    'unlisted_course': lazy_gettext('This problem is recommended for other courses '
+        '(%(courses)s), so it may not suit this one: review what it requires of the students. If '
+        'it suits them, add %(course)s to the field courses of %(file)s'),
     'unmarked_options': lazy_gettext('The question %(question)s was left out: every option of '
         'its list must start with ( ) or (x), and every item of a checklist with [ ] or [x]'),
     'unnamed_items': lazy_gettext('The question %(question)s was left out: it has several '
