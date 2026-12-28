@@ -13,7 +13,7 @@ from flask_babel import get_locale, gettext
 from backend_samples import SAMPLE_INTERVAL, BackendSample
 from courses.section_calendar import time_zone
 from db import db
-from load_history import DEFAULT_PERIOD, PERIODS, LoadHistory
+from load_history import past_loads, today_loads
 from runs import Run
 from users import User, require_admin
 
@@ -23,7 +23,8 @@ MIN_REFRESH, MAX_REFRESH = 1, 3600
 MAX_RUNS_SHOWN = 100
 
 class MonitorController:
-    """ The page of the monitor, and the part of it that changes, which the page asks for """
+    """ The page of the monitor, and the parts of it that the page asks for: the ones that change,
+    and the days before today """
 
     @staticmethod
     def show():
@@ -32,7 +33,6 @@ class MonitorController:
         return flask.render_template('monitor.html', it={
             'title': gettext('Monitor'),
             'user': flask.session.get('user'),
-            'periods': PERIODS,
             'refresh_rate': SAMPLE_INTERVAL,
             'min_refresh': MIN_REFRESH,
             'max_refresh': MAX_REFRESH,
@@ -41,12 +41,25 @@ class MonitorController:
 
     @staticmethod
     def show_state():
-        """ Return the HTML of the part that changes, with a sample that is less than max_age
+        """ Return the HTML of the parts that change, with a sample that is less than max_age
         seconds old, a parameter of the URL """
         require_admin()
         max_age = flask.request.args.get('max_age', SAMPLE_INTERVAL, type=int)
         BackendSample.take(min(max(max_age, MIN_REFRESH), SAMPLE_INTERVAL), wait=True)
         return flask.render_template('monitor_state.html', it=monitor_state())
+
+    @staticmethod
+    def show_days():
+        """ Return the HTML of the load of a backend in the days before today, given by its address
+        in the URL, or 404 if it is not one of BACKENDS """
+        require_admin()
+        uris = BackendSample.uris()
+        uri = flask.request.args.get('backend')
+        if uri not in uris:
+            flask.abort(404)
+        # The number of the backend in the ids of the elements of the page
+        return flask.render_template('monitor_days.html', it={
+            'number': uris.index(uri) + 1, 'days': past_loads(uri) })
 
 def clock_text(moment: datetime.datetime) -> str:
     """ Return the time of the moment with its seconds, in the time zone of the sections, e.g.
@@ -55,18 +68,13 @@ def clock_text(moment: datetime.datetime) -> str:
     return format_time(local, 'medium', tzinfo=local.tzinfo, locale=get_locale())
 
 def monitor_state() -> dict:
-    """ Return what the page shows: the last sample, the charts of the period of the URL, and the
-    runs in progress """
-    name = flask.request.args.get('period', DEFAULT_PERIOD)
-    if name not in PERIODS:
-        name = DEFAULT_PERIOD
+    """ Return what the page shows: the last sample, the load of today, and the runs in progress """
     samples = BackendSample.current()
     now = datetime.datetime.now(datetime.timezone.utc)
     return {
-        'period': name,
         'taken': clock_text(samples[0].taken) if samples else None,
         'samples': samples,
-        'history': LoadHistory(PERIODS[name]),
+        'loads': today_loads(),
         'runs': runs_in_progress(now),
         'run_count': db.session.scalar(db.select(db.func.count()).select_from(Run)
             .filter(Run.in_progress(now))),

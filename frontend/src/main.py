@@ -777,8 +777,13 @@ def get_monitor():
 
 @app.route('/admin/monitor/state')
 def get_monitor_state():
-    """ The page of the monitor refreshes itself: its part that changes, with a new sample """
+    """ The page of the monitor refreshes itself: its parts that change, with a new sample """
     return MonitorController.show_state()
+
+@app.route('/admin/monitor/days')
+def get_monitor_days():
+    """ Administrator asked for the load of a backend in the days before today """
+    return MonitorController.show_days()
 
 # Misc --------------------------------------------------------------------------------------------
 

@@ -1,0 +1,15 @@
+{#- The load of a backend in the days before today (backend_monitor.py), which monitor.js asks for
+    when the administrator wants them, and puts in the place of the empty ones of the page #}
+{%- import 'monitor_macros.html' as monitor with context %}
+          <div id="past_days_{{ it.number }}" data-fresh>
+{%- if it.days %}
+{{- monitor.day_charts(it.days) }}
+{%- else %}
+            <p class="no_days">{{ _('There are no samples of the days before today.') }}</p>
+{%- endif %}
+          </div>
+          <table>
+            <tbody id="past_numbers_{{ it.number }}" data-fresh>
+{{- monitor.day_numbers(it.days) }}
+            </tbody>
+          </table>

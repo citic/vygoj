@@ -689,8 +689,8 @@
   }
 }
 
-/* Monitor of the backends (monitor.html): its controls in a row, the table of the last sample, a chart
-   of the load per backend, and the runs in progress */
+/* Monitor of the backends (monitor.html): its controls in a row, the table of the last sample, the charts
+   of the load of each backend, one per day, and the runs in progress */
 .monitor {
   & .monitor_controls {
     display: flex;
@@ -701,13 +701,6 @@
 
   & #refresh_rate {
     width: 5rem;
-  }
-
-  & .monitor_controls select {
-    padding: 7px;
-    border: 1px solid var(--card-border);
-    border-radius: 0.375rem;
-    font: inherit;
   }
 
   & .monitor_controls .symbol {
@@ -735,11 +728,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* The addresses keep their letters in the header of the table */
-  & th code {
-    text-transform: none;
-  }
-
   & .run_count {
     color: var(--muted-text);
     font-weight: normal;
@@ -764,5 +752,141 @@
     width: fit-content;
     color: var(--label-color);
     cursor: pointer;
+  }
+
+  /* Separate today from the previous days */
+  & .chart_table tbody + tbody > tr:first-child > * {
+    border-top: 1px solid var(--toolbar-border);
+  }
+
+  & .scale {
+    position: absolute;
+  }
+
+  /* The charts of the load of a day have a pixel per minute, in 8 pieces of 3 hours. A row has the 24
+     hours if they fit besides the date, or else 12, 6, or 3 of them, so nothing scrolls sideways */
+  & .load_days {
+    --date-width: 5.25rem;
+    --hours-height: 1rem;
+
+    container: days / inline-size;
+  }
+
+  & .backend_days {
+    margin-bottom: 1.5rem;
+  }
+
+  & .backend_days > h4 {
+    margin: 0 0 0.25rem;
+    overflow-wrap: anywhere;
+  }
+
+  & .past_button {
+    margin: 0.25rem 0 0.75rem;
+  }
+
+  & .day {
+    margin-bottom: 0.75rem;
+  }
+
+  & .day > time {
+    color: var(--muted-text);
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  & .day_chart {
+    display: flex;
+    flex-wrap: wrap;
+    width: 180px;
+  }
+
+  & .piece > svg {
+    display: block;
+    margin-bottom: 2px;
+
+    /* Faint lines every hour, below the columns */
+    background: repeating-linear-gradient(to right, rgb(255 255 255 / 18%) 0 1px, transparent 1px 60px) var(--load-bg);
+    cursor: crosshair;
+  }
+
+  /* The hours of a row, which start at their lines */
+  & .hours {
+    display: flex;
+    height: var(--hours-height);
+    color: var(--muted-text);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    line-height: var(--hours-height);
+  }
+
+  & .hours > span {
+    width: 60px;
+  }
+
+  /* The date at the left of the first row of its day */
+  @container days (width >= calc(180px + 5.25rem)) {
+    & .day {
+      display: flex;
+    }
+
+    & .day > time {
+      flex: none;
+      box-sizing: border-box;
+      width: var(--date-width);
+      margin-top: var(--hours-height);
+      padding-inline-end: 0.5rem;
+      line-height: 34px;
+      text-align: end;
+    }
+  }
+
+  @container days (width >= calc(360px + 5.25rem)) {
+    & .day_chart {
+      width: 360px;
+    }
+  }
+
+  @container days (width >= calc(720px + 5.25rem)) {
+    & .day_chart {
+      width: 720px;
+    }
+  }
+
+  /* The hours of all the days line up, so only the first one shows them */
+  @container days (width >= calc(1440px + 5.25rem)) {
+    & .day_chart {
+      width: 1440px;
+    }
+
+    & .day {
+      margin-bottom: 0;
+    }
+
+    & .day + .day > time {
+      margin-top: 0;
+    }
+
+    & .day + .day .hours {
+      display: none;
+    }
+  }
+
+  & .day_chart .missed {
+    fill: var(--warning);
+  }
+
+  & .minute_tip {
+    position: fixed;
+    z-index: 10;
+    margin: 0;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--card-border);
+    border-radius: 0.375rem;
+    background: Canvas;
+    font-size: 0.85rem;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+    white-space: nowrap;
   }
 }

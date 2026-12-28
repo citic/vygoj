@@ -374,6 +374,12 @@ msgstr[1] ""
 "ver el curso."
 
 #, python-format
+msgid "%(num)d minute without answer"
+msgid_plural "%(num)d minutes without answer"
+msgstr[0] "%(num)d minuto sin respuesta"
+msgstr[1] "%(num)d minutos sin respuesta"
+
+#, python-format
 msgid "%(num)d pending invitation will be lost."
 msgid_plural "%(num)d pending invitations will be lost."
 msgstr[0] "Se perderá %(num)d invitación pendiente."
@@ -384,12 +390,6 @@ msgid "%(num)d report"
 msgid_plural "%(num)d reports"
 msgstr[0] "%(num)d reporte"
 msgstr[1] "%(num)d reportes"
-
-#, python-format
-msgid "%(num)d sample without answer"
-msgid_plural "%(num)d samples without answer"
-msgstr[0] "%(num)d muestra sin respuesta"
-msgstr[1] "%(num)d muestras sin respuesta"
 
 #, python-format
 msgid "%(num)d section"
@@ -1149,6 +1149,9 @@ msgstr "Cursos disponibles"
 msgid "Average"
 msgstr "Promedio"
 
+msgid "Average load"
+msgstr "Carga promedio"
+
 #, python-format
 msgid "Average load: %(load)s, highest: %(peak)s"
 msgstr "Carga promedio: %(load)s, máxima: %(peak)s"
@@ -1618,6 +1621,9 @@ msgstr "Fechas"
 msgid "Dates of section %(number)s"
 msgstr "Fechas del grupo %(number)s"
 
+msgid "Day"
+msgstr "Día"
+
 #, python-format
 msgid "Day %(number)s"
 msgstr "Día %(number)s"
@@ -1896,6 +1902,13 @@ msgstr "Evaluación dinámica"
 
 msgid "Dynamic assessment of a concept in an interview"
 msgstr "Evaluación dinámica de un concepto en una entrevista"
+
+msgid ""
+"Each chart is a day, with a column per minute. The orange marks are the "
+"minutes without answer."
+msgstr ""
+"Cada gráfico es un día, con una columna por minuto. Las marcas "
+"anaranjadas son los minutos sin respuesta."
 
 msgid ""
 "Each component adds its grade by its weight. The exercises, concepts, and"
@@ -2287,8 +2300,14 @@ msgstr "Caso de prueba oculto %(number)d"
 msgid "Hide the password"
 msgstr "Ocultar la contraseña"
 
+msgid "Hide the previous days"
+msgstr "Ocultar los días anteriores"
+
 msgid "Hide the résumé from everybody"
 msgstr "Ocultar el currículo a todos"
+
+msgid "Highest load"
+msgstr "Carga máxima"
 
 msgid "Holy Week"
 msgstr "Semana Santa"
@@ -2632,18 +2651,9 @@ msgstr "Última actividad:"
 msgid "Last day"
 msgstr "Último día"
 
-msgid "Last hour"
-msgstr "Última hora"
-
-msgid "Last month"
-msgstr "Último mes"
-
 #, python-format
 msgid "Last sample: %(time)s"
 msgstr "Última muestra: %(time)s"
-
-msgid "Last week"
-msgstr "Última semana"
 
 msgid "Layout"
 msgstr "Distribución"
@@ -2795,6 +2805,9 @@ msgstr "Mínimo"
 
 msgid "Minutes that close an assessment of a concept"
 msgstr "Minutos que cierran una evaluación de un concepto"
+
+msgid "Minutes without answer"
+msgstr "Minutos sin respuesta"
 
 msgid "Modality"
 msgstr "Modalidad"
@@ -4161,6 +4174,9 @@ msgstr "Mostrar los números"
 msgid "Show the password"
 msgstr "Mostrar la contraseña"
 
+msgid "Show the previous days"
+msgstr "Mostrar los días anteriores"
+
 msgid "Show the right answers of the questions"
 msgstr "Mostrar las respuestas correctas de las preguntas"
 
@@ -5477,6 +5493,9 @@ msgstr[1] "El plan tendrá %(num)d cursos. Revíselos antes de importarlos."
 msgid "The prefix %(prefix)s is the one of %(unit)s."
 msgstr "La sigla %(prefix)s es de %(unit)s."
 
+msgid "The previous days could not be loaded. Try again later."
+msgstr "No se pudieron cargar los días anteriores. Intente más tarde."
+
 #, python-format
 msgid "The problem has more than %(count)s test cases, so nobody can run it"
 msgstr ""
@@ -6062,6 +6081,9 @@ msgstr "No hay proveedores de SSO. Los usuarios ingresan con su contraseña."
 msgid "There are no institutions. Add the ones whose professors offer courses."
 msgstr "No hay instituciones. Agregue aquellas cuyos docentes ofrecen cursos."
 
+msgid "There are no samples of the days before today."
+msgstr "No hay muestras de los días anteriores a hoy."
+
 #, python-format
 msgid "There is a file named %(file)s already"
 msgstr "Ya hay un archivo llamado %(file)s"
@@ -6217,9 +6239,6 @@ msgstr[0] ""
 msgstr[1] ""
 "Esta versión de %(name)s tiene %(num)s problemas sin lenguajes en común "
 "con el curso, que los estudiantes no ven: %(problems)s."
-
-msgid "Time"
-msgstr "Hora"
 
 msgid "Time left"
 msgstr "Tiempo restante"
@@ -8860,4 +8879,21 @@ msgstr ""
 
 #~ msgid "%(jobs)s running"
 #~ msgstr "%(jobs)s en ejecución"
+
+#~ msgid "%(num)d sample without answer"
+#~ msgid_plural "%(num)d samples without answer"
+#~ msgstr[0] "%(num)d muestra sin respuesta"
+#~ msgstr[1] "%(num)d muestras sin respuesta"
+
+#~ msgid "Last hour"
+#~ msgstr "Última hora"
+
+#~ msgid "Last month"
+#~ msgstr "Último mes"
+
+#~ msgid "Last week"
+#~ msgstr "Última semana"
+
+#~ msgid "Time"
+#~ msgstr "Hora"
 

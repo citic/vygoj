@@ -6,6 +6,15 @@ import _ from './i18n.js';
 // Height of the chart, in the units of its viewBox, which has a unit of width per minute
 const HEIGHT = 20;
 
+// The path of the columns of the load of some minutes, a pixel wide each one, from their
+// percentages, null without samples, whose bottom is at the given height, which is the one of 100%
+export function columnsPath(values, height) {
+  return values.map((value, minute) => {
+    const top = Math.round((value / 100) * height);
+    return top > 0 ? `M${minute},${height}v${-top}h1v${top}z` : '';
+  }).join('');
+}
+
 export default class LoadChart {
   // image: the SVG element, with an empty path
   constructor(image) {
@@ -18,10 +27,7 @@ export default class LoadChart {
   // without samples, and how many of its backends (count) do not answer (down). An idle judge
   // draws nothing, so the chart is almost black
   show({ values, down, count }) {
-    this.path.setAttribute('d', values.map((value, minute) => {
-      const height = Math.round((value / 100) * HEIGHT);
-      return height > 0 ? `M${minute},${HEIGHT}v${-height}h1v${height}z` : '';
-    }).join(''));
+    this.path.setAttribute('d', columnsPath(values, HEIGHT));
     // The chart blinks while a backend is down (site.css)
     this.image.toggleAttribute('data-down', down > 0);
     this.title.textContent = LoadChart.description(values.at(-1), down, count);

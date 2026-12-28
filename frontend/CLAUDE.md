@@ -955,11 +955,12 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   taken and the use of its processors (`load()`). Read the samples with `read_connection()` of
   `src/db.py`.
 - `src/backend_monitor.py`: `MonitorController`, the page where the administrators monitor the
-  backends (`/admin/monitor`), and the part of it that changes (`/admin/monitor/state`), which the
+  backends (`/admin/monitor`), the parts of it that change (`/admin/monitor/state`), which the
   page asks for at the rate that the administrator chooses, with a new sample if the last one is
-  old. `src/load_history.py`: `LoadHistory`, the load of each backend in the columns of a period
-  (`PERIODS`), and `LoadChart`, the geometry of its SVG (see "Monitor of the backends" in
-  `design/readme.adoc`).
+  old, and the days before today of a backend (`/admin/monitor/days`), which it asks for once.
+  `src/load_history.py`: `DayLoad`, the load of a backend in each minute of a day, which
+  `templates/monitor_macros.html` writes for the script that draws it (see "Monitor of the
+  backends" in `design/readme.adoc`).
 - `src/backend_sampler.py`: `BackendSampler`, the thread that takes the samples, started by the
   first request of each worker; a lock of PostgreSQL lets only one of them take each sample. A run
   that could not reach a backend calls `report_down()`. The tests remove it (`conftest.py`) and

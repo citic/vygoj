@@ -1,0 +1,35 @@
+{#- The load of a backend in some days (DayLoad of load_history.py), in the monitor of the backends
+    (monitor_state.html, and monitor_days.html for the days before today). Import it with context,
+    since it has texts #}
+
+{#- A chart per day, below each other. Each one has 8 pieces of 3 hours, 180 pixels wide, which
+    admin.css puts in 1, 2, 4, or 8 rows, as they fit in the page. day-charts.js draws them from the
+    data of the day: the load of each minute, and the minutes that the backend did not answer #}
+{%- macro day_charts(days) %}
+{%-   for day in days %}
+            <div class="day">
+              <time datetime="{{ day.date.isoformat() }}">{{ day.name() }}</time>
+              <div class="day_chart" role="img" aria-label="{{ day.summary() }}" data-name="{{ day.name() }}" data-values="{{ day.values_text() }}" data-missed="{{ day.missed_text() }}">
+{%-     for start in range(0, 24, 3) %}
+                <div class="piece">
+                  <div class="hours">{% for hour in range(start, start + 3) %}<span>{{ '%02d'|format(hour) }}</span>{% endfor %}</div>
+                  <svg viewBox="0 0 180 34" width="180" height="34"><path class="load" fill="url(#day_scale)"></path><path class="missed"></path></svg>
+                </div>
+{%-     endfor %}
+              </div>
+            </div>
+{%-   endfor %}
+{%- endmacro %}
+
+{#- The rows of the table of the numbers, one per day #}
+{%- macro day_numbers(days) %}
+{%-   for day in days %}
+{%-     set average = day.average() %}
+                <tr>
+                  <th scope="row">{{ day.name() }}</th>
+                  <td class="count">{% if average is not none %}{{ average|round|int }}%{% else %}—{% endif %}</td>
+                  <td class="count">{% if day.peak is not none %}{{ day.peak|round|int }}%{% else %}—{% endif %}</td>
+                  <td class="count">{{ day.missed|length }}</td>
+                </tr>
+{%-   endfor %}
+{%- endmacro %}

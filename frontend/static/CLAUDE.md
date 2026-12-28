@@ -10,7 +10,8 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
 - `js/site.js`: behavior common to all pages (loaded from `base.html`).
 - `js/load-chart.js` (`LoadChart`): imported by `site.js`, it draws the load of the judge in the
   last hour in the footer of the pages of logged users, a column of pixels per minute, from the
-  `load` of `/status` (see "Chart of the load" in `design/readme.adoc`).
+  `load` of `/status` (see "Chart of the load" in `design/readme.adoc`). Its `columnsPath()` draws
+  the charts of the monitor of the backends too.
 - `js/storage-owner.js`: deletes the `localStorage` of another user (its `owner` key is not the
   `data-storage-owner` of `<html>`), before any other script reads it: a classic script in the
   head of the pages of logged users, so it runs before their modules (see "Data in the browser"
@@ -200,9 +201,12 @@ browsers load these files as they are. The parent `frontend/CLAUDE.md` also appl
   while the user writes, with the `search_field` class of `form.css` in its container. `HeadSearch`,
   `ProfessorSearch`, `CourseSearch`, `TeachingUnit`, and `SectionUnits` (below) extend it: extend it
   too for another field of this kind.
-- `js/admin/monitor.js`: the monitor of the backends (`monitor.html`), which replaces its part that
-  changes (`monitor_state.html`) at the rate of its field, and keeps its open table and its focus
-  (see "Monitor of the backends" in `design/readme.adoc`).
+- `js/admin/monitor.js`: the monitor of the backends (`monitor.html`), which replaces its elements
+  that change (the ones with `data-fresh` of `monitor_state.html`) at the rate of its field, and
+  `PastDays`, the button that shows the days before today of a backend. `js/admin/day-charts.js`
+  draws their charts, one per day with a pixel per minute, in 8 pieces of 3 hours that `admin.css`
+  puts in 1, 2, 4, or 8 rows, and the text of the minute under the pointer (see "Monitor of the
+  backends" in `design/readme.adoc`).
 - `js/admin/unit-form.js`: the form of an academic unit, with `HeadSearch` (`head-search.js`), the
   `SearchField` that finds its head among the registered users, and `LogoField` (`logo-field.js`), its
   logo: the chosen picture, reduced to the pixels that the server keeps, or the image of the address

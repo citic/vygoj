@@ -225,36 +225,3 @@
     fill: color-mix(in srgb, CanvasText 12%, transparent);
   }
 }
-
-/* The load of a backend in a period (monitor_state.html), with the colors of the chart of the footer
-   (.load_scale of site.css). The marks below the axis are the samples without answer */
-.load_history {
-  margin-bottom: 1rem;
-
-  & .plot {
-    fill: var(--load-bg);
-  }
-
-  & .missed {
-    fill: var(--warning);
-  }
-
-  & .slot:hover rect {
-    fill: rgb(255 255 255 / 25%);
-  }
-
-  & .missed_mark {
-    display: inline-block;
-    margin-inline-start: 0.5rem;
-  }
-
-  & .missed_mark::before {
-    content: '';
-    display: inline-block;
-    width: 0.75rem;
-    height: 0.25rem;
-    margin-inline-end: 0.35rem;
-    background-color: var(--warning);
-    vertical-align: middle;
-  }
-}

@@ -1,7 +1,8 @@
-{#- The part of the monitor of the backends that changes (backend_monitor.py), in its page
-    (monitor.html), which asks for it alone in each refresh #}
-{%- import 'chart_macros.html' as charts with context %}
-{%- set history = it.history %}
+{#- What the monitor of the backends shows (backend_monitor.py), in its page (monitor.html). Each
+    refresh asks for it alone, and monitor.js replaces the elements with data-fresh, which are the
+    ones that change, by their id, so the rest of the page stays as the administrator left it #}
+{%- import 'monitor_macros.html' as monitor with context %}
+        <div id="backend_state" data-fresh>
         <p class="sample_time">{% if it.taken %}{{ _('Last sample: %(time)s', time=it.taken) }}{% else %}{{ _('No sample of the backends could be taken. Try again later.') }}{% endif %}</p>
 {%- if it.samples %}
         <div class="table_scroll">
@@ -31,60 +32,42 @@
           </table>
         </div>
 {%- endif %}
+        </div>
         <h3>{{ _('Load') }}</h3>
-        <p class="hint">{{ _('The load of a backend is the larger of two percentages: its runs in progress, of the ones that it judges at the same time, and the use of its processors.') }}</p>
-{#- A chart per backend, as the one of the footer: columns from blue to red as high as the load, over
-    an almost black background, and a mark below the ones with samples that it did not answer #}
-{%- for chart in history.charts %}
-{%-   set area = chart.area() %}
-{%-   set scale = 'load_scale_' ~ loop.index %}
-{%-   set load, missed = chart.summary() %}
-        <figure class="chart_figure load_history">
-          <figcaption><code>{{ chart.uri }}</code></figcaption>
-          <svg class="week_chart" viewBox="0 0 {{ area.width }} {{ area.height }}" role="img" aria-label="{{ [chart.uri, load, missed]|select|join('. ') }}">
-            <defs>
-              <linearGradient id="{{ scale }}" class="load_scale" gradientUnits="userSpaceOnUse" x1="0" y1="{{ area.bottom }}" x2="0" y2="{{ area.top }}">
-                <stop class="idle" offset="0"></stop>
-                <stop class="busy" offset="0.5"></stop>
-                <stop class="full" offset="1"></stop>
-              </linearGradient>
-            </defs>
-            <rect class="plot" x="{{ area.left }}" y="{{ area.top }}" width="{{ area.right - area.left }}" height="{{ area.bottom - area.top }}"></rect>
-{{- charts.axes(chart) }}
-            <path d="{{ chart.path() }}" fill="url(#{{ scale }})"></path>
-{%-   for x in chart.missed() %}
-            <rect class="missed" x="{{ x }}" y="{{ area.bottom + 2 }}" width="{{ chart.slot|round(1) }}" height="4"></rect>
-{%-   endfor %}
-{%-   for x, text in chart.slots() %}
-            <g class="slot"><title>{{ text }}</title><rect fill="transparent" x="{{ x }}" y="{{ area.top }}" width="{{ chart.slot|round(1) }}" height="{{ area.bottom - area.top + 6 }}"></rect></g>
-{%-   endfor %}
-          </svg>
-          <p class="hint">{{ load }}{% if missed %} <span class="missed_mark">{{ missed }}</span>{% endif %}</p>
-        </figure>
+        <p class="hint">{{ _('The load of a backend is the larger of two percentages: its runs in progress, of the ones that it judges at the same time, and the use of its processors.') }} {{ _('Each chart is a day, with a column per minute. The orange marks are the minutes without answer.') }}</p>
+        <div id="load_days" class="load_days">
+{%- for uri, day in it.loads.items() %}
+          <section class="backend_days">
+            <h4><code>{{ uri }}</code></h4>
+            <div id="today_{{ loop.index }}" data-date="{{ day.date.isoformat() }}" data-fresh>
+{{- monitor.day_charts([day]) }}
+            </div>
+{#- Above the previous days, which are long on a narrow screen, so it is at hand to hide them.
+    monitor.js enables it, since a click before the script is ready would be lost #}
+            <button type="button" class="past_button button small outline neutral" data-url="{{ url_for('get_monitor_days', backend=uri) }}" aria-expanded="false" aria-controls="past_days_{{ loop.index }} past_numbers_{{ loop.index }}" disabled>{{ _('Show the previous days') }}</button>
+            <p class="monitor_error" role="alert" hidden></p>
+            <div id="past_days_{{ loop.index }}"></div>
+            <details class="chart_table">
+              <summary>{{ _('Show the numbers') }}</summary>
+              <table class="data_table">
+                <thead>
+                  <tr>
+                    <th scope="col">{{ _('Day') }}</th>
+                    <th scope="col" class="count">{{ _('Average load') }}</th>
+                    <th scope="col" class="count">{{ _('Highest load') }}</th>
+                    <th scope="col" class="count">{{ _('Minutes without answer') }}</th>
+                  </tr>
+                </thead>
+                <tbody id="today_numbers_{{ loop.index }}" data-fresh>
+{{- monitor.day_numbers([day]) }}
+                </tbody>
+                <tbody id="past_numbers_{{ loop.index }}"></tbody>
+              </table>
+            </details>
+          </section>
 {%- endfor %}
-        <details id="load_numbers" class="chart_table">
-          <summary>{{ _('Show the numbers') }}</summary>
-          <table class="data_table">
-            <thead>
-              <tr>
-                <th scope="col">{{ _('Time') }}</th>
-{%- for chart in history.charts %}
-                <th scope="col" class="count"><code>{{ chart.uri }}</code></th>
-{%- endfor %}
-              </tr>
-            </thead>
-            <tbody>
-{%- for time, loads in history.steps() %}
-              <tr>
-                <th scope="row">{{ time }}</th>
-{%-   for load in loads %}
-                <td class="count">{% if load is not none %}{{ load|round|int }}%{% else %}—{% endif %}</td>
-{%-   endfor %}
-              </tr>
-{%- endfor %}
-            </tbody>
-          </table>
-        </details>
+        </div>
+        <div id="run_state" data-fresh>
         <h3>{{ _('Runs in progress') }} <span id="run_count" class="run_count">({{ it.run_count }})</span></h3>
 {%- if it.runs %}
         <div class="table_scroll">
@@ -118,3 +101,4 @@
 {%- else %}
         <p class="hint">{{ _('No run is in progress.') }}</p>
 {%- endif %}
+        </div>
