@@ -359,10 +359,16 @@ button:active:not([disabled]),
    space. The other fields of the fieldset, if any, span its width */
 .table_file {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem 1rem;
 
   & p {
     margin: 0;
+  }
+
+  /* In a phone, the field is wider than its fieldset by itself */
+  & input[type="file"] {
+    max-width: 100%;
   }
 
   & .file {

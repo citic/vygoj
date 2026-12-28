@@ -12,6 +12,7 @@ from degrees.plan_import_controller import PlanImportController
 from offers.offer_controller import OfferController
 from offers.offered_section_controller import OfferedSectionController
 from offers.professor_search import find_professors as find_offer_professors
+from offers.section_import_controller import SectionImportController
 from units.calendar_controller import CalendarController
 from units.head_search import HeadController
 from units.import_controller import ImportController
@@ -248,6 +249,12 @@ def copy_offer(offer_id):
     """ Administrator, or the head of its unit or of one that contains it, copies an offer with its
     sections to another term """
     return OfferController.copy_offer(offer_id)
+
+@route('/admin/offers/<int:offer_id>/import', methods=['POST'])
+def import_sections(offer_id):
+    """ Administrator, or the head of its unit or of one that contains it, sent a file with the
+    sections of an offer, or confirmed it """
+    return SectionImportController.import_sections(offer_id)
 
 @route('/admin/offers/<int:offer_id>/publish', methods=['POST'])
 def publish_offer(offer_id):

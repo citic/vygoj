@@ -16,12 +16,14 @@ from offers.professor_search import active_professors
 class OfferedSectionForm(flask_wtf.FlaskForm):
     """ What the unit decides of a section. Its ids are not the ones of the other forms of the
     page """
+    # The level of virtuality of a section that tells none
+    DEFAULT_VIRTUALITY = 'in_person'
     # Written with 3 digits, e.g. 001, which a number field would drop
     number = wtforms.IntegerField(lazy_gettext('Section number'), id='offered_number',
         widget=wtforms.widgets.TextInput(), render_kw={ 'inputmode': 'numeric', 'maxlength': 3 },
         validators=[validators.InputRequired(), validators.NumberRange(MIN_NUMBER, MAX_NUMBER)])
     virtuality = wtforms.SelectField(lazy_gettext('Level of virtuality'), id='offered_virtuality',
-        default='in_person', choices=choices(VIRTUALITIES.items()))
+        default=DEFAULT_VIRTUALITY, choices=choices(VIRTUALITIES.items()))
     professor_ids = IdsField(lazy_gettext('Professors'), id='offered_professors')
     schedule = wtforms.StringField(lazy_gettext('Schedule'), id='offered_schedule',
         filters=[clean_line], validators=[validators.Length(max=MAX_SCHEDULE_LENGTH)])

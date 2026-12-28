@@ -161,6 +161,9 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_section_assistants.py`
 | The assistants of the sections: added by username or email, and removed, by the professor of the section only, the users who are not added, that they get no access to the section, their events in the log, the copy of the section, which follows its form and its updates, and the sections in the résumé of the assistant and in its public page, with their boxes, by their dates, and after the course is deleted. It uses the helpers of `test_courses.py` and `test_resumes.py`.
 
+| `test_section_import.py`
+| The import of the sections of an offer from a CSV or TSV file: the ones that it adds, the professors that it finds by their names, the courses and professors that it leaves out, the sections that the offer already has, the files with errors, the limits, the example files, and who may do it.
+
 | `test_section_students.py`
 | The students that a professor adds to a section and withdraws (#93): the lists that are read, as the class list of the Universidad de Costa Rica, and the ones that are not, the students enrolled, invited, skipped, and rejected, who may do it and when, the code of the section locked by the work of withdrawn students, the last activity of each one, the student codes, stored, updated, and rejected if the list has two of a student, the events of the log, without emails nor student codes, and the logins that accept the invitations, with a password and with a provider, also one that does not create users. It uses the helpers of `test_repeated_courses.py`, `test_sso.py`, and `test_user_activity.py`.
 
@@ -457,7 +460,7 @@ The tests of the client are in `browser/` (<<browser>>):
 | The offers of courses in the page of a unit (#249): the form that floats over the table, with the values of the rows, the focus, and the errors of the server, the copy of an offer, the confirmations that publish and delete an offer, the courses of the chosen one, whose title follows its row, the plans that fold, and the table and its forms in a phone.
 
 | `browser/test_offered_sections.py`
-| The sections of an offer in the page of a unit (#249): the form that adds and changes them, with the professors that it finds, up to 5, and the errors of the server, the courses that fold their sections, the confirmation that deletes one, and the table and its forms in a phone.
+| The sections of an offer in the page of a unit (#249): the form that adds and changes them, with the professors that it finds, up to 5, and the errors of the server, the courses that fold their sections, the confirmation that deletes one, the import of a file, and the table and its forms in a phone.
 
 | `browser/test_offered_curriculum.py`
 | The sections of an offer in the curriculum of its plan (#249): the buttons that choose the view, which the browser remembers, the tabs of the courses, the button that adds the next section, the form over the box of a section, the dots of the courses of an emphasis, the error of a number that another user took, the tabs that stay after a change, and the page in a phone.

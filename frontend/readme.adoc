@@ -617,6 +617,16 @@ The buttons above the courses choose between two views of the same sections:
 * _Table_ lists the courses with their sections, as described above.
 * _Curriculum_ shows them in the curriculum of the study plan (<<curriculum>>), in the emphasis that you choose. Each course that the unit teaches has small tabs: _C_ is the course, and each number is one of its sections, whose box shows its professors, schedule, room, and level of virtuality. The last number, in gray, adds that section at once. Press the box of a section to change it, with the same form as in the table, or to delete it.
 
+If you have the sections in a spreadsheet, save it as CSV or TSV, and choose the file or drop it in _Import sections_, below the courses. The first line has the names of the columns, and each of the others a section. The form has examples to download:
+
+* `code`, the one of the course, and `number`, as `1`, `001`, or `G1`.
+* `professors`, optional: their names, in any order, usernames, or emails, with semicolons between them.
+* `schedule` and `room`, optional, as in the form of a section. If you open the file with a spreadsheet, check that it did not turn a room as `3-5` into a date.
+* `virtuality`, optional: the level of virtuality, e.g. _Slightly virtual_. Without it, the section is in person.
+* `name`, optional: the name of the course, only to read the file more easily.
+
+_Review_ shows the sections that the offer would get, or the errors of the file by their lines, and nothing is stored until you press _Import_. Check there the account that VygOJ found for each professor. A professor without an account is left out, and so are the courses that the unit does not teach in the plan, and the page lists them. The sections that the offer already has do not change, so you may import a file again after adding rows to it.
+
 The _Weekly schedule_, at the bottom of the window, shows the lessons of the section that you press, in the table or in the curriculum, or the ones of all the sections if you press a course. In a phone it is below the courses. Its buttons show more lessons with them:
 
 * _Same course_: the other sections of the course.

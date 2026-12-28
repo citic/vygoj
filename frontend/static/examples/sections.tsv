@@ -1,0 +1,6 @@
+code	number	name	professors	schedule	room	virtuality
+CI-0111	1	Estructuras Discretas	ana.mora	L 10-11:50, J 9-11:50	302	in_person
+CI-0111	2	Estructuras Discretas		K 13-15:50, V 13-14:50	302	in_person
+CI-0112	1	Programación I	Ana Mora	L 13-15:50, J 13-14:50	Lab 102	low
+CI-0112	2	Programación I	luis.solano@example.org; Ana Mora	K 7-9:50, V 7-8:50	Lab 102	blended
+CI-0113	1	Programación II		M 18-20:50		virtual

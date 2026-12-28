@@ -271,6 +271,15 @@
           </template>
 {%- endmacro %}
 
+{#- The form that imports sections of the offer from a file (SectionImportController) #}
+{%- macro import_form(it) %}
+{%-   call macros.review_form(url_for('import_sections', offer_id=it.offer.id), _('Import sections'), _('File of sections'), 'sections', level=4) %}
+{%-     call macros.table_file('sections_file', 'sections', _('A CSV or TSV file with a row per section and the columns code, the one of its course, and number. And optionally name, the one of the course, which is ignored; professors, their names, usernames, or emails, with semicolons between them; schedule, e.g. L 10-11:50, J 9-11:50; room; and virtuality, the level of virtuality, in person if it is empty.'), 'sections', required=true) %}
+{{- macros.review_button() }}
+{%-     endcall %}
+{%-   endcall %}
+{%- endmacro %}
+
 {#- The courses and sections of the chosen offer (chosen_offer()), the ones that the unit teaches in
     the study plan. offers.js gives the title the term that the row of the offer has after a
     change #}
@@ -281,6 +290,9 @@
 {{- section_list(it) }}
 {%- if it.can_edit %}
 {{- offered_section_form(it) }}
+{%-   if it.courses %}
+{{- import_form(it) }}
+{%-   endif %}
 {%- endif %}
           </section>
 {%- endmacro %}

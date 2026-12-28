@@ -2,10 +2,13 @@
 unit writes their names in its form (static/js/admin/section-professors.js). Only who has the role
 of professor is found: the head of the unit gives it when they add somebody to the professors of the
 unit (units/professor_controller.py). See "Sections of an offer" in design/readme.adoc """
+import collections
+import re
+
 import flask
 
 from admin import with_role
-from data_table import fold_sql
+from data_table import fold, fold_sql
 from db import db
 from offers.plan_offer import PlanOffer
 from units.academic_unit import AcademicUnit, branch, unit_tree
@@ -30,6 +33,38 @@ def active_professors(user_ids) -> set:
     """ Return the ids of the given users who may teach a section """
     return { *db.session.scalars(db.select(User.id).where(User.id.in_(user_ids),
         User.status == 'active', with_role('professor'))) }
+
+class ProfessorIndex:
+    """ The active professors by their usernames, their emails, and the words of their names, to
+    find many of them at once, the ones that a file names (offers/section_import.py) """
+
+    def __init__(self):
+        self.users, self.usernames, self.emails = {}, {}, {}
+        # The ids of the users whose full name has each word
+        self.words = collections.defaultdict(set)
+        for user in db.session.execute(db.select(User.id, User.username, User.fullname, User.email)
+                .where(User.status == 'active', with_role('professor'))):
+            self.users[user.id] = user
+            self.usernames[user.username] = user
+            if user.email:
+                self.emails[user.email.lower()] = user
+            for word in name_words(user.fullname):
+                self.words[word].add(user.id)
+
+    def find(self, text: str):
+        """ Return the professor of the username or email, or the only one whose full name has all
+        the words of the text, in any order, or None: a file never chooses between two people. It is
+        a row with the columns that professor_view() needs """
+        user = self.usernames.get(text) or self.emails.get(text.lower())
+        words = name_words(text)
+        if user is None and words:
+            ids = set.intersection(*(self.words.get(word, set()) for word in words))
+            user = self.users[ids.pop()] if len(ids) == 1 else None
+        return user
+
+def name_words(name: str) -> list:
+    """ Return the words of the name of a person, in lowercase and without accents """
+    return re.findall(r'\w+', fold(name))
 
 def professor_view(user: User) -> dict:
     """ Return a professor for the list of the form, as {id, name, place}, where place tells them

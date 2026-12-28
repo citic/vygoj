@@ -1,6 +1,7 @@
 """ The sections of the offers of an academic unit in a browser (#249): the form that floats over
 the table to add and change them, with the professors that it finds while the user writes, the
-courses that fold their sections, the confirmation that deletes them, and the width of a phone """
+courses that fold their sections, the confirmation that deletes them, the import of a file, and the
+width of a phone """
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
@@ -156,3 +157,48 @@ def test_sections_fit_in_the_page(page: Page, admin, make_user, offer_url, width
     open_sections(page, admin, offer_url)
     expect(page.locator('.section_list thead')).to_be_visible(visible=width > 640)
     check_forms_fit(page, page.locator('.table_view .open_form'), 3)
+
+def import_file(page: Page, text: str):
+    """ Send the text as the file of the form that imports sections, below the courses, whose page
+    shows them """
+    page.click('.import_sections summary')
+    button = page.locator('.import_sections button[type="submit"]')
+    expect(button).to_be_disabled()
+    page.set_input_files('#sections_file', { 'name': 'offer.csv', 'mimeType': 'text/csv',
+        'buffer': text.encode() })
+    button.click()
+    page.wait_for_url('**/admin/offers/1/import')
+
+def test_import_sections(page: Page, admin, offer_url):
+    """ The sections of a file show before their import, with the accounts of their professors and
+    what is left out, and then the offer has them """
+    rows = open_sections(page, admin, offer_url)
+    expect(rows).to_have_count(2)
+    import_file(page, 'code,number,professors,schedule\nCI-0112,G1,Mora Ann; Eva Vega,'
+        '"L 10-11:50, J 9-11:50"\nCI-0113,2,,\nMA-0291,1,,\n')
+    reviewed = page.locator('#sections tbody tr')
+    expect(reviewed.locator('.import_state')).to_have_text(['New', 'New'])
+    expect(reviewed.first.locator('.professor')).to_have_text(['Ann Mora ann',
+        'Eva Vega Not found'], use_inner_text=True)
+    expect(page.locator('.missing_professors')).to_contain_text('Eva Vega')
+    expect(page.locator('.table_report .row')).to_have_count(1)
+    page.click('.section_import button.confirm')
+    page.wait_for_url('**?offer=1#offered_courses')
+    expect(rows).to_have_count(4)
+    expect(rows.nth(1).locator('.schedule')).to_have_text('Mon 10:00-11:50, Thu 9:00-11:50')
+    expect(rows.nth(1).locator('.section_professors')).to_have_text('Ann Mora')
+
+@pytest.mark.parametrize('scheme', ['light', 'dark'])
+def test_import_at_phone_width(page: Page, admin, offer_url, scheme):
+    """ The form and the review of a file fit the width of a phone: only its table scrolls
+    sideways """
+    page.emulate_media(color_scheme=scheme)
+    page.set_viewport_size({ 'width': 375, 'height': 800 })
+    open_sections(page, admin, offer_url)
+    page.click('.import_sections summary')
+    assert page.evaluate('document.documentElement.scrollWidth') <= 375
+    page.click('.import_sections summary')
+    import_file(page, 'code,number,professors\nCI-0112,1,A long name of a professor without account'
+        '\nMA-0291,1,\n')
+    page.wait_for_load_state('networkidle')
+    assert page.evaluate('document.documentElement.scrollWidth') <= 375

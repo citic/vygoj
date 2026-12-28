@@ -415,6 +415,12 @@ msgstr[0] "Se copió %(num)d grupo de %(source)s a %(offer)s."
 msgstr[1] "Se copiaron %(num)d grupos de %(source)s a %(offer)s."
 
 #, python-format
+msgid "%(num)d section imported."
+msgid_plural "%(num)d sections imported."
+msgstr[0] "Se importó %(num)d grupo."
+msgstr[1] "Se importaron %(num)d grupos."
+
+#, python-format
 msgid "%(num)d section to offer"
 msgid_plural "%(num)d sections to offer"
 msgstr[0] "%(num)d grupo por ofrecer"
@@ -621,6 +627,20 @@ msgstr ""
 "sigla del curso; requisites y corequisites, las siglas de los cursos que "
 "son requisitos y correquisitos; y emphases, los nombres de los énfasis "
 "que lo tienen, o nada si es común a todos."
+
+msgid ""
+"A CSV or TSV file with a row per section and the columns code, the one of"
+" its course, and number. And optionally name, the one of the course, "
+"which is ignored; professors, their names, usernames, or emails, with "
+"semicolons between them; schedule, e.g. L 10-11:50, J 9-11:50; room; and "
+"virtuality, the level of virtuality, in person if it is empty."
+msgstr ""
+"Un archivo CSV o TSV con una fila por grupo y las columnas code, la sigla"
+" de su curso, y number, su número. Y opcionalmente name, el nombre del "
+"curso, que no se usa; professors, los nombres, nombres de usuario o "
+"correos de sus docentes, separados por punto y coma; schedule, el "
+"horario, p. ej. L 10-11:50, J 9-11:50; room, el lugar; y virtuality, el "
+"nivel de virtualidad, presencial si está vacío."
 
 #, python-format
 msgid "A break has at most %(count)d days."
@@ -1665,6 +1685,9 @@ msgstr "Cursos matriculados con usted"
 msgid "Courses taught"
 msgstr "Cursos impartidos"
 
+msgid "Courses that the unit does not teach in the plan"
+msgstr "Cursos que la unidad no imparte en el plan"
+
 msgid "Create a rubric"
 msgstr "Crear rúbrica"
 
@@ -2284,6 +2307,9 @@ msgstr "Archivo"
 msgid "File of courses"
 msgstr "Archivo de cursos"
 
+msgid "File of sections"
+msgstr "Archivo de grupos"
+
 msgid "File of units"
 msgstr "Archivo de unidades"
 
@@ -2532,6 +2558,13 @@ msgstr "Importar instituciones"
 msgid "Import result"
 msgstr "Resultado de la importación"
 
+msgid "Import sections"
+msgstr "Importar grupos"
+
+#, python-format
+msgid "Import sections in offer %(offer)s of plan %(plan)s"
+msgstr "Importar grupos en la oferta %(offer)s del plan %(plan)s"
+
 #, python-format
 msgid "Import the courses of plan %(plan)s of %(degree)s"
 msgstr "Importar los cursos del plan %(plan)s de %(degree)s"
@@ -2722,6 +2755,9 @@ msgstr "Usuario o contraseña inválidos"
 
 msgid "Invited"
 msgstr "Invitado"
+
+msgid "It does not change"
+msgstr "No cambia"
 
 msgid ""
 "It does not count for the required test cases: it has no expected output "
@@ -3281,6 +3317,9 @@ msgstr "No ha matriculado ningún curso."
 
 msgid "Not found"
 msgstr "No encontrado"
+
+msgid "Not imported"
+msgstr "No se importa"
 
 msgid "Not measured yet"
 msgstr "Aún sin medir"
@@ -5470,6 +5509,12 @@ msgstr "El archivo tiene más de %(count)d unidades."
 msgid "The file has no courses."
 msgstr "El archivo no tiene cursos."
 
+msgid "The file has no new sections of the courses of the offer."
+msgstr "El archivo no tiene grupos nuevos de los cursos de la oferta."
+
+msgid "The file has no sections."
+msgstr "El archivo no tiene grupos."
+
 msgid "The file has no units."
 msgstr "El archivo no tiene unidades."
 
@@ -5773,6 +5818,14 @@ msgstr ""
 
 msgid "The offer has sections, so its year and term do not change."
 msgstr "La oferta tiene grupos, así que su año y ciclo no cambian."
+
+#, python-format
+msgid "The offer will have %(num)d new section. Review it before importing it."
+msgid_plural ""
+"The offer will have %(num)d new sections. Review them before importing "
+"them."
+msgstr[0] "La oferta tendrá %(num)d grupo nuevo. Revíselo antes de importarlo."
+msgstr[1] "La oferta tendrá %(num)d grupos nuevos. Revíselos antes de importarlos."
 
 #, python-format
 msgid ""
@@ -6260,6 +6313,21 @@ msgid ""
 msgstr ""
 "El grupo permanece en la oferta de %(unit)s sin un curso, para que sus "
 "docentes puedan ofrecerlo de nuevo."
+
+msgid ""
+"The sections could not be imported, because something changed meanwhile. "
+"Import the file again."
+msgstr ""
+"No se pudieron importar los grupos, porque algo cambió mientras tanto. "
+"Importe el archivo de nuevo."
+
+#, python-format
+msgid ""
+"The sections go without these professors, because none, or more than one,"
+" has an account with that name: %(names)s."
+msgstr ""
+"Los grupos quedan sin estos docentes, porque no hay ninguna cuenta con "
+"ese nombre, o hay más de una: %(names)s."
 
 msgid "The server has no space to save your code now, try again later"
 msgstr ""
@@ -7597,6 +7665,9 @@ msgstr "Acercar"
 msgid "a date that exists, written YYYY-MM-DD, e.g. \"2026-12-05\""
 msgstr "una fecha que exista, escrita AAAA-MM-DD, p. ej. \"2026-12-05\""
 
+msgid "a line before it has the same section"
+msgstr "una línea anterior tiene el mismo grupo"
+
 msgid "a line before it has this course with another name or unit"
 msgstr "una línea anterior tiene este curso con otro nombre o unidad"
 
@@ -7835,6 +7906,9 @@ msgstr "está repetido en la lista"
 msgid "it has more cells than columns"
 msgstr "tiene más celdas que columnas"
 
+msgid "it has no course code"
+msgstr "no tiene la sigla del curso"
+
 msgid "it has no email"
 msgstr "no tiene correo"
 
@@ -7871,6 +7945,10 @@ msgstr "sus siglas tienen más de %(count)d caracteres"
 
 msgid "its indentation is not the one of any unit before it"
 msgstr "su indentación no es la de ninguna unidad anterior"
+
+#, python-format
+msgid "its level of virtuality is none of these ones: %(levels)s"
+msgstr "su nivel de virtualidad no es ninguno de estos: %(levels)s"
 
 msgid ""
 "its logo is not the address of an image, which starts with https://, in a"

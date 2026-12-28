@@ -894,6 +894,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`templates/offered_sections.html`, `templates/offered_section_macros.html`), with
     `OfferedSectionForm` (`offered_section_form.py`) and the search of their professors
     (`professor_search.py`). See "Sections of an offer" in `design/readme.adoc`.
+  - `section_import.py`: `SectionImport`, the sections of a CSV or TSV file as the offer would have
+    them, checked with `OfferedSectionForm`, without the courses and professors that VygOJ does not
+    have; `section_import_controller.py`: `SectionImportController`, which shows them first
+    (`templates/section_import.html`) and stores them when the user confirms it. See "Import of
+    sections" in `design/readme.adoc`.
   - `week_schedule.py`: `week_schedule()`, the courses of the plan of an offer with their neighbors,
     the ones of the same term in an emphasis, their corequisites, and the lessons of their sections,
     which the client draws. See "Week schedule" in `design/readme.adoc`.

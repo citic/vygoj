@@ -1,0 +1,74 @@
+{% extends 'base.html' %}
+{% import 'macros.html' as macros %}
+{%- block styles %}
+    <link rel="stylesheet" href="/css/admin.css">
+{%- endblock %}
+
+{#- The professors of a section, with their email or username, since the file has only a name, which
+    may be of another person, and the names without a professor #}
+{%- macro section_professors(imported) %}
+{%- for professor in imported.professors %}
+                  <span class="professor">{{ professor.name }} <small class="hint">{{ professor.place }}</small></span>
+{%- endfor %}
+{%- for name in imported.missing %}
+                  <span class="professor missing">{{ name }} <small class="hint">{{ _('Not found') }}</small></span>
+{%- endfor %}
+{%- endmacro %}
+
+{%- block main %}
+      {#- Asks the user to confirm the sections of a file (SectionImportController), as the offer would
+          have them, and tells what is left out. A file with errors imports nothing, so the page has
+          only them. The form is below the table, since the user reviews it before deciding #}
+      <main class="academic_unit section_import">
+        <h2>{{ it.title }}</h2>
+{%- set count = it.sections.new_sections|length %}
+{%- if it.sections.errors %}
+        <p class="import_summary">{{ _('Nothing was imported, because the file has errors. Correct them and import it again.') }}</p>
+{{- macros.table_report(it.sections.errors, _('Errors of the file'), _('Course code'), { 'rejected': _('Rejected') }) }}
+{%- else %}
+        <p class="import_summary">{% if count %}{{ ngettext('The offer will have %(num)d new section. Review it before importing it.', 'The offer will have %(num)d new sections. Review them before importing them.', count) }}{% else %}{{ _('The file has no new sections of the courses of the offer.') }}{% endif %}</p>
+{%-   if it.sections.missing_names %}
+        <p class="missing_professors">{{ _('The sections go without these professors, because none, or more than one, has an account with that name: %(names)s.', names=it.sections.missing_names|join(', ')) }}</p>
+{%-   endif %}
+{%-   if it.sections.sections %}
+        <div class="section_list">
+          <table class="data_table" id="sections">
+            <thead>
+              <tr>
+                <th scope="col">{{ _('Code') }}</th>
+                <th scope="col">{{ _('Section') }}</th>
+                <th scope="col">{{ _('Course') }}</th>
+                <th scope="col">{{ _('Professors') }}</th>
+                <th scope="col">{{ _('Schedule') }}</th>
+                <th scope="col">{{ _('Room') }}</th>
+                <th scope="col">{{ _('Level of virtuality') }}</th>
+                <th scope="col">{{ _('State') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+{%-   for imported in it.sections.sections.values() %}
+{%-     set section = imported.section %}
+              <tr class="section" data-state="{{ 'new' if imported.is_new else 'exists' }}">
+                <th scope="row" class="code">{{ imported.course.code }}</th>
+                <td class="number">{{ section.padded_number() }}</td>
+                <td class="name">{{ imported.course.name }}</td>
+                <td class="section_professors">{{ section_professors(imported) }}
+                </td>
+                <td class="schedule">{{ section.schedule() }}</td>
+                <td class="room">{{ section.room }}</td>
+                <td class="virtuality">{{ it.virtualities.get(section.virtuality, '') }}</td>
+                <td class="import_state">{{ _('New') if imported.is_new else _('Already exists') }}
+{%-     if not imported.is_new %} <small class="hint">{{ _('It does not change') }}</small>{% endif %}</td>
+              </tr>
+{%-   endfor %}
+            </tbody>
+          </table>
+        </div>
+{%-   endif %}
+{%-   if it.sections.skipped %}
+{{- macros.table_report(it.sections.skipped, _('Courses that the unit does not teach in the plan'), _('Course code'), { 'skipped': _('Not imported') }) }}
+{%-   endif %}
+{%- endif %}
+{{- macros.confirm_form(url_for('import_sections', offer_id=it.offer.id), it.text, it.back_url, count and not it.sections.errors) }}
+      </main>
+{%- endblock %}

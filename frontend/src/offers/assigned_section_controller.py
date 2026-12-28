@@ -3,8 +3,6 @@
 section, whose fields that the unit decided are read only. The section is theirs from then on, as
 the ones that they offer by themselves. See "Opening a section of an offer" in
 design/readme.adoc """
-import re
-
 import flask
 from flask_babel import gettext
 
@@ -14,12 +12,8 @@ from courses.course_section import MAX_SECTIONS_PER_COURSE, CourseSection
 from courses.repo_course import RepoCourse
 from courses.section_controller import (SectionController, SectionForm, are_free, finish_offer,
     first_weights, new_section_page)
-from offers.offered_course import OfferedSection
+from offers.offered_course import OfferedSection, bare_code
 from users import User, has_role
-
-def bare_code(code: str) -> str:
-    """ Return the letters and digits of the code of a course, so CI-0112 is CI0112 """
-    return re.sub(r'[\W_]', '', code).casefold()
 
 class AssignedSectionController:
     """ Opens the sections of the offers with the courses of their professors """

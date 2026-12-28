@@ -4,6 +4,7 @@ share has its sections once, so the offers of those plans in the term show the s
 "Sections of an offer" in design/readme.adoc """
 import dataclasses
 import itertools
+import re
 
 from flask import current_app as app
 from flask_babel import gettext
@@ -47,6 +48,10 @@ class OfferedSection:
         None """
         section = db.session.get(CourseSection, section_id) if is_id(section_id) else None
         return section if section is not None and section.offer_id is not None else None
+
+def bare_code(code: str) -> str:
+    """ Return the letters and digits of the code of a course, so CI-0112 is CI0112 """
+    return re.sub(r'[\W_]', '', code).casefold()
 
 def taught_courses(plan: StudyPlan) -> dict:
     """ Return the courses of the plan, in every emphasis, that its unit, or one inside it, teaches,

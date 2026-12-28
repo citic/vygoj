@@ -174,9 +174,10 @@
   }
 }
 
-/* The units, or the courses of a study plan, of a file before they are imported (unit_import.html,
-   plan_import.html): the new ones stand out from the ones that exist */
-:is(.unit_import .unit, .plan_import .course) {
+/* The units, the courses of a study plan, or the sections of an offer, of a file before they are
+   imported (unit_import.html, plan_import.html, section_import.html): the new ones stand out from
+   the ones that exist */
+:is(.unit_import .unit, .plan_import .course, .section_import .section) {
   & .import_state {
     color: var(--muted-text);
   }
@@ -191,9 +192,9 @@
   }
 }
 
-/* The table of the courses scrolls sideways in narrow pages */
-.plan_import {
-  & .course_list {
+/* The table of the courses or sections scrolls sideways in narrow pages */
+:is(.plan_import, .section_import) {
+  & :is(.course_list, .section_list) {
     overflow-x: auto;
   }
 
@@ -207,6 +208,14 @@
 
   & .import_state .hint {
     display: block;
+  }
+
+  & .professor {
+    display: block;
+
+    &.missing {
+      color: var(--muted-text);
+    }
   }
 }
 
