@@ -260,7 +260,7 @@ def test_students_who_are_not_added(client, professor, make_user, section_id):
     assert [result for *_, result in report(add(client, section_id, text))] == [
         'Rejected: it has no email', 'Rejected: the email is not valid',
         'Rejected: is of section 005', 'Rejected: their account is suspended',
-        'Rejected: you are the professor of the section', 'Rejected: the email is not valid',
+        'Rejected: they are a professor of the section', 'Rejected: the email is not valid',
         'Rejected: the email is not valid', 'Invited']
     assert not rows(Enrollment) and len(rows(SectionInvitation)) == 1
 

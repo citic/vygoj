@@ -1,8 +1,8 @@
 """ The pages where a professor opens a section that an academic unit assigned to them in an offer
 (offers/assigned_sections.py): they choose one of their prepared courses, and fill the form of the
-section, whose fields that the unit decided are read only. The section is theirs from then on, as
-the ones that they offer by themselves. See "Opening a section of an offer" in
-design/readme.adoc """
+section, whose fields that the unit decided are read only. From then on, all the professors of the
+section teach it (#176), as the ones that they offer by themselves. See "Opening a section of an
+offer" in design/readme.adoc """
 import flask
 from flask_babel import gettext
 

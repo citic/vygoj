@@ -1,13 +1,12 @@
-""" The results of the surveys of a page for its professor (banks with the survey option): how many
-students of its sections chose each option or category of each item of its questions, and,
-unless the survey is anonymous, what each student answered """
+""" The results of the surveys of a page for a professor (banks with the survey option): how many
+students of the sections that they teach chose each option or category of each item of its
+questions, and, unless the survey is anonymous, what each student answered """
 import string
 
 import markupsafe
 from flask_babel import gettext
 
 import vyg
-from courses.course_section import NO_SECTION_CODE
 from db import db
 from pages.answer import Answer
 from users import User
@@ -17,24 +16,25 @@ from users import User
 # when all of them choose the same category
 ANONYMOUS_MIN_ANSWERS = 2
 
-def survey_results(page: vyg.Page) -> list:
-    """ Return the results of each bank of the page for its professor, in the order of the page,
-    None for the banks that are not surveys """
+def survey_results(page: vyg.Page, section_codes: list) -> list:
+    """ Return the results of each bank of the page in the sections of the given codes, the ones
+    that the professor teaches, in the order of the page, None for the banks that are not
+    surveys """
     if not any(bank.survey for bank in page.banks):
         return [None] * len(page.banks)
-    answers = student_answers(page)
+    answers = student_answers(page, section_codes)
     names = student_names({user_id for students in answers.values() for user_id, _ in students})
     return [[question_results(bank, question, answers.get(question.name, {}), names)
             for question in bank.questions] if bank.survey else None
         for bank in page.banks]
 
-def student_answers(page: vyg.Page) -> dict:
-    """ Return the answers of the students of the sections of the course to the questions of the
-    page, from their last attempt, as {question: {(user_id, section_code): {item: value}}}. The
+def student_answers(page: vyg.Page, section_codes: list) -> dict:
+    """ Return the answers of the students of the sections of the given codes to the questions of
+    the page, from their last attempt, as {question: {(user_id, section_code): {item: value}}}. The
     answers without a section, e.g. of the professor, do not count """
     rows = db.session.execute(db.select(Answer.question, Answer.user_id, Answer.section_code,
         Answer.item, Answer.value).where(Answer.course == page.get_course().name,
-            Answer.page == page.name, Answer.section_code != NO_SECTION_CODE)
+            Answer.page == page.name, Answer.section_code.in_(section_codes))
         .order_by(Answer.attempt))
     answers = {}
     for question, user_id, section_code, item, value in rows:

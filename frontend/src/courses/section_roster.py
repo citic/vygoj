@@ -168,7 +168,7 @@ class RosterChange:
     def __init__(self, section: CourseSection, students: list):
         self.section = section
         # Read once: each commit makes SQLAlchemy read the section again
-        self.number, self.professor_id = section.number, section.course.repo.user_id
+        self.number, self.professor_ids = section.number, set(section.professor_ids)
         self.students = students
         emails = [student.email for student in students if student.email]
         self.accounts = find_accounts(emails)
@@ -231,9 +231,9 @@ class RosterChange:
         account = self.accounts.get(student.email)
         if account is None:
             return self.invite(student)
-        if account.id == self.professor_id or account.status != 'active':
-            return 'rejected', (gettext('you are the professor of the section')
-                if account.id == self.professor_id else gettext('their account is suspended'))
+        if account.id in self.professor_ids or account.status != 'active':
+            return 'rejected', (gettext('they are a professor of the section')
+                if account.id in self.professor_ids else gettext('their account is suspended'))
         if Enrollment.exists(self.section, account.id):
             return self.update(Enrollment, student, user_id=account.id)
         # An invitation made before their account. Its deletion is in the same transaction

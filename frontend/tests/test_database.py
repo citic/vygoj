@@ -61,6 +61,9 @@ BEFORE_GRADING_SCHEMES = '555adfa0d94a'
 # Revision before the assessment schemes, whose migration renames the grading schemes
 BEFORE_ASSESSMENT_SCHEMES = '72f1a5ab3231'
 
+# Revision before the sections that professors offer by themselves have professors
+BEFORE_SECTION_PROFESSORS = 'c3e81f6a47d2'
+
 def add_sections(engine) -> int:
     """ Add a professor, a repo of courses, a course, and two sections of it, as the revision
     BEFORE_GRADING_SCHEMES stores them. Return the id of the course """
@@ -289,6 +292,37 @@ def test_sections_in_several_units(empty_database):
 # Revision before the students could repeat a course, and the one of that migration
 BEFORE_REPEATED_COURSES = '59d2b7f41ce3'
 REPEATED_COURSES = '6c0b9e4d71fa'
+
+def test_owners_become_professors(empty_database):
+    """ The migration of the professors of every section makes the owner of the repo of the course
+    the professor of the sections without professors, and its downgrade takes them back """
+    flask_db, engine = empty_database
+    process = flask_db('upgrade', BEFORE_GRADING_SCHEMES)
+    assert process.returncode == 0, process.stderr
+    add_sections(engine)
+    rows = sqlalchemy.text('SELECT section_id, user_id, position FROM section_professors'
+        ' ORDER BY section_id')
+    process = flask_db('upgrade', BEFORE_SECTION_PROFESSORS)
+    assert process.returncode == 0, process.stderr
+    with engine.begin() as connection:
+        first, second = connection.scalars(sqlalchemy.text(
+            'SELECT id FROM course_sections ORDER BY id'))
+        owner_id = connection.scalar(sqlalchemy.text('SELECT id FROM users'))
+        other_id = connection.scalar(sqlalchemy.text("INSERT INTO users (username, fullname,"
+            " roles, status, color_scheme, font, language) VALUES ('ann', 'Ann',"
+            " '{professor}', 'active', 'default', 'anaheim', 'default') RETURNING id"))
+        connection.execute(sqlalchemy.text('INSERT INTO section_professors (section_id, user_id,'
+            ' position) VALUES (:section_id, :user_id, 0)'),
+            { 'section_id': second, 'user_id': other_id })
+    process = flask_db('upgrade')
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert [tuple(row) for row in connection.execute(rows)] \
+            == [(first, owner_id, 0), (second, other_id, 0)]
+    process = flask_db('downgrade', BEFORE_SECTION_PROFESSORS)
+    assert process.returncode == 0, process.stderr
+    with engine.connect() as connection:
+        assert not connection.execute(rows).all()
 
 def test_enrollments_of_repeated_courses(empty_database):
     """ The migration that lets students repeat courses keeps their enrollments, and its downgrade

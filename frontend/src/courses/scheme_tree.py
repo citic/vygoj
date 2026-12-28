@@ -15,6 +15,7 @@ from flask_babel import gettext
 from courses.assessment_scheme import (MAX_BREAKDOWNS, MAX_DEPTH, SCHEME, TASKS,
     AssessmentComponent, AssessmentScheme)
 from courses.course_section import CourseSection, section_code
+from courses.offered_section import taught_ids
 from courses.repo_course import RepoCourse
 from courses.task_grade import TaskGrade
 from db import db
@@ -43,24 +44,34 @@ def section_label(section: CourseSection) -> str:
     return gettext('%(name)s, section %(number)s', name=section.course.name,
         number=section.padded_number())
 
-def available_schemes(user_id: int, nested: bool) -> list:
-    """ Return the schemes with a name of the courses of the repos of the professor of the given
-    id, the nested ones or the ones of sections, by their names, at most MAX_LISTED """
+def available_condition(model, section: CourseSection, user_id: int):
+    """ Return the SQL condition of the schemes, or of the rubrics or scales (model), that the
+    professor of the given id may choose for the section: the ones of the courses of the owner of
+    the repo of its course, all of them if they are that owner, or else only the ones of the
+    sections that they teach. The ones of other owners would be deleted with their accounts """
+    owner_id = section.course.repo.user_id
     courses = db.select(RepoCourse.id).join(ProfessorRepo,
-        RepoCourse.repo_id == ProfessorRepo.id).where(ProfessorRepo.user_id == user_id)
+        RepoCourse.repo_id == ProfessorRepo.id).where(ProfessorRepo.user_id == owner_id)
+    condition = model.course_id.in_(courses)
+    return condition if user_id == owner_id else db.and_(condition,
+        model.owner_section_id.in_(taught_ids(user_id)))
+
+def available_schemes(section: CourseSection, user_id: int, nested: bool) -> list:
+    """ Return the schemes with a name that the professor of the given id may choose for the
+    section, the nested ones or the ones of sections, by their names, at most MAX_LISTED """
     return db.session.scalars(db.select(AssessmentScheme).where(
-        AssessmentScheme.course_id.in_(courses), AssessmentScheme.name.is_not(None),
+        available_condition(AssessmentScheme, section, user_id), AssessmentScheme.name.is_not(None),
         AssessmentScheme.nested.is_(nested)).order_by(db.func.lower(AssessmentScheme.name),
         AssessmentScheme.id).limit(MAX_LISTED)).all()
 
 def choosable_trees(section: CourseSection, shown: AssessmentScheme | None,
         user_id: int) -> list:
     """ Return the schemes whose trees the form of the schemes of the section may choose from: the
-    scheme of the section, and the given one that its page showed, if the section may use it (one
-    with a name of the courses of the professor of the given id) """
+    scheme of the section, and the given one that its page showed, if the professor of the given
+    id may choose it for the section (available_schemes()) """
     trees = [section.assessment_scheme]
     if shown is not None and shown.id != section.assessment_scheme_id and shown.id in {
-            scheme.id for scheme in available_schemes(user_id, nested=False) }:
+            scheme.id for scheme in available_schemes(section, user_id, nested=False) }:
         trees.append(shown)
     return trees
 

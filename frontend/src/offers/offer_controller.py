@@ -208,7 +208,7 @@ class OfferController:
     def delete_sections(offer: PlanOffer) -> int:
         """ Delete the sections of the offer, or move them to another offer of the unit in the term
         that has their course, and return how many were deleted. The ones that a professor opened
-        are not deleted: they stay with them, out of the offers """
+        are not deleted: they stay with their professors, out of the offers """
         others = [(other, taught_courses(other.plan)) for plan_offers in offers_of(offer.unit)
             .values() for other in plan_offers if other.id != offer.id
             and other.term_name() == offer.term_name()]
@@ -221,7 +221,7 @@ class OfferController:
             if other is not None:
                 section.offer = other
             elif section.course_id is not None:
-                section.leave_offer()
+                section.leave_offer(section.course.repo.user_id)
             else:
                 db.session.delete(section)
                 deleted += 1

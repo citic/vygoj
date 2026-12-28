@@ -10,11 +10,9 @@ from flask_babel import lazy_gettext
 from sqlalchemy.orm import contains_eager, joinedload
 
 from courses.course_section import CourseSection
-from courses.repo_course import RepoCourse
 from courses.section_unit import SectionUnit
 from db import db, is_id
-from offers.assigned_sections import assigned_professors
-from repos.professor_repo import ProfessorRepo
+from offers.assigned_sections import current_professors
 from units.academic_unit import AcademicUnit, branch, unit_tree
 from users import User
 
@@ -190,20 +188,15 @@ def choose_base(places: list) -> UnitProfessor:
 
 def teacher_ids(unit: AcademicUnit) -> set:
     """ Return the ids of the users who teach a section that has not ended, also one that has not
-    started, offered by the unit or by one inside it. The professor of a section is the owner of
-    the repo of its course, and in the ones of the published offers, also who the unit assigned
-    them to, before anybody opens them """
+    started, offered by the unit or by one inside it, and in the ones of the published offers, also
+    before anybody opens them """
     if unit.parent_id is None:
         offered = CourseSection.institution_id == unit.id
     else:
         unit_ids = [row.unit.id for row in branch(unit_tree(unit.institution()), unit)]
         offered = CourseSection.id.in_(db.select(SectionUnit.section_id)
             .where(SectionUnit.unit_id.in_(unit_ids)))
-    owners = (db.select(ProfessorRepo.user_id)
-        .join(RepoCourse, RepoCourse.repo_id == ProfessorRepo.id)
-        .join(CourseSection, CourseSection.course_id == RepoCourse.id)
-        .where(offered, CourseSection.ongoing_condition()))
-    return set(db.session.scalars(owners.union(assigned_professors(offered))))
+    return set(db.session.scalars(current_professors(offered)))
 
 def units_with_professors() -> set:
     """ Return the ids of the units that have professors, which are not deleted """

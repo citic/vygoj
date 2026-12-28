@@ -31,7 +31,7 @@
               <p class="unit">{{ header.unit.name }}</p>
 {%- endif %}
               <h2{{ macros.content_lang(it.course) }}>{{ it.course_name }}{% if it.course and it.course.title %} - {{ it.course.title }}{% endif %}</h2>
-              <p class="professor">{% if header.number %}{{ _('Section %(number)s', number=header.number) }} • {% endif %}{{ header.professor }}</p>
+              <p class="professor">{% if header.number %}{{ _('Section %(number)s', number=header.number) }} • {% endif %}{{ header.professors }}</p>
 {%- if header.moment %}
               <p class="moment">{{ header.moment }}</p>
 {%- endif %}

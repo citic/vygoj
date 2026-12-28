@@ -457,11 +457,17 @@
         </nav>
 {%- endmacro %}
 
-{#- The notice at the top of a problem or a page that the professor of the course or an administrator
+{#- The first letter of a text in uppercase, to start a sentence with it #}
+{%- macro sentence_start(text) -%}
+{{ text[:1]|upper }}{{ text[1:] }}
+{%- endmacro %}
+
+{#- The notice at the top of a problem or a page that a professor of the course or an administrator
     sees in the version of a section (ChosenVersion of courses/chosen_version.py), or none: which
-    section it is, whether its version is an earlier one, a link to the last version, and what
-    their work here changes, the text of the call block, which the page writes. A material that
-    the last version does not have has no link #}
+    section it is, whether its version is an earlier one, a link to the version that they usually
+    see (usual_name(), the last one but for who does not own the repo), and what their work here
+    changes, the text of the call block, which the page writes. A material that the usual version
+    does not have has no link #}
 {%- macro chosen_notice(version, missing) %}
 {%- if version %}
         <ul class="message_log chosen_notice">
@@ -469,7 +475,7 @@
 {%-   if version.earlier %} {{ _('The section shows an earlier version of the course.') }}{% endif %}
 {%-   if version.obstacle == 'missing' %} {{ missing }}{% endif %}
 {{-   caller() }}
-{%-   if version.last_url() %} <a href="{{ version.last_url() }}">{{ _('Open the last version') }}</a>{% endif %}</p></li>
+{%-   if version.usual_url() %} <a href="{{ version.usual_url() }}">{{ _('Open %(version)s', version=version.usual_name()) }}</a>{% endif %}</p></li>
         </ul>
 {%- endif %}
 {%- endmacro %}

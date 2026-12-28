@@ -33,12 +33,11 @@
           </thead>
           <tbody>
 {%- for section in it.sections.rows %}
-{%-   set professor = it.professors[section.course.repo.user_id] %}
             <tr class="section" data-status="{{ 'archived' if section.is_archived() else 'open' }}">
               <th scope="row" class="course">{{ section.course.name }}</th>
               <td class="number">{{ section.padded_number() }}</td>
               <td class="period">{{ section.period() }}</td>
-              <td class="professor"><a href="{{ url_for('get_user_page', user_id=professor.id) }}">{{ professor.fullname or professor.username }}</a></td>
+              <td class="professor">{% for professor in section.professors %}<a href="{{ url_for('get_user_page', user_id=professor.id) }}">{{ professor.fullname or professor.username }}</a>{{ ', ' if not loop.last }}{% endfor %}</td>
 {{- date_cell('start', section.start_date) }}
 {{- date_cell('end', section.end_date) }}
 {{- date_cell('archive', section.archive_date) }}

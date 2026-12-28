@@ -27,7 +27,7 @@ from sqlalchemy.orm import contains_eager, selectinload
 from db import commit_unique, db, is_id
 from courses.assessment_scheme import AssessmentScheme
 from courses.class_list import MAX_CODE_LENGTH, MAX_TYPE_LENGTH
-from courses.offered_section import OfferedInTerm
+from courses.offered_section import OfferedInTerm, SectionProfessor, taught_ids
 from courses.repo_course import RepoCourse, now
 from courses.section_calendar import today
 from courses.section_period import SectionPeriod
@@ -84,7 +84,7 @@ TERM_LETTERS = { 'I': 'a', 'II': 'b', 'III': 'c' }
 NO_TERM_LETTER = 'x'
 SECTION_CODE_FIELDS = ('year', 'term', 'campus_code', 'number')
 # Code of the solutions of the users who run the problems of a course without being enrolled in it:
-# its professor and administrators. Sections are numbered from 001, so no section has it
+# its professors and administrators. Sections are numbered from 001, so no section has it
 NO_SECTION_CODE = '0000x00000'
 # Largest cost (the column has 12 digits, 2 of them decimals)
 MAX_COST = 10 ** 10 - 1
@@ -201,11 +201,13 @@ class CourseSection(SectionPeriod, OfferedByUnits, OfferedInTerm, db.Model):
 
     @staticmethod
     def taught_by(user_id: int, courses: list = None, student_id: int = None) -> list:
-        """ Return the sections of the courses of the repos of the user, also of hidden courses, or
-        only the ones of the courses of the given names, or where the student of the given id is or
-        was enrolled, but not the ones that they withdrew from """
+        """ Return the sections whose professors have the user, whoever owns the repo of their
+        course, also of hidden courses, or only the ones of the courses of the given names, or where
+        the student of the given id is or was enrolled, but not the ones that they withdrew from.
+        The ones that a unit assigned to them and nobody opened have no course, so they are not
+        here """
         query = db.select(CourseSection).options(selectinload(CourseSection.lessons)).join(
-            RepoCourse).join(ProfessorRepo).where(ProfessorRepo.user_id == user_id)
+            RepoCourse).where(CourseSection.id.in_(taught_ids(user_id)))
         if courses is not None:
             query = query.where(RepoCourse.name.in_(courses))
         if student_id is not None:
@@ -339,28 +341,35 @@ def current_section(sections: list) -> CourseSection | None:
             section.id))
     return min(sections, key=lambda section: (section.start_date, section.id), default=None)
 
-def hides_drafts(code: str) -> bool:
-    """ Return whether the user whose solutions are in the section of the given code
-    (CourseController.find_course_version()) does not see the drafts: the students of a section,
-    but not the professor of the course nor the administrators, who are not enrolled in it """
-    return code != NO_SECTION_CODE
-
 def section_code(section: CourseSection) -> str:
     """ Return the code of the section, e.g. 2026b11002 (see TERM_LETTERS) """
     return (f'{section.year:04d}{TERM_LETTERS.get(section.term, NO_TERM_LETTER)}'
         f'{section.campus_code:02d}{section.number:03d}')
 
-def course_sections(course_id: int) -> list:
-    """ Return the sections of the course, the newest terms first, by their numbers """
-    return db.session.scalars(db.select(CourseSection).where(CourseSection.course_id == course_id)
-        .order_by(CourseSection.year.desc(), CourseSection.term.desc(), CourseSection.number,
-            CourseSection.campus_code)).all()
+def course_sections(course_id: int, professor_id: int = None) -> list:
+    """ Return the sections of the course, or only the ones that the professor of the given id
+    teaches, the newest terms first, by their numbers """
+    query = db.select(CourseSection).where(CourseSection.course_id == course_id)
+    if professor_id is not None:
+        query = query.where(CourseSection.id.in_(taught_ids(professor_id)))
+    return db.session.scalars(query.order_by(CourseSection.year.desc(), CourseSection.term.desc(),
+        CourseSection.number, CourseSection.campus_code)).all()
 
 def commit_section(course_id: int, commit: str) -> CourseSection | None:
     """ Return a section of the course of the given id that shows the given commit, any of them
     since all show the same version, or None """
     return db.session.scalar(db.select(CourseSection).filter_by(course_id=course_id,
         commit=commit).order_by(CourseSection.id).limit(1))
+
+def sections_of_others(owner_id: int) -> list:
+    """ Return the sections with the courses of the repos of the given user that somebody else
+    teaches, also with them, or that nobody teaches until their unit tells who. Deleting the user
+    would delete them, with the work of their students """
+    others = db.select(SectionProfessor.section_id).where(SectionProfessor.user_id != owner_id)
+    return db.session.scalars(db.select(CourseSection).join(RepoCourse).join(ProfessorRepo)
+        .where(ProfessorRepo.user_id == owner_id, db.or_(CourseSection.id.in_(others),
+            CourseSection.id.not_in(taught_ids(owner_id))))
+        .order_by(*CourseSection.order())).all()
 
 def unit_section_counts() -> dict:
     """ Return the number of sections of each institution, and the one of the sections that each

@@ -7,14 +7,17 @@ import datetime
 
 from courses.course_controller import CourseController
 from courses.course_section import NO_YEAR, CourseSection
+from courses.offered_section import MAX_SECTION_PROFESSORS
 from db import db
-from users import User
+from users import MAX_FULLNAME_LENGTH, User
 
 # Most assistants of a section
 MAX_ASSISTANTS = 20
 # Longest title of a course and place of a section in their copies. Longer ones are cut
 MAX_TITLE_LENGTH = 256
 MAX_PLACE_LENGTH = 400
+# Longest names of the professors of a section, with a comma and a space after each one
+MAX_NAMES_LENGTH = MAX_SECTION_PROFESSORS * (MAX_FULLNAME_LENGTH + 2)
 
 def now() -> datetime.datetime:
     """ Return the current time in UTC """
@@ -31,16 +34,16 @@ class SectionAssistant(db.Model):
         index=True)
     # None after the section is deleted: the user was its assistant anyway
     section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id', ondelete='SET NULL'))
-    # Copy of the data of the section (copy_section()): the title of its course, its number, its
-    # unit, institution, and campus, its year, None without it, its dates, if any, and the full name
-    # of its professor
+    # Copy of the data of the section (section_copy()): the title of its course, its number, its
+    # unit, institution, and campus, its year, None without it, its dates, if any, and the full
+    # names of its professors, separated by commas
     course_title = db.Column(db.String(MAX_TITLE_LENGTH), nullable=False)
     number = db.Column(db.Integer, nullable=False)
     place = db.Column(db.String(MAX_PLACE_LENGTH), nullable=False)
     year = db.Column(db.Integer)
     start_date = db.Column(db.Date)
     end_date = db.Column(db.Date)
-    professor_name = db.Column(db.String(128), nullable=False)
+    professor_names = db.Column(db.String(MAX_NAMES_LENGTH), nullable=False)
     # Whether the résumé of the user shows it, as they choose
     shown = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=now)
@@ -74,7 +77,6 @@ def section_copy(section: CourseSection) -> dict:
     """ Return the data of the section that its assistants keep, as columns of SectionAssistant """
     course = CourseController.load_course(section.course, section)
     title = (course.title if course else '') or section.course.name
-    professor = db.session.get(User, section.course.repo.user_id)
     return {
         'course_title': title[:MAX_TITLE_LENGTH],
         'number': section.number,
@@ -82,5 +84,6 @@ def section_copy(section: CourseSection) -> dict:
         'year': None if section.year == NO_YEAR else section.year,
         'start_date': section.start_date,
         'end_date': section.end_date,
-        'professor_name': professor.fullname or '',
+        'professor_names': ', '.join(professor.fullname for professor in section.professors
+            if professor.fullname),
     }

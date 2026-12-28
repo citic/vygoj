@@ -7,7 +7,7 @@ import itertools
 from sqlalchemy.orm import joinedload, selectinload
 
 from courses.course_section import DURATION_WEEKS, TERMS, CourseSection
-from courses.offered_section import SectionProfessor
+from courses.offered_section import SectionProfessor, taught_ids
 from courses.section_calendar import today
 from db import db
 from degrees.plan_course import InstitutionCourse
@@ -38,8 +38,7 @@ def assigned_courses(user_id: int) -> list:
     term """
     sections = db.session.scalars(db.select(CourseSection).join(CourseSection.offered_course)
         .options(joinedload(CourseSection.offered_course), selectinload(CourseSection.lessons))
-        .where(published(), to_open(), CourseSection.id.in_(db.select(SectionProfessor.section_id)
-            .where(SectionProfessor.user_id == user_id)))
+        .where(published(), to_open(), CourseSection.id.in_(taught_ids(user_id)))
         .order_by(CourseSection.year, CourseSection.term, InstitutionCourse.code,
             InstitutionCourse.id, CourseSection.number, CourseSection.campus_code)).all()
     return [{ 'offered_course': group[0].offered_course, 'sections': group }
@@ -47,10 +46,10 @@ def assigned_courses(user_id: int) -> list:
             key=lambda section: (section.year, section.term, section.offered_course_id))
         if (group := list(items))]
 
-def assigned_professors(condition):
-    """ Return the query of the ids of the professors of the sections of the published offers that
-    meet the SQL condition and have not ended, opened or not """
+def current_professors(condition):
+    """ Return the query of the ids of the professors of the sections that meet the SQL condition
+    and have not ended, also the ones of the published offers that nobody opened yet """
     return db.select(SectionProfessor.user_id).join(CourseSection,
-        CourseSection.id == SectionProfessor.section_id).where(condition, published(), db.or_(
-            to_open(), db.and_(CourseSection.course_id.is_not(None),
-                CourseSection.ongoing_condition())))
+        CourseSection.id == SectionProfessor.section_id).where(condition, db.or_(
+            db.and_(CourseSection.course_id.is_not(None), CourseSection.ongoing_condition()),
+            db.and_(published(), to_open()))).distinct()

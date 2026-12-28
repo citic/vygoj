@@ -286,7 +286,7 @@ class RubricItems:
     def may_choose_scale(self, key) -> bool:
         """ Return whether a component or a criterion may use the scale of the key: a scale of the
         form, or a stored one of the components of the trees that the page shows or of the
-        rubrics that a component may choose, or one with a name of the courses of the professor """
+        rubrics that a component may choose, or one of available_items() """
         if not isinstance(key, int):
             return key is not None and any(entry.key == key for entry in self.scales)
         return key in self.choosable_ids()[1]
@@ -302,11 +302,11 @@ class RubricItems:
                 form.user_id) for component in tree.graded_components()]
             rubrics = { component.rubric for component in components if component.rubric }
             rubrics |= { entry.stored for entry in self.rubrics if entry.stored }
-            rubrics |= set(available_items(Rubric, form.user_id))
+            rubrics |= set(available_items(Rubric, form.section, form.user_id))
             scales = { criterion.scale for rubric in rubrics for criterion in rubric.criteria }
             scales |= { component.scale for component in components if component.scale }
             scales |= { entry.stored for entry in self.scales if entry.stored }
-            scales |= set(available_items(Scale, form.user_id))
+            scales |= set(available_items(Scale, form.section, form.user_id))
             self.choosable = ({ rubric.id for rubric in rubrics },
                 { scale.id for scale in scales })
         return self.choosable
@@ -411,12 +411,12 @@ class RubricFieldsets:
 
     def options(self, fieldsets: list, model, letter: str) -> list:
         """ Return the rubrics or scales that the page may choose: the ones of its fieldsets, and
-        the ones with a name of the courses of the professor, with their refs and labels """
+        the ones with a name that the professor may choose, with their refs and labels """
         options = [{ 'ref': fieldset['ref'],
             'label': fieldset['fields'].name.data or fieldset['title'] } for fieldset in fieldsets]
         refs = { option['ref'] for option in options }
         options += [{ 'ref': f'{letter}{item.id}', 'label': item.shown(item.name) }
-            for item in available_items(model, self.form.user_id)
+            for item in available_items(model, self.form.section, self.form.user_id)
             if f'{letter}{item.id}' not in refs]
         return options
 

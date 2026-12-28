@@ -4,7 +4,7 @@ contains it. They come from the courses of an offer, which may show sections of 
 answer them again, in the emphasis of the plan that their URL chooses (?emphasis=<id>). See
 "Sections of an offer" in design/readme.adoc """
 import flask
-from flask_babel import gettext
+from flask_babel import gettext, ngettext
 
 from activity_log import log_event
 from courses.course_section import CourseSection
@@ -70,21 +70,20 @@ class OfferedSectionController:
     @staticmethod
     def save(section: CourseSection, offer: PlanOffer):
         """ Store the data of the form in the section, new or not, and answer the courses of the
-        offer that shows it, or the errors of the form. If the form removes the professor who
-        opened the section, ask first (detach=1): it leaves the offer with them and its students,
-        and another one, to open, takes its place """
+        offer that shows it, or the errors of the form. If the form removes professors of a section
+        that one of them opened, ask first (remove=1): it goes on with its course and students,
+        and they lose their access to it """
         form = OfferedSectionForm()
         if form.validate_on_submit():
             form.check(section)
         if form.errors:
             return refuse_form(form)
-        is_new, detached = section.id is None, {}
+        is_new = section.id is None
         old_values = None if is_new else OfferedSection.values(section)
-        if form.removes_opener(section):
-            if flask.request.form.get('detach') != '1':
-                return ask(OfferedSectionController.detach_question(section), { 'detach': '1' })
-            detached = { 'detached_section_id': section.id }
-            section = section.replace_in_offer()
+        removed = form.removed_professors(section)
+        if removed and flask.request.form.get('remove') != '1':
+            return ask(OfferedSectionController.removal_question(section, removed,
+                bool(form.professor_ids.data)), { 'remove': '1' })
         section.number, section.virtuality = form.number.data, form.virtuality.data
         section.room, section.lesson_times = form.room.data, form.lesson_times
         section.professor_ids = form.professor_ids.data
@@ -99,24 +98,29 @@ class OfferedSectionController:
             OfferedSection.log(section, 'add', offer_id=section.offer_id,
                 **OfferedSection.values(section))
         elif changes := changed_values(old_values, OfferedSection.values(section)):
-            OfferedSection.log(section, 'update', changes=changes, **detached)
+            OfferedSection.log(section, 'update', changes=changes)
         return OfferedSectionController.answer(offer)
 
     @staticmethod
-    def detach_question(section: CourseSection) -> str:
-        """ Return the question that the unit accepts to remove the professor who opened the
-        section """
-        user = section.course.repo.user
-        return gettext('%(name)s offered this section with the course %(course)s. If you remove'
-            ' them, they keep their section with its students, out of the offer, and this one'
-            ' waits for another professor to offer it. Remove them?',
-            name=user.fullname or user.username, course=section.course.name)
+    def removal_question(section: CourseSection, removed: list, has_others: bool) -> str:
+        """ Return the question that the unit accepts to remove the given professors (User) from
+        the section, which one of them opened, whether or not it has others then """
+        names = ', '.join(user.fullname or user.username for user in removed)
+        question = ngettext('This section is already offered with the course %(course)s.'
+            ' %(names)s will not see it nor its students anymore.', 'This section is already'
+            ' offered with the course %(course)s. %(names)s will not see it nor its students'
+            ' anymore.', len(removed), course=section.course.name, names=names)
+        rest = (gettext('The students, their grades, and the settings of the section stay for its'
+            ' other professors. Continue?') if has_others else gettext('The students, their grades,'
+            ' and the settings of the section stay, but nobody attends them until you choose'
+            ' another professor. Continue?'))
+        return f'{question} {rest}'
 
     @staticmethod
     def delete_section(offer_id: int, section_id: int):
         """ Delete the section of the given id, and answer the courses of the offer of the given id,
         which shows it. A course that left every plan goes with its last section. The section that a
-        professor opened only leaves the offer: it stays with them and its students """
+        professor opened only leaves the offer: it stays with its professors and students """
         section, offer = OfferedSectionController.find(offer_id, section_id)
         institution_id = section.offered_course.institution_id
         values = { 'offer_id': section.offer_id, 'course_code': section.offered_course.code,
@@ -125,7 +129,7 @@ class OfferedSectionController:
             db.session.delete(section)
         else:
             values['detached_section_id'] = section.id
-            section.leave_offer()
+            section.leave_offer(section.course.repo.user_id)
         delete_unused_courses(institution_id)
         db.session.commit()
         log_event('offered_section', { 'action': 'delete', 'section_id': section_id, **values })

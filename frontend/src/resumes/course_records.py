@@ -58,8 +58,8 @@ def courses_taken(user_id: int) -> list:
     return records
 
 def courses_taught(user_id: int) -> list:
-    """ Return the sections of the courses of the user as their professor, the newest first
-    (CourseRecord), without the ones that have no students, e.g. to try a course """
+    """ Return the sections that the user teaches or taught, the newest first (CourseRecord),
+    without the ones that have no students, e.g. to try a course """
     sections = CourseSection.taught_by(user_id)
     students = CourseSection.student_counts(sections)
     # The last version of each course, instead of the one of each section, since only its title is
@@ -72,12 +72,12 @@ def assistantship_entry(assistant: SectionAssistant) -> dict:
     """ Return the section where the user was an assistant as an entry of their work experience, as
     the ones that they write (resumes/resume.py) """
     values = { 'course': assistant.course_title, 'number': f'{assistant.number:03d}',
-        'professor': assistant.professor_name }
+        'professors': assistant.professor_names }
     entry = {
         'role': gettext('Course assistant'),
         'organization': assistant.place,
-        'details': gettext('%(course)s, section %(number)s. Professor: %(professor)s', **values)
-            if assistant.professor_name else gettext('%(course)s, section %(number)s', **values),
+        'details': gettext('%(course)s, section %(number)s. Taught by: %(professors)s', **values)
+            if assistant.professor_names else gettext('%(course)s, section %(number)s', **values),
     }
     dates = { 'start': assistant.start_date, 'end': assistant.end_date }
     for name, date in dates.items():

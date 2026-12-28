@@ -127,18 +127,18 @@
 {%- endif %}
 {%- endmacro %}
 
-{#- The buttons below the header, after their label, with what its professor and administrators may see: the course as
-    the last pull left it, unless the repo does not have it anymore, and each one of its sections
-    (course_sections()), with their labels (section_labels()). The chosen section is none in the
-    course. The sections open in the view where the user is: the one of the students, with the
+{#- The buttons below the header, after their label, with what its professors and administrators may
+    see: the course as the last pull left it (whole_course), and each one of its
+    sections that they may choose (CourseViewer.sections()), with their labels (section_labels()). The
+    chosen section is none in the course. The sections open in the view where the user is: the one of the students, with the
     search of its contents (query), or the one of the professor (professor_view), in the same tab
     (section-page.js). Nothing without sections #}
-{%- macro section_choice(name, sections, labels, chosen=none, professor_view=false, query='') %}
+{%- macro section_choice(name, sections, labels, chosen=none, professor_view=false, query='', whole_course=false) %}
 {%- if sections %}
             <nav class="section_choice" aria-label="{{ _('Sections of %(name)s', name=name) }}">
               <p class="label">{{ _('Section') }}:</p>
               <ul>
-{%- if not sections[0].course.hidden %}
+{%- if whole_course %}
                 <li class="whole_course"><a class="button small outline neutral" href="{{ url_for('get_course', name=name, q=query or none) }}" title="{{ _('The course as the last pull of its repository left it, with the dates of its plan') }}"{% if not chosen %} aria-current="true"{% endif %}>{{ _('Course') }}</a></li>
 {%- endif %}
 {%- for section in sections %}

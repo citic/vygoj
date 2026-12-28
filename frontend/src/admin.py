@@ -22,7 +22,8 @@ from werkzeug.security import generate_password_hash
 from db import db
 from activity_log import log_event
 from avatars import delete_avatar
-from courses.course_section import CourseSection
+from courses.course_section import CourseSection, section_code, sections_of_others
+from courses.repo_course import reported_names
 from data_table import Column, DataTable, choice_match, request_params, text_match
 from forms import choices
 from repos.disk_space import DiskReport
@@ -374,12 +375,25 @@ class UserAdminController:
         progress, runs, enrollments, and professor repos with their courses and the enrollments in
         them, which the database deletes in cascade, and their folder in DATA_FOLDER with their
         student repo and the clones of their professor repos. The activity log keeps what they
-        did. The number of the user is never given again """
+        did. The number of the user is never given again. Nothing is deleted if other professors
+        teach with the courses of the user, since their sections would be deleted too """
         username, folder = db_user.username, user_folder(db_user.username)
-        # The offers of the units keep the sections that the user opened, for others to open them
+        others = sections_of_others(db_user.id)
+        if others:
+            flask.flash(gettext('User %(username)s was not deleted, because their courses have'
+                ' sections of other professors, which would be deleted too: %(sections)s. Suspend'
+                ' the user instead.', username=username, sections=reported_names(
+                    [f'{section.course.name} {section_code(section)}' for section in others])),
+                'error')
+            return flask.redirect(flask.url_for('get_users_admin', **request_params()))
         for section in CourseSection.taught_by(db_user.id):
-            if section.offer_id is not None:
-                section.replace_in_offer()
+            if section.course.owned_by(db_user.id):
+                # The offers of the units keep the sections that the user opened, for others
+                if section.offer_id is not None:
+                    section.replace_in_offer()
+            elif section.offer_id is None and section.professor_ids == [db_user.id]:
+                # No unit assigns professors to the section anymore
+                section.professor_ids = [section.course.repo.user_id]
         # The database deletes the rows of the user, also the ones of the new sections
         db.session.flush()
         db.session.delete(db_user)

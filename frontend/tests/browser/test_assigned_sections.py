@@ -61,8 +61,8 @@ def test_offer_assigned_section(page: Page, professor):
 
 @pytest.mark.browser_errors
 def test_remove_who_offered_the_section(page: Page, admin, professor, unit_id):
-    """ Removing the professor who offered a section asks first, and leaves another one without a
-    course in its place """
+    """ Removing the professor who offered a section asks first, and the section stays in the offer
+    with its course, for another professor """
     log_in(page, professor)
     page.goto('/section/1/offer/CI0112')
     page.click('#section_form input[type="submit"]')
@@ -82,8 +82,9 @@ def test_remove_who_offered_the_section(page: Page, admin, professor, unit_id):
     expect(row.locator('.opened_course')).to_have_text('CI0112')
     form.locator('[type="submit"]').click()
     expect(form).to_have_count(0)
-    expect(row.locator('.opened_course')).to_have_count(0)
-    assert len(questions) == 2 and 'offered this section with the course CI0112' in questions[0]
+    expect(row.locator('.section_professors')).to_have_text('To be assigned')
+    expect(row.locator('.opened_course')).to_have_text('CI0112')
+    assert len(questions) == 2 and 'already offered with the course CI0112' in questions[0]
 
 @pytest.mark.usefixtures('unit_id')
 @pytest.mark.parametrize('width', [1280, 375])

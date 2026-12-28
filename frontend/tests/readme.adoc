@@ -200,8 +200,11 @@ A test fails if a request raised an exception that Flask answered with HTTP 500,
 | `test_teaching_teams.py`
 | Who coordinates the courses that the units offer (#176): the form that names and removes them, with its errors, who names them, the names that are not public, the course that several offers share, what happens to the coordinators when an offer is copied, goes to another term, or is deleted, and when a course leaves its plan or goes to another unit, and the events of the log.
 
+| `test_section_professors.py`
+| The professors of a section, with the same permissions whoever owns the repo of its course (#176): the sections of their home page, the pages and changes that each one opens, and the students that the owner of the repo does not see, the versions of the course that they see and choose, with its drafts, files, and warnings, and the surveys and schemes of the sections that they teach.
+
 | `test_assigned_sections.py`
-| The sections of the offers that a unit assigns to its professors (#249): the ones of their home page, of the published offers of the current terms, the pages that open one with a prepared course, who may open it, the fields that only the unit changes, whatever a request sends, the schedule that the students see, and what happens to the section and to the offer when the unit removes the professor, or the section, the offer, or the user are deleted.
+| The sections of the offers that a unit assigns to its professors (#249): the ones of their home page, of the published offers of the current terms, the pages that open one with a prepared course, who may open it, the fields that only the unit changes, whatever a request sends, the schedule that the students see, and what happens to the section and to the offer when the unit removes a professor, or the section, the offer, or the user are deleted, and the user who cannot be deleted because others teach with their courses.
 
 | `test_section_schedule.py`
 | The schedules as people write them (#249): the days and hours that are read, the texts that are refused, and the ones that the pages show in each language.

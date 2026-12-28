@@ -12,7 +12,7 @@ The breakdown of each added component is a score for each task (a component of t
 its direct grade), a scale of levels or a rubric for each task (a component of tasks too,
 courses/rubric_form.py, whose rubrics and scales follow the schemes in the form), or a nested
 scheme (a component of a scheme), chosen among the nested schemes of the tree, the ones with a
-name of the courses of the professor, and the new ones of the form.
+name that the professor may choose (available_schemes()), and the new ones of the form.
 
 Each scheme of the form has a ref: s and its id, or n and a number for a new one (n0, a copy of
 the scheme of the section). Only the schemes that the section owns are editable: the page shows
@@ -422,7 +422,7 @@ class AssessmentForm(flask_wtf.FlaskForm):
     def may_choose(self, key) -> bool:
         """ Return whether a component may be broken down by the scheme of the key: a nested
         scheme of the form, or a stored nested one of the tree of the scheme of the section or of
-        the scheme that the page showed, or one with a name of the courses of the professor """
+        the scheme that the page showed, or one of available_schemes() """
         if not isinstance(key, int):
             return key != NEW_ROOT and any(entry.key == key for entry in self.entries)
         return key in self.choosable_ids()
@@ -437,7 +437,7 @@ class AssessmentForm(flask_wtf.FlaskForm):
                 for tree in choosable_trees(self.section, shown, self.user_id)
                 for scheme, depth in tree.walk() if depth > 0 }
             self.choosable |= { scheme.id
-                for scheme in available_schemes(self.user_id, nested=True) }
+                for scheme in available_schemes(self.section, self.user_id, nested=True) }
         return self.choosable
 
     def check_lock(self) -> bool:
@@ -625,8 +625,8 @@ class SchemeFieldsets:
 
     def breakdown_options(self) -> list:
         """ Return the schemes that the breakdowns of the components may choose besides the
-        score: the nested schemes of the page, and the ones with a name of the courses of the
-        professor, with their refs, labels, and numbers of tasks """
+        score: the nested schemes of the page, and the ones with a name that the professor may
+        choose, with their refs, labels, and numbers of tasks """
         options, refs = [], set()
         for fieldset in self.items[1:]:
             fields = fieldset['fields']
@@ -634,7 +634,7 @@ class SchemeFieldsets:
                 'label': fields.name.data or fieldset['title'],
                 'task_total': fieldset['scheme'].task_total() if fieldset['scheme'] else 0 })
             refs.add(fieldset['ref'])
-        for scheme in available_schemes(self.form.user_id, nested=True):
+        for scheme in available_schemes(self.form.section, self.form.user_id, nested=True):
             if f's{scheme.id}' not in refs:
                 options.append({ 'ref': f's{scheme.id}', 'label': scheme.name,
                     'task_total': scheme.task_total() })
@@ -696,9 +696,9 @@ class SchemeChoiceForm(flask_wtf.FlaskForm):
     scheme_id = wtforms.IntegerField(validators=[validators.InputRequired()])
 
 def choosable_roots(section: CourseSection, user_id: int) -> list:
-    """ Return the schemes with a name of the courses of the professor of the given id that the
-    section may use instead of its scheme """
-    return [scheme for scheme in available_schemes(user_id, nested=False)
+    """ Return the schemes with a name that the professor of the given id may choose for the
+    section instead of its scheme """
+    return [scheme for scheme in available_schemes(section, user_id, nested=False)
         if scheme.id != section.assessment_scheme_id]
 
 def choose_scheme(section: CourseSection, scheme: AssessmentScheme) -> list:

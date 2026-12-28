@@ -6,7 +6,8 @@ read only, and change neither the grade nor the suggestions of this one.
 
 A course only requires courses of its repo, but the assessments keep the name of their course, and
 the repo of a professor may be a copy of the one of another, whose courses have the same names. So
-only the sections that the professor of this course teaches count (sections()). The notes of the
+only the sections that the logged professor, who teaches this one, teaches count (sections()),
+not the ones of the other professors of this section. The notes of the
 assessments never leave the server from here: they are in the page of the student in that section.
 See "Assessment of concepts" in design/readme.adoc """
 import functools
@@ -21,6 +22,7 @@ from courses.rubric import concepts_rubric
 from courses.section_calendar import time_zone
 from courses.student_review import StudentReview
 from courses.student_tasks import rubric_view, value_view
+from users import User
 
 class RequisiteAssessments:
     """ The assessments of a student in the sections of the courses that their course requires, for
@@ -38,7 +40,7 @@ class RequisiteAssessments:
         of the course, code of the section): CourseSection} """
         names = { course.name for courses in self.concept_map.assessed_in.values()
             for course in courses }
-        sections = CourseSection.taught_by(self.review.section.course.repo.user_id, sorted(names))
+        sections = CourseSection.taught_by(User.logged_id(), sorted(names))
         return { (section.course.name, section_code(section)): section for section in sections }
 
     def course_names(self, code: str) -> list:

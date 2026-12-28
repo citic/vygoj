@@ -33,7 +33,7 @@ def assistants() -> list:
     """ Return the columns of the assistants of every section, without their users """
     with app.app_context():
         return [{ name: getattr(row, name) for name in ('id', 'user_id', 'section_id', 'number',
-            'course_title', 'place', 'year', 'start_date', 'end_date', 'professor_name', 'shown') }
+            'course_title', 'place', 'year', 'start_date', 'end_date', 'professor_names', 'shown') }
             for row in db.session.scalars(db.select(SectionAssistant).order_by(
                 SectionAssistant.id))]
 
@@ -50,7 +50,7 @@ def test_add_and_remove(client, professor, student, section_id, log_events):
     assert row == { 'id': row['id'], 'user_id': student.id, 'section_id': section_id, 'number': 1,
         'course_title': 'Programming I', 'place': 'Sede Central', 'year': 2026,
         'start_date': datetime.date(2026, 3, 9), 'end_date': datetime.date(2026, 7, 4),
-        'professor_name': fullname, 'shown': True }
+        'professor_names': fullname, 'shown': True }
     page = client.get(f'/section/{section_id}').text
     assert f'/section/{section_id}/assistant/{row["id"]}/remove' in page
     # Another section does not remove them
@@ -80,7 +80,7 @@ def test_users_who_are_not_added(client, professor, make_user, section_id, monke
     client.login(professor)
     for user, message in ((suspended.username, 'No active user has'), ('nobody', 'No active user'),
             ('', 'No active user has'), ('a' * 1000, 'No active user has'),
-            ('a\0b', 'No active user has'), (professor.username, 'You are the professor')):
+            ('a\0b', 'No active user has'), (professor.username, 'is a professor of the section')):
         add(client, section_id, user)
         assert message in client.get(f'/section/{section_id}').text, user
     assert not assistants()

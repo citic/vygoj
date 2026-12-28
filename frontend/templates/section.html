@@ -62,13 +62,17 @@
 {%- elif it.form.locked %}
         <p class="locked_note">{{ _('The section has or had students, so its year, term, campus code, and number cannot change: they make its code, which names the folders of their solutions.') }}</p>
 {%- endif %}
+{%- if it.section and it.section.professors|length > 1 %}
+        <p class="professors_note">{{ _('Professors of the section, all of them with the same permissions: %(names)s.', names=it.section.professor_names()) }}</p>
+{%- endif %}
         {#- section.js enables the button of the form when its required fields are filled, writes
             the weeks of each duration (data-weeks), pads the section numbers and the campus code
             with zeros, estimates the end and archive dates from the start date and the weeks,
             skipping the ones without lessons (data-calendar), remembers the values of the form for
             the next new section (data-new fills a new one), but not of the ones of an offer, whose
-            dates it estimates at once (data-opened), and asks before Cancel leaves a changed form. The form of a section posts to its page with #settings, so the browser
-            shows that tab again #}
+            dates it estimates at once (data-opened), and asks before Cancel leaves a changed form.
+            The form of a section posts to its page with #settings, so the browser shows that tab
+            again #}
         <form method="post" id="section_form" class="fieldset_columns"{% if it.section %} action="{{ url_for('get_section', section_id=it.section.id, _anchor='settings') }}"{% endif %} data-weeks='{{ it.weeks|tojson }}' data-calendar='{{ it.calendar|tojson }}'{% if not it.section and not it.form.is_submitted() %} data-{{ 'opened' if it.offered else 'new' }}{% endif %}>
           {{ it.form.hidden_tag() }}
           <p class="required_note">{{ _('Fields marked with * are required.') }}</p>
@@ -223,7 +227,7 @@
             and the data of the section take its place #}
 {%- if it.header_course %}
 {%- set students = it.progress.students if it.progress else 0 %}
-{%- set choice = headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, professor_view=true) %}
+{%- set choice = headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, professor_view=true, whole_course=it.whole_course) %}
 {%- call headers.course_header(it.header_course, it.average, ngettext('Average of %(num)d student', 'Average of %(num)d students', students), _('Average of the grades of the students of the section, without the ones who have attempted nothing'), choice, it.section) %}
 {%- call headers.course_view(_('Professor view'), it.section.commit, it.section, it.section_code, section_update()) %}
 {{- headers.view_button(url_for('get_course', name=it.course.name, section=it.section.id), _('Switch to the student view'), 'person') }}

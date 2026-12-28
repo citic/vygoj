@@ -65,8 +65,8 @@
                         <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
 {%- endcall %}
 {%- endcall %}
-            {#- The sections that the professor offered, in the card of their course, with Offer
-                for more sections while the repo has the course. Each section shows the commit of
+            {#- The sections that the professor teaches, in the card of their course, with Offer
+                for more sections if the repo of the course is theirs and still has it. Each section shows the commit of
                 its course when it was offered or updated: Update (confirm.js asks for
                 confirmation) makes it show the last pull, Edit opens the Settings tab of the
                 page of the section, which the rest of the row opens in its Exercises tab, and
@@ -90,7 +90,7 @@
 {%- endcall %}
 {%- endset %}
 {%- call macros.course_entry(entry, sections=sections) %}
-{%-   if not entry.repo_course.hidden %}
+{%-   if entry.is_owned and not entry.repo_course.hidden %}
 {{- macros.course_offer(entry.course) }}
 {%-   endif %}
                         <a class="enter button outline" href="/course/{{ entry.course.name }}">{{ _('Enter') }}<span class="symbol material-symbols-outlined" aria-hidden="true">chevron_right</span></a>

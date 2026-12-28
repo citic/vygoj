@@ -35,8 +35,9 @@ class AssistantController:
         assistants = SectionAssistant.of_section(section.id)
         if not user:
             flask.flash(gettext('No active user has this username or email.'), 'error')
-        elif user.id == section.course.repo.user_id:
-            flask.flash(gettext('You are the professor of the section.'), 'error')
+        elif section.is_taught_by(user.id):
+            flask.flash(gettext('%(name)s is a professor of the section.',
+                name=user.fullname or user.username), 'error')
         elif any(assistant.user_id == user.id for assistant in assistants):
             flask.flash(gettext('%(name)s is already an assistant of the section.',
                 name=user.fullname or user.username), 'info')

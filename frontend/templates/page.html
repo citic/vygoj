@@ -10,12 +10,14 @@
 {{- macros.review_notice(_('Answers of %(name)s in %(section)s, read only.', name=it.review.student_name(), section=it.review.section_name())) }}
 {%- endif %}
 {#- The version of a section that the professor chose, whose questions take answers only if they
-    are the ones of the last version (chosen_page() of page_controller.py) #}
+    are the ones of the version that they usually see (chosen_page() of page_controller.py) #}
 {%- set version = it.chosen_version %}
-{%- call macros.chosen_notice(version, _('The last version does not have this page.')) %}
+{%- set usual = version.usual_name() if version %}
+{%- set Usual = macros.sentence_start(usual) if version %}
+{%- call macros.chosen_notice(version, _('%(version)s does not have this page.', version=Usual)) %}
 {%-   if it.banks %}
-{%-     if version.obstacle == 'changed' %} {{ _('The last version has other questions, so the ones here take no answers, and do not show the ones that you gave.') }}
-{%-     elif version.obstacle == 'failed' %} {{ _('The judge could not compare it with the last version, so its questions take no answers. Reload the page later.') }}
+{%-     if version.obstacle == 'changed' %} {{ _('%(version)s has other questions, so the ones here take no answers, and do not show the ones that you gave.', version=Usual) }}
+{%-     elif version.obstacle == 'failed' %} {{ _('The judge could not compare it with %(version)s, so its questions take no answers. Reload the page later.', version=usual) }}
 {%-     elif version.obstacle %} {{ _('Its questions take no answers.') }}
 {%-     endif %}
 {%-   endif %}

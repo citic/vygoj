@@ -184,11 +184,12 @@ def test_open_section(teaching, units, people, log_events):
     assert 'abc' not in str(events)
     page = taught(teaching)
     assert '/section/1/offer' not in page and shown_schedules(page) == [SCHEDULE_TEXT]
-    # The other professor has nothing to open, and no permissions
+    # The other professor has nothing to open, and teaches the section too
     teaching.logout()
     teaching.login(people['ann'])
-    assert 'section/1' not in taught(teaching)
-    assert teaching.get('/section/1').status_code == 403
+    page = taught(teaching)
+    assert '/section/1/offer' not in page and shown_schedules(page) == [SCHEDULE_TEXT]
+    assert 'Prof, Ann Mora' in teaching.get('/section/1').text
 
 def test_edit_opened_section(client, opened):
     """ The professor changes their part of the section, never the one of the unit """
@@ -214,7 +215,8 @@ def test_unit_without_campus(teaching, units):
     assert f'placeholder="{placeholder}"' not in teaching.get(OPEN_URL).text
 
 def test_open_twice(teaching, people, make_repo):
-    """ Only one professor opens a section: the others are told that somebody did """
+    """ Only one professor opens a section, with their course: the others are told that somebody
+    did """
     make_repo(people['ann'], ANOTHER_COURSE)
     assert teaching.post(OPEN_URL, data=FORM).status_code == 302
     teaching.logout()
@@ -277,7 +279,7 @@ def test_unit_changes_opened_section(client, opened):
     """ The unit changes the schedule of an opened section at any time, and its number until it has
     students """
     client.login(opened['dean'])
-    ids = [opened['prof'].id]
+    ids = [opened['prof'].id, opened['ann'].id]
     data = edit_form(schedule='L 7-9', number='2', professor_ids=ids)
     response = client.post('/admin/offers/1/sections/1', data=data)
     assert response.status_code == 200 and 'CI0112' in response.text
@@ -306,7 +308,8 @@ def test_import_changes_opened_section(client, opened):
     assert 'Lab 1' in taught(client)
 
 def test_assistants_of_opened_section(client, opened):
-    """ The résumés of the assistants of the section get the number that the unit changes """
+    """ The résumés of the assistants of the section get the number and the professors that the unit
+    changes """
     with app.test_request_context():
         section = CourseSection.find(1)
         db.session.add(SectionAssistant(user_id=opened['student'].id, section_id=1,
@@ -314,9 +317,10 @@ def test_assistants_of_opened_section(client, opened):
         db.session.commit()
     client.login(opened['dean'])
     assert client.post('/admin/offers/1/sections/1', data=edit_form(number='6',
-        professor_ids=[opened['prof'].id])).status_code == 200
+        professor_ids=[opened['prof'].id, opened['bob'].id], remove='1')).status_code == 200
     with app.app_context():
-        assert SectionAssistant.of_section(1)[0].number == 6
+        assistant = SectionAssistant.of_section(1)[0]
+        assert (assistant.number, assistant.professor_names) == (6, 'Prof, Bob Mora')
 
 def test_number_of_another_section_of_the_professor(client, opened):
     """ The number is not the one of a section that the professor offered by themselves """
@@ -327,38 +331,47 @@ def test_number_of_another_section_of_the_professor(client, opened):
     assert response.json['errors'] == {
         'number': 'The course CI0112 has another section with this number.' }
 
-def test_remove_the_professor(client, opened, log_events):
-    """ The unit accepts first that the professor who opened the section keeps it with its students,
-    out of the offer, where another section takes its place """
+def test_replace_the_professor(client, opened, log_events):
+    """ The unit accepts first that the professor who opened the section loses it: it stays in the
+    offer, with its course and students, for the professor who takes their place """
     support.enroll(app, opened['student'], 1)
     client.login(opened['dean'])
-    data = edit_form(number='4', professor_ids=[opened['ann'].id])
+    before = stored()
+    data = edit_form(professor_ids=[opened['bob'].id])
     response = client.post('/admin/offers/1/sections/1', data=data)
-    assert response.status_code == 409 and response.json['confirm']['values'] == { 'detach': '1' }
-    assert 'Prof offered this section with the course CI0112' in \
-        response.json['confirm']['question']
-    assert section_ids() == [1]
-    response = client.post('/admin/offers/1/sections/1', data={ **data, 'detach': '1' })
-    assert response.status_code == 200 and 'CI0112' not in response.text
-    assert section_ids() == [1, 2]
-    assert stored(1) == { 'offer': None, 'number': 1, 'course': 'CI0112', 'professors': [],
-        'schedule': 'Tue 17:00-18:50, Fri 17:00-18:50' }
-    assert stored(2) == { 'offer': 1, 'number': 4, 'course': None,
-        'professors': [opened['ann'].id], 'schedule': 'Tue 17:00-18:50, Fri 17:00-18:50' }
+    assert response.status_code == 409 and response.json['confirm']['values'] == { 'remove': '1' }
+    question = response.json['confirm']['question']
+    assert 'offered with the course CI0112. Prof, Ann Mora will not see it' in question
+    assert 'stay for its other professors' in question
+    assert stored() == before
+    response = client.post('/admin/offers/1/sections/1', data={ **data, 'remove': '1' })
+    assert response.status_code == 200 and 'CI0112' in response.text
+    assert section_ids() == [1] and stored() == { **before, 'professors': [opened['bob'].id] }
     with app.app_context():
         assert Enrollment.exists(CourseSection.find(1), opened['student'].id)
-        assert OfferedSection.find(2).start_date == START
-    event = log_events('offered_section')[-1]['data']
-    assert (event['section_id'], event['detached_section_id']) == (2, 1)
-    # Its professor changes every field again
-    client.logout()
-    client.login(opened['prof'])
-    assert 'data-fixed' not in client.get('/section/1').text
+    changes = log_events('offered_section')[-1]['data']['changes']
+    assert changes['professor_user_ids'] == [before['professors'], [opened['bob'].id]]
+    for name, status in (('prof', 403), ('ann', 403), ('bob', 200)):
+        client.logout()
+        client.login(opened[name])
+        assert client.get('/section/1').status_code == status, name
+        assert client.get(f'/section/1/student/{opened["student"].id}').status_code == status
+
+def test_section_without_professors(client, opened):
+    """ A section that loses every professor waits for another one in its offer, but passes to the
+    owner of the course if it leaves the offer """
+    client.login(opened['dean'])
+    response = client.post('/admin/offers/1/sections/1', data=edit_form())
+    assert 'nobody attends them until' in response.json['confirm']['question']
+    assert client.post('/admin/offers/1/sections/1', data=edit_form(remove='1')).status_code == 200
+    assert stored()['professors'] == [] and stored()['course'] == 'CI0112'
+    assert client.post('/admin/offers/1/sections/1/delete').status_code == 200
+    assert stored()['professors'] == [opened['prof'].id] and stored()['offer'] is None
 
 @pytest.mark.parametrize('url', ['/admin/offers/1/sections/1/delete', '/admin/offers/1/delete'])
 def test_unit_deletes_opened_section(client, opened, log_events, url):
-    """ An opened section that leaves its offer, or whose offer is deleted, stays with its professor
-    and students """
+    """ An opened section that leaves its offer, or whose offer is deleted, stays with its
+    professors and students """
     support.enroll(app, opened['student'], 1)
     support.add_offered_section(app, 1, 'CI-0113')
     client.login(opened['dean'])
@@ -366,6 +379,7 @@ def test_unit_deletes_opened_section(client, opened, log_events, url):
     assert 'Delete section 001 of CI-0112 from the offer?' in page
     assert client.post(url).status_code == (200 if 'sections' in url else 302)
     assert stored(1)['course'] == 'CI0112' and stored(1)['offer'] is None
+    assert stored(1)['professors'] == [opened['prof'].id, opened['ann'].id]
     assert (stored(2) is None) == url.endswith('offers/1/delete')
     with app.app_context():
         assert Enrollment.exists(CourseSection.find(1), opened['student'].id)
@@ -408,12 +422,47 @@ def test_section_with_work_is_not_deleted(client, opened):
     assert client.post('/section/1/delete').status_code == 302
     assert section_ids() == [1] and stored()['offer'] == 1
 
-def test_delete_the_user_of_the_professor(client, opened, admin):
-    """ The offer keeps the section of a deleted user, without them """
+def set_professors(section_id: int, *users):
+    """ Make the users the professors of the section """
+    with app.app_context():
+        db.session.get(CourseSection, section_id).professor_ids = [user.id for user in users]
+        db.session.commit()
+
+def exists(user) -> bool:
+    """ Return whether the user is in the database """
+    with app.app_context():
+        return db.session.get(User, user.id) is not None
+
+@pytest.mark.parametrize('names', [('prof', 'ann'), ('ann',), ()])
+def test_owner_of_the_course_of_others_is_not_deleted(client, opened, admin, names):
+    """ The user whose course other professors teach with, or will, is not deleted, since their
+    section, with its students, would be deleted too """
+    set_professors(1, *(opened[name] for name in names))
     client.login(admin)
     assert client.post(f'/admin/users/{opened["prof"].id}/delete').status_code == 302
-    with app.app_context():
-        assert db.session.get(User, opened['prof'].id) is None
-    assert section_ids() == [2]
-    assert stored(2) == { 'offer': 1, 'number': 1, 'course': None,
-        'professors': [opened['ann'].id], 'schedule': 'Tue 17:00-18:50, Fri 17:00-18:50' }
+    page = client.get('/admin/users').text
+    assert 'User prof was not deleted' in page and f'CI0112 {YEAR}a11001' in page
+    assert exists(opened['prof']) and section_ids() == [1] and stored()['course'] == 'CI0112'
+
+def test_delete_the_only_professor(client, opened, admin):
+    """ The offer keeps the section of a deleted user who taught it alone with their course """
+    set_professors(1, opened['prof'])
+    client.login(admin)
+    assert client.post(f'/admin/users/{opened["prof"].id}/delete').status_code == 302
+    assert not exists(opened['prof']) and section_ids() == [2]
+    assert stored(2) == { 'offer': 1, 'number': 1, 'course': None, 'professors': [],
+        'schedule': 'Tue 17:00-18:50, Fri 17:00-18:50' }
+
+@pytest.mark.parametrize('leaves', [False, True])
+def test_delete_a_professor_of_the_course_of_another(client, opened, admin, leaves):
+    """ The section of a deleted professor with the course of another one waits in its offer for a
+    professor, or passes to the owner of the course if no unit offers it """
+    if leaves:
+        client.login(opened['dean'])
+        assert client.post('/admin/offers/1/sections/1/delete').status_code == 200
+        client.logout()
+    set_professors(1, opened['ann'])
+    client.login(admin)
+    assert client.post(f'/admin/users/{opened["ann"].id}/delete').status_code == 302
+    assert not exists(opened['ann']) and section_ids() == [1]
+    assert stored()['professors'] == ([opened['prof'].id] if leaves else [])

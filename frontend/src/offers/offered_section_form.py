@@ -45,11 +45,13 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
             raise validators.ValidationError(gettext('Write the days and times of the lessons, e.g.'
                 ' Mon 9:00-12:00, Thu 10:00-12:00, without lessons at once.')) from error
 
-    def removes_opener(self, section: CourseSection) -> bool:
-        """ Return whether the professor who opened the section, if any, is not among the ones of
-        the form. The section leaves the offer with them then """
-        return (section.course_id is not None
-            and section.course.repo.user_id not in self.professor_ids.data)
+    def removed_professors(self, section: CourseSection) -> list:
+        """ Return the professors (User) of the section that the form does not have, who lose their
+        access to it and its students, or an empty list if nobody opened it """
+        if section.course_id is None:
+            return []
+        return [professor for professor in section.professors
+            if professor.id not in self.professor_ids.data]
 
     def check(self, section: CourseSection):
         """ Add an error to the form if another section of the course has the number in the term, if
@@ -64,8 +66,7 @@ class OfferedSectionForm(flask_wtf.FlaskForm):
             same_number = same_number.where(CourseSection.id != section.id)
         if db.session.scalar(same_number.limit(1)) is not None:
             self.number.errors.append(gettext('The course has another section with this number.'))
-        elif (section.course_id is not None and self.number.data != section.number
-                and not self.removes_opener(section)):
+        elif section.course_id is not None and self.number.data != section.number:
             if has_student_work(section):
                 self.number.errors.append(gettext('The section has or had students, so its number'
                     ' does not change.'))

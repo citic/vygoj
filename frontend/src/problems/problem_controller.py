@@ -23,7 +23,8 @@ from content.material_warnings import warning_texts
 from content.repo_files import send_repo_file
 from courses.chosen_version import ChosenVersion
 from courses.course_controller import CourseController, file_version, shown_version
-from courses.course_section import hides_drafts, with_section
+from courses.course_section import with_section
+from courses.course_viewer import CourseViewer, hides_drafts
 from courses.grade_history import store_grade
 from courses.material_access import Attempt, MaterialAccess, enter_course
 from courses.other_version import OtherVersion
@@ -112,7 +113,7 @@ class ProblemController:
                 { 'href': with_section(problem.build_url(), chosen), 'text': problem.name },
             ],
             # The section that the professor chose in the course page, where the links go back, and
-            # its version of the problem compared with the last one, or None
+            # its version of the problem compared with the one that they usually see, or None
             'chosen_section': chosen,
             'chosen_version': version,
             'problem': problem,
@@ -131,9 +132,10 @@ class ProblemController:
             # The language of the last version of the solution of the student of the review, which
             # the page starts with
             'language': review.last_language(problem) if review else None,
-            # Problems of the files of the problem folder, only for the professor of the course
-            'warnings': (warning_texts(problem)
-                if review or CourseController.is_owner(course_name) else []),
+            # Problems of the files of the problem folder, only for the owner of the repo of the
+            # course, who may fix them
+            'warnings': (warning_texts(problem) if CourseViewer.of(course_name).is_owner
+                else []),
             # (number, problem) of the problems before and after this one in the course, or None
             'previous': previous,
             'next': following,
@@ -635,7 +637,7 @@ def fetch_problem_version(course_name: str, problem_name: str, attempt: Attempt 
     return loaded, section_code
 
 def load_problem(problem: vyg.Problem, section_code: str) -> vyg.Problem:
-    """ Return the problem of a course with its files loaded for the users of the section of the
+    """ Return the problem of a course with its files loaded for who sees it in the section of the
     given code, or abort with 503 if git fails, or with 404 if it is a draft that they do not see
     (hides_drafts()), or a problem without languages of the course, which is kept from them as a
     draft (is_kept_from_students()), as if it did not exist. Every route of a problem loads it
@@ -646,7 +648,8 @@ def load_problem(problem: vyg.Problem, section_code: str) -> vyg.Problem:
         app.logger.exception('could not load the problem %s of %s', problem.name,
             problem.get_course().name)
         flask.abort(503)
-    if is_kept_from_students(loaded) and hides_drafts(section_code):
+    if is_kept_from_students(loaded) and hides_drafts(
+            problem.get_course().name, section_code):
         flask.abort(404)
     return loaded
 
@@ -663,17 +666,17 @@ def other_problem(problem: vyg.Problem, section_code: str,
 
 def chosen_problem(problem: vyg.Problem, section_code: str) -> ChosenVersion | None:
     """ Return the version of the loaded problem of the section that its professor chose, compared
-    with the last one, with the languages that both judge the same, whose runs change their grade,
-    or None if they chose none (ChosenVersion.find()) """
+    with the one that they usually see, with the languages that both judge the same, whose runs
+    change their grade, or None if they chose none (ChosenVersion.find()) """
     chosen = ChosenVersion.find(problem, section_code, ProblemLoader.load)
-    if chosen and chosen.last:
-        chosen.share(shared_languages(problem, chosen.last), len(problem.languages))
+    if chosen and chosen.usual:
+        chosen.share(shared_languages(problem, chosen.usual), len(problem.languages))
     return chosen
 
 def graded_versions(versions: list, language: str) -> list:
     """ Return the versions of the problem that a run solves (solved_versions()) whose grade it
     changes: all of them, but for a run in the version of the section that its professor chose,
-    whose language the last version, the one of their grade, judges in another way
+    whose language the version that they usually see, the one of their grade, judges in another way
     (chosen_problem()) """
     chosen = chosen_problem(*versions[0]) if versions else None
     return versions if chosen is None or language in chosen.shared else []

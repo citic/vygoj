@@ -20,9 +20,9 @@
 {%- set names = {'number': section.padded_number(), 'name': course.code} %} data-delete-url="{{ url_for('delete_offered_section', offer_id=it.offer.id, section_id=section.id, emphasis=it.emphasis_id) }}" data-delete-question="{{ _('Delete section %(number)s of %(name)s from the offer? Its professor already offered it, and keeps it with its students.', **names) if section.course else _('Delete section %(number)s of %(name)s?', **names) }}"
 {%- endmacro %}
 
-{#- The course of the professor who opened the section, for who manages the unit #}
+{#- The course that a professor opened the section with, for who manages the unit #}
 {%- macro opened_course(section, it) %}
-{%- if it.can_edit and section.course %} <small class="opened_course" title="{{ _('Its professor offered it with the course %(name)s', name=section.course.name) }}">{{ section.course.name }}</small>{% endif %}
+{%- if it.can_edit and section.course %} <small class="opened_course" title="{{ _('It is already offered with the course %(name)s', name=section.course.name) }}">{{ section.course.name }}</small>{% endif %}
 {%- endmacro %}
 
 {#- The name of a professor. Visitors get no link to their page, which they cannot open #}

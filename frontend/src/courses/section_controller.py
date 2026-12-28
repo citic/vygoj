@@ -19,8 +19,8 @@ from activity_log import log_event
 from content.material_warnings import warning_text
 from courses.course_section import (DURATION_WEEKS, DURATIONS, INDEFINITE, MAX_COST, MAX_NUMBER,
     MAX_WEEKS, MAX_YEAR, MAX_SECTIONS_PER_COURSE, MIN_NUMBER, MIN_WEEKS, MIN_YEAR, MODALITIES,
-    NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection, Enrollment,
-    course_sections, section_code, section_labels, taken_numbers)
+    NO_YEAR, SECTION_CODE_FIELDS, SECTION_FIELDS, TERMS, CourseSection, Enrollment, section_code,
+    section_labels, taken_numbers)
 from courses.assessment_form import (AssessmentForm, SchemeChoiceForm, SchemeFieldsets,
     assessment_form, choosable_roots, choose_scheme, course_counts, tree_values)
 from courses.assessment_scheme import MAX_NAME_LENGTH, AssessmentScheme
@@ -29,11 +29,12 @@ from courses.rubric import (Rubric, Scale, item_name_taken, remove_unused_items,
 from courses.rubric_form import rubric_key, scale_key
 from courses.scheme_tree import name_taken, remove_unused, section_label, sections_using
 from courses.course_controller import CourseController
+from courses.course_viewer import CourseViewer
 from courses.material_dates import CourseDates, date_changes
 from courses.material_points import drafts_of, language_conflicts_of, problem_values
 from courses.offered_section import UNIT_FIELDS
 from courses.period_changes import PeriodChanges, period_changes
-from courses.repo_course import MAX_REPORTED_NAMES, RepoCourse
+from courses.repo_course import RepoCourse, reported_names
 from courses.section_assistant import SectionAssistant
 from courses.section_average import section_average
 from courses.section_calendar import form_calendar
@@ -102,10 +103,6 @@ def taken_name_error(name: str, ref: str) -> str | None:
     elif name_taken(name, int(ref[1:]) if ref[:1] == 's' and ref[1:].isdigit() else None):
         return gettext('Another assessment scheme has this name.')
     return None
-
-def reported_names(names: list) -> str:
-    """ Return the names of the problems for a message, up to MAX_REPORTED_NAMES """
-    return ', '.join(names[:MAX_REPORTED_NAMES]) + ', …' * (len(names) > MAX_REPORTED_NAMES)
 
 def padded_numbers(numbers: list) -> str:
     """ Return the numbers of sections with 3 digits, separated by spaces, e.g. 003 005 """
@@ -368,6 +365,7 @@ class SectionController:
             for number in numbers:
                 section = CourseSection(course_id=repo_course.id, commit=repo_course.commit,
                     assessment_scheme=AssessmentScheme(course_id=repo_course.id, weights=weights))
+                section.professor_ids = [User.logged_id()]
                 form.store_in(section, number)
                 sections.append(section)
             if (are_free(form, repo_course, sections[0], numbers)
@@ -569,7 +567,9 @@ class SectionController:
                 section_code=section_code(section))
             flask.flash(gettext('Section %(number)s of %(name)s updated.',
                 number=section.padded_number(), name=repo_course.name), 'success')
-            SectionController.tell_drafts(repo_course)
+            # The other professors do not see the drafts
+            if repo_course.owned_by(User.logged_id()):
+                SectionController.tell_drafts(repo_course)
         return flask.redirect(SectionController.back_url(section, to_page))
 
     @staticmethod
@@ -682,10 +682,13 @@ class SectionController:
 
     @staticmethod
     def own_section(section_id: int) -> CourseSection:
-        """ Return the section of the given id if its course is in a repo of the logged professor,
-        or else stop the request with 404 or 403 """
-        section = CourseSection.find(section_id)
-        SectionController.own_course(section and section.course)
+        """ Return the section of the given id if the logged professor teaches it, whoever owns the
+        repo of its course, or else stop the request with 404 if it does not exist, or 403 """
+        section, user_id = CourseSection.find(section_id), User.logged_id()
+        if not user_id or not section:
+            flask.abort(404)
+        if not has_role('professor') or not section.is_taught_by(user_id):
+            flask.abort(403)
         return section
 
     @staticmethod
@@ -754,7 +757,8 @@ class SectionController:
         assessment = assessment or assessment_form(section, User.logged_id(), sent=False)
         course = CourseController.load_course(repo_course, section)
         roster = roster or SectionRoster(section)
-        sections = course_sections(repo_course.id)
+        viewer = CourseViewer(repo_course)
+        sections = viewer.taught
         return flask.render_template('section.html', it={
             **form_values(form, repo_course),
             'title': gettext('Section %(number)s of %(name)s', number=section.padded_number(),
@@ -766,10 +770,12 @@ class SectionController:
             # cannot be loaded, with the average of the grades of its students
             'header_course': course,
             'average': section_average(section, course) if course else None,
-            # The sections of the course with their labels, whose pages the buttons below the header
-            # open
+            # The sections of the course that the professor teaches with their labels, whose pages
+            # the buttons below the header open, and whether the course without section is one of
+            # those buttons
             'sections': sections,
             'section_labels': section_labels(sections),
+            'whole_course': viewer.sees_whole_course(),
             # The tables of the exercises and the concepts of the version of the course of the
             # section with the grades of its students (section_progress.py), None if that version
             # cannot be loaded

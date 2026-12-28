@@ -87,16 +87,16 @@ def unit_logos(section: CourseSection) -> list:
 
 def signature_header(section: CourseSection, form: SignatureForm) -> dict:
     """ Return the data of the header of the sheet, but the ones of the course: the institution
-    and the main unit that offer the section, if any, with their logos, its professor, and the
-    activity. A generic sheet is for students of several sections, so it has no section """
-    professor = section.course.repo.user
+    and the main unit that offer the section, if any, with their logos, the names of its
+    professors, and the activity. A generic sheet is for students of several sections, so it has no
+    section """
     return {
         'institution': section.institution,
         'institution_logo': section.institution if logo_src(section.institution) else None,
         'unit': section.unit_links[0].unit if section.unit_links else None,
         'unit_logos': unit_logos(section),
         'number': None if form.generic.data else section.padded_number(),
-        'professor': professor.fullname or professor.username,
+        'professors': section.professor_names(),
         'moment': moment_text(form.date.data, form.start_time.data, form.end_time.data),
         'description': form.description.data,
     }

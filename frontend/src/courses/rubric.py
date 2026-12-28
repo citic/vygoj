@@ -31,11 +31,9 @@ from courses.assessment_scheme import (CONCEPTS, MAX_DESCRIPTION_LENGTH, MAX_NAM
     TOTAL_WEIGHT, AssessmentComponent, AssessmentScheme)
 from courses.concept_assessment import MAX_CRITERION_VALUE, ConceptAssessment
 from courses.course_section import CourseSection, section_code
-from courses.scheme_tree import MAX_LISTED, sections_using
+from courses.scheme_tree import MAX_LISTED, available_condition, sections_using
 from courses.task_grade import MAX_CRITERION_VALUES, MAX_SCORE, SCORE_DECIMALS, TaskGrade
-from courses.repo_course import RepoCourse
 from db import db
-from repos.professor_repo import ProfessorRepo
 
 # Most criteria of a rubric, and most levels of a scale (#229)
 MAX_CRITERIA = MAX_CRITERION_VALUES
@@ -359,13 +357,12 @@ def assessed_sections(sections: list) -> set:
     assessed = ConceptAssessment.assessed_sections(set(codes.values()))
     return { section for section, code in codes.items() if code in assessed }
 
-def available_items(model, user_id: int) -> list:
-    """ Return the rubrics or the scales (model) with a name of the courses of the repos of the
-    professor of the given id, and the one of VygOJ, by their names, at most MAX_LISTED """
-    courses = db.select(RepoCourse.id).join(ProfessorRepo,
-        RepoCourse.repo_id == ProfessorRepo.id).where(ProfessorRepo.user_id == user_id)
+def available_items(model, section: CourseSection, user_id: int) -> list:
+    """ Return the rubrics or the scales (model) with a name that the professor of the given id may
+    choose for the section (available_condition()), and the one of VygOJ, by their names, at
+    most MAX_LISTED """
     return db.session.scalars(db.select(model).where(
-        db.or_(model.course_id.is_(None), model.course_id.in_(courses)),
+        db.or_(model.course_id.is_(None), available_condition(model, section, user_id)),
         model.name.is_not(None)).order_by(db.func.lower(model.name), model.id)
         .limit(MAX_LISTED)).all()
 

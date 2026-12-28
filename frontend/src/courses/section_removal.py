@@ -1,7 +1,7 @@
-""" The end of a section before its time (#97): the page where its professor, an administrator, or
-who heads a unit that offers it deletes the section, if none of its students has work of their own
-in it (courses/section_work.py), or archives it since today instead, so its students only read it
-(#96). A section with work is not deleted by anybody for now. Only its professor sees what each
+""" The end of a section before its time (#97): the page where its professors, an administrator, or
+who heads a unit that offers it delete the section, if none of its students has work of their own
+in it (courses/section_work.py), or archive it since today instead, so its students only read it
+(#96). A section with work is not deleted by anybody for now. Only its professors see what each
 student did; the others see only the totals. See "Closing a section" in design/readme.adoc """
 import flask
 from flask_babel import gettext
@@ -24,7 +24,7 @@ class SectionRemovalController:
     @staticmethod
     def show(section_id: int):
         """ Show the page that asks whether to delete the section or to archive it, with the work
-        of its students, one by one only for its professor """
+        of its students, one by one only for its professors """
         section, teaches = SectionRemovalController.find_section(section_id)
         work = SectionWork(section)
         unit = SectionRemovalController.origin_unit(section)
@@ -109,14 +109,14 @@ class SectionRemovalController:
 
     @staticmethod
     def find_section(section_id: int, change: bool = False) -> tuple:
-        """ Return the section of the given id, and whether the logged user is its professor. Stop
-        the request with 404 if it does not exist, or with 403 if the user is not its professor, an
+        """ Return the section of the given id, and whether the logged user is a professor of it.
+        Stop the request with 404 if it does not exist, or with 403 if the user is not one, an
         administrator, nor heads a unit that offers it or one that contains it, which are locked
         if the request changes the section, so nobody changes it after losing the unit """
         section, user_id = CourseSection.find(section_id), User.logged_id()
         if section is None or not user_id:
             flask.abort(404)
-        if has_role('professor') and section.course.owned_by(user_id):
+        if has_role('professor') and section.is_taught_by(user_id):
             return section, True
         access = UnitAccess.for_change() if change else UnitAccess()
         access.require(access.is_admin or any(map(access.may_add, section.offering_units())))

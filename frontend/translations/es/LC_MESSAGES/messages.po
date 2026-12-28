@@ -80,8 +80,8 @@ msgid "%(course)s, section %(number)s"
 msgstr "%(course)s, grupo %(number)s"
 
 #, python-format
-msgid "%(course)s, section %(number)s. Professor: %(professor)s"
-msgstr "%(course)s, grupo %(number)s. Docente: %(professor)s"
+msgid "%(course)s, section %(number)s. Taught by: %(professors)s"
+msgstr "%(course)s, grupo %(number)s. Impartido por: %(professors)s"
 
 #, python-format
 msgid "%(criterion)s of task %(number)d of %(component)s"
@@ -314,6 +314,10 @@ msgid "%(month)s-%(day)s"
 msgstr "%(day)s-%(month)s"
 
 #, python-format
+msgid "%(name)s is a professor of the section."
+msgstr "%(name)s es docente del grupo."
+
+#, python-format
 msgid ""
 "%(name)s is already among the professors of the unit, maybe the former "
 "ones."
@@ -336,17 +340,6 @@ msgstr "%(name)s ya no es estudiante del grupo."
 #, python-format
 msgid "%(name)s is not an assistant of the section anymore."
 msgstr "%(name)s ya no es asistente del grupo."
-
-#, python-format
-msgid ""
-"%(name)s offered this section with the course %(course)s. If you remove "
-"them, they keep their section with its students, out of the offer, and "
-"this one waits for another professor to offer it. Remove them?"
-msgstr ""
-"%(name)s ofreció este grupo con el curso %(course)s. Si quita a este "
-"docente, conservará su grupo con sus estudiantes, fuera de la oferta, y "
-"este quedará a la espera de que otro docente lo ofrezca. ¿Quitar al "
-"docente?"
 
 #, python-format
 msgid "%(name)s, section %(number)s"
@@ -586,6 +579,30 @@ msgstr ""
 #, python-format
 msgid "%(used)s of %(total)s"
 msgstr "%(used)s de %(total)s"
+
+#, python-format
+msgid "%(version)s does not have this page."
+msgstr "%(version)s no tiene esta página."
+
+#, python-format
+msgid "%(version)s does not have this problem."
+msgstr "%(version)s no tiene este problema."
+
+#, python-format
+msgid ""
+"%(version)s has other questions, so the ones here take no answers, and do"
+" not show the ones that you gave."
+msgstr ""
+"%(version)s tiene otras preguntas, por lo que las de aquí no reciben "
+"respuestas ni muestran las que usted dio."
+
+#, python-format
+msgid ""
+"%(version)s judges this problem in another way, so your runs here do not "
+"change your grade."
+msgstr ""
+"%(version)s juzga este problema de otra manera, por lo que sus "
+"ejecuciones aquí no cambian su calificación."
 
 msgid "(No institution)"
 msgstr "(Sin institución)"
@@ -2836,6 +2853,10 @@ msgstr "Tiene ofertas de cursos"
 msgid "It has professors"
 msgstr "Tiene docentes"
 
+#, python-format
+msgid "It is already offered with the course %(name)s"
+msgstr "Ya se ofrece con el curso %(name)s"
+
 msgid "It is their base unit"
 msgstr "Es su unidad base"
 
@@ -2867,10 +2888,6 @@ msgstr "Su curso no se pudo cargar, así que sus fechas podrían cambiar."
 
 msgid "Its prerequisites are achieved: the difficulty is in the concept itself"
 msgstr "Sus requisitos están logrados: la dificultad está en el concepto mismo"
-
-#, python-format
-msgid "Its professor offered it with the course %(name)s"
-msgstr "Su docente lo ofreció con el curso %(name)s"
 
 msgid "Its questions take no answers."
 msgstr "Sus preguntas no reciben respuestas."
@@ -3533,8 +3550,9 @@ msgstr ""
 msgid "Open"
 msgstr "Abrir"
 
-msgid "Open the last version"
-msgstr "Abrir la última versión"
+#, python-format
+msgid "Open %(version)s"
+msgstr "Abrir %(version)s"
 
 #, python-format
 msgid "Open the page of %(name)s in that section"
@@ -3916,6 +3934,12 @@ msgstr "Docentes"
 
 msgid "Professors found"
 msgstr "Docentes encontrados"
+
+#, python-format
+msgid ""
+"Professors of the section, all of them with the same permissions: "
+"%(names)s."
+msgstr "Docentes del grupo, todos con los mismos permisos: %(names)s."
 
 msgid "Profile"
 msgstr "Perfil"
@@ -5705,20 +5729,21 @@ msgstr "La entrada y los argumentos son muy largos: a lo sumo %(size)s cada uno"
 msgid "The invitation of %(email)s was withdrawn."
 msgstr "Se retiró la invitación de %(email)s."
 
+#, python-format
 msgid ""
-"The judge could not compare it with the last version, so its questions "
-"take no answers. Reload the page later."
+"The judge could not compare it with %(version)s, so its questions take no"
+" answers. Reload the page later."
 msgstr ""
-"El juez no la pudo comparar con la última versión, por lo que sus "
-"preguntas no reciben respuestas. Recargue la página más tarde."
+"El juez no la pudo comparar con %(version)s, por lo que sus preguntas no "
+"reciben respuestas. Recargue la página más tarde."
 
+#, python-format
 msgid ""
-"The judge could not compare it with the last version, so your runs here "
-"do not change your grade. Reload the page later."
+"The judge could not compare it with %(version)s, so your runs here do not"
+" change your grade. Reload the page later."
 msgstr ""
-"El juez no lo pudo comparar con la última versión, por lo que sus "
-"ejecuciones aquí no cambian su calificación. Recargue la página más "
-"tarde."
+"El juez no lo pudo comparar con %(version)s, por lo que sus ejecuciones "
+"aquí no cambian su calificación. Recargue la página más tarde."
 
 #, python-format
 msgid ""
@@ -5763,26 +5788,6 @@ msgstr ""
 
 msgid "The last day must not be before the first one."
 msgstr "El último día no debe ser anterior al primero."
-
-msgid "The last version does not have this page."
-msgstr "La última versión no tiene esta página."
-
-msgid "The last version does not have this problem."
-msgstr "La última versión no tiene este problema."
-
-msgid ""
-"The last version has other questions, so the ones here take no answers, "
-"and do not show the ones that you gave."
-msgstr ""
-"La última versión tiene otras preguntas, por lo que las de aquí no "
-"reciben respuestas ni muestran las que usted dio."
-
-msgid ""
-"The last version judges this problem in another way, so your runs here do"
-" not change your grade."
-msgstr ""
-"La última versión juzga este problema de otra manera, por lo que sus "
-"ejecuciones aquí no cambian su calificación."
 
 #, python-format
 msgid ""
@@ -6418,6 +6423,21 @@ msgstr ""
 "Los estudiantes de los grupos no ven este problema, porque sus lenguajes "
 "y los del curso no tienen ninguno en común"
 
+msgid ""
+"The students, their grades, and the settings of the section stay for its "
+"other professors. Continue?"
+msgstr ""
+"Los estudiantes, sus calificaciones y la configuración del grupo se "
+"conservan para sus otros docentes. ¿Continuar?"
+
+msgid ""
+"The students, their grades, and the settings of the section stay, but "
+"nobody attends them until you choose another professor. Continue?"
+msgstr ""
+"Los estudiantes, sus calificaciones y la configuración del grupo se "
+"conservan, pero nadie los atiende hasta que usted elija a otro docente. "
+"¿Continuar?"
+
 msgid "The table cannot be read, e.g. because its quotes are not closed."
 msgstr ""
 "La tabla no se puede leer, por ejemplo porque sus comillas no están "
@@ -6773,6 +6793,20 @@ msgstr "Esta pregunta no admite más respuestas."
 msgid "This résumé is empty."
 msgstr "Este currículo está vacío."
 
+#, python-format
+msgid ""
+"This section is already offered with the course %(course)s. %(names)s "
+"will not see it nor its students anymore."
+msgid_plural ""
+"This section is already offered with the course %(course)s. %(names)s "
+"will not see it nor its students anymore."
+msgstr[0] ""
+"Este grupo ya se ofrece con el curso %(course)s. %(names)s ya no lo verá,"
+" ni a sus estudiantes."
+msgstr[1] ""
+"Este grupo ya se ofrece con el curso %(course)s. %(names)s ya no lo "
+"verán, ni a sus estudiantes."
+
 msgid "This session was ended from another one. Log in again."
 msgstr "Esta sesión se cerró desde otra. Ingrese de nuevo."
 
@@ -6973,6 +7007,16 @@ msgstr "Usuario %(username)s guardado."
 #, python-format
 msgid "User %(username)s suspended."
 msgstr "Usuario %(username)s suspendido."
+
+#, python-format
+msgid ""
+"User %(username)s was not deleted, because their courses have sections of"
+" other professors, which would be deleted too: %(sections)s. Suspend the "
+"user instead."
+msgstr ""
+"No se eliminó al usuario %(username)s, porque sus cursos tienen grupos de"
+" otros docentes, que se eliminarían también: %(sections)s. En su lugar, "
+"suspenda al usuario."
 
 msgid "User credentials"
 msgstr "Credenciales del usuario"
@@ -7505,9 +7549,6 @@ msgstr ""
 "Aún no está matriculado en ningún curso: matricule uno de los cursos "
 "disponibles."
 
-msgid "You are the professor of the section."
-msgstr "Usted es docente del grupo."
-
 msgid "You cannot remove your own administrator role."
 msgstr "No puede quitar su propio rol de administrador."
 
@@ -7609,11 +7650,11 @@ msgstr "Su docente le matriculó: pídale que le retire"
 
 #, python-format
 msgid ""
-"Your runs here change your grade only in these languages, which the last "
-"version judges in the same way: %(languages)s."
+"Your runs here change your grade only in these languages, which "
+"%(version)s judges in the same way: %(languages)s."
 msgstr ""
 "Sus ejecuciones aquí cambian su calificación solo en estos lenguajes, que"
-" la última versión juzga de la misma manera: %(languages)s."
+" %(version)s juzga de la misma manera: %(languages)s."
 
 msgid "Your runs here do not change your grade."
 msgstr "Sus ejecuciones aquí no cambian su calificación."
@@ -8148,6 +8189,9 @@ msgstr "el juez no está disponible, intente de nuevo más tarde"
 msgid "the judge rejected the run: %(reason)s"
 msgstr "el juez rechazó la ejecución: %(reason)s"
 
+msgid "the last version"
+msgstr "la última versión"
+
 #, python-format
 msgid "the list has two student codes for them, %(first)s and %(second)s"
 msgstr "la lista le asigna dos carnés distintos, %(first)s y %(second)s"
@@ -8245,6 +8289,10 @@ msgstr "las unidades de una institución tienen a lo sumo %(levels)d niveles"
 msgid "the username or the email is repeated in the file"
 msgstr "el nombre de usuario o el correo se repite en el archivo"
 
+#, python-format
+msgid "the version of section %(number)s"
+msgstr "la versión del grupo %(number)s"
+
 msgid "their account is suspended"
 msgstr "su cuenta está suspendida"
 
@@ -8253,6 +8301,9 @@ msgstr "cambió su carné"
 
 msgid "their type of enrollment changed"
 msgstr "cambió su tipo de matrícula"
+
+msgid "they are a professor of the section"
+msgstr "es docente del grupo"
 
 msgid "they had enrolled by themselves, and now only you withdraw them"
 msgstr "se había matriculado por su cuenta, y ahora solo usted puede retirarle"
@@ -8284,9 +8335,6 @@ msgstr "sin grupos"
 
 msgid "yesterday"
 msgstr "ayer"
-
-msgid "you are the professor of the section"
-msgstr "usted es docente del grupo"
 
 msgid "you cannot add more repositories"
 msgstr "no puede agregar más repositorios"
@@ -9575,4 +9623,96 @@ msgstr ""
 #~ "10-11:50, J 9-11:50; room, el lugar; "
 #~ "y virtuality, el nivel de virtualidad,"
 #~ " presencial si está vacío."
+
+#~ msgid "%(course)s, section %(number)s. Professor: %(professor)s"
+#~ msgstr "%(course)s, grupo %(number)s. Docente: %(professor)s"
+
+#~ msgid ""
+#~ "%(name)s offered this section with the"
+#~ " course %(course)s. If you remove "
+#~ "them, they keep their section with "
+#~ "its students, out of the offer, "
+#~ "and this one waits for another "
+#~ "professor to offer it. Remove them?"
+#~ msgstr ""
+#~ "%(name)s ofreció este grupo con el "
+#~ "curso %(course)s. Si quita a este "
+#~ "docente, conservará su grupo con sus "
+#~ "estudiantes, fuera de la oferta, y "
+#~ "este quedará a la espera de que"
+#~ " otro docente lo ofrezca. ¿Quitar al"
+#~ " docente?"
+
+#~ msgid "Its professor offered it with the course %(name)s"
+#~ msgstr "Su docente lo ofreció con el curso %(name)s"
+
+#~ msgid "Open the last version"
+#~ msgstr "Abrir la última versión"
+
+#~ msgid ""
+#~ "The judge could not compare it "
+#~ "with the last version, so its "
+#~ "questions take no answers. Reload the"
+#~ " page later."
+#~ msgstr ""
+#~ "El juez no la pudo comparar con"
+#~ " la última versión, por lo que "
+#~ "sus preguntas no reciben respuestas. "
+#~ "Recargue la página más tarde."
+
+#~ msgid ""
+#~ "The judge could not compare it "
+#~ "with the last version, so your "
+#~ "runs here do not change your "
+#~ "grade. Reload the page later."
+#~ msgstr ""
+#~ "El juez no lo pudo comparar con"
+#~ " la última versión, por lo que "
+#~ "sus ejecuciones aquí no cambian su "
+#~ "calificación. Recargue la página más "
+#~ "tarde."
+
+#~ msgid "The last version does not have this page."
+#~ msgstr "La última versión no tiene esta página."
+
+#~ msgid "The last version does not have this problem."
+#~ msgstr "La última versión no tiene este problema."
+
+#~ msgid ""
+#~ "The last version has other questions,"
+#~ " so the ones here take no "
+#~ "answers, and do not show the ones"
+#~ " that you gave."
+#~ msgstr ""
+#~ "La última versión tiene otras preguntas,"
+#~ " por lo que las de aquí no "
+#~ "reciben respuestas ni muestran las que"
+#~ " usted dio."
+
+#~ msgid ""
+#~ "The last version judges this problem "
+#~ "in another way, so your runs here"
+#~ " do not change your grade."
+#~ msgstr ""
+#~ "La última versión juzga este problema"
+#~ " de otra manera, por lo que sus"
+#~ " ejecuciones aquí no cambian su "
+#~ "calificación."
+
+#~ msgid "You are the professor of the section."
+#~ msgstr "Usted es docente del grupo."
+
+#~ msgid ""
+#~ "Your runs here change your grade "
+#~ "only in these languages, which the "
+#~ "last version judges in the same "
+#~ "way: %(languages)s."
+#~ msgstr ""
+#~ "Sus ejecuciones aquí cambian su "
+#~ "calificación solo en estos lenguajes, "
+#~ "que la última versión juzga de la"
+#~ " misma manera: %(languages)s."
+
+#~ msgid "you are the professor of the section"
+#~ msgstr "usted es docente del grupo"
 

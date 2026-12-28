@@ -15,7 +15,7 @@
 {%- if it.sections and it.section and not it.section.start_date %}
           <p class="section_notice">{{ _('The section has no start date, so its contents are already open, and have no deadlines but the ones set by hand.') }}</p>
 {%- elif it.sections and it.section and it.section.commit != it.section.course.commit and not it.section.course.hidden %}
-          <p class="section_notice">{{ _('The section shows an earlier version of the course. Its students see the changes of the last pull after you update it.') if it.owner else _('The section shows an earlier version of the course.') }}{% if it.owner %} <a href="{{ url_for('get_section', section_id=it.section.id) }}">{{ _('Page of the section') }}</a>{% endif %}</p>
+          <p class="section_notice">{{ _('The section shows an earlier version of the course. Its students see the changes of the last pull after you update it.') if it.teaches else _('The section shows an earlier version of the course.') }}{% if it.teaches %} <a href="{{ url_for('get_section', section_id=it.section.id) }}">{{ _('Page of the section') }}</a>{% endif %}</p>
 {%- endif %}
 {%- endmacro %}
 
@@ -23,12 +23,12 @@
       <main class="course">
         <article class="description">
 {#- The view where the professor and administrators are: the course, or the view of the students of
-    the section that they chose, whose professor goes from here to its page, which only they open
-    (SectionController.own_course()) #}
+    the section that they chose, whose professors go from here to its page, which only they open
+    (SectionController.own_section()) #}
 {%- macro shown_view() %}
 {%- if it.sections %}
 {%- call headers.course_view(_('Student view') if it.section else _('Course'), it.course.commit, it.section, it.section_code) %}
-{%- if it.section and it.owner and 'professor' in it.user.roles %}
+{%- if it.teaches %}
 {{- headers.view_button(url_for('get_section', section_id=it.section.id), _('Switch to the professor view'), 'contact_emergency') }}
 {%- endif %}
 {%- endcall %}
@@ -36,9 +36,10 @@
 {%- endmacro %}
 {#- What the professor and administrators choose to see: the course, whose dates are the weeks of
     its plan, or a section, with its version of the course and its dates
-    (CourseController.page_version()). course.js keeps the search and the position of the page. A
+    (CourseController.page_version()), only one of theirs for the professors who do not own the repo
+    of the course. course.js keeps the search and the position of the page. A
     student chooses one of the two sections that they take at once #}
-{%- set choice = headers.own_section_choice(it.course.name, it.at_once, it.section_labels, it.section) if it.at_once else headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, query=it.query) %}
+{%- set choice = headers.own_section_choice(it.course.name, it.at_once, it.section_labels, it.section) if it.at_once else headers.section_choice(it.course.name, it.sections, it.section_labels, it.section, query=it.query, whole_course=it.whole_course) %}
 {%- call headers.course_header(it.course, it.grade, _('Grade'), choice=choice, section=it.section) %}{{ shown_view() }}{% endcall %}
 {{- headers.archive_notice(it.section) }}
 {%- if it.concepts or it.tasks %}

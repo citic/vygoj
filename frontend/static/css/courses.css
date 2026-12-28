@@ -487,7 +487,8 @@
    and errors below the fields */
 .section_form {
   & .version,
-  & .locked_note {
+  & .locked_note,
+  & .professors_note {
     color: var(--muted-text);
   }
 

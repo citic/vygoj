@@ -28,8 +28,8 @@ erDiagram
     plan_offers |o--o{ course_sections : "has"
     institution_courses |o--o{ course_sections : "is offered in"
     course_sections ||--o{ section_lessons : "has"
-    course_sections ||--o{ section_professors : "is assigned to"
-    users ||--o{ section_professors : "will teach"
+    course_sections ||--o{ section_professors : "is taught by"
+    users ||--o{ section_professors : "teaches"
     institution_courses ||--o{ teaching_teams : "has in each term"
     users |o--o{ teaching_teams : "coordinates"
     plan_courses ||--o{ plan_course_emphases : "is only in"
@@ -328,13 +328,13 @@ erDiagram
         int id PK
         int user_id FK
         int section_id FK "unique with the user, null after the section is deleted"
-        string course_title "from here to professor_name, a copy of the section"
+        string course_title "from here to professor_names, a copy of the section"
         int number
         string place "units, institution, and campus"
         int year "null if none"
         date start_date
         date end_date
-        string professor_name
+        string professor_names
         bool shown "in the résumé of the user"
         datetime created_at
     }

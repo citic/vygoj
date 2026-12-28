@@ -37,6 +37,10 @@ REQUISITE_FIELDS = ('prerequisites', 'corequisites')
 # with its own, so a catalog with many courses does not take the time or the memory of a worker
 MAX_REQUISITES = 32
 
+def reported_names(names: list) -> str:
+    """ Return the names for a message, up to MAX_REPORTED_NAMES """
+    return ', '.join(names[:MAX_REPORTED_NAMES]) + ', …' * (len(names) > MAX_REPORTED_NAMES)
+
 def now() -> datetime.datetime:
     """ Return the current time in UTC """
     return datetime.datetime.now(datetime.timezone.utc)

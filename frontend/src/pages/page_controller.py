@@ -16,6 +16,7 @@ from content.repo_files import send_repo_file
 from courses.chosen_version import ChosenVersion
 from courses.course_controller import CourseController, file_version, shown_version
 from courses.course_section import with_section
+from courses.course_viewer import CourseViewer
 from courses.grade_history import store_grade
 from courses.material_access import Attempt, MaterialAccess, enter_course
 from courses.other_version import OtherVersion
@@ -51,7 +52,7 @@ class PageController:
         version = None if review else chosen_page(page, section_code)
         chosen = version and version.section
         questions = page_questions(page, section_code, student, access.read_only(), version)
-        owner = bool(review) or CourseController.is_owner(course_name)
+        viewer = CourseViewer.of(course_name)
         return flask.render_template('page.html', it={
             'title': page.title or page.content_title or page.name,
             'user': flask.session.get('user'),
@@ -61,7 +62,7 @@ class PageController:
                 { 'href': with_section(PageLoader.page_url(page), chosen), 'text': page.name },
             ],
             # The section that the professor chose in the course page, where the links go back, and
-            # its version of the page compared with the last one, or None
+            # its version of the page compared with the one that they usually see, or None
             'chosen_section': chosen,
             'chosen_version': version,
             'page': page,
@@ -83,15 +84,18 @@ class PageController:
             'section_code': None if review else section_code,
             'other': (None if questions.read_only or not open_questions(questions)
                 else other_page(questions, section_code)[0]),
-            # Only for the professor of the course: the problems of the file of the page, and
-            # the changes of its questions that affect the answers of the sections that show
-            # another version of it, only in the last version, not in the one of a section
+            # Only for the owner of the repo of the course, who may fix them: the problems of the
+            # file of the page, and the changes of its questions that affect the answers of the
+            # sections that show another version of it, only in the last version, not in the one
+            # of a section
             'warnings': warning_texts(page) + ([] if review or chosen else [
                 warning_text(code, params) for code, params in version_changes(page)])
-                if owner else [],
-            # The results of the surveys of the page for its professor, one per bank (None if it
-            # is not a survey), except in a review, which shows the answers of one student
-            'survey_results': (survey_results(page) if owner and not review
+                if viewer.is_owner else [],
+            # The results of the surveys of the page in the sections that the professor teaches,
+            # one per bank (None if it is not a survey), except in a review, which shows the
+            # answers of one student
+            'survey_results': (survey_results(page, viewer.taught_codes())
+                if (viewer.is_owner or viewer.taught) and not review
                 else [None] * len(page.banks)),
             # (number, material) of the materials before and after this one in the course, or None
             'previous': previous,
@@ -200,8 +204,8 @@ def page_questions(page: vyg.Page, section_code: str, student: User = None,
     their professor reviews, with the answer keys), with their answers in the section of the
     given code, read only if the user may not solve the page anymore (overdue: its deadline passed,
     or its section is archived). The ones of a version of the page that the professor chose, whose
-    answers do not count in the last version, are read only too, and without the answers of the
-    professor, which are the ones of the last version """
+    answers do not count in the one that they usually see, are read only too, and without the
+    answers of the professor, which are the ones of the latter """
     if version and not version.counts():
         return PageQuestions(page, flask.session['user']['email'], {}, overdue=True)
     user_id, username = ((student.id, student.username) if student
@@ -212,13 +216,14 @@ def page_questions(page: vyg.Page, section_code: str, student: User = None,
 
 def chosen_page(page: vyg.Page, section_code: str) -> ChosenVersion | None:
     """ Return the version of the loaded page of the section that its professor chose, compared with
-    the last one, whose questions take answers only if both have the same ones (same_questions()),
-    or None if they chose none (ChosenVersion.find()). Their answers and their grade are the ones
-    of the last version: in another one, a stored answer could point to another option """
+    the one that they usually see, whose questions take answers only if both have the same ones
+    (same_questions()), or None if they chose none (ChosenVersion.find()). Their answers and their
+    grade are the ones of the latter: in another one, a stored answer could point to another
+    option """
     chosen = ChosenVersion.find(page, section_code, PageLoader.load)
-    if chosen and chosen.last:
+    if chosen and chosen.usual:
         names = [question.name for bank in page.banks for question in bank.questions]
-        chosen.share(names if same_questions(page, chosen.last) else [], len(names))
+        chosen.share(names if same_questions(page, chosen.usual) else [], len(names))
     return chosen
 
 def other_page(questions: PageQuestions, section_code: str,

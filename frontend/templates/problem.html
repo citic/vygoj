@@ -17,14 +17,17 @@
 {{- macros.review_notice(_('Solution of %(name)s in %(section)s, from their last run. You may edit and run it, but your changes and runs are not saved.', name=it.review.student_name(), section=it.review.section_name())) }}
 {%- endif %}
 {#- The version of a section that the professor chose, and whether their runs change their grade,
-    which is the one of the last version (graded_versions() of problem_controller.py) #}
+    which is the one of the version that they usually see (graded_versions() of
+    problem_controller.py) #}
 {%- set version = it.chosen_version %}
-{%- call macros.chosen_notice(version, _('The last version does not have this problem.')) %}
+{%- set usual = version.usual_name() if version %}
+{%- set Usual = macros.sentence_start(usual) if version %}
+{%- call macros.chosen_notice(version, _('%(version)s does not have this problem.', version=Usual)) %}
 {%-   if it.problem.calculate_total_points() > 0 and it.problem.languages %}
-{%-     if version.obstacle == 'changed' %} {{ _('The last version judges this problem in another way, so your runs here do not change your grade.') }}
-{%-     elif version.obstacle == 'failed' %} {{ _('The judge could not compare it with the last version, so your runs here do not change your grade. Reload the page later.') }}
+{%-     if version.obstacle == 'changed' %} {{ _('%(version)s judges this problem in another way, so your runs here do not change your grade.', version=Usual) }}
+{%-     elif version.obstacle == 'failed' %} {{ _('The judge could not compare it with %(version)s, so your runs here do not change your grade. Reload the page later.', version=usual) }}
 {%-     elif version.obstacle %} {{ _('Your runs here do not change your grade.') }}
-{%-     elif version.partial %} {{ _('Your runs here change your grade only in these languages, which the last version judges in the same way: %(languages)s.', languages=version.shared|join(', ')) }}
+{%-     elif version.partial %} {{ _('Your runs here change your grade only in these languages, which %(version)s judges in the same way: %(languages)s.', version=usual, languages=version.shared|join(', ')) }}
 {%-     endif %}
 {%-   endif %}
 {%- endcall %}

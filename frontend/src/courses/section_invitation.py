@@ -74,7 +74,7 @@ def accept_invitations(user: User, sso_email: str = None) -> None:
         'enrollment_type': invitation.enrollment_type })
         for invitation in SectionInvitation.pending_to(emails)]
     for invitation_id, section, listed in invitations:
-        if user.id == section.course.repo.user_id:
+        if section.is_taught_by(user.id):
             continue
         enrolled = Enrollment.find(section, user.id)
         # In the transaction of the enrollment, which rolls it back if the user cannot enroll

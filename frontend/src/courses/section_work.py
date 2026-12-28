@@ -1,5 +1,5 @@
 """ What the students did in a section, which its deletion would lose (#97): who has work of their
-own in it, the progress of each one, for the page that its professor confirms
+own in it, the progress of each one, for the page that a professor of it confirms
 (courses/section_removal.py), and the deletion of the rows that are kept by the code of the section.
 See "Closing a section" in design/readme.adoc """
 import dataclasses
@@ -34,10 +34,10 @@ def user_ids_of(model, *conditions) -> set:
     return set(db.session.scalars(db.select(model.user_id).where(*conditions).distinct()))
 
 def own_workers(section: CourseSection) -> set:
-    """ Return the ids of the users with work of their own in the section: what its professor
+    """ Return the ids of the users with work of their own in the section: what its professors
     assessed, and what they solved, unless it is also in the other section that they took at once
-    (#244). Who only opened the course did no work, and the professor who runs the solutions of the
-    students does not count """
+    (#244). Who only opened the course did no work, and the professors who run the solutions of the
+    students do not count """
     solved = DailyActivity.workers(section)
     # A row without activity in the section, e.g. because it could not be counted, may be the only
     # one of that work, so it is of the section
@@ -45,8 +45,7 @@ def own_workers(section: CourseSection) -> set:
         for model in SOLVED_MODELS)) - solved
     assessed = set().union(*(user_ids_of(model, of_section(model, section))
         for model in ASSESSED_MODELS))
-    return (assessed | uncounted | DailyActivity.own_workers(section)) \
-        - { section.course.repo.user_id }
+    return (assessed | uncounted | DailyActivity.own_workers(section)) - set(section.professor_ids)
 
 @dataclasses.dataclass(frozen=True)
 class StudentWork:

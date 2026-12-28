@@ -115,22 +115,28 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   pages are not in configuration files, but in AsciiDoc (`src/pages/question_reader.py`).
 - `src/courses/`: package with the courses (imported as `courses.repo_course`...).
   - `course_controller.py`: `CourseController` lists the courses of the home page (prepared,
-    taught sections, enrolled, available), lets only the professor, students, and administrators
-    enter a course (`find_course()`) in the version that each one sees (the professor the main
-    branch, students the commit of their section), with the code of the section of their
-    solutions and grades (`find_course_version()`: the one of their section, or
+    taught sections, enrolled, available), lets only the professors, students, and administrators
+    enter a course (`find_course()`) in the version that each one sees (the owner of its repo the
+    main branch, students and the other professors the commit of their section), with the code of
+    the section of their solutions and grades (`find_course_version()`: the one of their section, or
     `NO_SECTION_CODE`; `course_view()` decides both without loading the course, and
-    `section_code_of()` gives the code for the activity log), and caches each version by name
-    and commit, read from that commit of the clone (`CourseRepo.read_catalog()`), with its commit
-    and repo in the `commit` and `repo` of the `vyg.Course`. The course page (`get_course()`) has
-    the grade of the user in their section in its summary (`grade_of()`, by the assessment scheme
-    of the section, also in the card of the course in the home page, `course_grade()`), and the
-    tabs Exercises, its contents, Concepts, the concepts of its map with the assessments of the
-    user, read only, only when the map has concepts, and Others, the components of tasks of the
-    scheme of the section with the grades of the user (`StudentTasks`), read only, only when it
-    has some with tasks. `shown_version()` gives the version of the problems and pages, with the
-    section that the professor or an administrator chose (`?section=<id>`, #237): never find it in
-    another way, but for their media files, whose URLs have the commit (`file_version()`).
+    `section_code_of()` gives the code for the activity log), and caches each version by name and
+    commit, read from that commit of the clone (`CourseRepo.read_catalog()`), with its commit and
+    repo in the `commit` and `repo` of the `vyg.Course`. The course page (`get_course()`) has the
+    grade of the user in their section in its summary (`grade_of()`, by the assessment scheme of the
+    section, also in the card of the course in the home page, `course_grade()`), and the tabs
+    Exercises, its contents, Concepts, the concepts of its map with the assessments of the user,
+    read only, only when the map has concepts, and Others, the components of tasks of the scheme of
+    the section with the grades of the user (`StudentTasks`), read only, only when it has some with
+    tasks. `shown_version()` gives the version of the problems and pages, with the section that a
+    professor or an administrator chose (`?section=<id>`, #237): never find it in another way, but
+    for their media files, whose URLs have the commit (`file_version()`).
+  - `course_viewer.py`: `CourseViewer`, which versions of a course the logged user sees without
+    being its student (#176): the owner of its repo and administrators the last pull, the drafts,
+    and every section, and the other professors only the versions of the sections that they teach.
+    `hides_drafts()` is the rule of the drafts. The repo of a course never tells who teaches its
+    sections: ask `CourseSection.is_taught_by()` (`SectionController.own_section()` in the requests)
+    before showing data of students (see "Professors of a section" in `design/readme.adoc`).
   - `repo_course.py`: courses are in version control, and the database has the courses found in the
     repos: `RepoCourse` (`repo_courses` table: name, professor repo, commit of the last pull,
     hidden; prepared courses are the visible ones), and `parse_courses()`/`sync_courses()`, which
@@ -179,14 +185,15 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `design/readme.adoc`).
   - `offered_section.py`: `OfferedInTerm`, the part of `CourseSection` about the offer of an
     academic unit that made it (#249): its offer, course in the institution, virtuality, room,
-    lessons, and professors. A section that no professor opened has no course of a repo
-    (`course_id` is null) and is only in the offer: `CourseSection.find()` never returns it, and a
-    query of sections that does not join a `RepoCourse` must leave it out. Once opened, the unit
-    still decides its `UNIT_FIELDS`, read only in the form of the professor, and nothing of the
-    offer deletes it: it leaves the offer (`leave_offer()`, `replace_in_offer()`, which adds
-    another one to open in its place). `section_schedule.py`:
-    the lessons (`section_lessons` table), `parse_schedule()`, which reads the text that people
-    write (`K-V 17-18:50` is Tuesday and Friday), and `write_schedule()`.
+    and lessons, and the professors of every section (`SectionProfessor`, #176), all with the same
+    permissions, whoever owns the repo of the course. A section that no professor opened has no
+    course of a repo (`course_id` is null) and is only in the offer: `CourseSection.find()` never
+    returns it, and a query of sections that does not join a `RepoCourse` must leave it out. Once
+    opened, the unit still decides its `UNIT_FIELDS`, read only in the form of the professor, and
+    nothing of the offer deletes it: it leaves the offer (`leave_offer()`), and only the one that
+    its professors delete gets another one to open in its place (`replace_in_offer()`).
+    `section_schedule.py`: the lessons (`section_lessons` table), `parse_schedule()`, which reads
+    the text that people write (`K-V 17-18:50` is Tuesday and Friday), and `write_schedule()`.
   - `section_unit.py`: `OfferedByUnits`, the part of `CourseSection` about who offers it: its
     institution (`institution_id`), whose calendar gives the weeks without lessons, and the
     academic units of it that offer the section, in order, the main one first (`unit_ids`, rows of
@@ -209,10 +216,11 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     (`share()`) and store the work in both sections (see "Work in both sections" in
     `design/readme.adoc`). Its base class, `ComparedVersion`, is also the one of `ChosenVersion`.
   - `chosen_version.py`: `ChosenVersion`, a problem or page in the version of the section that its
-    professor or an administrator chose, compared with the last one, whose solution, grade, and
-    answers they keep for every version: what they solve changes them only if both are graded the
-    same (`chosen_problem()` and `chosen_page()` of the controllers), and `chosen_notice` of
-    `macros.html` tells it (see "Version of a section" in `design/readme.adoc`).
+    professor or an administrator chose, compared with their usual one, the one that they see
+    without choosing, whose solution, grade, and answers they keep for every version: what they
+    solve changes them only if both are graded the same (`chosen_problem()` and `chosen_page()` of
+    the controllers), and `chosen_notice` of `macros.html` tells it (see "Version of a section" in
+    `design/readme.adoc`).
   - `assessment_scheme.py`: `AssessmentScheme` (`assessment_schemes` table: an optional name,
     unique without regard to case, a description, whether it is `nested`, the section that owns
     it, the only one that changes it, and the lock minutes of the assessments of concepts), which
@@ -231,9 +239,10 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `SchemeGraph`, the schemes of a tree as a change would leave them, checked (no cycles, at
     most `MAX_DEPTH` levels and `MAX_BREAKDOWNS` nested schemes, a nested scheme once in a tree),
     `lost_grades()`, the components with grades that a change would take out of the tree of a
-    section, `sections_using()`, `available_schemes()`, the schemes with a name of the courses of
-    a professor, `name_taken()`, and `remove_unused()`, which deletes the schemes without name of
-    a section that a change left unused, or the ones that a deleted section left without owner.
+    section, `sections_using()`, `available_schemes()`, the schemes with a name that a
+    professor may choose for a section (`available_condition()`), `name_taken()`, and
+    `remove_unused()`, which deletes the schemes without name of a section that a change left
+    unused, or the ones that a deleted section left without owner.
   - `rubric.py`: the scales of levels and the rubrics that grade the tasks of components of
     tasks, a scale as a rubric of one criterion (`Scale.score()`), a rubric by criteria (#229):
     `Rubric` (`rubrics` table) and its `RubricCriterion` rows (`rubric_criteria`: name,
@@ -298,7 +307,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     `period_changes.py`, `templates/section_dates.html`), and the enrollment in open sections
     (from their start date, password limited as logins).
   - `section_assistant.py`: `SectionAssistant` (`section_assistants` table), the users whom the
-    professor of a section names as its assistants (#243), with a copy of the section for their
+    professors of a section name as its assistants (#243), with a copy of the section for their
     résumés (`section_copy()`, made again by `refresh()` after a change of the section), which
     stays when the section is deleted (`section_id` null). It gives no permissions: never check
     them with it without the approval of the developer. `assistant_controller.py`
@@ -444,9 +453,9 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
   - `requisite_assessments.py`: `RequisiteAssessments`, how a student did in the concepts that
     their course takes from the ones that it requires (#239), for the side panel of their page
     (`GET .../concept/<code>/requisites`, `templates/concept_requisites.html`, the
-    `concept_lookup` event): only in the sections of the courses of the professor of the section
-    (`sections()`), never by the name of a course alone, since another professor may have a copy
-    of its repo, and without notes (see "Assessment of concepts" in `design/readme.adoc`).
+    `concept_lookup` event): only in the sections that the logged professor teaches (`sections()`),
+    never by the name of a course alone, since others may teach it, and without notes (see
+    "Assessment of concepts" in `design/readme.adoc`).
   - `student_concepts.py`: `StudentConcepts`, the concepts of the map of a course with the
     assessments of a student in a section, read only: the rows of their table in the tree of
     their topics, with the state of each concept and the prerequisites to review before it
@@ -554,8 +563,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the problem that it solves (`solved_versions()`), the one of the section that the user sees and
     maybe the one of their other section, none in a review, and its grade only to the ones of
     `graded_versions()`. Every route loads its problem with
-    `load_problem()`, which answers 404 for a draft to the students of a section (`hides_drafts()` of
-    `courses/course_section.py`, see "Drafts" in `design/readme.adoc`): never load a problem for a
+    `load_problem()`, which answers 404 for a draft to who does not see it (`hides_drafts()` of
+    `courses/course_viewer.py`, see "Drafts" in `design/readme.adoc`): never load a problem for a
     user without it.
   - `submission.py`: what judges a run: the fields of the problem and of the solution that the
     backend gets (`backend_problem()`, `backend_solution()`), and the ones that the frontend grades
@@ -677,7 +686,7 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     attempts, scores, grade, and right and failed values of a question for a student (a value
     with a score more than 0 is right, e.g. a text 90% similar to a right one, and the right
     items are the ones of the last attempt).
-  - `survey_results.py`: the results of the surveys of a page for its professor
+  - `survey_results.py`: the results of the surveys of a page in the sections of a professor
     (`templates/survey_results.html`): the totals of each option and category, and the answers of
     each student, or only the totals of an anonymous survey, from `ANONYMOUS_MIN_ANSWERS`.
   - `page_changes.py`: the changes of the questions of a page between the version that
@@ -911,8 +920,8 @@ Client-side code lives in `static/` and has its own `static/CLAUDE.md`.
     the ones of the same term in an emphasis, their corequisites, and the lessons of their sections,
     which the client draws. See "Week schedule" in `design/readme.adoc`.
   - `assigned_sections.py`: the sections of the published offers that a professor may open
-    (`assigned_courses()`, for their home page), and the professors who teach them
-    (`assigned_professors()`). `assigned_section_controller.py`: `AssignedSectionController`, the
+    (`assigned_courses()`, for their home page), and the professors who teach sections now
+    (`current_professors()`). `assigned_section_controller.py`: `AssignedSectionController`, the
     pages where a professor chooses a course and opens the section with the form of
     `SectionController` (`/section/<id>/offer`). See "Opening a section of an offer" in
     `design/readme.adoc`.

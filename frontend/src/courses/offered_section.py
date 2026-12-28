@@ -1,7 +1,7 @@
-""" What an academic unit decides of a section when it offers the course in a term (#249), before a
-professor opens it with one of their courses: the offer that has it, the course of the institution,
-its professors, schedule, room, and level of virtuality. See "Sections of an offer" in
-design/readme.adoc """
+""" The professors of a section (#176), and what an academic unit decides of it when it offers the
+course in a term (#249), before one of them opens it with one of their courses: the offer that has
+it, the course of the institution, its professors, schedule, room, and level of virtuality. See
+"Sections of an offer" and "Professors of a section" in design/readme.adoc """
 from flask_babel import lazy_gettext
 from sqlalchemy.orm import declared_attr
 
@@ -27,8 +27,9 @@ UNIT_FIELDS = ('offer_id', 'offered_course_id', 'year', 'term', 'institution_id'
 MAX_SECTION_PROFESSORS = 5
 
 class SectionProfessor(db.Model):
-    """ A user who will teach a section that a unit offers. It gives them no permissions: the
-    professor of a section is who opens it with a course of their repos """
+    """ A professor of a section: who offered it with a course of their repos, or who the unit
+    assigned to it. Once the section has a course, all of them teach it with the same permissions,
+    whoever owns the repo of the course """
     __tablename__ = 'section_professors'
     # Deleting the section or the user deletes the row
     section_id = db.Column(db.Integer, db.ForeignKey('course_sections.id', ondelete='CASCADE'),
@@ -39,9 +40,14 @@ class SectionProfessor(db.Model):
     position = db.Column(db.Integer, nullable=False)
     user = db.relationship(User)
 
+def taught_ids(user_id: int):
+    """ Return the query of the ids of the sections whose professors have the user of the given id,
+    also the ones that nobody opened """
+    return db.select(SectionProfessor.section_id).where(SectionProfessor.user_id == user_id)
+
 class OfferedInTerm:
-    """ The part of a section (CourseSection) that the unit which offers it decides. A section that
-    a professor made by themselves is in no offer """
+    """ The professors of a section (CourseSection), and the part of it that the unit which offers
+    it decides. A section that a professor made by themselves is in no offer """
 
     # The offer that made the section, whose unit changes it, and the course of the institution,
     # both or none. The sections of an offer, and the courses that have sections, are not deleted
@@ -82,7 +88,7 @@ class OfferedInTerm:
 
     @property
     def professor_ids(self) -> list:
-        """ The ids of the users who will teach the section, in order """
+        """ The ids of the professors of the section, in order """
         return [link.user_id for link in self.professor_links]
 
     @professor_ids.setter
@@ -93,6 +99,19 @@ class OfferedInTerm:
             for user_id in user_ids]
         for position, link in enumerate(self.professor_links):
             link.position = position
+
+    @property
+    def professors(self) -> list:
+        """ The users who teach the section, in order """
+        return [link.user for link in self.professor_links]
+
+    def professor_names(self) -> str:
+        """ Return the names of the professors of the section, separated by commas """
+        return ', '.join(user.fullname or user.username for user in self.professors)
+
+    def is_taught_by(self, user_id: int) -> bool:
+        """ Return whether the user of the given id is a professor of the section """
+        return user_id in self.professor_ids
 
     @property
     def lesson_times(self) -> list:
@@ -119,20 +138,24 @@ class OfferedInTerm:
         """ Return the schedule of the section in the language of the user """
         return write_schedule(self.lesson_times)
 
-    def leave_offer(self):
-        """ Take the section, which a professor opened, out of its offer. It stays with them and its
-        students, with the schedule and room that these ones know """
+    def leave_offer(self, owner_id: int):
+        """ Take the section, which a professor opened, out of its offer. It stays with its
+        professors and students, with the schedule and room that these ones know. Nobody assigns
+        professors to it anymore, so without them it passes to the owner of the repo of its course,
+        the user of the given id """
         self.offer = self.offered_course = None
-        self.professor_ids = []
+        if not self.professor_links:
+            self.professor_ids = [owner_id]
 
     def replace_in_offer(self) -> 'OfferedInTerm':
-        """ Take the section, which a professor opened, out of its offer, and return the one that
-        takes its place there, with what the unit decided, for its professors to open """
+        """ Take the section, which a professor opened and which is going to be deleted, out of its
+        offer, and return the one that takes its place there, with what the unit decided, for its
+        professors to open """
         section = type(self)(**{ name: getattr(self, name) for name in UNIT_FIELDS },
             modality='regular', **self.offer.section_dates())
         section.professor_ids = self.professor_ids
         section.lesson_times = self.lesson_times
-        self.leave_offer()
+        self.offer = self.offered_course = None
         # Two sections of an offer never share their number, not even for a moment
         db.session.flush()
         db.session.add(section)
